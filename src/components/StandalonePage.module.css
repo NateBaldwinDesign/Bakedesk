@@ -1,0 +1,6 @@
+.page {
+  padding-top: max(var(--mantine-spacing-lg), env(safe-area-inset-top));
+  padding-bottom: max(var(--mantine-spacing-lg), env(safe-area-inset-bottom));
+  padding-left: max(var(--mantine-spacing-md), env(safe-area-inset-left));
+  padding-right: max(var(--mantine-spacing-md), env(safe-area-inset-right));
+}

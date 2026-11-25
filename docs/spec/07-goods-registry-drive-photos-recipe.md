@@ -1,0 +1,44 @@
+## 7. Goods registry: Drive photos, recipe Docs and Sheet integration
+
+Every good is one row in the Goods tab, with its photo in Drive and its recipe in Google Docs, so the baker can use all of it in Google's own apps with or without BakeDesk. The app creates and manages these assets; it never locks them in.
+
+```
+BakeDesk - {Business}/        created by setup(), next to the Sheet
+  Photos/Goods/               link-view, unlisted
+  Photos/Inspiration/         link-view, unguessable IDs
+  Recipes/                    private Google Docs, one per good
+  Receipts/                   private PDF invoices and receipts
+  Backups/                    weekly copies of the Sheet
+```
+
+| Asset | Stored as | Usable without the app |
+| --- | --- | --- |
+| Good's details | A row in the Goods tab | Edit, filter and sort in Sheets |
+| Photo | Image in `Photos/Goods`; `image_file_id` and `image_url` in the row | Open or replace in Drive; show in Sheets with an `IMAGE()` formula in a `*_preview` column the script never overwrites |
+| Recipe method | Google Doc in `Recipes`; `recipe_doc_id` and `recipe_url` in the row | Edit, comment, share and print in Docs |
+| Ingredient quantities | `RecipeIngredients` rows | Scale and total in Sheets |
+| Orders | `Orders` and `OrderItems` tabs | Pivot tables and charts in Sheets |
+| Receipts | PDFs in `Receipts` | Email or print from Drive |
+
+### Photo flow
+
+1. The baker taps 'Add photo' (a Mantine `FileButton` that accepts `image/*`, so iPhone offers the camera or library).
+2. The browser resizes to at most 1,600 px on the long side as JPEG at quality 0.8 and shows a preview.
+3. `goods.uploadImage` sends the base64 image. The script saves it in `Photos/Goods` as `{good-name}-{id}.jpg`, sets sharing to 'anyone with the link can view', and returns `image_file_id` and `image_url`.
+4. `image_url` is `https://drive.google.com/thumbnail?id=FILE_ID&sz=w1000`, with `https://lh3.googleusercontent.com/d/FILE_ID=w1000` as the fallback. Spike S5 (Section 12) decides which one loads reliably from the GitHub Pages site inside an installed iPhone app.
+5. Replacing a photo uploads the new file and trashes the old one. Deleting a good never deletes its Drive files unless the baker confirms.
+6. `goods.linkImage` accepts a pasted Drive link, extracts the file ID, confirms the script can read it, switches it to link-view and stores the ID. This lets a baker reuse photos already in Drive.
+
+### Recipe flow
+
+- `goods.createRecipeDoc` creates a Google Doc in `Recipes` titled `Recipe: {name}` with headings Yield, Ingredients, Method and Notes. If `RecipeIngredients` rows exist, it writes them into the Ingredients section as a table, labeled as a snapshot.
+- The app's Recipe tab shows the ingredient table with a batch multiplier (x0.5, x1, x2, custom) that scales quantities live, a **Doc preview**, and an **Open in Google Docs** button. For the preview, `goods.recipePreview` exports the Doc as HTML through Drive's export URL using the script's own OAuth token, and the app sanitizes it with DOMPurify. The preview strips the Doc's own colors and fonts so it follows the app theme.
+- **Single source of truth per kind of content:** the method and formatting live in the Google Doc and are edited there; ingredient quantities live in `RecipeIngredients` and are edited in the app or the Sheet. Editing ingredients does not rewrite the Doc automatically. A 'Refresh ingredients in Doc' button that rewrites only the section under the Ingredients heading is a late-phase option.
+- **Production math (Phase 8):** the Bake List can total ingredients by converting ordered quantities (`qty x pieces_per_unit`) into batches using each good's `yield_qty`, then summing `RecipeIngredients` into a shopping list.
+
+### Catalog behavior
+
+- The Goods screen shows a photo grid with search, category filter, a sellable toggle and a status chip (Active, Hidden, Archived).
+- A good's detail has four tabs: Overview (photo, name, description, allergens), Sale settings (price, options, availability, stock), Recipe, and Orders (open orders that include it).
+- A weekly time-driven trigger copies the Sheet into `Backups` and keeps the latest four; photos and Docs are already ordinary Drive files.
+

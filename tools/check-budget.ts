@@ -1,0 +1,78 @@
+/**
+ * Measures the gzipped JavaScript each kind of visitor downloads on first load (plan Section 11)
+ * from Vite's build manifest. Run after `npm run build` with `npm run check:budget`.
+ */
+import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+
+type Manifest = Record<string, { file: string; imports?: string[]; css?: string[] }>;
+
+export interface Budget {
+  name: string;
+  /** Lazy route modules this visitor loads first, as manifest keys. */
+  routes: string[];
+  maxKb: number;
+  /** When false the number is reported but does not fail the build (see `note`). */
+  enforced: boolean;
+  note?: string;
+}
+
+export const BUDGETS: Budget[] = [
+  {
+    name: 'Admin first load',
+    routes: ['src/admin/shell/AdminShell.tsx', 'src/admin/orders/OrdersScreen.tsx'],
+    maxKb: 200,
+    enforced: true,
+  },
+  {
+    name: 'Storefront first load',
+    routes: ['src/storefront/StorefrontScreen.tsx'],
+    maxKb: 120,
+    enforced: false,
+    note: 'Waiting for spike S8 and the owner (React and React Router alone are about 96 KB). See docs/DECISIONS.md.',
+  },
+  {
+    name: 'Invoice first load',
+    routes: ['src/invoice/InvoiceScreen.tsx'],
+    maxKb: 120,
+    enforced: false,
+    note: 'Same as the storefront.',
+  },
+];
+
+/** Every file a visitor downloads before the page shows: the entry, the routes and their static imports. */
+export function firstLoadFiles(manifest: Manifest, routes: string[]): { js: string[]; css: string[] } {
+  const seen = new Set<string>();
+  const visit = (key: string) => {
+    if (seen.has(key) || !manifest[key]) return;
+    seen.add(key);
+    manifest[key].imports?.forEach(visit);
+  };
+  ['index.html', ...routes].forEach(visit);
+  const chunks = [...seen].map((key) => manifest[key]!);
+  return { js: chunks.map((c) => c.file), css: [...new Set(chunks.flatMap((c) => c.css ?? []))] };
+}
+
+const gzipKb = (dist: URL, files: string[]) =>
+  files.reduce((sum, file) => sum + gzipSync(readFileSync(new URL(file, dist))).length, 0) / 1000;
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const dist = new URL('../dist/', import.meta.url);
+  const manifest = JSON.parse(readFileSync(new URL('.vite/manifest.json', dist), 'utf8')) as Manifest;
+  let failed = false;
+  for (const budget of BUDGETS) {
+    const missing = budget.routes.filter((r) => !manifest[r]);
+    if (missing.length) throw new Error(`${budget.name}: not in the build manifest: ${missing.join(', ')}`);
+    const { js, css } = firstLoadFiles(manifest, budget.routes);
+    const jsKb = gzipKb(dist, js);
+    const over = jsKb > budget.maxKb;
+    const status = !over ? 'ok' : budget.enforced ? 'OVER BUDGET' : 'over (not enforced yet)';
+    console.log(
+      `${budget.name}: ${jsKb.toFixed(1)} KB JS / ${budget.maxKb} KB, ${gzipKb(dist, css).toFixed(1)} KB CSS, gzipped: ${status}`,
+    );
+    if (over && budget.note) console.log(`  ${budget.note}`);
+    failed ||= over && budget.enforced;
+  }
+  if (failed) process.exit(1);
+}

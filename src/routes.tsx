@@ -1,0 +1,75 @@
+import { Button, Center, Loader } from '@mantine/core';
+import { createHashRouter, Link, Navigate, Outlet, type RouteObject } from 'react-router';
+import { ScreenPlaceholder } from './components/ScreenPlaceholder';
+import { StandalonePage } from './components/StandalonePage';
+
+function Loading() {
+  return (
+    <Center p="xl">
+      <Loader aria-label="Loading" />
+    </Center>
+  );
+}
+
+/** Shown when a screen fails to load, for example a stale chunk right after an update. */
+function RouteError() {
+  return (
+    <StandalonePage>
+      <ScreenPlaceholder title="Something went wrong">Reload the app to try again.</ScreenPlaceholder>
+      <Button mt="md" onClick={() => window.location.reload()}>
+        Reload
+      </Button>
+    </StandalonePage>
+  );
+}
+
+function NotFound() {
+  return (
+    <StandalonePage>
+      <ScreenPlaceholder title="Page not found">That link does not match any page.</ScreenPlaceholder>
+      <Button mt="md" component={Link} to="/admin" variant="light">
+        Go to my shop
+      </Button>
+    </StandalonePage>
+  );
+}
+
+/** Admin, storefront and invoice load as separate chunks (plan Section 3). */
+export const routes: RouteObject[] = [
+  {
+    Component: Outlet,
+    HydrateFallback: Loading,
+    ErrorBoundary: RouteError,
+    children: [
+      { index: true, element: <Navigate to="/admin" replace /> },
+      {
+        path: 'admin/connect',
+        lazy: async () => ({ Component: (await import('./admin/connect/ConnectScreen')).ConnectScreen }),
+      },
+      {
+        path: 'admin',
+        lazy: async () => ({ Component: (await import('./admin/shell/AdminShell')).AdminShell }),
+        children: [
+          { index: true, element: <Navigate to="orders" replace /> },
+          { path: 'orders', lazy: async () => ({ Component: (await import('./admin/orders/OrdersScreen')).OrdersScreen }) },
+          { path: 'schedule', lazy: async () => ({ Component: (await import('./admin/placeholders')).ScheduleScreen }) },
+          { path: 'goods', lazy: async () => ({ Component: (await import('./admin/placeholders')).GoodsScreen }) },
+          { path: 'print', lazy: async () => ({ Component: (await import('./admin/placeholders')).PrintScreen }) },
+          { path: 'more', lazy: async () => ({ Component: (await import('./admin/settings/MoreScreen')).MoreScreen }) },
+        ],
+      },
+      {
+        path: 's/:shopId',
+        lazy: async () => ({ Component: (await import('./storefront/StorefrontScreen')).StorefrontScreen }),
+      },
+      {
+        path: 'i/:shopId/:token',
+        lazy: async () => ({ Component: (await import('./invoice/InvoiceScreen')).InvoiceScreen }),
+      },
+      { path: '*', Component: NotFound },
+    ],
+  },
+];
+
+/** Hash routing, because GitHub Pages cannot rewrite paths to index.html. */
+export const createAppRouter = () => createHashRouter(routes);

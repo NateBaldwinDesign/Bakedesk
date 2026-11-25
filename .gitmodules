@@ -1,0 +1,3 @@
+[submodule "vendor/chromagentic"]
+	path = vendor/chromagentic
+	url = https://github.com/NateBaldwinDesign/Chromagentic.git

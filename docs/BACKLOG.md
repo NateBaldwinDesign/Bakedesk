@@ -1,0 +1,113 @@
+# Backlog
+
+Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start when every card it depends on is done. Later-phase cards are stubs: expand each into a full card (goal, spec files, skills, files, acceptance criteria) at the start of its phase.
+
+## Done
+
+| ID | Title | Notes |
+| --- | --- | --- |
+| T0-01 | Agent operating system | `AGENTS.md`, `CLAUDE.md`, `docs/spec/`, glossary, decisions, backlog, templates, first skills |
+| T0-02 | Guardrails | `npm run verify`, ESLint architecture rules, color-literal check, package check, bundle budget, CI deploy |
+| P1-T01 | Project scaffold | Vite, React, TypeScript strict, Chromagentic submodule (D-013) |
+| P1-T02 | Theme pipeline | `buildShopTheme()`, `npm run theme:default`, generated olive theme, contrast and color-blind tests |
+| P1-T03 | Mantine layer | `mantineTheme.ts`, `ShopThemeProvider`, color-scheme manager, notifications and modals providers |
+| P1-T04 | App shell and routing | Hash routes, `AppShell` with the bottom tab bar, placeholder screens, storefront and invoice route shells |
+| P1-T05 | PWA shell | Manifest, placeholder icons, iOS head tags, service worker with update prompt, version under More |
+| P1-T06 | API client and Connect | Envelope and error handling, connected-shops store, Connect screen with `ping`, shop switching and removal |
+| P2-T01 (part) | Script bundle and `ping` | `npm run build:script`, `apps-script/src/Main.ts` with `ping`, Google adapter |
+
+## Next
+
+### T0-03 Cold-start test (owner)
+- **Goal:** prove a fresh agent can work from `AGENTS.md` and the skills alone.
+- **How:** start a new agent session with only the repo and the card "Add a Settings key and show it under More". Compare the result and its session report with the rules.
+- **Acceptance:** the change follows the rules and the report is filled in. If not, fix `AGENTS.md` or the skills, not the code.
+- **Human check needed:** yes, the owner reviews `AGENTS.md` and the skill list.
+- **Depends on:** T0-01.
+
+### P0-S1 Script round trip
+- **Goal:** confirm the site can call a shop script from iPhone Safari and the installed app.
+- **Spec:** 02, 06, 12. **Skills:** `apps-script-endpoint`, `ios-pwa-check`.
+- **How:** deploy `dist-script/shop.gs` to a test Sheet (Execute as: Me, Access: Anyone), connect from the Connect screen.
+- **Acceptance:** `ping` succeeds with no CORS errors in both. Result logged in `DECISIONS.md`.
+- **Human check needed:** yes, on the owner's iPhone. **Depends on:** none.
+
+### P0-S2 Google sign-in
+- **Goal:** pick a sign-in path that survives relaunch in the installed app.
+- **Spec:** 05, 12. **Skills:** `security-review`.
+- **Acceptance:** sign-in works in Safari and the installed app; the session survives relaunch; the pairing code works; `Session.getEffectiveUser().getEmail()` returns the owner inside the web app.
+- **Human check needed:** yes; needs `{{GOOGLE_CLIENT_ID}}` (see `docs/SETUP.md`). **Depends on:** P0-S1.
+
+### P0-S3 Push
+- **Goal:** choose ntfy or OneSignal web push as the default alert method.
+- **Acceptance:** a test alert reaches a real iPhone and taps through to a deep link. **Human check needed:** yes.
+
+### P0-S4 Printing
+- **Goal:** confirm `window.print()` and Save as PDF from the installed app, portrait and landscape, with the app in dark mode.
+- **Acceptance:** a readable black-on-white printout with repeating header rows. **Human check needed:** yes.
+
+### P0-S5 Drive assets
+- **Goal:** choose a Drive image URL style and confirm uploads and Doc export.
+- **Acceptance:** one URL style loads reliably in the installed app; a 1,600 px base64 JPEG uploads through `doPost`; a Doc exports to HTML. **Depends on:** P0-S1.
+
+### P0-S6 Clean-account onboarding (owner)
+- **Goal:** time setup on a second Google account. **Acceptance:** under 15 minutes, friction noted. **Depends on:** P0-S1.
+
+### P0-S7 Bundle check in Apps Script
+- **Goal:** confirm Zod and Chromagentic run inside Apps Script.
+- **How:** paste the `build:script` output (with `buildShopTheme` added in P2) into a test project; time a cold and a cached theme build.
+- **Acceptance:** `doGet` and `doPost` work; `buildShopTheme('#4F5D2F')` matches Node exactly; under 1 second cold. Otherwise use the S7 fallback in plan Section 12.
+- **Depends on:** P0-S1.
+
+### P0-S8 Mantine and the storefront budget
+- **Goal:** decide how the storefront and invoice pages meet their budget (D-017).
+- **Today:** about 181 KB gzipped JS against 120 KB; CSS 41 KB.
+- **Try in order:** `zod/mini`; move `ModalsProvider` and `DatesProvider` into admin routes; per-component Mantine CSS; then ask the owner whether to raise the budget.
+- **Acceptance:** a recorded JS and CSS budget, enforced by `tools/check-budget.ts`. **Stop and ask** if 120 KB cannot be met.
+
+### P1-T07 Google sign-in, session and pairing
+- **Goal:** the baker signs in with Google and stays signed in; a pairing code moves the session into the installed app.
+- **Spec:** 05, 08, 11. **Skills:** `admin-screen`, `security-review`.
+- **Acceptance:** plan Phase 1 "Done when": signs in and shows an empty Orders screen.
+- **Depends on:** P0-S2. **Stop and ask** before changing anything in Section 5.
+
+### P1-T08 Install banner
+- **Goal:** on admin routes in Safari, a dismissible "Tap Share, then Add to Home Screen" banner, hidden when standalone and never on storefront or invoice routes.
+- **Spec:** 11. **Skills:** `admin-screen`, `ios-pwa-check`.
+
+### P1-T09 Offline banner and persisted cache
+- **Goal:** read-only offline mode from the persisted TanStack Query cache, with an offline banner.
+- **Spec:** 11. **Note:** needs new packages (a TanStack persister); log them in `DECISIONS.md`.
+
+### P1-T10 Tab bar icons
+- **Goal:** icons on the bottom tabs. Needs an icon source; pick a free icon set or inline SVGs and log it.
+
+### P1-T11 Remaining skills
+- **Goal:** write the skills not yet created: `sheet-schema-change`, `storefront-and-invoice`, `print-report`, `drive-and-docs-assets`, `ios-pwa-check`, `security-review`, `onboarding-docs`. Write each one just before the first card that needs it.
+
+## Later phases (stubs)
+
+| ID | Title | Depends on |
+| --- | --- | --- |
+| P2-T01 | `setup()`: idempotent tabs, folders, `accent_color` | P0-S1 |
+| P2-T02 | `src/logic/schema.ts`, Sheet helper layer, header test | P2-T01 |
+| P2-T03 | Admin auth on the script | P1-T07 |
+| P2-T04 | Logic: availability, totals, aggregation (Section 9.5 fixture) | P2-T02 |
+| P2-T05 | `Theme.ts` in the script with caching; `settings.get` returns the shop theme | P0-S7 |
+| P2-T06 | CRUD: settings, categories, blocked dates, adjustments; `system.checkUpdate` | P2-T03 |
+| P3-T01 | Goods registry with Drive photo and recipe Doc | P2-T06, P0-S5 |
+| P3-T02 | Orders list, detail and editor | P2-T06 |
+| P3-T03 | Payments and status transitions | P3-T02 |
+| P3-T04 | Schedule with blocks and pause | P2-T06 |
+| P3-T05 | Appearance: accent picker, live preview, reset, per-device scheme | P2-T05 |
+| P4-T01 | Print Center, Open Orders sheet, Bake List, `print.css`, CSV | P2-T04, P0-S4 |
+| P4-T02 | Live report tabs in the Sheet | P4-T01 |
+| P5-T01 | Storefront and request form with abuse protection | P0-S8, P3-T01 |
+| P5-T02 | Full `order.submit` rules | P5-T01 |
+| P5-T03 | Invoice page, "I sent payment", receipt print | P3-T03 |
+| P5-T04 | Themed customer emails, share by text | P5-T03 |
+| P6-T01 | Owner email and push alerts, in-app badge | P0-S3 |
+| P6-T02 | Reminder and weekly backup triggers, quota guards | P6-T01 |
+| P7-T01 | Setup wizard (`Stepper`), template Sheet, update checker | P2-T01 |
+| P7-T02 | `ONBOARDING.md` and landing page | P7-T01 |
+| P8-T01 | Extras by value (Section 12, Phase 8) | P5-T04 |

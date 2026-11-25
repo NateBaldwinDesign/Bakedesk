@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-script/
+public/script/
+coverage/
+*.log
+.DS_Store
+.env*

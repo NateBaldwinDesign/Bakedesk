@@ -55,7 +55,7 @@ Each skill is a folder with a `SKILL.md`: front matter with a name and a one-lin
 | `sheet-schema-change` | Adding a tab or column | Edit `src/logic/schema.ts` only; header-name lookup; write a migration and bump `schema_version`; update fixtures and the generated `DATA_MODEL.md`; never reorder or drop columns silently |
 | `mantine-ui` | Building or changing any UI | The component choice table in Section 14.3 (use a Mantine component before writing one); theme defaults that guarantee 44 px targets and 16 px inputs; style with theme props, Mantine variables and CSS Modules only; no color literals; accessibility props (labels, `aria-*`, focus); the `renderWithProviders` test helper; one worked example screen |
 | `theming-and-color` | Touching colors, the theme, the Appearance screen, emails' colors or `theme-color` | The pipeline and mapping tables in Section 15; never hand-edit generated files; run `npm run theme:default` after any generator change; the contrast test matrix; how to read Chromagentic warnings to the owner |
-| `chromagentic` (installed, not written) | Any color decision | Installed from `NateBaldwinDesign/Chromagentic` with `gh skill install`, pinned to the same commit as the npm dependency, so the agent has the engine's own color guidance |
+| `chromagentic` (installed, not written) | Any color decision | Read from the submodule at `vendor/chromagentic/skills/chromagentic/`, so it is always the same commit as the engine and the agent has the engine's own color guidance |
 | `admin-screen` | Building an admin screen | Route registration; the TanStack Query hook pattern; Mantine layout (`AppShell`, `Stack`, `Drawer` sheets); a state matrix (loading with `Skeleton`, empty, error, offline, success, very long text); 44 px targets; accessibility; safe areas; both color schemes and a non-default accent; a component test |
 | `storefront-and-invoice` | Customer-facing pages | No admin imports; bundle budget; applying the shop theme from the API; privacy note; abuse-protection fields; errors that keep the customer's input; copy tone |
 | `print-report` | Print views | The `print.css` rules from Section 9.1 (force black on white whatever the theme); fixture snapshot tests; the iPhone print checklist |
@@ -69,7 +69,7 @@ Each skill is a folder with a `SKILL.md`: front matter with a name and a one-lin
 
 - `npm run verify` = strict typecheck, ESLint, the color-literal check, Vitest, production build, `build:script` and the bundle-size budget from Section 11. CI runs the same command and a failure blocks deploy.
 - **Lint rules:** no `any`; no `dangerouslySetInnerHTML` outside `RecipePreview`; no direct `fetch` outside `api/client.ts`; no `localStorage` or `sessionStorage` outside `storage.ts`; no `console.log` in production code; exhaustive `switch` on order status; no inline `style` color properties; no imports from `@mantine/colors-generator`, `chroma-js`, `tinycolor2`, `color` or similar color libraries.
-- **Color-literal check** (`tools/check-colors.mjs`, part of `verify`): fails on hex, `rgb()`, `hsl()`, `oklch()` and named colors in `src/**/*.{ts,tsx,css}`, except in `src/theme/generated/`, the seed presets in `src/logic/theme.ts`, and the black and white in `print.css`.
+- **Color-literal check** (`tools/check-colors.ts`, part of `verify`): fails on hex, `rgb()`, `hsl()`, `oklch()` and named colors in `src/**/*.{ts,tsx,css}`, except in `src/theme/generated/`, the seed presets in `src/logic/theme.ts`, and the black and white in `print.css`.
 - **Import boundaries** (enforced with dependency-cruiser or eslint-plugin-boundaries): `logic/` imports nothing from React, Mantine, the DOM or Apps Script; `chromagentic` is imported only by `src/logic/theme.ts` and `tools/`; `@mantine/*` is imported only by UI folders (`App.tsx`, `theme/`, `components/`, `admin/`, `storefront/`, `invoice/`); `dayjs` is imported only by date-picker adapters in `components/dates/`; `storefront/` and `invoice/` never import from `admin/`; only adapter files under `apps-script/src` touch Google services.
 - A test that fails whenever the headers `setup()` writes differ from `schema.ts`.
 - A test that fails when `src/theme/generated/defaultTheme.ts` differs from what the generator produces today (run `npm run theme:default` to refresh).
@@ -206,7 +206,7 @@ One TypeScript codebase produces two outputs: the React site (deployed to GitHub
 | Deploy | GitHub Actions: install, test, build, upload Pages artifact, deploy | Set `VITE_BASE` to the repository name so assets resolve under a project path |
 | Script bundle | esbuild, run by `npm run build:script` | Emits `dist-script/shop.gs` (including Chromagentic) and copies it to `public/script/` so the site serves the latest script for bakers to copy |
 
-Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level function declarations, so `tools/build-script.mjs` must append thin wrappers that call into the bundled code.
+Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level function declarations, so `tools/build-script.ts` must append thin wrappers that call into the bundled code.
 
 ```
 /
@@ -227,7 +227,7 @@ Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level f
     src/      Main.ts Auth.ts Sheets.ts Goods.ts Drive.ts Orders.ts
               Reports.ts Notify.ts Setup.ts Theme.ts Triggers.ts
     appsscript.json
-  tools/      build-script.mjs  build-default-theme.mjs  check-colors.mjs  mock-shop-server/
+  tools/      build-script.ts  build-default-theme.ts  check-*.ts (run with tsx)  mock-shop-server/
   tests/      fixtures/ (seed.json, expected-open-orders.json, expected-bake-list.json)
               setup.ts  renderWithProviders.tsx
   docs/       SETUP.md  ONBOARDING.md  DATA_MODEL.md  DECISIONS.md
@@ -587,7 +587,7 @@ Common errors to detect and explain: a `/dev` URL instead of `/exec`; access not
 
 1. 🔧 Create a public GitHub repository and set Pages to deploy from GitHub Actions.
 2. 🔧 Create a free Google Cloud project and an OAuth Web client ID with the origin `https://USERNAME.github.io`; no billing is needed. Put the client ID in `src/config.ts`.
-3. 🔧 In the Chromagentic repository, add `"prepare": "npm run build"` to `package.json` (so installing from GitHub builds the `dist` folder), then tag a release. Give the agent the release's commit SHA to pin in BakeDesk's `package.json` as `github:NateBaldwinDesign/Chromagentic#SHA`.
+3. ✅ Chromagentic is a Git submodule at `vendor/chromagentic` (pinned to v0.3.0). No change to the Chromagentic repository is needed. Clone BakeDesk with `git clone --recurse-submodules`, or run `git submodule update --init` after cloning.
 4. 🔧 Run `npm run build:script`, create a Sheet named 'BakeDesk template', paste the script in, share it as 'Anyone with the link: Viewer', and record its ID in `src/config.ts`.
 5. 🔧 Create your own shop by walking through the wizard (this is the first real test).
 6. 🔧 On the iPhone: install the web app, sign in, and enable alerts.
@@ -722,8 +722,8 @@ flowchart LR
   D --> I["Notify.ts email colors"]
 ```
 
-- **Install:** `chromagentic` in `package.json` as `github:NateBaldwinDesign/Chromagentic#SHA` (owner step 3 in Section 13.2). Only `src/logic/theme.ts` and `tools/` import it.
-- **Default theme at build time:** `npm run theme:default` runs `tools/build-default-theme.mjs`, which calls `buildShopTheme('#4F5D2F')` and writes `src/theme/generated/defaultTheme.ts`. The app uses it before any shop data arrives (Connect screen, landing page, first paint) and whenever a shop has no valid accent. A test fails if the file is stale.
+- **Install:** a Git submodule at `vendor/chromagentic`, pinned to a commit. The `chromagentic` import is an alias (in `vite.config.ts` and `tsconfig.json`) to its TypeScript source, so no build step or npm publish is needed; `npm install` checks the submodule is present, and CI checks out with `submodules: true`. To update: `git -C vendor/chromagentic fetch && git -C vendor/chromagentic checkout <tag>`, run `npm run theme:default`, then commit. Only `src/logic/theme.ts` and `tools/` import it.
+- **Default theme at build time:** `npm run theme:default` runs `tools/build-default-theme.ts`, which calls `buildShopTheme('#4F5D2F')` and writes `src/theme/generated/defaultTheme.ts`. The app uses it before any shop data arrives (Connect screen, landing page, first paint) and whenever a shop has no valid accent. A test fails if the file is stale.
 - **Shop theme at run time:** the shop script builds and caches it (Section 6). The browser never runs Chromagentic except on the admin Appearance screen, where a lazy-loaded chunk gives a live preview using the same `buildShopTheme`.
 
 ### 15.3 Generation rules (`src/logic/theme.ts`)

@@ -1,0 +1,44 @@
+## 4. Data model (Google Sheet)
+
+**Conventions:** header row in row 1, frozen. The script finds columns by header name, never by position, ignores unknown columns, and tolerates manual edits made in Sheets (validate on read). Dates are text `YYYY-MM-DD` and times `HH:MM` in the shop's timezone (a Settings value), never JavaScript Date objects. Money is stored in dollars with two decimals but computed as integer cents. Booleans are `TRUE`/`FALSE`. JSON columns hold compact JSON. IDs are short random strings; orders also get a readable number like `2026-0042`. Every tab has `created_at` and `updated_at` unless noted. All writes run inside `LockService.getScriptLock()`.
+
+`setup()` creates every tab with headers, default Settings, the Drive folders (Section 7) and the triggers, and is safe to run twice.
+
+**Settings** (`key, value, public`): `business_name, tagline, timezone, currency, logo_file_id, cover_file_id, accent_color, announcement_text, announcement_on, paused, lead_time_days, max_orders_per_day, booking_horizon_months, deposit_mode (percent|flat|none), deposit_value, terms_text, terms_required, default_pickup_address, venmo_handle, cashapp_cashtag, paypal_handle, zelle_contact, payment_notes, order_counter, notify_email_on, push_provider (none|ntfy|onesignal), ntfy_topic, drive_root_id, drive_goods_photos_id, drive_inspiration_id, drive_recipes_id, drive_receipts_id, drive_backups_id, script_version, schema_version`. Only rows with `public = TRUE` reach the storefront.
+
+**`accent_color`** (public): the shop's one chosen color as `#RRGGBB`, default `#4F5D2F` (deep olive). It is the only color stored anywhere; every other color is generated from it (Section 15). On read, the script accepts `#RGB` or `#RRGGBB` (any case) and normalizes to uppercase `#RRGGBB`; anything else falls back to the default, writes a Log row, and shows the baker a 'Your accent color in the Sheet isn't valid' notice under More. The v2 keys `brand_primary` and `brand_background` are removed; if a v2 sheet has `brand_primary`, the migration copies it into `accent_color`.
+
+**Categories:** `category_id, name, description, sort, active`
+
+**Goods** (the catalog; one row per good): `good_id, name, description, category_id, image_file_id, image_url, recipe_doc_id, recipe_url, yield_qty, yield_unit, allergens, internal_notes, sellable, status (Active|Hidden|Archived), price_type (fixed|variable|none), price, unit_label, pieces_per_unit, min_qty, max_qty, qty_step, options_json, allow_inspiration_photos, featured, available_dates, available_weekdays, stock_mode (none|total|per_date), stock, instant_invoice, sort`. Goods with `sellable = FALSE` (for example a frosting) appear only in the catalog and recipes. Archived goods stay so old orders keep their history.
+
+`options_json` is an array of option groups, for example a Flavor group with required `true` and choices each holding a label and a price change. The chosen choice labels are stored on the order line as `variant`, for example `Flavor: Chocolate Chip`.
+
+**RecipeIngredients:** `good_id, line_no, ingredient, qty, unit, note`
+
+**FormQuestions** (order-level questions): `question_id, label, print_label, type (choice|text|longtext|number|date), options (pipe-separated, optional +amount), required, scope (all|good|category), scope_ids, sort, active`
+
+**BlockedDates:** `date, reason`
+
+**Adjustments:** `adj_id, name, kind (tax|fee|discount), mode (flat|percent), amount, taxable (fees only), coupon_code, active, auto_apply`
+
+**Customers:** `customer_id, name, email, phone, notes_internal, first_order_date` (upserted by email or phone on each order)
+
+**Orders:** `order_id, order_number, status, source (customer_form|manual|instant), customer_id, customer_name, customer_email, customer_phone, due_date, due_time, fulfillment (pickup|delivery|shipping), address, answers_json, customer_notes, internal_notes, photo_file_ids, subtotal, adjustments_json, total, deposit_required, amount_paid, balance_due, invoice_token, invoice_sent_at, invoice_first_viewed_at, customer_marked_paid_at, paid_at, completed_at, receipt_pdf_file_id`
+
+**OrderItems:** `order_id, line_no, good_id, good_name (snapshot), variant, qty, unit_price, line_total, item_note, due_date, order_status`. The last two columns are copies the script refreshes on every order change, so the baker can build their own pivot tables and reports directly in Sheets. Custom one-off lines (no good) are allowed on manual orders.
+
+**Payments:** `payment_id, order_id, date, amount, method (venmo|zelle|cashapp|paypal|cash|other), note`
+
+**Sessions:** `token_hash, device_label, created_at, last_used_at, expires_at`
+
+**Log:** `ts, level, action, message` (trim to 2,000 rows)
+
+### Status model
+
+`Request` (customer submitted, not approved) → `Pending Deposit` (invoice sent, deposit not received) → `Confirmed` (deposit received) → `Paid` (balance cleared) → `Complete` (handed off). `Canceled` can be set from any status and releases reserved stock and capacity.
+
+**Automatic transitions:** payments reaching `deposit_required` move `Pending Deposit` to `Confirmed`; payments reaching `total` move the order to `Paid`. If `deposit_mode` is `none`, sending an invoice goes straight to `Confirmed`. The baker can always override a status. `balance_due = total - amount_paid`, recomputed by the server on every change.
+
+**Open orders** (used by printing and the default Orders list) = `Pending Deposit`, `Confirmed` and `Paid`. `Request` is included only when the baker turns that toggle on.
+

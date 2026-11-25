@@ -1,0 +1,25 @@
+import type { ReactElement } from 'react';
+import { render } from '@testing-library/react';
+import { AppProviders, createQueryClient } from '../src/AppProviders';
+import { buildShopTheme } from '../src/logic/theme';
+
+interface Options {
+  /** Build the shop theme from this accent instead of using the default olive theme. */
+  accent?: string;
+  colorScheme?: 'light' | 'dark';
+}
+
+/** Renders a component inside the app's real providers (plan Section 14.1). */
+export function renderWithProviders(ui: ReactElement, { accent, colorScheme = 'light' }: Options = {}) {
+  const queryClient = createQueryClient();
+  queryClient.setDefaultOptions({ queries: { retry: false } });
+  return render(
+    <AppProviders
+      shopTheme={accent ? buildShopTheme(accent) : undefined}
+      forceColorScheme={colorScheme}
+      queryClient={queryClient}
+    >
+      {ui}
+    </AppProviders>,
+  );
+}

@@ -1,0 +1,94 @@
+# Decisions
+
+Newest entries go at the bottom of each list. `npm run check:deps` fails unless every package in `package.json` is named here in backticks.
+
+## Entry template
+
+```md
+### D-NNN Title (YYYY-MM-DD)
+- **Context:** what needed deciding and why.
+- **Options:** the choices considered.
+- **Decision:** what we chose.
+- **Consequences:** what this makes easier or harder; follow-ups.
+```
+
+## Confirmed by the owner (from plan Section 1)
+
+| ID | Topic | Decision |
+| --- | --- | --- |
+| D-001 | Hosting | GitHub Pages from a public repo, deployed by GitHub Actions |
+| D-002 | Front end | Vite + React + TypeScript (strict) |
+| D-003 | UI layer | Mantine 9: core, hooks, form, dates, notifications, modals, store |
+| D-004 | Color engine | Chromagentic builds every color, pinned to one commit |
+| D-005 | Shop theme | Each baker picks one accent color, saved in their Sheet; the full palette comes from it |
+| D-006 | Default look | Deep olive accent `#4F5D2F` with muted, earthy neutrals |
+| D-007 | Neutrals | Softly tinted by the baker's accent |
+| D-008 | Color modes | Light and dark only (system setting or a per-device choice) |
+| D-009 | Where colors are built | In the shop's Apps Script, sent with storefront and invoice data |
+| D-010 | Users and data | Many bakers, each on their own Google account; no shared server or database |
+| D-011 | Admin login | Google sign-in |
+| D-012 | Device | iPhone, installed as a PWA from Safari |
+
+Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner answers them.
+
+## Build decisions (2026-11-25)
+
+### D-013 Chromagentic as a Git submodule
+- **Context:** Chromagentic is not on npm. The owner asked for the quickest install that works.
+- **Options:** npm `github:` dependency (needs a build step in Chromagentic); a copied folder (drifts); a Git submodule.
+- **Decision:** Git submodule at `vendor/chromagentic`, pinned to v0.3.0 (`edbb25f`). Vite, Vitest, TypeScript and esbuild import it through the alias `chromagentic` → `vendor/chromagentic/src/index.ts`. `tools/ensure-submodules.mjs` runs on `postinstall` and explains what to do if the folder is empty. The engine's runtime dependency `colorjs.io` is installed here.
+- **Consequences:** clone with `git clone --recurse-submodules`; CI checks out with `submodules: true`. Upgrading means moving the submodule commit, running `npm run theme:default`, and reviewing the snapshot diff. No changes to Chromagentic were needed.
+
+### D-014 Chromagentic 0.3 issues and workarounds (report to the owner, who maintains Chromagentic)
+1. **`steps` plus `roles` in one call breaks the accent hover and active colors.** Workaround: `src/logic/theme.ts` makes two engine calls, one for roles and one for the ten-step palettes.
+2. **`steps` turns off status color harmonization.** Workaround: run `harmonizeFeedback` first and pass the results in as named colors.
+3. **Status colors have no `-border` role.** Workaround: custom `{name}-border` and `text-on-{name}` roles.
+4. **The color-blind adjustment can pull status colors down to about 4.5:1.** Workaround: status roles ask for a minimum contrast of 5.4 so they land above 4.5 after adjustment.
+5. **The color-blind check misses by a hair for gray accents.** The test allows `CVD_ROUNDING_SLACK` of 0.1.
+
+### D-015 Theme details that differ from the plan's first draft
+- The generated default theme differs slightly from the sample values in plan Section 15.3. Generated light: background `#f7f5ec`, text `#2e2c25`, accent `#4b582b`. Dark: background `#0c0b06`, accent `#6e7d4e`. The generator is the source of truth; the snapshot test guards it.
+- Three extra accent roles: `accentTint`, `accentTintHover`, `accentText` (for light, tinted surfaces and accent-colored text).
+- Dark palette index 3 uses neutral step 5 so borders stay visible.
+- Feedback colors use the same value for filled and filled-hover.
+- Mantine hues the app does not use map to gray, so stray `color="blue"` props cannot introduce off-theme colors.
+- Filled is the default variant for Button, ActionIcon, Chip, Badge and ThemeIcon. Selected options use the `option` class; Stepper sets `--stepper-icon-color` so text on the accent stays readable.
+
+### D-016 Mantine theme without `Component.extend()`
+- **Context:** `Component.extend()` imports each component's runtime code, which put every themed component into the first-load bundle (226 KB gzipped).
+- **Decision:** `src/theme/mantineTheme.ts` uses plain objects with type-only imports and a small `sized()` helper for size variables.
+- **Consequences:** the entry dropped to about 170 KB gzipped. Keep this pattern for new component defaults.
+
+### D-017 Storefront and invoice bundle budget (open, needs the owner)
+- **Context:** plan Section 11 sets 120 KB gzipped JS for the storefront and invoice pages. Today each is about 181 KB. React plus React Router alone are about 96 KB; Mantine core about 78 KB.
+- **Options:** switch to `zod/mini` (saves about 20 KB); move `ModalsProvider` and `DatesProvider` into the admin routes; per-component Mantine CSS instead of the full stylesheet (CSS is 41 KB gzipped); raise the budget.
+- **Decision for now:** `tools/check-budget.ts` enforces the 200 KB admin budget and only reports the storefront and invoice numbers. Spike S8 decides; this is a stop-and-ask gate.
+
+### D-018 Tooling choices
+- Repo tools are TypeScript files run with `tsx` (not `.mjs`), so they can import `src/logic` directly.
+- Apps Script globals are typed by hand in `apps-script/src/google-apps-script.d.ts` instead of adding `@types/google-apps-script`; only what we use is declared.
+- `apps-script/appsscript.json` asks for `spreadsheets.currentonly` only. Phase 2 adds Drive, Docs and mail scopes when those features land.
+- `ping` reports the shop name from the script property `shop_name`, else the spreadsheet name, else "My shop".
+- `@mantine/store` is allowed in `src/api/` (the connected-shops store), the one exception to "Mantine only in UI folders".
+- Import boundaries are enforced with ESLint (`no-restricted-imports` and `no-restricted-globals`) instead of adding dependency-cruiser or eslint-plugin-boundaries.
+- Placeholder app icons are drawn by `tools/build-icons.ts` from the default theme (no image library). Replace with real artwork later.
+
+## Packages
+
+| Package | Why |
+| --- | --- |
+| `react`, `react-dom` | UI runtime (D-002) |
+| `react-router` | Hash routing for GitHub Pages |
+| `@tanstack/react-query` | Data fetching and caching |
+| `@mantine/core`, `@mantine/hooks`, `@mantine/form`, `@mantine/dates`, `@mantine/notifications`, `@mantine/modals`, `@mantine/store` | UI layer (D-003) |
+| `dayjs` | Required by `@mantine/dates`; used only in `src/components/dates/` |
+| `zod` | Request and response validation, shared with Apps Script |
+| `colorjs.io` | Runtime dependency of Chromagentic (D-013) |
+| `vite`, `@vitejs/plugin-react` | Dev server and production build |
+| `vite-plugin-pwa` | Service worker and web app manifest |
+| `postcss`, `postcss-preset-mantine`, `postcss-simple-vars` | Mantine's CSS setup |
+| `typescript`, `@types/node`, `@types/react`, `@types/react-dom` | Type checking |
+| `vitest`, `jsdom`, `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event` | Tests |
+| `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `globals` | Linting and the architecture rules |
+| `esbuild` | Bundles `src/logic` and the shop script into one Apps Script file |
+| `tsx` | Runs the TypeScript tools in `tools/` |
