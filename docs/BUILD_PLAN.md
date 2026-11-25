@@ -1,0 +1,814 @@
+# Build Plan: BakeDesk, a Free, Multi-Shop Home Bakery App
+
+*A net-new rebuild of the Bakesy concept as a GitHub Pages web app and iPhone PWA where each baker's data lives in their own Google account (Sheet, Drive, Docs). Written for an AI coding agent and the human owner. Revised November 25, 2026 (v3: Mantine UI layer and Chromagentic color theming; v2: Vite + React, multi-shop, Drive-backed goods).*
+
+**Working name:** BakeDesk (placeholder; use `{{APP_NAME}}` in code so it is easy to rename).
+
+**Legend:** ✅ = confirmed by the owner. ⚠️ = assumption the owner has not yet confirmed (see Section 13.4). 🔧 = a step only the human owner can do.
+
+**Start here:** do Task zero (Section 0A) before anything else. Do not paste this whole document into every agent session; Task zero splits it into files, rules and skills so each session loads only what it needs.
+
+## 0. Rules for the AI agent (read first)
+
+1. **Cost stays at $0.** Use only free tiers that need no credit card, and only free open-source libraries. Never add a paid service. If something seems to need payment, stop and ask the owner.
+2. **Front end: Vite + React 19 + TypeScript (strict) + Mantine 9.** Mantine is the UI layer: components, hooks, forms, dates, notifications, modals and small app-wide stores (Section 14). Use React Router in hash mode, TanStack Query for server data and caching, `vite-plugin-pwa` (Workbox) for the PWA, and Vitest and React Testing Library for tests. Style with Mantine's theme, Mantine style props and CSS Modules that read Mantine and BakeDesk CSS variables. Use no other UI kit or CSS framework. Keep dependencies few; record each addition and its reason in `docs/DECISIONS.md`.
+3. **The shop's own server code is the authority.** The browser may compute prices and availability for display, but the shop's Apps Script must recompute and validate on every write. Never trust a price, date, status or quantity sent by a client.
+4. **One logic library, tested once.** Availability, totals, aggregation and color-theme generation live in `src/logic/` as pure TypeScript with no DOM access. `npm run build:script` bundles it with esbuild into plain JavaScript for Apps Script, so the browser and the server run identical code. Cover it with Vitest using the fixture in Section 9.5.
+5. **Every color comes from Chromagentic.** Never hand-pick, hard-code or adjust a UI color, and never use another color library (including Mantine's colors generator). Colors are generated from the shop's single accent color by `src/logic/theme.ts` and reach the UI only through the Mantine theme and CSS variables (Section 15).
+6. **Work in phases (Section 12).** Finish, test and deploy each phase before the next. After each phase, report what works, what was skipped and which assumptions you made.
+7. **Never invent credentials, IDs or URLs.** Use placeholders such as `{{GOOGLE_CLIENT_ID}}` and `{{TEMPLATE_SHEET_ID}}` in `src/config.ts` and list each in `docs/SETUP.md` for the owner to fill in.
+8. **No shared data.** The shared GitHub repo and site hold code only. Each baker's customers, orders, photos and recipes live in that baker's own Google account. Never add a shared server, shared database or analytics that sees customer data.
+9. **Mobile first.** Design for a 390 px wide iPhone. Tap targets at least 44 px, input text at least 16 px, safe-area insets respected, light and dark mode supported, text legible at the system's larger sizes.
+10. **Escape everything.** Let React escape text. Use `dangerouslySetInnerHTML` only for Google Doc previews and only after DOMPurify sanitizing. In the Sheet, prefix any cell value that starts with `=`, `+`, `-` or `@` with an apostrophe to block formula injection.
+11. **Ask when blocked.** If a requirement is ambiguous or a spike fails, use the documented fallback, record it in `docs/DECISIONS.md`, and continue.
+
+**What changed in v3 of this plan:** Mantine 9 replaces hand-built components, React Hook Form and `tokens.css` (Section 14); each shop picks one accent color, saved in its Google Sheet, and Chromagentic generates the full light and dark palette from it, with a deep olive green and muted earthy neutrals as the default (Section 15). Review fixes: the legend pointed to a missing Section 16; `schemas.ts` versus `schema.ts`/`contracts.ts` naming is unified; PayPal is now listed consistently; Mantine defaults that would break the iPhone rules (14 px inputs that zoom, 36 px buttons) are corrected; the QR code dependency is called out.
+
+**What changed in v2:** the front end is Vite + React instead of vanilla JavaScript; the app now supports many bakers, each on their own Google account; and goods become a catalog with Drive photos and Google Doc recipes that stay usable outside the app.
+
+## 0A. Task zero: build the agent operating system first
+
+The first task is not code. It turns Section 0 and this plan into files the agent re-reads every session, so every later task starts with the same constraints, vocabulary and checks. A long plan in one document gets truncated, skimmed or contradicted across many sessions; short always-loaded rules, on-demand skills and automated checks enforce standards mechanically instead of by memory.
+
+### Deliverables
+
+| File | Purpose | Contents |
+| --- | --- | --- |
+| `AGENTS.md` (repo root, under about 200 lines) | The one always-loaded rule file | Project summary in 5 lines; the $0 rule; stack (including Mantine and Chromagentic); commands (`npm run dev`, `verify`, `build:script`, `theme:default`); the architecture and import rules below; coding, UI, color and security standards; definition of done; the stop-and-ask list; the path of every spec file and skill with a note to read the matching one before each task type. A fresh agent must be able to act correctly with only this file. |
+| `CLAUDE.md` | Same rules for Claude Code | One line telling the agent to follow `AGENTS.md` (or a symlink), so there is a single source |
+| `docs/spec/` | This plan, split | One file per section of this document, copied verbatim with no content edits, plus a `README.md` index saying which files to load for which kind of task |
+| `docs/GLOSSARY.md` | One vocabulary | Shop, shop ID, good, option, variant, request, open order, invoice token, Bake List, Open Orders sheet, accent color, shop theme, role, palette. Use these exact terms in code, UI copy and docs. |
+| `docs/DECISIONS.md` | Decision log | An entry template (context, options, decision, consequences, date), seeded with the confirmed decisions in Section 1 |
+| `docs/BACKLOG.md` | The work queue | Every phase broken into task cards (template below), each with an ID such as P3-T04, an order and dependencies |
+| `docs/templates/` | Reusable forms | `task-card.md`, `session-report.md`, `manual-iphone-checklist.md` |
+| `.claude/skills/NAME/SKILL.md` | On-demand playbooks | The skills listed below; tools that do not load skills read the file named in `AGENTS.md` instead |
+| Guardrails | Machine-enforced standards | `npm run verify`, lint rules, import-boundary check, color-literal check, bundle budget and the CI workflow described below |
+
+### Skills to create
+
+Each skill is a folder with a `SKILL.md`: front matter with a name and a one-line description that says *when* to use it, then steps, do and don't lists, a copy-paste template, a checklist and one worked example.
+
+| Skill | Use when | Must contain |
+| --- | --- | --- |
+| `shared-logic-tdd` | Changing availability, totals, aggregation or theme generation | Write the failing Vitest case first using the Section 9.5 fixture; integer cents; no DOM access; confirm `build:script` still bundles |
+| `apps-script-endpoint` | Adding or changing an API action | The envelope; public versus admin; Zod validation; `LockService` on writes; cache invalidation; error codes; tests against in-memory stores; update the contract and changelog; bump the version |
+| `sheet-schema-change` | Adding a tab or column | Edit `src/logic/schema.ts` only; header-name lookup; write a migration and bump `schema_version`; update fixtures and the generated `DATA_MODEL.md`; never reorder or drop columns silently |
+| `mantine-ui` | Building or changing any UI | The component choice table in Section 14.3 (use a Mantine component before writing one); theme defaults that guarantee 44 px targets and 16 px inputs; style with theme props, Mantine variables and CSS Modules only; no color literals; accessibility props (labels, `aria-*`, focus); the `renderWithProviders` test helper; one worked example screen |
+| `theming-and-color` | Touching colors, the theme, the Appearance screen, emails' colors or `theme-color` | The pipeline and mapping tables in Section 15; never hand-edit generated files; run `npm run theme:default` after any generator change; the contrast test matrix; how to read Chromagentic warnings to the owner |
+| `chromagentic` (installed, not written) | Any color decision | Installed from `NateBaldwinDesign/Chromagentic` with `gh skill install`, pinned to the same commit as the npm dependency, so the agent has the engine's own color guidance |
+| `admin-screen` | Building an admin screen | Route registration; the TanStack Query hook pattern; Mantine layout (`AppShell`, `Stack`, `Drawer` sheets); a state matrix (loading with `Skeleton`, empty, error, offline, success, very long text); 44 px targets; accessibility; safe areas; both color schemes and a non-default accent; a component test |
+| `storefront-and-invoice` | Customer-facing pages | No admin imports; bundle budget; applying the shop theme from the API; privacy note; abuse-protection fields; errors that keep the customer's input; copy tone |
+| `print-report` | Print views | The `print.css` rules from Section 9.1 (force black on white whatever the theme); fixture snapshot tests; the iPhone print checklist |
+| `drive-and-docs-assets` | Photos and recipe Docs | Folder layout; sharing levels; URL formats; size limits; never delete a user's files without confirmation |
+| `ios-pwa-check` | Anything touching the manifest, service worker, install, push or print | The manual iPhone checklist; cache rules; update flow |
+| `security-review` | Before finishing anything that touches auth, public endpoints, sharing or HTML rendering | The Section 5 checklist; rules 3 and 10; the question 'what can an anonymous caller do here?' |
+| `onboarding-docs` | Wizard and `ONBOARDING.md` | Step wording standard; screenshot placeholders; the error catalog from Section 13.1 |
+| `release-and-report` | The end of every task | Run `verify`, deploy, fill the session report, update docs and backlog, list assumptions |
+
+### Automated guardrails
+
+- `npm run verify` = strict typecheck, ESLint, the color-literal check, Vitest, production build, `build:script` and the bundle-size budget from Section 11. CI runs the same command and a failure blocks deploy.
+- **Lint rules:** no `any`; no `dangerouslySetInnerHTML` outside `RecipePreview`; no direct `fetch` outside `api/client.ts`; no `localStorage` or `sessionStorage` outside `storage.ts`; no `console.log` in production code; exhaustive `switch` on order status; no inline `style` color properties; no imports from `@mantine/colors-generator`, `chroma-js`, `tinycolor2`, `color` or similar color libraries.
+- **Color-literal check** (`tools/check-colors.mjs`, part of `verify`): fails on hex, `rgb()`, `hsl()`, `oklch()` and named colors in `src/**/*.{ts,tsx,css}`, except in `src/theme/generated/`, the seed presets in `src/logic/theme.ts`, and the black and white in `print.css`.
+- **Import boundaries** (enforced with dependency-cruiser or eslint-plugin-boundaries): `logic/` imports nothing from React, Mantine, the DOM or Apps Script; `chromagentic` is imported only by `src/logic/theme.ts` and `tools/`; `@mantine/*` is imported only by UI folders (`App.tsx`, `theme/`, `components/`, `admin/`, `storefront/`, `invoice/`); `dayjs` is imported only by date-picker adapters in `components/dates/`; `storefront/` and `invoice/` never import from `admin/`; only adapter files under `apps-script/src` touch Google services.
+- A test that fails whenever the headers `setup()` writes differ from `schema.ts`.
+- A test that fails when `src/theme/generated/defaultTheme.ts` differs from what the generator produces today (run `npm run theme:default` to refresh).
+- A CI check that every new dependency has an entry in `docs/DECISIONS.md`.
+
+### Contract-first and testable seams
+
+- `src/logic/schema.ts` defines the Sheet tabs and columns; `src/logic/contracts.ts` holds the Zod schemas for every API request and response, including the `ShopTheme` object (Section 15.4). `setup()`, the API client, the generated `DATA_MODEL.md` and the tests all read them. After Task zero the code is authoritative and the tables in Sections 4 and 6 are only the initial spec.
+- Google access goes through small interfaces (`SheetStore`, `DriveStore`, `Mailer`, `Clock`) with in-memory implementations. A local mock shop server serves the real API envelope from those stores, so the React app and Playwright end-to-end tests run with no Google account. The Apps Script files only wire up the Google implementations, which are checked by the manual checklists.
+
+### Task card template
+
+Every backlog item has: ID and title; goal (one sentence, a user-visible outcome); spec files to read; skills to load; files expected to change; constraints that matter here; acceptance criteria (testable, with fixture numbers where relevant); out of scope; verification commands; human check needed (yes or no, and what); dependencies.
+
+### Session protocol (every task)
+
+1. Read `AGENTS.md`, the task card, the listed spec files and the listed skills.
+2. Restate the goal and write a short plan (files, tests, risks) before editing. If the card conflicts with the spec or is ambiguous, stop and ask.
+3. Write or update tests first for logic and endpoints.
+4. Implement the smallest change that meets the acceptance criteria and touch nothing outside the card's scope.
+5. Run `npm run verify`, fix every failure, skip no tests.
+6. Fill the session report: what changed, tests added, assumptions, decisions logged, follow-ups, and manual checks the owner must do.
+7. Update `BACKLOG.md` and docs, then commit with the card ID.
+
+### Stop-and-ask gates
+
+The agent must pause for the owner:
+
+- After the Phase 0 spikes (choose the sign-in path, push default, image URL style, and confirm Chromagentic runs inside Apps Script).
+- Before adding any dependency, service or feature that could cost money.
+- Before any change that deletes or rewrites existing Sheet data or Drive files.
+- Before changing anything in Section 5 (sign-in and security).
+- Before changing the default accent color, the neutral rules or the role-to-Mantine mapping in Section 15.
+- When a bundle budget in Section 11 cannot be met.
+- When two spec sections conflict or an acceptance criterion cannot be met.
+- After Phases 4 and 5, for owner acceptance on a real iPhone.
+
+### Acceptance for Task zero
+
+- `npm run verify` passes in CI on an otherwise empty app shell that renders inside `MantineProvider` with the default olive theme.
+- **Cold-start test:** a fresh agent session, given only the repository and one trivial card ('add a Settings key and show it under More'), finishes it correctly by following `AGENTS.md` and the skills and produces a filled session report. If it deviates, fix the rules or skills, not the code.
+- The owner reviews `AGENTS.md` and the skill list before Phase 0 starts.
+
+## 1. Goal, scope and decisions
+
+**Goal:** a free, phone-first app that any home baker can run on their own Google account. It covers a public order form, a request-to-invoice-to-paid workflow, an availability calendar, order tracking, and a goods catalog whose photos and recipes live in the baker's Google Drive. It adds two print outputs Bakesy lacks: an **Open Orders sheet** (who ordered what, with details) and a **Bake List** (total quantity of each item to bake). The owner is shop number one; the same code serves any other baker.
+
+**Why these features:** the research ranked these baker pains highest: orders scattered across DMs, unpaid or abandoned orders, unpaid time on inquiries, incomplete order details, overbooking, and weak pricing and records. Each feature below answers one of them.
+
+**Why multi-user is free but not one-click:** Google offers no free way for a public web form to write into someone's Sheet without that person's credentials. So each baker runs a small private backend (Google Apps Script) inside their own Google account, set up once in about 10 minutes. The upside: no server to pay for, no shared database, and customer data never leaves the baker's Google account.
+
+| Topic | Decision | Status |
+| --- | --- | --- |
+| Hosting | GitHub Pages from a public repo, deployed by GitHub Actions (the owner wrote 'hub pages'; GitHub Pages assumed) | ✅ |
+| Front end | Vite + React + TypeScript | ✅ |
+| UI layer | Mantine 9: core, hooks, form, dates, notifications, modals, store | ✅ |
+| Color engine | Chromagentic generates every color; installed from GitHub, pinned to a commit | ✅ |
+| Shop theme | Each baker picks one accent color, saved in their Sheet; the full palette is generated from it | ✅ |
+| Default look | Deep olive green accent (`#4F5D2F`) with muted, earthy neutrals | ✅ |
+| Neutrals | Softly tinted by the baker's accent so the whole UI matches it | ✅ |
+| Color modes | Light and dark (system setting, or a per-device choice) | ✅ |
+| Where colors are built | In the shop's Apps Script, sent with storefront and invoice data | ✅ |
+| Users | Many bakers, each on their own Google account; no shared server | ✅ |
+| Database | A Google Sheet in the baker's Drive that they can open and edit | ✅ |
+| Goods catalog | One Sheet row per good with name, description, Drive image and a Google Doc recipe | ✅ |
+| Admin login | Google sign-in | ✅ |
+| Order intake | Public customer form and manual entry | ✅ |
+| Payments | Venmo, Zelle and Cash App details on an invoice page, plus a printable receipt | ✅ |
+| PayPal as a fourth payment method (it already appears in Settings and the invoice page) | Optional, off unless a handle is set | ⚠️ |
+| Owner alerts | Email and iPhone push (method chosen in the Phase 0 spike) | ✅ |
+| Device | iPhone, installed as a PWA from Safari | ✅ |
+| Per-baker setup of about 10 minutes is acceptable | One-time copy-and-deploy wizard | ⚠️ |
+| Open orders | Pending Deposit, Confirmed and Paid; unapproved Requests behind a toggle | ⚠️ |
+| Flavors and sizes | Optional options per good, totaled separately on the Bake List | ⚠️ |
+| Customer contact | Name plus at least one of email or phone | ⚠️ |
+| Recipe storage | Google Doc holds the method; Sheet rows hold ingredient quantities | ⚠️ |
+| Reviews, discount codes, dashboard | Late-phase extras | ⚠️ |
+
+**Out of scope for v1:** card processing, shipping or delivery logistics, tax filing, a marketplace, SMS (not free), customer accounts, in-app customer chat, native apps, a shared multi-tenant server, high-contrast and low-contrast color schemes, customer-chosen colors, custom fonts.
+
+**Deliberate improvements over Bakesy:** line-level options so the Bake List totals by flavor; built-in Open Orders and Bake List prints; an 'I sent payment' button that alerts the baker; a 'send by text' share sheet with a prefilled message; per-date stock limits and a daily order cap that reserve capacity as requests arrive; all data, photos and recipes usable directly in Sheets, Drive and Docs; and a one-color shop theme that stays readable in light and dark mode whatever color the baker picks.
+
+## 2. Architecture
+
+One static React site is shared by everyone; every baker's data and private API live in that baker's own Google account. The site never stores data.
+
+&#91;embedded content: architecture · one shared site, one private backend per baker\]
+
+Browsers load the code from GitHub Pages, then call the baker's own script, which alone touches the Sheet, Drive and email. The dashed arrows show code delivery; the solid arrows carry data.
+
+| Piece | Technology | Purpose |
+| --- | --- | --- |
+| Shared web app | Vite + React + Mantine build served by GitHub Pages | Admin app, customer storefront and invoice page in one site, split into lazy-loaded chunks so customers download only the storefront |
+| Admin app | Route `#/admin`, installable on iPhone | Orders, schedule, goods, printing, settings |
+| Storefront | Route `#/s/SHOP_ID` | Public menu, availability and order request form |
+| Invoice page | Route `#/i/SHOP_ID/TOKEN` | Customer sees balance, payment links, printable receipt |
+| Shop backend | One Google Apps Script web app bound to the baker's Sheet (Execute as: Me, Access: Anyone) | The shop's private API: reads, writes, business rules, theme generation, email, push, Drive and Docs work |
+| Database | The baker's Google Sheet | Source of truth, editable by hand, including the shop's accent color |
+| Files | Folders in the baker's Drive; recipes as Google Docs | Goods photos, inspiration photos, recipes, PDF receipts, backups |
+| Identity | Google Identity Services with one shared OAuth client ID (scopes: openid and email only) | Proves who is signing in; the shop script accepts only the shop owner's email |
+| Email | Apps Script `MailApp` from the baker's Gmail | Owner alerts, customer invoices and reminders |
+| Push | ntfy.sh topic or OneSignal free web push | New-order alerts on the iPhone (Phase 0 picks the default) |
+| Scheduled jobs | Apps Script time-driven triggers | Reminders and weekly Sheet backups |
+
+**Request pattern:** the browser sends `fetch` POST requests to the shop's Apps Script `/exec` URL with `Content-Type: text/plain;charset=utf-8` and a JSON body. This avoids a CORS preflight, which Apps Script cannot answer. Send no custom headers. Apps Script cannot set HTTP status codes, so every response is HTTP 200 with a JSON envelope (Section 6). The admin app keeps a list of connected shops in `localStorage`; customers reach a shop through the shop ID in the link.
+
+**Limits to design around** (Google's published consumer-account quotas, which apply per baker, so they never pool across shops): about 100 email recipients a day, 20,000 URL fetch calls a day, 90 minutes of trigger runtime a day, 6 minutes per execution, 30 simultaneous executions. One baker stays far below these. Cold starts add roughly 1 to 3 seconds, so show skeleton loaders and cache read-only data.
+
+**Why the admin app talks to the shop script, not to Google's APIs directly:** a browser-only OAuth token lasts about an hour and re-authorizing needs a popup, which is unreliable inside an installed iPhone web app. Routing admin calls through the shop script gives one auth model (a long-lived session), keeps every Google permission inside the baker's own script, and lets the script do multi-step Drive, Docs and Sheet work in one call.
+
+**Why the shop script builds the colors:** customers should not download a color engine (about 35 KB compressed) to see a menu. The script already runs the shared logic library, so it builds the shop theme from the accent color once, caches it, and sends a small finished `ShopTheme` (Section 15.4) with `storefront.get` and `invoice.get`. Only the admin Appearance screen loads the engine in the browser, for a live preview.
+
+## 3. Tech stack and repository structure
+
+One TypeScript codebase produces two outputs: the React site (deployed to GitHub Pages) and a single JavaScript file for each baker's Apps Script.
+
+| Concern | Choice | Notes |
+| --- | --- | --- |
+| Build and UI | Vite, React 19, TypeScript (strict) | Lazy-load admin, storefront and invoice routes as separate chunks. Mantine 9 requires React 19.2 or later. |
+| UI components | Mantine 9 (`@mantine/core`, `@mantine/hooks`) | Section 14; pin one exact version for every `@mantine/*` package |
+| Routing | React Router in hash mode | Routes `#/admin/...`, `#/s/:shopId`, `#/i/:shopId/:token`; GitHub Pages has no server rewrites |
+| Data and cache | TanStack Query with its cache persisted to IndexedDB | Lets the admin app show last-synced data offline |
+| Small app-wide state | `@mantine/store` | Active shop, offline flag, install-banner dismissal; never server data (that is TanStack Query's job) |
+| Forms and validation | `@mantine/form` with its built-in `schemaResolver` and Zod | Zod schemas live in `src/logic` and are bundled into the script too, so client and server validate identically. No extra resolver package is needed. |
+| Dates in the UI | `@mantine/dates` (requires `dayjs`) | Mantine 9 date pickers use `YYYY-MM-DD` strings, matching the Sheet. `dayjs` is allowed only inside date-picker adapters; `src/logic` stays date-library-free. |
+| Toasts and dialogs | `@mantine/notifications`, `@mantine/modals` | Undo toasts, error toasts, confirm dialogs for destructive actions |
+| Color | Chromagentic, installed from GitHub and pinned to a commit | The only source of colors (Section 15). Depends on `colorjs.io` (MIT). |
+| PWA | `vite-plugin-pwa` (Workbox), update mode 'prompt' | Section 11 lists the iPhone requirements |
+| Styling | Mantine theme and style props, plus CSS Modules that read `--mantine-*` and `--bd-*` variables | PostCSS with `postcss-preset-mantine` and `postcss-simple-vars`; Mantine styles imported as `@mantine/*/styles.layer.css` so CSS Modules win without `!important`. Separate `print.css` for the print views. |
+| Sanitizing | DOMPurify | Only for Google Doc recipe previews |
+| Dates and money in logic | ISO date strings and integer cents, helpers in `src/logic` | No date library in logic; avoids timezone drift |
+| QR codes | One small free QR library, chosen in Phase 3 and logged in `DECISIONS.md` | Needed for the storefront link and the ntfy subscribe code; Mantine has no QR component |
+| Tests | Vitest and React Testing Library | Logic has the highest coverage; fixture in Section 9. A Vitest setup file adds the `matchMedia` and `ResizeObserver` stubs Mantine needs in jsdom. |
+| Deploy | GitHub Actions: install, test, build, upload Pages artifact, deploy | Set `VITE_BASE` to the repository name so assets resolve under a project path |
+| Script bundle | esbuild, run by `npm run build:script` | Emits `dist-script/shop.gs` (including Chromagentic) and copies it to `public/script/` so the site serves the latest script for bakers to copy |
+
+Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level function declarations, so `tools/build-script.mjs` must append thin wrappers that call into the bundled code.
+
+```
+/
+  index.html  vite.config.ts  postcss.config.cjs  tsconfig.json  package.json
+  public/   icons/ (180, 192, 512, maskable)   script/ (generated)
+  src/
+    main.tsx  App.tsx  routes.tsx  config.ts  storage.ts
+    api/      client.ts (envelope, errors)  shops.ts (connected shops)  queries.ts
+    auth/     google.ts  session.ts  pairing.ts
+    logic/    availability.ts  totals.ts  aggregate.ts  theme.ts
+              schema.ts  contracts.ts  index.ts
+    theme/    mantineTheme.ts (createTheme, component defaults)
+              shopTheme.ts (ShopTheme -> Mantine colors and CSS variables)
+              ShopThemeProvider.tsx  colorScheme.ts  generated/defaultTheme.ts
+    admin/    shell/ orders/ schedule/ goods/ print/ settings/ (incl. appearance/) setup/
+    storefront/   invoice/   components/ (incl. dates/)   styles/ (print.css)
+  apps-script/
+    src/      Main.ts Auth.ts Sheets.ts Goods.ts Drive.ts Orders.ts
+              Reports.ts Notify.ts Setup.ts Theme.ts Triggers.ts
+    appsscript.json
+  tools/      build-script.mjs  build-default-theme.mjs  check-colors.mjs  mock-shop-server/
+  tests/      fixtures/ (seed.json, expected-open-orders.json, expected-bake-list.json)
+              setup.ts  renderWithProviders.tsx
+  docs/       SETUP.md  ONBOARDING.md  DATA_MODEL.md  DECISIONS.md
+  .github/workflows/deploy.yml
+```
+
+**Testable seams and root files:** Apps Script code talks to Google only through small interfaces (`SheetStore`, `DriveStore`, `Mailer`, `Clock`) that have in-memory implementations for Node tests, and a `tools/mock-shop-server` serves the real API envelope from them so the React app and Playwright end-to-end tests run with no Google account. Task zero (Section 0A) also adds `AGENTS.md`, `CLAUDE.md`, `.claude/skills/` and `docs/spec/` at the repository root.
+
+## 4. Data model (Google Sheet)
+
+**Conventions:** header row in row 1, frozen. The script finds columns by header name, never by position, ignores unknown columns, and tolerates manual edits made in Sheets (validate on read). Dates are text `YYYY-MM-DD` and times `HH:MM` in the shop's timezone (a Settings value), never JavaScript Date objects. Money is stored in dollars with two decimals but computed as integer cents. Booleans are `TRUE`/`FALSE`. JSON columns hold compact JSON. IDs are short random strings; orders also get a readable number like `2026-0042`. Every tab has `created_at` and `updated_at` unless noted. All writes run inside `LockService.getScriptLock()`.
+
+`setup()` creates every tab with headers, default Settings, the Drive folders (Section 7) and the triggers, and is safe to run twice.
+
+**Settings** (`key, value, public`): `business_name, tagline, timezone, currency, logo_file_id, cover_file_id, accent_color, announcement_text, announcement_on, paused, lead_time_days, max_orders_per_day, booking_horizon_months, deposit_mode (percent|flat|none), deposit_value, terms_text, terms_required, default_pickup_address, venmo_handle, cashapp_cashtag, paypal_handle, zelle_contact, payment_notes, order_counter, notify_email_on, push_provider (none|ntfy|onesignal), ntfy_topic, drive_root_id, drive_goods_photos_id, drive_inspiration_id, drive_recipes_id, drive_receipts_id, drive_backups_id, script_version, schema_version`. Only rows with `public = TRUE` reach the storefront.
+
+**`accent_color`** (public): the shop's one chosen color as `#RRGGBB`, default `#4F5D2F` (deep olive). It is the only color stored anywhere; every other color is generated from it (Section 15). On read, the script accepts `#RGB` or `#RRGGBB` (any case) and normalizes to uppercase `#RRGGBB`; anything else falls back to the default, writes a Log row, and shows the baker a 'Your accent color in the Sheet isn't valid' notice under More. The v2 keys `brand_primary` and `brand_background` are removed; if a v2 sheet has `brand_primary`, the migration copies it into `accent_color`.
+
+**Categories:** `category_id, name, description, sort, active`
+
+**Goods** (the catalog; one row per good): `good_id, name, description, category_id, image_file_id, image_url, recipe_doc_id, recipe_url, yield_qty, yield_unit, allergens, internal_notes, sellable, status (Active|Hidden|Archived), price_type (fixed|variable|none), price, unit_label, pieces_per_unit, min_qty, max_qty, qty_step, options_json, allow_inspiration_photos, featured, available_dates, available_weekdays, stock_mode (none|total|per_date), stock, instant_invoice, sort`. Goods with `sellable = FALSE` (for example a frosting) appear only in the catalog and recipes. Archived goods stay so old orders keep their history.
+
+`options_json` is an array of option groups, for example a Flavor group with required `true` and choices each holding a label and a price change. The chosen choice labels are stored on the order line as `variant`, for example `Flavor: Chocolate Chip`.
+
+**RecipeIngredients:** `good_id, line_no, ingredient, qty, unit, note`
+
+**FormQuestions** (order-level questions): `question_id, label, print_label, type (choice|text|longtext|number|date), options (pipe-separated, optional +amount), required, scope (all|good|category), scope_ids, sort, active`
+
+**BlockedDates:** `date, reason`
+
+**Adjustments:** `adj_id, name, kind (tax|fee|discount), mode (flat|percent), amount, taxable (fees only), coupon_code, active, auto_apply`
+
+**Customers:** `customer_id, name, email, phone, notes_internal, first_order_date` (upserted by email or phone on each order)
+
+**Orders:** `order_id, order_number, status, source (customer_form|manual|instant), customer_id, customer_name, customer_email, customer_phone, due_date, due_time, fulfillment (pickup|delivery|shipping), address, answers_json, customer_notes, internal_notes, photo_file_ids, subtotal, adjustments_json, total, deposit_required, amount_paid, balance_due, invoice_token, invoice_sent_at, invoice_first_viewed_at, customer_marked_paid_at, paid_at, completed_at, receipt_pdf_file_id`
+
+**OrderItems:** `order_id, line_no, good_id, good_name (snapshot), variant, qty, unit_price, line_total, item_note, due_date, order_status`. The last two columns are copies the script refreshes on every order change, so the baker can build their own pivot tables and reports directly in Sheets. Custom one-off lines (no good) are allowed on manual orders.
+
+**Payments:** `payment_id, order_id, date, amount, method (venmo|zelle|cashapp|paypal|cash|other), note`
+
+**Sessions:** `token_hash, device_label, created_at, last_used_at, expires_at`
+
+**Log:** `ts, level, action, message` (trim to 2,000 rows)
+
+### Status model
+
+`Request` (customer submitted, not approved) → `Pending Deposit` (invoice sent, deposit not received) → `Confirmed` (deposit received) → `Paid` (balance cleared) → `Complete` (handed off). `Canceled` can be set from any status and releases reserved stock and capacity.
+
+**Automatic transitions:** payments reaching `deposit_required` move `Pending Deposit` to `Confirmed`; payments reaching `total` move the order to `Paid`. If `deposit_mode` is `none`, sending an invoice goes straight to `Confirmed`. The baker can always override a status. `balance_due = total - amount_paid`, recomputed by the server on every change.
+
+**Open orders** (used by printing and the default Orders list) = `Pending Deposit`, `Confirmed` and `Paid`. `Request` is included only when the baker turns that toggle on.
+
+## 5. Sign-in, multi-shop model and security
+
+### 5.1 What a shop is
+
+A **shop** = one Google Sheet + one Drive folder tree + one Apps Script web app deployment, all owned by one baker. The **shop ID** is the deployment ID taken from the web app URL `https://script.google.com/macros/s/ID/exec`. The app validates the ID against a strict pattern and only ever calls URLs of exactly that form, so a crafted link cannot point the app at an arbitrary server. The admin app stores connected shops (ID and name) in `localStorage` and lets a baker switch between them. Customers reach a shop at `#/s/ID`. v1 supports consumer Google accounts; Workspace domains that block public web apps are unsupported.
+
+**Endpoint classes:** *public* (no auth): `ping`, `storefront.get`, `order.submit`, `invoice.get`, `invoice.markSent`. *Admin* (session token required): everything else.
+
+### 5.2 Google sign-in with a long-lived session
+
+1. 🔧 The app owner creates one free Google Cloud project and one OAuth 2.0 Web client ID, with the site origin as an authorized JavaScript origin and only the `openid` and `email` scopes. All shops share this client ID. It is public by design, goes in `src/config.ts`, and is also baked into the script bundle as a constant. (Confirm Google's current consent-screen and verification rules for these basic scopes before launch.)
+2. The admin login screen loads Google Identity Services and shows the sign-in button. On success the browser holds an ID token (JWT).
+3. The browser calls the shop's `auth.login` with the token. The script verifies it with Google's token-info endpoint and checks that `aud` equals the client ID, the token is unexpired, `email_verified` is true, and `email` equals `Session.getEffectiveUser().getEmail()`, which is the shop owner. No allowlist is needed. One admin per shop in v1; a staff allowlist is a later extension.
+4. The script creates a random 256-bit session token, stores only its SHA-256 hash in the Sessions tab with a 30-day sliding expiry (at most 3 active sessions), and returns the raw token once.
+5. The browser keeps the token in `localStorage`, keyed by shop ID, and sends it in every admin request body. ID tokens last about an hour, which is why a server session is used.
+6. Sign out deletes the session row and the local token.
+
+### 5.3 iPhone fallback: device pairing
+
+A Home Screen web app keeps its storage separate from Safari, and Google sign-in inside installed web apps has had inconsistent reports. Build pairing regardless: while signed in, Settings creates an 8-character code valid for 5 minutes (stored in `CacheService`); the login screen accepts it through `auth.pairRedeem` and receives a session token. The owner can sign in once in Safari and pair the installed app. Phase 0 decides which path is primary.
+
+### 5.4 Abuse protection for the public form
+
+- Hidden honeypot field plus a minimum fill time of 3 seconds; reject silently on failure.
+- Server-side rate limits with `CacheService`: at most 1 submission per 60 seconds per email or phone, and 60 per day per shop; return a friendly message when exceeded.
+- Validate and trim all fields; cap lengths (name 80, notes 1,000, address 200); allow at most 3 photos of 800 KB each after the browser resizes them to 1,280 px JPEG.
+- Recompute prices, availability and stock on the server; reject on mismatch.
+- Never return the owner's email, session data, or any customer other than the one tied to a valid invoice token.
+
+### 5.5 Secrets, permissions and privacy
+
+- **Script Properties** hold optional secrets only: `ONESIGNAL_APP_ID` and `ONESIGNAL_API_KEY` for a baker who chooses OneSignal with their own free app. Never share one key across shops and never commit any secret.
+- **Script permissions** are declared in `appsscript.json`: spreadsheets, drive, documents, send mail, external requests, triggers and user email. The consent screen will say Google has not verified the app, because it is the baker's own unpublished script. The wizard must explain why this is safe (it is their copy, with readable code) and show how to continue.
+- **Drive sharing:** goods photos and the logo are link-view and unlisted so the storefront can show them; inspiration photos are link-view with unguessable IDs; recipes, receipts and backups stay private.
+- Invoice tokens are 24 or more random characters, never derived from the order number.
+- The site's operator cannot see any shop's data; say so on the landing page. Add a short privacy note to the order form describing what is collected and why.
+
+## 6. Backend API contract and server rules
+
+**Envelope:** the request body is JSON `{action, token?, payload}` sent as `text/plain`. The response is `{ok:true, data, version, serverTime}` or `{ok:false, error:{code, message}, version}`. Error codes: `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` (stock or availability changed), `UNAVAILABLE_DATE`, `RATE_LIMITED`, `SERVER`. `GET` with `?action=ping` is allowed for health checks.
+
+### Public actions
+
+| Action | Input | Output |
+| --- | --- | --- |
+| `ping` | none | script version, shop name, whether setup is complete |
+| `storefront.get` | none | public settings, the shop theme (`ShopTheme`, Section 15.4), categories, sellable Active goods (image URL, options, price rules), form questions, blocked dates, and per-date remaining capacity and stock for the booking horizon |
+| `order.submit` | customer, due date and time, fulfillment, address, lines (good, option choices, quantity, note), answers, notes, photos, honeypot, elapsed time | order number and status; invoice token when the good is set to instant invoice |
+| `invoice.get` | invoice token | that order's summary, the shop theme, payment instructions and receipt data; records the first view and alerts the owner once |
+| `invoice.markSent` | token, method, note | acknowledges the customer's 'I sent payment' and alerts the owner |
+
+### Admin actions (session token required)
+
+| Group | Actions |
+| --- | --- |
+| Auth | `auth.login`, `auth.pairCreate`, `auth.pairRedeem`, `auth.logout` |
+| Orders | `orders.list` (filters: status, date range, search), `orders.get`, `orders.save` (create or edit), `orders.setStatus`, `orders.addPayment`, `orders.sendInvoice`, `orders.duplicate`, `orders.cancel` |
+| Goods | `goods.list`, `goods.get`, `goods.save`, `goods.archive`, `goods.uploadImage`, `goods.linkImage` (from a pasted Drive link), `goods.createRecipeDoc`, `goods.recipePreview`, `goods.saveIngredients` |
+| Setup data | `categories.save`, `questions.save`, `adjustments.save`, `blocked.save`, `settings.get` (includes the shop theme), `settings.save` (validates `accent_color`; when it changes, rebuilds and returns the shop theme) |
+| Reports | `reports.openOrders`, `reports.bakeList`, `reports.exportCsv` |
+| System | `push.test`, `backup.run`, `system.checkUpdate` |
+
+### Server rules
+
+- **Availability.** A due date is orderable only if it is not blocked, falls inside the lead time and booking horizon, orders are not paused, and the day's non-canceled order count is below the daily cap. For each good: the date must match `available_dates` and `available_weekdays` when set; stock must cover the quantity under `stock_mode` (`total` or `per_date`); required option groups must have a valid choice. Requests reserve stock and capacity the moment they arrive; canceling releases them. Admin edits may override these checks with a warning.
+- **Totals** (integer cents): line total = (unit price + option price changes) x quantity; discounts apply to the subtotal; fees are added; tax applies to subtotal minus discounts plus fees marked taxable; round half up per line. Deposit follows `deposit_mode`. A good with `variable` or `none` price leaves the order total empty until the baker prices it, and such an order cannot be invoiced until priced.
+- **Theme.** `Theme.ts` calls `buildShopTheme(accent_color)` from `src/logic/theme.ts`. Cache the result in `CacheService` for 6 hours under the key `theme:{accent}:{THEME_GENERATOR_VERSION}`; a cache miss rebuilds it. `settings.save` with a new accent clears that cache and the storefront cache.
+- **Caching.** Cache `storefront.get` for 5 minutes in `CacheService` and clear it on any write to settings, goods, blocked dates or orders. Admin reads load whole tabs through one helper layer (`readTable`, `appendRow`, `updateRow`, batched `setValues`); that is comfortable to roughly 5,000 rows per tab.
+- **Time.** All date logic runs in the shop timezone with `Utilities.formatDate`.
+- **Versioning.** The script exports `SCRIPT_VERSION`; the app holds `MIN_SCRIPT_VERSION` and shows an update prompt when the script is older.
+- **Logging.** Write unexpected errors to the Log tab and return a generic message to the client.
+
+## 7. Goods registry: Drive photos, recipe Docs and Sheet integration
+
+Every good is one row in the Goods tab, with its photo in Drive and its recipe in Google Docs, so the baker can use all of it in Google's own apps with or without BakeDesk. The app creates and manages these assets; it never locks them in.
+
+```
+BakeDesk - {Business}/        created by setup(), next to the Sheet
+  Photos/Goods/               link-view, unlisted
+  Photos/Inspiration/         link-view, unguessable IDs
+  Recipes/                    private Google Docs, one per good
+  Receipts/                   private PDF invoices and receipts
+  Backups/                    weekly copies of the Sheet
+```
+
+| Asset | Stored as | Usable without the app |
+| --- | --- | --- |
+| Good's details | A row in the Goods tab | Edit, filter and sort in Sheets |
+| Photo | Image in `Photos/Goods`; `image_file_id` and `image_url` in the row | Open or replace in Drive; show in Sheets with an `IMAGE()` formula in a `*_preview` column the script never overwrites |
+| Recipe method | Google Doc in `Recipes`; `recipe_doc_id` and `recipe_url` in the row | Edit, comment, share and print in Docs |
+| Ingredient quantities | `RecipeIngredients` rows | Scale and total in Sheets |
+| Orders | `Orders` and `OrderItems` tabs | Pivot tables and charts in Sheets |
+| Receipts | PDFs in `Receipts` | Email or print from Drive |
+
+### Photo flow
+
+1. The baker taps 'Add photo' (a Mantine `FileButton` that accepts `image/*`, so iPhone offers the camera or library).
+2. The browser resizes to at most 1,600 px on the long side as JPEG at quality 0.8 and shows a preview.
+3. `goods.uploadImage` sends the base64 image. The script saves it in `Photos/Goods` as `{good-name}-{id}.jpg`, sets sharing to 'anyone with the link can view', and returns `image_file_id` and `image_url`.
+4. `image_url` is `https://drive.google.com/thumbnail?id=FILE_ID&sz=w1000`, with `https://lh3.googleusercontent.com/d/FILE_ID=w1000` as the fallback. Spike S5 (Section 12) decides which one loads reliably from the GitHub Pages site inside an installed iPhone app.
+5. Replacing a photo uploads the new file and trashes the old one. Deleting a good never deletes its Drive files unless the baker confirms.
+6. `goods.linkImage` accepts a pasted Drive link, extracts the file ID, confirms the script can read it, switches it to link-view and stores the ID. This lets a baker reuse photos already in Drive.
+
+### Recipe flow
+
+- `goods.createRecipeDoc` creates a Google Doc in `Recipes` titled `Recipe: {name}` with headings Yield, Ingredients, Method and Notes. If `RecipeIngredients` rows exist, it writes them into the Ingredients section as a table, labeled as a snapshot.
+- The app's Recipe tab shows the ingredient table with a batch multiplier (x0.5, x1, x2, custom) that scales quantities live, a **Doc preview**, and an **Open in Google Docs** button. For the preview, `goods.recipePreview` exports the Doc as HTML through Drive's export URL using the script's own OAuth token, and the app sanitizes it with DOMPurify. The preview strips the Doc's own colors and fonts so it follows the app theme.
+- **Single source of truth per kind of content:** the method and formatting live in the Google Doc and are edited there; ingredient quantities live in `RecipeIngredients` and are edited in the app or the Sheet. Editing ingredients does not rewrite the Doc automatically. A 'Refresh ingredients in Doc' button that rewrites only the section under the Ingredients heading is a late-phase option.
+- **Production math (Phase 8):** the Bake List can total ingredients by converting ordered quantities (`qty x pieces_per_unit`) into batches using each good's `yield_qty`, then summing `RecipeIngredients` into a shopping list.
+
+### Catalog behavior
+
+- The Goods screen shows a photo grid with search, category filter, a sellable toggle and a status chip (Active, Hidden, Archived).
+- A good's detail has four tabs: Overview (photo, name, description, allergens), Sale settings (price, options, availability, stock), Recipe, and Orders (open orders that include it).
+- A weekly time-driven trigger copies the Sheet into `Backups` and keeps the latest four; photos and Docs are already ordinary Drive files.
+
+## 8. Admin app screens and behaviors
+
+A bottom tab bar holds five tabs: **Orders**, **Schedule**, **Goods**, **Print** and **More** (settings). Every screen is designed for one thumb on a 390 px iPhone. Section 14.3 names the Mantine component for each pattern below.
+
+| Screen | What it does |
+| --- | --- |
+| **Orders list** | Segments: Requests (with a count badge), Open, Complete, All. Search by name, phone or order number. Sorted by due date. Each card shows customer, due date and time, an item summary (for example '2 dz Chocolate Chip +1'), a status chip and balance due. Pull to refresh; poll every 60 seconds while open and update the app badge where supported. |
+| **Order detail** | One sticky primary action that follows the status: Request gives 'Review and send invoice'; Pending Deposit gives 'Record deposit'; Confirmed gives 'Record payment'; Paid gives 'Mark complete'. Sections: customer (tap to call, text or email), due date and fulfillment, items with quantities, variants and notes, order-form answers, inspiration photos (tap to zoom), customer and internal notes, payments (amount paid, balance, history, and a flag when the customer tapped 'I sent payment'), and invoice (copy link, share by text with a prefilled message, email, receipt PDF). The overflow menu offers edit, duplicate, print this order and cancel. |
+| **Order editor** | Find or create the customer; pick due date and time with availability hints (admin can override with a warning); add goods from photo tiles with quantity steppers honoring minimum, maximum and step, option pickers, and custom one-off lines; answer order-level questions; toggle adjustments; set or override the deposit; add notes. A toggle marks an order as 'already agreed' so no email or invoice is sent. |
+| **Request review** | The editor opened on a customer request, where the baker prices any variable-price goods and taps 'Send invoice'. The invoice is emailed when an email exists; otherwise the share sheet opens with the invoice link and a prefilled message. |
+| **Schedule** | Month calendar with order counts per day. Tapping a day opens a sheet with that day's orders, capacity used, remaining stock, a block or unblock control with a reason, and a 'Print this day' shortcut. A 'Pause orders' switch sits at the top. |
+| **Goods** | The catalog grid and good editor from Section 7. |
+| **Print** | The Print Center from Section 9. |
+| **More** | Shop profile; **Appearance** (logo, cover, accent color with live preview and reset to default, and this device's light, dark or automatic choice; Section 15.6); storefront link, copy button and a QR code to save; availability rules; deposit and payment methods with an invoice preview; order-form questions; adjustments and coupon codes; notifications (email toggle, push provider, test button); devices (pairing code, active sessions, sign out); data (open the Sheet, open the Drive folder, run a backup, export CSV); about (versions and update check). |
+
+**Cross-cutting behavior:**
+
+- Use Mantine `Skeleton` loaders for the 1 to 3 second script cold start.
+- Status changes update the screen immediately and roll back with an error toast if the server rejects them; offer an undo toast for status changes (`@mantine/notifications`).
+- Confirm every destructive action (cancel, archive, delete) with a `@mantine/modals` confirm dialog whose confirm button uses the error color.
+- Show an offline banner and disable writes when offline; reads come from the persisted cache.
+- Label every form field, keep focus order logical, and meet WCAG AA contrast in both color schemes with any accent color (Section 15.7 tests this).
+- Respect the iPhone's Reduce Motion setting (Mantine `respectReducedMotion: true`).
+
+## 9. Printing and reports (priority feature)
+
+The Print tab opens a **Print Center** with two reports: the **Open Orders sheet** (who ordered what, with details) and the **Bake List** (total quantity of each item regardless of order). Each shows an on-screen preview, then prints.
+
+### 9.1 Shared print rules
+
+- The preview uses the same React components as the printout, styled by `print.css`. The Print button calls `window.print()`, which opens the iPhone print sheet (AirPrint, or Save as PDF from the share control).
+- `@media print` hides all app chrome. Set `@page` margins to 0.4 in and request landscape for the Open Orders sheet. iPhone WebKit may ignore the orientation hint, so design both reports to read well in portrait; treat portrait as the guaranteed baseline and verify in spike S4.
+- Black on white, at least 10 pt, 1 px table borders, whatever the shop's accent color or the device's color scheme. `print.css` resets Mantine's color variables to black and white inside `@media print`; this is the one place color literals are allowed.
+- The header row repeats on every page (`thead` as `table-header-group`), rows never split across pages, and day headings stay with their first row.
+- Header: shop name, report title, filter summary and printed timestamp. Footer: totals.
+- Every report offers **Download CSV** (built in the browser from the same data) next to Print.
+
+### 9.2 Open Orders sheet
+
+**Filters:** date range with presets (Today, Tomorrow, This week, Next 7 days, Next 30 days, Custom); statuses (default Pending Deposit, Confirmed and Paid, with toggles to include Requests or Complete); group by due date (on by default); toggles for contact info (on), balance due (on) and internal notes (off).
+
+**Columns:** Done checkbox | Due (date and time) | Customer and phone | Items (one line each: quantity x name, variant, item note in italics) | Details (order-form answers using each question's `print_label`, customer notes, internal notes if on, and the pickup or delivery address) | Fulfillment | Balance due.
+
+**Order:** due date, then due time, then customer name. Day heading rows read like 'Sat Dec 19 · 2 orders'. The footer shows total orders and total balance due.
+
+### 9.3 Bake List (production summary)
+
+**Filters:** the same date presets and statuses; 'Split by day' (on by default when the range spans more than one day, always followed by a range total); toggles to show order count per item, pieces, and item notes.
+
+**Aggregation:** group lines by good plus normalized variant (trimmed, collapsed spaces, case-insensitive); custom one-off lines group by lowercase name. Sum quantities. Show each total with its unit ('3 dozen') and, when enabled, pieces (`qty x pieces_per_unit`). Sort by category order, then name, then variant. Omit anything with a zero total.
+
+**Columns:** Done checkbox | Item (name and variant) | Total quantity | Orders (count, optional) | Notes (distinct item notes, joined).
+
+### 9.4 Live reports inside Google Sheets (nice to have, Phase 4)
+
+`setup()` also adds 'Report: Open Orders' and 'Report: Bake List' tabs with date-range input cells and `QUERY` formulas over `OrderItems` (possible because it carries copies of due date and order status). The baker can print the same summaries straight from Google Sheets without opening the app.
+
+### 9.5 Test fixture (commit as `tests/fixtures/seed.json`)
+
+Goods: Chocolate Chip Cookies ($18 per dozen, 12 pieces per dozen), Snickerdoodle Cookies ($18 per dozen, 12 pieces per dozen), Sourdough Loaf ($9 each, Flavor option: Plain +$0, Rosemary +$1). Deposit mode: 50 percent. No tax or fees. Accent color: default (`#4F5D2F`).
+
+| Order | Customer | Due | Status | Lines | Paid |
+| --- | --- | --- | --- | --- | --- |
+| A | Maya Lopez | Sat 2026-12-19 10:00, pickup | Confirmed | 2 dz Chocolate Chip; 1 Sourdough (Plain); note: no nuts | $22.50 |
+| B | Jon Reyes | Sat 2026-12-19 11:30, pickup | Pending Deposit | 1 dz Chocolate Chip; 1 dz Snickerdoodle; note: gift box | $0.00 |
+| C | Priya Shah | Sun 2026-12-20 09:00, delivery to 12 Oak St | Paid | 6 Sourdough (Rosemary) | $60.00 |
+| D | Sam Webb | Sun 2026-12-20 14:00, pickup | Request | 2 dz Snickerdoodle | $0.00 |
+| E | Lena Ortiz | Sat 2026-12-19 | Canceled | 3 dz Chocolate Chip | $0.00 |
+| F | Omar Diaz | Fri 2026-12-18 | Complete | 1 Sourdough (Plain) | $9.00 |
+
+**Expected, range 2026-12-19 to 2026-12-20, default statuses:**
+
+- **Open Orders sheet:** three rows in this order: A, B, C. Balances due $22.50, $36.00 and $0.00. Footer: 3 orders, $58.50 balance due.
+- **Bake List, split by day:** Sat Dec 19: Chocolate Chip Cookies 3 dozen (36 pieces, 2 orders); Snickerdoodle Cookies 1 dozen (12 pieces, 1 order); Sourdough Loaf, Plain, 1 loaf (1 order). Sun Dec 20: Sourdough Loaf, Rosemary, 6 loaves (1 order). Range total: Chocolate Chip 3 dozen; Snickerdoodle 1 dozen; Sourdough Plain 1; Sourdough Rosemary 6.
+- **With 'include Requests' on:** the Open Orders sheet adds D (4 orders, $94.50 balance due) and the Snickerdoodle range total becomes 3 dozen (36 pieces).
+- **Never included by default:** E (canceled) and F (outside the range and Complete).
+
+## 10. Storefront, invoices, payments, notifications and reminders
+
+### 10.1 Customer storefront (`#/s/ID`)
+
+- Loads `storefront.get` (cached) behind a skeleton screen, and applies the shop theme it returns (Section 15.5). Header shows shop name, tagline, cover image, the announcement banner when on, and a notice when orders are paused (menu stays visible, the request button is disabled).
+- Goods grid with category chips and featured items first. Images load lazily from each good's `image_url` at a fixed aspect ratio with alt text. Price display: fixed price as the price, variable as 'starting at', none as 'ask the baker'.
+- Good sheet: description, allergens, option pickers, a quantity stepper honoring minimum, maximum and step, an item note, and 'Add to request'.
+- The request cart lives in memory and `sessionStorage` and shows an estimated total labeled as an estimate the baker confirms.
+- **Request form steps** (a Mantine `Stepper`): (1) due date and time, with a calendar that shows only orderable dates (blocks, lead time, daily cap, per-good rules and stock) and time slots through a question; (2) pickup (showing the default pickup address) or delivery with an address; (3) the order-level questions, notes, and up to 3 inspiration photos when any chosen good allows them; (4) name, email and/or phone (at least one), the terms checkbox when required, and the privacy note; (5) review and submit.
+- On success, show the order number, what happens next ('the baker will review and send an invoice') and an optional 'Add to calendar' file. On a `CONFLICT` error, refresh availability and keep everything the customer typed.
+
+### 10.2 Invoice page (`#/i/ID/TOKEN`)
+
+- Calls `invoice.get`, applies the shop theme, and shows shop branding, order number, status chip, due date and fulfillment, itemized lines, adjustments, total, deposit due, amount paid and balance.
+- **Payment instructions** for each enabled method, with the amount defaulting to the deposit while unpaid and the balance after. Venmo, Cash App and PayPal show deep links that carry the amount and order number (patterns: `https://venmo.com/USERNAME?txn=pay&amount=AMOUNT&note=NOTE`, `https://cash.app/$CASHTAG/AMOUNT`, `https://paypal.me/HANDLE/AMOUNT`; verify each on a real iPhone in Phase 5 because these formats can change). Zelle shows the baker's email or phone with a copy button (Mantine `CopyButton`), since Zelle has no link.
+- **'I sent payment'** button (method plus optional note) calls `invoice.markSent`, alerts the baker and shows 'waiting for the baker to confirm'.
+- **Receipt:** once any payment exists, a 'Print or save receipt' button uses `print.css` to show a receipt with the payments list. A PDF copy saved to `Receipts` in Drive when an order becomes Paid is a Phase 8 option.
+- An unknown token shows a friendly not-found message in the default theme.
+
+### 10.3 Owner notifications
+
+**Events:** new request; invoice first viewed; customer tapped 'I sent payment'; optional morning digest of today's and tomorrow's orders.
+
+| Channel | How it works |
+| --- | --- |
+| Email | `MailApp` to the owner with a subject like 'New order request 2026-0042 for Sat Dec 19', a short summary and a deep link to `#/admin/orders/ID`. Counts against the 100-recipient daily quota. |
+| Push, ntfy | The script posts to `https://ntfy.sh/TOPIC` with title, priority and a click link. `setup()` generates a random topic of at least 16 characters; the app shows a subscribe QR code and steps (install the free ntfy app, subscribe). Push arrives in the ntfy app, not inside the BakeDesk web app. |
+| Push, OneSignal | Web push inside the installed web app, using the baker's own free OneSignal app (App ID and REST key stored in that shop's Script Properties). It needs iOS 16.4 or later, a Home Screen install, a permission prompt triggered by a tap, and a visible notification for every push (Safari does not allow silent push). Follow OneSignal's current docs, including a custom service-worker path and scope for a GitHub project-page URL. |
+| In app | Badge count and 60-second polling while the app is open. |
+
+Spike S3 tests both push options on a real iPhone. The one that delivers reliably becomes the default; record the result in `docs/DECISIONS.md`.
+
+### 10.4 Customer emails and reminders
+
+- Emails send from the baker's Gmail with reply-to set to the baker: invoice, payment received (with receipt link) and reminders. Use plain HTML templates in `Notify.ts` that carry the shop name and the shop theme's light-mode `accent` and `text-on-accent` hex values for the header band and buttons (email clients need sRGB hex; Section 15.4 provides it). Body text stays dark on white for every email client.
+- When a customer has no email, 'Send by text' opens the iPhone share sheet (or an `sms:` link) with a prefilled message and the invoice link.
+- A daily time-driven trigger at 08:00 shop time sends **balance reminders** for orders with a balance and a due date within N days (default 3, at most one per 48 hours per order) and **pickup reminders** the day before. Skip Canceled and Complete orders, log each send, and let the baker turn each type off. Orders without an email show a 'Needs reminder' chip with a 'Text reminder' button.
+
+## 11. PWA and iPhone requirements
+
+| Area | Requirement |
+| --- | --- |
+| Manifest | Generated by `vite-plugin-pwa`: name `{{APP_NAME}}`, short name, `id`, `start_url` of `./#/admin`, `scope` of `./`, `display: standalone`, background and theme colors taken from the generated default theme (light `surface-background`), icons at 192 px, 512 px and 512 px maskable. Add a separate 180 px `apple-touch-icon` link. |
+| HTML head | Viewport with `viewport-fit=cover`; `apple-mobile-web-app-capable`; status bar style; `apple-mobile-web-app-title`; light and dark `theme-color` from the default theme, updated at runtime to the active shop's `surface-background` for each scheme; an inline color-scheme script (Mantine `ColorSchemeScript` equivalent) so the right scheme is set before React renders. |
+| Safe areas | Pad headers and the tab bar with `env(safe-area-inset-*)` (set on Mantine `AppShell` header and footer). |
+| Install | iOS shows no install prompt. On admin routes in Safari, show a dismissible banner ('Tap Share, then Add to Home Screen') unless already running standalone (`navigator.standalone`). Never show it on storefront or invoice routes. |
+| Storage | The Home Screen app's storage is separate from Safari's. The connected-shops list, session token, last shop theme and color-scheme choice live in the installed app's own `localStorage`, which is why the Connect screen and the pairing code exist. Treat every cache as disposable. |
+| Service worker | Precache the hashed app shell. Stale-while-revalidate for Drive images (cap about 100 entries and 30 days). Never cache calls to the shop script. Navigation fallback to the cached index. Update mode is 'prompt': show an 'Update available, reload' toast, and show the app version under More. |
+| Offline | Read-only from the persisted TanStack Query cache, with an offline banner. No write queue in v1. |
+| Navigation | A standalone web app has no browser back button, so every screen needs an in-app back control and routing that works with the edge-swipe gesture. |
+| Inputs | Font size of at least 16 px (prevents zoom); Mantine's default input text is 14 px, so the theme sets every input, select, date picker and number input to 16 px (Section 14.2). Correct `inputmode`, `type` and `autocomplete` for phone, email and name fields. |
+| Printing | Verify `window.print()` from standalone mode, including Save as PDF (spike S4). |
+| Performance budget | Admin first load at most 200 KB gzipped JavaScript; storefront at most 120 KB. The Chromagentic engine never loads on storefront or invoice routes, and on admin only on the Appearance screen. Mantine CSS is measured too and its budget is set in spike S8. Lighthouse mobile scores of 90 or more for Performance, Accessibility and PWA. Reserve image space to avoid layout shift. If a budget cannot be met, stop and ask. |
+| Themes | Light and dark, generated by Chromagentic from the shop's accent color (Section 15); both checked for contrast by automated tests. |
+
+## 12. Build phases with acceptance criteria
+
+The owner's print needs land first (Phases 3 and 4); a usable product for real customers exists at the end of Phase 5. **Definition of done for every phase:** typecheck, lint and unit tests pass; the site deploys from `main`; a manual iPhone checklist for that phase is recorded in `docs/`, checked in light and dark mode; docs are updated; assumptions are reported.
+
+**Task zero (Section 0A) comes before Phase 0.** Its output is the rules, skills, guardrails and backlog every later phase inherits. The cards for Phase 0 become the first entries in `docs/BACKLOG.md`, and each phase ends at an owner checkpoint from the stop-and-ask list.
+
+### Phase 0: spikes (do these before building)
+
+Each spike ends with a short note in `docs/DECISIONS.md`: result, go or no-go, and the fallback used.
+
+| Spike | Test | Go when |
+| --- | --- | --- |
+| S1 Script round trip | A static page on the GitHub Pages origin posts a `text/plain` JSON body to a deployed Apps Script web app and reads the reply, in iPhone Safari and the installed app | No CORS errors in either |
+| S2 Google sign-in | Sign in with Google in Safari and in the installed app; the session survives relaunch; the pairing code works | At least one path works reliably |
+| S3 Push | Send a test alert through ntfy and through OneSignal web push to a real iPhone; tap through to a deep link | A default push method is chosen |
+| S4 Printing | `window.print()` from the installed app prints a sample table with repeating header rows; Save as PDF works; check portrait and landscape, with the app in dark mode | A readable black-on-white printout on paper and as PDF |
+| S5 Drive assets | Both thumbnail URL styles load a link-view image from the site inside the installed app; a 1,600 px base64 JPEG uploads through `doPost`; a Doc exports to HTML through the script | One URL style is reliable; upload and export work |
+| S6 Clean-account onboarding (owner) | A second Google account follows the onboarding steps and is timed | Under 15 minutes, with friction noted |
+| S7 Bundle check | Build the esbuild bundle (including Zod and Chromagentic), paste it into a test Apps Script project, and confirm that `doGet` and `doPost` are callable, Zod validation loads, and `buildShopTheme('#4F5D2F')` returns the same JSON as in Node, within Apps Script's size and startup limits. Record cold and cached theme times. | Bundle loads; theme matches Node exactly; theme build under 1 second cold |
+| S8 Mantine and budget | A throwaway storefront page with the Mantine components it will need (Section 14.3), the default theme and per-component CSS imports; measure gzipped JS and CSS | Storefront JS at or under 120 KB gzipped, and a CSS budget is recorded |
+
+**S7 fallback:** if Chromagentic cannot run in Apps Script, the admin Appearance screen builds the `ShopTheme` in the browser on save and the script stores that JSON in Script Properties next to the `accent_color` it came from; the script serves it while the two still match, and the default theme otherwise. **Also verify in S2:** that `Session.getEffectiveUser().getEmail()` returns the shop owner's address inside a web app deployed as 'Execute as: Me, Access: Anyone', because the admin check in Section 5.2 depends on it.
+
+### Phases 1 to 8
+
+| Phase | Deliverables | Done when |
+| --- | --- | --- |
+| 1 Foundation | Repo, Vite + React + TypeScript, Mantine setup (PostCSS preset, layered styles, `MantineProvider`, notifications and modals providers, `mantineTheme.ts` component defaults), Chromagentic dependency and `npm run theme:default`, the generated default olive theme, the color-scheme manager, CI deploy to Pages, PWA shell, routing, `AppShell` with the bottom tab bar, test helpers (`setup.ts`, `renderWithProviders`), API client with envelope and error handling, connected-shops store, Connect screen, Google sign-in, session and pairing | The site deploys from Actions, installs on iPhone, follows the system light or dark setting in the olive theme, connects to a test shop, signs in and shows an empty Orders screen |
+| 2 Shop script core | `build:script` pipeline, idempotent `setup()` (writes `accent_color`), Sheet helper layer, auth, `ping`, the logic library (availability, totals, aggregation, theme) with tests, the `ShopTheme` contract, `Theme.ts` with caching, CRUD for settings, categories, blocked dates and adjustments | Running `setup()` twice leaves one set of tabs and folders; logic tests pass with the Section 9.5 numbers; the theme test matrix (Section 15.7) passes; `settings.get` returns the shop theme; `system.checkUpdate` works |
+| 3 Goods and orders | Goods registry (CRUD, photo upload or Drive link, recipe Doc creation, ingredients, Doc preview); orders list, detail and editor; payments and status transitions; Schedule with blocks and pause; More with Appearance (accent picker, live preview, reset, per-device scheme) | The baker creates a good with a photo and a recipe Doc that opens in Google Docs, adds a manual order, records a deposit and sees it become Confirmed; changing the accent recolors the admin app and the new value appears in the Settings tab of the Sheet; everything is also visible in the Sheet |
+| 4 Printing | Print Center, Open Orders sheet, Bake List, CSV download, `print.css`, live report tabs in the Sheet | The fixture produces exactly the Section 9.5 results; prints are black on white in both schemes and with a non-default accent; an iPhone print check with photos is recorded |
+| 5 Storefront and invoices | Storefront, request form with photos and abuse protection, full `order.submit` rules, invoice page, 'I sent payment', receipt print, customer emails (themed), share by text; storefront and invoice apply the shop theme | A request from a second phone lands as Request; each availability and stock rule has a passing test; invoice amounts and payment deep links are correct on a real iPhone; a shop with a non-default accent shows its colors on the storefront, invoice and emails |
+| 6 Notifications and jobs | Owner email alerts, chosen push method, in-app polling and badge, reminder trigger, weekly backup trigger, quota guards | A new request alerts by email and push within a minute; reminders send once per rule; a backup copy appears in Drive |
+| 7 Multi-shop onboarding | Setup wizard (Mantine `Stepper`), template Sheet with the script installed (owner step), update checker, `ONBOARDING.md` with screenshots, a landing page that explains the model; the wizard offers the accent picker as an optional last step | Someone other than the developer finishes setup unaided on a clean Google account |
+| 8 Extras (by value) | Reviews with verified links, discount codes, revenue dashboard, instant-invoice goods, ingredient shopping list from the Bake List, PDF receipts saved to Drive, 'Refresh ingredients in Doc', staff allowlist | Each extra ships behind its own acceptance test |
+
+## 13. Shop onboarding, owner checklist, risks and open questions
+
+### 13.1 Shop onboarding wizard (`#/admin/setup`)
+
+The wizard shows a progress bar, saves progress, and gives each step a 'Having trouble?' help text.
+
+1. **Sign in with Google.** Identity only.
+2. **Copy the template.** A button opens `https://docs.google.com/spreadsheets/d/{{TEMPLATE_SHEET_ID}}/copy`. Fallback: create a blank Sheet, open Extensions then Apps Script, and paste the code from a 'Copy script' button (the site serves it at `/script/shop.gs`).
+3. **Authorize the script.** In the copy: Extensions, Apps Script, choose `setup`, Run, and approve permissions. Show screenshots and explain the 'Google has not verified this app' screen (Advanced, then continue to the project) and why it is safe: it is the baker's own copy.
+4. **Deploy it.** Deploy, New deployment, type Web app, Execute as: Me, Who has access: Anyone, then copy the Web app URL.
+5. **Connect.** Paste the URL. The app validates its pattern, calls `ping`, runs `auth.login` to confirm the signed-in email owns the shop, and asks for the business name.
+6. **Install and alerts.** Show the Add to Home Screen steps and let the baker pick email and a push method.
+7. **Pick your color (optional).** The accent picker from Section 15.6, starting on the olive default; skipping keeps the default.
+8. **Share the shop.** Show the storefront link, a QR code and copy buttons.
+
+Common errors to detect and explain: a `/dev` URL instead of `/exec`; access not set to Anyone; `setup` not yet run; signing in with a different Google account than the one that owns the script.
+
+**Updating a shop:** when `ping` reports a version below `MIN_SCRIPT_VERSION`, show 'Your shop script is out of date' with steps: copy the new script, paste it over the old code, then Deploy, Manage deployments, Edit, New version (the URL stays the same). Keep a `CHANGELOG.md`.
+
+### 13.2 Owner checklist (steps only a human can do)
+
+1. 🔧 Create a public GitHub repository and set Pages to deploy from GitHub Actions.
+2. 🔧 Create a free Google Cloud project and an OAuth Web client ID with the origin `https://USERNAME.github.io`; no billing is needed. Put the client ID in `src/config.ts`.
+3. 🔧 In the Chromagentic repository, add `"prepare": "npm run build"` to `package.json` (so installing from GitHub builds the `dist` folder), then tag a release. Give the agent the release's commit SHA to pin in BakeDesk's `package.json` as `github:NateBaldwinDesign/Chromagentic#SHA`.
+4. 🔧 Run `npm run build:script`, create a Sheet named 'BakeDesk template', paste the script in, share it as 'Anyone with the link: Viewer', and record its ID in `src/config.ts`.
+5. 🔧 Create your own shop by walking through the wizard (this is the first real test).
+6. 🔧 On the iPhone: install the web app, sign in, and enable alerts.
+7. 🔧 Only if web push is chosen: create a free OneSignal account and app for your shop.
+
+### 13.3 Risks and fallbacks
+
+| Risk | Impact | Fallback |
+| --- | --- | --- |
+| Google sign-in is unreliable in the installed iPhone app | Cannot log in | Pairing code from Safari; 30-day session |
+| Apps Script cold starts | Slow screens | Skeletons, caching, optimistic updates, small payloads |
+| Apps Script email quota (about 100 recipients a day) | Alerts stop | Quota counter in Settings, morning digest, ntfy push |
+| Drive thumbnail URLs change or throttle | Photos break | Alternate URL style (spike S5); small inline thumbnails inside `storefront.get` |
+| iOS web push is inconsistent | Missed alerts | ntfy as the default; email always on |
+| Google changes script consent or verification rules | Onboarding friction | Keep scopes minimal; update the wizard text |
+| Shops fall behind on script versions | Bugs, missing features | Version check, update flow, changelog |
+| Public form spam | Junk requests, quota use | Honeypot, rate limits, daily cap, manual date blocks |
+| Manual edits in the Sheet break data | Errors | Header-name lookup, validation on read, Log tab, weekly backup |
+| Print layout differs on iPhone | Unreadable printouts | Portrait-first design, spike S4, CSV and live Sheet reports as alternatives |
+| Food-business rules vary by state (labeling, sales caps, allergens) | Compliance exposure for bakers | The app gives no legal advice; provide an allergens field, a terms field and order history export |
+| Chromagentic is pre-1.0 and installed from GitHub; its colors can change between versions | Shop colors shift after an upgrade, or the install breaks | Pin a commit; the default-theme stale test and the contrast matrix catch changes; upgrade only on a task card with owner review |
+| Chromagentic is too big or slow inside Apps Script | No shop theme from the server | Spike S7 fallback: build in the admin browser and store the JSON |
+| Mantine plus React exceeds the storefront budget | Slow first load for customers | Per-component CSS, route splitting, spike S8; stop and ask if still over |
+| A baker picks a color that can't meet contrast (for example a pale yellow) | Unreadable buttons or links | The engine moves the accent until it passes and the picker says so (Section 15.6); the exact color is never used for text or controls |
+
+### 13.4 Open questions for the owner (defaults in brackets)
+
+1. Do your goods have flavors or sizes that need separate lines on the Bake List? \[yes, as optional options\]
+2. Should the Open Orders print include unapproved Requests? \[no, behind a toggle\]
+3. What contact details must customers give? \[name plus email or phone\]
+4. Is a Google Doc for the method and Sheet rows for ingredient quantities the right recipe split? \[yes\]
+5. Is a one-time setup of about 10 minutes per baker acceptable, or should v1 stay owner-only for now? \[acceptable; same code either way\]
+6. What are the final app name and repository name? \[BakeDesk placeholder\]
+7. Should PayPal be offered as a fourth payment method? \[yes, optional, off unless a handle is set\]
+
+**Answered in v3:** UI layer (Mantine 9, all of its packages that fit the plan); color engine (Chromagentic, installed from GitHub); accent saved in the Sheet; default deep olive `#4F5D2F` with earthy neutrals; neutrals tinted by the accent; light and dark only; colors built in the shop script.
+
+### 13.5 Sources behind the stack decisions
+
+These came from search results (summaries, not full pages), so re-check the current details before relying on them: Google's Apps Script quotas page (developers.google.com/apps-script/guides/services/quotas); Apple's 'Sending web push notifications in web apps and browsers' (developer.apple.com); WebKit's 'Web Push for Web Apps on iOS and iPadOS' (webkit.org/blog/13878); OneSignal's iOS web push guide and billing FAQ (documentation.onesignal.com), which state that web push stays free while the new 1,000-user cap applies to mobile push only; Progressier's note on Google sign-in in iOS web apps, set against older Apple Developer Forum reports of breakage. For v3, read directly: Mantine's docs on colors, CSS variables, the theme object, color schemes and form schema validation (mantine.dev, version 9.8); and Chromagentic's `README.md` and `skills/chromagentic/references/engine.md` (github.com/NateBaldwinDesign/Chromagentic).
+
+## 14. UI layer: Mantine
+
+Mantine is BakeDesk's only UI toolkit. It supplies components, hooks, forms, date pickers, toasts, dialogs and small stores, and it is fully themeable, so the shop theme (Section 15) restyles every component at once.
+
+### 14.1 Packages and setup
+
+| Package | Use for | Not for |
+| --- | --- | --- |
+| `@mantine/core` | Every layout and control (table in 14.3) | |
+| `@mantine/hooks` | `useMediaQuery`, `useDisclosure`, `useDebouncedValue`, `useNetwork` (offline banner), `useClipboard`, `useInterval` (60-second polling), `useDocumentVisibility` (pause polling) | Server data |
+| `@mantine/form` | Every form, validated with `schemaResolver(zodSchema, { sync: true })` using the same Zod schemas as the server | |
+| `@mantine/dates` | `Calendar`, `DatePickerInput`, `TimeInput` for due dates, schedules and report ranges; `DatesProvider` set to the shop timezone, first day of week and locale | Date math in `src/logic` |
+| `@mantine/notifications` | Success, error, undo and 'Update available' toasts, placed bottom-center above the tab bar | Messages that need an answer |
+| `@mantine/modals` | Confirm dialogs for destructive actions; opened with `modals.openConfirmModal` | Long forms (use a full screen or `Drawer`) |
+| `@mantine/store` | Small app-wide state: active shop ID, offline flag, install-banner dismissal | Anything from the shop script (TanStack Query owns it) |
+
+Pin one exact version for every `@mantine/*` package and upgrade them together. Other Mantine packages (for example `@mantine/charts` for the Phase 8 dashboard) need their own card and `DECISIONS.md` entry.
+
+**Setup rules:**
+
+- `postcss.config.cjs` uses `postcss-preset-mantine` and `postcss-simple-vars` with Mantine's breakpoint variables.
+- Import Mantine CSS with the layered files (`@mantine/core/styles.layer.css` and the same for dates, notifications) so CSS Modules override them without `!important`. If spike S8 shows the CSS is too large, import per-component style files on each route instead.
+- `App.tsx` renders exactly one `ShopThemeProvider` (which wraps `MantineProvider`, Section 15.5), then `ModalsProvider`, `Notifications` and `DatesProvider`. No other file renders `MantineProvider`.
+- The color-scheme manager in `src/theme/colorScheme.ts` stores the device's choice (`auto`, `light`, `dark`) through `storage.ts`, because rule 2 of the lint list forbids `localStorage` elsewhere. Default is `auto` (follow the iPhone setting).
+- `tests/setup.ts` stubs `window.matchMedia`, `ResizeObserver` and `scrollIntoView` for jsdom. `tests/renderWithProviders.tsx` renders any component inside the real providers, with an optional `accent` and `colorScheme`, and every component test uses it.
+
+### 14.2 Theme defaults that enforce the iPhone rules
+
+`src/theme/mantineTheme.ts` builds the static part of the theme with `createTheme`; the shop theme adds colors on top (Section 15.5).
+
+| Rule | Theme setting |
+| --- | --- |
+| Tap targets of at least 44 px | Default `size` for `Button`, `ActionIcon`, `SegmentedControl`, `Tabs`, `Chip`, `Checkbox`, `Radio`, `Switch` and inputs set so the hit area is at least 44 px; where a Mantine size is smaller, set the component's height variable in `theme.components`. A test renders each and checks the computed size. |
+| Input text at least 16 px | `TextInput`, `Textarea`, `NumberInput`, `Select`, `Autocomplete`, `PasswordInput`, `DatePickerInput` and `TimeInput` default to a size whose font size is 16 px, or override `--input-fz` to `16px`. A test checks it. |
+| Legible at larger text sizes | Font sizes in `rem`; `scale: 1`; no fixed heights on text containers |
+| One look | `fontFamily` is the system stack (no font downloads); `defaultRadius: 'md'`; `cursorType: 'pointer'`; `respectReducedMotion: true`; `focusRing: 'auto'` |
+| Colors | `primaryColor: 'accent'`, `autoContrast: false` (contrast comes from Chromagentic), and no color values in this file |
+
+### 14.3 Component choices
+
+Use the Mantine component before writing a custom one. Custom components live in `src/components/` and are built from Mantine parts.
+
+| Pattern | Mantine component |
+| --- | --- |
+| App frame, bottom tab bar, headers | `AppShell` with `header` and `footer`, safe-area padding |
+| Segments (Requests, Open, Complete, All) | `SegmentedControl` with `Badge` counts |
+| Order and goods cards | `Card`, `Group`, `Stack`, `Text`, `Badge` (status chip) |
+| Search | `TextInput` with a search icon and `type="search"` |
+| Bottom sheets (day sheet, good sheet) | `Drawer` with `position="bottom"` |
+| Overflow menu | `Menu` |
+| Quantity stepper | `NumberInput` with `min`, `max`, `step` |
+| Option pickers | `Radio.Group` or `Chip.Group` for single choice, `Checkbox.Group` for multiple |
+| Due date and availability calendar | `Calendar` or `DatePickerInput` with `excludeDate` and `getDayProps` fed by the availability logic |
+| Request form and setup wizard | `Stepper` |
+| Photo picker and preview | `FileButton`, `Image` with a fallback, `AspectRatio` |
+| Zoomable inspiration photos | `Modal` with `fullScreen` |
+| Loaders | `Skeleton` |
+| Toasts and undo | `@mantine/notifications` |
+| Confirm dialogs | `@mantine/modals` |
+| Copy link, Zelle contact | `CopyButton` |
+| Offline and announcement banners | `Alert` |
+| Report previews | `Table` (print styles from `print.css`) |
+| Accent picker | `ColorInput` with `swatches` and a `ColorPicker` inside a `Popover` (Section 15.6) |
+| Tabs on a good's detail | `Tabs` |
+
+### 14.4 Styling rules
+
+- Prefer component props, then `theme.components` defaults, then CSS Modules. Use style props only with theme tokens (for example `p="md"`, `c="dimmed"`), never raw values.
+- CSS Modules read only variables: `--mantine-*` for Mantine values and `--bd-*` for BakeDesk roles (Section 15.5). No color literals (the color-literal check enforces it).
+- Use Mantine's `classNames` and `vars` to restyle a component part; never target Mantine's internal class names.
+- Every icon-only control has an `aria-label`. Every input has a visible `label`.
+- Status chips pair color with text, never color alone.
+
+## 15. Theming and color: Chromagentic in Mantine
+
+### 15.1 Goal
+
+Each baker picks **one accent color**. It is saved in their Google Sheet (`accent_color`, Section 4). Chromagentic turns it into a complete, accessible color system for light and dark mode: an accent scale, accent states, matching neutrals for backgrounds, surfaces, text and borders, and error, success, warning and info colors that suit the accent and stay distinguishable for color-blind people. That system becomes the Mantine theme, so every component, the storefront, the invoice page and emails use the baker's colors. The default is a deep olive green (`#4F5D2F`) with muted, earthy neutrals.
+
+### 15.2 Pipeline
+
+```mermaid
+flowchart LR
+  A["accent_color in the Sheet"] --> B["Theme.ts in the shop script"]
+  B --> C["buildShopTheme() in src/logic/theme.ts (Chromagentic)"]
+  C --> D["ShopTheme JSON, cached 6 h"]
+  D --> E["storefront.get / invoice.get / settings.get"]
+  E --> F["toMantine() in src/theme/shopTheme.ts"]
+  F --> G["MantineProvider: theme.colors + cssVariablesResolver"]
+  G --> H["Every Mantine component and CSS Module"]
+  D --> I["Notify.ts email colors"]
+```
+
+- **Install:** `chromagentic` in `package.json` as `github:NateBaldwinDesign/Chromagentic#SHA` (owner step 3 in Section 13.2). Only `src/logic/theme.ts` and `tools/` import it.
+- **Default theme at build time:** `npm run theme:default` runs `tools/build-default-theme.mjs`, which calls `buildShopTheme('#4F5D2F')` and writes `src/theme/generated/defaultTheme.ts`. The app uses it before any shop data arrives (Connect screen, landing page, first paint) and whenever a shop has no valid accent. A test fails if the file is stale.
+- **Shop theme at run time:** the shop script builds and caches it (Section 6). The browser never runs Chromagentic except on the admin Appearance screen, where a lazy-loaded chunk gives a live preview using the same `buildShopTheme`.
+
+### 15.3 Generation rules (`src/logic/theme.ts`)
+
+`buildShopTheme(accentHex)` is a pure function. It builds one Chromagentic settings object and calls `generateTheme`. Constants live at the top of the file with `THEME_GENERATOR_VERSION`, which is bumped on any change.
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| `colors.brand` | The accent | The one chosen color |
+| `colors.neutral` | Three key colors derived from the accent in OKLCH: the accent's hue, nudged up to 25° toward a warm earth hue (about 70°) so neutrals read as earthy rather than cold; chroma capped low (about 0.012 at the light and dark ends, 0.02 in the middle); lightness about 0.96, 0.55 and 0.20. When the accent is nearly gray (chroma under 0.02), use the earth hue itself. | Neutrals follow the baker's color but stay muted and earthy |
+| `background` | `{ color: 'neutral' }` | Backgrounds and surfaces are tinted by the neutral |
+| `roles` | `text`, `text-subtle`, `text-disabled`, `border`, `border-strong`, `accent` with states `hover` and `active`, `text-on-accent` | The roles Mantine needs (15.5) |
+| `status` | `true` | Error, success, warning and info harmonized with the accent and checked for color blindness, each with `-background` and `-border` |
+| `steps` | Ten named steps `0`–`9` at WCAG contrasts 1.08, 1.25, 1.6, 2.2, 3, 4.5, 6, 8, 11, 14 | Mantine needs 10 shades per color |
+| `modes` | `light` with `backgroundLightness: 0.97`, `dark` with `backgroundLightness: 0.15` | A warm off-white and a soft dark; Chromagentic adds dark-mode contrast compensation automatically |
+| `output` | `{ gamut: 'srgb', format: 'hex' }` | Mantine's color helpers, emails and the measured contrast all use sRGB hex. Wide-gamut (Display P3) output is a later option. |
+| `formula` | `wcag2` | Matches the WCAG AA rule in Section 8 |
+
+The function then reshapes Chromagentic's output into a `ShopTheme` (15.4), copies its warnings and notes, and sets `adjusted: true` when the generated light-mode `accent` differs noticeably from the chosen color (CIEDE2000 ΔE above 5), so the picker can explain it. An invalid input returns the default theme with `fallback: true`.
+
+**Verified starting point:** with these settings, `#4F5D2F` produced no contrast warnings. Light mode: background `#F8F5EE`, text `#322F28` (12.3:1), accent `#4C5A2C` (6.9:1) with `#F8F5EE` text on it. Dark mode: background `#100D08`, text `#CAC5BC` (11.3:1), accent `#586639` (3.1:1) with white text on it. These numbers become the snapshot for the default theme.
+
+### 15.4 The `ShopTheme` contract (`src/logic/contracts.ts`)
+
+A small JSON object (a few KB), validated with Zod on both sides and sent by the shop script:
+
+- `accent`: the normalized chosen color; `generatorVersion`; `engineVersion`; `fallback`; `adjusted`; `warnings` (plain-English strings).
+- `palettes`: ten sRGB hex values each, ordered lightest to darkest (Mantine's order): `accentLight`, `accentDark`, `gray`, `dark`, `red`, `green`, `orange`, `blue`.
+- `roles.light` and `roles.dark`: hex values for `background`, `raised`, `floating`, `text`, `textSubtle`, `textDisabled`, `border`, `borderStrong`, `accent`, `accentHover`, `accentActive`, `textOnAccent`, and for each of `error`, `success`, `warning`, `info`: the color, its `Background` and its `Border`.
+- `primaryShade`: `{ light, dark }`, the palette index closest to each mode's `accent` role.
+
+### 15.5 Mapping into Mantine (`src/theme/shopTheme.ts`)
+
+`toMantine(shopTheme)` returns a theme override and a `cssVariablesResolver`. `ShopThemeProvider` merges it with `mantineTheme.ts`, passes both to `MantineProvider`, and uses the cached theme for the active shop (from `storage.ts`) until fresh data arrives, so repeat visits paint in the right colors at once.
+
+**Palettes (`theme.colors`):**
+
+| Mantine color | Source | Notes |
+| --- | --- | --- |
+| `accent` | `virtualColor({ light: 'accent-light', dark: 'accent-dark' })` | `primaryColor`. `accent-dark` is the dark-mode scale reordered lightest to darkest. |
+| `gray` | Light-mode neutral steps 0–9 | Mantine's light-mode grays (borders at index 4 hit 3:1, dimmed text at index 6 hits 6:1) |
+| `dark` | Dark-mode roles and surfaces, in Mantine's order: 0 `text`, 1 neutral step 8, 2 `textSubtle`, 3 `textDisabled`, 4 `border`, 5 `floating`, 6 `raised`, 7 `background`, 8 and 9 the background darkened in two small OKLCH steps | Mantine's dark mode reads these indexes directly (body is `dark.7`, inputs `dark.6`, borders `dark.4`, text `dark.0`) |
+| `red`, `green`, `orange`, `blue` | Chromagentic's harmonized error, success, warning and info scales | Replace Mantine's defaults so `color="red"` stays in the shop's palette. Code uses the names `error`, `success`, `warning` and `info` through small aliases, never raw hue names. |
+
+Mantine's other default colors (grape, violet, cyan and so on) are removed from the theme so they cannot be used by accident.
+
+**CSS variables (`cssVariablesResolver`, `light` and `dark` sections):**
+
+| Mantine variable | Role |
+| --- | --- |
+| `--mantine-color-body` | `background` |
+| `--mantine-color-text` | `text` |
+| `--mantine-color-dimmed` | `textSubtle` |
+| `--mantine-color-placeholder` | `textSubtle` |
+| `--mantine-color-default-border` | `border` |
+| `--mantine-color-default` / `-default-hover` / `-default-color` | `raised` / `floating` / `text` |
+| `--mantine-primary-color-filled` / `-filled-hover` | `accent` / `accentHover` |
+| `--mantine-primary-color-light` / `-light-hover` / `-light-color` | accent palette tint for the mode / one step stronger / `accent` (light) or `accentHover` (dark), chosen so text on the tint passes 4.5:1 |
+| `--mantine-primary-color-contrast` | `textOnAccent` |
+| `--mantine-color-accent-filled`, `-filled-hover`, `-light`, `-light-hover`, `-light-color`, `-outline`, `-outline-hover`, `-text` | Same values as the primary variables, so `color="accent"` matches |
+| `--mantine-color-error` | `error` |
+| `--mantine-color-anchor` | `accent` (light) or `accentHover` (dark), whichever passes 4.5:1 as link text |
+
+**BakeDesk role variables** (also written by the resolver, for CSS Modules): `--bd-color-surface-background`, `--bd-color-surface-raised`, `--bd-color-surface-floating`, `--bd-color-text`, `--bd-color-text-subtle`, `--bd-color-text-disabled`, `--bd-color-border`, `--bd-color-border-strong`, `--bd-color-accent`, `--bd-color-accent-hover`, `--bd-color-accent-active`, `--bd-color-text-on-accent`, and `--bd-color-{error|success|warning|info}` with `-background` and `-border`.
+
+**Component wiring:**
+
+- A `variantColorResolver` wraps Mantine's default so the `filled` variant of `accent`, `error`, `success`, `warning` and `info` uses the matching on-color as text (`textOnAccent`, or white or black, whichever passes 4.5:1 for that feedback color), instead of Mantine's fixed white.
+- `Card`, `Paper` and the `AppShell` footer use `raised`; `Menu`, `Popover`, `Drawer` and `Modal` use `raised` plus a shadow; status chips use the feedback `-background` with the feedback color as text.
+- The runtime `theme-color` meta tags use each mode's `background`.
+- Light and dark switch only through Mantine's `data-mantine-color-scheme` attribute. Do not use Chromagentic's static CSS or its `data-theme` switch, so there is only one switch.
+
+### 15.6 Accent picker (More, Appearance)
+
+- A `ColorInput` (hex) with a `ColorPicker` and swatches. The swatches are seed presets defined in `src/logic/theme.ts`: the olive default first, then a few earthy options (for example terracotta, clay, sage, wheat, cocoa, plum, slate blue). Presets are inputs to the engine, not UI colors.
+- Choosing a color lazy-loads the engine chunk and shows a live preview panel (a button, a link, a status chip, a card and body text, in light and dark side by side) built from `buildShopTheme`, debounced about 150 ms.
+- When `adjusted` is true, show: 'We adjusted your color slightly so text and buttons stay easy to read.' Show the chosen and adjusted swatches side by side. Show any `warnings` in plain words.
+- **Save** calls `settings.save({ accent_color })`. The server validates it, rebuilds the theme and returns it; the app applies it at once and caches it. **Reset to default** saves `#4F5D2F`. The value is visible and editable in the Settings tab of the Sheet.
+- A separate control sets this device's scheme: Automatic, Light or Dark. It is stored on the device only, not in the Sheet.
+
+### 15.7 Tests
+
+- `src/logic/theme.test.ts` runs a matrix of accents: `#4F5D2F` (default), `#FFFF00`, `#F5DEB3`, `#FFFFFF`, `#000000`, `#808080`, `#FF0000`, `#0000FF`, plus `#ABC` and bad input (`olive`, empty). For each, in both modes: every palette has 10 valid hex values ordered lightest to darkest; `text` and `textSubtle` are at least 4.5:1 on `background` and `raised`; `border` and `accent` are at least 3:1 on `background`; `textOnAccent` is at least 4.5:1 on `accent`, `accentHover` and `accentActive`; each feedback color is at least 4.5:1 on `background` and on its own `-background`; Chromagentic's color-blind check passes; bad input returns the default with `fallback: true`. Measure with Chromagentic's own `contrast()`.
+- A snapshot test of the default theme (the values in 15.3).
+- `src/theme/shopTheme.test.ts`: the Mantine override merges with Mantine's default theme without errors; `accent` is a virtual color; every resolver section contains each variable in 15.5; no default Mantine hue (grape, violet and so on) remains.
+- A component test renders a filled `Button`, a `Badge` and a `TextInput` with a non-default accent in both schemes and checks the variables are applied.
+- An Apps Script test against in-memory stores: `storefront.get` includes a valid `ShopTheme`; a second call hits the cache; `settings.save` with a bad hex returns `BAD_REQUEST`; a new accent clears both caches.
+- Manual iPhone checklist: default and one custom accent, in light and dark, on the admin app, storefront, invoice and one email.
