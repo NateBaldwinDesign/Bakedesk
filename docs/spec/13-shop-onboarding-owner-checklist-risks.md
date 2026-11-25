@@ -20,7 +20,7 @@ Common errors to detect and explain: a `/dev` URL instead of `/exec`; access not
 ### 13.2 Owner checklist (steps only a human can do)
 
 1. 🔧 Create a public GitHub repository and set Pages to deploy from GitHub Actions.
-2. 🔧 Create a free Google Cloud project and an OAuth Web client ID with the origin `https://USERNAME.github.io`; no billing is needed. Put the client ID in `src/config.ts`.
+2. 🔧 Create a free Google Cloud project and an OAuth Web client ID with the site origin (`https://natebaldw.in`, plus `http://localhost` and `http://localhost:5173` for local testing; step-by-step in `docs/SETUP.md`); no billing is needed. Put the client ID in `src/config.ts`.
 3. ✅ Chromagentic is a Git submodule at `vendor/chromagentic` (pinned to v0.3.0). No change to the Chromagentic repository is needed. Clone BakeDesk with `git clone --recurse-submodules`, or run `git submodule update --init` after cloning.
 4. 🔧 Run `npm run build:script`, create a Sheet named 'BakeDesk template', paste the script in, share it as 'Anyone with the link: Viewer', and record its ID in `src/config.ts`.
 5. 🔧 Create your own shop by walking through the wizard (this is the first real test).

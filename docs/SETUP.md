@@ -29,14 +29,39 @@ Already cloned without the submodule? Run `git submodule update --init`.
 
 These live in `src/config.ts`. They are public values, not secrets; never put a secret in that file.
 
-| Placeholder | Where to get it | Needed for |
+| Placeholder | Needed for | When |
 | --- | --- | --- |
-| `{{GOOGLE_CLIENT_ID}}` | Google Cloud console: create a free project, then an OAuth 2.0 Web client ID with the authorized JavaScript origin `https://USERNAME.github.io`. No billing needed. | Google sign-in (Phase 1, after spike S2) |
-| `{{TEMPLATE_SHEET_ID}}` | Run `npm run build:script`, create a Sheet named "BakeDesk template", paste `dist-script/shop.gs` into Extensions > Apps Script, share the Sheet as "Anyone with the link: Viewer", and copy the ID from its URL. | Onboarding (Phase 7) |
+| `{{GOOGLE_CLIENT_ID}}` | Google sign-in for bakers | Now (card P1-T07) |
+| `{{TEMPLATE_SHEET_ID}}` | Copying a ready-made shop for new bakers | Wait until Phase 7. The shop script is still a stub, so a template made now would go out of date. |
+
+The site lives at `https://natebaldw.in/Bakedesk/` (your custom domain), so Google needs the origin `https://natebaldw.in`, not a `github.io` address.
+
+### 🔧 Get the Google client ID (free, no billing)
+
+Menu names may shift slightly; the Google guide is "Get started with the Google Auth Platform".
+
+1. Open [console.cloud.google.com](https://console.cloud.google.com), sign in, and create a new project named `BakeDesk`. Skip any billing prompt; none is needed.
+2. Open **Google Auth Platform** (search "Google Auth Platform" in the top bar) and click **Get started**.
+   - App name: `BakeDesk`. Support email: yours.
+   - Audience: **External**. Do not pick "Personal": only you could sign in.
+   - Contact email: yours. Agree and **Create**.
+3. **Branding:** do not upload a logo. A logo makes Google require a review; without one, no review is needed for the basic sign-in this app uses (only `openid` and `email`).
+4. **Data Access:** add the scopes `openid` and `.../auth/userinfo.email`. Add nothing else.
+5. **Clients > Create client:**
+   - Application type: **Web application**. Name: `BakeDesk site`.
+   - Authorized JavaScript origins, add all three: `https://natebaldw.in`, `http://localhost`, `http://localhost:5173`.
+   - Leave "Authorized redirect URIs" empty. Click **Create**.
+6. Copy the **Client ID** (it ends in `.apps.googleusercontent.com`). Google also shows a client secret: BakeDesk does not use it, so do not share or save it anywhere in the project.
+7. **Audience > Publish app**, so any baker's Google account can sign in (testing mode allows only listed test users).
+8. Give the client ID to the agent, or paste it into `src/config.ts` in place of `{{GOOGLE_CLIENT_ID}}`.
+
+### 🔧 Get the template Sheet ID (Phase 7)
+
+Run `npm run build:script`, create a Sheet named "BakeDesk template", paste `dist-script/shop.gs` into Extensions > Apps Script, share the Sheet as "Anyone with the link: Viewer", and copy the ID from its URL (the long part between `/d/` and `/edit`).
 
 The app name comes from `displayName` in `package.json`.
 
 ## Deploy
 
-1. 🔧 In the GitHub repository, open Settings > Pages and set Source to "GitHub Actions".
-2. Push to `main`. `.github/workflows/deploy.yml` runs `npm run verify` and publishes `dist/`. Pull requests run the same checks without deploying.
+1. 🔧 In the GitHub repository, open Settings > Pages and set Source to "GitHub Actions". (Done.)
+2. Merge to `main`. `.github/workflows/deploy.yml` runs `npm run verify` and publishes `dist/` to `https://natebaldw.in/Bakedesk/`. Pull requests run the same checks without deploying.
