@@ -112,6 +112,12 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Context:** P1-T10. The bottom tabs were text only.
 - **Decision:** `@tabler/icons-react` (owner approved), imported one icon at a time so only used icons ship. Icons sit above the text label; the label stays, so the tabs never rely on the icon alone.
 
+### D-026 Phase 0 spike results (so far)
+- **S1 Script round trip (computer):** `ping` and sign-in work from the live site and from `npm run dev` with no CORS errors. iPhone part still to do: the phone shows the natebaldw.in 404 page (being investigated; the server answers `/Bakedesk/` correctly, and only lowercase `/bakedesk/` gets the 404).
+- **S2 Google sign-in (computer):** works. The owner's sign-in succeeded, which proves `Session.getEffectiveUser().getEmail()` returns the owner inside the web app (the script compares it with the Google account). Found on the way: until the owner approves the script's permissions, `UrlFetchApp` fails, so the script now has an `authorize` function to run once and a plain error that names it. iPhone, relaunch and pairing still to do.
+- **S7 Bundle check:** the shop script has a `checkTheme` function. Run from the editor, it builds the default theme with Chromagentic and logs whether it matches Node exactly (the expected SHA-256 is built in), the first build time (goal under 1 second) and the cache read time. In a plain V8 sandbox it matches. Adding Chromagentic took the script from 743 KB to 1,021 KB unminified. Waiting on the owner's run in Apps Script.
+- **S8 Storefront budget, measured:** 183 KB gzipped JS (rough per-package share: react-dom 64, react-router 31, zod 25, Mantine core 17 plus a 14 KB shared chunk, TanStack Query 8, notifications and modals 6). React, React Router and Mantine alone are about 125 KB, so 120 KB cannot be met with the required stack. All card steps together (`zod/mini` about 15 KB, notifications and modals moved to admin about 7 KB) reach about 160 KB. CSS is 41 KB gzipped (the full Mantine stylesheet). Stop-and-ask: the owner picks the budget (D-017).
+
 ## Packages
 
 | Package | Why |

@@ -59,12 +59,14 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **How:** paste the `build:script` output (with `buildShopTheme` added in P2) into a test project; time a cold and a cached theme build.
 - **Acceptance:** `doGet` and `doPost` work; `buildShopTheme('#4F5D2F')` matches Node exactly; under 1 second cold. Otherwise use the S7 fallback in plan Section 12.
 - **Depends on:** P0-S1.
+- **Status:** ready for the owner. Paste the new script, choose `checkTheme` in the function menu, click **Run**, and read the line in the execution log (D-026).
 
 ### P0-S8 Mantine and the storefront budget
 - **Goal:** decide how the storefront and invoice pages meet their budget (D-017).
 - **Today:** about 181 KB gzipped JS against 120 KB; CSS 41 KB.
 - **Try in order:** `zod/mini`; move `ModalsProvider` and `DatesProvider` into admin routes; per-component Mantine CSS; then ask the owner whether to raise the budget.
 - **Acceptance:** a recorded JS and CSS budget, enforced by `tools/check-budget.ts`. **Stop and ask** if 120 KB cannot be met.
+- **Status:** measured; 120 KB can't be met with React, React Router and Mantine (about 125 KB on their own). Waiting on the owner's budget choice (D-026).
 
 ### P1-T07 Google sign-in, session and pairing ✅ Done
 - **Goal:** the baker signs in with Google and stays signed in; a pairing code moves the session into the installed app.

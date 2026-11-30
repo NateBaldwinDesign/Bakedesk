@@ -6,7 +6,11 @@
   min-height: 44px;
 }
 
-/* Google's button is a frame; matching its color scheme stops browsers painting a white box behind it in dark mode. */
+/*
+ * Google's button is a frame whose page is light-only. If the frame's color scheme differs from that page's,
+ * browsers paint an opaque white box behind it. `normal` isn't enough: it follows our page's "light dark"
+ * setting, so it turns dark in dark mode. The button still draws its own dark colors.
+ */
 .google iframe {
-  color-scheme: normal;
+  color-scheme: light;
 }

@@ -4,17 +4,23 @@
  * site serves the latest version (plan Section 3). Run with `npm run build:script`.
  */
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
 import { SCRIPT_VERSION } from '../apps-script/src/Main';
 import { parseGoogleClientId } from '../src/api/shop';
+import { buildShopTheme, DEFAULT_ACCENT } from '../src/logic/theme';
 
 const root = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const GLOBAL = '__BakeDesk';
 
 /** Apps Script only finds top-level function declarations, so these call into the bundle. */
-const ENTRY_POINTS = ['doGet', 'doPost', 'authorize'] as const;
+const ENTRY_POINTS = ['doGet', 'doPost', 'authorize', 'checkTheme'] as const;
+
+/** What `checkTheme` must reproduce inside Apps Script (spike P0-S7). */
+export const themeCheckHash = () =>
+  createHash('sha256').update(JSON.stringify(buildShopTheme(DEFAULT_ACCENT)), 'utf8').digest('hex');
 
 /** The same GOOGLE_CLIENT_ID the site uses (.env.local, or the GitHub variable in CI), checked; '' if missing. */
 export function readClientId(): string {
@@ -35,7 +41,7 @@ export async function bundleShopScript(clientId = ''): Promise<string> {
     charset: 'utf8',
     legalComments: 'inline',
     alias: { chromagentic: root('vendor/chromagentic/src/index.ts') },
-    define: { __GOOGLE_CLIENT_ID__: JSON.stringify(clientId) },
+    define: { __GOOGLE_CLIENT_ID__: JSON.stringify(clientId), __THEME_CHECK_HASH__: JSON.stringify(themeCheckHash()) },
   });
   const code = result.outputFiles[0]?.text ?? '';
   return [

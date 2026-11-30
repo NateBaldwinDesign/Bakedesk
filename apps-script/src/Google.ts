@@ -6,6 +6,7 @@
 import { handleGet, handleRequest, type ShopEnv } from './Main';
 import type { SessionRecord } from './Auth';
 import type { ApiResponse } from '../../src/logic/contracts';
+import { buildShopTheme, DEFAULT_ACCENT } from '../../src/logic/theme';
 
 const SESSIONS_TAB = 'Sessions';
 const SESSION_COLUMNS = ['token_hash', 'device_label', 'created_at', 'last_used_at', 'expires_at'] as const;
@@ -107,6 +108,27 @@ export function authorize(): string {
   UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo', { muteHttpExceptions: true });
   Session.getEffectiveUser().getEmail();
   return 'Permissions approved.';
+}
+
+/**
+ * Spike P0-S7, run from the Apps Script editor: does Chromagentic build the same theme here as in Node,
+ * and fast enough? The answer is printed in the execution log.
+ */
+export function checkTheme(): string {
+  const coldStart = new Date().getTime();
+  const json = JSON.stringify(buildShopTheme(DEFAULT_ACCENT));
+  const coldMs = new Date().getTime() - coldStart;
+
+  const cache = CacheService.getScriptCache();
+  cache.put('theme-check', json, 60);
+  const cachedStart = new Date().getTime();
+  JSON.parse(cache.get('theme-check') ?? '{}');
+  const cachedMs = new Date().getTime() - cachedStart;
+
+  const matches = googleEnv.sha256Hex(json) === __THEME_CHECK_HASH__;
+  const report = `Theme check. Same colors as on your computer: ${matches ? 'yes' : 'NO'}. First build: ${coldMs} ms (goal: under 1000 ms). From cache: ${cachedMs} ms.`;
+  Logger.log(report);
+  return report;
 }
 
 export function doGet(event: GoogleAppsScript.Events.DoGet) {

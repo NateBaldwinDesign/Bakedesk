@@ -35,6 +35,13 @@ declare namespace GoogleAppsScript {
 /** The OAuth client ID, written in by `npm run build:script` (tools/build-script.ts). */
 declare const __GOOGLE_CLIENT_ID__: string;
 
+/** SHA-256 of the default theme's JSON as Node builds it, for the `checkTheme` spike (P0-S7). */
+declare const __THEME_CHECK_HASH__: string;
+
+declare const Logger: {
+  log(message: string): void;
+};
+
 declare const ContentService: {
   MimeType: { JSON: unknown };
   createTextOutput(content: string): GoogleAppsScript.TextOutput;

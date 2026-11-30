@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { SCRIPT_VERSION } from '../apps-script/src/Main';
@@ -12,9 +13,20 @@ function loadInFakeAppsScript(code: string) {
     },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (key: string) => (key === 'shop_name' ? 'Crumb & Co' : null) }) },
     SpreadsheetApp: { getActiveSpreadsheet: () => null },
+    CacheService: { getScriptCache: () => ({ store: {} as Record<string, string>, put(this: { store: Record<string, string> }, k: string, v: string) { this.store[k] = v; }, get(this: { store: Record<string, string> }, k: string) { return this.store[k] ?? null; } }) },
+    Utilities: {
+      DigestAlgorithm: { SHA_256: 'sha256' },
+      Charset: { UTF_8: 'utf8' },
+      computeDigest: (_algorithm: unknown, value: string) => [...createHash('sha256').update(value, 'utf8').digest()].map((b) => (b > 127 ? b - 256 : b)),
+    },
+    Logger: { log: () => undefined },
   };
   runInNewContext(code, sandbox);
-  return sandbox as { doGet: (e: unknown) => { content: string }; doPost: (e: unknown) => { content: string } };
+  return sandbox as {
+    doGet: (e: unknown) => { content: string };
+    doPost: (e: unknown) => { content: string };
+    checkTheme: () => string;
+  };
 }
 
 describe('build:script', () => {
@@ -31,6 +43,11 @@ describe('build:script', () => {
 
     const got = JSON.parse(script.doGet({ parameter: { action: 'ping' } }).content);
     expect(got).toMatchObject({ ok: true });
+  });
+
+  it('builds the same default theme inside the bundle as in Node (spike P0-S7)', async () => {
+    const script = loadInFakeAppsScript(await bundleShopScript());
+    expect(script.checkTheme()).toContain('Same colors as on your computer: yes');
   });
 
   it('answers instead of crashing when doGet or doPost is run by hand in the editor', async () => {
