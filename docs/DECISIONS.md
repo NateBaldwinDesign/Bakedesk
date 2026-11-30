@@ -127,6 +127,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Context:** the script turned every unexpected error into "Something went wrong in the shop script" and kept no record, so a failed sign-in on the iPhone couldn't be diagnosed.
 - **Decision:** unexpected errors are written to the owner's Apps Script **Executions** log with a 6-character reference, and the reply shows only that reference and where to look. Customers never see the details (they could include Sheet or account information). Known failures get plain messages: the save lock timing out ("The shop is busy…") and a script not opened from its Sheet.
 - **Consequences:** script version 0.2.1. `ShopEnv` gained `logError`.
+- **Update (0.2.2):** Google keeps no Executions logs for web app runs (Cloud logs is greyed out), so the script also saves the newest 5 problems in its script properties. The owner reads them by running `showProblems` in the editor.
 
 ## Packages
 

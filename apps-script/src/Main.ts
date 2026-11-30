@@ -9,7 +9,7 @@ import { ShopError, type ShopEnv } from './Env';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.2.1';
+export const SCRIPT_VERSION = '0.2.2';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -97,6 +97,6 @@ function unexpected(action: string, error: unknown, env: ShopEnv): ApiResponse {
   return fail(
     'SERVER',
     `The shop script hit an unexpected problem${reference ? ` (reference ${reference})` : ''}. ` +
-      'The shop owner can see what happened in Apps Script, under Executions.',
+      'The shop owner can see what happened by running showProblems in Apps Script.',
   );
 }

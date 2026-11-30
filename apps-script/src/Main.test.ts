@@ -52,7 +52,7 @@ describe('handleRequest', () => {
     const message = reply.ok ? '' : reply.error.message;
     const reference = /reference ([A-Z0-9]{6})/.exec(message)?.[1];
     expect(reference).toBeDefined();
-    expect(message).toContain('Apps Script, under Executions');
+    expect(message).toContain('running showProblems in Apps Script');
     expect(logged).toEqual([expect.stringContaining(`${reference} ping: Lock timeout`)]);
   });
 

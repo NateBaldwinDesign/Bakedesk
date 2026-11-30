@@ -5,27 +5,37 @@ import { SCRIPT_VERSION } from '../apps-script/src/Main';
 import { bundleShopScript } from './build-script';
 
 /** Runs the bundle the way Apps Script does: one global scope with Google's services in it. */
-function loadInFakeAppsScript(code: string) {
+function loadInFakeAppsScript(code: string, overrides: Record<string, unknown> = {}) {
+  const properties: Record<string, string> = { shop_name: 'Crumb & Co' };
   const sandbox: Record<string, unknown> = {
     ContentService: {
       MimeType: { JSON: 'application/json' },
       createTextOutput: (content: string) => ({ content, setMimeType: function (this: object) { return this; } }),
     },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: (key: string) => (key === 'shop_name' ? 'Crumb & Co' : null) }) },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (key: string) => properties[key] ?? null,
+        setProperty: (key: string, value: string) => { properties[key] = value; },
+      }),
+    },
     SpreadsheetApp: { getActiveSpreadsheet: () => null },
     CacheService: { getScriptCache: () => ({ store: {} as Record<string, string>, put(this: { store: Record<string, string> }, k: string, v: string) { this.store[k] = v; }, get(this: { store: Record<string, string> }, k: string) { return this.store[k] ?? null; } }) },
     Utilities: {
       DigestAlgorithm: { SHA_256: 'sha256' },
       Charset: { UTF_8: 'utf8' },
+      getUuid: () => crypto.randomUUID(),
       computeDigest: (_algorithm: unknown, value: string) => [...createHash('sha256').update(value, 'utf8').digest()].map((b) => (b > 127 ? b - 256 : b)),
     },
     Logger: { log: () => undefined },
+    console: { error: () => undefined },
+    ...overrides,
   };
   runInNewContext(code, sandbox);
   return sandbox as {
     doGet: (e: unknown) => { content: string };
     doPost: (e: unknown) => { content: string };
     checkTheme: () => string;
+    showProblems: () => string;
   };
 }
 
@@ -54,5 +64,18 @@ describe('build:script', () => {
     const script = loadInFakeAppsScript(await bundleShopScript());
     expect(JSON.parse(script.doGet(undefined).content)).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
     expect(JSON.parse(script.doPost(undefined).content)).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+  });
+
+  it('saves unexpected problems so the owner can read them with showProblems', async () => {
+    const broken = { getActiveSpreadsheet: () => { throw new Error('Sheet unavailable'); } };
+    const script = loadInFakeAppsScript(await bundleShopScript(), { SpreadsheetApp: broken });
+    expect(script.showProblems()).toBe('No problems saved.');
+
+    const reply = JSON.parse(
+      script.doPost({ postData: { contents: '{"action":"auth.logout","token":"abc"}', type: 'text/plain' } }).content,
+    );
+    const reference = /reference ([A-Z0-9]{6})/.exec(reply.error.message)?.[1];
+    expect(reference).toBeDefined();
+    expect(script.showProblems()).toMatch(new RegExp(`${reference} auth.logout: .*Sheet unavailable`));
   });
 });

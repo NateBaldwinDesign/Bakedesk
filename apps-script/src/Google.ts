@@ -21,6 +21,25 @@ function sessionsSheet(): GoogleAppsScript.Sheet {
   return sheet;
 }
 
+const PROBLEMS_KEY = 'recent_problems';
+const MAX_PROBLEMS = 5;
+// Script properties hold about 9 KB each, so keep every saved problem short.
+const MAX_PROBLEM_CHARS = 1500;
+
+function savedProblems(): string[] {
+  const parsed: unknown = JSON.parse(PropertiesService.getScriptProperties().getProperty(PROBLEMS_KEY) ?? '[]');
+  return Array.isArray(parsed) ? parsed.map(String) : [];
+}
+
+/** Keeps the newest problems where only the owner can read them (Google keeps no logs for web app runs). */
+function saveProblem(line: string): void {
+  const entry = `${new Date().toISOString()} ${line}`.slice(0, MAX_PROBLEM_CHARS);
+  PropertiesService.getScriptProperties().setProperty(
+    PROBLEMS_KEY,
+    JSON.stringify([entry, ...savedProblems()].slice(0, MAX_PROBLEMS)),
+  );
+}
+
 const toHex = (bytes: number[]) => bytes.map((byte) => (byte & 0xff).toString(16).padStart(2, '0')).join('');
 
 const googleEnv: ShopEnv = {
@@ -92,9 +111,11 @@ const googleEnv: ShopEnv = {
     put: (key, value, seconds) => CacheService.getScriptCache().put(key, value, seconds),
     remove: (key) => CacheService.getScriptCache().remove(key),
   },
-  // console.error shows in Apps Script's Executions page, marked as an error.
-  // eslint-disable-next-line no-console
-  logError: (line) => console.error(line),
+  logError: (line) => {
+    saveProblem(line);
+    // eslint-disable-next-line no-console
+    console.error(line);
+  },
 };
 
 const reply = (envelope: ApiResponse) =>
@@ -132,6 +153,14 @@ export function checkTheme(): string {
 
   const matches = googleEnv.sha256Hex(json) === __THEME_CHECK_HASH__;
   const report = `Theme check. Same colors as on your computer: ${matches ? 'yes' : 'NO'}. First build: ${coldMs} ms (goal: under 1000 ms). From cache: ${cachedMs} ms.`;
+  Logger.log(report);
+  return report;
+}
+
+/** Run from the Apps Script editor: prints the newest unexpected problems (with their references) in the execution log. */
+export function showProblems(): string {
+  const problems = savedProblems();
+  const report = problems.length ? problems.join('\n\n') : 'No problems saved.';
   Logger.log(report);
   return report;
 }
