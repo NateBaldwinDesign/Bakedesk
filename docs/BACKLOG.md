@@ -93,8 +93,9 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Done:** no "Phase N" words in the app; standalone pages have an h1; plainer "This site isn't linked to your shop yet" copy; View storefront moved to the admin header; sign-out asks first; the pairing code has a Copy button and a live countdown; Orders shows a "Getting your shop ready" checklist until the shop script says setup is complete.
 - **Not done, owner decision needed:** "Signed in as (email)". The shop script never sends the owner's email back (security rules), so showing it means changing that rule.
 
-### P1-T11 Remaining skills
+### P1-T11 Remaining skills ✅ Done
 - **Goal:** write the skills not yet created: `sheet-schema-change`, `storefront-and-invoice`, `print-report`, `drive-and-docs-assets`, `security-review`, `onboarding-docs` (owner setup guide). Write each one just before the first card that needs it.
+- **Done:** all six written in `.claude/skills/` and listed in `AGENTS.md`. Update each one when its first card starts if the code has moved on.
 
 ## Later phases (stubs)
 

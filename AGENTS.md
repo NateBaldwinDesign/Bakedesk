@@ -143,7 +143,11 @@ If blocked otherwise, use the documented fallback, log it in `docs/DECISIONS.md`
 | `.claude/skills/admin-screen/SKILL.md` | Building an admin screen |
 | `.claude/skills/ios-pwa-check/SKILL.md` | Anything that behaves differently on iPhone or in the Home Screen app |
 | `.claude/skills/theming-and-color/SKILL.md` | Touching colors, the theme, Appearance, email colors or `theme-color` |
+| `.claude/skills/sheet-schema-change/SKILL.md` | Changing Sheet tabs, columns, Settings keys, `setup()` or a migration |
+| `.claude/skills/storefront-and-invoice/SKILL.md` | Building the storefront, the invoice page or their public actions |
+| `.claude/skills/print-report/SKILL.md` | The Print Center, Open Orders sheet, Bake List, receipts, `print.css`, CSV |
+| `.claude/skills/drive-and-docs-assets/SKILL.md` | Photos, recipe Docs, receipts or backups in Drive |
+| `.claude/skills/security-review/SKILL.md` | Before finishing any change to sign-in, public actions, Sheet writes, sharing or customer data |
+| `.claude/skills/onboarding-docs/SKILL.md` | The setup guide, in-app setup help and script update steps |
 | `vendor/chromagentic/skills/chromagentic/` | Any color decision (the engine's own guidance) |
 | `.claude/skills/release-and-report/SKILL.md` | The end of every task |
-
-Not written yet (card P1-T11; write each before its first use): `sheet-schema-change`, `storefront-and-invoice`, `print-report`, `drive-and-docs-assets`, `security-review`, `onboarding-docs`. Until then, read the matching plan section.
