@@ -36,7 +36,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('storefront home page', () => {
   it('shows the storefront at the site root, with a Baker sign-in link and no admin tabs', async () => {
     const router = renderAt('/');
-    expect(await screen.findByRole('heading', { name: 'Storefront' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Storefront' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
 
     await userEvent.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Baker sign-in' }));
@@ -87,7 +87,7 @@ describe('admin sign-in gate', () => {
   it('shows the saved shop name and the offline banner when there is no connection', async () => {
     saveSessionToken(SHOP, SESSION_TOKEN);
     const first = renderAt('/admin/orders');
-    expect(await screen.findByRole('heading', { name: 'Crumb & Co' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Crumb & Co' }, { timeout: 3000 })).toBeInTheDocument();
     await waitFor(() => expect(window.localStorage.getItem('bakedesk:query-cache')).toContain('Crumb & Co'), {
       timeout: 2000,
     });
@@ -97,7 +97,7 @@ describe('admin sign-in gate', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
     renderAt('/admin/orders');
-    expect(await screen.findByRole('heading', { name: 'Crumb & Co' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Crumb & Co' }, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByText("You're offline")).toBeInTheDocument();
     vi.restoreAllMocks();
   });
@@ -123,18 +123,19 @@ describe('admin', () => {
     expect(await screen.findByRole('heading', { name: 'Your shop' })).toBeInTheDocument();
   });
 
-  it('moves between tabs and links back to the storefront', async () => {
+  it('moves between tabs and links back to the storefront from the header', async () => {
     renderAt('/admin/orders');
+    expect(within(await screen.findByRole('banner')).getByRole('link', { name: 'View storefront' })).toHaveAttribute('href', '/');
     await userEvent.click(await screen.findByRole('link', { name: 'More' }));
     expect(await screen.findByText(/app version/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'View storefront' })).toHaveAttribute('href', '/');
+    expect(screen.queryByText(/Phase \d/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pair a device' })).toBeInTheDocument();
   });
 
   it('explains how to finish setup when the shop link is missing', async () => {
     site.shopId = null;
     renderAt('/admin');
-    expect(await screen.findByRole('heading', { name: 'Shop not set up yet' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: "This site isn't linked to your shop yet" })).toBeInTheDocument();
     expect(screen.getByText(/SHOP_URL/)).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
   });

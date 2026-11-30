@@ -5,7 +5,7 @@ import { StandalonePage } from '../components/StandalonePage';
 export function InvoiceScreen() {
   return (
     <StandalonePage>
-      <ScreenPlaceholder title="Invoice">Invoices are coming soon.</ScreenPlaceholder>
+      <ScreenPlaceholder title="Invoice" order={1}>Invoices are coming soon.</ScreenPlaceholder>
     </StandalonePage>
   );
 }

@@ -1,10 +1,17 @@
+import { Stack } from '@mantine/core';
 import { ScreenPlaceholder } from '../../components/ScreenPlaceholder';
+import { useAdminContext } from '../shell/AdminShell';
+import { SetupChecklist } from './SetupChecklist';
 
-/** Phase 1 shows an empty list; the real list arrives in Phase 3 (plan Section 8). */
+/** Orders tab: the setup checklist until the shop is ready, then the list (built in a later card; plan Section 8). */
 export function OrdersScreen() {
+  const { shopId } = useAdminContext();
   return (
-    <ScreenPlaceholder title="Orders">
-      No orders yet. New requests from your storefront will show up here.
-    </ScreenPlaceholder>
+    <Stack gap="lg">
+      <ScreenPlaceholder title="Orders">
+        No orders yet. New requests from your storefront will show up here.
+      </ScreenPlaceholder>
+      <SetupChecklist shopId={shopId} />
+    </Stack>
   );
 }

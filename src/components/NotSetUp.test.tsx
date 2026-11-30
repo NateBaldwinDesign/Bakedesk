@@ -12,6 +12,8 @@ describe('NotSetUp', () => {
 
   it('tells the baker about the GitHub variable on the live site', () => {
     renderWithProviders(<NotSetUp audience="baker" isLocal={false} />);
+    expect(screen.getByRole('heading', { level: 1, name: "This site isn't linked to your shop yet" })).toBeInTheDocument();
+    expect(screen.queryByText(/docs\/SETUP\.md/)).not.toBeInTheDocument();
     expect(screen.getByText(/GitHub repository settings/)).toBeInTheDocument();
     expect(screen.queryByText(/\.env\.local/)).not.toBeInTheDocument();
   });

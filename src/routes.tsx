@@ -15,7 +15,7 @@ function Loading() {
 function RouteError() {
   return (
     <StandalonePage>
-      <ScreenPlaceholder title="Something went wrong">Reload the app to try again.</ScreenPlaceholder>
+      <ScreenPlaceholder title="Something went wrong" order={1}>Reload the app to try again.</ScreenPlaceholder>
       <Button mt="md" onClick={() => window.location.reload()}>
         Reload
       </Button>
@@ -26,7 +26,7 @@ function RouteError() {
 function NotFound() {
   return (
     <StandalonePage>
-      <ScreenPlaceholder title="Page not found">That link does not match any page.</ScreenPlaceholder>
+      <ScreenPlaceholder title="Page not found" order={1}>That link does not match any page.</ScreenPlaceholder>
       <Button mt="md" component={Link} to="/" variant="light">
         Go to the shop
       </Button>

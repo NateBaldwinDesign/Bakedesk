@@ -1,8 +1,8 @@
 import { lazy, Suspense } from 'react';
-import { AppShell, Center, Loader, Title, UnstyledButton } from '@mantine/core';
+import { AppShell, Button, Center, Loader, Title, UnstyledButton } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { IconBread, IconCalendar, IconDots, IconPrinter, IconReceipt } from '@tabler/icons-react';
-import { NavLink, Outlet, useOutletContext } from 'react-router';
+import { Link, NavLink, Outlet, useOutletContext } from 'react-router';
 import { ApiError, ping } from '../../api/client';
 import { GOOGLE_CLIENT_ID, SHOP_ID } from '../../config';
 import { checkSession } from '../auth/authApi';
@@ -89,6 +89,9 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
         <Title order={1} size="h4" className={classes.title}>
           {shopName}
         </Title>
+        <Button component={Link} to="/" variant="subtle" size="compact-md" mih={44}>
+          View storefront
+        </Button>
       </AppShell.Header>
 
       <AppShell.Main className={classes.main}>

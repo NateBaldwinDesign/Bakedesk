@@ -1,4 +1,7 @@
-import { Alert, Button, Paper, Stack, Text, Title } from '@mantine/core';
+import { useEffect, useState } from 'react';
+import { Alert, Button, CopyButton, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { useInterval } from '@mantine/hooks';
+import { modals } from '@mantine/modals';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { friendlyError } from '../../api/client';
 import { useOnline } from '../../components/OfflineBanner';
@@ -8,6 +11,49 @@ import { clearSessionToken } from '../auth/session';
 
 /** Shows "ABCDEFGH" as "ABCD-EFGH" so it is easier to read out and type. */
 const formatCode = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
+
+/** "4:05" from 245 seconds. */
+export const formatCountdown = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+/** Seconds a code has left, from the shop's own clock so a wrong device clock doesn't matter. */
+export const codeLifetimeSeconds = (expiresAt: string, serverTime: string) =>
+  Math.max(0, Math.round((Date.parse(expiresAt) - Date.parse(serverTime)) / 1000));
+
+function PairCodeCard({ code, lifetime }: { code: string; lifetime: number }) {
+  const [left, setLeft] = useState(lifetime);
+  const ticker = useInterval(() => setLeft((value) => Math.max(0, value - 1)), 1000, { autoInvoke: true });
+  useEffect(() => {
+    if (left === 0) ticker.stop();
+  }, [left, ticker]);
+
+  if (left === 0) {
+    return (
+      <Paper withBorder p="md" role="status">
+        <Text>This code has run out. Make a new code.</Text>
+      </Paper>
+    );
+  }
+  return (
+    <Paper withBorder p="md" role="status">
+      <Text size="sm">Pairing code</Text>
+      <Text ff="monospace" fz="1.75rem" fw={700} lts="0.1em">
+        {formatCode(code)}
+      </Text>
+      <Text size="sm" c="dimmed">
+        Works once. Runs out in {formatCountdown(left)}.
+      </Text>
+      <Group mt="sm">
+        <CopyButton value={code}>
+          {({ copied, copy }) => (
+            <Button variant="light" onClick={copy}>
+              {copied ? 'Copied' : 'Copy code'}
+            </Button>
+          )}
+        </CopyButton>
+      </Group>
+    </Paper>
+  );
+}
 
 /** Pair another device with a one-time code, or sign this device out (plan Section 5.3). */
 export function DevicesSection({ shopId }: { shopId: string }) {
@@ -23,6 +69,14 @@ export function DevicesSection({ shopId }: { shopId: string }) {
     },
   });
 
+  const confirmSignOut = () =>
+    modals.openConfirmModal({
+      title: 'Sign out of this device?',
+      children: <Text>You'll need to sign in with Google again, or use a pairing code, to manage your shop here.</Text>,
+      labels: { confirm: 'Sign out', cancel: 'Stay signed in' },
+      onConfirm: () => leave.mutate(),
+    });
+
   return (
     <Stack gap="sm" component="section" aria-labelledby="devices-title">
       <Title order={2} size="h4" id="devices-title">
@@ -34,15 +88,11 @@ export function DevicesSection({ shopId }: { shopId: string }) {
       </Text>
 
       {pair.data && (
-        <Paper withBorder p="md" role="status">
-          <Text size="sm">Pairing code</Text>
-          <Text ff="monospace" fz="1.75rem" fw={700} lts="0.1em">
-            {formatCode(pair.data.data.code)}
-          </Text>
-          <Text size="sm" c="dimmed">
-            Works once, for 5 minutes.
-          </Text>
-        </Paper>
+        <PairCodeCard
+          key={pair.data.data.code}
+          code={pair.data.data.code}
+          lifetime={codeLifetimeSeconds(pair.data.data.expiresAt, pair.data.serverTime)}
+        />
       )}
       {pair.error && (
         <Alert color={STATUS_COLOR.error} title="Couldn't make a code" role="alert">
@@ -53,7 +103,7 @@ export function DevicesSection({ shopId }: { shopId: string }) {
       <Button variant="light" loading={pair.isPending} disabled={!online} onClick={() => pair.mutate()}>
         {pair.data ? 'Make a new code' : 'Pair a device'}
       </Button>
-      <Button variant="default" loading={leave.isPending} onClick={() => leave.mutate()}>
+      <Button variant="default" loading={leave.isPending} onClick={confirmSignOut}>
         Sign out of this device
       </Button>
     </Stack>

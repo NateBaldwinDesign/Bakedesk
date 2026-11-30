@@ -10,7 +10,7 @@ export function StorefrontScreen() {
   return (
     <StandalonePage>
       {SHOP_ID ? (
-        <ScreenPlaceholder title="Storefront">Online ordering is coming soon.</ScreenPlaceholder>
+        <ScreenPlaceholder title="Storefront" order={1}>Online ordering is coming soon.</ScreenPlaceholder>
       ) : (
         <NotSetUp audience="customer" />
       )}
