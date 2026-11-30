@@ -172,3 +172,14 @@ export const setupReportSchema = z.object({
   addedSettings: z.array(z.string()),
 });
 export type SetupReport = z.infer<typeof setupReportSchema>;
+
+/** `settings.get`: every Settings row as text, the accent in use and its theme (plan Section 15.6). */
+export const settingsDataSchema = z.object({
+  settings: z.object({}).catchall(z.string()),
+  /** The accent the theme uses: the Sheet's color as #RRGGBB, or the default when it is blank or not a color. */
+  accentColor: hexColorSchema,
+  /** True when the Sheet's accent_color is not a color, so the default is used instead. */
+  accentInvalid: z.boolean(),
+  theme: shopThemeSchema,
+});
+export type SettingsData = z.infer<typeof settingsDataSchema>;

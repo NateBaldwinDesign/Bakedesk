@@ -162,10 +162,22 @@ describe('build:script', () => {
       getSheetByName: (name: string) => (tabs.has(name) ? makeSheet(name) : null),
       insertSheet: (name: string) => makeSheet(name),
     };
-    const script = loadInFakeAppsScript(await bundleShopScript(), {
+    const CLIENT_ID = '1234567890-abc123.apps.googleusercontent.com';
+    const script = loadInFakeAppsScript(await bundleShopScript(CLIENT_ID), {
       SpreadsheetApp: { getActiveSpreadsheet: () => book },
       LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => undefined }) },
+      Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }) },
+      UrlFetchApp: {
+        fetch: () => ({
+          getResponseCode: () => 200,
+          getContentText: () => JSON.stringify({
+            aud: CLIENT_ID, iss: 'https://accounts.google.com', exp: String(Date.now() / 1000 + 600),
+            email: 'owner@example.com', email_verified: 'true',
+          }),
+        }),
+      },
     });
+    const post = (body: object) => JSON.parse(script.doPost({ postData: { contents: JSON.stringify(body), type: 'text/plain' } }).content);
 
     expect(script.setup()).toContain('Added tabs: Settings, Categories, Goods');
     expect(tabs.get('Goods')?.[0]?.[0]).toBe('good_id');
@@ -178,5 +190,11 @@ describe('build:script', () => {
     expect(script.setup()).toBe('Setup done. Your Sheet already had everything, so nothing changed.');
     expect(JSON.stringify([...tabs])).toBe(before);
     expect(JSON.parse(script.doGet({ parameter: { action: 'ping' } }).content)).toMatchObject({ data: { setupComplete: true } });
+
+    // settings.get reads the real Settings cells and builds the theme with Chromagentic inside the bundle.
+    const { data: session } = post({ action: 'auth.login', payload: { idToken: 'x'.repeat(40), deviceLabel: 'iPhone' } });
+    const settings = post({ action: 'settings.get', token: session.token });
+    expect(settings).toMatchObject({ ok: true, data: { accentColor: '#4F5D2F', accentInvalid: false, settings: { opening_day: '2026-12-01' } } });
+    expect(settings.data.theme.palettes.accentLight).toHaveLength(10);
   });
 });

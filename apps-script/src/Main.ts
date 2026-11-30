@@ -6,11 +6,12 @@ import { apiRequestSchema, type ApiResponse, type ErrorCode, type PingData } fro
 import { createPairCode, login, logout, redeemPairCode, requireSession, type SessionRecord } from './Auth';
 import { ShopError, type ShopEnv } from './Env';
 import { runSetup } from './Setup';
+import { getSettings } from './Settings';
 
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.3.1';
+export const SCRIPT_VERSION = '0.4.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -35,6 +36,7 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'auth.logout': (_payload, env, session) => logout(session, env),
   'auth.pairCreate': (_payload, env) => createPairCode(env),
   'setup.run': (_payload, env) => runSetup(env, SCRIPT_VERSION),
+  'settings.get': (_payload, env) => getSettings(env),
 };
 
 const own = <T>(table: Record<string, T>, key: string): T | undefined =>

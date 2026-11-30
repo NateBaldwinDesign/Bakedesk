@@ -157,6 +157,16 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** the logic lives in `src/logic/` (`model.ts`, `availability.ts`, `totals.ts`, `reports.ts`), tested against `tests/fixtures/seed.json` (Section 9.5). The shop script and the app will use it from the next cards.
 - **Date:** 2026-11-30
 
+## D-032 How the shop script serves the theme (P2-T05)
+
+- **Context:** Section 15.6 says the script builds the theme from `accent_color` and caches it. A few details weren't stated.
+- **Decision:**
+  - The theme is cached for 6 hours (the Apps Script maximum) under `theme:{accent}:{generator version}`. A damaged cached copy is ignored and rebuilt.
+  - `accent_color` is read as `#RGB` or `#RRGGBB`, with or without the `#`, in any case, and used as uppercase `#RRGGBB`. A blank cell means the default olive. Anything else also uses the default, and `settings.get` says so (`accentInvalid: true`) so the Appearance screen can tell the baker. The Log tab gets one warning per bad value every 6 hours, not one per request.
+  - `settings.get` returns every Settings row as text. Its schema uses `z.object({}).catchall(...)` rather than `z.record(...)`, because `z.record` added 1.2 KB to every page.
+- **Consequences:** `apps-script/src/Theme.ts` and `Settings.ts`; script version 0.4.0. Clearing the caches on a new accent comes with `settings.save` (P2-T06); the storefront part with `storefront.get` (P3).
+- **Date:** 2026-11-30
+
 ## Packages
 
 | Package | Why |
