@@ -86,7 +86,7 @@ The shop script grows over the coming phases; today it answers `ping` and handle
 3. Run `authorize` again, as in step 3 above, so Google asks you to approve any new permissions.
 4. **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy.** The URL stays the same, so `SHOP_URL` does not change.
 
-**If the app says "unexpected problem (reference ABC123)":** open your script in Apps Script and click **Executions** (the ☰ list icon on the left). Find the `doPost` run from that time and open it: the red line starting with the same reference says what went wrong. Only you can see it; customers only ever see the reference.
+**If the app says "unexpected problem (reference ABC123)":** open your script in Apps Script and click **Executions** (the ☰ list icon on the left). Find the run whose **Function** is `doPost` and whose **Start Time** matches when you saw the message. Its status will say **Completed**: that is normal, because the script caught the problem and replied politely. Click the row to open it; the log line marked **Error** that starts with the same reference says what went wrong. Only you can see it; customers only ever see the reference.
 
 ### 🔧 Sign in and pair your iPhone
 
