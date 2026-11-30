@@ -26,6 +26,8 @@ export interface DriveItem {
   folder: boolean;
   trashed: boolean;
   linkShared: boolean;
+  /** What a Doc holds, as HTML. */
+  content?: string;
 }
 
 export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
@@ -124,6 +126,17 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
       },
       createFolder: (name, parentId) => addDriveItem(env, { name, parentId, folder: true, trashed: false, linkShared: false }),
       saveImage: (folderId, name) => addDriveItem(env, { name, parentId: folderId, folder: false, trashed: false, linkShared: true }),
+      fileUsable: (fileId) => {
+        const item = env.files.get(fileId);
+        return item !== undefined && !item.folder && !item.trashed;
+      },
+      createDoc: (folderId, name, html) =>
+        addDriveItem(env, { name, parentId: folderId, folder: false, trashed: false, linkShared: false, content: html }),
+      exportHtml: (fileId) => {
+        const item = env.files.get(fileId);
+        if (!item || item.trashed || item.content === undefined) throw new Error(`File not found: ${fileId}`);
+        return item.content;
+      },
       trash: (fileId) => {
         const item = env.files.get(fileId);
         if (!item) throw new Error(`File not found: ${fileId}`);

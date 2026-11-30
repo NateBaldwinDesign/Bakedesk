@@ -1,13 +1,26 @@
 /** The Goods screen's data, through the shop script (plan Section 7, P3-T01). */
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
-import { goodsDataSchema, goodsSaveDataSchema, type GoodsSaveInput, type GoodsUploadImageInput } from '../../logic/goodsContracts';
+import {
+  goodsDataSchema,
+  goodsSaveDataSchema,
+  recipePreviewDataSchema,
+  type GoodsData,
+  type GoodsSaveIngredientsInput,
+  type GoodsSaveInput,
+  type GoodsUploadImageInput,
+} from '../../logic/goodsContracts';
 import { adminCall } from '../auth/authApi';
 
 export const goodsKey = (shopId: string) => ['goods', shopId];
 
 const worthRetrying = (failures: number, error: unknown) =>
   !(error instanceof ApiError && error.code === 'UNAUTHORIZED') && failures < 1;
+
+/** Every goods action replies with the whole list, so the screen updates without loading it again. */
+export function storeGoods(queryClient: QueryClient, shopId: string, { goods, ingredients, categories }: GoodsData) {
+  queryClient.setQueryData<GoodsData>(goodsKey(shopId), { goods, ingredients, categories });
+}
 
 export function useGoods(shopId: string) {
   return useQuery({
@@ -23,4 +36,23 @@ export async function saveGood(shopId: string, good: GoodsSaveInput) {
 
 export async function uploadGoodPhoto(shopId: string, payload: GoodsUploadImageInput) {
   return (await adminCall(shopId, 'goods.uploadImage', { schema: goodsSaveDataSchema, payload })).data;
+}
+
+export async function saveIngredients(shopId: string, payload: GoodsSaveIngredientsInput) {
+  return (await adminCall(shopId, 'goods.saveIngredients', { schema: goodsSaveDataSchema, payload })).data;
+}
+
+export async function createRecipeDoc(shopId: string, goodId: string) {
+  return (await adminCall(shopId, 'goods.createRecipeDoc', { schema: goodsSaveDataSchema, payload: { goodId } })).data;
+}
+
+/** The recipe Doc as HTML; the key includes the Doc ID so a new Doc is fetched fresh. */
+export function useRecipePreview(shopId: string, goodId: string, docId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['recipePreview', shopId, goodId, docId],
+    queryFn: async ({ signal }) =>
+      (await adminCall(shopId, 'goods.recipePreview', { schema: recipePreviewDataSchema, payload: { goodId }, signal })).data.html,
+    enabled,
+    retry: worthRetrying,
+  });
 }

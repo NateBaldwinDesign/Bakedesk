@@ -10,7 +10,7 @@ import { useOnline } from '../../components/OfflineBanner';
 import { DRIVE_FILE_ID, driveFileUrl } from '../../logic/drive';
 import type { GoodRecord } from '../../logic/goodsContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
-import { goodsKey, uploadGoodPhoto } from './goodsApi';
+import { storeGoods, uploadGoodPhoto } from './goodsApi';
 import { PhotoError, shrinkPhoto } from './photo';
 
 const errorText = (error: unknown) =>
@@ -24,7 +24,7 @@ export function GoodPhoto({ shopId, good }: { shopId: string; good: GoodRecord |
     mutationFn: async ({ goodId, file }: { goodId: string; file: File }) =>
       uploadGoodPhoto(shopId, { goodId, image: await shrinkPhoto(file) }),
     onSuccess: (result) => {
-      queryClient.setQueryData(goodsKey(shopId), { goods: result.goods, categories: result.categories });
+      storeGoods(queryClient, shopId, result);
       notifications.show({ color: STATUS_COLOR.success, message: 'Photo saved' });
     },
     onSettled: () => reset.current?.(),

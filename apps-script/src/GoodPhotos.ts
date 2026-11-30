@@ -4,32 +4,8 @@ import { goodsUploadImagePayload, type GoodsSaveData } from '../../src/logic/goo
 import { ShopError, type ShopEnv } from './Env';
 import { goodsData } from './Goods';
 import { clearStorefrontCache } from './Settings';
-import { appendRow, logLine, parsePayload, updateRow } from './Table';
-
-function readSetting(env: ShopEnv, key: string): string {
-  return (env.tabs.readRows('Settings').find((row) => (row.key ?? '').trim() === key)?.value ?? '').trim();
-}
-
-function writeSetting(env: ShopEnv, key: string, value: string): void {
-  if (!updateRow(env, 'Settings', 'key', key, { value })) appendRow(env, 'Settings', { key, value, public: 'FALSE' });
-}
-
-/**
- * The `Photos/Goods` folder, making `BakeDesk - {shop}/Photos/Goods` first when Settings has no usable one
- * (for example the first photo, or the baker trashed the folder). Call inside the script lock.
- */
-function goodsPhotoFolder(env: ShopEnv): string {
-  const saved = readSetting(env, 'drive_goods_photos_id');
-  if (saved && env.drive.folderUsable(saved)) return saved;
-  let root = readSetting(env, 'drive_root_id');
-  if (!root || !env.drive.folderUsable(root)) {
-    root = env.drive.createFolder(`BakeDesk - ${env.shopName()}`, null);
-    writeSetting(env, 'drive_root_id', root);
-  }
-  const folder = env.drive.createFolder('Goods', env.drive.createFolder('Photos', root));
-  writeSetting(env, 'drive_goods_photos_id', folder);
-  return folder;
-}
+import { shopFolder } from './DriveFolders';
+import { logLine, parsePayload, updateRow } from './Table';
 
 const goodRow = (env: ShopEnv, goodId: string) =>
   env.tabs.readRows('Goods').find((row) => (row.good_id ?? '').trim() === goodId);
@@ -51,7 +27,7 @@ export function uploadGoodImage(payload: unknown, env: ShopEnv): GoodsSaveData {
   const { goodId, image } = parsePayload(goodsUploadImagePayload, payload);
   const { folderId, name } = env.withLock(() => {
     const row = goodRow(env, goodId) ?? notFound();
-    return { folderId: goodsPhotoFolder(env), name: fileName(row.name ?? '', goodId) };
+    return { folderId: shopFolder(env, 'drive_goods_photos_id', ['Photos', 'Goods']), name: fileName(row.name ?? '', goodId) };
   });
 
   const fileId = env.drive.saveImage(folderId, name, image);

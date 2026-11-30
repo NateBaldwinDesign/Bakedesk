@@ -54,6 +54,12 @@ export interface ShopEnv {
     createFolder(name: string, parentId: string | null): string;
     /** Saves a JPEG (base64) in the folder, shared as "anyone with the link can view". Returns the file ID. */
     saveImage(folderId: string, name: string, base64: string): string;
+    /** True when the file exists, isn't in the trash and BakeDesk may use it. */
+    fileUsable(fileId: string): boolean;
+    /** Makes a private Google Doc in the folder from HTML (Drive converts it). Returns the Doc ID. */
+    createDoc(folderId: string, name: string, html: string): string;
+    /** A Google Doc exported as HTML. */
+    exportHtml(fileId: string): string;
     /** Moves a file to the Drive trash, where the baker can still restore it for 30 days. */
     trash(fileId: string): void;
   };

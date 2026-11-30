@@ -47,6 +47,23 @@ function restrictedGlobals({ storage = false, network = false, google = false } 
   };
 }
 
+const HTML_RULE = {
+  selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+  message: 'Only RecipePreview may set HTML, after DOMPurify (Section 0, rule 9).',
+};
+const COLOR_SYNTAX_RULES = [
+  {
+    selector: "JSXAttribute[name.name='style'] Property[key.name=/^(color|background|backgroundColor|borderColor|fill|stroke|outlineColor)$/]",
+    message: 'Set colors through the theme or CSS variables, not inline styles.',
+  },
+  {
+    selector:
+      "JSXAttribute[name.name=/^(c|bg|color)$/] > Literal[value=/^(red|pink|grape|violet|indigo|blue|cyan|teal|green|lime|yellow|orange|dark|white|black)(\\.[0-9])?$/]",
+    message: 'Use theme names such as STATUS_COLOR.error instead of raw hue names.',
+  },
+];
+const restrictedSyntax = ({ html = false } = {}) => ['error', ...(html ? [] : [HTML_RULE]), ...COLOR_SYNTAX_RULES];
+
 export default tseslint.config(
   { ignores: ['dist', 'dist-script', 'vendor', '.agents', 'public/script', 'coverage', 'node_modules'] },
   js.configs.recommended,
@@ -63,22 +80,7 @@ export default tseslint.config(
       'no-console': 'error',
       'no-restricted-imports': restrictedImports(),
       ...restrictedGlobals(),
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
-          message: 'Only RecipePreview may set HTML, after DOMPurify (Section 0, rule 9). Exempt its file here when it is built.',
-        },
-        {
-          selector: "JSXAttribute[name.name='style'] Property[key.name=/^(color|background|backgroundColor|borderColor|fill|stroke|outlineColor)$/]",
-          message: 'Set colors through the theme or CSS variables, not inline styles.',
-        },
-        {
-          selector:
-            "JSXAttribute[name.name=/^(c|bg|color)$/] > Literal[value=/^(red|pink|grape|violet|indigo|blue|cyan|teal|green|lime|yellow|orange|dark|white|black)(\\.[0-9])?$/]",
-          message: 'Use theme names such as STATUS_COLOR.error instead of raw hue names.',
-        },
-      ],
+      'no-restricted-syntax': restrictedSyntax(),
     },
   },
   {
@@ -96,6 +98,7 @@ export default tseslint.config(
   { files: ['apps-script/src/*.test.ts'], rules: { 'no-restricted-imports': restrictedImports({ logic: true }) } },
   { files: ['src/api/**'], rules: { 'no-restricted-imports': restrictedImports({ api: true }) } },
   { files: ['src/storefront/**', 'src/invoice/**'], rules: { 'no-restricted-imports': restrictedImports({ publicPage: true }) } },
+  { files: ['src/admin/goods/RecipePreview.tsx'], rules: { 'no-restricted-syntax': restrictedSyntax({ html: true }) } },
   { files: ['src/theme/ShopThemeProvider.tsx'], rules: { 'no-restricted-imports': restrictedImports({ mantineProvider: true }) } },
   { files: ['src/components/dates/**'], rules: { 'no-restricted-imports': restrictedImports({ dayjs: true }) } },
   { files: ['src/storage.ts'], rules: restrictedGlobals({ storage: true }) },

@@ -30,6 +30,10 @@ const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   sort: 1,
   imageUrl: '',
   imageFileId: '',
+  recipeDocId: '',
+  recipeUrl: '',
+  yieldQty: null,
+  yieldUnit: '',
   ...changes,
 });
 

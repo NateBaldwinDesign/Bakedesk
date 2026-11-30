@@ -187,8 +187,9 @@ describe('admin', () => {
         unitLabel: '', piecesPerUnit: null, minQty: null, maxQty: null, qtyStep: null, options: [], availableDates: [],
         availableWeekdays: [], stockMode: 'none', stock: null, description: '', allergens: '', internalNotes: '',
         instantInvoice: false, allowInspirationPhotos: false, featured: false, sort: 1, imageUrl: '', imageFileId: '',
+        recipeDocId: '', recipeUrl: '', yieldQty: null, yieldUnit: '',
       };
-      stubShop({ ...SIGNED_IN, 'goods.list': ok({ goods: [sourdough], categories: [] }) });
+      stubShop({ ...SIGNED_IN, 'goods.list': ok({ goods: [sourdough], ingredients: [], categories: [] }) });
       renderAt('/admin/goods');
       const nav = await screen.findByRole('navigation', { name: 'Main' });
       expect(await screen.findByRole('heading', { name: 'All goods' })).toBeInTheDocument();
@@ -209,6 +210,8 @@ describe('admin', () => {
       await userEvent.click(within(nav).getByRole('link', { name: 'Sale settings' }));
       expect(within(nav).getByRole('link', { name: 'Sale settings' })).toHaveAttribute('aria-current', 'page');
       expect(screen.getByRole('heading', { name: 'Price' })).toBeInTheDocument();
+      await userEvent.click(within(nav).getByRole('link', { name: 'Recipe' }));
+      expect(await screen.findByText(/No ingredients yet/)).toBeInTheDocument();
     });
   });
 

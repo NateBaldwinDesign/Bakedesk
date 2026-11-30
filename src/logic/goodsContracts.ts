@@ -1,6 +1,6 @@
 /**
- * Requests and replies for the Goods screen (plan Sections 6 and 7, P3-T01): `goods.list`, `goods.save` and
- * `goods.uploadImage`. Recipes, featured goods and reordering come with later cards; `goods.save` never touches them.
+ * Requests and replies for the Goods screen (plan Sections 6 and 7, P3-T01): `goods.list`, `goods.save`,
+ * `goods.uploadImage` and the recipe actions. Featured goods and reordering come with later cards.
  */
 import { z } from 'zod';
 import { goodSchema, optionGroupSchema } from './model';
@@ -21,11 +21,30 @@ export const goodRecordSchema = goodSchema.extend({
   imageUrl: z.string(),
   /** The photo's Drive file ID; blank when there is no photo or only a pasted link. */
   imageFileId: z.string(),
+  /** The recipe Google Doc in the baker's Drive; blank until "Make recipe Doc". */
+  recipeDocId: z.string(),
+  recipeUrl: z.string(),
+  /** How much one batch of the recipe makes, for example 2 loaves. */
+  yieldQty: z.number().nullable(),
+  yieldUnit: z.string(),
 });
 export type GoodRecord = z.infer<typeof goodRecordSchema>;
 
+/** One row of the RecipeIngredients tab. */
+export const ingredientSchema = z.object({
+  goodId: z.string(),
+  lineNo: z.number().int(),
+  ingredient: z.string(),
+  qty: z.number().nullable(),
+  unit: z.string(),
+  note: z.string(),
+});
+export type Ingredient = z.infer<typeof ingredientSchema>;
+
 export const goodsDataSchema = z.object({
   goods: z.array(goodRecordSchema),
+  /** Every good's ingredients, in line order. */
+  ingredients: z.array(ingredientSchema),
   categories: z.array(z.object({ categoryId: z.string(), name: z.string() })),
 });
 export type GoodsData = z.infer<typeof goodsDataSchema>;
@@ -94,3 +113,33 @@ export const goodsUploadImagePayload = z.object({
     .regex(/^\/9j\/[A-Za-z0-9+/]+={0,2}$/, 'The photo must be a JPEG image.'),
 });
 export type GoodsUploadImageInput = z.infer<typeof goodsUploadImagePayload>;
+
+export const MAX_INGREDIENTS = 60;
+
+/** Replaces a good's ingredient list and yield. Amounts are plain numbers so the app can scale them. */
+export const goodsSaveIngredientsPayload = z.object({
+  goodId: z.string().trim().min(1),
+  yieldQty: z.number().positive('The yield must be more than 0.').max(100_000).nullable().default(null),
+  yieldUnit: z.string().trim().max(30, 'Keep the yield unit under 30 characters.').default(''),
+  ingredients: z
+    .array(
+      z.object({
+        ingredient: z.string().trim().min(1, 'Name each ingredient.').max(80, 'Keep ingredient names under 80 characters.'),
+        qty: z.number().min(0).max(1_000_000).nullable().default(null),
+        unit: z.string().trim().max(20, 'Keep units under 20 characters.').default(''),
+        note: z.string().trim().max(200, 'Keep notes under 200 characters.').default(''),
+      }),
+    )
+    .max(MAX_INGREDIENTS, `A recipe can have up to ${MAX_INGREDIENTS} ingredients.`),
+});
+export type GoodsSaveIngredientsInput = z.input<typeof goodsSaveIngredientsPayload>;
+
+/** `goods.createRecipeDoc` and `goods.recipePreview` both name one saved good. */
+export const goodsRecipePayload = z.object({ goodId: z.string().trim().min(1) });
+
+/** The recipe Doc as Google exports it. Only `RecipePreview` shows it, after DOMPurify. */
+export const recipePreviewDataSchema = z.object({ html: z.string() });
+export type RecipePreviewData = z.infer<typeof recipePreviewDataSchema>;
+
+/** The largest exported Doc the script passes on; bigger ones open in Google Docs instead. */
+export const MAX_RECIPE_HTML = 500_000;

@@ -1,4 +1,4 @@
-/** Add or edit a good: Overview (with the photo) and Sale settings (plan Section 7, P3-T01). Recipes come later. */
+/** Add or edit a good: Overview (with the photo), Sale settings and Recipe (plan Section 7, P3-T01). */
 import { useState, type ReactNode } from 'react';
 import {
   ActionIcon,
@@ -36,8 +36,9 @@ import { ordersKey } from '../orders/ordersApi';
 import { useAdminContext } from '../shell/AdminShell';
 import { blankGood, goodRules, goodValues, newChoice, newOption, toGoodPayload, type GoodFormValues } from './goodForm';
 import { GoodPhoto } from './GoodPhoto';
-import { goodsKey, saveGood, useGoods } from './goodsApi';
-import { GOOD_TAB_LABELS, goodTabPath, readGoodTab, type GoodTab } from './goodsViewParam';
+import { RecipeTab } from './RecipeTab';
+import { saveGood, storeGoods, useGoods } from './goodsApi';
+import { GOOD_TAB_LABELS, GOOD_TABS, goodTabPath, readGoodTab, type GoodTab } from './goodsViewParam';
 import { useIsWideScreen } from '../shell/useIsWideScreen';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
@@ -88,9 +89,6 @@ function OverviewTab({ form, categories, photo }: { form: Form; categories: Good
         maxLength={2000}
         {...form.getInputProps('internalNotes')}
       />
-      <Text size="sm" c="dimmed">
-        Adding a recipe comes in a later update.
-      </Text>
     </Stack>
   );
 }
@@ -319,7 +317,7 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
   const save = useMutation({
     mutationFn: (values: GoodFormValues) => saveGood(shopId, toGoodPayload(values, good?.goodId)),
     onSuccess: (result, values) => {
-      queryClient.setQueryData(goodsKey(shopId), { goods: result.goods, categories: result.categories });
+      storeGoods(queryClient, shopId, result);
       // The order form lists goods too.
       void queryClient.invalidateQueries({ queryKey: ordersKey(shopId) });
       notifications.show({ color: STATUS_COLOR.success, message: `${values.name.trim()} saved` });
@@ -339,42 +337,54 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
   return (
     <Box pos="relative">
       <LoadingOverlay visible={save.isPending} zIndex={2} overlayProps={{ radius: 'sm', blur: 1 }} />
-      <form onSubmit={submit} noValidate>
-        <Stack gap="md">
-          <Title order={2} style={wrap}>
-            {good ? `Edit ${good.name}` : 'New good'}
-          </Title>
-          <Tabs value={tab} onChange={(value) => setTab(value === 'sale' ? 'sale' : 'overview')}>
-            {!isWide && (
-              <Tabs.List grow>
-                <Tabs.Tab value="overview">{GOOD_TAB_LABELS.overview}</Tabs.Tab>
-                <Tabs.Tab value="sale">{GOOD_TAB_LABELS.sale}</Tabs.Tab>
-              </Tabs.List>
-            )}
-            <Tabs.Panel value="overview" pt={isWide ? 0 : 'md'}>
-              <OverviewTab form={form} categories={data.categories} photo={<GoodPhoto shopId={shopId} good={good} />} />
-            </Tabs.Panel>
-            <Tabs.Panel value="sale" pt={isWide ? 0 : 'md'}>
-              <SaleTab form={form} />
-            </Tabs.Panel>
-          </Tabs>
-          {save.isError && (
-            <Alert color={STATUS_COLOR.error} title="Couldn’t save the good">
-              <Text size="sm" style={wrap}>
-                {errorText(save.error)}
-              </Text>
-            </Alert>
+      <Stack gap="md">
+        <Title order={2} style={wrap}>
+          {good ? `Edit ${good.name}` : 'New good'}
+        </Title>
+        <Tabs value={tab} onChange={(value) => setTab(GOOD_TABS.find((option) => option === value) ?? 'overview')}>
+          {!isWide && (
+            <Tabs.List grow>
+              {GOOD_TABS.map((option) => (
+                <Tabs.Tab key={option} value={option}>
+                  {GOOD_TAB_LABELS[option]}
+                </Tabs.Tab>
+              ))}
+            </Tabs.List>
           )}
-          {!online && (
-            <Text size="sm" c="dimmed">
-              You’re offline. Saving works again when you’re back online.
-            </Text>
+          {/* The recipe saves on its own, so it sits outside the good's form (forms can't nest). */}
+          {tab === 'recipe' ? (
+            <Tabs.Panel value="recipe" pt={isWide ? 0 : 'md'}>
+              <RecipeTab shopId={shopId} good={good} ingredients={data.ingredients} />
+            </Tabs.Panel>
+          ) : (
+            <form onSubmit={submit} noValidate>
+              <Stack gap="md">
+                <Tabs.Panel value="overview" pt={isWide ? 0 : 'md'}>
+                  <OverviewTab form={form} categories={data.categories} photo={<GoodPhoto shopId={shopId} good={good} />} />
+                </Tabs.Panel>
+                <Tabs.Panel value="sale" pt={isWide ? 0 : 'md'}>
+                  <SaleTab form={form} />
+                </Tabs.Panel>
+                {save.isError && (
+                  <Alert color={STATUS_COLOR.error} title="Couldn’t save the good">
+                    <Text size="sm" style={wrap}>
+                      {errorText(save.error)}
+                    </Text>
+                  </Alert>
+                )}
+                {!online && (
+                  <Text size="sm" c="dimmed">
+                    You’re offline. Saving works again when you’re back online.
+                  </Text>
+                )}
+                <Button type="submit" disabled={writeBlocked}>
+                  Save good
+                </Button>
+              </Stack>
+            </form>
           )}
-          <Button type="submit" disabled={writeBlocked}>
-            Save good
-          </Button>
-        </Stack>
-      </form>
+        </Tabs>
+      </Stack>
     </Box>
   );
 }

@@ -146,6 +146,29 @@ const driveFiles: ShopEnv['drive'] = {
     Drive.Permissions.create({ role: 'reader', type: 'anyone', allowFileDiscovery: false }, id);
     return id;
   },
+  fileUsable: (fileId) => {
+    try {
+      const file = Drive.Files.get(fileId, { fields: 'id,mimeType,trashed' });
+      return file.mimeType !== FOLDER_TYPE && !file.trashed;
+    } catch {
+      return false;
+    }
+  },
+  createDoc: (folderId, name, html) => {
+    // Drive turns the uploaded HTML into a Google Doc. No sharing: the recipe stays private.
+    const blob = Utilities.newBlob(html, 'text/html', name);
+    return Drive.Files.create({ name, parents: [folderId], mimeType: 'application/vnd.google-apps.document' }, blob, { fields: 'id' }).id;
+  },
+  exportHtml: (fileId) => {
+    const response = UrlFetchApp.fetch(
+      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/export?mimeType=text%2Fhtml`,
+      { muteHttpExceptions: true, headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` } },
+    );
+    if (response.getResponseCode() !== 200) {
+      throw new ShopError('NOT_FOUND', 'The recipe Doc could not be opened. It may have been moved to the trash.');
+    }
+    return response.getContentText();
+  },
   trash: (fileId) => {
     Drive.Files.update({ trashed: true }, fileId);
   },

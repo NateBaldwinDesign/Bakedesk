@@ -301,6 +301,17 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** Admin first load stays under 200 KB; the side navigation and its links load only on wide screens.
 - **Date:** 2026-11-30
 
+## D-044 Recipes: ingredients in the Sheet, recipe Doc in Drive (P3-T01, part 3)
+- **Context:** Each good can have a recipe. The baker wants batch scaling in the app, and a Google Doc they can still use outside the app.
+- **Decision:**
+  - Ingredients live in the RecipeIngredients tab, with the yield (`yield_qty`, `yield_unit`) on the Goods tab. They are the source for scaling (×½, ×1, ×2 or a custom amount), done by `scaleQty` in `src/logic/recipe.ts`.
+  - "Make recipe Doc" builds a Google Doc from HTML with Drive's conversion, saved in `BakeDesk - {shop}/Recipes` and not shared. Its ingredient table is a snapshot: later ingredient changes don't update the Doc. The method and notes are edited in Google Docs.
+  - The in-app preview uses Drive's HTML export with the script's own token, so no new permission is needed. Exports over 500 KB are refused with "open it in Google Docs".
+  - The browser cleans the export with DOMPurify (no scripts, forms, frames, styles or classes) in `RecipePreview`, a separate chunk loaded only when the preview opens, so the admin first load stays under budget. Lint allows `dangerouslySetInnerHTML` only in that file.
+  - Shop folders are made by one helper (`apps-script/src/DriveFolders.ts`) shared by photos and recipes.
+- **Consequences:** Script 0.12.0. A Doc deleted or trashed in Drive can be made again from the app.
+- **Date:** 2026-11-30
+
 ## Packages
 
 | Package | Why |
@@ -313,6 +324,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 | `@mantine/core`, `@mantine/hooks`, `@mantine/form`, `@mantine/dates`, `@mantine/notifications`, `@mantine/modals`, `@mantine/store` | UI layer (D-003) |
 | `dayjs` | Required by `@mantine/dates`; used only in `src/components/dates/` |
 | `zod` | Request and response validation, shared with Apps Script |
+| `dompurify` | Cleans the recipe Doc HTML before `RecipePreview` shows it; loaded only when a preview opens (P3-T01 part 3, D-044) |
 | `@fontsource-variable/bitter` | Self-hosted Bitter heading font, OFL-1.1, Latin file only (UI-V01, D-042) |
 | `colorjs.io` | Runtime dependency of Chromagentic (D-013) |
 | `vite`, `@vitejs/plugin-react` | Dev server and production build |

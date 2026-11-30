@@ -42,6 +42,17 @@ export const intCell = z.string().transform((text, ctx) => {
   return Number(cleaned);
 });
 
+/** A decimal amount ("2.5", "1,000", ".5"). A blank cell is null. */
+export const decimalCell = z.string().transform((text, ctx) => {
+  if (blank(text)) return null;
+  const cleaned = text.trim().replace(/,/g, '');
+  if (!/^-?(\d+(\.\d*)?|\.\d+)$/.test(cleaned)) {
+    ctx.addIssue({ code: 'custom', message: `"${text}" should be a number like 2.5` });
+    return z.NEVER;
+  }
+  return Number(cleaned);
+});
+
 const isRealDate = (year: number, month: number, day: number) => {
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;

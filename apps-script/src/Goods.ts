@@ -5,10 +5,11 @@ import {
   goodsSavePayload,
   type GoodRecord,
   type GoodsData,
+  type Ingredient,
   type GoodsSaveData,
 } from '../../src/logic/goodsContracts';
 import { optionGroupSchema } from '../../src/logic/model';
-import { boolCell, centsToDollars, dateCell, intCell, jsonCell, moneyCell, textCell } from '../../src/logic/sheetCells';
+import { boolCell, centsToDollars, dateCell, decimalCell, intCell, jsonCell, moneyCell, textCell } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
 import { clearStorefrontCache } from './Settings';
 import { listCategories } from './SetupData';
@@ -48,6 +49,10 @@ const goodRow = z
     stock: intCell,
     instant_invoice: textCell,
     sort: intCell,
+    recipe_doc_id: textCell,
+    recipe_url: textCell,
+    yield_qty: decimalCell,
+    yield_unit: textCell,
   })
   .transform((row, ctx): GoodRecord => {
     const bad = (column: string, message: string) => ctx.addIssue({ code: 'custom', path: [column], message });
@@ -99,6 +104,10 @@ const goodRow = z
       allowInspirationPhotos: flags.allow_inspiration_photos ?? false,
       featured: flags.featured ?? false,
       sort: row.sort ?? 0,
+      recipeDocId: row.recipe_doc_id,
+      recipeUrl: row.recipe_url,
+      yieldQty: row.yield_qty,
+      yieldUnit: row.yield_unit,
     };
   })
   .pipe(goodRecordSchema);
@@ -113,9 +122,30 @@ export function readGoods(env: ShopEnv, action: string): TableRead<GoodRecord> {
   return { rows, skipped: read.skipped };
 }
 
+const ingredientRow = z
+  .object({ good_id: textCell, line_no: intCell, ingredient: textCell, qty: decimalCell, unit: textCell, note: textCell })
+  .transform(
+    (row): Ingredient => ({
+      goodId: row.good_id,
+      lineNo: row.line_no ?? 0,
+      ingredient: row.ingredient,
+      qty: row.qty,
+      unit: row.unit,
+      note: row.note,
+    }),
+  );
+
+/** Every ingredient line, in line order. Rows BakeDesk can't read are skipped and noted in the Log tab. */
+export function readIngredients(env: ShopEnv, action: string): Ingredient[] {
+  const read = readTable(env, 'RecipeIngredients', ingredientRow);
+  logSkipped(env, action, read);
+  return read.rows.filter((line) => line.goodId !== '' && line.ingredient !== '').sort((a, b) => a.lineNo - b.lineNo);
+}
+
 export function goodsData(env: ShopEnv, action: string): GoodsData {
   return {
     goods: readGoods(env, action).rows,
+    ingredients: readIngredients(env, action),
     categories: listCategories(env).categories.map(({ categoryId, name }) => ({ categoryId, name })),
   };
 }

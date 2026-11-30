@@ -46,10 +46,14 @@ const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   sort: 1,
   imageUrl: '',
   imageFileId: '',
+  recipeDocId: '',
+  recipeUrl: '',
+  yieldQty: null,
+  yieldUnit: '',
   ...changes,
 });
 
-const data = (goods: GoodRecord[]): GoodsData => ({ goods, categories: [{ categoryId: 'bread', name: 'Breads' }] });
+const data = (goods: GoodRecord[], ingredients: GoodsData['ingredients'] = []): GoodsData => ({ goods, ingredients, categories: [{ categoryId: 'bread', name: 'Breads' }] });
 const twoGoods = data([
   good(),
   good({ goodId: 'g2', name: 'Vanilla frosting with a very long name that has to wrap on a phone', categoryId: '', sellable: false, status: 'Hidden', priceType: 'none', price: null }),
@@ -177,6 +181,98 @@ describe('GoodEditorScreen', () => {
     stubShop({ 'goods.list': ok(twoGoods) });
     renderAt('/admin/goods/gone');
     expect(await screen.findByText('Good not found')).toBeInTheDocument();
+  });
+});
+
+const line = (lineNo: number, ingredient: string, qty: number | null, unit: string, note = '') => ({ goodId: 'g1', lineNo, ingredient, qty, unit, note });
+const DOC_ID = 'd'.repeat(44);
+const withRecipe = data([good({ yieldQty: 2, yieldUnit: 'loaves' })], [line(1, 'Flour', 500, 'g'), line(2, 'Water', 375, 'g', 'Lukewarm'), line(1, 'Other', 1, 'g')]);
+
+describe('RecipeTab', () => {
+  it('asks to save a new good before adding a recipe', async () => {
+    stubShop({ 'goods.list': ok(data([])) });
+    renderAt('/admin/goods/new?tab=recipe');
+    expect(await screen.findByText('Save the good first, then you can add a recipe.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save good' })).not.toBeInTheDocument();
+  });
+
+  it.each(['light', 'dark'] as const)('scales the ingredients by batch (%s)', async (colorScheme) => {
+    stubShop({ 'goods.list': ok({ ...withRecipe, ingredients: withRecipe.ingredients.map((item, index) => (index === 2 ? { ...item, goodId: 'g2' } : item)) }) });
+    renderAt('/admin/goods/g1?tab=recipe', { colorScheme, accent: '#2255aa' });
+    const user = userEvent.setup();
+
+    const table = await screen.findByRole('table', { name: 'Ingredients' });
+    expect(within(table).getByText('500 g')).toBeInTheDocument();
+    expect(within(table).getByText('Lukewarm')).toBeInTheDocument();
+    expect(within(table).queryByText('Other')).not.toBeInTheDocument();
+    expect(screen.getByText('Makes 2 loaves')).toBeInTheDocument();
+
+    await user.click(screen.getByText('×½'));
+    expect(within(table).getByText('250 g')).toBeInTheDocument();
+    expect(within(table).getByText('187.5 g')).toBeInTheDocument();
+    expect(screen.getByText('Makes 1 loaves')).toBeInTheDocument();
+  });
+
+  it('edits and saves the ingredients', async () => {
+    const shop = stubShop({ 'goods.list': ok(data([good()])), 'goods.saveIngredients': ok({ ...withRecipe, goodId: 'g1' }) });
+    renderAt('/admin/goods/g1?tab=recipe');
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Add ingredients' }));
+    await user.type(screen.getByRole('textbox', { name: 'One batch makes' }), '2');
+    await user.type(screen.getByRole('textbox', { name: 'Yield unit' }), 'loaves');
+    await user.type(screen.getByRole('textbox', { name: 'Ingredient' }), 'Flour');
+    await user.type(screen.getByRole('textbox', { name: 'Amount' }), '500');
+    await user.type(screen.getByRole('textbox', { name: 'Unit' }), 'g');
+    await user.click(screen.getByRole('button', { name: 'Add ingredient' }));
+    expect(screen.getAllByRole('textbox', { name: 'Ingredient' })).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'Remove ingredient 2' }));
+    await user.click(screen.getByRole('button', { name: 'Save ingredients' }));
+
+    expect(await screen.findByText('Ingredients saved', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: 'Ingredients' })).toBeInTheDocument();
+    expect(sentRequests(shop).find((request) => request.action === 'goods.saveIngredients')?.payload).toEqual({
+      goodId: 'g1',
+      yieldQty: 2,
+      yieldUnit: 'loaves',
+      ingredients: [{ ingredient: 'Flour', qty: 500, unit: 'g', note: '' }],
+    });
+  });
+
+  it('makes the recipe Doc, then previews it with the HTML cleaned', async () => {
+    const made = data([good({ recipeDocId: DOC_ID, recipeUrl: `https://docs.google.com/document/d/${DOC_ID}/edit` })]);
+    const shop = stubShop({
+      'goods.list': ok(data([good()])),
+      'goods.createRecipeDoc': ok({ ...made, goodId: 'g1' }),
+      'goods.recipePreview': ok({ html: '<h1 style="color:red">Sourdough</h1><script>alert(1)</script><p>Mix well.</p>' }),
+    });
+    const { container } = renderAt('/admin/goods/g1?tab=recipe', { colorScheme: 'dark', accent: '#2255aa' });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Make recipe Doc' }));
+    const open = await screen.findByRole('link', { name: 'Open in Google Docs' }, { timeout: 4000 });
+    expect(open).toHaveAttribute('href', `https://docs.google.com/document/d/${DOC_ID}/edit`);
+    expect(open).toHaveAttribute('target', '_blank');
+    expect(sentRequests(shop).find((request) => request.action === 'goods.createRecipeDoc')?.payload).toEqual({ goodId: 'g1' });
+
+    await user.click(screen.getByRole('button', { name: 'Show preview' }));
+    const preview = await screen.findByRole('article', { name: 'Recipe preview' }, { timeout: 4000 });
+    expect(await within(preview).findByText('Mix well.')).toBeInTheDocument();
+    expect(container.ownerDocument.querySelector('article script')).toBeNull();
+    expect(within(preview).getByText('Sourdough')).not.toHaveAttribute('style');
+  });
+
+  it('offers Try again when the preview can’t load', async () => {
+    stubShop({
+      'goods.list': ok(data([good({ recipeDocId: DOC_ID, recipeUrl: `https://docs.google.com/document/d/${DOC_ID}/edit` })])),
+      'goods.recipePreview': fail('BAD_REQUEST', 'This recipe is too long to preview. Open it in Google Docs.'),
+    });
+    renderAt('/admin/goods/g1?tab=recipe');
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Show preview' }));
+    expect(await screen.findByText('This recipe is too long to preview. Open it in Google Docs.', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 });
 

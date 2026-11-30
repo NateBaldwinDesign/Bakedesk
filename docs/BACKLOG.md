@@ -31,6 +31,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | UI-V01 | Visual refresh: "farmstand market sign" | Bitter heading font, soft badges, grouped Orders list, iOS-style tabs, frosted bars, radius by size. Details in D-042 |
 | P3-T01 (part 1) | Goods list (search, category, status, for sale) and good editor (Overview and Sale settings: price, quantity, options, available days and dates, stock) | `src/admin/goods/`, `goods.list` and `goods.save` in `apps-script/src/Goods.ts`, script 0.10.0. Photos (part 2) and recipes (part 3) wait for the owner. Details in D-040 |
 | P3-T01 (part 2) | Goods: add or replace a photo, saved in the baker's Drive; Test photo links screen for P0-S5 | `src/admin/goods/GoodPhoto.tsx`, `PhotoCheckScreen.tsx`, `photo.ts`, `goods.uploadImage` in `apps-script/src/GoodPhotos.ts`, `src/logic/drive.ts`, script 0.11.0. Details in D-041 |
+| P3-T01 (part 3) | Goods: Recipe tab with ingredients scaled by batch, "Make recipe Doc" in the baker's Drive, and a cleaned preview | `src/admin/goods/RecipeTab.tsx`, `RecipePreview.tsx`, `recipeForm.ts`, `apps-script/src/Recipes.ts`, `DriveFolders.ts`, `src/logic/recipe.ts`, script 0.12.0. Details in D-044 |
 | UI-R02 | Page tabs as nested side navigation links on tablets and wider | Orders lists (`?view=`), Goods lists (`?status=`) and a good's Overview and Sale settings (`?tab=`) nest under their section in `src/admin/shell/SideNav.tsx` (lazy); tabs only on phones. Details in D-043 |
 
 ## Next
@@ -68,7 +69,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 ### P0-S5 Drive assets
 - **Goal:** choose a Drive image URL style and confirm uploads and Doc export.
 - **Acceptance:** one URL style loads reliably in the installed app; a 1,600 px base64 JPEG uploads through `doPost`; a Doc exports to HTML. **Depends on:** P0-S1.
-- **Status:** photo part done (2026-11-30): uploads work, and both link styles load in the Home Screen app, so the app keeps Style A (`drive.google.com/thumbnail`). The Doc export is checked in P3-T01 part 3.
+- **Status:** photo part done (2026-11-30): uploads work, and both link styles load in the Home Screen app, so the app keeps Style A (`drive.google.com/thumbnail`). The Doc export is built in P3-T01 part 3; the owner checks the recipe preview on the iPhone.
 
 ### P0-S6 Owner setup run-through (owner)
 - **Goal:** time setup by following `docs/SETUP.md`. **Acceptance:** under 15 minutes, friction noted. **Depends on:** P0-S1.
@@ -122,7 +123,6 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 | ID | Title | Depends on |
 | --- | --- | --- |
-| P3-T01 (part 3) | Goods: recipe Doc and ingredients (needs DOMPurify approval) | P3-T01 part 2, P0-S5 |
 | P3-T03 | Payments and status transitions | P3-T02 |
 | P3-T07 | Featured goods and reorder (`goods.reorder`); ask before adding a drag package | P3-T01 |
 | P4-T01 | Print Center, Open Orders sheet, Bake List, `print.css`, CSV | P2-T04, P0-S4 |

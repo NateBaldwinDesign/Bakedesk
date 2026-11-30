@@ -13,6 +13,7 @@ describe('the Goods views in the address', () => {
 
   it('reads the editor tab and falls back to Overview', () => {
     expect(readGoodTab(new URLSearchParams('tab=sale'))).toBe('sale');
+    expect(readGoodTab(new URLSearchParams('tab=recipe'))).toBe('recipe');
     expect(readGoodTab(new URLSearchParams('tab=other'))).toBe('overview');
     expect(goodTabPath('/admin/goods/g1', 'sale')).toBe('/admin/goods/g1?tab=sale');
     expect(goodTabPath('/admin/goods/new', 'overview')).toBe('/admin/goods/new');

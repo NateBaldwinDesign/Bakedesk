@@ -1,0 +1,306 @@
+/** A good's recipe: the ingredient list (scaled by batch), and its Google Doc with an in-app preview (P3-T01 part 3). */
+import { lazy, Suspense, useState, type ReactNode } from 'react';
+import {
+  ActionIcon,
+  Alert,
+  Box,
+  Button,
+  Card,
+  Group,
+  LoadingOverlay,
+  NumberInput,
+  SegmentedControl,
+  Skeleton,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core';
+import { useForm } from '@mantine/form';
+import { notifications } from '@mantine/notifications';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { IconExternalLink, IconPlus, IconTrash } from '@tabler/icons-react';
+import { ApiError, friendlyError } from '../../api/client';
+import { useOnline } from '../../components/OfflineBanner';
+import type { GoodRecord, Ingredient } from '../../logic/goodsContracts';
+import { MAX_INGREDIENTS } from '../../logic/goodsContracts';
+import { formatQty, scaleQty } from '../../logic/recipe';
+import { STATUS_COLOR } from '../../theme/shopTheme';
+import { createRecipeDoc, saveIngredients, storeGoods, useRecipePreview } from './goodsApi';
+import { newIngredient, recipeRules, recipeValues, toIngredientsPayload, type RecipeFormValues } from './recipeForm';
+
+const RecipePreview = lazy(() => import('./RecipePreview'));
+
+const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
+const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
+const BATCHES = [
+  { value: '0.5', label: '×½' },
+  { value: '1', label: '×1' },
+  { value: '2', label: '×2' },
+  { value: 'custom', label: 'Custom' },
+];
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card withBorder component="section" aria-label={title}>
+      <Stack gap="sm">
+        <Title order={3} size="h4">
+          {title}
+        </Title>
+        {children}
+      </Stack>
+    </Card>
+  );
+}
+
+function yieldText(good: GoodRecord, multiplier: number) {
+  if (good.yieldQty === null) return null;
+  return `Makes ${formatQty(scaleQty(good.yieldQty, multiplier))} ${good.yieldUnit}`.trim();
+}
+
+function IngredientList({ good, lines, onEdit, writeBlocked }: { good: GoodRecord; lines: Ingredient[]; onEdit: () => void; writeBlocked: boolean }) {
+  const [batch, setBatch] = useState('1');
+  const [custom, setCustom] = useState<number | string>(3);
+  const multiplier = batch === 'custom' ? (typeof custom === 'number' && custom > 0 ? custom : 1) : Number(batch);
+  const makes = yieldText(good, multiplier);
+
+  if (lines.length === 0) {
+    return (
+      <Stack gap="sm" align="flex-start">
+        <Text size="sm" c="dimmed">
+          No ingredients yet. Add them to scale the recipe for bigger or smaller batches.
+        </Text>
+        <Button variant="light" leftSection={<IconPlus aria-hidden size={18} />} onClick={onEdit} disabled={writeBlocked}>
+          Add ingredients
+        </Button>
+      </Stack>
+    );
+  }
+
+  return (
+    <Stack gap="sm">
+      <SegmentedControl aria-label="Batch size" data={BATCHES} value={batch} onChange={setBatch} fullWidth />
+      {batch === 'custom' && (
+        <NumberInput label="Times the recipe" min={0.1} max={100} decimalScale={2} allowNegative={false} value={custom} onChange={setCustom} />
+      )}
+      {makes && <Text fw={500}>{makes}</Text>}
+      <Table.ScrollContainer minWidth={0}>
+        <Table verticalSpacing="xs" aria-label="Ingredients">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Amount</Table.Th>
+              <Table.Th>Ingredient</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {lines.map((line) => (
+              <Table.Tr key={line.lineNo}>
+                <Table.Td style={{ whiteSpace: 'nowrap' }}>{`${formatQty(scaleQty(line.qty, multiplier))} ${line.unit}`.trim()}</Table.Td>
+                <Table.Td style={wrap}>
+                  {line.ingredient}
+                  {line.note && (
+                    <Text size="sm" c="dimmed" style={wrap}>
+                      {line.note}
+                    </Text>
+                  )}
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
+      <Button variant="light" onClick={onEdit} disabled={writeBlocked} style={{ alignSelf: 'flex-start' }}>
+        Edit ingredients
+      </Button>
+    </Stack>
+  );
+}
+
+function IngredientEditor({ shopId, good, lines, onDone }: { shopId: string; good: GoodRecord; lines: Ingredient[]; onDone: () => void }) {
+  const online = useOnline();
+  const queryClient = useQueryClient();
+  const form = useForm<RecipeFormValues>({ initialValues: recipeValues(good, lines), validate: recipeRules });
+  const save = useMutation({
+    mutationFn: (values: RecipeFormValues) => saveIngredients(shopId, toIngredientsPayload(values, good.goodId)),
+    onSuccess: (result) => {
+      storeGoods(queryClient, shopId, result);
+      notifications.show({ color: STATUS_COLOR.success, message: 'Ingredients saved' });
+      onDone();
+    },
+  });
+  const count = form.values.ingredients.length;
+
+  return (
+    <Box pos="relative">
+      <LoadingOverlay visible={save.isPending} zIndex={2} overlayProps={{ radius: 'sm', blur: 1 }} />
+      <form onSubmit={form.onSubmit((values) => save.mutate(values))} noValidate>
+        <Stack gap="sm">
+          <Group grow align="flex-start" gap="xs">
+            <NumberInput label="One batch makes" min={0} decimalScale={2} allowNegative={false} {...form.getInputProps('yieldQty')} />
+            <TextInput label="Yield unit" placeholder="loaves" maxLength={30} {...form.getInputProps('yieldUnit')} />
+          </Group>
+          {form.values.ingredients.map((line, index) => (
+            <Card key={line.key} withBorder p="sm" component="fieldset" aria-label={line.ingredient || `Ingredient ${index + 1}`}>
+              <Stack gap="xs">
+                <Group align="flex-end" wrap="nowrap" gap="xs">
+                  <TextInput label="Ingredient" style={{ flex: 1, minWidth: 0 }} maxLength={80} {...form.getInputProps(`ingredients.${index}.ingredient`)} />
+                  <ActionIcon
+                    variant="subtle"
+                    color={STATUS_COLOR.error}
+                    size={44}
+                    aria-label={`Remove ${line.ingredient || `ingredient ${index + 1}`}`}
+                    onClick={() => form.removeListItem('ingredients', index)}
+                  >
+                    <IconTrash aria-hidden size={20} />
+                  </ActionIcon>
+                </Group>
+                <Group grow gap="xs" align="flex-start">
+                  <NumberInput label="Amount" min={0} decimalScale={2} allowNegative={false} thousandSeparator="," {...form.getInputProps(`ingredients.${index}.qty`)} />
+                  <TextInput label="Unit" placeholder="g" maxLength={20} {...form.getInputProps(`ingredients.${index}.unit`)} />
+                </Group>
+                <TextInput label="Note" placeholder="Optional" maxLength={200} {...form.getInputProps(`ingredients.${index}.note`)} />
+              </Stack>
+            </Card>
+          ))}
+          <Button
+            variant="light"
+            leftSection={<IconPlus aria-hidden size={18} />}
+            onClick={() => form.insertListItem('ingredients', newIngredient())}
+            disabled={count >= MAX_INGREDIENTS}
+            style={{ alignSelf: 'flex-start' }}
+          >
+            Add ingredient
+          </Button>
+          {save.isError && (
+            <Alert color={STATUS_COLOR.error} title="Couldn’t save the ingredients">
+              <Text size="sm" style={wrap}>
+                {errorText(save.error)}
+              </Text>
+            </Alert>
+          )}
+          <Group gap="xs">
+            <Button type="submit" disabled={!online || save.isPending}>
+              Save ingredients
+            </Button>
+            <Button variant="subtle" onClick={onDone} disabled={save.isPending}>
+              Cancel
+            </Button>
+          </Group>
+        </Stack>
+      </form>
+    </Box>
+  );
+}
+
+function RecipeDoc({ shopId, good, writeBlocked }: { shopId: string; good: GoodRecord; writeBlocked: boolean }) {
+  const queryClient = useQueryClient();
+  const [showPreview, setShowPreview] = useState(false);
+  const preview = useRecipePreview(shopId, good.goodId, good.recipeDocId, showPreview && good.recipeDocId !== '');
+  const create = useMutation({
+    mutationFn: () => createRecipeDoc(shopId, good.goodId),
+    onSuccess: (result) => {
+      storeGoods(queryClient, shopId, result);
+      notifications.show({ color: STATUS_COLOR.success, message: 'Recipe Doc made in your Drive' });
+    },
+  });
+
+  if (!good.recipeUrl) {
+    return (
+      <Stack gap="sm" align="flex-start">
+        <Text size="sm" c="dimmed">
+          Make a Google Doc for the method and notes. It starts with the yield and ingredients above, is saved in the Recipes folder in your Drive and stays private to
+          you.
+        </Text>
+        <Button onClick={() => create.mutate()} loading={create.isPending} disabled={writeBlocked}>
+          Make recipe Doc
+        </Button>
+        {create.isError && (
+          <Alert color={STATUS_COLOR.error} title="Couldn’t make the recipe Doc">
+            <Text size="sm" style={wrap}>
+              {errorText(create.error)}
+            </Text>
+          </Alert>
+        )}
+      </Stack>
+    );
+  }
+
+  return (
+    <Stack gap="sm">
+      <Group gap="xs">
+        <Button component="a" href={good.recipeUrl} target="_blank" rel="noopener noreferrer" rightSection={<IconExternalLink aria-hidden size={18} />}>
+          Open in Google Docs
+        </Button>
+        {good.recipeDocId !== '' && (
+          <Button variant="light" onClick={() => setShowPreview((shown) => !shown)}>
+            {showPreview ? 'Hide preview' : 'Show preview'}
+          </Button>
+        )}
+      </Group>
+      <Text size="sm" c="dimmed">
+        Edit the method and notes in Google Docs. Ingredients changed here don’t update the Doc.
+      </Text>
+      {showPreview && preview.isPending && (
+        <Stack gap="xs" aria-label="Loading the preview">
+          <Skeleton height={20} width="60%" />
+          <Skeleton height={80} />
+        </Stack>
+      )}
+      {showPreview && preview.isError && (
+        <Alert color={STATUS_COLOR.error} title="Couldn’t load the preview">
+          <Stack gap="sm" align="flex-start">
+            <Text size="sm" style={wrap}>
+              {errorText(preview.error)}
+            </Text>
+            <Button variant="light" onClick={() => void preview.refetch()}>
+              Try again
+            </Button>
+          </Stack>
+        </Alert>
+      )}
+      {showPreview && preview.data !== undefined && (
+        <Card withBorder component="article" aria-label="Recipe preview">
+          <Suspense fallback={<Skeleton height={80} />}>
+            <RecipePreview html={preview.data} />
+          </Suspense>
+        </Card>
+      )}
+    </Stack>
+  );
+}
+
+export function RecipeTab({ shopId, good, ingredients }: { shopId: string; good: GoodRecord | undefined; ingredients: Ingredient[] }) {
+  const online = useOnline();
+  const [editing, setEditing] = useState(false);
+
+  if (!good) {
+    return (
+      <Text size="sm" c="dimmed">
+        Save the good first, then you can add a recipe.
+      </Text>
+    );
+  }
+  const lines = ingredients.filter((line) => line.goodId === good.goodId);
+  const writeBlocked = !online;
+
+  return (
+    <Stack gap="md">
+      <Section title="Ingredients">
+        {editing ? (
+          <IngredientEditor shopId={shopId} good={good} lines={lines} onDone={() => setEditing(false)} />
+        ) : (
+          <IngredientList good={good} lines={lines} onEdit={() => setEditing(true)} writeBlocked={writeBlocked} />
+        )}
+      </Section>
+      <Section title="Recipe Doc">
+        <RecipeDoc shopId={shopId} good={good} writeBlocked={writeBlocked} />
+      </Section>
+      {!online && (
+        <Text size="sm" c="dimmed">
+          You’re offline. Saving works again when you’re back online.
+        </Text>
+      )}
+    </Stack>
+  );
+}

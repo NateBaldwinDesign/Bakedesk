@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import type { ApiResponse } from '../../src/logic/contracts';
+import { goodsDataSchema, goodsSaveDataSchema, recipePreviewDataSchema } from '../../src/logic/goodsContracts';
+import { signedInShop } from './testEnv';
+
+const errorText = (reply: ApiResponse) => (reply.ok ? '' : `${reply.error.code}: ${reply.error.message}`);
+const dataOf = (reply: ApiResponse) => (reply as { data: unknown }).data;
+
+async function shopWithGood() {
+  const shop = await signedInShop();
+  const reply = shop.call('goods.save', { good: { name: 'Sourdough', priceType: 'variable' } });
+  const { goodId } = goodsSaveDataSchema.parse(dataOf(reply));
+  const setting = (key: string) => shop.env.tabs.readRows('Settings').find((row) => row.key === key)?.value ?? '';
+  const goodRow = () => shop.env.tabs.readRows('Goods').find((row) => row.good_id === goodId) ?? {};
+  const ingredientRows = () => shop.env.tabs.readRows('RecipeIngredients');
+  return { ...shop, goodId, setting, goodRow, ingredientRows };
+}
+
+describe('goods.saveIngredients (P3-T01 part 3)', () => {
+  it('replaces only that good’s ingredients and saves the yield', async () => {
+    const { env, call, goodId, goodRow, ingredientRows } = await shopWithGood();
+    env.tabs.appendRows('RecipeIngredients', [{ good_id: 'other', line_no: '1', ingredient: 'Salt', qty: '5', unit: 'g', note: '' }]);
+    call('goods.saveIngredients', { goodId, ingredients: [{ ingredient: 'Old', qty: 1 }] });
+
+    const reply = call('goods.saveIngredients', {
+      goodId,
+      yieldQty: 2,
+      yieldUnit: 'loaves',
+      ingredients: [
+        { ingredient: 'Flour', qty: 1000, unit: 'g', note: 'bread flour' },
+        { ingredient: '=Water', qty: 0.5, unit: 'l' },
+      ],
+    });
+    expect(errorText(reply)).toBe('');
+    expect(ingredientRows().map((row) => [row.good_id, row.line_no, row.ingredient, row.qty])).toEqual([
+      ['other', '1', 'Salt', '5'],
+      [goodId, '1', 'Flour', '1000'],
+      [goodId, '2', "'=Water", '0.5'],
+    ]);
+    expect(goodRow()).toMatchObject({ yield_qty: '2', yield_unit: 'loaves' });
+
+    const data = goodsSaveDataSchema.parse(dataOf(reply));
+    expect(data.goods.find((good) => good.goodId === goodId)).toMatchObject({ yieldQty: 2, yieldUnit: 'loaves' });
+    expect(data.ingredients.filter((line) => line.goodId === goodId)).toEqual([
+      { goodId, lineNo: 1, ingredient: 'Flour', qty: 1000, unit: 'g', note: 'bread flour' },
+      // The fake Sheet keeps the apostrophe that blocks formulas; Google Sheets hides it.
+      { goodId, lineNo: 2, ingredient: "'=Water", qty: 0.5, unit: 'l', note: '' },
+    ]);
+  });
+
+  it('lists ingredients with the goods, in line order, skipping rows it can’t read', async () => {
+    const { env, call, goodId } = await shopWithGood();
+    env.tabs.appendRows('RecipeIngredients', [
+      { good_id: goodId, line_no: '2', ingredient: 'Water', qty: '700', unit: 'g', note: '' },
+      { good_id: goodId, line_no: '1', ingredient: 'Flour', qty: 'lots', unit: 'g', note: '' },
+      { good_id: goodId, line_no: '3', ingredient: 'Salt', qty: '', unit: '', note: 'a pinch' },
+    ]);
+    const data = goodsDataSchema.parse(dataOf(call('goods.list', {})));
+    expect(data.ingredients.map((line) => line.ingredient)).toEqual(['Water', 'Salt']);
+    expect(data.ingredients[1]?.qty).toBeNull();
+  });
+
+  it('refuses a good that is gone or a bad list', async () => {
+    const { call, goodId } = await shopWithGood();
+    expect(errorText(call('goods.saveIngredients', { goodId: 'nope', ingredients: [] }))).toMatch(/^NOT_FOUND/);
+    expect(errorText(call('goods.saveIngredients', { goodId, ingredients: [{ ingredient: '' }] }))).toMatch(/^BAD_REQUEST/);
+    expect(errorText(call('goods.saveIngredients', { goodId, yieldQty: -1, ingredients: [] }))).toMatch(/^BAD_REQUEST/);
+  });
+});
+
+describe('goods.createRecipeDoc', () => {
+  it('makes a private Doc in the Recipes folder and links it to the good', async () => {
+    const { env, call, goodId, setting, goodRow } = await shopWithGood();
+    call('goods.saveIngredients', { goodId, yieldQty: 2, yieldUnit: 'loaves', ingredients: [{ ingredient: 'Flour', qty: 1000, unit: 'g' }] });
+
+    const reply = call('goods.createRecipeDoc', { goodId });
+    expect(errorText(reply)).toBe('');
+    const docId = goodRow().recipe_doc_id ?? '';
+    const doc = env.files.get(docId);
+    expect(doc).toMatchObject({ name: 'Recipe: Sourdough', parentId: setting('drive_recipes_id'), folder: false, linkShared: false });
+    expect(doc?.content).toContain('<td>Flour</td><td>1,000</td>');
+    expect(env.files.get(setting('drive_recipes_id'))).toMatchObject({ name: 'Recipes', parentId: setting('drive_root_id') });
+    expect(goodRow().recipe_url).toBe(`https://docs.google.com/document/d/${docId}/edit`);
+    expect(goodsSaveDataSchema.parse(dataOf(reply)).goods.find((good) => good.goodId === goodId)?.recipeDocId).toBe(docId);
+  });
+
+  it('refuses a second Doc, but makes a new one when the old Doc was trashed', async () => {
+    const { env, call, goodId, goodRow } = await shopWithGood();
+    call('goods.createRecipeDoc', { goodId });
+    const first = goodRow().recipe_doc_id ?? '';
+    expect(errorText(call('goods.createRecipeDoc', { goodId }))).toMatch(/^CONFLICT/);
+
+    const item = env.files.get(first);
+    if (item) item.trashed = true;
+    expect(errorText(call('goods.createRecipeDoc', { goodId }))).toBe('');
+    expect(goodRow().recipe_doc_id).not.toBe(first);
+  });
+
+  it('refuses a good that is gone', async () => {
+    const { call } = await shopWithGood();
+    expect(errorText(call('goods.createRecipeDoc', { goodId: 'nope' }))).toMatch(/^NOT_FOUND/);
+  });
+});
+
+describe('goods.recipePreview', () => {
+  it('returns the Doc as HTML', async () => {
+    const { call, goodId } = await shopWithGood();
+    call('goods.createRecipeDoc', { goodId });
+    const reply = call('goods.recipePreview', { goodId });
+    expect(errorText(reply)).toBe('');
+    expect(recipePreviewDataSchema.parse(dataOf(reply)).html).toContain('<h2>Method</h2>');
+  });
+
+  it('says when there is no Doc, or it was trashed, or it is too big', async () => {
+    const { env, call, goodId, goodRow } = await shopWithGood();
+    expect(errorText(call('goods.recipePreview', { goodId }))).toMatch(/^NOT_FOUND/);
+    call('goods.createRecipeDoc', { goodId });
+    const item = env.files.get(goodRow().recipe_doc_id ?? '');
+    if (!item) throw new Error('no doc');
+    item.content = 'x'.repeat(600_000);
+    expect(errorText(call('goods.recipePreview', { goodId }))).toMatch(/too long to preview/);
+    item.trashed = true;
+    expect(errorText(call('goods.recipePreview', { goodId }))).toMatch(/^NOT_FOUND/);
+  });
+});

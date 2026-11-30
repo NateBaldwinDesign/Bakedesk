@@ -1,0 +1,100 @@
+/** Recipes for goods: the ingredient list, the recipe Google Doc and its preview (plan Section 7, P3-T01 part 3). */
+import {
+  goodsRecipePayload,
+  goodsSaveIngredientsPayload,
+  MAX_RECIPE_HTML,
+  type GoodsSaveData,
+  type RecipePreviewData,
+} from '../../src/logic/goodsContracts';
+import { recipeDocHtml, recipeDocUrl } from '../../src/logic/recipe';
+import { shopFolder } from './DriveFolders';
+import { ShopError, type ShopEnv } from './Env';
+import { goodsData, readIngredients } from './Goods';
+import { appendRows, parsePayload, updateRow } from './Table';
+
+const goodRow = (env: ShopEnv, goodId: string) =>
+  env.tabs.readRows('Goods').find((row) => (row.good_id ?? '').trim() === goodId);
+
+function notFound(): never {
+  throw new ShopError('NOT_FOUND', 'That good is no longer in the Sheet. Refresh and try again.');
+}
+
+/** Replaces the good's RecipeIngredients rows and its yield. Other goods' rows are left alone. */
+export function saveIngredients(payload: unknown, env: ShopEnv): GoodsSaveData {
+  const { goodId, yieldQty, yieldUnit, ingredients } = parsePayload(goodsSaveIngredientsPayload, payload);
+  env.withLock(() => {
+    if (!goodRow(env, goodId)) notFound();
+    const rows = env.tabs.readRows('RecipeIngredients');
+    for (let index = rows.length - 1; index >= 0; index -= 1) {
+      if ((rows[index]?.good_id ?? '').trim() === goodId) env.tabs.deleteRow('RecipeIngredients', index);
+    }
+    appendRows(
+      env,
+      'RecipeIngredients',
+      ingredients.map((line, index) => ({
+        good_id: goodId,
+        line_no: index + 1,
+        ingredient: line.ingredient,
+        qty: line.qty ?? '',
+        unit: line.unit,
+        note: line.note,
+      })),
+    );
+    updateRow(env, 'Goods', 'good_id', goodId, {
+      yield_qty: yieldQty ?? '',
+      yield_unit: yieldUnit,
+      updated_at: env.now().toISOString(),
+    });
+  });
+  return { ...goodsData(env, 'goods.saveIngredients'), goodId };
+}
+
+/** Makes the good's recipe Doc, private to the baker, from the current name, yield and ingredients. */
+export function createRecipeDoc(payload: unknown, env: ShopEnv): GoodsSaveData {
+  const { goodId } = parsePayload(goodsRecipePayload, payload);
+  const { folderId, name, html } = env.withLock(() => {
+    const row = goodRow(env, goodId) ?? notFound();
+    const existing = (row.recipe_doc_id ?? '').trim();
+    if (existing && env.drive.fileUsable(existing)) {
+      throw new ShopError('CONFLICT', 'This good already has a recipe Doc. Refresh to see it.');
+    }
+    const good = goodsData(env, 'goods.createRecipeDoc').goods.find((item) => item.goodId === goodId);
+    const goodName = good?.name ?? (row.name ?? '').trim();
+    const lines = readIngredients(env, 'goods.createRecipeDoc').filter((line) => line.goodId === goodId);
+    return {
+      folderId: shopFolder(env, 'drive_recipes_id', ['Recipes']),
+      name: `Recipe: ${goodName}`,
+      html: recipeDocHtml({ name: goodName, yieldQty: good?.yieldQty ?? null, yieldUnit: good?.yieldUnit ?? '', ingredients: lines }),
+    };
+  });
+
+  const docId = env.drive.createDoc(folderId, name, html);
+  try {
+    env.withLock(() => {
+      if (!goodRow(env, goodId)) notFound();
+      updateRow(env, 'Goods', 'good_id', goodId, {
+        recipe_doc_id: docId,
+        recipe_url: recipeDocUrl(docId),
+        updated_at: env.now().toISOString(),
+      });
+    });
+  } catch (error) {
+    env.drive.trash(docId);
+    throw error;
+  }
+  return { ...goodsData(env, 'goods.createRecipeDoc'), goodId };
+}
+
+/** The recipe Doc as HTML for the in-app preview. The app sanitizes it before showing it. */
+export function recipePreview(payload: unknown, env: ShopEnv): RecipePreviewData {
+  const { goodId } = parsePayload(goodsRecipePayload, payload);
+  const docId = ((goodRow(env, goodId) ?? notFound()).recipe_doc_id ?? '').trim();
+  if (!docId || !env.drive.fileUsable(docId)) {
+    throw new ShopError('NOT_FOUND', 'This good has no recipe Doc yet, or it was moved to the trash.');
+  }
+  const html = env.drive.exportHtml(docId);
+  if (html.length > MAX_RECIPE_HTML) {
+    throw new ShopError('BAD_REQUEST', 'This recipe is too long to preview here. Open it in Google Docs instead.');
+  }
+  return { html };
+}

@@ -66,18 +66,22 @@ declare const Session: {
 declare const UrlFetchApp: {
   fetch(
     url: string,
-    options: { muteHttpExceptions: boolean },
+    options: { muteHttpExceptions: boolean; headers?: Record<string, string> },
   ): { getResponseCode(): number; getContentText(): string };
 };
 
 declare const Utilities: {
   getUuid(): string;
   base64Decode(encoded: string): number[];
-  newBlob(data: number[], contentType: string, name: string): unknown;
+  newBlob(data: number[] | string, contentType: string, name: string): unknown;
   DigestAlgorithm: { SHA_256: unknown };
   Charset: { UTF_8: unknown };
   computeDigest(algorithm: unknown, value: string, charset?: unknown): number[];
   formatDate(date: Date, timeZone: string, format: string): string;
+};
+
+declare const ScriptApp: {
+  getOAuthToken(): string;
 };
 
 declare const LockService: {
