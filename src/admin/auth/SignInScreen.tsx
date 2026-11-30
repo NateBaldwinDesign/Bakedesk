@@ -49,7 +49,11 @@ export function SignInScreen({ shopId, googleClientId }: SignInScreenProps) {
     <Stack gap="lg">
       <Stack gap="xs">
         <Title order={1}>Baker sign-in</Title>
-        <Text c="dimmed">Sign in with the Google account that owns this shop.</Text>
+        <Text c="dimmed">
+          {googleClientId
+            ? 'Click the Google button below to sign in. Use the Google account that owns this shop. The button shows your name before you sign in; that only means your browser knows your Google account.'
+            : 'Use a pairing code from a device that’s already signed in.'}
+        </Text>
       </Stack>
 
       {!online && (
@@ -67,8 +71,7 @@ export function SignInScreen({ shopId, googleClientId }: SignInScreenProps) {
         <GoogleButton clientId={googleClientId} busy={google.isPending} onIdToken={(idToken) => google.mutate(idToken)} />
       ) : (
         <Text size="sm">
-          Google sign-in isn’t set up for this site yet (docs/SETUP.md, GOOGLE_CLIENT_ID). You can still use a
-          pairing code from a device that’s already signed in.
+          Google sign-in isn’t set up for this site yet. The setup guide’s “Get the Google client ID” steps show how.
         </Text>
       )}
 

@@ -36,6 +36,11 @@ afterEach(() => vi.unstubAllGlobals());
 const openPairing = () => userEvent.click(screen.getByRole('button', { name: /Use a pairing code/ }));
 
 describe('SignInScreen', () => {
+  it('tells the baker to click the Google button, even when it already shows their name', () => {
+    show();
+    expect(screen.getByText(/Click the Google button below to sign in/)).toBeInTheDocument();
+  });
+
   it.each(['light', 'dark'] as const)('signs the owner in with Google and keeps the session (%s mode)', async (scheme) => {
     const shop = stubShop({ 'auth.login': SESSION });
     show(CLIENT, scheme);
