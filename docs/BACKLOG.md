@@ -31,6 +31,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | UI-V01 | Visual refresh: "farmstand market sign" | Bitter heading font, soft badges, grouped Orders list, iOS-style tabs, frosted bars, radius by size. Details in D-042 |
 | P3-T01 (part 1) | Goods list (search, category, status, for sale) and good editor (Overview and Sale settings: price, quantity, options, available days and dates, stock) | `src/admin/goods/`, `goods.list` and `goods.save` in `apps-script/src/Goods.ts`, script 0.10.0. Photos (part 2) and recipes (part 3) wait for the owner. Details in D-040 |
 | P3-T01 (part 2) | Goods: add or replace a photo, saved in the baker's Drive; Test photo links screen for P0-S5 | `src/admin/goods/GoodPhoto.tsx`, `PhotoCheckScreen.tsx`, `photo.ts`, `goods.uploadImage` in `apps-script/src/GoodPhotos.ts`, `src/logic/drive.ts`, script 0.11.0. Details in D-041 |
+| UI-R02 | Page tabs as nested side navigation links on tablets and wider | Orders lists (`?view=`), Goods lists (`?status=`) and a good's Overview and Sale settings (`?tab=`) nest under their section in `src/admin/shell/SideNav.tsx` (lazy); tabs only on phones. Details in D-043 |
 
 ## Next
 

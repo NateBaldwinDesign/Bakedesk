@@ -16,15 +16,17 @@ import {
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { IconChevronRight, IconPlus, IconRefresh, IconSearch } from '@tabler/icons-react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
 import { clockTime, shortDate } from '../../components/dates/formatDate';
 import { formatCents } from '../../components/formatMoney';
 import { ORDER_LIST_LIMIT, type OrderSummary, type OrderView } from '../../logic/orderContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
+import { useIsWideScreen } from '../shell/useIsWideScreen';
 import { OrderStatusBadge } from './OrderStatusBadge';
 import { useOrders } from './ordersApi';
+import { ORDER_VIEW_LABELS, ORDER_VIEW_TITLES, readOrderView } from './orderViewParam';
 import { SetupChecklist } from './SetupChecklist';
 import classes from './OrdersList.module.css';
 
@@ -97,7 +99,11 @@ function OrderRow({ order }: { order: OrderSummary }) {
 /** The Orders list: segments, search and order cards (plan Section 8). */
 export function OrdersList() {
   const { shopId } = useAdminContext();
-  const [view, setView] = useState<OrderView>('open');
+  // The list lives in the address, so the side navigation on wide screens can pick it too (D-043).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = readOrderView(searchParams);
+  const setView = (next: OrderView) => setSearchParams({ view: next }, { replace: true });
+  const isWide = useIsWideScreen();
   const [search, setSearch] = useState('');
   const [debouncedSearch] = useDebouncedValue(search.trim(), 300);
   const orders = useOrders(shopId, view, debouncedSearch);
@@ -109,24 +115,24 @@ export function OrdersList() {
       value: 'requests',
       label: requestCount > 0 ? (
         <Group gap={4} justify="center" wrap="nowrap">
-          Requests
+          {ORDER_VIEW_LABELS.requests}
           <Badge size="sm" circle aria-label={`${requestCount} new`}>
             {requestCount}
           </Badge>
         </Group>
       ) : (
-        'Requests'
+        ORDER_VIEW_LABELS.requests
       ),
     },
-    { value: 'open', label: 'Open' },
-    { value: 'complete', label: 'Complete' },
-    { value: 'all', label: 'All' },
+    { value: 'open', label: ORDER_VIEW_LABELS.open },
+    { value: 'complete', label: ORDER_VIEW_LABELS.complete },
+    { value: 'all', label: ORDER_VIEW_LABELS.all },
   ];
 
   return (
     <Stack gap="md">
       <Group justify="space-between">
-        <Title order={2}>Orders</Title>
+        <Title order={2}>{isWide ? ORDER_VIEW_TITLES[view] : 'Orders'}</Title>
         <Group gap="xs">
           <Button component={Link} to="/admin/orders/new" leftSection={<IconPlus aria-hidden size={18} />}>
             New order
@@ -142,7 +148,9 @@ export function OrdersList() {
           </ActionIcon>
         </Group>
       </Group>
-      <SegmentedControl fullWidth data={segments} value={view} onChange={(value) => setView(value as OrderView)} aria-label="Which orders" />
+      {!isWide && (
+        <SegmentedControl fullWidth data={segments} value={view} onChange={(value) => setView(value as OrderView)} aria-label="Which orders" />
+      )}
       <TextInput
         type="search"
         label="Search orders"

@@ -1,0 +1,31 @@
+.navLink {
+  min-height: 2.75rem;
+  border-radius: var(--mantine-radius-md);
+  color: var(--bd-color-text-subtle);
+}
+
+.navLink[aria-current='page'] {
+  color: var(--bd-color-accent-text);
+  background-color: var(--bd-color-accent-tint);
+}
+
+/* The Orders heading reads as the current section while one of its lists is open. */
+.navLink[data-section-active] {
+  color: var(--bd-color-text);
+}
+
+.navLink[aria-current='page'] .label,
+.navLink[data-section-active] > * > .label {
+  font-weight: 600;
+}
+
+.label {
+  font-size: var(--mantine-font-size-md);
+}
+
+.children {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding-top: 0.125rem;
+}

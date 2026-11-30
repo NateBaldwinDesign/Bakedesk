@@ -32,9 +32,9 @@ const list = (changes: Partial<OrdersListData> = {}): OrdersListData => ({
   ...changes,
 });
 
-const renderScreen = (options: Parameters<typeof renderWithProviders>[1] = {}) =>
+const renderScreen = (options: Parameters<typeof renderWithProviders>[1] = {}, path = '/admin/orders') =>
   renderWithProviders(
-    <MemoryRouter initialEntries={['/admin/orders']}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<Outlet context={{ shopId: SHOP }} />}>
           <Route path="/admin/orders" element={<OrdersScreen />} />
@@ -90,6 +90,15 @@ describe('OrdersScreen', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search orders' }), 'ada');
     expect(await screen.findByText('No orders match “ada”.')).toBeInTheDocument();
     await waitFor(() => expect(listRequests(shop)).toContainEqual({ view: 'requests', search: 'ada' }));
+  });
+
+  it.each([
+    ['?view=complete', 'complete'],
+    ['?view=nonsense', 'open'],
+  ])('opens the list named in the address (%s)', async (query, view) => {
+    const shop = stubShop({ ping: PING, 'orders.list': ok(list({ orders: [] })) });
+    renderScreen({}, `/admin/orders${query}`);
+    await waitFor(() => expect(listRequests(shop)[0]).toEqual({ view, search: '' }));
   });
 
   it('shows rows it could not read and the truncation note', async () => {

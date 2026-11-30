@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { AppShell, Button, Center, Loader, Title, UnstyledButton, useMantineTheme } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
+import { AppShell, Button, Center, Loader, Title, UnstyledButton } from '@mantine/core';
 import { ModalsProvider } from '@mantine/modals';
 import { useQuery } from '@tanstack/react-query';
 import { IconBread, IconCalendar, IconDots, IconPrinter, IconReceipt } from '@tabler/icons-react';
@@ -15,10 +14,13 @@ import { StandalonePage } from '../../components/StandalonePage';
 import { saveShopTheme } from '../../theme/ShopThemeProvider';
 import { useShopSettings } from '../settings/settingsApi';
 import { InstallBanner } from './InstallBanner';
+import { useIsWideScreen } from './useIsWideScreen';
 import classes from './AdminShell.module.css';
 
 // Signed-in bakers never see it, so it loads only when needed (admin bundle budget, plan Section 11).
 const SignInScreen = lazy(() => import('../auth/SignInScreen').then((module) => ({ default: module.SignInScreen })));
+// Only wide screens need it, and it keeps Mantine's NavLink out of the admin's first load (D-043).
+const SideNav = lazy(() => import('./SideNav').then((module) => ({ default: module.SideNav })));
 
 export const ADMIN_TABS = [
   { to: '/admin/orders', label: 'Orders', Icon: IconReceipt },
@@ -95,9 +97,7 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
   useEffect(() => {
     if (savedTheme) saveShopTheme(shopId, savedTheme);
   }, [shopId, savedTheme]);
-  // Read on the first render, so the wrong navigation never flashes on screen.
-  const theme = useMantineTheme();
-  const isWide = useMediaQuery(`(min-width: ${theme.breakpoints.sm})`, false, { getInitialValueInEffect: false });
+  const isWide = useIsWideScreen();
 
   return (
     <AppShell
@@ -117,13 +117,9 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
 
       {isWide ? (
         <AppShell.Navbar aria-label="Main" className={classes.navbar}>
-          {ADMIN_TABS.map((tab) => (
-            // A plain button rather than Mantine's NavLink keeps the admin first load under 200 KB (D-038).
-            <UnstyledButton key={tab.to} component={NavLink} to={tab.to} className={classes.navLink}>
-              <tab.Icon aria-hidden size={22} stroke={1.75} />
-              <span>{tab.label}</span>
-            </UnstyledButton>
-          ))}
+          <Suspense fallback={null}>
+            <SideNav shopId={shopId} />
+          </Suspense>
         </AppShell.Navbar>
       ) : (
         <AppShell.Footer className={classes.footer}>

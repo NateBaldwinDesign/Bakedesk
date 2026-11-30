@@ -233,7 +233,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Context:** The admin only looked right on phones. The owner asked for a mobile-first responsive pass, guided by Anthropic's `frontend-design` skill and the UI/UX Pro Max skill.
 - **Decision:**
   - Installed `anthropics/skills` → `frontend-design` (Apache-2.0) and `nextlevelbuilder/ui-ux-pro-max-skill` → `ui-ux-pro-max` (MIT) with `npx skills add`. Both are pinned in `skills-lock.json`. Like Impeccable (D-023), they are agent skills and nothing ships to customers. The installer also added six unrelated skills (slides, banners, brand and others); they were removed.
-  - From Mantine's `sm` breakpoint (768 px) up, the admin shows a side navigation built from the same `UnstyledButton` router links as the phone tabs instead of the bottom tabs. Mantine's `NavLink` was tried first, but it put the admin first load 0.1 KB over 200 KB once the order editor (D-039) landed. It always shows full labels and cannot be collapsed. Below 768 px, nothing changes.
+  - From Mantine's `sm` breakpoint (768 px) up, the admin shows a side navigation built from the same `UnstyledButton` router links as the phone tabs instead of the bottom tabs. Mantine's `NavLink` was tried first, but it put the admin first load 0.1 KB over 200 KB once the order editor (D-039) landed; D-040 brings it back in a lazy chunk. It always shows full labels and cannot be collapsed. Below 768 px, nothing changes.
   - The shell checks the screen width on its first render (`useMediaQuery` with `getInitialValueInEffect: false`), so only one navigation is ever on the page and the wrong one never flashes.
   - The active page uses the same accent bar as the phone tabs, turned to the left edge, on the accent tint. Everything else stays quiet.
   - Admin content is capped at 60 rem (960 px) and centered. Storefront and invoice pages widen from 540 px to 640 px (40 rem) on tablets, with more space at the top and bottom.
@@ -285,6 +285,20 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
   - Phone tabs are iOS-style: the current tab is tinted, with no bar or weight change. Header and tab bar are frosted. The side navigation's current row is tinted, without the left bar.
   - Order totals are set in Bitter. Standalone pages use the large title size. Prints will use Bitter for titles (print-report skill).
 - **Consequences:** One 34 KB font file; JS budgets are unchanged. The plan's "no custom fonts" rule now allows this one heading font.
+- **Date:** 2026-11-30
+
+## D-043 Page tabs as nested side navigation links (UI-R02)
+- **Context:** On tablets and wider, the owner wants the Orders lists (Requests, Open, Complete, All) as Mantine nested `NavLink`s in the side navigation instead of segment tabs.
+- **Decision:**
+  - The side navigation is now Mantine `NavLink` in its own chunk (`src/admin/shell/SideNav.tsx`), loaded only on wide screens, so it stays out of the admin first load (D-038).
+  - Orders is a parent that opens and closes, open by default; the four lists are links under it. Requests shows the new request count.
+  - The chosen list lives in the address (`#/admin/orders?view=requests`), so both the side links and the phone's segment tabs use it. An unknown or missing view opens Open.
+  - On wide screens the segment tabs are hidden and the heading names the list ("Open orders", "Order requests", ...). Phones are unchanged.
+  - The request count in the side navigation is read from the Orders list already loaded, so no extra request is sent.
+  - The same applies to every page with view tabs: Goods has its status lists (All, Active, Hidden, Archived) nested under it (`?status=`), and while a good is open, "Edit good" (or "New good") holds Overview and Sale settings (`?tab=`). On wide screens those pages hide their tabs; the Goods heading names the list ("Active goods", ...).
+  - Choices inside a form (pickup or delivery, how a good is priced, light or dark) are answers, not pages, so they stay as segment controls everywhere.
+  - The current link is tinted, without a left bar, to match the visual refresh (D-042).
+- **Consequences:** Admin first load stays under 200 KB; the side navigation and its links load only on wide screens.
 - **Date:** 2026-11-30
 
 ## Packages

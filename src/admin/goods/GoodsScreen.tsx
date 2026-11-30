@@ -19,14 +19,16 @@ import {
   Title,
 } from '@mantine/core';
 import { IconPlus, IconRefresh, IconSearch } from '@tabler/icons-react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
 import { formatCents } from '../../components/formatMoney';
-import { GOOD_STATUSES, type GoodRecord, type GoodStatus } from '../../logic/goodsContracts';
+import type { GoodRecord, GoodStatus } from '../../logic/goodsContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
+import { useIsWideScreen } from '../shell/useIsWideScreen';
 import { filterGoods, priceText, type GoodsFilter } from './goodForm';
 import { useGoods } from './goodsApi';
+import { GOODS_STATUS_LABELS, GOODS_STATUS_TITLES, GOODS_STATUS_VIEWS, readGoodsStatus, type GoodsStatusView } from './goodsViewParam';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const wrap = { overflowWrap: 'anywhere' } as const;
@@ -74,8 +76,14 @@ function GoodCard({ good, category }: { good: GoodRecord; category: string }) {
 export function GoodsScreen() {
   const { shopId } = useAdminContext();
   const goods = useGoods(shopId);
-  const [filter, setFilter] = useState<GoodsFilter>({ search: '', categoryId: '', status: 'all', sellableOnly: false });
-  const change = (changes: Partial<GoodsFilter>) => setFilter((current) => ({ ...current, ...changes }));
+  const isWide = useIsWideScreen();
+  // The status list lives in the address, so the side navigation on wide screens can pick it too (D-043).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const status = readGoodsStatus(searchParams);
+  const setStatus = (next: GoodsStatusView) => setSearchParams(next === 'all' ? {} : { status: next.toLowerCase() }, { replace: true });
+  const [rest, setRest] = useState<Omit<GoodsFilter, 'status'>>({ search: '', categoryId: '', sellableOnly: false });
+  const filter: GoodsFilter = { ...rest, status };
+  const change = (changes: Partial<Omit<GoodsFilter, 'status'>>) => setRest((current) => ({ ...current, ...changes }));
 
   let body;
   if (goods.isPending) {
@@ -124,7 +132,7 @@ export function GoodsScreen() {
   return (
     <Stack gap="md">
       <Group justify="space-between">
-        <Title order={2}>Goods</Title>
+        <Title order={2}>{isWide ? GOODS_STATUS_TITLES[status] : 'Goods'}</Title>
         <Group gap="xs">
           <Button component={Link} to="/admin/goods/new" leftSection={<IconPlus aria-hidden size={18} />}>
             Add a good
@@ -143,13 +151,15 @@ export function GoodsScreen() {
         maxLength={100}
         onChange={(event) => change({ search: event.currentTarget.value })}
       />
-      <SegmentedControl
-        fullWidth
-        aria-label="Status"
-        data={[{ value: 'all', label: 'All' }, ...GOOD_STATUSES.map((status) => ({ value: status, label: status }))]}
-        value={filter.status}
-        onChange={(value) => change({ status: value as GoodsFilter['status'] })}
-      />
+      {!isWide && (
+        <SegmentedControl
+          fullWidth
+          aria-label="Status"
+          data={GOODS_STATUS_VIEWS.map((view) => ({ value: view, label: GOODS_STATUS_LABELS[view] }))}
+          value={status}
+          onChange={(value) => setStatus(value as GoodsStatusView)}
+        />
+      )}
       {categories.length > 0 && (
         <NativeSelect
           label="Category"

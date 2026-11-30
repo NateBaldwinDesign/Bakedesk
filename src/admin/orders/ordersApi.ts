@@ -1,11 +1,13 @@
 /** The Orders list and order detail, through the shop script (plan Section 8). */
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useSyncExternalStore } from 'react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
 import {
   editorDataSchema,
   orderDetailSchema,
   ordersListDataSchema,
   ordersSaveDataSchema,
+  type OrdersListData,
   type OrdersSavePayload,
   type OrderView,
 } from '../../logic/orderContracts';
@@ -18,6 +20,20 @@ export const ORDERS_POLL_MS = 60_000;
 
 const worthRetrying = (failures: number, error: unknown) =>
   !(error instanceof ApiError && (error.code === 'NOT_FOUND' || error.code === 'UNAUTHORIZED')) && failures < 1;
+
+/** The newest count of waiting requests from any Orders list already loaded, without asking the shop again. */
+export function useLatestRequestCount(shopId: string): number | undefined {
+  const queryClient = useQueryClient();
+  const cache = queryClient.getQueryCache();
+  return useSyncExternalStore(
+    (onChange) => cache.subscribe(onChange),
+    () => {
+      const lists = cache.findAll({ queryKey: [...ordersKey(shopId), 'list'] }).filter((query) => query.state.data);
+      const newest = lists.sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)[0];
+      return (newest?.state.data as OrdersListData | undefined)?.requestCount;
+    },
+  );
+}
 
 export function useOrders(shopId: string, view: OrderView, search: string) {
   return useQuery({

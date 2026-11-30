@@ -87,25 +87,3 @@ footer.footer {
   border-color: var(--bd-color-border);
   gap: var(--mantine-spacing-xs);
 }
-
-.navLink {
-  display: flex;
-  align-items: center;
-  gap: var(--mantine-spacing-sm);
-  min-height: 2.75rem;
-  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
-  border-radius: var(--mantine-radius-md);
-  font-size: var(--mantine-font-size-md);
-  color: var(--bd-color-text-subtle);
-  text-decoration: none;
-
-  @mixin hover {
-    background-color: var(--mantine-color-default-hover);
-  }
-}
-
-.navLink[aria-current='page'] {
-  color: var(--bd-color-accent-text);
-  font-weight: 600;
-  background-color: var(--bd-color-accent-tint);
-}

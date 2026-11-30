@@ -26,7 +26,7 @@ import { useForm, type UseFormReturnType } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconChevronLeft, IconPlus, IconTrash } from '@tabler/icons-react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
 import { useOnline } from '../../components/OfflineBanner';
 import { longDate } from '../../components/dates/formatDate';
@@ -37,6 +37,8 @@ import { useAdminContext } from '../shell/AdminShell';
 import { blankGood, goodRules, goodValues, newChoice, newOption, toGoodPayload, type GoodFormValues } from './goodForm';
 import { GoodPhoto } from './GoodPhoto';
 import { goodsKey, saveGood, useGoods } from './goodsApi';
+import { GOOD_TAB_LABELS, goodTabPath, readGoodTab, type GoodTab } from './goodsViewParam';
+import { useIsWideScreen } from '../shell/useIsWideScreen';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
@@ -44,7 +46,6 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const OVERVIEW_FIELDS = ['name', 'description', 'categoryId', 'allergens', 'internalNotes'];
 
 type Form = UseFormReturnType<GoodFormValues>;
-type Tab = 'overview' | 'sale';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -304,7 +305,12 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
   const online = useOnline();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<Tab>('overview');
+  const isWide = useIsWideScreen();
+  // The tab lives in the address, so the side navigation on wide screens can pick it too (D-043).
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const tab = readGoodTab(searchParams);
+  const setTab = (next: GoodTab) => void navigate(goodTabPath(location.pathname, next), { replace: true });
   const form = useForm<GoodFormValues>({
     initialValues: good ? goodValues(good) : blankGood(),
     validate: goodRules,
@@ -339,14 +345,16 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
             {good ? `Edit ${good.name}` : 'New good'}
           </Title>
           <Tabs value={tab} onChange={(value) => setTab(value === 'sale' ? 'sale' : 'overview')}>
-            <Tabs.List grow>
-              <Tabs.Tab value="overview">Overview</Tabs.Tab>
-              <Tabs.Tab value="sale">Sale settings</Tabs.Tab>
-            </Tabs.List>
-            <Tabs.Panel value="overview" pt="md">
+            {!isWide && (
+              <Tabs.List grow>
+                <Tabs.Tab value="overview">{GOOD_TAB_LABELS.overview}</Tabs.Tab>
+                <Tabs.Tab value="sale">{GOOD_TAB_LABELS.sale}</Tabs.Tab>
+              </Tabs.List>
+            )}
+            <Tabs.Panel value="overview" pt={isWide ? 0 : 'md'}>
               <OverviewTab form={form} categories={data.categories} photo={<GoodPhoto shopId={shopId} good={good} />} />
             </Tabs.Panel>
-            <Tabs.Panel value="sale" pt="md">
+            <Tabs.Panel value="sale" pt={isWide ? 0 : 'md'}>
               <SaleTab form={form} />
             </Tabs.Panel>
           </Tabs>
