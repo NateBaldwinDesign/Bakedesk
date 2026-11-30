@@ -27,24 +27,23 @@ function NotFound() {
   return (
     <StandalonePage>
       <ScreenPlaceholder title="Page not found">That link does not match any page.</ScreenPlaceholder>
-      <Button mt="md" component={Link} to="/admin" variant="light">
-        Go to my shop
+      <Button mt="md" component={Link} to="/" variant="light">
+        Go to the shop
       </Button>
     </StandalonePage>
   );
 }
 
-/** Admin, storefront and invoice load as separate chunks (plan Section 3). */
+/** The storefront is the home page; admin and invoice load as separate chunks (plan Sections 2 and 3). */
 export const routes: RouteObject[] = [
   {
     Component: Outlet,
     HydrateFallback: Loading,
     ErrorBoundary: RouteError,
     children: [
-      { index: true, element: <Navigate to="/admin" replace /> },
       {
-        path: 'admin/connect',
-        lazy: async () => ({ Component: (await import('./admin/connect/ConnectScreen')).ConnectScreen }),
+        index: true,
+        lazy: async () => ({ Component: (await import('./storefront/StorefrontScreen')).StorefrontScreen }),
       },
       {
         path: 'admin',
@@ -59,11 +58,7 @@ export const routes: RouteObject[] = [
         ],
       },
       {
-        path: 's/:shopId',
-        lazy: async () => ({ Component: (await import('./storefront/StorefrontScreen')).StorefrontScreen }),
-      },
-      {
-        path: 'i/:shopId/:token',
+        path: 'i/:token',
         lazy: async () => ({ Component: (await import('./invoice/InvoiceScreen')).InvoiceScreen }),
       },
       { path: '*', Component: NotFound },

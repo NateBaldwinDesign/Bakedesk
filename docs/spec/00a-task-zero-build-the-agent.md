@@ -34,7 +34,7 @@ Each skill is a folder with a `SKILL.md`: front matter with a name and a one-lin
 | `drive-and-docs-assets` | Photos and recipe Docs | Folder layout; sharing levels; URL formats; size limits; never delete a user's files without confirmation |
 | `ios-pwa-check` | Anything touching the manifest, service worker, install, push or print | The manual iPhone checklist; cache rules; update flow |
 | `security-review` | Before finishing anything that touches auth, public endpoints, sharing or HTML rendering | The Section 5 checklist; rules 3 and 10; the question 'what can an anonymous caller do here?' |
-| `onboarding-docs` | Wizard and `ONBOARDING.md` | Step wording standard; screenshot placeholders; the error catalog from Section 13.1 |
+| `onboarding-docs` | Owner setup guide (`docs/SETUP.md`) | Step wording standard; screenshot placeholders; the error catalog from Section 13.1 |
 | `release-and-report` | The end of every task | Run `verify`, deploy, fill the session report, update docs and backlog, list assumptions |
 
 ### Automated guardrails

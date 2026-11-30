@@ -1,16 +1,33 @@
 /**
- * Public settings for the whole site. Values in {{DOUBLE_BRACES}} are placeholders the owner
- * fills in (docs/SETUP.md lists each one). Never put a secret here: this file ships to browsers.
+ * Public settings for the whole site. The shop link and Google client ID come from GitHub
+ * repository variables at build time (docs/SETUP.md). Never put a secret here: this file ships to browsers.
  */
+import { parseShopId } from './api/shop';
+
 /** Rename the app in package.json `displayName` (plan: `{{APP_NAME}}`). */
 export const APP_NAME = __APP_NAME__;
 export const APP_VERSION = __APP_VERSION__;
-
-/** OAuth 2.0 Web client ID shared by every shop (plan Section 5.2). */
-export const GOOGLE_CLIENT_ID = '{{GOOGLE_CLIENT_ID}}';
-/** The template Sheet bakers copy during onboarding (plan Section 13). */
-export const TEMPLATE_SHEET_ID = '{{TEMPLATE_SHEET_ID}}';
 /** The oldest shop script this app works with (plan Section 6, Versioning). */
 export const MIN_SCRIPT_VERSION = '0.1.0';
 
-export const isPlaceholder = (value: string) => /^\{\{[A-Z_]+\}\}$/.test(value);
+const CLIENT_ID = /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/;
+
+export interface SiteEnv {
+  VITE_SHOP_URL?: string;
+  VITE_GOOGLE_CLIENT_ID?: string;
+}
+
+/** Reads the build settings; a missing or malformed value becomes null so the site shows "not set up yet". */
+export function readSiteConfig(env: SiteEnv) {
+  const clientId = (env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
+  return {
+    shopId: parseShopId(env.VITE_SHOP_URL ?? ''),
+    googleClientId: CLIENT_ID.test(clientId) ? clientId : null,
+  };
+}
+
+const site = readSiteConfig(import.meta.env);
+/** The one shop this site serves (plan Section 5.1), or null before the owner sets it up. */
+export const SHOP_ID: string | null = site.shopId;
+/** OAuth 2.0 Web client ID for admin sign-in (plan Section 5.2), or null before setup. */
+export const GOOGLE_CLIENT_ID: string | null = site.googleClientId;

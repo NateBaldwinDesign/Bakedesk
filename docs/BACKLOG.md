@@ -13,7 +13,8 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P1-T03 | Mantine layer | `mantineTheme.ts`, `ShopThemeProvider`, color-scheme manager, notifications and modals providers |
 | P1-T04 | App shell and routing | Hash routes, `AppShell` with the bottom tab bar, placeholder screens, storefront and invoice route shells |
 | P1-T05 | PWA shell | Manifest, placeholder icons, iOS head tags, service worker with update prompt, version under More |
-| P1-T06 | API client and Connect | Envelope and error handling, connected-shops store, Connect screen with `ping`, shop switching and removal |
+| P1-T06 | API client and Connect | Envelope and error handling, connected-shops store, Connect screen (replaced by P1-T06b) |
+| P1-T06b | One shop, storefront home (D-019 to D-021) | Site settings from GitHub variables (`readSiteConfig`), storefront at `#/` with a 'Baker sign-in' footer link, invoice at `#/i/:token`, admin 'not set up' screen and shop name from `ping`; Connect screen and shop store removed; plan updated with Storefront content, FAQ, featured goods and reorder |
 | P2-T01 (part) | Script bundle and `ping` | `npm run build:script`, `apps-script/src/Main.ts` with `ping`, Google adapter |
 
 ## Next
@@ -28,7 +29,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 ### P0-S1 Script round trip
 - **Goal:** confirm the site can call a shop script from iPhone Safari and the installed app.
 - **Spec:** 02, 06, 12. **Skills:** `apps-script-endpoint`, `ios-pwa-check`.
-- **How:** deploy `dist-script/shop.gs` to a test Sheet (Execute as: Me, Access: Anyone), connect from the Connect screen.
+- **How:** deploy `dist-script/shop.gs` to a test Sheet (Execute as: Me, Access: Anyone), set it as `SHOP_URL` in `.env.local` and open `#/admin`.
 - **Acceptance:** `ping` succeeds with no CORS errors in both. Result logged in `DECISIONS.md`.
 - **Human check needed:** yes, on the owner's iPhone. **Depends on:** none.
 
@@ -36,7 +37,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Goal:** pick a sign-in path that survives relaunch in the installed app.
 - **Spec:** 05, 12. **Skills:** `security-review`.
 - **Acceptance:** sign-in works in Safari and the installed app; the session survives relaunch; the pairing code works; `Session.getEffectiveUser().getEmail()` returns the owner inside the web app.
-- **Human check needed:** yes; needs `{{GOOGLE_CLIENT_ID}}` (see `docs/SETUP.md`). **Depends on:** P0-S1.
+- **Human check needed:** yes; needs the `GOOGLE_CLIENT_ID` repository variable (see `docs/SETUP.md`). **Depends on:** P0-S1.
 
 ### P0-S3 Push
 - **Goal:** choose ntfy or OneSignal web push as the default alert method.
@@ -50,8 +51,8 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Goal:** choose a Drive image URL style and confirm uploads and Doc export.
 - **Acceptance:** one URL style loads reliably in the installed app; a 1,600 px base64 JPEG uploads through `doPost`; a Doc exports to HTML. **Depends on:** P0-S1.
 
-### P0-S6 Clean-account onboarding (owner)
-- **Goal:** time setup on a second Google account. **Acceptance:** under 15 minutes, friction noted. **Depends on:** P0-S1.
+### P0-S6 Owner setup run-through (owner)
+- **Goal:** time setup by following `docs/SETUP.md`. **Acceptance:** under 15 minutes, friction noted. **Depends on:** P0-S1.
 
 ### P0-S7 Bundle check in Apps Script
 - **Goal:** confirm Zod and Chromagentic run inside Apps Script.
@@ -68,7 +69,8 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 ### P1-T07 Google sign-in, session and pairing
 - **Goal:** the baker signs in with Google and stays signed in; a pairing code moves the session into the installed app.
 - **Spec:** 05, 08, 11. **Skills:** `admin-screen`, `security-review`.
-- **Acceptance:** plan Phase 1 "Done when": signs in and shows an empty Orders screen.
+- **Acceptance:** plan Phase 1 "Done when": signs in and shows an empty Orders screen. Admin screens show only the sign-in screen until signed in; the storefront and invoice never need sign-in.
+- **Note:** the shop script checks the sign-in token's `aud` against the client ID, so `npm run build:script` must read `VITE_GOOGLE_CLIENT_ID` (or the script reads a script property) and the owner re-pastes the script after setting it.
 - **Depends on:** P0-S2. **Stop and ask** before changing anything in Section 5.
 
 ### P1-T08 Install banner
@@ -83,7 +85,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Goal:** icons on the bottom tabs. Needs an icon source; pick a free icon set or inline SVGs and log it.
 
 ### P1-T11 Remaining skills
-- **Goal:** write the skills not yet created: `sheet-schema-change`, `storefront-and-invoice`, `print-report`, `drive-and-docs-assets`, `ios-pwa-check`, `security-review`, `onboarding-docs`. Write each one just before the first card that needs it.
+- **Goal:** write the skills not yet created: `sheet-schema-change`, `storefront-and-invoice`, `print-report`, `drive-and-docs-assets`, `ios-pwa-check`, `security-review`, `onboarding-docs` (owner setup guide). Write each one just before the first card that needs it.
 
 ## Later phases (stubs)
 
@@ -100,14 +102,15 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P3-T03 | Payments and status transitions | P3-T02 |
 | P3-T04 | Schedule with blocks and pause | P2-T06 |
 | P3-T05 | Appearance: accent picker, live preview, reset, per-device scheme | P2-T05 |
+| P3-T06 | Storefront content: About, Policies, FAQ (`faq.save`, `faq.reorder`), contact and social links | P2-T06 |
+| P3-T07 | Featured goods and reorder (`goods.reorder`); ask before adding a drag package | P3-T01 |
 | P4-T01 | Print Center, Open Orders sheet, Bake List, `print.css`, CSV | P2-T04, P0-S4 |
 | P4-T02 | Live report tabs in the Sheet | P4-T01 |
-| P5-T01 | Storefront and request form with abuse protection | P0-S8, P3-T01 |
+| P5-T01 | Storefront (all Section 10.1 sections) and request form with abuse protection | P0-S8, P3-T01, P3-T06 |
 | P5-T02 | Full `order.submit` rules | P5-T01 |
 | P5-T03 | Invoice page, "I sent payment", receipt print | P3-T03 |
 | P5-T04 | Themed customer emails, share by text | P5-T03 |
 | P6-T01 | Owner email and push alerts, in-app badge | P0-S3 |
 | P6-T02 | Reminder and weekly backup triggers, quota guards | P6-T01 |
-| P7-T01 | Setup wizard (`Stepper`), template Sheet, update checker | P2-T01 |
-| P7-T02 | `ONBOARDING.md` and landing page | P7-T01 |
+| P7-T01 | Owner setup guide with screenshots, setup error messages, update checker, `CHANGELOG.md` | P2-T01 |
 | P8-T01 | Extras by value (Section 12, Phase 8) | P5-T04 |

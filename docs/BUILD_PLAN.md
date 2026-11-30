@@ -1,6 +1,6 @@
-# Build Plan: BakeDesk, a Free, Multi-Shop Home Bakery App
+# Build Plan: BakeDesk, a Free Home Bakery App
 
-*A net-new rebuild of the Bakesy concept as a GitHub Pages web app and iPhone PWA where each baker's data lives in their own Google account (Sheet, Drive, Docs). Written for an AI coding agent and the human owner. Revised November 25, 2026 (v3: Mantine UI layer and Chromagentic color theming; v2: Vite + React, multi-shop, Drive-backed goods).*
+*A net-new rebuild of the Bakesy concept as a GitHub Pages web app and iPhone PWA where the baker's data lives in their own Google account (Sheet, Drive, Docs). Written for an AI coding agent and the human owner. Revised November 30, 2026 (v4: one shop, storefront as the home page, settings in GitHub repository variables, storefront content managed in admin; v3: Mantine UI layer and Chromagentic color theming; v2: Vite + React, Drive-backed goods).*
 
 **Working name:** BakeDesk (placeholder; use `{{APP_NAME}}` in code so it is easy to rename).
 
@@ -16,15 +16,17 @@
 4. **One logic library, tested once.** Availability, totals, aggregation and color-theme generation live in `src/logic/` as pure TypeScript with no DOM access. `npm run build:script` bundles it with esbuild into plain JavaScript for Apps Script, so the browser and the server run identical code. Cover it with Vitest using the fixture in Section 9.5.
 5. **Every color comes from Chromagentic.** Never hand-pick, hard-code or adjust a UI color, and never use another color library (including Mantine's colors generator). Colors are generated from the shop's single accent color by `src/logic/theme.ts` and reach the UI only through the Mantine theme and CSS variables (Section 15).
 6. **Work in phases (Section 12).** Finish, test and deploy each phase before the next. After each phase, report what works, what was skipped and which assumptions you made.
-7. **Never invent credentials, IDs or URLs.** Use placeholders such as `{{GOOGLE_CLIENT_ID}}` and `{{TEMPLATE_SHEET_ID}}` in `src/config.ts` and list each in `docs/SETUP.md` for the owner to fill in.
-8. **No shared data.** The shared GitHub repo and site hold code only. Each baker's customers, orders, photos and recipes live in that baker's own Google account. Never add a shared server, shared database or analytics that sees customer data.
+7. **Never invent credentials, IDs or URLs.** Site settings (`SHOP_URL`, `GOOGLE_CLIENT_ID`) are GitHub repository variables read at build time by `src/config.ts`; never hard-code them. List each in `docs/SETUP.md` for the owner to fill in.
+8. **No shared data.** The shared GitHub repo and site hold code only. The baker's customers, orders, photos and recipes live in the baker's own Google account. Never add a shared server, shared database or analytics that sees customer data.
 9. **Mobile first.** Design for a 390 px wide iPhone. Tap targets at least 44 px, input text at least 16 px, safe-area insets respected, light and dark mode supported, text legible at the system's larger sizes.
 10. **Escape everything.** Let React escape text. Use `dangerouslySetInnerHTML` only for Google Doc previews and only after DOMPurify sanitizing. In the Sheet, prefix any cell value that starts with `=`, `+`, `-` or `@` with an apostrophe to block formula injection.
 11. **Ask when blocked.** If a requirement is ambiguous or a spike fails, use the documented fallback, record it in `docs/DECISIONS.md`, and continue.
 
 **What changed in v3 of this plan:** Mantine 9 replaces hand-built components, React Hook Form and `tokens.css` (Section 14); each shop picks one accent color, saved in its Google Sheet, and Chromagentic generates the full light and dark palette from it, with a deep olive green and muted earthy neutrals as the default (Section 15). Review fixes: the legend pointed to a missing Section 16; `schemas.ts` versus `schema.ts`/`contracts.ts` naming is unified; PayPal is now listed consistently; Mantine defaults that would break the iPhone rules (14 px inputs that zoom, 36 px buttons) are corrected; the QR code dependency is called out.
 
-**What changed in v2:** the front end is Vite + React instead of vanilla JavaScript; the app now supports many bakers, each on their own Google account; and goods become a catalog with Drive photos and Google Doc recipes that stay usable outside the app.
+**What changed in v4:** v1 serves one shop (the owner's). The site's home page is the customer storefront, the baker's admin lives at `#/admin` behind Google sign-in, site settings come from GitHub repository variables instead of code, and the admin manages storefront content (About, Policies and FAQ, contact and social links, featured goods and their order). Connecting several shops, the setup wizard and the template Sheet are deferred (D-019).
+
+**What changed in v2:** the front end is Vite + React instead of vanilla JavaScript; goods become a catalog with Drive photos and Google Doc recipes that stay usable outside the app.
 
 ## 0A. Task zero: build the agent operating system first
 
@@ -62,7 +64,7 @@ Each skill is a folder with a `SKILL.md`: front matter with a name and a one-lin
 | `drive-and-docs-assets` | Photos and recipe Docs | Folder layout; sharing levels; URL formats; size limits; never delete a user's files without confirmation |
 | `ios-pwa-check` | Anything touching the manifest, service worker, install, push or print | The manual iPhone checklist; cache rules; update flow |
 | `security-review` | Before finishing anything that touches auth, public endpoints, sharing or HTML rendering | The Section 5 checklist; rules 3 and 10; the question 'what can an anonymous caller do here?' |
-| `onboarding-docs` | Wizard and `ONBOARDING.md` | Step wording standard; screenshot placeholders; the error catalog from Section 13.1 |
+| `onboarding-docs` | Owner setup guide (`docs/SETUP.md`) | Step wording standard; screenshot placeholders; the error catalog from Section 13.1 |
 | `release-and-report` | The end of every task | Run `verify`, deploy, fill the session report, update docs and backlog, list assumptions |
 
 ### Automated guardrails
@@ -115,11 +117,11 @@ The agent must pause for the owner:
 
 ## 1. Goal, scope and decisions
 
-**Goal:** a free, phone-first app that any home baker can run on their own Google account. It covers a public order form, a request-to-invoice-to-paid workflow, an availability calendar, order tracking, and a goods catalog whose photos and recipes live in the baker's Google Drive. It adds two print outputs Bakesy lacks: an **Open Orders sheet** (who ordered what, with details) and a **Bake List** (total quantity of each item to bake). The owner is shop number one; the same code serves any other baker.
+**Goal:** a free, phone-first app that a home baker runs on their own Google account. It covers a public order form, a request-to-invoice-to-paid workflow, an availability calendar, order tracking, and a goods catalog whose photos and recipes live in the baker's Google Drive. It adds two print outputs Bakesy lacks: an **Open Orders sheet** (who ordered what, with details) and a **Bake List** (total quantity of each item to bake). v1 serves one shop, the owner's. The code keeps the shop ID as a parameter so more shops can be added later without a rewrite.
 
 **Why these features:** the research ranked these baker pains highest: orders scattered across DMs, unpaid or abandoned orders, unpaid time on inquiries, incomplete order details, overbooking, and weak pricing and records. Each feature below answers one of them.
 
-**Why multi-user is free but not one-click:** Google offers no free way for a public web form to write into someone's Sheet without that person's credentials. So each baker runs a small private backend (Google Apps Script) inside their own Google account, set up once in about 10 minutes. The upside: no server to pay for, no shared database, and customer data never leaves the baker's Google account.
+**Why one shop, and why a private backend:** Google offers no free way for a public web form to write into someone's Sheet without that person's credentials. So the baker runs a small private backend (Google Apps Script) inside their own Google account, set up once in about 15 minutes. Supporting many bakers would stay free but needs a setup wizard, a template Sheet and a shop switcher, so v1 serves one shop. The upside: no server to pay for, no shared database, and customer data never leaves the baker's Google account.
 
 | Topic | Decision | Status |
 | --- | --- | --- |
@@ -132,7 +134,10 @@ The agent must pause for the owner:
 | Neutrals | Softly tinted by the baker's accent so the whole UI matches it | ✅ |
 | Color modes | Light and dark (system setting, or a per-device choice) | ✅ |
 | Where colors are built | In the shop's Apps Script, sent with storefront and invoice data | ✅ |
-| Users | Many bakers, each on their own Google account; no shared server | ✅ |
+| Users | One shop (the owner's) in v1; more shops later; no shared server | ✅ |
+| Site layout | Home page `#/` is the customer storefront; `#/admin` is the baker's admin, locked behind Google sign-in; a small 'Baker sign-in' link in the storefront footer | ✅ |
+| Site settings | GitHub repository variables (`SHOP_URL`, `GOOGLE_CLIENT_ID`), read when the site builds; no code edits | ✅ |
+| Storefront content | Admin manages About, Policies and FAQ, contact and social links, featured goods and drag-to-reorder goods | ✅ |
 | Database | A Google Sheet in the baker's Drive that they can open and edit | ✅ |
 | Goods catalog | One Sheet row per good with name, description, Drive image and a Google Doc recipe | ✅ |
 | Admin login | Google sign-in | ✅ |
@@ -141,7 +146,7 @@ The agent must pause for the owner:
 | PayPal as a fourth payment method (it already appears in Settings and the invoice page) | Optional, off unless a handle is set | ⚠️ |
 | Owner alerts | Email and iPhone push (method chosen in the Phase 0 spike) | ✅ |
 | Device | iPhone, installed as a PWA from Safari | ✅ |
-| Per-baker setup of about 10 minutes is acceptable | One-time copy-and-deploy wizard | ⚠️ |
+| Owner setup of about 15 minutes is acceptable | Step-by-step guide in `docs/SETUP.md` | ✅ |
 | Open orders | Pending Deposit, Confirmed and Paid; unapproved Requests behind a toggle | ⚠️ |
 | Flavors and sizes | Optional options per good, totaled separately on the Bake List | ⚠️ |
 | Customer contact | Name plus at least one of email or phone | ⚠️ |
@@ -154,7 +159,7 @@ The agent must pause for the owner:
 
 ## 2. Architecture
 
-One static React site is shared by everyone; every baker's data and private API live in that baker's own Google account. The site never stores data.
+One static React site serves the shop; the baker's data and private API live in the baker's own Google account. The site never stores data.
 
 &#91;embedded content: architecture · one shared site, one private backend per baker\]
 
@@ -164,8 +169,8 @@ Browsers load the code from GitHub Pages, then call the baker's own script, whic
 | --- | --- | --- |
 | Shared web app | Vite + React + Mantine build served by GitHub Pages | Admin app, customer storefront and invoice page in one site, split into lazy-loaded chunks so customers download only the storefront |
 | Admin app | Route `#/admin`, installable on iPhone | Orders, schedule, goods, printing, settings |
-| Storefront | Route `#/s/SHOP_ID` | Public menu, availability and order request form |
-| Invoice page | Route `#/i/SHOP_ID/TOKEN` | Customer sees balance, payment links, printable receipt |
+| Storefront | Route `#/` (the home page) | Public menu, About, Policies and FAQ, contact, availability and order request form; footer link 'Baker sign-in' |
+| Invoice page | Route `#/i/TOKEN` | Customer sees balance, payment links, printable receipt |
 | Shop backend | One Google Apps Script web app bound to the baker's Sheet (Execute as: Me, Access: Anyone) | The shop's private API: reads, writes, business rules, theme generation, email, push, Drive and Docs work |
 | Database | The baker's Google Sheet | Source of truth, editable by hand, including the shop's accent color |
 | Files | Folders in the baker's Drive; recipes as Google Docs | Goods photos, inspiration photos, recipes, PDF receipts, backups |
@@ -174,7 +179,7 @@ Browsers load the code from GitHub Pages, then call the baker's own script, whic
 | Push | ntfy.sh topic or OneSignal free web push | New-order alerts on the iPhone (Phase 0 picks the default) |
 | Scheduled jobs | Apps Script time-driven triggers | Reminders and weekly Sheet backups |
 
-**Request pattern:** the browser sends `fetch` POST requests to the shop's Apps Script `/exec` URL with `Content-Type: text/plain;charset=utf-8` and a JSON body. This avoids a CORS preflight, which Apps Script cannot answer. Send no custom headers. Apps Script cannot set HTTP status codes, so every response is HTTP 200 with a JSON envelope (Section 6). The admin app keeps a list of connected shops in `localStorage`; customers reach a shop through the shop ID in the link.
+**Request pattern:** the browser sends `fetch` POST requests to the shop's Apps Script `/exec` URL with `Content-Type: text/plain;charset=utf-8` and a JSON body. This avoids a CORS preflight, which Apps Script cannot answer. Send no custom headers. Apps Script cannot set HTTP status codes, so every response is HTTP 200 with a JSON envelope (Section 6). The shop's web app URL comes from the `SHOP_URL` build setting.
 
 **Limits to design around** (Google's published consumer-account quotas, which apply per baker, so they never pool across shops): about 100 email recipients a day, 20,000 URL fetch calls a day, 90 minutes of trigger runtime a day, 6 minutes per execution, 30 simultaneous executions. One baker stays far below these. Cold starts add roughly 1 to 3 seconds, so show skeleton loaders and cache read-only data.
 
@@ -184,15 +189,15 @@ Browsers load the code from GitHub Pages, then call the baker's own script, whic
 
 ## 3. Tech stack and repository structure
 
-One TypeScript codebase produces two outputs: the React site (deployed to GitHub Pages) and a single JavaScript file for each baker's Apps Script.
+One TypeScript codebase produces two outputs: the React site (deployed to GitHub Pages) and a single JavaScript file for the shop's Apps Script.
 
 | Concern | Choice | Notes |
 | --- | --- | --- |
 | Build and UI | Vite, React 19, TypeScript (strict) | Lazy-load admin, storefront and invoice routes as separate chunks. Mantine 9 requires React 19.2 or later. |
 | UI components | Mantine 9 (`@mantine/core`, `@mantine/hooks`) | Section 14; pin one exact version for every `@mantine/*` package |
-| Routing | React Router in hash mode | Routes `#/admin/...`, `#/s/:shopId`, `#/i/:shopId/:token`; GitHub Pages has no server rewrites |
+| Routing | React Router in hash mode | Routes `#/` (storefront), `#/i/:token`, `#/admin/...`; GitHub Pages has no server rewrites |
 | Data and cache | TanStack Query with its cache persisted to IndexedDB | Lets the admin app show last-synced data offline |
-| Small app-wide state | `@mantine/store` | Active shop, offline flag, install-banner dismissal; never server data (that is TanStack Query's job) |
+| Small app-wide state | `@mantine/store` | Offline flag, install-banner dismissal; never server data (that is TanStack Query's job) |
 | Forms and validation | `@mantine/form` with its built-in `schemaResolver` and Zod | Zod schemas live in `src/logic` and are bundled into the script too, so client and server validate identically. No extra resolver package is needed. |
 | Dates in the UI | `@mantine/dates` (requires `dayjs`) | Mantine 9 date pickers use `YYYY-MM-DD` strings, matching the Sheet. `dayjs` is allowed only inside date-picker adapters; `src/logic` stays date-library-free. |
 | Toasts and dialogs | `@mantine/notifications`, `@mantine/modals` | Undo toasts, error toasts, confirm dialogs for destructive actions |
@@ -203,8 +208,8 @@ One TypeScript codebase produces two outputs: the React site (deployed to GitHub
 | Dates and money in logic | ISO date strings and integer cents, helpers in `src/logic` | No date library in logic; avoids timezone drift |
 | QR codes | One small free QR library, chosen in Phase 3 and logged in `DECISIONS.md` | Needed for the storefront link and the ntfy subscribe code; Mantine has no QR component |
 | Tests | Vitest and React Testing Library | Logic has the highest coverage; fixture in Section 9. A Vitest setup file adds the `matchMedia` and `ResizeObserver` stubs Mantine needs in jsdom. |
-| Deploy | GitHub Actions: install, test, build, upload Pages artifact, deploy | Set `VITE_BASE` to the repository name so assets resolve under a project path |
-| Script bundle | esbuild, run by `npm run build:script` | Emits `dist-script/shop.gs` (including Chromagentic) and copies it to `public/script/` so the site serves the latest script for bakers to copy |
+| Deploy | GitHub Actions: install, test, build, upload Pages artifact, deploy | Set `VITE_BASE` to the repository name so assets resolve under a project path; pass the repository variables `SHOP_URL` and `GOOGLE_CLIENT_ID` to the build as `VITE_SHOP_URL` and `VITE_GOOGLE_CLIENT_ID` |
+| Script bundle | esbuild, run by `npm run build:script` | Emits `dist-script/shop.gs` (including Chromagentic) and copies it to `public/script/` so the site serves the latest script for the owner to copy when updating |
 
 Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level function declarations, so `tools/build-script.ts` must append thin wrappers that call into the bundled code.
 
@@ -214,14 +219,14 @@ Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level f
   public/   icons/ (180, 192, 512, maskable)   script/ (generated)
   src/
     main.tsx  App.tsx  routes.tsx  config.ts  storage.ts
-    api/      client.ts (envelope, errors)  shops.ts (connected shops)  queries.ts
+    api/      client.ts (envelope, errors)  shop.ts (shop link checks)  queries.ts
     auth/     google.ts  session.ts  pairing.ts
     logic/    availability.ts  totals.ts  aggregate.ts  theme.ts
               schema.ts  contracts.ts  index.ts
     theme/    mantineTheme.ts (createTheme, component defaults)
               shopTheme.ts (ShopTheme -> Mantine colors and CSS variables)
               ShopThemeProvider.tsx  colorScheme.ts  generated/defaultTheme.ts
-    admin/    shell/ orders/ schedule/ goods/ print/ settings/ (incl. appearance/) setup/
+    admin/    shell/ orders/ schedule/ goods/ print/ settings/ (incl. appearance/, storefront content)
     storefront/   invoice/   components/ (incl. dates/)   styles/ (print.css)
   apps-script/
     src/      Main.ts Auth.ts Sheets.ts Goods.ts Drive.ts Orders.ts
@@ -230,7 +235,7 @@ Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level f
   tools/      build-script.ts  build-default-theme.ts  check-*.ts (run with tsx)  mock-shop-server/
   tests/      fixtures/ (seed.json, expected-open-orders.json, expected-bake-list.json)
               setup.ts  renderWithProviders.tsx
-  docs/       SETUP.md  ONBOARDING.md  DATA_MODEL.md  DECISIONS.md
+  docs/       SETUP.md  DATA_MODEL.md  DECISIONS.md
   .github/workflows/deploy.yml
 ```
 
@@ -242,7 +247,7 @@ Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level f
 
 `setup()` creates every tab with headers, default Settings, the Drive folders (Section 7) and the triggers, and is safe to run twice.
 
-**Settings** (`key, value, public`): `business_name, tagline, timezone, currency, logo_file_id, cover_file_id, accent_color, announcement_text, announcement_on, paused, lead_time_days, max_orders_per_day, booking_horizon_months, deposit_mode (percent|flat|none), deposit_value, terms_text, terms_required, default_pickup_address, venmo_handle, cashapp_cashtag, paypal_handle, zelle_contact, payment_notes, order_counter, notify_email_on, push_provider (none|ntfy|onesignal), ntfy_topic, drive_root_id, drive_goods_photos_id, drive_inspiration_id, drive_recipes_id, drive_receipts_id, drive_backups_id, script_version, schema_version`. Only rows with `public = TRUE` reach the storefront.
+**Settings** (`key, value, public`): `business_name, tagline, about_text, about_image_file_id, policies_text, contact_email, contact_phone, social_links_json, timezone, currency, logo_file_id, cover_file_id, accent_color, announcement_text, announcement_on, paused, lead_time_days, max_orders_per_day, booking_horizon_months, deposit_mode (percent|flat|none), deposit_value, terms_text, terms_required, default_pickup_address, venmo_handle, cashapp_cashtag, paypal_handle, zelle_contact, payment_notes, order_counter, notify_email_on, push_provider (none|ntfy|onesignal), ntfy_topic, drive_root_id, drive_goods_photos_id, drive_inspiration_id, drive_recipes_id, drive_receipts_id, drive_backups_id, script_version, schema_version`. Only rows with `public = TRUE` reach the storefront. `contact_email` and `contact_phone` are what the baker chooses to show customers; they are blank by default and never filled from the owner's Google account. `social_links_json` is an array of up to 8 `{label, url}` pairs; the script accepts only `https://` URLs.
 
 **`accent_color`** (public): the shop's one chosen color as `#RRGGBB`, default `#4F5D2F` (deep olive). It is the only color stored anywhere; every other color is generated from it (Section 15). On read, the script accepts `#RGB` or `#RRGGBB` (any case) and normalizes to uppercase `#RRGGBB`; anything else falls back to the default, writes a Log row, and shows the baker a 'Your accent color in the Sheet isn't valid' notice under More. The v2 keys `brand_primary` and `brand_background` are removed; if a v2 sheet has `brand_primary`, the migration copies it into `accent_color`.
 
@@ -251,6 +256,8 @@ Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level f
 **Goods** (the catalog; one row per good): `good_id, name, description, category_id, image_file_id, image_url, recipe_doc_id, recipe_url, yield_qty, yield_unit, allergens, internal_notes, sellable, status (Active|Hidden|Archived), price_type (fixed|variable|none), price, unit_label, pieces_per_unit, min_qty, max_qty, qty_step, options_json, allow_inspiration_photos, featured, available_dates, available_weekdays, stock_mode (none|total|per_date), stock, instant_invoice, sort`. Goods with `sellable = FALSE` (for example a frosting) appear only in the catalog and recipes. Archived goods stay so old orders keep their history.
 
 `options_json` is an array of option groups, for example a Flavor group with required `true` and choices each holding a label and a price change. The chosen choice labels are stored on the order line as `variant`, for example `Flavor: Chocolate Chip`.
+
+**Faq** (Policies and FAQ section): `faq_id, question, answer, sort, active`
 
 **RecipeIngredients:** `good_id, line_no, ingredient, qty, unit, note`
 
@@ -280,17 +287,17 @@ Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level f
 
 **Open orders** (used by printing and the default Orders list) = `Pending Deposit`, `Confirmed` and `Paid`. `Request` is included only when the baker turns that toggle on.
 
-## 5. Sign-in, multi-shop model and security
+## 5. Sign-in, one-shop model and security
 
 ### 5.1 What a shop is
 
-A **shop** = one Google Sheet + one Drive folder tree + one Apps Script web app deployment, all owned by one baker. The **shop ID** is the deployment ID taken from the web app URL `https://script.google.com/macros/s/ID/exec`. The app validates the ID against a strict pattern and only ever calls URLs of exactly that form, so a crafted link cannot point the app at an arbitrary server. The admin app stores connected shops (ID and name) in `localStorage` and lets a baker switch between them. Customers reach a shop at `#/s/ID`. v1 supports consumer Google accounts; Workspace domains that block public web apps are unsupported.
+A **shop** = one Google Sheet + one Drive folder tree + one Apps Script web app deployment, all owned by one baker. The **shop ID** is the deployment ID taken from the web app URL `https://script.google.com/macros/s/ID/exec`. The app validates the ID against a strict pattern and only ever calls URLs of exactly that form, so a crafted link cannot point the app at an arbitrary server. v1 has one shop: its web app URL is the `SHOP_URL` repository variable, read at build time, and an empty or invalid value shows 'This shop isn't set up yet' instead of calling anything. Customers reach the shop at the site's home page. Every API call still takes the shop ID as a parameter, and session tokens are stored by shop ID, so more shops can be added later. v1 supports consumer Google accounts; Workspace domains that block public web apps are unsupported.
 
 **Endpoint classes:** *public* (no auth): `ping`, `storefront.get`, `order.submit`, `invoice.get`, `invoice.markSent`. *Admin* (session token required): everything else.
 
 ### 5.2 Google sign-in with a long-lived session
 
-1. 🔧 The app owner creates one free Google Cloud project and one OAuth 2.0 Web client ID, with the site origin as an authorized JavaScript origin and only the `openid` and `email` scopes. All shops share this client ID. It is public by design, goes in `src/config.ts`, and is also baked into the script bundle as a constant. (Confirm Google's current consent-screen and verification rules for these basic scopes before launch.)
+1. 🔧 The app owner creates one free Google Cloud project and one OAuth 2.0 Web client ID, with the site origin as an authorized JavaScript origin and only the `openid` and `email` scopes. It is public by design and lives in the `GOOGLE_CLIENT_ID` repository variable; the site build reads it, and `npm run build:script` bakes it into the script bundle as a constant. (Confirm Google's current consent-screen and verification rules for these basic scopes before launch.)
 2. The admin login screen loads Google Identity Services and shows the sign-in button. On success the browser holds an ID token (JWT).
 3. The browser calls the shop's `auth.login` with the token. The script verifies it with Google's token-info endpoint and checks that `aud` equals the client ID, the token is unexpired, `email_verified` is true, and `email` equals `Session.getEffectiveUser().getEmail()`, which is the shop owner. No allowlist is needed. One admin per shop in v1; a staff allowlist is a later extension.
 4. The script creates a random 256-bit session token, stores only its SHA-256 hash in the Sessions tab with a 30-day sliding expiry (at most 3 active sessions), and returns the raw token once.
@@ -326,7 +333,7 @@ A Home Screen web app keeps its storage separate from Safari, and Google sign-in
 | Action | Input | Output |
 | --- | --- | --- |
 | `ping` | none | script version, shop name, whether setup is complete |
-| `storefront.get` | none | public settings, the shop theme (`ShopTheme`, Section 15.4), categories, sellable Active goods (image URL, options, price rules), form questions, blocked dates, and per-date remaining capacity and stock for the booking horizon |
+| `storefront.get` | none | public settings (including About, policies, contact and social links), the shop theme (`ShopTheme`, Section 15.4), categories, sellable Active goods in `sort` order with `featured` (image URL, options, price rules), active FAQ entries, form questions, blocked dates, and per-date remaining capacity and stock for the booking horizon |
 | `order.submit` | customer, due date and time, fulfillment, address, lines (good, option choices, quantity, note), answers, notes, photos, honeypot, elapsed time | order number and status; invoice token when the good is set to instant invoice |
 | `invoice.get` | invoice token | that order's summary, the shop theme, payment instructions and receipt data; records the first view and alerts the owner once |
 | `invoice.markSent` | token, method, note | acknowledges the customer's 'I sent payment' and alerts the owner |
@@ -337,8 +344,8 @@ A Home Screen web app keeps its storage separate from Safari, and Google sign-in
 | --- | --- |
 | Auth | `auth.login`, `auth.pairCreate`, `auth.pairRedeem`, `auth.logout` |
 | Orders | `orders.list` (filters: status, date range, search), `orders.get`, `orders.save` (create or edit), `orders.setStatus`, `orders.addPayment`, `orders.sendInvoice`, `orders.duplicate`, `orders.cancel` |
-| Goods | `goods.list`, `goods.get`, `goods.save`, `goods.archive`, `goods.uploadImage`, `goods.linkImage` (from a pasted Drive link), `goods.createRecipeDoc`, `goods.recipePreview`, `goods.saveIngredients` |
-| Setup data | `categories.save`, `questions.save`, `adjustments.save`, `blocked.save`, `settings.get` (includes the shop theme), `settings.save` (validates `accent_color`; when it changes, rebuilds and returns the shop theme) |
+| Goods | `goods.list`, `goods.get`, `goods.save`, `goods.archive`, `goods.uploadImage`, `goods.linkImage` (from a pasted Drive link), `goods.createRecipeDoc`, `goods.recipePreview`, `goods.saveIngredients`, `goods.reorder` (ordered good IDs; rewrites `sort`) |
+| Setup data | `faq.save`, `faq.reorder`, `categories.save`, `questions.save`, `adjustments.save`, `blocked.save`, `settings.get` (includes the shop theme), `settings.save` (validates `accent_color`; when it changes, rebuilds and returns the shop theme) |
 | Reports | `reports.openOrders`, `reports.bakeList`, `reports.exportCsv` |
 | System | `push.test`, `backup.run`, `system.checkUpdate` |
 
@@ -392,7 +399,8 @@ BakeDesk - {Business}/        created by setup(), next to the Sheet
 
 ### Catalog behavior
 
-- The Goods screen shows a photo grid with search, category filter, a sellable toggle and a status chip (Active, Hidden, Archived).
+- The Goods screen shows a photo grid with search, category filter, a sellable toggle, a status chip (Active, Hidden, Archived) and a Featured star.
+- **Curation:** 'Reorder' mode lets the baker drag goods by a handle to set the storefront order (saved with `goods.reorder`). Every handle also has 'Move up' and 'Move down' buttons, for screen readers and as the fallback. Drag needs a package (for example `@hello-pangea/dnd`, which Mantine's docs use); ask the owner before adding it. Featured goods show in their own section at the top of the storefront.
 - A good's detail has four tabs: Overview (photo, name, description, allergens), Sale settings (price, options, availability, stock), Recipe, and Orders (open orders that include it).
 - A weekly time-driven trigger copies the Sheet into `Backups` and keeps the latest four; photos and Docs are already ordinary Drive files.
 
@@ -409,7 +417,8 @@ A bottom tab bar holds five tabs: **Orders**, **Schedule**, **Goods**, **Print**
 | **Schedule** | Month calendar with order counts per day. Tapping a day opens a sheet with that day's orders, capacity used, remaining stock, a block or unblock control with a reason, and a 'Print this day' shortcut. A 'Pause orders' switch sits at the top. |
 | **Goods** | The catalog grid and good editor from Section 7. |
 | **Print** | The Print Center from Section 9. |
-| **More** | Shop profile; **Appearance** (logo, cover, accent color with live preview and reset to default, and this device's light, dark or automatic choice; Section 15.6); storefront link, copy button and a QR code to save; availability rules; deposit and payment methods with an invoice preview; order-form questions; adjustments and coupon codes; notifications (email toggle, push provider, test button); devices (pairing code, active sessions, sign out); data (open the Sheet, open the Drive folder, run a backup, export CSV); about (versions and update check). |
+| **Storefront content** (under More) | Edit what customers see besides goods: About (text and one photo), Policies (long text), FAQ (add, edit, hide, reorder questions), contact email and phone to show, and social links (label and `https://` URL). A 'View storefront' button opens `#/` in the browser. |
+| **More** | Shop profile; **Appearance** (logo, cover, accent color with live preview and reset to default, and this device's light, dark or automatic choice; Section 15.6); **Storefront content** (above); storefront link, copy button and a QR code to save; availability rules; deposit and payment methods with an invoice preview; order-form questions; adjustments and coupon codes; notifications (email toggle, push provider, test button); devices (pairing code, active sessions, sign out); data (open the Sheet, open the Drive folder, run a backup, export CSV); about (versions and update check). |
 
 **Cross-cutting behavior:**
 
@@ -475,16 +484,17 @@ Goods: Chocolate Chip Cookies ($18 per dozen, 12 pieces per dozen), Snickerdoodl
 
 ## 10. Storefront, invoices, payments, notifications and reminders
 
-### 10.1 Customer storefront (`#/s/ID`)
+### 10.1 Customer storefront (`#/`, the home page)
 
 - Loads `storefront.get` (cached) behind a skeleton screen, and applies the shop theme it returns (Section 15.5). Header shows shop name, tagline, cover image, the announcement banner when on, and a notice when orders are paused (menu stays visible, the request button is disabled).
-- Goods grid with category chips and featured items first. Images load lazily from each good's `image_url` at a fixed aspect ratio with alt text. Price display: fixed price as the price, variable as 'starting at', none as 'ask the baker'.
+- **Page order:** header, announcement, Featured, the menu by category, About, Policies and FAQ (FAQ as an `Accordion`), Contact and social links, then a footer with the shop name and a small 'Baker sign-in' link to `#/admin`. Sections with no content are hidden. A short in-page menu jumps to Menu, About, FAQ and Contact (buttons that scroll; hash links would fight the router).
+- Goods grid with category chips, in the baker's `sort` order. Images load lazily from each good's `image_url` at a fixed aspect ratio with alt text. Price display: fixed price as the price, variable as 'starting at', none as 'ask the baker'.
 - Good sheet: description, allergens, option pickers, a quantity stepper honoring minimum, maximum and step, an item note, and 'Add to request'.
 - The request cart lives in memory and `sessionStorage` and shows an estimated total labeled as an estimate the baker confirms.
 - **Request form steps** (a Mantine `Stepper`): (1) due date and time, with a calendar that shows only orderable dates (blocks, lead time, daily cap, per-good rules and stock) and time slots through a question; (2) pickup (showing the default pickup address) or delivery with an address; (3) the order-level questions, notes, and up to 3 inspiration photos when any chosen good allows them; (4) name, email and/or phone (at least one), the terms checkbox when required, and the privacy note; (5) review and submit.
 - On success, show the order number, what happens next ('the baker will review and send an invoice') and an optional 'Add to calendar' file. On a `CONFLICT` error, refresh availability and keep everything the customer typed.
 
-### 10.2 Invoice page (`#/i/ID/TOKEN`)
+### 10.2 Invoice page (`#/i/TOKEN`)
 
 - Calls `invoice.get`, applies the shop theme, and shows shop branding, order number, status chip, due date and fulfillment, itemized lines, adjustments, total, deposit due, amount paid and balance.
 - **Payment instructions** for each enabled method, with the amount defaulting to the deposit while unpaid and the balance after. Venmo, Cash App and PayPal show deep links that carry the amount and order number (patterns: `https://venmo.com/USERNAME?txn=pay&amount=AMOUNT&note=NOTE`, `https://cash.app/$CASHTAG/AMOUNT`, `https://paypal.me/HANDLE/AMOUNT`; verify each on a real iPhone in Phase 5 because these formats can change). Zelle shows the baker's email or phone with a copy button (Mantine `CopyButton`), since Zelle has no link.
@@ -519,7 +529,7 @@ Spike S3 tests both push options on a real iPhone. The one that delivers reliabl
 | HTML head | Viewport with `viewport-fit=cover`; `apple-mobile-web-app-capable`; status bar style; `apple-mobile-web-app-title`; light and dark `theme-color` from the default theme, updated at runtime to the active shop's `surface-background` for each scheme; an inline color-scheme script (Mantine `ColorSchemeScript` equivalent) so the right scheme is set before React renders. |
 | Safe areas | Pad headers and the tab bar with `env(safe-area-inset-*)` (set on Mantine `AppShell` header and footer). |
 | Install | iOS shows no install prompt. On admin routes in Safari, show a dismissible banner ('Tap Share, then Add to Home Screen') unless already running standalone (`navigator.standalone`). Never show it on storefront or invoice routes. |
-| Storage | The Home Screen app's storage is separate from Safari's. The connected-shops list, session token, last shop theme and color-scheme choice live in the installed app's own `localStorage`, which is why the Connect screen and the pairing code exist. Treat every cache as disposable. |
+| Storage | The Home Screen app's storage is separate from Safari's. The session token, last shop theme and color-scheme choice live in the installed app's own `localStorage`, which is why the pairing code exists. Treat every cache as disposable. |
 | Service worker | Precache the hashed app shell. Stale-while-revalidate for Drive images (cap about 100 entries and 30 days). Never cache calls to the shop script. Navigation fallback to the cached index. Update mode is 'prompt': show an 'Update available, reload' toast, and show the app version under More. |
 | Offline | Read-only from the persisted TanStack Query cache, with an offline banner. No write queue in v1. |
 | Navigation | A standalone web app has no browser back button, so every screen needs an in-app back control and routing that works with the edge-swipe gesture. |
@@ -545,7 +555,7 @@ Each spike ends with a short note in `docs/DECISIONS.md`: result, go or no-go, a
 | S3 Push | Send a test alert through ntfy and through OneSignal web push to a real iPhone; tap through to a deep link | A default push method is chosen |
 | S4 Printing | `window.print()` from the installed app prints a sample table with repeating header rows; Save as PDF works; check portrait and landscape, with the app in dark mode | A readable black-on-white printout on paper and as PDF |
 | S5 Drive assets | Both thumbnail URL styles load a link-view image from the site inside the installed app; a 1,600 px base64 JPEG uploads through `doPost`; a Doc exports to HTML through the script | One URL style is reliable; upload and export work |
-| S6 Clean-account onboarding (owner) | A second Google account follows the onboarding steps and is timed | Under 15 minutes, with friction noted |
+| S6 Owner setup run-through (owner) | The owner follows `docs/SETUP.md` on their own Google account and times it | Under 15 minutes, with friction noted |
 | S7 Bundle check | Build the esbuild bundle (including Zod and Chromagentic), paste it into a test Apps Script project, and confirm that `doGet` and `doPost` are callable, Zod validation loads, and `buildShopTheme('#4F5D2F')` returns the same JSON as in Node, within Apps Script's size and startup limits. Record cold and cached theme times. | Bundle loads; theme matches Node exactly; theme build under 1 second cold |
 | S8 Mantine and budget | A throwaway storefront page with the Mantine components it will need (Section 14.3), the default theme and per-component CSS imports; measure gzipped JS and CSS | Storefront JS at or under 120 KB gzipped, and a CSS budget is recorded |
 
@@ -555,43 +565,43 @@ Each spike ends with a short note in `docs/DECISIONS.md`: result, go or no-go, a
 
 | Phase | Deliverables | Done when |
 | --- | --- | --- |
-| 1 Foundation | Repo, Vite + React + TypeScript, Mantine setup (PostCSS preset, layered styles, `MantineProvider`, notifications and modals providers, `mantineTheme.ts` component defaults), Chromagentic dependency and `npm run theme:default`, the generated default olive theme, the color-scheme manager, CI deploy to Pages, PWA shell, routing, `AppShell` with the bottom tab bar, test helpers (`setup.ts`, `renderWithProviders`), API client with envelope and error handling, connected-shops store, Connect screen, Google sign-in, session and pairing | The site deploys from Actions, installs on iPhone, follows the system light or dark setting in the olive theme, connects to a test shop, signs in and shows an empty Orders screen |
+| 1 Foundation | Repo, Vite + React + TypeScript, Mantine setup (PostCSS preset, layered styles, `MantineProvider`, notifications and modals providers, `mantineTheme.ts` component defaults), Chromagentic dependency and `npm run theme:default`, the generated default olive theme, the color-scheme manager, CI deploy to Pages, PWA shell, routing, `AppShell` with the bottom tab bar, test helpers (`setup.ts`, `renderWithProviders`), API client with envelope and error handling, site settings from GitHub repository variables, storefront home with the 'Baker sign-in' footer link, Google sign-in, session and pairing | The site deploys from Actions, installs on iPhone, follows the system light or dark setting in the olive theme, shows the storefront at `#/`, reaches the configured shop, signs in and shows an empty Orders screen; admin screens show only the sign-in screen until signed in |
 | 2 Shop script core | `build:script` pipeline, idempotent `setup()` (writes `accent_color`), Sheet helper layer, auth, `ping`, the logic library (availability, totals, aggregation, theme) with tests, the `ShopTheme` contract, `Theme.ts` with caching, CRUD for settings, categories, blocked dates and adjustments | Running `setup()` twice leaves one set of tabs and folders; logic tests pass with the Section 9.5 numbers; the theme test matrix (Section 15.7) passes; `settings.get` returns the shop theme; `system.checkUpdate` works |
-| 3 Goods and orders | Goods registry (CRUD, photo upload or Drive link, recipe Doc creation, ingredients, Doc preview); orders list, detail and editor; payments and status transitions; Schedule with blocks and pause; More with Appearance (accent picker, live preview, reset, per-device scheme) | The baker creates a good with a photo and a recipe Doc that opens in Google Docs, adds a manual order, records a deposit and sees it become Confirmed; changing the accent recolors the admin app and the new value appears in the Settings tab of the Sheet; everything is also visible in the Sheet |
+| 3 Goods and orders | Goods registry (CRUD, photo upload or Drive link, recipe Doc creation, ingredients, Doc preview); orders list, detail and editor; payments and status transitions; Schedule with blocks and pause; More with Appearance (accent picker, live preview, reset, per-device scheme) and Storefront content (About, Policies, FAQ, contact and social links); featured goods and reorder | The baker creates a good with a photo and a recipe Doc that opens in Google Docs, adds a manual order, records a deposit and sees it become Confirmed; changing the accent recolors the admin app and the new value appears in the Settings tab of the Sheet; everything is also visible in the Sheet |
 | 4 Printing | Print Center, Open Orders sheet, Bake List, CSV download, `print.css`, live report tabs in the Sheet | The fixture produces exactly the Section 9.5 results; prints are black on white in both schemes and with a non-default accent; an iPhone print check with photos is recorded |
-| 5 Storefront and invoices | Storefront, request form with photos and abuse protection, full `order.submit` rules, invoice page, 'I sent payment', receipt print, customer emails (themed), share by text; storefront and invoice apply the shop theme | A request from a second phone lands as Request; each availability and stock rule has a passing test; invoice amounts and payment deep links are correct on a real iPhone; a shop with a non-default accent shows its colors on the storefront, invoice and emails |
+| 5 Storefront and invoices | Storefront (all sections in Section 10.1), request form with photos and abuse protection, full `order.submit` rules, invoice page, 'I sent payment', receipt print, customer emails (themed), share by text; storefront and invoice apply the shop theme | A request from a second phone lands as Request; each availability and stock rule has a passing test; invoice amounts and payment deep links are correct on a real iPhone; a shop with a non-default accent shows its colors on the storefront, invoice and emails |
 | 6 Notifications and jobs | Owner email alerts, chosen push method, in-app polling and badge, reminder trigger, weekly backup trigger, quota guards | A new request alerts by email and push within a minute; reminders send once per rule; a backup copy appears in Drive |
-| 7 Multi-shop onboarding | Setup wizard (Mantine `Stepper`), template Sheet with the script installed (owner step), update checker, `ONBOARDING.md` with screenshots, a landing page that explains the model; the wizard offers the accent picker as an optional last step | Someone other than the developer finishes setup unaided on a clean Google account |
+| 7 Owner setup and updates | `docs/SETUP.md` with screenshots, setup error messages (Section 13.1), update checker, `CHANGELOG.md` | The owner sets up a fresh shop from the guide alone, and an out-of-date script shows the update steps |
 | 8 Extras (by value) | Reviews with verified links, discount codes, revenue dashboard, instant-invoice goods, ingredient shopping list from the Bake List, PDF receipts saved to Drive, 'Refresh ingredients in Doc', staff allowlist | Each extra ships behind its own acceptance test |
 
-## 13. Shop onboarding, owner checklist, risks and open questions
+## 13. Owner setup, checklist, risks and open questions
 
-### 13.1 Shop onboarding wizard (`#/admin/setup`)
+### 13.1 Owner setup (`docs/SETUP.md`)
 
-The wizard shows a progress bar, saves progress, and gives each step a 'Having trouble?' help text.
+The owner sets up the shop once by following `docs/SETUP.md`. Each step has a 'Having trouble?' note.
 
-1. **Sign in with Google.** Identity only.
-2. **Copy the template.** A button opens `https://docs.google.com/spreadsheets/d/{{TEMPLATE_SHEET_ID}}/copy`. Fallback: create a blank Sheet, open Extensions then Apps Script, and paste the code from a 'Copy script' button (the site serves it at `/script/shop.gs`).
-3. **Authorize the script.** In the copy: Extensions, Apps Script, choose `setup`, Run, and approve permissions. Show screenshots and explain the 'Google has not verified this app' screen (Advanced, then continue to the project) and why it is safe: it is the baker's own copy.
+1. **Create the Sheet.** A blank Google Sheet named after the shop.
+2. **Add the script.** Extensions, Apps Script, then paste the code the site serves at `/script/shop.gs`.
+3. **Authorize the script.** Choose `setup`, Run, and approve permissions. Explain the 'Google has not verified this app' screen (Advanced, then continue to the project) and why it is safe: it is the owner's own script.
 4. **Deploy it.** Deploy, New deployment, type Web app, Execute as: Me, Who has access: Anyone, then copy the Web app URL.
-5. **Connect.** Paste the URL. The app validates its pattern, calls `ping`, runs `auth.login` to confirm the signed-in email owns the shop, and asks for the business name.
-6. **Install and alerts.** Show the Add to Home Screen steps and let the baker pick email and a push method.
-7. **Pick your color (optional).** The accent picker from Section 15.6, starting on the olive default; skipping keeps the default.
-8. **Share the shop.** Show the storefront link, a QR code and copy buttons.
+5. **Save it in GitHub.** Repository Settings, Secrets and variables, Actions, Variables: set `SHOP_URL` to that URL (and `GOOGLE_CLIENT_ID`), then re-run the deploy workflow.
+6. **Install and sign in.** Open `#/admin` on the iPhone, sign in with Google, add it to the Home Screen and pick alerts.
+7. **Pick your color (optional).** More, then Appearance.
 
-Common errors to detect and explain: a `/dev` URL instead of `/exec`; access not set to Anyone; `setup` not yet run; signing in with a different Google account than the one that owns the script.
+Common errors the admin detects and explains: a `/dev` URL instead of `/exec`; access not set to Anyone; `setup` not yet run; signing in with a different Google account than the one that owns the script; `SHOP_URL` not set.
 
-**Updating a shop:** when `ping` reports a version below `MIN_SCRIPT_VERSION`, show 'Your shop script is out of date' with steps: copy the new script, paste it over the old code, then Deploy, Manage deployments, Edit, New version (the URL stays the same). Keep a `CHANGELOG.md`.
+**Updating the shop:** when `ping` reports a version below `MIN_SCRIPT_VERSION`, show 'Your shop script is out of date' with steps: copy the new script from `/script/shop.gs`, paste it over the old code, then Deploy, Manage deployments, Edit, New version (the URL stays the same). Keep a `CHANGELOG.md`.
+
+**Later: more shops.** Supporting other bakers would add back a setup wizard, a template Sheet to copy, and a way to choose a shop. The shop ID is already a parameter of every call, so this is additive.
 
 ### 13.2 Owner checklist (steps only a human can do)
 
 1. 🔧 Create a public GitHub repository and set Pages to deploy from GitHub Actions.
-2. 🔧 Create a free Google Cloud project and an OAuth Web client ID with the site origin (`https://natebaldw.in`, plus `http://localhost` and `http://localhost:5173` for local testing; step-by-step in `docs/SETUP.md`); no billing is needed. Put the client ID in `src/config.ts`.
+2. 🔧 Create a free Google Cloud project and an OAuth Web client ID with the site origin (`https://natebaldw.in`, plus `http://localhost` and `http://localhost:5173` for local testing; step-by-step in `docs/SETUP.md`); no billing is needed. Save it as the `GOOGLE_CLIENT_ID` repository variable.
 3. ✅ Chromagentic is a Git submodule at `vendor/chromagentic` (pinned to v0.3.0). No change to the Chromagentic repository is needed. Clone BakeDesk with `git clone --recurse-submodules`, or run `git submodule update --init` after cloning.
-4. 🔧 Run `npm run build:script`, create a Sheet named 'BakeDesk template', paste the script in, share it as 'Anyone with the link: Viewer', and record its ID in `src/config.ts`.
-5. 🔧 Create your own shop by walking through the wizard (this is the first real test).
-6. 🔧 On the iPhone: install the web app, sign in, and enable alerts.
-7. 🔧 Only if web push is chosen: create a free OneSignal account and app for your shop.
+4. 🔧 Set up your shop with Section 13.1 and save its URL as the `SHOP_URL` repository variable.
+5. 🔧 On the iPhone: install the web app, sign in, and enable alerts.
+6. 🔧 Only if web push is chosen: create a free OneSignal account and app for your shop.
 
 ### 13.3 Risks and fallbacks
 
@@ -602,8 +612,8 @@ Common errors to detect and explain: a `/dev` URL instead of `/exec`; access not
 | Apps Script email quota (about 100 recipients a day) | Alerts stop | Quota counter in Settings, morning digest, ntfy push |
 | Drive thumbnail URLs change or throttle | Photos break | Alternate URL style (spike S5); small inline thumbnails inside `storefront.get` |
 | iOS web push is inconsistent | Missed alerts | ntfy as the default; email always on |
-| Google changes script consent or verification rules | Onboarding friction | Keep scopes minimal; update the wizard text |
-| Shops fall behind on script versions | Bugs, missing features | Version check, update flow, changelog |
+| Google changes script consent or verification rules | Setup friction | Keep scopes minimal; update `docs/SETUP.md` |
+| The shop script falls behind the site | Bugs, missing features | Version check, update flow, changelog |
 | Public form spam | Junk requests, quota use | Honeypot, rate limits, daily cap, manual date blocks |
 | Manual edits in the Sheet break data | Errors | Header-name lookup, validation on read, Log tab, weekly backup |
 | Print layout differs on iPhone | Unreadable printouts | Portrait-first design, spike S4, CSV and live Sheet reports as alternatives |
@@ -682,7 +692,9 @@ Use the Mantine component before writing a custom one. Custom components live in
 | Quantity stepper | `NumberInput` with `min`, `max`, `step` |
 | Option pickers | `Radio.Group` or `Chip.Group` for single choice, `Checkbox.Group` for multiple |
 | Due date and availability calendar | `Calendar` or `DatePickerInput` with `excludeDate` and `getDayProps` fed by the availability logic |
-| Request form and setup wizard | `Stepper` |
+| Request form | `Stepper` |
+| FAQ on the storefront | `Accordion` |
+| Reorder goods and FAQ | A drag handle per row (package to be approved) plus 'Move up' and 'Move down' `ActionIcon`s |
 | Photo picker and preview | `FileButton`, `Image` with a fallback, `AspectRatio` |
 | Zoomable inspiration photos | `Modal` with `fullScreen` |
 | Loaders | `Skeleton` |

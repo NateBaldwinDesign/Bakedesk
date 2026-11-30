@@ -55,7 +55,7 @@ export const TASK_SECTIONS: { task: string; sections: string[] }[] = [
   { task: 'Print views', sections: ['9'] },
   { task: 'PWA, service worker or iPhone behavior', sections: ['11'] },
   { task: 'Sign-in, sharing or security', sections: ['5'] },
-  { task: 'Onboarding wizard and docs', sections: ['13'] },
+  { task: 'Owner setup guide and docs', sections: ['13'] },
   { task: 'UI components and Mantine', sections: ['14', '15'] },
   { task: 'Colors, theme or Appearance screen', sections: ['15', '14'] },
 ];

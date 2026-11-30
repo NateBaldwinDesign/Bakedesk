@@ -20,19 +20,30 @@ Already cloned without the submodule? Run `git submodule update --init`.
 | --- | --- |
 | `npm run dev` | Local dev server |
 | `npm run verify` | Typecheck, lint, color check, package check, tests, script bundle, site build, bundle budget |
-| `npm run build:script` | Bundles the shop script to `dist-script/shop.gs` (and `public/script/shop.gs` for the onboarding page) |
+| `npm run build:script` | Bundles the shop script to `dist-script/shop.gs` (and `public/script/shop.gs`, which the site serves for you to copy) |
 | `npm run theme:default` | Regenerates `src/theme/generated/defaultTheme.ts` from Chromagentic. Run after changing the theme generator or the submodule |
 | `npm run icons` | Redraws the placeholder app icons from the default theme |
 | `npm run spec:split` | Copies `docs/BUILD_PLAN.md` into `docs/spec/`. Run after editing the plan |
 
-## Placeholders the owner fills in
+## Site settings (GitHub repository variables)
 
-These live in `src/config.ts`. They are public values, not secrets; never put a secret in that file.
+The site reads two public values when it builds. They are not secrets, and they never go in the code.
 
-| Placeholder | Needed for | When |
+| Variable | What it is | Example shape |
 | --- | --- | --- |
-| `{{GOOGLE_CLIENT_ID}}` | Google sign-in for bakers | Now (card P1-T07) |
-| `{{TEMPLATE_SHEET_ID}}` | Copying a ready-made shop for new bakers | Wait until Phase 7. The shop script is still a stub, so a template made now would go out of date. |
+| `SHOP_URL` | Your shop script's web app link (Section "Set up your shop" below) | `https://script.google.com/macros/s/AKfyc.../exec` |
+| `GOOGLE_CLIENT_ID` | Lets you sign in to admin with Google (next section) | `1234567890-abc123.apps.googleusercontent.com` |
+
+**To set them:** on GitHub open the repository, then **Settings > Secrets and variables > Actions**, choose the **Variables** tab (not Secrets), and click **New repository variable** for each. Then open **Actions > Verify and deploy > Run workflow** so the site rebuilds with them.
+
+Until `SHOP_URL` is set, the storefront says "This shop isn't set up yet" and admin explains what to do. Nothing breaks.
+
+**On your computer:** create a file named `.env.local` in the project folder (git ignores it) with:
+
+```sh
+VITE_SHOP_URL=https://script.google.com/macros/s/AKfyc.../exec
+VITE_GOOGLE_CLIENT_ID=1234567890-abc123.apps.googleusercontent.com
+```
 
 The site lives at `https://natebaldw.in/Bakedesk/` (your custom domain), so Google needs the origin `https://natebaldw.in`, not a `github.io` address.
 
@@ -52,12 +63,20 @@ Menu names may shift slightly; the Google guide is "Get started with the Google 
    - Authorized JavaScript origins, add all three: `https://natebaldw.in`, `http://localhost`, `http://localhost:5173`.
    - Leave "Authorized redirect URIs" empty. Click **Create**.
 6. Copy the **Client ID** (it ends in `.apps.googleusercontent.com`). Google also shows a client secret: BakeDesk does not use it, so do not share or save it anywhere in the project.
-7. **Audience > Publish app**, so any baker's Google account can sign in (testing mode allows only listed test users).
-8. Give the client ID to the agent, or paste it into `src/config.ts` in place of `{{GOOGLE_CLIENT_ID}}`.
+7. **Audience > Publish app** (testing mode expires sign-ins after 7 days and allows only listed test users).
+8. Save the client ID as the `GOOGLE_CLIENT_ID` repository variable (see above).
 
-### 🔧 Get the template Sheet ID (Phase 7)
+### 🔧 Set up your shop
 
-Run `npm run build:script`, create a Sheet named "BakeDesk template", paste `dist-script/shop.gs` into Extensions > Apps Script, share the Sheet as "Anyone with the link: Viewer", and copy the ID from its URL (the long part between `/d/` and `/edit`).
+The shop script grows over the coming phases; today it answers only `ping`, which is enough to connect.
+
+1. Create a blank Google Sheet named after your shop.
+2. In the Sheet, open **Extensions > Apps Script**. Delete the sample code and paste the contents of `dist-script/shop.gs` (run `npm run build:script` first), then save.
+3. Choose the function `setup` and click **Run** (from Phase 2 on). Approve the permissions. Google shows "Google hasn't verified this app": click **Advanced**, then **Go to (project name)**. This is safe: it is your own script in your own account.
+4. Click **Deploy > New deployment**, pick type **Web app**, set **Execute as: Me** and **Who has access: Anyone**, and click **Deploy**.
+5. Copy the **Web app URL** (it ends in `/exec`, not `/dev`) and save it as the `SHOP_URL` repository variable.
+
+**Updating the script later:** paste the new code over the old, then **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy**. The URL stays the same, so `SHOP_URL` does not change.
 
 The app name comes from `displayName` in `package.json`.
 

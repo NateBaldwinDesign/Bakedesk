@@ -1,31 +1,31 @@
-## 13. Shop onboarding, owner checklist, risks and open questions
+## 13. Owner setup, checklist, risks and open questions
 
-### 13.1 Shop onboarding wizard (`#/admin/setup`)
+### 13.1 Owner setup (`docs/SETUP.md`)
 
-The wizard shows a progress bar, saves progress, and gives each step a 'Having trouble?' help text.
+The owner sets up the shop once by following `docs/SETUP.md`. Each step has a 'Having trouble?' note.
 
-1. **Sign in with Google.** Identity only.
-2. **Copy the template.** A button opens `https://docs.google.com/spreadsheets/d/{{TEMPLATE_SHEET_ID}}/copy`. Fallback: create a blank Sheet, open Extensions then Apps Script, and paste the code from a 'Copy script' button (the site serves it at `/script/shop.gs`).
-3. **Authorize the script.** In the copy: Extensions, Apps Script, choose `setup`, Run, and approve permissions. Show screenshots and explain the 'Google has not verified this app' screen (Advanced, then continue to the project) and why it is safe: it is the baker's own copy.
+1. **Create the Sheet.** A blank Google Sheet named after the shop.
+2. **Add the script.** Extensions, Apps Script, then paste the code the site serves at `/script/shop.gs`.
+3. **Authorize the script.** Choose `setup`, Run, and approve permissions. Explain the 'Google has not verified this app' screen (Advanced, then continue to the project) and why it is safe: it is the owner's own script.
 4. **Deploy it.** Deploy, New deployment, type Web app, Execute as: Me, Who has access: Anyone, then copy the Web app URL.
-5. **Connect.** Paste the URL. The app validates its pattern, calls `ping`, runs `auth.login` to confirm the signed-in email owns the shop, and asks for the business name.
-6. **Install and alerts.** Show the Add to Home Screen steps and let the baker pick email and a push method.
-7. **Pick your color (optional).** The accent picker from Section 15.6, starting on the olive default; skipping keeps the default.
-8. **Share the shop.** Show the storefront link, a QR code and copy buttons.
+5. **Save it in GitHub.** Repository Settings, Secrets and variables, Actions, Variables: set `SHOP_URL` to that URL (and `GOOGLE_CLIENT_ID`), then re-run the deploy workflow.
+6. **Install and sign in.** Open `#/admin` on the iPhone, sign in with Google, add it to the Home Screen and pick alerts.
+7. **Pick your color (optional).** More, then Appearance.
 
-Common errors to detect and explain: a `/dev` URL instead of `/exec`; access not set to Anyone; `setup` not yet run; signing in with a different Google account than the one that owns the script.
+Common errors the admin detects and explains: a `/dev` URL instead of `/exec`; access not set to Anyone; `setup` not yet run; signing in with a different Google account than the one that owns the script; `SHOP_URL` not set.
 
-**Updating a shop:** when `ping` reports a version below `MIN_SCRIPT_VERSION`, show 'Your shop script is out of date' with steps: copy the new script, paste it over the old code, then Deploy, Manage deployments, Edit, New version (the URL stays the same). Keep a `CHANGELOG.md`.
+**Updating the shop:** when `ping` reports a version below `MIN_SCRIPT_VERSION`, show 'Your shop script is out of date' with steps: copy the new script from `/script/shop.gs`, paste it over the old code, then Deploy, Manage deployments, Edit, New version (the URL stays the same). Keep a `CHANGELOG.md`.
+
+**Later: more shops.** Supporting other bakers would add back a setup wizard, a template Sheet to copy, and a way to choose a shop. The shop ID is already a parameter of every call, so this is additive.
 
 ### 13.2 Owner checklist (steps only a human can do)
 
 1. 🔧 Create a public GitHub repository and set Pages to deploy from GitHub Actions.
-2. 🔧 Create a free Google Cloud project and an OAuth Web client ID with the site origin (`https://natebaldw.in`, plus `http://localhost` and `http://localhost:5173` for local testing; step-by-step in `docs/SETUP.md`); no billing is needed. Put the client ID in `src/config.ts`.
+2. 🔧 Create a free Google Cloud project and an OAuth Web client ID with the site origin (`https://natebaldw.in`, plus `http://localhost` and `http://localhost:5173` for local testing; step-by-step in `docs/SETUP.md`); no billing is needed. Save it as the `GOOGLE_CLIENT_ID` repository variable.
 3. ✅ Chromagentic is a Git submodule at `vendor/chromagentic` (pinned to v0.3.0). No change to the Chromagentic repository is needed. Clone BakeDesk with `git clone --recurse-submodules`, or run `git submodule update --init` after cloning.
-4. 🔧 Run `npm run build:script`, create a Sheet named 'BakeDesk template', paste the script in, share it as 'Anyone with the link: Viewer', and record its ID in `src/config.ts`.
-5. 🔧 Create your own shop by walking through the wizard (this is the first real test).
-6. 🔧 On the iPhone: install the web app, sign in, and enable alerts.
-7. 🔧 Only if web push is chosen: create a free OneSignal account and app for your shop.
+4. 🔧 Set up your shop with Section 13.1 and save its URL as the `SHOP_URL` repository variable.
+5. 🔧 On the iPhone: install the web app, sign in, and enable alerts.
+6. 🔧 Only if web push is chosen: create a free OneSignal account and app for your shop.
 
 ### 13.3 Risks and fallbacks
 
@@ -36,8 +36,8 @@ Common errors to detect and explain: a `/dev` URL instead of `/exec`; access not
 | Apps Script email quota (about 100 recipients a day) | Alerts stop | Quota counter in Settings, morning digest, ntfy push |
 | Drive thumbnail URLs change or throttle | Photos break | Alternate URL style (spike S5); small inline thumbnails inside `storefront.get` |
 | iOS web push is inconsistent | Missed alerts | ntfy as the default; email always on |
-| Google changes script consent or verification rules | Onboarding friction | Keep scopes minimal; update the wizard text |
-| Shops fall behind on script versions | Bugs, missing features | Version check, update flow, changelog |
+| Google changes script consent or verification rules | Setup friction | Keep scopes minimal; update `docs/SETUP.md` |
+| The shop script falls behind the site | Bugs, missing features | Version check, update flow, changelog |
 | Public form spam | Junk requests, quota use | Honeypot, rate limits, daily cap, manual date blocks |
 | Manual edits in the Sheet break data | Errors | Header-name lookup, validation on read, Log tab, weekly backup |
 | Print layout differs on iPhone | Unreadable printouts | Portrait-first design, spike S4, CSV and live Sheet reports as alternatives |

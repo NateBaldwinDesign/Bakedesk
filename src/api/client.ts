@@ -4,7 +4,7 @@
  */
 import type { ZodType } from 'zod';
 import { apiResponseSchema, pingDataSchema, type ErrorCode, type PingData } from '../logic/contracts';
-import { shopUrl } from './shops';
+import { shopUrl } from './shop';
 
 export type ClientErrorCode = ErrorCode | 'NETWORK' | 'BAD_RESPONSE';
 

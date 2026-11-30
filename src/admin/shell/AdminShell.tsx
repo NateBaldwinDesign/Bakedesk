@@ -1,6 +1,10 @@
 import { AppShell, Title, UnstyledButton } from '@mantine/core';
-import { Navigate, NavLink, Outlet } from 'react-router';
-import { useShops } from '../../api/shops';
+import { useQuery } from '@tanstack/react-query';
+import { NavLink, Outlet } from 'react-router';
+import { ping } from '../../api/client';
+import { SHOP_ID } from '../../config';
+import { NotSetUp } from '../../components/NotSetUp';
+import { StandalonePage } from '../../components/StandalonePage';
 import classes from './AdminShell.module.css';
 
 export const ADMIN_TABS = [
@@ -13,8 +17,23 @@ export const ADMIN_TABS = [
 
 /** The admin frame: shop name on top, five tabs at the bottom (plan Section 8), clear of the iPhone notch and home bar. */
 export function AdminShell() {
-  const { active } = useShops();
-  if (!active) return <Navigate to="/admin/connect" replace />;
+  if (!SHOP_ID) {
+    return (
+      <StandalonePage>
+        <NotSetUp audience="baker" />
+      </StandalonePage>
+    );
+  }
+  return <AdminFrame shopId={SHOP_ID} />;
+}
+
+function AdminFrame({ shopId }: { shopId: string }) {
+  const shop = useQuery({
+    queryKey: ['ping', shopId],
+    queryFn: ({ signal }) => ping(shopId, { signal }),
+    staleTime: 5 * 60_000,
+  });
+  const shopName = shop.data?.data.shopName || 'Your shop';
 
   return (
     <AppShell
@@ -24,7 +43,7 @@ export function AdminShell() {
     >
       <AppShell.Header className={classes.header}>
         <Title order={1} size="h4" className={classes.title}>
-          {active.name}
+          {shopName}
         </Title>
       </AppShell.Header>
 
