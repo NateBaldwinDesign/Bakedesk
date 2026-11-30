@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Drawer, Skeleton, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Box, Button, Drawer, LoadingOverlay, Skeleton, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError } from '../../api/client';
@@ -82,16 +82,24 @@ function PauseSwitch({ shopId, paused }: { shopId: string; paused: boolean }) {
       notifications.show({ color: STATUS_COLOR.success, message: next ? 'Orders paused' : 'Orders turned back on' });
     },
   });
+  const shown = save.isPending ? (save.variables ?? paused) : paused;
   return (
     <Stack gap="xs">
-      <Switch
-        size="lg"
-        label="Pause orders"
-        description={paused ? 'Customers can’t send new requests until you turn this off.' : 'Turn on to stop new requests for a while.'}
-        checked={paused}
-        disabled={!online || save.isPending}
-        onChange={(event) => save.mutate(event.currentTarget.checked)}
-      />
+      <Box pos="relative">
+        <LoadingOverlay
+          visible={save.isPending}
+          overlayProps={{ blur: 1 }}
+          loaderProps={{ size: 'sm', role: 'status', 'aria-label': 'Saving the pause switch' }}
+        />
+        <Switch
+          size="lg"
+          label="Pause orders"
+          description={shown ? 'Customers can’t send new requests until you turn this off.' : 'Turn on to stop new requests for a while.'}
+          checked={shown}
+          disabled={!online}
+          onChange={(event) => save.mutate(event.currentTarget.checked)}
+        />
+      </Box>
       {save.isError && (
         <Alert color={STATUS_COLOR.error} title="Couldn’t change the pause switch">
           {errorText(save.error)}

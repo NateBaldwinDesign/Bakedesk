@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { renderWithProviders } from '../../../tests/renderWithProviders';
@@ -126,6 +126,26 @@ describe('ScheduleScreen', () => {
     await userEvent.click(await screen.findByRole('switch', { name: /Pause orders/ }));
     expect(await screen.findByText('Orders paused')).toBeInTheDocument();
     expect(sentRequests(shop).find((r) => r.action === 'settings.save')).toMatchObject({ payload: { values: { paused: 'TRUE' } } });
+  });
+
+  it('covers the pause switch with a loading overlay while saving, instead of turning it off', async () => {
+    const shop = stubShop({ 'schedule.get': ok(schedule()), 'settings.save': ok(settings) });
+    const answer = shop.getMockImplementation()!;
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    shop.mockImplementation(async (url, init) => {
+      if ((JSON.parse(String(init?.body)) as { action: string }).action === 'settings.save') await gate;
+      return answer(url, init);
+    });
+    renderScreen();
+    const toggle = await screen.findByRole('switch', { name: /Pause orders/ });
+    await userEvent.click(toggle);
+    expect(await screen.findByRole('status', { name: 'Saving the pause switch' })).toBeInTheDocument();
+    expect(toggle).toBeEnabled();
+    expect(toggle).toBeChecked();
+    release();
+    expect(await screen.findByText('Orders paused')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Saving the pause switch' })).not.toBeInTheDocument());
   });
 
   it('says when orders are paused', async () => {
