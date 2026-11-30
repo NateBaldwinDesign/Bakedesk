@@ -118,6 +118,30 @@ describe('admin', () => {
     expect(within(nav).getByRole('link', { name: 'Orders' })).toHaveAttribute('aria-current', 'page');
   });
 
+  it('keeps the tabs at the bottom on a phone', async () => {
+    renderAt('/admin/orders');
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    expect(nav.closest('footer')).not.toBeNull();
+  });
+
+  it('shows a side navigation instead of bottom tabs on a tablet or wider screen', async () => {
+    const phoneMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn((query: string) => ({ ...phoneMatchMedia(query), matches: query.includes('min-width') }));
+    try {
+      renderAt('/admin/schedule');
+      const nav = await screen.findByRole('navigation', { name: 'Main' });
+      expect(nav.closest('footer')).toBeNull();
+      expect(within(nav).getAllByRole('link').map((t) => t.textContent)).toEqual(['Orders', 'Schedule', 'Goods', 'Print', 'More']);
+      expect(within(nav).getByRole('link', { name: 'Schedule' })).toHaveAttribute('aria-current', 'page');
+
+      await userEvent.click(within(nav).getByRole('link', { name: 'More' }));
+      expect(await screen.findByText(/app version/i)).toBeInTheDocument();
+      expect(within(nav).getByRole('link', { name: 'More' })).toHaveAttribute('aria-current', 'page');
+    } finally {
+      window.matchMedia = phoneMatchMedia;
+    }
+  });
+
   it('falls back to a plain title when the shop cannot be reached', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
     renderAt('/admin/orders');

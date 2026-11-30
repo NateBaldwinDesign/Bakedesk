@@ -229,7 +229,17 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** The shop needs script 0.8.0. The detail screen is a lazy route.
 - **Date:** 2026-11-30
 
-## D-038 Order editor (P3-T02, part 2)
+## D-038 Responsive admin and two more design skills (UI-R01)
+- **Context:** The admin only looked right on phones. The owner asked for a mobile-first responsive pass, guided by Anthropic's `frontend-design` skill and the UI/UX Pro Max skill.
+- **Decision:**
+  - Installed `anthropics/skills` → `frontend-design` (Apache-2.0) and `nextlevelbuilder/ui-ux-pro-max-skill` → `ui-ux-pro-max` (MIT) with `npx skills add`. Both are pinned in `skills-lock.json`. Like Impeccable (D-023), they are agent skills and nothing ships to customers. The installer also added six unrelated skills (slides, banners, brand and others); they were removed.
+  - From Mantine's `sm` breakpoint (768 px) up, the admin shows a side navigation built from the same `UnstyledButton` router links as the phone tabs instead of the bottom tabs. Mantine's `NavLink` was tried first, but it put the admin first load 0.1 KB over 200 KB once the order editor (D-039) landed. It always shows full labels and cannot be collapsed. Below 768 px, nothing changes.
+  - The shell checks the screen width on its first render (`useMediaQuery` with `getInitialValueInEffect: false`), so only one navigation is ever on the page and the wrong one never flashes.
+  - The active page uses the same accent bar as the phone tabs, turned to the left edge, on the accent tint. Everything else stays quiet.
+  - Admin content is capped at 60 rem (960 px) and centered. Storefront and invoice pages widen from 540 px to 640 px (40 rem) on tablets, with more space at the top and bottom.
+- **Consequences:** Admin screens should not assume the bottom tab bar is present. Use the design skills under this project's rules: Mantine first, Chromagentic colors only, and the accessibility rules in `AGENTS.md`.
+
+## D-039 Order editor (P3-T02, part 2)
 - **Context:** Plan Section 8 asks for an order editor: customer, due date and time, pickup or delivery, items with options, order form answers, adjustments, deposit and notes, with live totals and the shop script checking everything on save.
 - **Decision:**
   - New admin actions `orders.editorData` (customers, goods, questions, active adjustments and schedule rules) and `orders.save` (`apps-script/src/OrderEditor.ts`). The script recomputes prices and totals; the app only shows them.

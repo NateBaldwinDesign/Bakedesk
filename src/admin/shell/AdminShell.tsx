@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { AppShell, Button, Center, Loader, Title, UnstyledButton } from '@mantine/core';
+import { AppShell, Button, Center, Loader, Title, UnstyledButton, useMantineTheme } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { ModalsProvider } from '@mantine/modals';
 import { useQuery } from '@tanstack/react-query';
 import { IconBread, IconCalendar, IconDots, IconPrinter, IconReceipt } from '@tabler/icons-react';
@@ -27,7 +28,10 @@ export const ADMIN_TABS = [
   { to: '/admin/more', label: 'More', Icon: IconDots },
 ] as const;
 
-/** The admin frame: shop name on top, five tabs at the bottom (plan Section 8), clear of the iPhone notch and home bar. */
+/**
+ * The admin frame: shop name on top and the five main pages (plan Section 8), clear of the iPhone notch and home bar.
+ * Phones get tabs at the bottom; tablets and wider screens get a side navigation.
+ */
 export function AdminShell() {
   if (!SHOP_ID) {
     return (
@@ -91,11 +95,15 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
   useEffect(() => {
     if (savedTheme) saveShopTheme(shopId, savedTheme);
   }, [shopId, savedTheme]);
+  // Read on the first render, so the wrong navigation never flashes on screen.
+  const theme = useMantineTheme();
+  const isWide = useMediaQuery(`(min-width: ${theme.breakpoints.sm})`, false, { getInitialValueInEffect: false });
 
   return (
     <AppShell
       header={{ height: 'calc(3.5rem + env(safe-area-inset-top))' }}
-      footer={{ height: 'calc(4rem + env(safe-area-inset-bottom))' }}
+      navbar={isWide ? { width: '15rem', breakpoint: 'sm' } : undefined}
+      footer={isWide ? undefined : { height: 'calc(4rem + env(safe-area-inset-bottom))' }}
       padding="md"
     >
       <AppShell.Header className={classes.header}>
@@ -107,22 +115,36 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
         </Button>
       </AppShell.Header>
 
-      <AppShell.Main className={classes.main}>
-        <OfflineBanner />
-        <InstallBanner />
-        <Outlet context={{ shopId } satisfies AdminContext} />
-      </AppShell.Main>
-
-      <AppShell.Footer className={classes.footer}>
-        <nav aria-label="Main" className={classes.tabs}>
+      {isWide ? (
+        <AppShell.Navbar aria-label="Main" className={classes.navbar}>
           {ADMIN_TABS.map((tab) => (
-            <UnstyledButton key={tab.to} component={NavLink} to={tab.to} className={classes.tab}>
-              <tab.Icon aria-hidden size={24} stroke={1.75} />
+            // A plain button rather than Mantine's NavLink keeps the admin first load under 200 KB (D-038).
+            <UnstyledButton key={tab.to} component={NavLink} to={tab.to} className={classes.navLink}>
+              <tab.Icon aria-hidden size={22} stroke={1.75} />
               <span>{tab.label}</span>
             </UnstyledButton>
           ))}
-        </nav>
-      </AppShell.Footer>
+        </AppShell.Navbar>
+      ) : (
+        <AppShell.Footer className={classes.footer}>
+          <nav aria-label="Main" className={classes.tabs}>
+            {ADMIN_TABS.map((tab) => (
+              <UnstyledButton key={tab.to} component={NavLink} to={tab.to} className={classes.tab}>
+                <tab.Icon aria-hidden size={24} stroke={1.75} />
+                <span>{tab.label}</span>
+              </UnstyledButton>
+            ))}
+          </nav>
+        </AppShell.Footer>
+      )}
+
+      <AppShell.Main className={classes.main}>
+        <div className={classes.content}>
+          <OfflineBanner />
+          <InstallBanner />
+          <Outlet context={{ shopId } satisfies AdminContext} />
+        </div>
+      </AppShell.Main>
     </AppShell>
   );
 }

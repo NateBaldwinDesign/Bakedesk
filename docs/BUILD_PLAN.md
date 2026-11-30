@@ -406,7 +406,7 @@ BakeDesk - {Business}/        created by setup(), next to the Sheet
 
 ## 8. Admin app screens and behaviors
 
-A bottom tab bar holds five tabs: **Orders**, **Schedule**, **Goods**, **Print** and **More** (settings). Every screen is designed for one thumb on a 390 px iPhone. Section 14.3 names the Mantine component for each pattern below.
+A bottom tab bar holds five tabs: **Orders**, **Schedule**, **Goods**, **Print** and **More** (settings). Every screen is designed for one thumb on a 390 px iPhone. From tablet width (768 px) up, the same five appear in a side navigation and content is capped at 960 px (D-038). Section 14.3 names the Mantine component for each pattern below.
 
 | Screen | What it does |
 | --- | --- |
@@ -683,7 +683,7 @@ Use the Mantine component before writing a custom one. Custom components live in
 
 | Pattern | Mantine component |
 | --- | --- |
-| App frame, bottom tab bar, headers | `AppShell` with `header` and `footer`, safe-area padding |
+| App frame, bottom tab bar, headers | `AppShell` with `header` and `footer`, safe-area padding; from `sm` up, `navbar` with `NavLink` instead of the footer |
 | Segments (Requests, Open, Complete, All) | `SegmentedControl` with `Badge` counts |
 | Order and goods cards | `Card`, `Group`, `Stack`, `Text`, `Badge` (status chip) |
 | Search | `TextInput` with a search icon and `type="search"` |

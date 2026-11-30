@@ -42,7 +42,7 @@ Use the Mantine component before writing a custom one. Custom components live in
 
 | Pattern | Mantine component |
 | --- | --- |
-| App frame, bottom tab bar, headers | `AppShell` with `header` and `footer`, safe-area padding |
+| App frame, bottom tab bar, headers | `AppShell` with `header` and `footer`, safe-area padding; from `sm` up, `navbar` with `NavLink` instead of the footer |
 | Segments (Requests, Open, Complete, All) | `SegmentedControl` with `Badge` counts |
 | Order and goods cards | `Card`, `Group`, `Stack`, `Text`, `Badge` (status chip) |
 | Search | `TextInput` with a search icon and `type="search"` |

@@ -1,6 +1,6 @@
 ## 8. Admin app screens and behaviors
 
-A bottom tab bar holds five tabs: **Orders**, **Schedule**, **Goods**, **Print** and **More** (settings). Every screen is designed for one thumb on a 390 px iPhone. Section 14.3 names the Mantine component for each pattern below.
+A bottom tab bar holds five tabs: **Orders**, **Schedule**, **Goods**, **Print** and **More** (settings). Every screen is designed for one thumb on a 390 px iPhone. From tablet width (768 px) up, the same five appear in a side navigation and content is capped at 960 px (D-038). Section 14.3 names the Mantine component for each pattern below.
 
 | Screen | What it does |
 | --- | --- |

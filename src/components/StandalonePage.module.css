@@ -4,3 +4,12 @@
   padding-left: max(var(--mantine-spacing-md), env(safe-area-inset-left));
   padding-right: max(var(--mantine-spacing-md), env(safe-area-inset-right));
 }
+
+/* A little wider and airier on tablets, still a comfortable line length to read. */
+@media (min-width: $mantine-breakpoint-sm) {
+  .page {
+    max-width: 40rem;
+    padding-top: max(var(--mantine-spacing-xl), env(safe-area-inset-top));
+    padding-bottom: max(var(--mantine-spacing-xl), env(safe-area-inset-bottom));
+  }
+}

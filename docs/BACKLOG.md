@@ -26,7 +26,8 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P3-T04 | Schedule: pause switch, month calendar with order counts, day sheet with capacity used and block or unblock | `src/admin/schedule/`, `src/components/dates/`, `schedule.get` in `apps-script/src/Schedule.ts`, script 0.6.0. The day's order list, stock left and Print this day wait for P3-T02, P3-T01 and P4-T01. Details in D-035 |
 | P3-T06 | Storefront content: About, Policies, FAQ, contact and social links | `src/admin/settings/StorefrontContentScreen.tsx`, `faq.list`, `faq.save`, `faq.reorder` in `apps-script/src/SetupData.ts`, script 0.7.0. The About photo waits for P0-S5. Details in D-036 |
 | P3-T02 (part 1) | Orders list (Requests, Open, Complete, All, search, refresh) and read-only order detail | `src/admin/orders/`, `orders.list` and `orders.get` in `apps-script/src/Orders.ts`, script 0.8.0. The editor is part 2. Details in D-037 |
-| P3-T02 (part 2) | Order editor: new and edit, customer suggestions, items with options, answers, adjustments, deposit, live totals, warnings with "Save anyway" | `src/admin/orders/OrderEditorScreen.tsx`, `orderForm.ts`, `orders.editorData` and `orders.save` in `apps-script/src/OrderEditor.ts`, script 0.9.0. Details in D-038 |
+| P3-T02 (part 2) | Order editor: new and edit, customer suggestions, items with options, answers, adjustments, deposit, live totals, warnings with "Save anyway" | `src/admin/orders/OrderEditorScreen.tsx`, `orderForm.ts`, `orders.editorData` and `orders.save` in `apps-script/src/OrderEditor.ts`, script 0.9.0. Details in D-039 |
+| UI-R01 | Responsive admin: side navigation from tablet size up | `NavLink` side navigation from 768 px, bottom tabs on phones, content capped at 960 px, wider storefront and invoice on tablets. `frontend-design` and UI/UX Pro Max skills added. Details in D-038 |
 
 ## Next
 
