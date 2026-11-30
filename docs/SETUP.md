@@ -72,8 +72,8 @@ The shop script grows over the coming phases; today it answers only `ping`, whic
 
 1. Create a blank Google Sheet named after your shop.
 2. In the Sheet, open **Extensions > Apps Script**. Delete the sample code and paste the contents of `dist-script/shop.gs` (run `npm run build:script` first), then save.
-3. Choose the function `setup` and click **Run** (from Phase 2 on). Approve the permissions. Google shows "Google hasn't verified this app": click **Advanced**, then **Go to (project name)**. This is safe: it is your own script in your own account.
-4. Click **Deploy > New deployment**, pick type **Web app**, set **Execute as: Me** and **Who has access: Anyone**, and click **Deploy**.
+3. **Skip this step for now.** The `setup` function arrives in Phase 2; until then the script has only `doGet` and `doPost`. Once it exists: choose the function `setup` and click **Run**. Approve the permissions.
+4. Click **Deploy > New deployment**, pick type **Web app**, set **Execute as: Me** and **Who has access: Anyone**, and click **Deploy**. If Google asks you to authorize and shows "Google hasn't verified this app", click **Advanced**, then **Go to (project name)**. This is safe: it is your own script in your own account.
 5. Copy the **Web app URL** (it ends in `/exec`, not `/dev`) and save it as the `SHOP_URL` repository variable.
 
 **Updating the script later:** paste the new code over the old, then **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy**. The URL stays the same, so `SHOP_URL` does not change.
