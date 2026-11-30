@@ -75,15 +75,16 @@ The shop script grows over the coming phases; today it answers `ping` and handle
 
 1. Create a blank Google Sheet named after your shop.
 2. In the Sheet, open **Extensions > Apps Script**. Delete the sample code, paste the script, then save.
-3. **Skip this step for now.** The `setup` function arrives in Phase 2; until then the script has only `doGet` and `doPost`. Once it exists: choose the function `setup` and click **Run**. Approve the permissions.
-4. Click **Deploy > New deployment**, pick type **Web app**, set **Execute as: Me** and **Who has access: Anyone**, and click **Deploy**. If Google asks you to authorize and shows "Google hasn't verified this app", click the small **Advanced** link at the bottom left, then **Go to (project name) (unsafe)**. This is safe: it is your own script in your own account.
+3. **Approve the permissions.** In the toolbar at the top of the code, open the function menu (next to **Debug**), choose `authorize`, and click **Run**. Google shows "Authorization required": click **Review permissions**, pick your account, and if you see "Google hasn't verified this app", click the small **Advanced** link, then **Go to (project name) (unsafe)** and **Allow**. This is safe: it is your own script in your own account. The log at the bottom then says "Execution completed". Without this step, sign-in fails with "doesn't have permission to check sign-ins with Google".
+4. Click **Deploy > New deployment**, pick type **Web app**, set **Execute as: Me** and **Who has access: Anyone**, and click **Deploy**. If Google asks you to authorize again, approve it the same way as step 3.
    The script asks for three permissions: to see and edit this one Sheet (orders and sign-in sessions), to connect to an external service (it asks Google to confirm each sign-in), and to see your email address (only the shop owner's account may sign in).
 5. Copy the **Web app URL** (it ends in `/exec`, not `/dev`) and save it as the `SHOP_URL` repository variable.
 
 **Updating the script later:**
 1. Copy the new script (see **Getting the script** above) and paste it over all the old code in `shop.gs`. Save.
 2. Open ⚙️ **Project Settings**, tick **Show "appsscript.json" manifest file in editor**, go back to the **Editor**, and replace everything in `appsscript.json` with the copy at `https://natebaldw.in/Bakedesk/script/appsscript.json`. Save.
-3. **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy.** If the update adds permissions, Google asks you to approve them, as in step 4. The URL stays the same, so `SHOP_URL` does not change.
+3. Run `authorize` again, as in step 3 above, so Google asks you to approve any new permissions.
+4. **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy.** The URL stays the same, so `SHOP_URL` does not change.
 
 ### 🔧 Sign in and pair your iPhone
 

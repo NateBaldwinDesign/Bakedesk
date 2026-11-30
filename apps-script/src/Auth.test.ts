@@ -38,6 +38,16 @@ describe('auth.login', () => {
     expect(JSON.stringify(env.rows)).not.toContain(session.token);
   });
 
+  it('explains how to grant permission when the script cannot ask Google', () => {
+    const env = makeTestEnv();
+    env.fetchTokenInfo = () => {
+      throw new Error('You do not have permission to call UrlFetchApp.fetch');
+    };
+    const reply = call(env, 'auth.login', { idToken: ID_TOKEN });
+    expect(reply).toMatchObject({ ok: false, error: { code: 'SERVER', message: expect.stringContaining('choose authorize') } });
+    expect(env.rows).toEqual([]);
+  });
+
   it.each([
     ['Google rejects the token', { tokenInfo: null }, 'UNAUTHORIZED'],
     ['the token is for another app', { aud: 'someone-else.apps.googleusercontent.com' }, 'UNAUTHORIZED'],

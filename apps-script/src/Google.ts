@@ -98,6 +98,17 @@ export function doPost(event: GoogleAppsScript.Events.DoPost) {
   return reply(handleRequest(event.postData?.contents ?? '', googleEnv));
 }
 
+/**
+ * Run once from the Apps Script editor: running any function makes Google ask the owner to approve
+ * every permission the script needs, and this one also touches each service so nothing is missed.
+ */
+export function authorize(): string {
+  sessionsSheet();
+  UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo', { muteHttpExceptions: true });
+  Session.getEffectiveUser().getEmail();
+  return 'Permissions approved.';
+}
+
 export function doGet(event: GoogleAppsScript.Events.DoGet) {
   return reply(handleGet(event.parameter?.action, googleEnv));
 }

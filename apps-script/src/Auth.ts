@@ -109,6 +109,18 @@ export function requireSession(token: string | undefined, env: ShopEnv): Session
   return touched;
 }
 
+/** Asking Google throws (rather than returning null) when the owner hasn't approved the script's permissions. */
+function askGoogle(env: ShopEnv, idToken: string): unknown {
+  try {
+    return env.fetchTokenInfo(idToken);
+  } catch {
+    throw new ShopError(
+      'SERVER',
+      'The shop script doesn’t have permission to check sign-ins with Google yet. In Apps Script, choose authorize, click Run and approve, then try again.',
+    );
+  }
+}
+
 /** `auth.login`: trade a Google ID token for a shop session (plan Section 5.2, step 3). */
 export function login(payload: unknown, env: ShopEnv): SessionData {
   const { idToken, deviceLabel } = parse(authLoginPayloadSchema, payload, 'The sign-in request was not valid.');
@@ -119,7 +131,7 @@ export function login(payload: unknown, env: ShopEnv): SessionData {
       'This shop script was built without the Google client ID. Add it, rebuild the script and paste it again (see the setup guide).',
     );
   }
-  const info = tokenInfoSchema.safeParse(env.fetchTokenInfo(idToken));
+  const info = tokenInfoSchema.safeParse(askGoogle(env, idToken));
   const notConfirmed = new ShopError('UNAUTHORIZED', 'Google could not confirm that sign-in. Try again.');
   if (!info.success) throw notConfirmed;
   const claims = info.data;

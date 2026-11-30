@@ -23,6 +23,7 @@ describe('build:script', () => {
     expect(code).toContain('"1234567890-abc123.apps.googleusercontent.com"');
     expect(code).toMatch(/^function doGet\(e\)/m);
     expect(code).toMatch(/^function doPost\(e\)/m);
+    expect(code).toMatch(/^function authorize\(e\)/m);
 
     const script = loadInFakeAppsScript(code);
     const posted = JSON.parse(script.doPost({ postData: { contents: '{"action":"ping"}', type: 'text/plain' } }).content);

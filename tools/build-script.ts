@@ -14,7 +14,7 @@ const root = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.u
 const GLOBAL = '__BakeDesk';
 
 /** Apps Script only finds top-level function declarations, so these call into the bundle. */
-const ENTRY_POINTS = ['doGet', 'doPost'] as const;
+const ENTRY_POINTS = ['doGet', 'doPost', 'authorize'] as const;
 
 /** The same GOOGLE_CLIENT_ID the site uses (.env.local, or the GitHub variable in CI), checked; '' if missing. */
 export function readClientId(): string {
