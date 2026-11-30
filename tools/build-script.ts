@@ -58,5 +58,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   writeFileSync(root('dist-script/shop.gs'), script);
   copyFileSync(root('apps-script/appsscript.json'), root('dist-script/appsscript.json'));
   copyFileSync(root('dist-script/shop.gs'), root('public/script/shop.gs'));
-  console.log(`Wrote dist-script/shop.gs (${(script.length / 1024).toFixed(1)} KB) and public/script/shop.gs`);
+  copyFileSync(root('apps-script/appsscript.json'), root('public/script/appsscript.json'));
+  console.log(`Wrote dist-script/shop.gs (${(script.length / 1024).toFixed(1)} KB), copied it and appsscript.json to public/script/`);
 }

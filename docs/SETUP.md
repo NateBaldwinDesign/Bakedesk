@@ -70,16 +70,19 @@ Menu names may shift slightly; the Google guide is "Get started with the Google 
 
 The shop script grows over the coming phases; today it answers `ping` and handles baker sign-in.
 
-**Before you copy the script,** make sure `VITE_GOOGLE_CLIENT_ID` is in your `.env.local`. `npm run build:script` writes that client ID into the script, so the shop can check that each Google sign-in was made for this site. It prints a warning if the ID is missing. (The copy the deployed site serves at `script/shop.gs` already has the ID from the `GOOGLE_CLIENT_ID` variable.)
+**Getting the script:** the easiest copy is the one the live site serves, which already has your client ID built in. Open `https://natebaldw.in/Bakedesk/script/shop.gs`, press **Cmd+A** then **Cmd+C**. (If the page shows the shop instead of code, your browser has an older copy of the app cached; reload once, or in Terminal run `curl -s https://natebaldw.in/Bakedesk/script/shop.gs | pbcopy`.) To use a local build instead, make sure `VITE_GOOGLE_CLIENT_ID` is in your `.env.local`, run `npm run build:script` (it warns if the ID is missing), then `pbcopy < dist-script/shop.gs`.
 
 1. Create a blank Google Sheet named after your shop.
-2. In the Sheet, open **Extensions > Apps Script**. Delete the sample code and paste the contents of `dist-script/shop.gs` (run `npm run build:script` first), then save.
+2. In the Sheet, open **Extensions > Apps Script**. Delete the sample code, paste the script, then save.
 3. **Skip this step for now.** The `setup` function arrives in Phase 2; until then the script has only `doGet` and `doPost`. Once it exists: choose the function `setup` and click **Run**. Approve the permissions.
 4. Click **Deploy > New deployment**, pick type **Web app**, set **Execute as: Me** and **Who has access: Anyone**, and click **Deploy**. If Google asks you to authorize and shows "Google hasn't verified this app", click the small **Advanced** link at the bottom left, then **Go to (project name) (unsafe)**. This is safe: it is your own script in your own account.
    The script asks for three permissions: to see and edit this one Sheet (orders and sign-in sessions), to connect to an external service (it asks Google to confirm each sign-in), and to see your email address (only the shop owner's account may sign in).
 5. Copy the **Web app URL** (it ends in `/exec`, not `/dev`) and save it as the `SHOP_URL` repository variable.
 
-**Updating the script later:** run `npm run build:script`, paste the new code over the old, then **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy**. The URL stays the same, so `SHOP_URL` does not change. If an update adds permissions, Google asks you to approve them during the deploy, as in step 4. Also replace `appsscript.json`: in the Apps Script editor open **Project Settings**, tick **Show "appsscript.json" manifest file in editor**, then paste `dist-script/appsscript.json` over that file before you deploy.
+**Updating the script later:**
+1. Copy the new script (see **Getting the script** above) and paste it over all the old code in `shop.gs`. Save.
+2. Open ⚙️ **Project Settings**, tick **Show "appsscript.json" manifest file in editor**, go back to the **Editor**, and replace everything in `appsscript.json` with the copy at `https://natebaldw.in/Bakedesk/script/appsscript.json`. Save.
+3. **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy.** If the update adds permissions, Google asks you to approve them, as in step 4. The URL stays the same, so `SHOP_URL` does not change.
 
 ### 🔧 Sign in and pair your iPhone
 

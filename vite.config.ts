@@ -61,6 +61,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,png,svg}'],
         globIgnores: ['script/**'],
         navigateFallback: 'index.html',
+        // The shop script files are for the baker to open and copy, not app pages.
+        navigateFallbackDenylist: [/\/script\//],
         runtimeCaching: [
           {
             urlPattern: ({ url }) =>
