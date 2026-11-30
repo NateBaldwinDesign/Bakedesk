@@ -19,7 +19,7 @@ declare namespace GoogleAppsScript {
     getValues(): unknown[][];
     setValues(values: unknown[][]): Range;
     setNumberFormat(format: string): Range;
-    clearContents(): Range;
+    clearContent(): Range;
   }
   interface Sheet {
     getLastRow(): number;

@@ -113,7 +113,7 @@ const googleEnv: ShopEnv = {
     write: (records) => {
       const sheet = sessionsSheet();
       const last = sheet.getLastRow();
-      if (last > 1) sheet.getRange(2, 1, last - 1, SESSION_COLUMNS.length).clearContents();
+      if (last > 1) sheet.getRange(2, 1, last - 1, SESSION_COLUMNS.length).clearContent();
       if (records.length === 0) return;
       // Plain text, so the Sheet never turns the ISO times into dates.
       sheet

@@ -95,4 +95,38 @@ describe('build:script', () => {
     expect(report).toContain('Sheet unavailable');
     expect(report).toContain('script properties failed: Error: No permission to save');
   });
+
+  it('signs the owner in twice, writing the Sessions tab with real Sheet methods only', async () => {
+    const CLIENT_ID = '1234567890-abc123.apps.googleusercontent.com';
+    const cells: unknown[][] = [];
+    // Only methods that exist on Google's Range, so a misspelled one fails here instead of in Apps Script.
+    const range = (row: number, rows: number) => ({
+      getValues: () => cells.slice(row - 1, row - 1 + rows),
+      setValues(values: unknown[][]) { values.forEach((v, i) => { cells[row - 1 + i] = v; }); return this; },
+      setNumberFormat() { return this; },
+      clearContent() { cells.splice(row - 1, rows); return this; },
+    });
+    const sheet = { getLastRow: () => cells.length, getRange: (row: number, _c: number, rows: number) => range(row, rows) };
+    const book = { getName: () => 'Crumb & Co', getSheetByName: () => sheet, insertSheet: () => sheet };
+    const script = loadInFakeAppsScript(await bundleShopScript(CLIENT_ID), {
+      SpreadsheetApp: { getActiveSpreadsheet: () => book },
+      Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }) },
+      LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => undefined }) },
+      UrlFetchApp: {
+        fetch: () => ({
+          getResponseCode: () => 200,
+          getContentText: () => JSON.stringify({
+            aud: CLIENT_ID, iss: 'https://accounts.google.com', exp: String(Date.now() / 1000 + 600),
+            email: 'owner@example.com', email_verified: 'true',
+          }),
+        }),
+      },
+    });
+    const login = { action: 'auth.login', payload: { idToken: 'x'.repeat(40), deviceLabel: 'iPhone' } };
+    const post = () => JSON.parse(script.doPost({ postData: { contents: JSON.stringify(login), type: 'text/plain' } }).content);
+
+    expect(post()).toMatchObject({ ok: true });
+    expect(post()).toMatchObject({ ok: true });
+    expect(cells).toHaveLength(3);
+  });
 });
