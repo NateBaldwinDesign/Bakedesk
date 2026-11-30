@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="%BD_LIGHT_BACKGROUND%" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="%BD_DARK_BACKGROUND%" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="%BD_APP_NAME%" />
+    <meta name="description" content="A free order desk for home bakers. Your data stays in your own Google account." />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+    <title>%BD_APP_NAME%</title>
+    <!-- Default-theme backgrounds so the first paint is never a white flash (plan Section 11). -->
+    <style>
+      html { background: %BD_LIGHT_BACKGROUND%; }
+      html[data-mantine-color-scheme='dark'] { background: %BD_DARK_BACKGROUND%; }
+    </style>
+    <!-- Sets the saved light or dark choice before React renders, like Mantine's ColorSchemeScript. -->
+    <script>
+      (function () {
+        var choice = 'auto';
+        try { choice = localStorage.getItem('bakedesk:color-scheme') || 'auto'; } catch (e) {}
+        if (choice !== 'light' && choice !== 'dark') {
+          choice = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-mantine-color-scheme', choice);
+      })();
+    </script>
+  </head>
+  <body>
+    <noscript>%BD_APP_NAME% needs JavaScript turned on.</noscript>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

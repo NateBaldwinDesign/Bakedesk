@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import {
+  ActionIcon,
+  Badge,
+  Button,
+  Checkbox,
+  Chip,
+  NumberInput,
+  Radio,
+  SegmentedControl,
+  Select,
+  Stepper,
+  Switch,
+  Tabs,
+  TextInput,
+  Textarea,
+} from '@mantine/core';
+import { renderWithProviders } from '../../tests/renderWithProviders';
+import { AppProviders } from '../AppProviders';
+import { buildShopTheme } from '../logic/theme';
+import { DEFAULT_SHOP_THEME } from './generated/defaultTheme';
+import { resolveShopTheme } from './ShopThemeProvider';
+import { STATUS_COLOR } from './shopTheme';
+
+const ACCENT = '#B5552F';
+const shop = buildShopTheme(ACCENT);
+const styleOf = (element: Element) => (element as HTMLElement).style;
+const injectedCss = () => [...document.querySelectorAll('style')].map((s) => s.textContent).join('\n');
+
+describe.each(['light', 'dark'] as const)('the shop theme in %s mode', (scheme) => {
+  it('applies the Chromagentic colors to buttons, badges and inputs', () => {
+    renderWithProviders(
+      <>
+        <Button>Save</Button>
+        <Badge color={STATUS_COLOR.success}>Paid</Badge>
+        <TextInput label="Name" />
+      </>,
+      { accent: ACCENT, colorScheme: scheme },
+    );
+    expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', scheme);
+
+    const roles = shop.roles[scheme];
+    const css = injectedCss();
+    expect(css).toContain(`--mantine-color-body: ${roles.background}`);
+    expect(css).toContain(`--bd-color-accent: ${roles.accent}`);
+    expect(css).toContain(`--bd-color-text-on-success: ${roles.textOnSuccess}`);
+
+    const button = screen.getByRole('button', { name: 'Save' });
+    expect(styleOf(button).getPropertyValue('--button-bg')).toBe('var(--mantine-color-accent-filled)');
+    expect(styleOf(button).getPropertyValue('--button-color')).toBe('var(--bd-color-text-on-accent)');
+
+    const badge = screen.getByText('Paid').closest('.mantine-Badge-root') as HTMLElement;
+    expect(styleOf(badge).getPropertyValue('--badge-color')).toBe('var(--bd-color-text-on-success)');
+
+    expect(screen.getByLabelText('Name')).toBeInTheDocument();
+  });
+
+  it('uses on-accent text for selected options and finished steps', () => {
+    renderWithProviders(
+      <>
+        <Select label="Pickup" data={['Friday']} defaultValue="Friday" defaultDropdownOpened />
+        <Stepper active={1}>
+          <Stepper.Step label="Order" />
+          <Stepper.Step label="Bake" />
+        </Stepper>
+      </>,
+      { accent: ACCENT, colorScheme: scheme },
+    );
+    expect(screen.getByRole('option', { name: 'Friday' }).className).toMatch(/_option_/);
+    const stepper = document.querySelector('.mantine-Stepper-root') as HTMLElement;
+    expect(styleOf(stepper).getPropertyValue('--stepper-icon-color')).toBe('var(--bd-color-text-on-accent)');
+  });
+
+  it('sets the browser toolbar color to the background', () => {
+    renderWithProviders(<div />, { accent: ACCENT, colorScheme: scheme });
+    const metas = document.head.querySelectorAll('meta[name="theme-color"]');
+    expect(metas).toHaveLength(1);
+    expect(metas[0]).toHaveAttribute('content', shop.roles[scheme].background);
+  });
+});
+
+describe('iPhone size rules', () => {
+  it('keeps tap targets at least 44 px and input text at least 16 px', () => {
+    renderWithProviders(
+      <>
+        <Button size="xs">Small</Button>
+        <ActionIcon aria-label="More">+</ActionIcon>
+        <Chip>Vegan</Chip>
+        <TextInput label="Name" />
+        <NumberInput label="Quantity" size="sm" />
+        <Textarea label="Notes" />
+      </>,
+    );
+    const button = screen.getByRole('button', { name: 'Small' });
+    expect(styleOf(button).getPropertyValue('--button-height')).toBe('max(2.75rem, var(--button-height-xs))');
+    const icon = screen.getByRole('button', { name: 'More' });
+    expect(styleOf(icon).getPropertyValue('--ai-size')).toBe('max(2.75rem, var(--ai-size-md))');
+    const chip = screen.getByText('Vegan').closest('.mantine-Chip-root') as HTMLElement;
+    expect(styleOf(chip).getPropertyValue('--chip-size')).toBe('max(2.75rem, var(--chip-size-md))');
+
+    for (const label of ['Name', 'Quantity', 'Notes']) {
+      const wrapper = screen.getByLabelText(label).closest('.mantine-Input-wrapper') as HTMLElement;
+      expect(styleOf(wrapper).getPropertyValue('--input-height'), label).toMatch(/^max\(2\.75rem, /);
+      expect(styleOf(wrapper).getPropertyValue('--input-fz'), label).toMatch(/^max\(1rem, /);
+    }
+  });
+
+  it('gives segments, tabs and check rows the touch layout classes', () => {
+    renderWithProviders(
+      <>
+        <SegmentedControl data={['Requests', 'Open']} />
+        <Tabs defaultValue="photos">
+          <Tabs.List>
+            <Tabs.Tab value="photos">Photos</Tabs.Tab>
+          </Tabs.List>
+        </Tabs>
+        <Checkbox label="Gluten free" />
+        <Radio label="Pickup" />
+        <Switch label="Open for orders" />
+      </>,
+    );
+    expect(screen.getByText('Requests').closest('label')?.className).toMatch(/_touchControl_/);
+    expect(screen.getByRole('tab', { name: 'Photos' }).className).toMatch(/_touchControl_/);
+    for (const label of ['Gluten free', 'Pickup', 'Open for orders']) {
+      expect(screen.getByText(label).className, label).toMatch(/_touchLabel_/);
+    }
+  });
+});
+
+describe('resolveShopTheme', () => {
+  it('uses the default theme when nothing is cached', () => {
+    expect(resolveShopTheme(undefined, 'shop-1')).toEqual(DEFAULT_SHOP_THEME);
+  });
+
+  it('caches a fresh theme per shop and paints from the cache on the next visit', () => {
+    const { unmount } = render(
+      <AppProviders shopTheme={shop} shopId="shop-1" forceColorScheme="light">
+        <div />
+      </AppProviders>,
+    );
+    unmount();
+    expect(resolveShopTheme(undefined, 'shop-1')).toEqual(shop);
+    expect(resolveShopTheme(undefined, 'shop-2')).toEqual(DEFAULT_SHOP_THEME);
+  });
+
+  it('ignores a cached theme that no longer matches the contract', () => {
+    window.localStorage.setItem('bakedesk:shop-theme:shop-1', JSON.stringify({ accent: 'nope' }));
+    expect(resolveShopTheme(undefined, 'shop-1')).toEqual(DEFAULT_SHOP_THEME);
+  });
+});

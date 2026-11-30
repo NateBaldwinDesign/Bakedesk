@@ -1,0 +1,36 @@
+/* Layout-only helpers for Mantine parts. No color values here (plan Section 14.4). */
+
+/* A visible row of at least 44 px for Checkbox, Radio and Switch labels, so the whole row is the tap target. */
+.touchRow {
+  align-items: center;
+}
+
+.touchLabel {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+/* SegmentedControl segments and Tabs. */
+.touchControl {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+}
+
+/* Toasts sit above the bottom tab bar when there is one (plan Section 14.1). */
+.notifications {
+  bottom: calc(var(--app-shell-footer-offset, 0rem) + var(--mantine-spacing-md));
+}
+
+/* Selected Select/Autocomplete option sits on the accent; Mantine would use fixed white text. */
+.option[data-combobox-selected],
+.option[data-combobox-selected] * {
+  color: var(--bd-color-text-on-accent);
+}
+
+/* Cards, sheets, menus and dialogs sit on the shop's raised surface (plan Section 15.5). */
+.raised {
+  background-color: var(--bd-color-surface-raised);
+}
