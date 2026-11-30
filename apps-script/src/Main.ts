@@ -9,7 +9,7 @@ import { ShopError, type ShopEnv } from './Env';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.2.0';
+export const SCRIPT_VERSION = '0.2.1';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -75,6 +75,28 @@ export function handleRequest(body: string, env: ShopEnv): ApiResponse {
     return { ok: true, data, version: SCRIPT_VERSION, serverTime: env.now().toISOString() };
   } catch (error) {
     if (error instanceof ShopError) return fail(error.code, error.message);
-    return fail('SERVER', 'Something went wrong in the shop script.');
+    return unexpected(action, error, env);
   }
+}
+
+const REFERENCE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+/** The details stay in the owner's log; the caller only gets a reference to find them. */
+function unexpected(action: string, error: unknown, env: ShopEnv): ApiResponse {
+  let reference = '';
+  try {
+    reference = env
+      .randomBytes(6)
+      .map((byte) => REFERENCE_LETTERS[byte % REFERENCE_LETTERS.length])
+      .join('');
+    const detail = error instanceof Error ? `${error.message}\n${error.stack ?? ''}` : String(error);
+    env.logError(`${reference} ${action}: ${detail}`);
+  } catch {
+    // Logging must never stop the reply.
+  }
+  return fail(
+    'SERVER',
+    `The shop script hit an unexpected problem${reference ? ` (reference ${reference})` : ''}. ` +
+      'The shop owner can see what happened in Apps Script, under Executions.',
+  );
 }

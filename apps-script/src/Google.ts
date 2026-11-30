@@ -3,7 +3,7 @@
  * esbuild bundles this as the script's entry; tools/build-script.ts adds the top-level
  * `doGet` and `doPost` functions Apps Script looks for.
  */
-import { handleGet, handleRequest, type ShopEnv } from './Main';
+import { handleGet, handleRequest, ShopError, type ShopEnv } from './Main';
 import type { SessionRecord } from './Auth';
 import type { ApiResponse } from '../../src/logic/contracts';
 import { buildShopTheme, DEFAULT_ACCENT } from '../../src/logic/theme';
@@ -13,7 +13,9 @@ const SESSION_COLUMNS = ['token_hash', 'device_label', 'created_at', 'last_used_
 
 function sessionsSheet(): GoogleAppsScript.Sheet {
   const book = SpreadsheetApp.getActiveSpreadsheet();
-  if (!book) throw new Error('The shop script must be opened from its Google Sheet (Extensions, then Apps Script).');
+  if (!book) {
+    throw new ShopError('SERVER', 'The shop script must be opened from its Google Sheet (Extensions, then Apps Script).');
+  }
   const sheet = book.getSheetByName(SESSIONS_TAB) ?? book.insertSheet(SESSIONS_TAB);
   if (sheet.getLastRow() === 0) sheet.getRange(1, 1, 1, SESSION_COLUMNS.length).setValues([[...SESSION_COLUMNS]]);
   return sheet;
@@ -49,7 +51,7 @@ const googleEnv: ShopEnv = {
     toHex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8)),
   withLock: (work) => {
     const lock = LockService.getScriptLock();
-    lock.waitLock(10000);
+    if (!lock.tryLock(10000)) throw new ShopError('SERVER', 'The shop is busy saving something else. Try again in a moment.');
     try {
       return work();
     } finally {
@@ -90,6 +92,9 @@ const googleEnv: ShopEnv = {
     put: (key, value, seconds) => CacheService.getScriptCache().put(key, value, seconds),
     remove: (key) => CacheService.getScriptCache().remove(key),
   },
+  // console.error shows in Apps Script's Executions page, marked as an error.
+  // eslint-disable-next-line no-console
+  logError: (line) => console.error(line),
 };
 
 const reply = (envelope: ApiResponse) =>

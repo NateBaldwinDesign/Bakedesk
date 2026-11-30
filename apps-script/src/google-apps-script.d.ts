@@ -74,7 +74,7 @@ declare const Utilities: {
 };
 
 declare const LockService: {
-  getScriptLock(): { waitLock(timeoutMs: number): void; releaseLock(): void };
+  getScriptLock(): { tryLock(timeoutMs: number): boolean; releaseLock(): void };
 };
 
 declare const CacheService: {

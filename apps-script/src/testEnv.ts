@@ -59,6 +59,7 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
       put: (key, value) => void env.store.set(key, value),
       remove: (key) => void env.store.delete(key),
     },
+    logError: () => undefined,
     ...overrides,
   };
   return env;

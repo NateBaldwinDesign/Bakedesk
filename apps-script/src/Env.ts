@@ -23,6 +23,8 @@ export interface ShopEnv {
     put(key: string, value: string, seconds: number): void;
     remove(key: string): void;
   };
+  /** Records an unexpected error where only the owner can read it (Apps Script, Executions). */
+  logError(line: string): void;
 }
 
 export class ShopError extends Error {

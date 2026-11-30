@@ -35,9 +35,37 @@ describe('handleRequest', () => {
     expect(handleRequest(ping, broken(new ShopError('FORBIDDEN', 'Not yours')))).toMatchObject({
       error: { code: 'FORBIDDEN', message: 'Not yours' },
     });
-    expect(handleRequest(ping, broken(new Error('Sheet id 123 missing')))).toMatchObject({
-      error: { code: 'SERVER', message: 'Something went wrong in the shop script.' },
+    const reply = handleRequest(ping, broken(new Error('Sheet id 123 missing')));
+    expect(reply).toMatchObject({ ok: false, error: { code: 'SERVER' } });
+    expect(JSON.stringify(reply)).not.toContain('Sheet id 123');
+  });
+
+  it('logs an unexpected error under a reference the owner can look up', () => {
+    const logged: string[] = [];
+    const broken = makeTestEnv({
+      shopName: () => {
+        throw new Error('Lock timeout');
+      },
+      logError: (line) => void logged.push(line),
     });
+    const reply = handleRequest(JSON.stringify({ action: 'ping' }), broken);
+    const message = reply.ok ? '' : reply.error.message;
+    const reference = /reference ([A-Z0-9]{6})/.exec(message)?.[1];
+    expect(reference).toBeDefined();
+    expect(message).toContain('Apps Script, under Executions');
+    expect(logged).toEqual([expect.stringContaining(`${reference} ping: Lock timeout`)]);
+  });
+
+  it('still answers when logging itself fails', () => {
+    const broken = makeTestEnv({
+      shopName: () => {
+        throw new Error('boom');
+      },
+      logError: () => {
+        throw new Error('no logs');
+      },
+    });
+    expect(handleRequest(JSON.stringify({ action: 'ping' }), broken)).toMatchObject({ error: { code: 'SERVER' } });
   });
 });
 

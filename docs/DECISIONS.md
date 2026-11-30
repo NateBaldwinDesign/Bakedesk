@@ -123,6 +123,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:** `tools/check-budget.ts` enforces 185 KB gzipped JS for the storefront and invoice first load. `ModalsProvider` moved from `AppProviders` to the admin shell (only admin uses confirm dialogs), taking the storefront from 183 KB to 172 KB and the invoice to 171 KB, with admin unchanged. `zod/mini` was skipped: the storefront needs zod as soon as it loads goods, so it would only shuffle the cost. `Notifications` stays app-wide because the update prompt uses it on every page.
 - **Consequences:** plan Section 14.1 updated. Tests add `ModalsProvider` in `renderWithProviders`, since admin parts are tested without the shell.
 
+### D-028 Unexpected shop script errors get a reference
+- **Context:** the script turned every unexpected error into "Something went wrong in the shop script" and kept no record, so a failed sign-in on the iPhone couldn't be diagnosed.
+- **Decision:** unexpected errors are written to the owner's Apps Script **Executions** log with a 6-character reference, and the reply shows only that reference and where to look. Customers never see the details (they could include Sheet or account information). Known failures get plain messages: the save lock timing out ("The shop is busy…") and a script not opened from its Sheet.
+- **Consequences:** script version 0.2.1. `ShopEnv` gained `logError`.
+
 ## Packages
 
 | Package | Why |
