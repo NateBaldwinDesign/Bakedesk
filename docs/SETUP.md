@@ -63,7 +63,7 @@ Menu names may shift slightly; the Google guide is "Get started with the Google 
    - Authorized JavaScript origins, add all three: `https://natebaldw.in`, `http://localhost`, `http://localhost:5173`.
    - Leave "Authorized redirect URIs" empty. Click **Create**.
 6. Copy the **Client ID** (it ends in `.apps.googleusercontent.com`). Google also shows a client secret: BakeDesk does not use it, so do not share or save it anywhere in the project.
-7. **Audience > Publish app** (testing mode expires sign-ins after 7 days and allows only listed test users).
+7. **Audience > Test users > Add users:** add the Google account that owns your shop. Leave the app in **Testing**; do not publish. With one shop, only you sign in, and publishing would require a homepage and privacy policy page. (Testing mode's 7-day limit applies to long-term access tokens, which BakeDesk does not use.)
 8. Save the client ID as the `GOOGLE_CLIENT_ID` repository variable (see above).
 
 ### 🔧 Set up your shop
