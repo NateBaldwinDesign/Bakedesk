@@ -141,8 +141,9 @@ If blocked otherwise, use the documented fallback, log it in `docs/DECISIONS.md`
 | `.claude/skills/mantine-ui/SKILL.md` | Building or changing any UI |
 | `.agents/skills/impeccable/SKILL.md` | Designing, critiquing or polishing UI (after `mantine-ui`; project rules win, D-023) |
 | `.claude/skills/admin-screen/SKILL.md` | Building an admin screen |
+| `.claude/skills/ios-pwa-check/SKILL.md` | Anything that behaves differently on iPhone or in the Home Screen app |
 | `.claude/skills/theming-and-color/SKILL.md` | Touching colors, the theme, Appearance, email colors or `theme-color` |
 | `vendor/chromagentic/skills/chromagentic/` | Any color decision (the engine's own guidance) |
 | `.claude/skills/release-and-report/SKILL.md` | The end of every task |
 
-Not written yet (card P1-T11; write each before its first use): `sheet-schema-change`, `storefront-and-invoice`, `print-report`, `drive-and-docs-assets`, `ios-pwa-check`, `security-review`, `onboarding-docs`. Until then, read the matching plan section.
+Not written yet (card P1-T11; write each before its first use): `sheet-schema-change`, `storefront-and-invoice`, `print-report`, `drive-and-docs-assets`, `security-review`, `onboarding-docs`. Until then, read the matching plan section.

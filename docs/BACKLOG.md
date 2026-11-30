@@ -74,9 +74,10 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Depends on:** P0-S2. **Stop and ask** before changing anything in Section 5.
 - **Done:** `auth.login`, `auth.pairRedeem` (public) and `auth.session`, `auth.logout`, `auth.pairCreate` (need a session) in the shop script; sign-in screen, admin gate, and Devices under More. Owner check on a real iPhone still to do (see the session report). Covers the session check part of P2-T03.
 
-### P1-T08 Install banner
+### P1-T08 Install banner ✅ Done
 - **Goal:** on admin routes in Safari, a dismissible "Tap Share, then Add to Home Screen" banner, hidden when standalone and never on storefront or invoice routes.
 - **Spec:** 11. **Skills:** `admin-screen`, `ios-pwa-check`.
+- **Done:** `InstallBanner` in the admin frame, shown only on iPhone or iPad in Safari after sign-in; 'Got it' hides it for good on that device. Text also points to Pair a device. `ios-pwa-check` skill written. Owner check on a real iPhone still to do.
 
 ### P1-T09 Offline banner and persisted cache
 - **Goal:** read-only offline mode from the persisted TanStack Query cache, with an offline banner.
@@ -86,7 +87,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Goal:** icons on the bottom tabs. Needs an icon source; pick a free icon set or inline SVGs and log it.
 
 ### P1-T11 Remaining skills
-- **Goal:** write the skills not yet created: `sheet-schema-change`, `storefront-and-invoice`, `print-report`, `drive-and-docs-assets`, `ios-pwa-check`, `security-review`, `onboarding-docs` (owner setup guide). Write each one just before the first card that needs it.
+- **Goal:** write the skills not yet created: `sheet-schema-change`, `storefront-and-invoice`, `print-report`, `drive-and-docs-assets`, `security-review`, `onboarding-docs` (owner setup guide). Write each one just before the first card that needs it.
 
 ## Later phases (stubs)
 

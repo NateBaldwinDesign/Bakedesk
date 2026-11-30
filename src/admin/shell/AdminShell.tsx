@@ -8,6 +8,7 @@ import { checkSession } from '../auth/authApi';
 import { useSessionToken } from '../auth/session';
 import { NotSetUp } from '../../components/NotSetUp';
 import { StandalonePage } from '../../components/StandalonePage';
+import { InstallBanner } from './InstallBanner';
 import classes from './AdminShell.module.css';
 
 // Signed-in bakers never see it, so it loads only when needed (admin bundle budget, plan Section 11).
@@ -89,6 +90,7 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
       </AppShell.Header>
 
       <AppShell.Main className={classes.main}>
+        <InstallBanner />
         <Outlet context={{ shopId } satisfies AdminContext} />
       </AppShell.Main>
 
