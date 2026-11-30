@@ -48,7 +48,7 @@ function restrictedGlobals({ storage = false, network = false, google = false } 
 }
 
 export default tseslint.config(
-  { ignores: ['dist', 'dist-script', 'vendor', 'public/script', 'coverage', 'node_modules'] },
+  { ignores: ['dist', 'dist-script', 'vendor', '.agents', 'public/script', 'coverage', 'node_modules'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   {

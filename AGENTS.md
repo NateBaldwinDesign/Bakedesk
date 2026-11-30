@@ -139,6 +139,7 @@ If blocked otherwise, use the documented fallback, log it in `docs/DECISIONS.md`
 | `.claude/skills/shared-logic-tdd/SKILL.md` | Changing availability, totals, aggregation or theme generation |
 | `.claude/skills/apps-script-endpoint/SKILL.md` | Adding or changing a shop script action or the API contract |
 | `.claude/skills/mantine-ui/SKILL.md` | Building or changing any UI |
+| `.agents/skills/impeccable/SKILL.md` | Designing, critiquing or polishing UI (after `mantine-ui`; project rules win, D-023) |
 | `.claude/skills/admin-screen/SKILL.md` | Building an admin screen |
 | `.claude/skills/theming-and-color/SKILL.md` | Touching colors, the theme, Appearance, email colors or `theme-color` |
 | `vendor/chromagentic/skills/chromagentic/` | Any color decision (the engine's own guidance) |

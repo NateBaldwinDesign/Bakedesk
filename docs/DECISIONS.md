@@ -97,6 +97,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:** `auth.login` checks the Google ID token with Google's token-info address (`aud` is our client ID, the issuer is Google, not expired, email verified and equal to the owner's email), then returns a random 32-byte session token. The shop stores only its SHA-256 hash in a Sessions tab. Sessions slide to 30 days from last use (saved at most once an hour), at most 3 at once. `auth.pairCreate` makes an 8-character one-time code (5 minutes, 10 wrong tries) so a signed-in device can sign in another. The client ID is written into the script by `npm run build:script`. `auth.login` and `auth.pairRedeem` are public actions because they create the session; every other admin action goes through `requireSession`.
 - **Consequences:** the script needs two more permissions (`script.external_request`, `userinfo.email`), so the owner re-approves on the next deploy. The sign-in screen is its own lazy chunk to keep the admin budget. Changing the client ID means rebuilding and re-pasting the script.
 
+### D-023 Impeccable design skill
+- **Context:** The owner asked for the Impeccable skill to raise the quality of the UI.
+- **Decision:** Installed `pbakaus/impeccable` (free, Apache-2.0) for this project with `npx skills add pbakaus/impeccable --skill impeccable`. It lives in `.agents/skills/impeccable`, with a link at `.claude/skills/impeccable`, and its version is pinned in `skills-lock.json`. It is an agent skill, not a site package, so nothing ships to customers. Its helper program downloads from the author's GitHub releases and is checked against a checksum. ESLint ignores `.agents`.
+- **Consequences:** Its advice sits under this project's rules: Mantine components first, colors only from Chromagentic roles, and the accessibility and mobile rules in `AGENTS.md`. Update with `npx skills update`.
+
 ## Packages
 
 | Package | Why |
