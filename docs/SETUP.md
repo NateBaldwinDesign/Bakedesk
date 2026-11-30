@@ -85,6 +85,7 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 1. Copy the new script (see **Getting the script** above) and paste it over all the old code in `shop.gs`. Save.
 2. Open ⚙️ **Project Settings**, tick **Show "appsscript.json" manifest file in editor**, go back to the **Editor**, and replace everything in `appsscript.json` with the copy at `https://natebaldw.in/Bakedesk/script/appsscript.json`. Save.
 3. Run `authorize` again, as in step 3 above, so Google asks you to approve any new permissions.
+   If it stops with **"Drive is not defined"**, Apps Script hasn't switched on Drive yet. In the left sidebar, click **+** next to **Services**, choose **Drive API**, keep version **v3** and identifier **Drive**, click **Add**, then run `authorize` again.
 4. **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy.** The URL stays the same, so `SHOP_URL` does not change.
 5. Run `setup` once (or tap **Set up my Sheet** if the app shows it), so your Sheet gets any new tabs or columns.
 
