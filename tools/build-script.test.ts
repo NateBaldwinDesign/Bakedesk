@@ -32,4 +32,10 @@ describe('build:script', () => {
     const got = JSON.parse(script.doGet({ parameter: { action: 'ping' } }).content);
     expect(got).toMatchObject({ ok: true });
   });
+
+  it('answers instead of crashing when doGet or doPost is run by hand in the editor', async () => {
+    const script = loadInFakeAppsScript(await bundleShopScript());
+    expect(JSON.parse(script.doGet(undefined).content)).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    expect(JSON.parse(script.doPost(undefined).content)).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+  });
 });

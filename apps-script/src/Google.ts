@@ -95,7 +95,7 @@ const reply = (envelope: ApiResponse) =>
   ContentService.createTextOutput(JSON.stringify(envelope)).setMimeType(ContentService.MimeType.JSON);
 
 export function doPost(event: GoogleAppsScript.Events.DoPost) {
-  return reply(handleRequest(event.postData?.contents ?? '', googleEnv));
+  return reply(handleRequest(event?.postData?.contents ?? '', googleEnv));
 }
 
 /**
@@ -110,5 +110,5 @@ export function authorize(): string {
 }
 
 export function doGet(event: GoogleAppsScript.Events.DoGet) {
-  return reply(handleGet(event.parameter?.action, googleEnv));
+  return reply(handleGet(event?.parameter?.action, googleEnv));
 }
