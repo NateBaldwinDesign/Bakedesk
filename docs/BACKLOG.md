@@ -29,6 +29,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P3-T02 (part 2) | Order editor: new and edit, customer suggestions, items with options, answers, adjustments, deposit, live totals, warnings with "Save anyway" | `src/admin/orders/OrderEditorScreen.tsx`, `orderForm.ts`, `orders.editorData` and `orders.save` in `apps-script/src/OrderEditor.ts`, script 0.9.0. Details in D-039 |
 | UI-R01 | Responsive admin: side navigation from tablet size up | `NavLink` side navigation from 768 px, bottom tabs on phones, content capped at 960 px, wider storefront and invoice on tablets. `frontend-design` and UI/UX Pro Max skills added. Details in D-038 |
 | P3-T01 (part 1) | Goods list (search, category, status, for sale) and good editor (Overview and Sale settings: price, quantity, options, available days and dates, stock) | `src/admin/goods/`, `goods.list` and `goods.save` in `apps-script/src/Goods.ts`, script 0.10.0. Photos (part 2) and recipes (part 3) wait for the owner. Details in D-040 |
+| P3-T01 (part 2) | Goods: add or replace a photo, saved in the baker's Drive; Test photo links screen for P0-S5 | `src/admin/goods/GoodPhoto.tsx`, `PhotoCheckScreen.tsx`, `photo.ts`, `goods.uploadImage` in `apps-script/src/GoodPhotos.ts`, `src/logic/drive.ts`, script 0.11.0. Details in D-041 |
 
 ## Next
 
@@ -65,6 +66,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 ### P0-S5 Drive assets
 - **Goal:** choose a Drive image URL style and confirm uploads and Doc export.
 - **Acceptance:** one URL style loads reliably in the installed app; a 1,600 px base64 JPEG uploads through `doPost`; a Doc exports to HTML. **Depends on:** P0-S1.
+- **Status:** uploads are built (P3-T01 part 2). Waiting on the owner: open **Goods > a good > Test photo links** in the Home Screen app and report which style loads. The Doc export is checked in P3-T01 part 3.
 
 ### P0-S6 Owner setup run-through (owner)
 - **Goal:** time setup by following `docs/SETUP.md`. **Acceptance:** under 15 minutes, friction noted. **Depends on:** P0-S1.
@@ -118,7 +120,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 | ID | Title | Depends on |
 | --- | --- | --- |
-| P3-T01 (parts 2 and 3) | Goods: Drive photo (part 2), recipe Doc and ingredients (part 3, needs DOMPurify approval) | P3-T01 part 1, P0-S5 |
+| P3-T01 (part 3) | Goods: recipe Doc and ingredients (needs DOMPurify approval) | P3-T01 part 2, P0-S5 |
 | P3-T03 | Payments and status transitions | P3-T02 |
 | P3-T07 | Featured goods and reorder (`goods.reorder`); ask before adding a drag package | P3-T01 |
 | P4-T01 | Print Center, Open Orders sheet, Bake List, `print.css`, CSV | P2-T04, P0-S4 |

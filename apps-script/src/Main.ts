@@ -5,6 +5,7 @@
 import { apiRequestSchema, type ApiResponse, type ErrorCode, type PingData } from '../../src/logic/contracts';
 import { createPairCode, login, logout, redeemPairCode, requireSession, type SessionRecord } from './Auth';
 import { ShopError, type ShopEnv } from './Env';
+import { uploadGoodImage } from './GoodPhotos';
 import { listGoods, saveGood } from './Goods';
 import { getEditorData, saveOrder } from './OrderEditor';
 import { getOrder, listOrders } from './Orders';
@@ -27,7 +28,7 @@ import {
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.10.0';
+export const SCRIPT_VERSION = '0.11.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -65,6 +66,7 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'blocked.save': (payload, env) => saveBlocked(payload, env),
   'goods.list': (_payload, env) => listGoods(env),
   'goods.save': (payload, env) => saveGood(payload, env),
+  'goods.uploadImage': (payload, env) => uploadGoodImage(payload, env),
   'schedule.get': (payload, env) => getSchedule(payload, env),
   'orders.list': (payload, env) => listOrders(payload, env),
   'orders.get': (payload, env) => getOrder(payload, env),

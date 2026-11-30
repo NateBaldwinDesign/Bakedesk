@@ -1,4 +1,4 @@
-/** Add or edit a good: Overview and Sale settings (plan Section 7, P3-T01 part 1). Photos and recipes come later. */
+/** Add or edit a good: Overview (with the photo) and Sale settings (plan Section 7, P3-T01). Recipes come later. */
 import { useState, type ReactNode } from 'react';
 import {
   ActionIcon,
@@ -35,6 +35,7 @@ import { STATUS_COLOR } from '../../theme/shopTheme';
 import { ordersKey } from '../orders/ordersApi';
 import { useAdminContext } from '../shell/AdminShell';
 import { blankGood, goodRules, goodValues, newChoice, newOption, toGoodPayload, type GoodFormValues } from './goodForm';
+import { GoodPhoto } from './GoodPhoto';
 import { goodsKey, saveGood, useGoods } from './goodsApi';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
@@ -58,9 +59,10 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function OverviewTab({ form, categories }: { form: Form; categories: GoodsData['categories'] }) {
+function OverviewTab({ form, categories, photo }: { form: Form; categories: GoodsData['categories']; photo: ReactNode }) {
   return (
     <Stack gap="md">
+      {photo}
       <TextInput label="Name" required maxLength={80} {...form.getInputProps('name')} />
       <Textarea
         label="Description"
@@ -86,7 +88,7 @@ function OverviewTab({ form, categories }: { form: Form; categories: GoodsData['
         {...form.getInputProps('internalNotes')}
       />
       <Text size="sm" c="dimmed">
-        Adding a photo and a recipe comes in a later update.
+        Adding a recipe comes in a later update.
       </Text>
     </Stack>
   );
@@ -342,7 +344,7 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
               <Tabs.Tab value="sale">Sale settings</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="overview" pt="md">
-              <OverviewTab form={form} categories={data.categories} />
+              <OverviewTab form={form} categories={data.categories} photo={<GoodPhoto shopId={shopId} good={good} />} />
             </Tabs.Panel>
             <Tabs.Panel value="sale" pt="md">
               <SaleTab form={form} />

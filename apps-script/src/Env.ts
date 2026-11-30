@@ -43,6 +43,20 @@ export interface ShopEnv {
     put(key: string, value: string, seconds: number): void;
     remove(key: string): void;
   };
+  /**
+   * The baker's Drive, limited to files and folders BakeDesk created (the `drive.file` permission, D-041).
+   * IDs come from Settings; nothing here searches Drive by name.
+   */
+  drive: {
+    /** True when the folder exists, isn't in the trash and BakeDesk may use it. */
+    folderUsable(folderId: string): boolean;
+    /** Makes a folder inside `parentId`, or at the top of My Drive when it is null. Returns its ID. */
+    createFolder(name: string, parentId: string | null): string;
+    /** Saves a JPEG (base64) in the folder, shared as "anyone with the link can view". Returns the file ID. */
+    saveImage(folderId: string, name: string, base64: string): string;
+    /** Moves a file to the Drive trash, where the baker can still restore it for 30 days. */
+    trash(fileId: string): void;
+  };
   /** Records an unexpected error where only the owner can read it (Apps Script, Executions). */
   logError(line: string): void;
 }

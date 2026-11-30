@@ -72,6 +72,8 @@ declare const UrlFetchApp: {
 
 declare const Utilities: {
   getUuid(): string;
+  base64Decode(encoded: string): number[];
+  newBlob(data: number[], contentType: string, name: string): unknown;
   DigestAlgorithm: { SHA_256: unknown };
   Charset: { UTF_8: unknown };
   computeDigest(algorithm: unknown, value: string, charset?: unknown): number[];
@@ -87,5 +89,18 @@ declare const CacheService: {
     get(key: string): string | null;
     put(key: string, value: string, seconds: number): void;
     remove(key: string): void;
+  };
+};
+
+/** The advanced Drive service (Drive API v3), turned on in appsscript.json. Used with the `drive.file` permission. */
+declare const Drive: {
+  Files: {
+    get(fileId: string, options: { fields: string }): { id: string; mimeType: string; trashed: boolean };
+    create(resource: Record<string, unknown>, media: unknown, options: { fields: string }): { id: string };
+    update(resource: Record<string, unknown>, fileId: string): unknown;
+    list(options: { pageSize: number; fields: string }): unknown;
+  };
+  Permissions: {
+    create(resource: { role: string; type: string; allowFileDiscovery: boolean }, fileId: string): unknown;
   };
 };

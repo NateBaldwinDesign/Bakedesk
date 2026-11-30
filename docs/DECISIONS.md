@@ -263,6 +263,18 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** The shop needs script 0.10.0. The screens are lazy routes at `#/admin/goods`, `#/admin/goods/new` and `#/admin/goods/ID`.
 - **Date:** 2026-11-30
 
+## D-041 Drive photos for goods use the narrow `drive.file` permission
+- **Context:** P3-T01 part 2 saves good photos in the baker's Drive. Google's simple Drive tool (DriveApp) needs permission to see and change every file in the baker's Drive. The owner chose the safer option.
+- **Options:** (1) DriveApp with full Drive access; (2) the advanced Drive service with `drive.file`, which only reaches files and folders BakeDesk itself creates.
+- **Decision:** Option 2.
+  - `appsscript.json` adds the `drive.file` permission and turns on the advanced Drive service (v3). All Drive calls stay in `apps-script/src/Google.ts`.
+  - On the first upload, the script makes `BakeDesk - {shop name}/Photos/Goods` at the top of My Drive and saves the folder IDs in Settings (`drive_root_id`, `drive_goods_photos_id`). It never searches Drive by name. If a saved folder was deleted, it makes a new one. The baker can move the folder anywhere.
+  - The browser shrinks each photo to at most 1,600 px on its longer side, as a JPEG, before sending it (`goods.uploadImage`, 4 MB limit). Each photo is shared as "anyone with the link can view" so the storefront can show it.
+  - Replacing a photo moves the old file to the Drive trash. If that fails, a warning goes in the Log tab.
+  - Photo links use the `drive.google.com/thumbnail` style until the owner's iPhone test (P0-S5) on the new **Test photo links** screen says otherwise; the other style (`lh3.googleusercontent.com`) is ready in `src/logic/drive.ts`.
+- **Consequences:** The shop needs script 0.11.0, the new `appsscript.json`, and `authorize` run once more to approve Drive. Files made by hand in Drive can't be used as good photos.
+- **Date:** 2026-11-30
+
 ## Packages
 
 | Package | Why |

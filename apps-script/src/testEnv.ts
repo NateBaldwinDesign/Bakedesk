@@ -16,6 +16,16 @@ export interface TestEnv extends ShopEnv {
   setupDone: boolean;
   /** The fake Sheet: each tab's header row and the rows below it. */
   sheet: Map<string, { headers: string[]; rows: string[][] }>;
+  /** The fake Drive: every folder and file BakeDesk made, by ID. */
+  files: Map<string, DriveItem>;
+}
+
+export interface DriveItem {
+  name: string;
+  parentId: string | null;
+  folder: boolean;
+  trashed: boolean;
+  linkShared: boolean;
 }
 
 export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
@@ -28,6 +38,7 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
     locked: false,
     setupDone: false,
     sheet: new Map(),
+    files: new Map(),
     tokenInfo: {
       aud: CLIENT_ID,
       iss: 'https://accounts.google.com',
@@ -106,10 +117,29 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
       put: (key, value) => void env.store.set(key, value),
       remove: (key) => void env.store.delete(key),
     },
+    drive: {
+      folderUsable: (folderId) => {
+        const item = env.files.get(folderId);
+        return item !== undefined && item.folder && !item.trashed;
+      },
+      createFolder: (name, parentId) => addDriveItem(env, { name, parentId, folder: true, trashed: false, linkShared: false }),
+      saveImage: (folderId, name) => addDriveItem(env, { name, parentId: folderId, folder: false, trashed: false, linkShared: true }),
+      trash: (fileId) => {
+        const item = env.files.get(fileId);
+        if (!item) throw new Error(`File not found: ${fileId}`);
+        item.trashed = true;
+      },
+    },
     logError: () => undefined,
     ...overrides,
   };
   return env;
+}
+
+function addDriveItem(env: TestEnv, item: DriveItem): string {
+  const id = `drive_${String(env.files.size + 1).padStart(20, '0')}`;
+  env.files.set(id, item);
+  return id;
 }
 
 /** A set-up shop with the owner signed in, and a helper that calls admin actions with that session. */

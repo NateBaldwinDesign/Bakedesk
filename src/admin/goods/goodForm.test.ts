@@ -29,6 +29,7 @@ const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   featured: false,
   sort: 1,
   imageUrl: '',
+  imageFileId: '',
   ...changes,
 });
 

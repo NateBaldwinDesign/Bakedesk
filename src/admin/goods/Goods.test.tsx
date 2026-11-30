@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { notifications } from '@mantine/notifications';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
@@ -9,6 +9,13 @@ import type { GoodRecord, GoodsData } from '../../logic/goodsContracts';
 import { saveSessionToken } from '../auth/session';
 import { GoodEditorScreen } from './GoodEditorScreen';
 import { GoodsScreen } from './GoodsScreen';
+import { PhotoCheckScreen } from './PhotoCheckScreen';
+
+vi.mock('./photo', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./photo')>()),
+  shrinkPhoto: vi.fn(async () => '/9j/AAAA'),
+}));
+
 
 const SHOP = `AKfycb${'g'.repeat(60)}`;
 
@@ -38,6 +45,7 @@ const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   featured: false,
   sort: 1,
   imageUrl: '',
+  imageFileId: '',
   ...changes,
 });
 
@@ -53,6 +61,7 @@ function renderAt(path: string, options: Parameters<typeof renderWithProviders>[
       <Routes>
         <Route element={<Outlet context={{ shopId: SHOP }} />}>
           <Route path="/admin/goods" element={<GoodsScreen />} />
+          <Route path="/admin/goods/photo-check" element={<PhotoCheckScreen />} />
           <Route path="/admin/goods/new" element={<GoodEditorScreen />} />
           <Route path="/admin/goods/:goodId" element={<GoodEditorScreen />} />
         </Route>
@@ -168,5 +177,73 @@ describe('GoodEditorScreen', () => {
     stubShop({ 'goods.list': ok(twoGoods) });
     renderAt('/admin/goods/gone');
     expect(await screen.findByText('Good not found')).toBeInTheDocument();
+  });
+});
+
+const FILE_ID = 'f'.repeat(33);
+const photo = () => new File(['x'], 'cake.jpg', { type: 'image/jpeg' });
+
+describe('GoodPhoto', () => {
+  it('asks to save a new good before adding a photo', async () => {
+    stubShop({ 'goods.list': ok(data([])) });
+    renderAt('/admin/goods/new');
+    expect(await screen.findByText('Save the good first, then you can add a photo.')).toBeInTheDocument();
+  });
+
+  it.each(['light', 'dark'] as const)('adds a photo and shows it (%s)', async (colorScheme) => {
+    const withPhoto = data([good({ imageUrl: `https://drive.google.com/thumbnail?id=${FILE_ID}&sz=w1000`, imageFileId: FILE_ID })]);
+    const shop = stubShop({ 'goods.list': ok(twoGoods), 'goods.uploadImage': ok({ ...withPhoto, goodId: 'g1' }) });
+    const { container } = renderAt('/admin/goods/g1', { colorScheme, accent: '#2255aa' });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText('No photo yet.')).toBeInTheDocument();
+    await user.upload(container.ownerDocument.querySelector('input[type=file]') as HTMLInputElement, photo());
+    expect(await screen.findByRole('img', { name: 'Photo of Sourdough' }, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByText('Photo saved')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Replace photo' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Test photo links' })).toHaveAttribute('href', '/admin/goods/photo-check');
+    expect(sentRequests(shop).find((request) => request.action === 'goods.uploadImage')?.payload).toEqual({ goodId: 'g1', image: '/9j/AAAA' });
+  });
+
+  it('shows the shop’s refusal when the photo can’t be saved', async () => {
+    stubShop({ 'goods.list': ok(twoGoods), 'goods.uploadImage': fail('BAD_REQUEST', 'That photo is too big. Try a smaller one.') });
+    const { container } = renderAt('/admin/goods/g1');
+    const user = userEvent.setup();
+
+    await screen.findByText('No photo yet.');
+    await user.upload(container.ownerDocument.querySelector('input[type=file]') as HTMLInputElement, photo());
+    expect(await screen.findByText('That photo is too big. Try a smaller one.', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByText('Couldn’t save the photo')).toBeInTheDocument();
+  });
+});
+
+describe('PhotoCheckScreen', () => {
+  it('asks for a photo first when no good has one', async () => {
+    stubShop({ 'goods.list': ok(twoGoods) });
+    renderAt('/admin/goods/photo-check');
+    expect(await screen.findByText(/Add a photo to a good first/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Goods' })).toHaveAttribute('href', '/admin/goods');
+  });
+
+  it.each(['light', 'dark'] as const)('shows both link styles and whether each loaded (%s)', async (colorScheme) => {
+    stubShop({ 'goods.list': ok(data([good({ imageFileId: FILE_ID, imageUrl: 'x' })])) });
+    renderAt('/admin/goods/photo-check', { colorScheme, accent: '#2255aa' });
+
+    const styleA = await screen.findByRole('img', { name: 'Sourdough, Style A' });
+    const styleB = screen.getByRole('img', { name: 'Sourdough, Style B' });
+    expect(styleA).toHaveAttribute('src', `https://drive.google.com/thumbnail?id=${FILE_ID}&sz=w1000`);
+    expect(styleB).toHaveAttribute('src', `https://lh3.googleusercontent.com/d/${FILE_ID}=w1000`);
+    expect(screen.getAllByText('Loading…')).toHaveLength(2);
+    fireEvent.load(styleA);
+    fireEvent.error(styleB);
+    expect(screen.getByText('Loaded')).toBeInTheDocument();
+    expect(screen.getByText('Didn’t load')).toBeInTheDocument();
+  });
+
+  it('offers Try again when the goods can’t load', async () => {
+    stubShop({ 'goods.list': fail('SERVER', 'The Goods tab is missing.') });
+    renderAt('/admin/goods/photo-check');
+    expect(await screen.findByText('The Goods tab is missing.', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 });

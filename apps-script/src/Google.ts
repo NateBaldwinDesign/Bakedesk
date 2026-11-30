@@ -126,6 +126,31 @@ function saveProblem(line: string): void {
   }
 }
 
+const FOLDER_TYPE = 'application/vnd.google-apps.folder';
+
+const driveFiles: ShopEnv['drive'] = {
+  folderUsable: (folderId) => {
+    try {
+      const folder = Drive.Files.get(folderId, { fields: 'id,mimeType,trashed' });
+      return folder.mimeType === FOLDER_TYPE && !folder.trashed;
+    } catch {
+      return false;
+    }
+  },
+  createFolder: (name, parentId) =>
+    Drive.Files.create({ name, mimeType: FOLDER_TYPE, ...(parentId ? { parents: [parentId] } : {}) }, undefined, { fields: 'id' }).id,
+  saveImage: (folderId, name, base64) => {
+    const blob = Utilities.newBlob(Utilities.base64Decode(base64), 'image/jpeg', name);
+    const { id } = Drive.Files.create({ name, parents: [folderId], mimeType: 'image/jpeg' }, blob, { fields: 'id' });
+    // Link-view and unlisted: only someone with the link can see it (plan Section 7).
+    Drive.Permissions.create({ role: 'reader', type: 'anyone', allowFileDiscovery: false }, id);
+    return id;
+  },
+  trash: (fileId) => {
+    Drive.Files.update({ trashed: true }, fileId);
+  },
+};
+
 const toHex = (bytes: number[]) => bytes.map((byte) => (byte & 0xff).toString(16).padStart(2, '0')).join('');
 
 const googleEnv: ShopEnv = {
@@ -200,6 +225,7 @@ const googleEnv: ShopEnv = {
     put: (key, value, seconds) => CacheService.getScriptCache().put(key, value, seconds),
     remove: (key) => CacheService.getScriptCache().remove(key),
   },
+  drive: driveFiles,
   logError: (line) => {
     saveProblem(line);
     // eslint-disable-next-line no-console
@@ -222,6 +248,7 @@ export function authorize(): string {
   sessionsSheet();
   UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo', { muteHttpExceptions: true });
   Session.getEffectiveUser().getEmail();
+  Drive.Files.list({ pageSize: 1, fields: 'files(id)' });
   return 'Permissions approved.';
 }
 

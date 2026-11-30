@@ -27,6 +27,7 @@ const goodRow = z
     description: textCell,
     category_id: textCell,
     image_url: textCell,
+    image_file_id: textCell,
     allergens: textCell,
     internal_notes: textCell,
     status: textCell,
@@ -79,6 +80,7 @@ const goodRow = z
       allergens: row.allergens,
       internalNotes: row.internal_notes,
       imageUrl: row.image_url,
+      imageFileId: row.image_file_id,
       status: (status ?? 'Active') as GoodRecord['status'],
       sellable: sellable ?? false,
       priceType: priceType as GoodRecord['priceType'],
@@ -111,7 +113,7 @@ export function readGoods(env: ShopEnv, action: string): TableRead<GoodRecord> {
   return { rows, skipped: read.skipped };
 }
 
-function goodsData(env: ShopEnv, action: string): GoodsData {
+export function goodsData(env: ShopEnv, action: string): GoodsData {
   return {
     goods: readGoods(env, action).rows,
     categories: listCategories(env).categories.map(({ categoryId, name }) => ({ categoryId, name })),

@@ -1,6 +1,6 @@
 /**
- * Requests and replies for the Goods screen (plan Sections 6 and 7, P3-T01 part 1): `goods.list` and `goods.save`.
- * Photos, recipes, featured goods and reordering come with later cards; `goods.save` never touches those columns.
+ * Requests and replies for the Goods screen (plan Sections 6 and 7, P3-T01): `goods.list`, `goods.save` and
+ * `goods.uploadImage`. Recipes, featured goods and reordering come with later cards; `goods.save` never touches them.
  */
 import { z } from 'zod';
 import { goodSchema, optionGroupSchema } from './model';
@@ -17,8 +17,10 @@ export const goodRecordSchema = goodSchema.extend({
   allowInspirationPhotos: z.boolean(),
   featured: z.boolean(),
   sort: z.number().int(),
-  /** Read only here; set by the photo upload in a later card, or pasted into the Sheet. */
+  /** Set by `goods.uploadImage`, or pasted into the Sheet by hand. */
   imageUrl: z.string(),
+  /** The photo's Drive file ID; blank when there is no photo or only a pasted link. */
+  imageFileId: z.string(),
 });
 export type GoodRecord = z.infer<typeof goodRecordSchema>;
 
@@ -79,3 +81,16 @@ export type GoodsSaveInput = z.input<typeof goodsSavePayload>['good'];
 
 export const goodsSaveDataSchema = goodsDataSchema.extend({ goodId: z.string() });
 export type GoodsSaveData = z.infer<typeof goodsSaveDataSchema>;
+
+/** The largest photo the script accepts. The app shrinks photos to 1,600 px first, so most are well under 1 MB. */
+export const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
+
+/** A JPEG photo for one saved good, as base64 without the `data:` prefix. JPEG base64 always starts with `/9j/`. */
+export const goodsUploadImagePayload = z.object({
+  goodId: z.string().trim().min(1),
+  image: z
+    .string()
+    .max(Math.ceil(MAX_PHOTO_BYTES / 3) * 4, 'That photo is too big. Try a smaller one.')
+    .regex(/^\/9j\/[A-Za-z0-9+/]+={0,2}$/, 'The photo must be a JPEG image.'),
+});
+export type GoodsUploadImageInput = z.infer<typeof goodsUploadImagePayload>;
