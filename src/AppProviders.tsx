@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { MantineColorScheme } from '@mantine/core';
 import { DatesProvider } from '@mantine/dates';
-import { ModalsProvider } from '@mantine/modals';
 import { Notifications } from '@mantine/notifications';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PersistQueryClientProvider, type Persister } from '@tanstack/react-query-persist-client';
@@ -31,16 +30,15 @@ interface AppProvidersProps {
   persister?: Persister;
 }
 
-/** Every provider the app needs, in the order plan Section 14.1 requires. Tests render through this too. */
+/** Every provider the app needs, in the order plan Section 14.1 requires. Tests render through this too.
+ * `ModalsProvider` lives in the admin shell, so customer pages don't download it (D-027). */
 export function AppProviders({ children, shopTheme, shopId, forceColorScheme, queryClient, persister }: AppProvidersProps) {
   const [client] = useState(() => queryClient ?? createQueryClient());
   const content = (
     <ShopThemeProvider shopTheme={shopTheme} shopId={shopId} forceColorScheme={forceColorScheme}>
       <DatesProvider settings={{ firstDayOfWeek: 0 }}>
-        <ModalsProvider>
-          <Notifications position="bottom-center" classNames={{ root: classes.notifications }} />
-          {children}
-        </ModalsProvider>
+        <Notifications position="bottom-center" classNames={{ root: classes.notifications }} />
+        {children}
       </DatesProvider>
     </ShopThemeProvider>
   );

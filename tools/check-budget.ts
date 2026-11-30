@@ -28,16 +28,15 @@ export const BUDGETS: Budget[] = [
   {
     name: 'Storefront first load',
     routes: ['src/storefront/StorefrontScreen.tsx'],
-    maxKb: 120,
-    enforced: false,
-    note: 'Waiting for spike S8 and the owner (React and React Router alone are about 96 KB). See docs/DECISIONS.md.',
+    // The owner set 185 KB after spike S8: React, React Router and Mantine alone are about 125 KB (D-027).
+    maxKb: 185,
+    enforced: true,
   },
   {
     name: 'Invoice first load',
     routes: ['src/invoice/InvoiceScreen.tsx'],
-    maxKb: 120,
-    enforced: false,
-    note: 'Same as the storefront.',
+    maxKb: 185,
+    enforced: true,
   },
 ];
 

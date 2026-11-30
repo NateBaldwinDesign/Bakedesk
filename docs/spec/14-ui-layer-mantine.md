@@ -20,7 +20,7 @@ Pin one exact version for every `@mantine/*` package and upgrade them together. 
 
 - `postcss.config.cjs` uses `postcss-preset-mantine` and `postcss-simple-vars` with Mantine's breakpoint variables.
 - Import Mantine CSS with the layered files (`@mantine/core/styles.layer.css` and the same for dates, notifications) so CSS Modules override them without `!important`. If spike S8 shows the CSS is too large, import per-component style files on each route instead.
-- `App.tsx` renders exactly one `ShopThemeProvider` (which wraps `MantineProvider`, Section 15.5), then `ModalsProvider`, `Notifications` and `DatesProvider`. No other file renders `MantineProvider`.
+- `App.tsx` renders exactly one `ShopThemeProvider` (which wraps `MantineProvider`, Section 15.5), then `Notifications` and `DatesProvider`. `ModalsProvider` is rendered by the admin shell, since only the admin uses confirm dialogs and customer pages shouldn't download them (D-027). No other file renders `MantineProvider`.
 - The color-scheme manager in `src/theme/colorScheme.ts` stores the device's choice (`auto`, `light`, `dark`) through `storage.ts`, because rule 2 of the lint list forbids `localStorage` elsewhere. Default is `auto` (follow the iPhone setting).
 - `tests/setup.ts` stubs `window.matchMedia`, `ResizeObserver` and `scrollIntoView` for jsdom. `tests/renderWithProviders.tsx` renders any component inside the real providers, with an optional `accent` and `colorScheme`, and every component test uses it.
 

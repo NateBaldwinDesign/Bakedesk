@@ -59,7 +59,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:** `src/theme/mantineTheme.ts` uses plain objects with type-only imports and a small `sized()` helper for size variables.
 - **Consequences:** the entry dropped to about 170 KB gzipped. Keep this pattern for new component defaults.
 
-### D-017 Storefront and invoice bundle budget (open, needs the owner)
+### D-017 Storefront and invoice bundle budget (closed by D-027)
 - **Context:** plan Section 11 sets 120 KB gzipped JS for the storefront and invoice pages. Today each is about 181 KB. React plus React Router alone are about 96 KB; Mantine core about 78 KB.
 - **Options:** switch to `zod/mini` (saves about 20 KB); move `ModalsProvider` and `DatesProvider` into the admin routes; per-component Mantine CSS instead of the full stylesheet (CSS is 41 KB gzipped); raise the budget.
 - **Decision for now:** `tools/check-budget.ts` enforces the 200 KB admin budget and only reports the storefront and invoice numbers. Spike S8 decides; this is a stop-and-ask gate.
@@ -113,10 +113,15 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:** `@tabler/icons-react` (owner approved), imported one icon at a time so only used icons ship. Icons sit above the text label; the label stays, so the tabs never rely on the icon alone.
 
 ### D-026 Phase 0 spike results (so far)
-- **S1 Script round trip (computer):** `ping` and sign-in work from the live site and from `npm run dev` with no CORS errors. iPhone part still to do: the phone shows the natebaldw.in 404 page (being investigated; the server answers `/Bakedesk/` correctly, and only lowercase `/bakedesk/` gets the 404).
+- **S1 Script round trip (computer):** `ping` and sign-in work from the live site and from `npm run dev` with no CORS errors. iPhone part still to do. The phone showed the natebaldw.in 404 page because GitHub Pages project addresses are case-sensitive: only `/Bakedesk/` works. The main site's 404 page now sends any other spelling (`/bakedesk`, `/BakeDesk`, ...) to `/Bakedesk/`, keeping the rest of the address.
 - **S2 Google sign-in (computer):** works. The owner's sign-in succeeded, which proves `Session.getEffectiveUser().getEmail()` returns the owner inside the web app (the script compares it with the Google account). Found on the way: until the owner approves the script's permissions, `UrlFetchApp` fails, so the script now has an `authorize` function to run once and a plain error that names it. iPhone, relaunch and pairing still to do.
-- **S7 Bundle check:** the shop script has a `checkTheme` function. Run from the editor, it builds the default theme with Chromagentic and logs whether it matches Node exactly (the expected SHA-256 is built in), the first build time (goal under 1 second) and the cache read time. In a plain V8 sandbox it matches. Adding Chromagentic took the script from 743 KB to 1,021 KB unminified. Waiting on the owner's run in Apps Script.
-- **S8 Storefront budget, measured:** 183 KB gzipped JS (rough per-package share: react-dom 64, react-router 31, zod 25, Mantine core 17 plus a 14 KB shared chunk, TanStack Query 8, notifications and modals 6). React, React Router and Mantine alone are about 125 KB, so 120 KB cannot be met with the required stack. All card steps together (`zod/mini` about 15 KB, notifications and modals moved to admin about 7 KB) reach about 160 KB. CSS is 41 KB gzipped (the full Mantine stylesheet). Stop-and-ask: the owner picks the budget (D-017).
+- **S7 Bundle check: passed.** The shop script's `checkTheme` function builds the default theme with Chromagentic and compares it with Node (the expected SHA-256 is built in). The owner's run in Apps Script: same colors, first build 220 ms (goal under 1 second), from cache 45 ms. The 1 MB unminified script pastes and saves fine, so no minifying is needed.
+- **S8 Storefront budget, measured:** 183 KB gzipped JS (rough per-package share: react-dom 64, react-router 31, zod 25, Mantine core 17 plus a 14 KB shared chunk, TanStack Query 8, notifications and modals 6). React, React Router and Mantine alone are about 125 KB, so 120 KB cannot be met with the required stack. All card steps together (`zod/mini` about 15 KB, notifications and modals moved to admin about 7 KB) reach about 160 KB. CSS is 41 KB gzipped (the full Mantine stylesheet). The owner chose 185 KB (D-027).
+
+### D-027 Storefront and invoice budget: 185 KB
+- **Context:** spike S8 showed 120 KB can't be met with React, React Router and Mantine. The owner asked for a light trim and a 185 KB limit ("I just want the app to run fast").
+- **Decision:** `tools/check-budget.ts` enforces 185 KB gzipped JS for the storefront and invoice first load. `ModalsProvider` moved from `AppProviders` to the admin shell (only admin uses confirm dialogs), taking the storefront from 183 KB to 172 KB and the invoice to 171 KB, with admin unchanged. `zod/mini` was skipped: the storefront needs zod as soon as it loads goods, so it would only shuffle the cost. `Notifications` stays app-wide because the update prompt uses it on every page.
+- **Consequences:** plan Section 14.1 updated. Tests add `ModalsProvider` in `renderWithProviders`, since admin parts are tested without the shell.
 
 ## Packages
 

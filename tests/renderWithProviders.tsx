@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { ModalsProvider } from '@mantine/modals';
 import { render } from '@testing-library/react';
 import { AppProviders, createQueryClient } from '../src/AppProviders';
 import { buildShopTheme } from '../src/logic/theme';
@@ -19,7 +20,8 @@ export function renderWithProviders(ui: ReactElement, { accent, colorScheme = 'l
       forceColorScheme={colorScheme}
       queryClient={queryClient}
     >
-      {ui}
+      {/* The admin shell adds this on the site; tests of admin parts need it too. */}
+      <ModalsProvider>{ui}</ModalsProvider>
     </AppProviders>,
   );
 }

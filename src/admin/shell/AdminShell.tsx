@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { AppShell, Button, Center, Loader, Title, UnstyledButton } from '@mantine/core';
+import { ModalsProvider } from '@mantine/modals';
 import { useQuery } from '@tanstack/react-query';
 import { IconBread, IconCalendar, IconDots, IconPrinter, IconReceipt } from '@tabler/icons-react';
 import { Link, NavLink, Outlet, useOutletContext } from 'react-router';
@@ -61,7 +62,11 @@ function AdminGate({ shopId }: { shopId: string }) {
       </StandalonePage>
     );
   }
-  return <AdminFrame shopId={shopId} token={token} />;
+  return (
+    <ModalsProvider>
+      <AdminFrame shopId={shopId} token={token} />
+    </ModalsProvider>
+  );
 }
 
 function AdminFrame({ shopId, token }: { shopId: string; token: string }) {

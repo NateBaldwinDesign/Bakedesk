@@ -13,7 +13,7 @@ Anyone on the internet can open these pages. They must be fast, safe and clear f
 ## Rules
 1. Code lives in `src/storefront/` and `src/invoice/`. Never import from `src/admin/` (lint enforces this).
 2. Chromagentic never loads here. Apply the ready-made `ShopTheme` the shop sends (`theming-and-color` skill).
-3. Watch the bundle: run `npm run check:budget`. The 120 KB target is open (D-017); don't make it worse without a reason in the session report.
+3. Watch the bundle: run `npm run check:budget`. The limit is 185 KB and enforced (D-027); the storefront is about 172 KB, so keep admin-only code (like `ModalsProvider`) out of shared files.
 4. Prices and dates shown are estimates. Say so; the shop script recomputes everything on `order.submit`.
 5. On a `CONFLICT` reply, refresh availability and keep everything the customer typed.
 6. The cart lives in memory and `sessionStorage` (through `src/storage.ts` only).
