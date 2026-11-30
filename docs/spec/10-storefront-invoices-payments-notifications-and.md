@@ -1,15 +1,16 @@
 ## 10. Storefront, invoices, payments, notifications and reminders
 
-### 10.1 Customer storefront (`#/s/ID`)
+### 10.1 Customer storefront (`#/`, the home page)
 
 - Loads `storefront.get` (cached) behind a skeleton screen, and applies the shop theme it returns (Section 15.5). Header shows shop name, tagline, cover image, the announcement banner when on, and a notice when orders are paused (menu stays visible, the request button is disabled).
-- Goods grid with category chips and featured items first. Images load lazily from each good's `image_url` at a fixed aspect ratio with alt text. Price display: fixed price as the price, variable as 'starting at', none as 'ask the baker'.
+- **Page order:** header, announcement, Featured, the menu by category, About, Policies and FAQ (FAQ as an `Accordion`), Contact and social links, then a footer with the shop name and a small 'Baker sign-in' link to `#/admin`. Sections with no content are hidden. A short in-page menu jumps to Menu, About, FAQ and Contact (buttons that scroll; hash links would fight the router).
+- Goods grid with category chips, in the baker's `sort` order. Images load lazily from each good's `image_url` at a fixed aspect ratio with alt text. Price display: fixed price as the price, variable as 'starting at', none as 'ask the baker'.
 - Good sheet: description, allergens, option pickers, a quantity stepper honoring minimum, maximum and step, an item note, and 'Add to request'.
 - The request cart lives in memory and `sessionStorage` and shows an estimated total labeled as an estimate the baker confirms.
 - **Request form steps** (a Mantine `Stepper`): (1) due date and time, with a calendar that shows only orderable dates (blocks, lead time, daily cap, per-good rules and stock) and time slots through a question; (2) pickup (showing the default pickup address) or delivery with an address; (3) the order-level questions, notes, and up to 3 inspiration photos when any chosen good allows them; (4) name, email and/or phone (at least one), the terms checkbox when required, and the privacy note; (5) review and submit.
 - On success, show the order number, what happens next ('the baker will review and send an invoice') and an optional 'Add to calendar' file. On a `CONFLICT` error, refresh availability and keep everything the customer typed.
 
-### 10.2 Invoice page (`#/i/ID/TOKEN`)
+### 10.2 Invoice page (`#/i/TOKEN`)
 
 - Calls `invoice.get`, applies the shop theme, and shows shop branding, order number, status chip, due date and fulfillment, itemized lines, adjustments, total, deposit due, amount paid and balance.
 - **Payment instructions** for each enabled method, with the amount defaulting to the deposit while unpaid and the balance after. Venmo, Cash App and PayPal show deep links that carry the amount and order number (patterns: `https://venmo.com/USERNAME?txn=pay&amount=AMOUNT&note=NOTE`, `https://cash.app/$CASHTAG/AMOUNT`, `https://paypal.me/HANDLE/AMOUNT`; verify each on a real iPhone in Phase 5 because these formats can change). Zelle shows the baker's email or phone with a copy button (Mantine `CopyButton`), since Zelle has no link.

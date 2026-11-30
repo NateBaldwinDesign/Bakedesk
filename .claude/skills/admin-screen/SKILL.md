@@ -53,4 +53,4 @@ export function useOrders(shopId: string) {
 - [ ] `npm run verify` passes
 
 ## Worked example
-`src/admin/connect/ConnectScreen.tsx` with tests in `src/App.test.tsx`: the button shows a loading state while `ping` runs, a bad link or unreachable shop shows a friendly message under the field, and success saves the shop and opens Orders.
+`src/admin/shell/AdminShell.tsx` with tests in `src/App.test.tsx`: a 'Shop not set up yet' screen when `SHOP_ID` is null, the shop name loaded with `useQuery` and `ping`, and a plain fallback title ('Your shop') while loading or when the shop cannot be reached. Tests mock `./config` to cover both states and stub `fetch`.

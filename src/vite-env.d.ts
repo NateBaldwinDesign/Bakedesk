@@ -4,3 +4,10 @@
 /** The app name and version from package.json, set by Vite's `define`. */
 declare const __APP_NAME__: string;
 declare const __APP_VERSION__: string;
+
+interface ImportMetaEnv {
+  /** The shop's Apps Script web app link (GitHub variable `SHOP_URL`). */
+  readonly VITE_SHOP_URL?: string;
+  /** OAuth Web client ID (GitHub variable `GOOGLE_CLIENT_ID`). */
+  readonly VITE_GOOGLE_CLIENT_ID?: string;
+}

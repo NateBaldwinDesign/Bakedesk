@@ -1,7 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
-import { reloadShops } from '../src/api/shops';
 
 // The service worker hook only exists in a real Vite build.
 vi.mock('virtual:pwa-register/react', () => ({
@@ -15,7 +14,6 @@ vi.mock('virtual:pwa-register/react', () => ({
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
-  reloadShops();
 });
 
 // jsdom lacks these browser APIs that Mantine uses.

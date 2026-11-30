@@ -1,6 +1,6 @@
-# Build Plan: BakeDesk, a Free, Multi-Shop Home Bakery App
+# Build Plan: BakeDesk, a Free Home Bakery App
 
-*A net-new rebuild of the Bakesy concept as a GitHub Pages web app and iPhone PWA where each baker's data lives in their own Google account (Sheet, Drive, Docs). Written for an AI coding agent and the human owner. Revised November 25, 2026 (v3: Mantine UI layer and Chromagentic color theming; v2: Vite + React, multi-shop, Drive-backed goods).*
+*A net-new rebuild of the Bakesy concept as a GitHub Pages web app and iPhone PWA where the baker's data lives in their own Google account (Sheet, Drive, Docs). Written for an AI coding agent and the human owner. Revised November 30, 2026 (v4: one shop, storefront as the home page, settings in GitHub repository variables, storefront content managed in admin; v3: Mantine UI layer and Chromagentic color theming; v2: Vite + React, Drive-backed goods).*
 
 **Working name:** BakeDesk (placeholder; use `{{APP_NAME}}` in code so it is easy to rename).
 

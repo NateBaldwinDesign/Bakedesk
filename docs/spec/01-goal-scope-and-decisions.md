@@ -1,10 +1,10 @@
 ## 1. Goal, scope and decisions
 
-**Goal:** a free, phone-first app that any home baker can run on their own Google account. It covers a public order form, a request-to-invoice-to-paid workflow, an availability calendar, order tracking, and a goods catalog whose photos and recipes live in the baker's Google Drive. It adds two print outputs Bakesy lacks: an **Open Orders sheet** (who ordered what, with details) and a **Bake List** (total quantity of each item to bake). The owner is shop number one; the same code serves any other baker.
+**Goal:** a free, phone-first app that a home baker runs on their own Google account. It covers a public order form, a request-to-invoice-to-paid workflow, an availability calendar, order tracking, and a goods catalog whose photos and recipes live in the baker's Google Drive. It adds two print outputs Bakesy lacks: an **Open Orders sheet** (who ordered what, with details) and a **Bake List** (total quantity of each item to bake). v1 serves one shop, the owner's. The code keeps the shop ID as a parameter so more shops can be added later without a rewrite.
 
 **Why these features:** the research ranked these baker pains highest: orders scattered across DMs, unpaid or abandoned orders, unpaid time on inquiries, incomplete order details, overbooking, and weak pricing and records. Each feature below answers one of them.
 
-**Why multi-user is free but not one-click:** Google offers no free way for a public web form to write into someone's Sheet without that person's credentials. So each baker runs a small private backend (Google Apps Script) inside their own Google account, set up once in about 10 minutes. The upside: no server to pay for, no shared database, and customer data never leaves the baker's Google account.
+**Why one shop, and why a private backend:** Google offers no free way for a public web form to write into someone's Sheet without that person's credentials. So the baker runs a small private backend (Google Apps Script) inside their own Google account, set up once in about 15 minutes. Supporting many bakers would stay free but needs a setup wizard, a template Sheet and a shop switcher, so v1 serves one shop. The upside: no server to pay for, no shared database, and customer data never leaves the baker's Google account.
 
 | Topic | Decision | Status |
 | --- | --- | --- |
@@ -17,7 +17,10 @@
 | Neutrals | Softly tinted by the baker's accent so the whole UI matches it | ✅ |
 | Color modes | Light and dark (system setting, or a per-device choice) | ✅ |
 | Where colors are built | In the shop's Apps Script, sent with storefront and invoice data | ✅ |
-| Users | Many bakers, each on their own Google account; no shared server | ✅ |
+| Users | One shop (the owner's) in v1; more shops later; no shared server | ✅ |
+| Site layout | Home page `#/` is the customer storefront; `#/admin` is the baker's admin, locked behind Google sign-in; a small 'Baker sign-in' link in the storefront footer | ✅ |
+| Site settings | GitHub repository variables (`SHOP_URL`, `GOOGLE_CLIENT_ID`), read when the site builds; no code edits | ✅ |
+| Storefront content | Admin manages About, Policies and FAQ, contact and social links, featured goods and drag-to-reorder goods | ✅ |
 | Database | A Google Sheet in the baker's Drive that they can open and edit | ✅ |
 | Goods catalog | One Sheet row per good with name, description, Drive image and a Google Doc recipe | ✅ |
 | Admin login | Google sign-in | ✅ |
@@ -26,7 +29,7 @@
 | PayPal as a fourth payment method (it already appears in Settings and the invoice page) | Optional, off unless a handle is set | ⚠️ |
 | Owner alerts | Email and iPhone push (method chosen in the Phase 0 spike) | ✅ |
 | Device | iPhone, installed as a PWA from Safari | ✅ |
-| Per-baker setup of about 10 minutes is acceptable | One-time copy-and-deploy wizard | ⚠️ |
+| Owner setup of about 15 minutes is acceptable | Step-by-step guide in `docs/SETUP.md` | ✅ |
 | Open orders | Pending Deposit, Confirmed and Paid; unapproved Requests behind a toggle | ⚠️ |
 | Flavors and sizes | Optional options per good, totaled separately on the Bake List | ⚠️ |
 | Customer contact | Name plus at least one of email or phone | ⚠️ |

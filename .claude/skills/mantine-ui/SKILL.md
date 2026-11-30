@@ -60,4 +60,4 @@ it.each(['light', 'dark'] as const)('shows the status in %s mode', (colorScheme)
 - [ ] `npm run verify` passes
 
 ## Worked example
-`src/admin/connect/ConnectScreen.tsx`: a `TextInput` with a visible label and help text, a full-width submit `Button` with a loading state, a remove `Button` using `STATUS_COLOR.error`, an `aria-label` on each shop's Open button, and a confirm dialog from `@mantine/modals`. Tests are in `src/App.test.tsx`.
+`src/storefront/StorefrontScreen.tsx`: built only from Mantine parts (`Divider`, `Group` as a `footer`, `Text c="dimmed"`, `Anchor` rendered as a router `Link`), with no custom CSS and no colors. Tests in `src/App.test.tsx` find elements by role (`contentinfo`, `link`) rather than by class. (The earlier Connect screen example was removed in D-019; see that commit for a form with a loading button and confirm dialog.)

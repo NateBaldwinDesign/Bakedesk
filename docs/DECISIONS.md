@@ -25,7 +25,7 @@ Newest entries go at the bottom of each list. `npm run check:deps` fails unless 
 | D-007 | Neutrals | Softly tinted by the baker's accent |
 | D-008 | Color modes | Light and dark only (system setting or a per-device choice) |
 | D-009 | Where colors are built | In the shop's Apps Script, sent with storefront and invoice data |
-| D-010 | Users and data | Many bakers, each on their own Google account; no shared server or database |
+| D-010 | Users and data | The baker's data stays in their own Google account; no shared server or database (one shop in v1: D-019) |
 | D-011 | Admin login | Google sign-in |
 | D-012 | Device | iPhone, installed as a PWA from Safari |
 
@@ -69,9 +69,27 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - Apps Script globals are typed by hand in `apps-script/src/google-apps-script.d.ts` instead of adding `@types/google-apps-script`; only what we use is declared.
 - `apps-script/appsscript.json` asks for `spreadsheets.currentonly` only. Phase 2 adds Drive, Docs and mail scopes when those features land.
 - `ping` reports the shop name from the script property `shop_name`, else the spreadsheet name, else "My shop".
-- `@mantine/store` is allowed in `src/api/` (the connected-shops store), the one exception to "Mantine only in UI folders".
+- `@mantine/store` is allowed in `src/api/`, the one exception to "Mantine only in UI folders". (The connected-shops store that first used it was removed in D-019; it stays for small app-wide state such as the offline flag.)
 - Import boundaries are enforced with ESLint (`no-restricted-imports` and `no-restricted-globals`) instead of adding dependency-cruiser or eslint-plugin-boundaries.
 - Placeholder app icons are drawn by `tools/build-icons.ts` from the default theme (no image library). Replace with real artwork later.
+
+## One-shop pivot (2026-11-30)
+
+### D-019 One shop in v1
+- **Context:** the owner asked whether supporting many bakers was worth it. It costs nothing, but needs a setup wizard, a template Sheet, a shop switcher and per-shop links.
+- **Options:** keep many shops; one shop now, more later.
+- **Decision:** one shop (the owner's). The connected-shops store and Connect screen are removed. Every API call and saved session still takes the shop ID, so more shops can return later.
+- **Consequences:** Phase 7 becomes an owner setup guide; the wizard, template Sheet and `TEMPLATE_SHEET_ID` are dropped for now.
+
+### D-020 Site settings in GitHub repository variables
+- **Context:** the client ID and shop link were placeholders edited in `src/config.ts`.
+- **Decision:** the repository variables `SHOP_URL` and `GOOGLE_CLIENT_ID` are passed to the build as `VITE_SHOP_URL` and `VITE_GOOGLE_CLIENT_ID`. `readSiteConfig()` checks both; a missing or malformed value becomes null and the site shows "not set up yet" instead of calling anything. Locally, use `.env.local` (git-ignored).
+- **Consequences:** changing a value means re-running the deploy workflow. Both values are public by design; no secrets go in variables or code.
+
+### D-021 Storefront at the home page; admin manages its content
+- **Context:** the owner wants a customer-facing site by default and a CMS-like admin, as in Bakesy.
+- **Decision:** `#/` is the storefront and `#/i/TOKEN` the invoice; `#/admin` is the admin, reached from a small "Baker sign-in" link in the storefront footer. The installed app still opens at `#/admin`. Admin gains Storefront content (About, Policies and FAQ, contact and social links), featured goods and drag-to-reorder goods (plan Sections 4, 6, 7, 8, 10.1).
+- **Consequences:** the admin lock arrives with sign-in (P1-T07); until then admin screens hold no shop data, and the shop script refuses admin actions without a session. Drag to reorder needs a package the owner must approve (with Move up and Move down buttons as the fallback).
 
 ## Packages
 

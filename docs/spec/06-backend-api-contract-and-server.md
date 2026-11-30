@@ -7,7 +7,7 @@
 | Action | Input | Output |
 | --- | --- | --- |
 | `ping` | none | script version, shop name, whether setup is complete |
-| `storefront.get` | none | public settings, the shop theme (`ShopTheme`, Section 15.4), categories, sellable Active goods (image URL, options, price rules), form questions, blocked dates, and per-date remaining capacity and stock for the booking horizon |
+| `storefront.get` | none | public settings (including About, policies, contact and social links), the shop theme (`ShopTheme`, Section 15.4), categories, sellable Active goods in `sort` order with `featured` (image URL, options, price rules), active FAQ entries, form questions, blocked dates, and per-date remaining capacity and stock for the booking horizon |
 | `order.submit` | customer, due date and time, fulfillment, address, lines (good, option choices, quantity, note), answers, notes, photos, honeypot, elapsed time | order number and status; invoice token when the good is set to instant invoice |
 | `invoice.get` | invoice token | that order's summary, the shop theme, payment instructions and receipt data; records the first view and alerts the owner once |
 | `invoice.markSent` | token, method, note | acknowledges the customer's 'I sent payment' and alerts the owner |
@@ -18,8 +18,8 @@
 | --- | --- |
 | Auth | `auth.login`, `auth.pairCreate`, `auth.pairRedeem`, `auth.logout` |
 | Orders | `orders.list` (filters: status, date range, search), `orders.get`, `orders.save` (create or edit), `orders.setStatus`, `orders.addPayment`, `orders.sendInvoice`, `orders.duplicate`, `orders.cancel` |
-| Goods | `goods.list`, `goods.get`, `goods.save`, `goods.archive`, `goods.uploadImage`, `goods.linkImage` (from a pasted Drive link), `goods.createRecipeDoc`, `goods.recipePreview`, `goods.saveIngredients` |
-| Setup data | `categories.save`, `questions.save`, `adjustments.save`, `blocked.save`, `settings.get` (includes the shop theme), `settings.save` (validates `accent_color`; when it changes, rebuilds and returns the shop theme) |
+| Goods | `goods.list`, `goods.get`, `goods.save`, `goods.archive`, `goods.uploadImage`, `goods.linkImage` (from a pasted Drive link), `goods.createRecipeDoc`, `goods.recipePreview`, `goods.saveIngredients`, `goods.reorder` (ordered good IDs; rewrites `sort`) |
+| Setup data | `faq.save`, `faq.reorder`, `categories.save`, `questions.save`, `adjustments.save`, `blocked.save`, `settings.get` (includes the shop theme), `settings.save` (validates `accent_color`; when it changes, rebuilds and returns the shop theme) |
 | Reports | `reports.openOrders`, `reports.bakeList`, `reports.exportCsv` |
 | System | `push.test`, `backup.run`, `system.checkUpdate` |
 

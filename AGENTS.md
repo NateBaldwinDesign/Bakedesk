@@ -3,10 +3,10 @@
 Read this whole file before every task. It is the only always-loaded rule file. `docs/BUILD_PLAN.md` is the full spec; read only the parts your task needs (see "Where to read" below).
 
 ## What this is
-- BakeDesk is a free PWA for home bakeries: a public order form, request → invoice → paid workflow, availability calendar, goods catalog, and two print reports (Open Orders sheet and Bake List).
-- Many bakers use it. Each baker's data lives only in their own Google account: a Sheet, a Drive folder and an Apps Script web app (the **shop script**).
+- BakeDesk is a free PWA for a home bakery: the home page `#/` is the customer storefront; the baker's admin is at `#/admin` behind Google sign-in. It has a public order form, request → invoice → paid workflow, availability calendar, goods catalog, and two print reports (Open Orders sheet and Bake List).
+- v1 serves one shop (D-019). The baker's data lives only in their own Google account: a Sheet, a Drive folder and an Apps Script web app (the **shop script**). Keep the shop ID a parameter so more shops can return later.
 - The site is static on GitHub Pages and installs on iPhone from Safari. There is no shared server or database.
-- Every color comes from Chromagentic. Each baker picks one accent color (default deep olive `#4F5D2F`) and the full light and dark theme is generated from it.
+- Every color comes from Chromagentic. The baker picks one accent color (default deep olive `#4F5D2F`) and the full light and dark theme is generated from it.
 - The owner is a designer, not a full-time engineer: write plain English in docs, reports and UI copy.
 
 ## The $0 rule
@@ -34,14 +34,14 @@ Clone with `--recurse-submodules`, or run `git submodule update --init`.
 ```
 src/
   logic/          pure TypeScript shared with the shop script (contracts.ts, theme.ts, ...)
-  api/            client.ts (the only fetch), shops.ts (connected shops)
+  api/            client.ts (the only fetch), shop.ts (shop link checks)
   theme/          mantineTheme.ts, shopTheme.ts, ShopThemeProvider.tsx, colorScheme.ts, generated/
   components/     shared UI built from Mantine parts
   admin/          the baker's app (shell, connect, orders, settings, ...)
   storefront/     public order page      invoice/  public invoice page
   pwa/            service worker update prompt
   storage.ts      the only localStorage access
-  config.ts       public settings and {{PLACEHOLDERS}}
+  config.ts       public settings; SHOP_ID and GOOGLE_CLIENT_ID from GitHub variables
 apps-script/src/  Main.ts (handlers, no Google), Google.ts (the only Google services)
 tools/            build and check scripts, run with tsx
 tests/            setup.ts, renderWithProviders.tsx
@@ -68,7 +68,7 @@ docs/             BUILD_PLAN.md, spec/, DECISIONS.md, BACKLOG.md, GLOSSARY.md, S
 - No `console` in app code (tools may log).
 - Small, named, testable functions. Comment only what needs explaining.
 - Use the exact terms in `docs/GLOSSARY.md` in code, UI copy and docs.
-- Never invent credentials, IDs or URLs: use `{{PLACEHOLDER}}` values in `src/config.ts` and list each in `docs/SETUP.md`.
+- Never invent credentials, IDs or URLs. Site settings come from GitHub repository variables (`SHOP_URL`, `GOOGLE_CLIENT_ID`) via `readSiteConfig` in `src/config.ts` (D-020); list each in `docs/SETUP.md`.
 
 ## UI standards (Mantine)
 - Use a Mantine component before writing one (plan Section 14.3). Custom components go in `src/components/`.

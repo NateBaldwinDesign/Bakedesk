@@ -17,7 +17,7 @@ Every reply is an envelope: `{ ok: true, data, version, serverTime }` or `{ ok: 
 | Browser call | `callShop(shopId, action, { schema, payload })` in `src/api/client.ts` |
 
 ## Steps
-1. Read `docs/spec/05-sign-in-multi-shop-model.md` and `docs/spec/06-backend-api-contract-and-server.md`.
+1. Read `docs/spec/05-sign-in-one-shop-model.md` and `docs/spec/06-backend-api-contract-and-server.md`.
 2. Add the payload and data schemas to `contracts.ts`.
 3. Write tests in `apps-script/src/Main.test.ts` against an in-memory `ShopEnv`: success, bad payload (`BAD_REQUEST`), not allowed (admin actions), and each business-rule error.
 4. Add the handler to `PUBLIC_ACTIONS` only if anonymous customers need it; otherwise to the admin table (Phase 2) that checks the session first.

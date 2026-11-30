@@ -4,8 +4,11 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 
 | Term | Meaning | In code |
 | --- | --- | --- |
-| **Shop** | One baker's business: one Google Sheet, one Drive folder tree and one Apps Script web app, all in that baker's Google account. One person may connect several shops. | `ConnectedShop` (a shop saved on this device) |
+| **Shop** | The baker's business: one Google Sheet, one Drive folder tree and one Apps Script web app, all in the baker's Google account. v1 serves one shop, set by the `SHOP_URL` repository variable. | `SHOP_ID` in `src/config.ts` |
 | **Shop ID** | The deployment ID from the shop's web app URL `https://script.google.com/macros/s/ID/exec`. Checked against a strict pattern before any call. | `shopId` |
+| **Storefront** | The customer-facing home page (`#/`): menu, About, Policies and FAQ, contact, and the order request form. Its footer has the 'Baker sign-in' link. | `src/storefront/` |
+| **Admin** | The baker's private app at `#/admin`, locked behind Google sign-in. | `src/admin/` |
+| **Site settings** | Values the site is built with, stored as GitHub repository variables (`SHOP_URL`, `GOOGLE_CLIENT_ID`), never in code. | `readSiteConfig` |
 | **Shop script** | The Apps Script code running in a shop's Google account. It alone reads and writes the Sheet, Drive and email. | `apps-script/` |
 | **Good** | Something the shop sells, such as "Chocolate Chip Cookies". One row in the Goods tab, with an optional Drive photo and recipe Doc. | `Good`, `goodId` |
 | **Option** | A choice group on a good, such as Flavor or Size, with choices that may change the price. | `options_json`, `OptionGroup` |

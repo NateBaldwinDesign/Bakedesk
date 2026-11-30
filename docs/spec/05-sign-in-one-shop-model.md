@@ -1,14 +1,14 @@
-## 5. Sign-in, multi-shop model and security
+## 5. Sign-in, one-shop model and security
 
 ### 5.1 What a shop is
 
-A **shop** = one Google Sheet + one Drive folder tree + one Apps Script web app deployment, all owned by one baker. The **shop ID** is the deployment ID taken from the web app URL `https://script.google.com/macros/s/ID/exec`. The app validates the ID against a strict pattern and only ever calls URLs of exactly that form, so a crafted link cannot point the app at an arbitrary server. The admin app stores connected shops (ID and name) in `localStorage` and lets a baker switch between them. Customers reach a shop at `#/s/ID`. v1 supports consumer Google accounts; Workspace domains that block public web apps are unsupported.
+A **shop** = one Google Sheet + one Drive folder tree + one Apps Script web app deployment, all owned by one baker. The **shop ID** is the deployment ID taken from the web app URL `https://script.google.com/macros/s/ID/exec`. The app validates the ID against a strict pattern and only ever calls URLs of exactly that form, so a crafted link cannot point the app at an arbitrary server. v1 has one shop: its web app URL is the `SHOP_URL` repository variable, read at build time, and an empty or invalid value shows 'This shop isn't set up yet' instead of calling anything. Customers reach the shop at the site's home page. Every API call still takes the shop ID as a parameter, and session tokens are stored by shop ID, so more shops can be added later. v1 supports consumer Google accounts; Workspace domains that block public web apps are unsupported.
 
 **Endpoint classes:** *public* (no auth): `ping`, `storefront.get`, `order.submit`, `invoice.get`, `invoice.markSent`. *Admin* (session token required): everything else.
 
 ### 5.2 Google sign-in with a long-lived session
 
-1. 🔧 The app owner creates one free Google Cloud project and one OAuth 2.0 Web client ID, with the site origin as an authorized JavaScript origin and only the `openid` and `email` scopes. All shops share this client ID. It is public by design, goes in `src/config.ts`, and is also baked into the script bundle as a constant. (Confirm Google's current consent-screen and verification rules for these basic scopes before launch.)
+1. 🔧 The app owner creates one free Google Cloud project and one OAuth 2.0 Web client ID, with the site origin as an authorized JavaScript origin and only the `openid` and `email` scopes. It is public by design and lives in the `GOOGLE_CLIENT_ID` repository variable; the site build reads it, and `npm run build:script` bakes it into the script bundle as a constant. (Confirm Google's current consent-screen and verification rules for these basic scopes before launch.)
 2. The admin login screen loads Google Identity Services and shows the sign-in button. On success the browser holds an ID token (JWT).
 3. The browser calls the shop's `auth.login` with the token. The script verifies it with Google's token-info endpoint and checks that `aud` equals the client ID, the token is unexpired, `email_verified` is true, and `email` equals `Session.getEffectiveUser().getEmail()`, which is the shop owner. No allowlist is needed. One admin per shop in v1; a staff allowlist is a later extension.
 4. The script creates a random 256-bit session token, stores only its SHA-256 hash in the Sessions tab with a 30-day sliding expiry (at most 3 active sessions), and returns the raw token once.

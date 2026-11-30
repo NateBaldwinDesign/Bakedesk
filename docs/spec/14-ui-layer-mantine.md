@@ -51,7 +51,9 @@ Use the Mantine component before writing a custom one. Custom components live in
 | Quantity stepper | `NumberInput` with `min`, `max`, `step` |
 | Option pickers | `Radio.Group` or `Chip.Group` for single choice, `Checkbox.Group` for multiple |
 | Due date and availability calendar | `Calendar` or `DatePickerInput` with `excludeDate` and `getDayProps` fed by the availability logic |
-| Request form and setup wizard | `Stepper` |
+| Request form | `Stepper` |
+| FAQ on the storefront | `Accordion` |
+| Reorder goods and FAQ | A drag handle per row (package to be approved) plus 'Move up' and 'Move down' `ActionIcon`s |
 | Photo picker and preview | `FileButton`, `Image` with a fallback, `AspectRatio` |
 | Zoomable inspiration photos | `Modal` with `fullScreen` |
 | Loaders | `Skeleton` |
