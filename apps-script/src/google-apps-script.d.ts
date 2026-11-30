@@ -25,6 +25,7 @@ declare namespace GoogleAppsScript {
     getLastRow(): number;
     getLastColumn(): number;
     setFrozenRows(rows: number): void;
+    deleteRow(rowPosition: number): Sheet;
     getRange(row: number, column: number, rows: number, columns: number): Range;
   }
   interface Spreadsheet {

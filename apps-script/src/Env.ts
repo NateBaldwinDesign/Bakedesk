@@ -35,6 +35,8 @@ export interface ShopEnv {
     appendRows(tab: string, rows: readonly Record<string, string>[]): void;
     /** Writes only the named cells of one row; `index` counts rows below the header from 0. */
     updateCells(tab: string, index: number, values: Readonly<Record<string, string>>): void;
+    /** Removes one row; `index` counts rows below the header from 0. */
+    deleteRow(tab: string, index: number): void;
   };
   cache: {
     get(key: string): string | null;

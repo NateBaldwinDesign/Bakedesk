@@ -77,6 +77,9 @@ const sheetTabs: ShopEnv['tabs'] = {
     const headers = headerRow(sheet);
     writeText(sheet, sheet.getLastRow() + 1, 1, rows.map((row) => headers.map((name) => row[name] ?? '')));
   },
+  deleteRow: (tab, index) => {
+    existingTab(tab).deleteRow(index + 2);
+  },
   updateCells: (tab, index, values) => {
     const sheet = existingTab(tab);
     const headers = headerRow(sheet);

@@ -20,6 +20,8 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P2-T02 | Sheet helper layer | `src/logic/sheetCells.ts` (cell rules: money in cents, yes/no, dates, times, JSON, formula blocking), `apps-script/src/Table.ts` (`readTable`, `appendRow`, `updateRow`, `logLine`). Bad rows are skipped and logged (D-030). Script 0.3.1 |
 | P2-T04 | Logic: availability, totals, aggregation | `src/logic/model.ts`, `availability.ts`, `totals.ts`, `reports.ts`, tested against the Section 9.5 fixture in `tests/fixtures/seed.json`. Open details decided in D-031 |
 | P2-T05 | Theme in the shop script, cached 6 hours; admin `settings.get` returns the settings and theme | `apps-script/src/Theme.ts`, `Settings.ts`, script 0.4.0. A bad `accent_color` falls back to olive with one Log warning. Details in D-032 |
+| P2-T03 | Every admin action refuses callers without a valid session | Tested for all admin actions in `apps-script/src/SetupData.test.ts` |
+| P2-T06 | Saves for settings, categories, adjustments and blocked dates; `system.checkUpdate` | `apps-script/src/SetupData.ts`, `Settings.ts`, `src/logic/setupContracts.ts`, script 0.5.0. Details in D-033 |
 
 ## Next
 
@@ -109,8 +111,6 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 | ID | Title | Depends on |
 | --- | --- | --- |
-| P2-T03 | Admin auth on the script (session check, `ADMIN_ACTIONS` table and the Sessions tab already done in P1-T07; left: apply it to every new admin action) | P1-T07 |
-| P2-T06 | CRUD: settings, categories, blocked dates, adjustments; `system.checkUpdate` | P2-T03 |
 | P3-T01 | Goods registry with Drive photo and recipe Doc | P2-T06, P0-S5 |
 | P3-T02 | Orders list, detail and editor | P2-T06 |
 | P3-T03 | Payments and status transitions | P3-T02 |

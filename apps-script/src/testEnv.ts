@@ -85,6 +85,11 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
         if (!found) throw new Error(`No tab ${tab}.`);
         rows.forEach((row) => found.rows.push(found.headers.map((name) => row[name] ?? '')));
       },
+      deleteRow: (tab, index) => {
+        const found = env.sheet.get(tab);
+        if (!found?.rows[index]) throw new Error(`No row ${index} in ${tab}.`);
+        found.rows.splice(index, 1);
+      },
       updateCells: (tab, index, values) => {
         const found = env.sheet.get(tab);
         const row = found?.rows[index];
@@ -105,4 +110,17 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
     ...overrides,
   };
   return env;
+}
+
+/** A set-up shop with the owner signed in, and a helper that calls admin actions with that session. */
+export async function signedInShop() {
+  const { handleRequest } = await import('./Main');
+  const { runSetup } = await import('./Setup');
+  const env = makeTestEnv();
+  runSetup(env, 'test');
+  const login = handleRequest(JSON.stringify({ action: 'auth.login', payload: { idToken: 'header.payload.signature-from-google' } }), env);
+  if (!login.ok) throw new Error('Test sign-in failed.');
+  const { token } = login.data as { token: string };
+  const call = (action: string, payload?: unknown) => handleRequest(JSON.stringify({ action, token, payload }), env);
+  return { env, token, call };
 }

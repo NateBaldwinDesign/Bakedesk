@@ -1,11 +1,18 @@
 /** Shop settings for the baker's admin (plan Section 6, `settings.get`). */
 import { z } from 'zod';
 import type { SettingsData } from '../../src/logic/contracts';
-import { textCell } from '../../src/logic/sheetCells';
+import { defaultSettings } from '../../src/logic/schema';
+import { settingsSavePayload } from '../../src/logic/setupContracts';
+import { centsToDollars, textCell, toCell } from '../../src/logic/sheetCells';
 import { DEFAULT_ACCENT } from '../../src/logic/theme';
-import type { ShopEnv } from './Env';
-import { readTable, logLine, logSkipped } from './Table';
-import { normalizeAccent, shopTheme, THEME_CACHE_SECONDS } from './Theme';
+import { ShopError, type ShopEnv } from './Env';
+import { appendRow, readTable, logLine, logSkipped, parsePayload } from './Table';
+import { normalizeAccent, shopTheme, themeCacheKey, THEME_CACHE_SECONDS } from './Theme';
+
+/** The cache key for the public storefront reply; every setup-data write removes it. */
+export const STOREFRONT_CACHE_KEY = 'storefront';
+
+export const clearStorefrontCache = (env: ShopEnv): void => env.cache.remove(STOREFRONT_CACHE_KEY);
 
 const settingRow = z.object({ key: textCell, value: z.string() });
 
@@ -36,4 +43,166 @@ export function getSettings(env: ShopEnv): SettingsData {
   const settings = readSettings(env);
   const accent = shopAccent(env, settings);
   return { settings, ...accent, theme: shopTheme(env, accent.accentColor) };
+}
+
+/* ---------- settings.save (D-033) ---------- */
+
+/** Keys only the script writes: counters, versions, Drive folders and picked files. */
+const MANAGED = /^(order_counter|script_version|schema_version|ntfy_topic|drive_.*|logo_file_id|cover_file_id|about_image_file_id)$/;
+
+type Rule = (value: string) => string;
+const refuse = (message: string): never => {
+  throw new Error(message);
+};
+
+const text = (max: number, required = false): Rule => (value) => {
+  const trimmed = value.trim();
+  if (required && trimmed === '') refuse('this can’t be blank.');
+  if (trimmed.length > max) refuse(`use ${max} characters or fewer.`);
+  return trimmed;
+};
+
+const yesNo: Rule = (value) => {
+  const upper = value.trim().toUpperCase();
+  if (upper === 'TRUE' || upper === 'FALSE') return upper;
+  return refuse('use yes or no.');
+};
+
+const wholeNumber = (min: number, max: number, blankOk = false): Rule => (value) => {
+  const trimmed = value.trim();
+  if (blankOk && trimmed === '') return '';
+  const number = Number(trimmed);
+  if (trimmed === '' || !Number.isInteger(number)) refuse('use a whole number.');
+  if (number < min || number > max) refuse(`use a number between ${min} and ${max}.`);
+  return String(number);
+};
+
+const oneOf = (...choices: string[]): Rule => (value) => {
+  const trimmed = value.trim();
+  return choices.includes(trimmed) ? trimmed : refuse(`use one of: ${choices.join(', ')}.`);
+};
+
+const socialLinks: Rule = (value) => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value.trim() === '' ? '[]' : value);
+  } catch {
+    return refuse('this isn’t a list of links BakeDesk can read.');
+  }
+  const link = z.object({
+    label: z.string().trim().min(1).max(40),
+    url: z.string().trim().max(300).regex(/^https:\/\/\S+$/),
+  });
+  const list = z.array(link).max(20).safeParse(parsed);
+  if (!list.success) return refuse('up to 20 links, each with a short label and a web address starting with https://.');
+  return JSON.stringify(list.data);
+};
+
+const RULES: Record<string, Rule> = {
+  business_name: text(80, true),
+  tagline: text(140),
+  about_text: text(5000),
+  policies_text: text(5000),
+  terms_text: text(5000),
+  announcement_text: text(280),
+  default_pickup_address: text(300),
+  contact_phone: text(40),
+  venmo_handle: text(80),
+  cashapp_cashtag: text(80),
+  paypal_handle: text(80),
+  zelle_contact: text(80),
+  payment_notes: text(1000),
+  contact_email: (value) => {
+    const trimmed = value.trim();
+    return trimmed === '' || z.string().email().safeParse(trimmed).success ? trimmed : refuse('use an email address like you@example.com.');
+  },
+  timezone: (value) => {
+    const trimmed = value.trim();
+    try {
+      return new Intl.DateTimeFormat('en-US', { timeZone: trimmed }).resolvedOptions().timeZone;
+    } catch {
+      return refuse('use a time zone like America/Chicago.');
+    }
+  },
+  currency: (value) => (/^[A-Z]{3}$/.test(value.trim().toUpperCase()) ? value.trim().toUpperCase() : refuse('use a 3-letter code like USD.')),
+  accent_color: (value) => normalizeAccent(value) ?? refuse('use a color like #4F5D2F.'),
+  announcement_on: yesNo,
+  paused: yesNo,
+  terms_required: yesNo,
+  notify_email_on: yesNo,
+  lead_time_days: wholeNumber(0, 365),
+  booking_horizon_months: wholeNumber(1, 24),
+  max_orders_per_day: wholeNumber(1, 1000, true),
+  deposit_mode: oneOf('percent', 'flat', 'none'),
+  deposit_value: (value) => value.trim(),
+  push_provider: oneOf('none', 'ntfy'),
+  social_links_json: socialLinks,
+};
+
+/** Deposit value depends on the mode, so it's checked after the save is merged with the current settings. */
+function depositValue(mode: string, value: string): string {
+  if (mode === 'none') return value;
+  const number = Number(value);
+  if (value === '' || !Number.isFinite(number)) return refuse('use a number.');
+  if (mode === 'percent') {
+    return number >= 0 && number <= 100 ? String(number) : refuse('use a percent between 0 and 100.');
+  }
+  const cents = Math.round(number * 100);
+  if (number < 0 || Math.abs(cents - number * 100) > 1e-6) return refuse('use a dollar amount like 25 or 25.50.');
+  return centsToDollars(cents);
+}
+
+function checkValues(raw: Record<string, string | number | boolean>, current: Record<string, string>): Record<string, string> {
+  const problems: string[] = [];
+  const clean: Record<string, string> = {};
+  for (const [key, input] of Object.entries(raw)) {
+    const value = typeof input === 'boolean' ? (input ? 'TRUE' : 'FALSE') : String(input);
+    const rule = Object.prototype.hasOwnProperty.call(RULES, key) ? RULES[key] : undefined;
+    if (MANAGED.test(key)) problems.push(`${key} is set by BakeDesk itself.`);
+    else if (!rule) problems.push(`BakeDesk has no setting called ${key}.`);
+    else {
+      try {
+        clean[key] = rule(value);
+      } catch (error) {
+        problems.push(`${key}: ${(error as Error).message}`);
+      }
+    }
+  }
+  if (problems.length === 0 && ('deposit_value' in clean || 'deposit_mode' in clean)) {
+    const mode = clean.deposit_mode ?? current.deposit_mode ?? 'percent';
+    try {
+      clean.deposit_value = depositValue(mode, (clean.deposit_value ?? current.deposit_value ?? '').trim());
+    } catch (error) {
+      problems.push(`deposit_value: ${(error as Error).message}`);
+    }
+  }
+  if (problems.length > 0) throw new ShopError('BAD_REQUEST', problems.join(' '));
+  return clean;
+}
+
+export function saveSettings(payload: unknown, env: ShopEnv): SettingsData {
+  const { values } = parsePayload(settingsSavePayload, payload);
+  const publicKeys = new Set(
+    defaultSettings({ businessName: '', timezone: '', scriptVersion: '' }).filter((row) => row.public).map((row) => row.key),
+  );
+  let oldAccent = '';
+  let newAccent = '';
+  env.withLock(() => {
+    const current = readSettings(env);
+    const clean = checkValues(values, current);
+    oldAccent = shopAccent(env, current).accentColor;
+    const rows = env.tabs.readRows('Settings');
+    for (const [key, value] of Object.entries(clean)) {
+      const index = rows.findIndex((row) => (row.key ?? '').trim() === key);
+      if (index >= 0) env.tabs.updateCells('Settings', index, { value: toCell(value) });
+      else appendRow(env, 'Settings', { key, value, public: publicKeys.has(key) });
+    }
+    newAccent = clean.accent_color ?? oldAccent;
+  });
+  if (newAccent !== oldAccent) {
+    env.cache.remove(themeCacheKey(oldAccent));
+    env.cache.remove(themeCacheKey(newAccent));
+  }
+  clearStorefrontCache(env);
+  return getSettings(env);
 }

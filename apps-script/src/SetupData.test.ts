@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import type { ApiResponse } from '../../src/logic/contracts';
+import { SCHEMA_VERSION } from '../../src/logic/schema';
+import {
+  adjustmentsDataSchema,
+  blockedDataSchema,
+  categoriesDataSchema,
+  checkUpdateDataSchema,
+} from '../../src/logic/setupContracts';
+import { ADMIN_ACTION_NAMES, handleRequest, PUBLIC_ACTION_NAMES, SCRIPT_VERSION } from './Main';
+import { STOREFRONT_CACHE_KEY } from './Settings';
+import { makeTestEnv, signedInShop } from './testEnv';
+
+const errorCode = (reply: ApiResponse) => (reply.ok ? null : reply.error.code);
+const errorText = (reply: ApiResponse) => (reply.ok ? '' : reply.error.message);
+
+describe('admin actions (P2-T03)', () => {
+  it('lists only the actions anyone may call as public', () => {
+    expect(PUBLIC_ACTION_NAMES.sort()).toEqual(['auth.login', 'auth.pairRedeem', 'ping']);
+  });
+
+  it('refuses every admin action without a session, and with a made-up one', () => {
+    const env = makeTestEnv();
+    for (const action of ADMIN_ACTION_NAMES) {
+      expect(errorCode(handleRequest(JSON.stringify({ action }), env)), action).toBe('UNAUTHORIZED');
+      expect(errorCode(handleRequest(JSON.stringify({ action, token: 'x'.repeat(43) }), env)), action).toBe('UNAUTHORIZED');
+    }
+  });
+});
+
+describe('categories', () => {
+  it('adds, changes and lists categories in sort order', async () => {
+    const { env, call } = await signedInShop();
+    const added = categoriesDataSchema.parse((call('categories.save', { category: { name: ' Cookies ' } }) as { data: unknown }).data);
+    expect(added.categories).toEqual([expect.objectContaining({ name: 'Cookies', description: '', sort: 1, active: true })]);
+    const cookieId = added.categories[0]!.categoryId;
+    expect(cookieId).toMatch(/^cat_[a-z0-9]{10}$/);
+
+    call('categories.save', { category: { name: 'Breads', sort: 0 } });
+    call('categories.save', { category: { categoryId: cookieId, name: 'Cookies', description: 'By the dozen', active: false } });
+    const list = categoriesDataSchema.parse((call('categories.list') as { data: unknown }).data);
+    expect(list.categories.map((c) => [c.name, c.sort, c.active])).toEqual([['Breads', 0, true], ['Cookies', 1, false]]);
+    expect(env.tabs.readRows('Categories')[0]).toMatchObject({ description: 'By the dozen', active: 'FALSE' });
+  });
+
+  it('refuses a blank name, a repeated name and an unknown ID', async () => {
+    const { call } = await signedInShop();
+    call('categories.save', { category: { name: 'Pies' } });
+    expect(errorCode(call('categories.save', { category: { name: '  ' } }))).toBe('BAD_REQUEST');
+    expect(errorText(call('categories.save', { category: { name: 'pies' } }))).toContain('already a category called pies');
+    expect(errorCode(call('categories.save', { category: { categoryId: 'cat_missing', name: 'Tarts' } }))).toBe('NOT_FOUND');
+  });
+
+  it('blocks Sheet formulas and clears the storefront cache', async () => {
+    const { env, call } = await signedInShop();
+    env.store.set(STOREFRONT_CACHE_KEY, '{}');
+    call('categories.save', { category: { name: '=IMPORTXML("x")' } });
+    expect(env.tabs.readRows('Categories')[0]?.name).toBe(`'=IMPORTXML("x")`);
+    expect(env.store.has(STOREFRONT_CACHE_KEY)).toBe(false);
+  });
+});
+
+describe('adjustments', () => {
+  const tax = { name: 'Sales tax', kind: 'tax', mode: 'percent', amount: 8.25 };
+
+  it('adds and lists adjustments, storing flat amounts as dollars', async () => {
+    const { env, call } = await signedInShop();
+    call('adjustments.save', { adjustment: tax });
+    const reply = call('adjustments.save', { adjustment: { name: 'Delivery', kind: 'fee', mode: 'flat', amount: 1500, taxable: true } });
+    const { adjustments } = adjustmentsDataSchema.parse((reply as { data: unknown }).data);
+    expect(adjustments.map((a) => [a.name, a.amount, a.taxable])).toEqual([['Sales tax', 8.25, false], ['Delivery', 1500, true]]);
+    expect(env.tabs.readRows('Adjustments').map((row) => row.amount)).toEqual(['8.25', '15.00']);
+  });
+
+  it('checks the amount, coupon code and taxable rules', async () => {
+    const { call } = await signedInShop();
+    const save = (changes: object) => call('adjustments.save', { adjustment: { ...tax, ...changes } });
+    expect(errorText(save({ amount: 120 }))).toContain('between 0 and 100');
+    expect(errorText(save({ amount: 8.12345 }))).toContain('3 decimal places');
+    expect(errorText(save({ mode: 'flat', amount: 12.5 }))).toContain('whole number of cents');
+    expect(errorText(save({ couponCode: 'TAX10' }))).toContain('Only discounts');
+    expect(errorText(save({ kind: 'discount', couponCode: 'NO SPACES' }))).toContain('letters, numbers and dashes');
+    expect(errorText(save({ kind: 'discount', couponCode: 'WELCOME', autoApply: true }))).toContain('either');
+
+    const { adjustments } = adjustmentsDataSchema.parse((save({ kind: 'discount', couponCode: 'welcome', taxable: true }) as { data: unknown }).data);
+    expect(adjustments[0]).toMatchObject({ couponCode: 'WELCOME', taxable: false });
+    expect(errorText(save({ name: 'Other', kind: 'discount', couponCode: 'Welcome' }))).toContain('already uses the code WELCOME');
+  });
+
+  it('changes an existing adjustment and refuses an unknown ID', async () => {
+    const { call } = await signedInShop();
+    const first = adjustmentsDataSchema.parse((call('adjustments.save', { adjustment: tax }) as { data: unknown }).data);
+    const adjId = first.adjustments[0]!.adjId;
+    const changed = adjustmentsDataSchema.parse((call('adjustments.save', { adjustment: { ...tax, adjId, amount: 9, active: false } }) as { data: unknown }).data);
+    expect(changed.adjustments).toEqual([expect.objectContaining({ adjId, amount: 9, active: false })]);
+    expect(errorCode(call('adjustments.save', { adjustment: { ...tax, adjId: 'adj_missing' } }))).toBe('NOT_FOUND');
+  });
+});
+
+describe('blocked dates', () => {
+  it('blocks, re-labels and opens dates, listed in date order', async () => {
+    const { env, call } = await signedInShop();
+    env.store.set(STOREFRONT_CACHE_KEY, '{}');
+    call('blocked.save', { date: '2026-12-25', reason: 'Christmas' });
+    call('blocked.save', { date: '2026-12-24' });
+    call('blocked.save', { date: '2026-12-25', reason: 'Closed' });
+    const list = blockedDataSchema.parse((call('blocked.list') as { data: unknown }).data);
+    expect(list.blockedDates).toEqual([{ date: '2026-12-24', reason: '' }, { date: '2026-12-25', reason: 'Closed' }]);
+    expect(env.store.has(STOREFRONT_CACHE_KEY)).toBe(false);
+
+    const opened = blockedDataSchema.parse((call('blocked.save', { date: '2026-12-24', remove: true }) as { data: unknown }).data);
+    expect(opened.blockedDates).toEqual([{ date: '2026-12-25', reason: 'Closed' }]);
+    expect(env.sheet.get('BlockedDates')?.rows).toHaveLength(1);
+  });
+
+  it('refuses a date that does not exist', async () => {
+    const { call } = await signedInShop();
+    expect(errorText(call('blocked.save', { date: '2026-02-30' }))).toContain('not a real date');
+    expect(errorCode(call('blocked.save', { date: 'Dec 25' }))).toBe('BAD_REQUEST');
+  });
+});
+
+describe('system.checkUpdate', () => {
+  it('reports the script and Sheet versions, and whether setup has work to do', async () => {
+    const { env, call } = await signedInShop();
+    const fresh = checkUpdateDataSchema.parse((call('system.checkUpdate') as { data: unknown }).data);
+    expect(fresh).toEqual({ scriptVersion: SCRIPT_VERSION, schemaVersion: SCHEMA_VERSION, sheetSchemaVersion: String(SCHEMA_VERSION), sheetNeedsSetup: false });
+
+    env.sheet.delete('Faq');
+    expect(checkUpdateDataSchema.parse((call('system.checkUpdate') as { data: unknown }).data).sheetNeedsSetup).toBe(true);
+  });
+});

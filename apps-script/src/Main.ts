@@ -6,12 +6,13 @@ import { apiRequestSchema, type ApiResponse, type ErrorCode, type PingData } fro
 import { createPairCode, login, logout, redeemPairCode, requireSession, type SessionRecord } from './Auth';
 import { ShopError, type ShopEnv } from './Env';
 import { runSetup } from './Setup';
-import { getSettings } from './Settings';
+import { getSettings, saveSettings } from './Settings';
+import { checkUpdate, listAdjustments, listBlocked, listCategories, saveAdjustment, saveBlocked, saveCategory } from './SetupData';
 
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.4.0';
+export const SCRIPT_VERSION = '0.5.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -37,7 +38,18 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'auth.pairCreate': (_payload, env) => createPairCode(env),
   'setup.run': (_payload, env) => runSetup(env, SCRIPT_VERSION),
   'settings.get': (_payload, env) => getSettings(env),
+  'settings.save': (payload, env) => saveSettings(payload, env),
+  'categories.list': (_payload, env) => listCategories(env),
+  'categories.save': (payload, env) => saveCategory(payload, env),
+  'adjustments.list': (_payload, env) => listAdjustments(env),
+  'adjustments.save': (payload, env) => saveAdjustment(payload, env),
+  'blocked.list': (_payload, env) => listBlocked(env),
+  'blocked.save': (payload, env) => saveBlocked(payload, env),
+  'system.checkUpdate': (_payload, env) => checkUpdate(env, SCRIPT_VERSION),
 };
+
+export const PUBLIC_ACTION_NAMES = Object.keys(PUBLIC_ACTIONS);
+export const ADMIN_ACTION_NAMES = Object.keys(ADMIN_ACTIONS);
 
 const own = <T>(table: Record<string, T>, key: string): T | undefined =>
   Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;

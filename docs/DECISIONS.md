@@ -167,6 +167,20 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** `apps-script/src/Theme.ts` and `Settings.ts`; script version 0.4.0. Clearing the caches on a new accent comes with `settings.save` (P2-T06); the storefront part with `storefront.get` (P3).
 - **Date:** 2026-11-30
 
+## D-033 Saving setup data from the app (P2-T03, P2-T06)
+
+- **Context:** Section 6 lists the setup actions but not how saves, removals and checks work.
+- **Decision:**
+  - Each kind of setup data has a `.list` action and a `.save` action that saves one item and returns the whole new list, so the screen never has to guess.
+  - Categories and adjustments are turned off with `active`, never deleted, because old orders still point at them. A blocked date is removed with `remove: true`, which deletes its row.
+  - `settings.save` takes several settings at once. It checks every value first and saves nothing if any one is wrong, then writes them all inside one lock. Settings BakeDesk manages itself (order counter, versions, Drive folders, picked photo files, the ntfy topic) can't be saved this way. A deleted setting row is added back. A new accent clears the old and new theme caches; every setup save clears the storefront cache.
+  - Errors name the setting and say what to do, for example `accent_color: use a color like #4F5D2F.`
+  - `system.checkUpdate` reports the script version, the schema version the script expects, the one in the Sheet, and whether `setup` needs to run again (a missing tab, column or setting). It reads only the Sheet.
+  - Every admin action is tested to refuse callers without a valid session (P2-T03).
+  - The new request and reply shapes live in `src/logic/setupContracts.ts`, not `contracts.ts`, because every shape in `contracts.ts` ends up on every page.
+- **Consequences:** `apps-script/src/SetupData.ts` and `Settings.ts`; `deleteRow` added to the Sheet tools; script version 0.5.0. The admin screens that use these come in Phase 3.
+- **Date:** 2026-11-30
+
 ## Packages
 
 | Package | Why |

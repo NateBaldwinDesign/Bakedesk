@@ -66,6 +66,21 @@ export function updateRow<T extends TabName>(
   return true;
 }
 
+/** A new row ID such as `cat_k3x9q2m7ab`: the prefix and 10 random lowercase letters and digits. */
+export function newId(env: ShopEnv, prefix: string): string {
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  return `${prefix}_${env.randomBytes(10).map((byte) => alphabet[byte % alphabet.length]).join('')}`;
+}
+
+/** The payload checked by `schema`, or BAD_REQUEST naming the first problem in plain words. */
+export function parsePayload<T>(schema: z.ZodType<T>, payload: unknown): T {
+  const result = schema.safeParse(payload ?? {});
+  if (result.success) return result.data;
+  const issue = result.error.issues[0];
+  const field = issue?.path.filter((part) => typeof part === 'string').pop();
+  throw new ShopError('BAD_REQUEST', `${field ? `${field}: ` : ''}${issue?.message ?? 'The request was not valid.'}`);
+}
+
 export type LogLevel = 'info' | 'warn' | 'error';
 
 /** Adds a row to the Log tab, which the baker can read in the Sheet. */
