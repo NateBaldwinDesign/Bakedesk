@@ -51,7 +51,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <Navigate to="orders" replace /> },
           { path: 'orders', lazy: async () => ({ Component: (await import('./admin/orders/OrdersScreen')).OrdersScreen }) },
-          { path: 'schedule', lazy: async () => ({ Component: (await import('./admin/placeholders')).ScheduleScreen }) },
+          { path: 'schedule', lazy: async () => ({ Component: (await import('./admin/schedule/ScheduleScreen')).ScheduleScreen }) },
           { path: 'goods', lazy: async () => ({ Component: (await import('./admin/placeholders')).GoodsScreen }) },
           { path: 'print', lazy: async () => ({ Component: (await import('./admin/placeholders')).PrintScreen }) },
           { path: 'more', lazy: async () => ({ Component: (await import('./admin/settings/MoreScreen')).MoreScreen }) },

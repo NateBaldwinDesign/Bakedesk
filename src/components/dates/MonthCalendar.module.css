@@ -1,0 +1,10 @@
+.day {
+  height: auto;
+  min-height: 52px;
+  padding-block: 4px;
+}
+
+.note {
+  font-size: var(--mantine-font-size-xs);
+  line-height: 1.1;
+}

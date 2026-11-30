@@ -20,6 +20,18 @@ export function addMonths(date: string, months: number): string {
   return toText(new Date(Date.UTC(year, month - 1 + months, Math.min(day, lastDay))));
 }
 
+/** The calendar date at `now` in `timezone` (such as America/Denver), as YYYY-MM-DD; UTC when the zone is unknown. */
+export function dateInTimezone(now: Date, timezone: string): string {
+  let format: Intl.DateTimeFormat;
+  try {
+    format = new Intl.DateTimeFormat('en-US', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' });
+  } catch {
+    return toText(now);
+  }
+  const part = (type: string) => format.formatToParts(now).find((p) => p.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
 /** 0 is Sunday. */
 export function weekday(date: string): number {
   const [year, month, day] = parts(date);

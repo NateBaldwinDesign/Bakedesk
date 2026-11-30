@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seed } from '../../tests/seed';
 import type { AvailabilityRules, Good, Order } from './model';
-import { addDays, addMonths, checkDate, checkGood, remainingCapacity, stockLeft } from './availability';
+import { addDays, addMonths, checkDate, dateInTimezone, checkGood, remainingCapacity, stockLeft } from './availability';
 
 const rules: AvailabilityRules = { paused: false, leadTimeDays: 3, maxOrdersPerDay: 3, bookingHorizonMonths: 3, blockedDates: ['2026-12-25'] };
 const today = '2026-12-01';
@@ -10,6 +10,18 @@ const good = (id: string): Good => {
   if (!found) throw new Error(id);
   return found;
 };
+
+describe('dateInTimezone', () => {
+  it("gives the shop's own date, not the server's", () => {
+    const lateEvening = new Date('2026-12-02T04:30:00Z');
+    expect(dateInTimezone(lateEvening, 'America/Denver')).toBe('2026-12-01');
+    expect(dateInTimezone(lateEvening, 'Europe/London')).toBe('2026-12-02');
+  });
+
+  it('falls back to UTC for a time zone it does not know', () => {
+    expect(dateInTimezone(new Date('2026-12-02T04:30:00Z'), 'Not/AZone')).toBe('2026-12-02');
+  });
+});
 
 describe('date math', () => {
   it('adds days and months across month ends', () => {

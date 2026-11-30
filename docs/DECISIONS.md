@@ -192,6 +192,16 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** The app now calls `settings.get` and `settings.save`, so the shop needs script 0.5.0. An older script answers "may be out of date", and the screen shows that message with a Try again button.
 - **Date:** 2026-11-30
 
+## D-035 Schedule screen (P3-T04)
+- **Context:** Plan Section 8 asks for a month calendar with order counts per day. Tapping a day opens a sheet with that day's orders, capacity used, stock left, a block or unblock control and 'Print this day'. A 'Pause orders' switch sits at the top. Orders, goods and printing aren't built yet.
+- **Decision:**
+  - A new admin action, `schedule.get` (`apps-script/src/Schedule.ts`, `src/logic/scheduleContracts.ts`), returns one month's data: today in the shop's time zone, the pause switch, the daily limit, lead time, booking window, blocked dates, and how many orders are due on each day. It reads only the `due_date` and `status` cells, and canceled orders aren't counted.
+  - Blocking and unblocking use `blocked.save`, and the pause switch uses `settings.save` (both from D-033).
+  - `src/components/dates/` holds the shared `MonthCalendar` (Mantine `Calendar`) and `formatDate`. Dates are formatted in UTC from YYYY-MM-DD text, so the phone's own time zone can't move a day.
+  - The day sheet says plainly that the order list, stock left and 'Print this day' will appear once orders and goods exist. They come with P3-T02, P3-T01 and P4-T01.
+- **Consequences:** The shop needs script 0.6.0. An older script answers "may be out of date". The calendar shares date helpers with `DatesProvider`, which pulled about 1.3 KB into the admin's first load (199.4 of 200 KB). New admin screens must stay lazy and avoid adding shared code to the shell.
+- **Date:** 2026-11-30
+
 ## Packages
 
 | Package | Why |
