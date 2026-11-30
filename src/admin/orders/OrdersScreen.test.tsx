@@ -1,0 +1,127 @@
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
+import { renderWithProviders } from '../../../tests/renderWithProviders';
+import { fail, ok, PING, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/fakeShop';
+import type { OrderSummary, OrdersListData } from '../../logic/orderContracts';
+import { saveSessionToken } from '../auth/session';
+import { OrdersScreen } from './OrdersScreen';
+
+const SHOP = `AKfycb${'f'.repeat(60)}`;
+
+const summary = (changes: Partial<OrderSummary> = {}): OrderSummary => ({
+  orderId: 'o1',
+  orderNumber: '1001',
+  status: 'Confirmed',
+  customerName: 'Ada Baker',
+  dueDate: '2026-12-24',
+  dueTime: '14:30',
+  itemSummary: '2 × Chocolate Chip +1',
+  total: 4500,
+  balanceDue: 2000,
+  customerMarkedPaid: false,
+  ...changes,
+});
+
+const list = (changes: Partial<OrdersListData> = {}): OrdersListData => ({
+  orders: [summary()],
+  requestCount: 0,
+  truncated: false,
+  problems: [],
+  ...changes,
+});
+
+const renderScreen = (options: Parameters<typeof renderWithProviders>[1] = {}) =>
+  renderWithProviders(
+    <MemoryRouter initialEntries={['/admin/orders']}>
+      <Routes>
+        <Route element={<Outlet context={{ shopId: SHOP }} />}>
+          <Route path="/admin/orders" element={<OrdersScreen />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+    options,
+  );
+
+const listRequests = (shop: ReturnType<typeof stubShop>) =>
+  sentRequests(shop)
+    .filter((r) => r.action === 'orders.list')
+    .map((r) => r.payload);
+
+beforeEach(() => saveSessionToken(SHOP, SESSION_TOKEN));
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('OrdersScreen', () => {
+  it.each(['light', 'dark'] as const)('shows order cards with status, due date and balance in %s mode', async (colorScheme) => {
+    stubShop({
+      ping: PING,
+      'orders.list': ok(list({ orders: [summary(), summary({ orderId: 'o2', customerName: 'Grace', status: 'Request', balanceDue: null, total: null, dueTime: null, customerMarkedPaid: true })] })),
+    });
+    renderScreen({ colorScheme, accent: '#2255aa' });
+    const card = await screen.findByRole('link', { name: 'Order 1001, Ada Baker' });
+    expect(card).toHaveAttribute('href', '/admin/orders/o1');
+    expect(within(card).getByText('Confirmed')).toBeInTheDocument();
+    expect(within(card).getByText('Thu, Dec 24 · 2:30 PM')).toBeInTheDocument();
+    expect(within(card).getByText('2 × Chocolate Chip +1')).toBeInTheDocument();
+    expect(within(card).getByText('$20.00 due')).toBeInTheDocument();
+    const second = screen.getByRole('link', { name: 'Order 1001, Grace' });
+    expect(within(second).getByText('Not priced yet')).toBeInTheDocument();
+    expect(within(second).getByText('Says they paid')).toBeInTheDocument();
+    expect(within(second).getByText('Thu, Dec 24')).toBeInTheDocument();
+  });
+
+  it('starts on Open, switches segments, shows the request count and searches', async () => {
+    const shop = stubShop({ ping: PING, 'orders.list': ok(list({ orders: [], requestCount: 3 })) });
+    renderScreen();
+    expect(await screen.findByText('No open orders. Orders you accept will show up here.')).toBeInTheDocument();
+    expect(screen.getByLabelText('3 new')).toBeInTheDocument();
+    expect(listRequests(shop)[0]).toEqual({ view: 'open', search: '' });
+
+    await userEvent.click(screen.getByText('Requests'));
+    expect(await screen.findByText(/No new requests/)).toBeInTheDocument();
+    expect(listRequests(shop)).toContainEqual({ view: 'requests', search: '' });
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search orders' }), 'ada');
+    expect(await screen.findByText('No orders match “ada”.')).toBeInTheDocument();
+    expect(listRequests(shop)).toContainEqual({ view: 'requests', search: 'ada' });
+  });
+
+  it('shows rows it could not read and the truncation note', async () => {
+    stubShop({
+      ping: PING,
+      'orders.list': ok(list({ truncated: true, problems: ['Orders row 4 was skipped: col "due_date" should be a date.'] })),
+    });
+    renderScreen();
+    expect(await screen.findByText('Some rows in your Orders tab couldn’t be read')).toBeInTheDocument();
+    expect(screen.getByText(/Orders row 4 was skipped/)).toBeInTheDocument();
+    expect(screen.getByText('Showing the first 200 orders. Search to find others.')).toBeInTheDocument();
+  });
+
+  it('shows a loading skeleton, then an error with Try again', async () => {
+    let reply = fail('SERVER', 'The Orders tab is missing the column "status".');
+    const shop = stubShop({ ping: PING, 'orders.list': () => reply });
+    renderScreen();
+    expect(screen.getByLabelText('Loading orders')).toBeInTheDocument();
+    expect(await screen.findByText('Couldn’t load your orders', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByText('The Orders tab is missing the column "status".')).toBeInTheDocument();
+    reply = ok(list());
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('link', { name: 'Order 1001, Ada Baker' })).toBeInTheDocument();
+    expect(listRequests(shop).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('sets the Home Screen badge to the request count where supported', async () => {
+    const setAppBadge = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'setAppBadge', { value: setAppBadge, configurable: true });
+    onTestFinished(() => {
+      Reflect.deleteProperty(navigator, 'setAppBadge');
+    });
+    stubShop({ ping: PING, 'orders.list': ok(list({ requestCount: 2 })) });
+    renderScreen();
+    await waitFor(() => expect(setAppBadge).toHaveBeenCalledWith(2));
+  });
+});

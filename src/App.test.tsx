@@ -108,10 +108,9 @@ describe('admin sign-in gate', () => {
 describe('admin', () => {
   beforeEach(() => saveSessionToken(SHOP, SESSION_TOKEN));
 
-  it('opens an empty Orders screen with five tabs and the shop name from the shop', async () => {
+  it('opens the Orders screen with five tabs and the shop name from the shop', async () => {
     renderAt('/admin');
     expect(await screen.findByRole('heading', { name: 'Orders' })).toBeInTheDocument();
-    expect(screen.getByText(/no orders yet/i)).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Crumb & Co' })).toBeInTheDocument();
 
     const nav = screen.getByRole('navigation', { name: 'Main' });

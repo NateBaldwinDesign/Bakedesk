@@ -18,7 +18,7 @@ export interface TableRead<R> {
 }
 
 /** Stops with a plain message when the tab or one of its columns is missing, instead of reading wrong cells. */
-function checkTab(env: ShopEnv, tab: TabName): void {
+export function checkTab(env: ShopEnv, tab: TabName): void {
   const headers = env.tabs.headers(tab);
   if (headers === null) throw new ShopError('SERVER', `The ${tab} tab is missing from your Sheet. Run setup to add it back.`);
   const missing = missingColumns(headers, TABS[tab]);

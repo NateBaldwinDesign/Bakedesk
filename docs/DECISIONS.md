@@ -213,6 +213,22 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** The shop needs script 0.7.0. The screen is a lazy route, so the admin's first load doesn't grow.
 - **Date:** 2026-11-30
 
+## D-037 Orders list and order detail (P3-T02, part 1)
+- **Context:** Plan Section 8 asks for an Orders list with Requests, Open, Complete and All, search, and an order detail screen. The card also includes the order editor, which is a large piece of work on its own.
+- **Decision:**
+  - The card is split. Part 1 (this one) adds the `orders.list` and `orders.get` admin actions (`apps-script/src/Orders.ts`), the Orders list and a read-only order detail screen. Part 2 adds the editor and `orders.save`. Payments and status changes stay in P3-T03.
+  - Open orders are sorted soonest due first. Complete and All are sorted newest first. One reply holds at most 200 orders; a note says so and search finds the rest.
+  - Search matches part of the customer name, the order number, or 3 or more digits of the phone number.
+  - Rows the script can't read are listed on the Orders screen in plain words. They are not written to the Log, because the list refreshes every 60 seconds and would fill it.
+  - The balance is worked out again from the total and the payments, not read from the `balance_due` cell.
+  - Cards show "2 × Chocolate Chip +1" (quantity and good name). Unit labels wait for the Goods card (P3-T01).
+  - Pull-to-refresh is a Refresh button plus a check every 60 seconds while the screen is open, with no new package. The Home Screen icon shows the number of new requests where the phone supports it (`navigator.setAppBadge`).
+  - `answers_json` holds `[{label, value}]` and `adjustments_json` holds `[{name, kind, amount}]` in cents. Broken JSON shows as empty instead of failing the order.
+  - Photos show as a count until the Drive spike (P0-S5).
+  - The Orders tab (setup checklist and list) is its own chunk that loads just after the admin shell, with "Loading orders…" meanwhile. With it in the first load, the admin came to 213 KB, over the 200 KB limit. Changing the limit needs the owner (stop-and-ask), so this fallback keeps 200 KB until the owner decides.
+- **Consequences:** The shop needs script 0.8.0. The detail screen is a lazy route.
+- **Date:** 2026-11-30
+
 ## Packages
 
 | Package | Why |

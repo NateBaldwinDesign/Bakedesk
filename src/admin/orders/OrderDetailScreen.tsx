@@ -1,0 +1,262 @@
+import type { ReactNode } from 'react';
+import { Alert, Anchor, Button, Card, Divider, Group, Skeleton, Stack, Text, Title } from '@mantine/core';
+import { IconChevronLeft } from '@tabler/icons-react';
+import { Link, useParams } from 'react-router';
+import { ApiError, friendlyError } from '../../api/client';
+import { clockTime, longDate } from '../../components/dates/formatDate';
+import { formatCents } from '../../components/formatMoney';
+import type { OrderDetail } from '../../logic/orderContracts';
+import { STATUS_COLOR } from '../../theme/shopTheme';
+import { useAdminContext } from '../shell/AdminShell';
+import { OrderStatusBadge } from './OrderStatusBadge';
+import { useOrder } from './ordersApi';
+
+const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
+const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
+const money = (cents: number | null) => (cents === null ? 'Not priced yet' : formatCents(cents));
+
+function BackToOrders() {
+  return (
+    <Button
+      component={Link}
+      to="/admin/orders"
+      variant="subtle"
+      leftSection={<IconChevronLeft aria-hidden size={20} />}
+      mih={44}
+      px="xs"
+      style={{ alignSelf: 'flex-start' }}
+    >
+      Back to Orders
+    </Button>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card withBorder component="section" aria-label={title}>
+      <Stack gap="xs">
+        <Title order={3} size="h4">
+          {title}
+        </Title>
+        {children}
+      </Stack>
+    </Card>
+  );
+}
+
+function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <Group justify="space-between" wrap="nowrap" gap="sm">
+      <Text size="sm" fw={strong ? 600 : undefined}>
+        {label}
+      </Text>
+      <Text size="sm" fw={strong ? 600 : undefined} style={{ flexShrink: 0 }}>
+        {value}
+      </Text>
+    </Group>
+  );
+}
+
+const phoneDigits = (phone: string) => phone.replace(/[^\d+]/g, '');
+
+function CustomerSection({ order }: { order: OrderDetail }) {
+  const digits = phoneDigits(order.customerPhone);
+  return (
+    <Section title="Customer">
+      <Text fw={600} style={wrap}>
+        {order.customerName || 'No name'}
+      </Text>
+      {digits && (
+        <Group gap="md">
+          <Anchor href={`tel:${digits}`} mih={44} display="inline-flex" style={{ alignItems: 'center' }}>
+            Call {order.customerPhone}
+          </Anchor>
+          <Anchor href={`sms:${digits}`} mih={44} display="inline-flex" style={{ alignItems: 'center' }}>
+            Text
+          </Anchor>
+        </Group>
+      )}
+      {order.customerEmail && (
+        <Anchor href={`mailto:${order.customerEmail}`} mih={44} display="inline-flex" style={{ alignItems: 'center', ...wrap }}>
+          {order.customerEmail}
+        </Anchor>
+      )}
+    </Section>
+  );
+}
+
+function dueLine(order: OrderDetail): string {
+  if (!order.dueDate) return 'No due date';
+  return order.dueTime ? `${longDate(order.dueDate)} at ${clockTime(order.dueTime)}` : longDate(order.dueDate);
+}
+
+function TotalsSection({ order }: { order: OrderDetail }) {
+  return (
+    <Section title="Totals">
+      <Row label="Subtotal" value={money(order.subtotal)} />
+      {order.adjustments.map((adjustment, index) => (
+        <Row
+          key={`${adjustment.name}-${index}`}
+          label={adjustment.name}
+          value={adjustment.kind === 'discount' ? `−${formatCents(Math.abs(adjustment.amount))}` : formatCents(adjustment.amount)}
+        />
+      ))}
+      <Row label="Total" value={money(order.total)} strong />
+      {order.depositRequired !== null && order.depositRequired > 0 && <Row label="Deposit needed" value={formatCents(order.depositRequired)} />}
+      <Row label="Paid so far" value={formatCents(order.amountPaid)} />
+      <Row label="Balance due" value={money(order.balanceDue)} strong />
+    </Section>
+  );
+}
+
+function OrderBody({ order }: { order: OrderDetail }) {
+  return (
+    <Stack gap="md">
+      <Group justify="space-between" wrap="nowrap" align="flex-start">
+        <Title order={2} style={wrap}>
+          Order {order.orderNumber}
+        </Title>
+        <OrderStatusBadge status={order.status} />
+      </Group>
+      {order.customerMarkedPaidAt && (
+        <Alert color={STATUS_COLOR.warning} title="The customer says they sent payment">
+          Check that it arrived, then record the payment.
+        </Alert>
+      )}
+      <CustomerSection order={order} />
+      <Section title="Due">
+        <Text size="sm">{dueLine(order)}</Text>
+        <Text size="sm">{order.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}</Text>
+        {order.fulfillment === 'delivery' && order.address && (
+          <Text size="sm" style={wrap}>
+            {order.address}
+          </Text>
+        )}
+      </Section>
+      <Section title="Items">
+        {order.lines.length === 0 ? (
+          <Text size="sm" c="dimmed">
+            No items yet.
+          </Text>
+        ) : (
+          order.lines.map((line, index) => (
+            <Stack key={line.lineNo} gap={2}>
+              {index > 0 && <Divider mb="xs" />}
+              <Group justify="space-between" wrap="nowrap" align="flex-start" gap="sm">
+                <Text size="sm" style={wrap}>
+                  {line.qty} × {line.goodName}
+                  {line.variant ? ` (${line.variant})` : ''}
+                </Text>
+                <Text size="sm" style={{ flexShrink: 0 }}>
+                  {money(line.lineTotal)}
+                </Text>
+              </Group>
+              {line.itemNote && (
+                <Text size="sm" c="dimmed" style={wrap}>
+                  {line.itemNote}
+                </Text>
+              )}
+            </Stack>
+          ))
+        )}
+      </Section>
+      <TotalsSection order={order} />
+      {order.answers.length > 0 && (
+        <Section title="Order form answers">
+          {order.answers.map((answer, index) => (
+            <Stack key={`${answer.label}-${index}`} gap={0}>
+              <Text size="sm" fw={500} style={wrap}>
+                {answer.label}
+              </Text>
+              <Text size="sm" style={wrap}>
+                {answer.value || '—'}
+              </Text>
+            </Stack>
+          ))}
+        </Section>
+      )}
+      {(order.customerNotes || order.internalNotes || order.photoCount > 0) && (
+        <Section title="Notes">
+          {order.customerNotes && (
+            <Text size="sm" style={wrap}>
+              <Text span fw={500}>
+                From the customer:{' '}
+              </Text>
+              {order.customerNotes}
+            </Text>
+          )}
+          {order.internalNotes && (
+            <Text size="sm" style={wrap}>
+              <Text span fw={500}>
+                Your notes:{' '}
+              </Text>
+              {order.internalNotes}
+            </Text>
+          )}
+          {order.photoCount > 0 && (
+            <Text size="sm" c="dimmed">
+              {order.photoCount === 1 ? 'The customer sent 1 photo.' : `The customer sent ${order.photoCount} photos.`}
+            </Text>
+          )}
+        </Section>
+      )}
+      <Section title="Payments">
+        {order.payments.length === 0 ? (
+          <Text size="sm" c="dimmed">
+            No payments recorded yet.
+          </Text>
+        ) : (
+          order.payments.map((payment) => (
+            <Stack key={payment.paymentId} gap={0}>
+              <Row
+                label={[payment.date ? longDate(payment.date) : 'No date', payment.method].filter(Boolean).join(' · ')}
+                value={formatCents(payment.amount)}
+              />
+              {payment.note && (
+                <Text size="sm" c="dimmed" style={wrap}>
+                  {payment.note}
+                </Text>
+              )}
+            </Stack>
+          ))
+        )}
+      </Section>
+    </Stack>
+  );
+}
+
+/** One order, read-only for now; editing comes in the next part of the card (plan Section 8). */
+export function OrderDetailScreen() {
+  const { shopId } = useAdminContext();
+  const { orderId = '' } = useParams();
+  const order = useOrder(shopId, orderId);
+  const notFound = order.error instanceof ApiError && order.error.code === 'NOT_FOUND';
+
+  return (
+    <Stack gap="md">
+      <BackToOrders />
+      {order.isPending ? (
+        <Stack gap="sm" aria-label="Loading the order">
+          <Skeleton height={36} width="60%" />
+          <Skeleton height={120} />
+          <Skeleton height={160} />
+        </Stack>
+      ) : notFound ? (
+        <Alert color={STATUS_COLOR.warning} title="Order not found">
+          This order may have been removed from your Sheet.
+        </Alert>
+      ) : order.isError ? (
+        <Alert color={STATUS_COLOR.error} title="Couldn’t load this order">
+          <Stack gap="sm" align="flex-start">
+            <Text size="sm">{errorText(order.error)}</Text>
+            <Button variant="light" onClick={() => void order.refetch()}>
+              Try again
+            </Button>
+          </Stack>
+        </Alert>
+      ) : (
+        <OrderBody order={order.data} />
+      )}
+    </Stack>
+  );
+}

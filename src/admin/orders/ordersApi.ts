@@ -1,0 +1,34 @@
+/** The Orders list and order detail, through the shop script (plan Section 8). */
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { ApiError } from '../../api/client';
+import { orderDetailSchema, ordersListDataSchema, type OrderView } from '../../logic/orderContracts';
+import { adminCall } from '../auth/authApi';
+
+export const ordersKey = (shopId: string) => ['orders', shopId];
+
+/** New requests show up without a refresh; the list asks again this often while open. */
+export const ORDERS_POLL_MS = 60_000;
+
+const worthRetrying = (failures: number, error: unknown) =>
+  !(error instanceof ApiError && (error.code === 'NOT_FOUND' || error.code === 'UNAUTHORIZED')) && failures < 1;
+
+export function useOrders(shopId: string, view: OrderView, search: string) {
+  return useQuery({
+    queryKey: [...ordersKey(shopId), 'list', view, search],
+    queryFn: async ({ signal }) =>
+      (await adminCall(shopId, 'orders.list', { schema: ordersListDataSchema, payload: { view, search }, signal })).data,
+    retry: worthRetrying,
+    refetchInterval: ORDERS_POLL_MS,
+    // Keeps the last list on screen while another segment or search loads.
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useOrder(shopId: string, orderId: string) {
+  return useQuery({
+    queryKey: [...ordersKey(shopId), 'detail', orderId],
+    queryFn: async ({ signal }) =>
+      (await adminCall(shopId, 'orders.get', { schema: orderDetailSchema, payload: { orderId }, signal })).data,
+    retry: worthRetrying,
+  });
+}
