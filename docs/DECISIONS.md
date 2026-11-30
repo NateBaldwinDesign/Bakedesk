@@ -271,7 +271,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
   - On the first upload, the script makes `BakeDesk - {shop name}/Photos/Goods` at the top of My Drive and saves the folder IDs in Settings (`drive_root_id`, `drive_goods_photos_id`). It never searches Drive by name. If a saved folder was deleted, it makes a new one. The baker can move the folder anywhere.
   - The browser shrinks each photo to at most 1,600 px on its longer side, as a JPEG, before sending it (`goods.uploadImage`, 4 MB limit). Each photo is shared as "anyone with the link can view" so the storefront can show it.
   - Replacing a photo moves the old file to the Drive trash. If that fails, a warning goes in the Log tab.
-  - Photo links use the `drive.google.com/thumbnail` style until the owner's iPhone test (P0-S5) on the new **Test photo links** screen says otherwise; the other style (`lh3.googleusercontent.com`) is ready in `src/logic/drive.ts`.
+  - Photo links use the `drive.google.com/thumbnail` style. In the owner's iPhone test (P0-S5, 2026-11-30) both styles loaded in the Home Screen app; Style A was kept because it is Google's documented Drive address. The `lh3.googleusercontent.com` style stays in `src/logic/drive.ts` as a fallback.
 - **Consequences:** The shop needs script 0.11.0, the new `appsscript.json`, and `authorize` run once more to approve Drive. Files made by hand in Drive can't be used as good photos.
 - **Date:** 2026-11-30
 

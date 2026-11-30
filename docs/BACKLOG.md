@@ -68,7 +68,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 ### P0-S5 Drive assets
 - **Goal:** choose a Drive image URL style and confirm uploads and Doc export.
 - **Acceptance:** one URL style loads reliably in the installed app; a 1,600 px base64 JPEG uploads through `doPost`; a Doc exports to HTML. **Depends on:** P0-S1.
-- **Status:** uploads are built (P3-T01 part 2). Waiting on the owner: open **Goods > a good > Test photo links** in the Home Screen app and report which style loads. The Doc export is checked in P3-T01 part 3.
+- **Status:** photo part done (2026-11-30): uploads work, and both link styles load in the Home Screen app, so the app keeps Style A (`drive.google.com/thumbnail`). The Doc export is checked in P3-T01 part 3.
 
 ### P0-S6 Owner setup run-through (owner)
 - **Goal:** time setup by following `docs/SETUP.md`. **Acceptance:** under 15 minutes, friction noted. **Depends on:** P0-S1.
