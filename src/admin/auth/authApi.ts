@@ -42,10 +42,10 @@ export const signOut = (shopId: string) => adminCall(shopId, 'auth.logout', { sc
 export const signInErrorMessage = (error: unknown) =>
   error instanceof ApiError ? error.message : 'Sign-in did not work. Try again.';
 
+/** True inside the app added to the iPhone Home Screen, which keeps its own storage apart from Safari. */
+export const isHomeScreenApp = () =>
+  window.matchMedia?.('(display-mode: standalone)').matches === true ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true;
+
 /** A name for this device in the shop's Sessions tab. */
-export function deviceLabel(): string {
-  const standalone =
-    window.matchMedia?.('(display-mode: standalone)').matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  return standalone ? 'Home Screen app' : 'Browser';
-}
+export const deviceLabel = () => (isHomeScreenApp() ? 'Home Screen app' : 'Browser');

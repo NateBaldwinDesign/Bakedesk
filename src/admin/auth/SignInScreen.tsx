@@ -6,7 +6,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { authPairRedeemPayloadSchema } from '../../logic/contracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
-import { deviceLabel, signInErrorMessage, signInWithGoogle, signInWithPairCode } from './authApi';
+import { deviceLabel, isHomeScreenApp, signInErrorMessage, signInWithGoogle, signInWithPairCode } from './authApi';
 import { renderGoogleButton } from './googleIdentity';
 import { saveSessionToken } from './session';
 import classes from './SignInScreen.module.css';
@@ -23,6 +23,8 @@ const codeIsValid = (code: string) => authPairRedeemPayloadSchema.shape.code.saf
 export function SignInScreen({ shopId, googleClientId }: SignInScreenProps) {
   const [error, setError] = useState<string | null>(null);
   const online = useNetwork().online;
+  // Pairing is mainly for the Home Screen app, so elsewhere it stays tucked behind a link.
+  const [showCode, setShowCode] = useState(() => !googleClientId || isHomeScreenApp());
 
   const signedIn = (token: string) => saveSessionToken(shopId, token);
   const google = useMutation({
@@ -70,23 +72,32 @@ export function SignInScreen({ shopId, googleClientId }: SignInScreenProps) {
         </Text>
       )}
 
-      <Divider label="or use a pairing code" labelPosition="center" />
+      {!showCode && (
+        <Anchor component="button" type="button" size="sm" onClick={() => setShowCode(true)}>
+          Signing in to the iPhone Home Screen app? Use a pairing code
+        </Anchor>
+      )}
 
-      <form onSubmit={form.onSubmit(({ code }) => pair.mutate(code))} noValidate>
-        <Stack gap="sm">
-          <TextInput
-            label="Pairing code"
-            description="On a signed-in device, open More, then Pair a device."
-            autoComplete="one-time-code"
-            autoCapitalize="characters"
-            spellCheck={false}
-            {...form.getInputProps('code')}
-          />
-          <Button type="submit" variant="light" loading={pair.isPending} disabled={!online}>
-            Use code
-          </Button>
+      {showCode && (
+        <Stack gap="lg">
+          <Divider label="or use a pairing code" labelPosition="center" />
+          <form onSubmit={form.onSubmit(({ code }) => pair.mutate(code))} noValidate>
+            <Stack gap="sm">
+              <TextInput
+                label="Pairing code"
+                description="On a computer where you’re signed in, open More in the bottom menu, then Pair a device."
+                autoComplete="one-time-code"
+                autoCapitalize="characters"
+                spellCheck={false}
+                {...form.getInputProps('code')}
+              />
+              <Button type="submit" variant="light" loading={pair.isPending} disabled={!online}>
+                Use code
+              </Button>
+            </Stack>
+          </form>
         </Stack>
-      </form>
+      )}
 
       <Anchor component={Link} to="/" size="sm">
         Back to the storefront

@@ -33,6 +33,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+const openPairing = () => userEvent.click(screen.getByRole('button', { name: /Use a pairing code/ }));
+
 describe('SignInScreen', () => {
   it.each(['light', 'dark'] as const)('signs the owner in with Google and keeps the session (%s mode)', async (scheme) => {
     const shop = stubShop({ 'auth.login': SESSION });
@@ -59,6 +61,7 @@ describe('SignInScreen', () => {
   it('signs in with a pairing code typed with a dash and lower-case letters', async () => {
     const shop = stubShop({ 'auth.pairRedeem': SESSION });
     show();
+    await openPairing();
     await userEvent.type(screen.getByLabelText('Pairing code'), 'abcd-efgh');
     await userEvent.click(screen.getByRole('button', { name: 'Use code' }));
     await waitFor(() => expect(readSessionToken(SHOP)).toBe(SESSION_TOKEN));
@@ -68,10 +71,23 @@ describe('SignInScreen', () => {
   it('checks the code length before calling the shop', async () => {
     const shop = stubShop({});
     show();
+    await openPairing();
     await userEvent.type(screen.getByLabelText('Pairing code'), 'ABC');
     await userEvent.click(screen.getByRole('button', { name: 'Use code' }));
     expect(await screen.findByText('Enter the 8-character code from your signed-in device.')).toBeInTheDocument();
     expect(shop).not.toHaveBeenCalled();
+  });
+
+  it('keeps the pairing code tucked away in a browser', () => {
+    show();
+    expect(screen.queryByRole('textbox', { name: 'Pairing code' })).not.toBeInTheDocument();
+  });
+
+  it('shows the pairing code straight away in the Home Screen app', () => {
+    vi.stubGlobal('navigator', { ...navigator, standalone: true });
+    show();
+    expect(screen.getByRole('textbox', { name: 'Pairing code' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Use a pairing code/ })).not.toBeInTheDocument();
   });
 
   it('offers only pairing when the site has no Google client ID', () => {

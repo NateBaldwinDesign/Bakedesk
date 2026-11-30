@@ -5,3 +5,8 @@
   width: 100%;
   min-height: 44px;
 }
+
+/* Google's button is a frame; matching its color scheme stops browsers painting a white box behind it in dark mode. */
+.google iframe {
+  color-scheme: normal;
+}
