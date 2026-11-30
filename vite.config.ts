@@ -58,7 +58,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
         globIgnores: ['script/**'],
         navigateFallback: 'index.html',
         // The shop script files are for the baker to open and copy, not app pages.

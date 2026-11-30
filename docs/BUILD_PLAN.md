@@ -153,7 +153,7 @@ The agent must pause for the owner:
 | Recipe storage | Google Doc holds the method; Sheet rows hold ingredient quantities | ⚠️ |
 | Reviews, discount codes, dashboard | Late-phase extras | ⚠️ |
 
-**Out of scope for v1:** card processing, shipping or delivery logistics, tax filing, a marketplace, SMS (not free), customer accounts, in-app customer chat, native apps, a shared multi-tenant server, high-contrast and low-contrast color schemes, customer-chosen colors, custom fonts.
+**Out of scope for v1:** card processing, shipping or delivery logistics, tax filing, a marketplace, SMS (not free), customer accounts, in-app customer chat, native apps, a shared multi-tenant server, high-contrast and low-contrast color schemes, customer-chosen colors, custom fonts beyond the one heading font (D-042).
 
 **Deliberate improvements over Bakesy:** line-level options so the Bake List totals by flavor; built-in Open Orders and Bake List prints; an 'I sent payment' button that alerts the baker; a 'send by text' share sheet with a prefilled message; per-date stock limits and a daily order cap that reserve capacity as requests arrive; all data, photos and recipes usable directly in Sheets, Drive and Docs; and a one-color shop theme that stays readable in light and dark mode whatever color the baker picks.
 
@@ -437,6 +437,7 @@ The Print tab opens a **Print Center** with two reports: the **Open Orders sheet
 
 - The preview uses the same React components as the printout, styled by `print.css`. The Print button calls `window.print()`, which opens the iPhone print sheet (AirPrint, or Save as PDF from the share control).
 - `@media print` hides all app chrome. Set `@page` margins to 0.4 in and request landscape for the Open Orders sheet. iPhone WebKit may ignore the orientation hint, so design both reports to read well in portrait; treat portrait as the guaranteed baseline and verify in spike S4.
+- Report titles and the shop name in Bitter (the heading font), table text in the system font.
 - Black on white, at least 10 pt, 1 px table borders, whatever the shop's accent color or the device's color scheme. `print.css` resets Mantine's color variables to black and white inside `@media print`; this is the one place color literals are allowed.
 - The header row repeats on every page (`thead` as `table-header-group`), rows never split across pages, and day headings stay with their first row.
 - Header: shop name, report title, filter summary and printed timestamp. Footer: totals.
@@ -674,7 +675,7 @@ Pin one exact version for every `@mantine/*` package and upgrade them together. 
 | Tap targets of at least 44 px | Default `size` for `Button`, `ActionIcon`, `SegmentedControl`, `Tabs`, `Chip`, `Checkbox`, `Radio`, `Switch` and inputs set so the hit area is at least 44 px; where a Mantine size is smaller, set the component's height variable in `theme.components`. A test renders each and checks the computed size. |
 | Input text at least 16 px | `TextInput`, `Textarea`, `NumberInput`, `Select`, `Autocomplete`, `PasswordInput`, `DatePickerInput` and `TimeInput` default to a size whose font size is 16 px, or override `--input-fz` to `16px`. A test checks it. |
 | Legible at larger text sizes | Font sizes in `rem`; `scale: 1`; no fixed heights on text containers |
-| One look | `fontFamily` is the system stack (no font downloads); `defaultRadius: 'md'`; `cursorType: 'pointer'`; `respectReducedMotion: true`; `focusRing: 'auto'` |
+| One look | `fontFamily` is the system stack; headings use the self-hosted Bitter slab serif, the only font download (D-042); radius grows with size (controls `md` 10 px, cards `lg` 14 px, sheets `xl` 20 px); badges are soft (`light`) in sentence case; `defaultRadius: 'md'`; `cursorType: 'pointer'`; `respectReducedMotion: true`; `focusRing: 'auto'` |
 | Colors | `primaryColor: 'accent'`, `autoContrast: false` (contrast comes from Chromagentic), and no color values in this file |
 
 ### 14.3 Component choices
@@ -713,6 +714,7 @@ Use the Mantine component before writing a custom one. Custom components live in
 - Use Mantine's `classNames` and `vars` to restyle a component part; never target Mantine's internal class names.
 - Every icon-only control has an `aria-label`. Every input has a visible `label`.
 - Status chips pair color with text, never color alone.
+- The look is a "farmstand market sign" (D-042): one bold Bitter title per screen, everything else quiet. Thin lines instead of shadows, tint instead of fill. A filled button means the screen's one main action; other actions are `light`, `default` or `subtle`. Lists of records are iOS-style grouped lists with inset dividers. Motion only answers a tap.
 
 ## 15. Theming and color: Chromagentic in Mantine
 

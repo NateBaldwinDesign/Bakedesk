@@ -56,7 +56,7 @@ afterEach(() => {
 });
 
 describe('OrdersScreen', () => {
-  it.each(['light', 'dark'] as const)('shows order cards with status, due date and balance in %s mode', async (colorScheme) => {
+  it.each(['light', 'dark'] as const)('shows orders as one grouped list with status, due date and balance in %s mode', async (colorScheme) => {
     stubShop({
       ping: PING,
       'orders.list': ok(list({ orders: [summary(), summary({ orderId: 'o2', customerName: 'Grace', status: 'Request', balanceDue: null, total: null, dueTime: null, customerMarkedPaid: true })] })),
@@ -72,6 +72,8 @@ describe('OrdersScreen', () => {
     expect(within(second).getByText('Not priced yet')).toBeInTheDocument();
     expect(within(second).getByText('Says they paid')).toBeInTheDocument();
     expect(within(second).getByText('Thu, Dec 24')).toBeInTheDocument();
+    const group = screen.getByRole('list', { name: 'Orders' });
+    expect(within(group).getAllByRole('listitem')).toHaveLength(2);
   });
 
   it('starts on Open, switches segments, shows the request count and searches', async () => {

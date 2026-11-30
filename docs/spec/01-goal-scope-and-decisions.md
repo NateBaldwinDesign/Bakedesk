@@ -36,7 +36,7 @@
 | Recipe storage | Google Doc holds the method; Sheet rows hold ingredient quantities | ⚠️ |
 | Reviews, discount codes, dashboard | Late-phase extras | ⚠️ |
 
-**Out of scope for v1:** card processing, shipping or delivery logistics, tax filing, a marketplace, SMS (not free), customer accounts, in-app customer chat, native apps, a shared multi-tenant server, high-contrast and low-contrast color schemes, customer-chosen colors, custom fonts.
+**Out of scope for v1:** card processing, shipping or delivery logistics, tax filing, a marketplace, SMS (not free), customer accounts, in-app customer chat, native apps, a shared multi-tenant server, high-contrast and low-contrast color schemes, customer-chosen colors, custom fonts beyond the one heading font (D-042).
 
 **Deliberate improvements over Bakesy:** line-level options so the Bake List totals by flavor; built-in Open Orders and Bake List prints; an 'I sent payment' button that alerts the baker; a 'send by text' share sheet with a prefilled message; per-date stock limits and a daily order cap that reserve capacity as requests arrive; all data, photos and recipes usable directly in Sheets, Drive and Docs; and a one-color shop theme that stays readable in light and dark mode whatever color the baker picks.
 

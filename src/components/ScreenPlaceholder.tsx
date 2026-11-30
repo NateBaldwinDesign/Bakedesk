@@ -12,7 +12,7 @@ interface ScreenPlaceholderProps {
 export function ScreenPlaceholder({ title, children, order = 2 }: ScreenPlaceholderProps) {
   return (
     <Stack gap="xs">
-      <Title order={order} size="h2">
+      <Title order={order} size={order === 1 ? 'h1' : 'h2'}>
         {title}
       </Title>
       <Text c="dimmed">{children}</Text>

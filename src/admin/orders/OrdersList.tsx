@@ -15,7 +15,7 @@ import {
   Title,
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
-import { IconPlus, IconRefresh, IconSearch } from '@tabler/icons-react';
+import { IconChevronRight, IconPlus, IconRefresh, IconSearch } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
 import { clockTime, shortDate } from '../../components/dates/formatDate';
@@ -26,6 +26,7 @@ import { useAdminContext } from '../shell/AdminShell';
 import { OrderStatusBadge } from './OrderStatusBadge';
 import { useOrders } from './ordersApi';
 import { SetupChecklist } from './SetupChecklist';
+import classes from './OrdersList.module.css';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 
@@ -57,32 +58,39 @@ function useAppBadge(count: number | undefined) {
   }, [count]);
 }
 
-function OrderCard({ order }: { order: OrderSummary }) {
+function OrderRow({ order }: { order: OrderSummary }) {
   return (
-    <Card withBorder component={Link} to={`/admin/orders/${encodeURIComponent(order.orderId)}`} aria-label={`Order ${order.orderNumber}, ${order.customerName}`}>
-      <Stack gap={4}>
-        <Group justify="space-between" wrap="nowrap" align="flex-start">
-          <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
-            {order.customerName || 'No name'}
+    <li className={classes.item}>
+      <Link
+        to={`/admin/orders/${encodeURIComponent(order.orderId)}`}
+        aria-label={`Order ${order.orderNumber}, ${order.customerName}`}
+        className={classes.row}
+      >
+        <Stack gap={2} className={classes.body}>
+          <Group justify="space-between" wrap="nowrap" align="flex-start">
+            <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
+              {order.customerName || 'No name'}
+            </Text>
+            <OrderStatusBadge status={order.status} />
+          </Group>
+          <Text size="sm">{dueText(order)}</Text>
+          <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
+            {order.itemSummary}
           </Text>
-          <OrderStatusBadge status={order.status} />
-        </Group>
-        <Text size="sm">{dueText(order)}</Text>
-        <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
-          {order.itemSummary}
-        </Text>
-        <Group justify="space-between" gap="xs">
-          <Text size="sm" fw={500}>
-            {balanceText(order)}
-          </Text>
-          {order.customerMarkedPaid && (
-            <Badge color={STATUS_COLOR.warning} variant="outline">
-              Says they paid
-            </Badge>
-          )}
-        </Group>
-      </Stack>
-    </Card>
+          <Group justify="space-between" gap="xs">
+            <Text size="sm" fw={500}>
+              {balanceText(order)}
+            </Text>
+            {order.customerMarkedPaid && (
+              <Badge color={STATUS_COLOR.warning} variant="outline">
+                Says they paid
+              </Badge>
+            )}
+          </Group>
+        </Stack>
+        <IconChevronRight aria-hidden size={20} className={classes.chevron} />
+      </Link>
+    </li>
   );
 }
 
@@ -175,7 +183,11 @@ export function OrdersList() {
           {orders.data.orders.length === 0 ? (
             <Text c="dimmed">{debouncedSearch ? `No orders match “${debouncedSearch}”.` : EMPTY_TEXT[view]}</Text>
           ) : (
-            orders.data.orders.map((order) => <OrderCard key={order.orderId} order={order} />)
+            <Card withBorder padding={0} component="ul" className={classes.group} aria-label="Orders">
+              {orders.data.orders.map((order) => (
+                <OrderRow key={order.orderId} order={order} />
+              ))}
+            </Card>
           )}
           {orders.data.truncated && (
             <Text size="sm" c="dimmed">

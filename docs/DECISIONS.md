@@ -275,6 +275,18 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** The shop needs script 0.11.0, the new `appsscript.json`, and `authorize` run once more to approve Drive. Files made by hand in Drive can't be used as good photos.
 - **Date:** 2026-11-30
 
+## D-042 Visual refresh: "farmstand market sign" (UI-V01)
+- **Context:** The owner found the look too much like an Android (Material) app. The app is used on the web and on iPhone, and should feel like a professional bakery or farmstand ordering app, inspired by the Annathan Farms logo's lettering. Designed with the `frontend-design` and UI/UX Pro Max skills.
+- **Decision:**
+  - Headings use **Bitter**, a free (OFL-1.1) slab serif close to the logo's lettering, self-hosted from `@fontsource-variable/bitter`. Only the Latin file (34 KB) is loaded and precached for offline use; body text stays the system font (SF on Apple devices). Fallbacks: Rockwell, Roboto Slab, Georgia.
+  - Colors, color generation and the Appearance controls are unchanged; the default accent stays deep olive.
+  - Less accent fill: badges are soft and in sentence case; only each screen's main action is a filled button.
+  - Thin lines instead of shadows; corners grow with size (10, 14, 20 px). The Orders list is one grouped list with inset dividers and chevrons. Goods stay as cards because they have photos.
+  - Phone tabs are iOS-style: the current tab is tinted, with no bar or weight change. Header and tab bar are frosted. The side navigation's current row is tinted, without the left bar.
+  - Order totals are set in Bitter. Standalone pages use the large title size. Prints will use Bitter for titles (print-report skill).
+- **Consequences:** One 34 KB font file; JS budgets are unchanged. The plan's "no custom fonts" rule now allows this one heading font.
+- **Date:** 2026-11-30
+
 ## Packages
 
 | Package | Why |
@@ -287,6 +299,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 | `@mantine/core`, `@mantine/hooks`, `@mantine/form`, `@mantine/dates`, `@mantine/notifications`, `@mantine/modals`, `@mantine/store` | UI layer (D-003) |
 | `dayjs` | Required by `@mantine/dates`; used only in `src/components/dates/` |
 | `zod` | Request and response validation, shared with Apps Script |
+| `@fontsource-variable/bitter` | Self-hosted Bitter heading font, OFL-1.1, Latin file only (UI-V01, D-042) |
 | `colorjs.io` | Runtime dependency of Chromagentic (D-013) |
 | `vite`, `@vitejs/plugin-react` | Dev server and production build |
 | `vite-plugin-pwa` | Service worker and web app manifest |

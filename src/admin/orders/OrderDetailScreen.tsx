@@ -50,7 +50,8 @@ function Row({ label, value, strong = false }: { label: string; value: string; s
       <Text size="sm" fw={strong ? 600 : undefined}>
         {label}
       </Text>
-      <Text size="sm" fw={strong ? 600 : undefined} style={{ flexShrink: 0 }}>
+      {/* Totals are set in the heading font, like the price board at a farm stand. */}
+      <Text size={strong ? 'lg' : 'sm'} fw={strong ? 650 : undefined} ff={strong ? 'heading' : undefined} style={{ flexShrink: 0 }}>
         {value}
       </Text>
     </Group>

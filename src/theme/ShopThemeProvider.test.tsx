@@ -33,7 +33,7 @@ describe.each(['light', 'dark'] as const)('the shop theme in %s mode', (scheme) 
     renderWithProviders(
       <>
         <Button>Save</Button>
-        <Badge color={STATUS_COLOR.success}>Paid</Badge>
+        <Badge variant="filled" color={STATUS_COLOR.success}>Paid</Badge>
         <TextInput label="Name" />
       </>,
       { accent: ACCENT, colorScheme: scheme },

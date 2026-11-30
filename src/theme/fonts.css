@@ -1,0 +1,8 @@
+/* Bitter, the heading font (D-042). Only the Latin file is loaded, so the app precaches one small font. */
+@font-face {
+  font-family: 'Bitter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/bitter/files/bitter-latin-wght-normal.woff2') format('woff2-variations');
+}

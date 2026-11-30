@@ -3,7 +3,7 @@ import { DEFAULT_THEME, isVirtualColor, mergeMantineTheme, mergeThemeOverrides }
 import { FEEDBACK_NAMES } from '../logic/contracts';
 import { buildShopTheme } from '../logic/theme';
 import { DEFAULT_SHOP_THEME } from './generated/defaultTheme';
-import { mantineTheme } from './mantineTheme';
+import { HEADING_FONT, mantineTheme } from './mantineTheme';
 import { STATUS_COLOR, UNUSED_MANTINE_HUES, toMantine, variantColorResolver } from './shopTheme';
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -100,5 +100,18 @@ describe('variantColorResolver', () => {
   it('leaves other variants to Mantine, which reads the variables above', () => {
     expect(resolve('accent', 'light').color).toBe('var(--mantine-color-accent-light-color)');
     expect(resolve('accent', 'outline').color).toBe('var(--mantine-color-accent-outline)');
+  });
+});
+
+describe('the farmstand look (D-042)', () => {
+  it('sets headings in Bitter and keeps the system font for body text', () => {
+    expect(theme.headings.fontFamily).toBe(HEADING_FONT);
+    expect(HEADING_FONT.startsWith("'Bitter Variable'")).toBe(true);
+    expect(theme.fontFamily).not.toContain('Bitter');
+  });
+
+  it('keeps the shop accent and uses soft badges', () => {
+    expect(theme.primaryColor).toBe('accent');
+    expect(theme.components.Badge?.defaultProps?.variant).toBe('light');
   });
 });

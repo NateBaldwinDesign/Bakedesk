@@ -33,7 +33,7 @@ Pin one exact version for every `@mantine/*` package and upgrade them together. 
 | Tap targets of at least 44 px | Default `size` for `Button`, `ActionIcon`, `SegmentedControl`, `Tabs`, `Chip`, `Checkbox`, `Radio`, `Switch` and inputs set so the hit area is at least 44 px; where a Mantine size is smaller, set the component's height variable in `theme.components`. A test renders each and checks the computed size. |
 | Input text at least 16 px | `TextInput`, `Textarea`, `NumberInput`, `Select`, `Autocomplete`, `PasswordInput`, `DatePickerInput` and `TimeInput` default to a size whose font size is 16 px, or override `--input-fz` to `16px`. A test checks it. |
 | Legible at larger text sizes | Font sizes in `rem`; `scale: 1`; no fixed heights on text containers |
-| One look | `fontFamily` is the system stack (no font downloads); `defaultRadius: 'md'`; `cursorType: 'pointer'`; `respectReducedMotion: true`; `focusRing: 'auto'` |
+| One look | `fontFamily` is the system stack; headings use the self-hosted Bitter slab serif, the only font download (D-042); radius grows with size (controls `md` 10 px, cards `lg` 14 px, sheets `xl` 20 px); badges are soft (`light`) in sentence case; `defaultRadius: 'md'`; `cursorType: 'pointer'`; `respectReducedMotion: true`; `focusRing: 'auto'` |
 | Colors | `primaryColor: 'accent'`, `autoContrast: false` (contrast comes from Chromagentic), and no color values in this file |
 
 ### 14.3 Component choices
@@ -72,4 +72,5 @@ Use the Mantine component before writing a custom one. Custom components live in
 - Use Mantine's `classNames` and `vars` to restyle a component part; never target Mantine's internal class names.
 - Every icon-only control has an `aria-label`. Every input has a visible `label`.
 - Status chips pair color with text, never color alone.
+- The look is a "farmstand market sign" (D-042): one bold Bitter title per screen, everything else quiet. Thin lines instead of shadows, tint instead of fill. A filled button means the screen's one main action; other actions are `light`, `default` or `subtle`. Lists of records are iOS-style grouped lists with inset dividers. Motion only answers a tap.
 
