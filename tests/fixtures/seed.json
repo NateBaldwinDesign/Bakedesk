@@ -1,0 +1,70 @@
+{
+  "categories": [
+    { "categoryId": "cookies", "name": "Cookies", "sort": 1 },
+    { "categoryId": "bread", "name": "Bread", "sort": 2 }
+  ],
+  "goods": [
+    {
+      "goodId": "choc", "name": "Chocolate Chip Cookies", "categoryId": "cookies", "status": "Active", "sellable": true,
+      "priceType": "fixed", "price": 1800, "unitLabel": "dozen", "piecesPerUnit": 12, "minQty": null, "maxQty": null, "qtyStep": null,
+      "options": [], "availableDates": [], "availableWeekdays": [], "stockMode": "none", "stock": null
+    },
+    {
+      "goodId": "snick", "name": "Snickerdoodle Cookies", "categoryId": "cookies", "status": "Active", "sellable": true,
+      "priceType": "fixed", "price": 1800, "unitLabel": "dozen", "piecesPerUnit": 12, "minQty": null, "maxQty": null, "qtyStep": null,
+      "options": [], "availableDates": [], "availableWeekdays": [], "stockMode": "none", "stock": null
+    },
+    {
+      "goodId": "sour", "name": "Sourdough Loaf", "categoryId": "bread", "status": "Active", "sellable": true,
+      "priceType": "fixed", "price": 900, "unitLabel": "loaf", "piecesPerUnit": null, "minQty": null, "maxQty": null, "qtyStep": null,
+      "options": [{ "name": "Flavor", "required": true, "choices": [{ "label": "Plain", "priceChange": 0 }, { "label": "Rosemary", "priceChange": 100 }] }],
+      "availableDates": [], "availableWeekdays": [], "stockMode": "none", "stock": null
+    }
+  ],
+  "deposit": { "mode": "percent", "value": 50 },
+  "adjustments": [],
+  "orders": [
+    {
+      "orderId": "A", "orderNumber": "2026-0001", "status": "Confirmed", "customerName": "Maya Lopez", "customerPhone": "555-0101",
+      "dueDate": "2026-12-19", "dueTime": "10:00", "fulfillment": "pickup", "address": "", "customerNotes": "No nuts", "internalNotes": "",
+      "total": 4500, "amountPaid": 2250,
+      "lines": [
+        { "goodId": "choc", "goodName": "Chocolate Chip Cookies", "variant": "", "qty": 2, "unitPrice": 1800, "itemNote": "" },
+        { "goodId": "sour", "goodName": "Sourdough Loaf", "variant": "Flavor: Plain", "qty": 1, "unitPrice": 900, "itemNote": "" }
+      ]
+    },
+    {
+      "orderId": "B", "orderNumber": "2026-0002", "status": "Pending Deposit", "customerName": "Jon Reyes", "customerPhone": "555-0102",
+      "dueDate": "2026-12-19", "dueTime": "11:30", "fulfillment": "pickup", "address": "", "customerNotes": "Gift box", "internalNotes": "",
+      "total": 3600, "amountPaid": 0,
+      "lines": [
+        { "goodId": "choc", "goodName": "Chocolate Chip Cookies", "variant": "", "qty": 1, "unitPrice": 1800, "itemNote": "" },
+        { "goodId": "snick", "goodName": "Snickerdoodle Cookies", "variant": "", "qty": 1, "unitPrice": 1800, "itemNote": "" }
+      ]
+    },
+    {
+      "orderId": "C", "orderNumber": "2026-0003", "status": "Paid", "customerName": "Priya Shah", "customerPhone": "555-0103",
+      "dueDate": "2026-12-20", "dueTime": "09:00", "fulfillment": "delivery", "address": "12 Oak St", "customerNotes": "", "internalNotes": "",
+      "total": 6000, "amountPaid": 6000,
+      "lines": [{ "goodId": "sour", "goodName": "Sourdough Loaf", "variant": "Flavor: Rosemary", "qty": 6, "unitPrice": 1000, "itemNote": "" }]
+    },
+    {
+      "orderId": "D", "orderNumber": "2026-0004", "status": "Request", "customerName": "Sam Webb", "customerPhone": "555-0104",
+      "dueDate": "2026-12-20", "dueTime": "14:00", "fulfillment": "pickup", "address": "", "customerNotes": "", "internalNotes": "",
+      "total": 3600, "amountPaid": 0,
+      "lines": [{ "goodId": "snick", "goodName": "Snickerdoodle Cookies", "variant": "", "qty": 2, "unitPrice": 1800, "itemNote": "" }]
+    },
+    {
+      "orderId": "E", "orderNumber": "2026-0005", "status": "Canceled", "customerName": "Lena Ortiz", "customerPhone": "555-0105",
+      "dueDate": "2026-12-19", "dueTime": null, "fulfillment": "pickup", "address": "", "customerNotes": "", "internalNotes": "",
+      "total": 5400, "amountPaid": 0,
+      "lines": [{ "goodId": "choc", "goodName": "Chocolate Chip Cookies", "variant": "", "qty": 3, "unitPrice": 1800, "itemNote": "" }]
+    },
+    {
+      "orderId": "F", "orderNumber": "2026-0006", "status": "Complete", "customerName": "Omar Diaz", "customerPhone": "555-0106",
+      "dueDate": "2026-12-18", "dueTime": null, "fulfillment": "pickup", "address": "", "customerNotes": "", "internalNotes": "",
+      "total": 900, "amountPaid": 900,
+      "lines": [{ "goodId": "sour", "goodName": "Sourdough Loaf", "variant": "Flavor: Plain", "qty": 1, "unitPrice": 900, "itemNote": "" }]
+    }
+  ]
+}

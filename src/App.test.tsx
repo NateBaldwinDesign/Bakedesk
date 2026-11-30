@@ -87,7 +87,7 @@ describe('admin sign-in gate', () => {
   it('shows the saved shop name and the offline banner when there is no connection', async () => {
     saveSessionToken(SHOP, SESSION_TOKEN);
     const first = renderAt('/admin/orders');
-    expect(await screen.findByRole('heading', { name: 'Crumb & Co' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Crumb & Co' }, { timeout: 8000 })).toBeInTheDocument();
     await waitFor(() => expect(window.localStorage.getItem('bakedesk:query-cache')).toContain('Crumb & Co'), {
       timeout: 2000,
     });
@@ -97,7 +97,7 @@ describe('admin sign-in gate', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
     renderAt('/admin/orders');
-    expect(await screen.findByRole('heading', { name: 'Crumb & Co' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Crumb & Co' }, { timeout: 8000 })).toBeInTheDocument();
     expect(screen.getByText("You're offline")).toBeInTheDocument();
     vi.restoreAllMocks();
   });

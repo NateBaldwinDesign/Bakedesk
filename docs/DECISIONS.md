@@ -145,6 +145,18 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** script 0.3.1. `ShopEnv.tabs` gained `updateCells`. The real Sheet reader turns dates into text in the shop's timezone with `Utilities.formatDate`.
 - **Date:** 2026-11-30
 
+## D-031 Rules the plan left open in availability, totals and reports (P2-T04)
+
+- **Context:** Section 6 gives the rules in one line each; a few details weren't stated.
+- **Decision:**
+  - **Stock:** with `stock_mode` `total`, the Sheet's `stock` is what is left now (the script will lower it when an order arrives and raise it on cancel). With `per_date`, it is each day's limit, less that day's non-canceled orders.
+  - **Lead time and horizon:** a date can be ordered from today plus `lead_time_days` up to today plus `booking_horizon_months` (a shorter month uses its last day). "Today" is passed in, in the shop's timezone.
+  - **Steps:** quantities must be the minimum plus whole steps (minimum 2, step 2 allows 2, 4, 6).
+  - **Money:** percent amounts round half up to the cent, each adjustment on its own. Discounts never take the subtotal below zero. Percent fees apply to the subtotal after discounts. A flat deposit is capped at the total.
+  - **Reports:** orders without a due time come last in their day. Names sort ignoring case.
+- **Consequences:** the logic lives in `src/logic/` (`model.ts`, `availability.ts`, `totals.ts`, `reports.ts`), tested against `tests/fixtures/seed.json` (Section 9.5). The shop script and the app will use it from the next cards.
+- **Date:** 2026-11-30
+
 ## Packages
 
 | Package | Why |
