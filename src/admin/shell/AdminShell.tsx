@@ -1,11 +1,17 @@
-import { AppShell, Title, UnstyledButton } from '@mantine/core';
+import { lazy, Suspense } from 'react';
+import { AppShell, Center, Loader, Title, UnstyledButton } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { NavLink, Outlet } from 'react-router';
-import { ping } from '../../api/client';
-import { SHOP_ID } from '../../config';
+import { NavLink, Outlet, useOutletContext } from 'react-router';
+import { ApiError, ping } from '../../api/client';
+import { GOOGLE_CLIENT_ID, SHOP_ID } from '../../config';
+import { checkSession } from '../auth/authApi';
+import { useSessionToken } from '../auth/session';
 import { NotSetUp } from '../../components/NotSetUp';
 import { StandalonePage } from '../../components/StandalonePage';
 import classes from './AdminShell.module.css';
+
+// Signed-in bakers never see it, so it loads only when needed (admin bundle budget, plan Section 11).
+const SignInScreen = lazy(() => import('../auth/SignInScreen').then((module) => ({ default: module.SignInScreen })));
 
 export const ADMIN_TABS = [
   { to: '/admin/orders', label: 'Orders' },
@@ -24,10 +30,45 @@ export function AdminShell() {
       </StandalonePage>
     );
   }
-  return <AdminFrame shopId={SHOP_ID} />;
+  return <AdminGate shopId={SHOP_ID} />;
 }
 
-function AdminFrame({ shopId }: { shopId: string }) {
+/** What every admin screen gets from the shell. */
+export interface AdminContext {
+  shopId: string;
+}
+
+export const useAdminContext = () => useOutletContext<AdminContext>();
+
+/** Shows the sign-in screen until this device has a session token. */
+function AdminGate({ shopId }: { shopId: string }) {
+  const token = useSessionToken(shopId);
+  if (!token) {
+    return (
+      <StandalonePage>
+        <Suspense
+          fallback={
+            <Center mih="50vh">
+              <Loader aria-label="Loading sign-in" />
+            </Center>
+          }
+        >
+          <SignInScreen shopId={shopId} googleClientId={GOOGLE_CLIENT_ID} />
+        </Suspense>
+      </StandalonePage>
+    );
+  }
+  return <AdminFrame shopId={shopId} token={token} />;
+}
+
+function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
+  // A refused token is cleared by adminCall, which brings back the sign-in screen. Offline, the frame stays.
+  useQuery({
+    queryKey: ['session', shopId, token],
+    queryFn: ({ signal }) => checkSession(shopId, signal),
+    retry: (failures, error) => !(error instanceof ApiError && error.code === 'UNAUTHORIZED') && failures < 1,
+    staleTime: 5 * 60_000,
+  });
   const shop = useQuery({
     queryKey: ['ping', shopId],
     queryFn: ({ signal }) => ping(shopId, { signal }),
@@ -48,7 +89,7 @@ function AdminFrame({ shopId }: { shopId: string }) {
       </AppShell.Header>
 
       <AppShell.Main className={classes.main}>
-        <Outlet />
+        <Outlet context={{ shopId } satisfies AdminContext} />
       </AppShell.Main>
 
       <AppShell.Footer className={classes.footer}>

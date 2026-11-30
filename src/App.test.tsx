@@ -4,6 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { App } from './App';
 import { routes } from './routes';
+import { fail, ok, PING, SESSION_TOKEN, stubShop } from '../tests/fakeShop';
+import { readSessionToken, saveSessionToken } from './admin/auth/session';
+
+vi.mock('./admin/auth/googleIdentity', () => ({ renderGoogleButton: vi.fn(async () => {}) }));
 
 const site = vi.hoisted(() => ({ shopId: null as string | null }));
 vi.mock('./config', async (importOriginal) => ({
@@ -21,17 +25,11 @@ const renderAt = (path: string) => {
   return router;
 };
 
-const pingReply = () =>
-  Response.json({
-    ok: true,
-    data: { shopName: 'Crumb & Co', scriptVersion: '0.1.0', setupComplete: true },
-    version: '0.1.0',
-    serverTime: '2026-11-30T12:00:00Z',
-  });
+const SIGNED_IN = { ping: PING, 'auth.session': ok({ expiresAt: '2026-12-30T12:00:00.000Z' }) };
 
 beforeEach(() => {
   site.shopId = SHOP;
-  vi.stubGlobal('fetch', vi.fn(async () => pingReply()));
+  stubShop(SIGNED_IN);
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -42,8 +40,9 @@ describe('storefront home page', () => {
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
 
     await userEvent.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Baker sign-in' }));
-    expect(await screen.findByRole('heading', { name: 'Orders' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/admin/orders');
+    expect(await screen.findByRole('heading', { name: 'Baker sign-in' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/admin');
   });
 
   it('tells customers when the shop is not set up, without calling anything', async () => {
@@ -60,7 +59,35 @@ describe('storefront home page', () => {
   });
 });
 
+describe('admin sign-in gate', () => {
+  it('asks for sign-in and never calls admin actions without a session', async () => {
+    const shop = stubShop(SIGNED_IN);
+    renderAt('/admin/more');
+    expect(await screen.findByRole('heading', { name: 'Baker sign-in' })).toBeInTheDocument();
+    expect(screen.queryByText(/app version/i)).not.toBeInTheDocument();
+    expect(shop).not.toHaveBeenCalled();
+  });
+
+  it('goes back to sign-in when the shop refuses the stored session', async () => {
+    saveSessionToken(SHOP, SESSION_TOKEN);
+    stubShop({ ping: PING, 'auth.session': fail('UNAUTHORIZED', 'Your sign-in has ended. Please sign in again.') });
+    renderAt('/admin/orders');
+    expect(await screen.findByRole('heading', { name: 'Baker sign-in' })).toBeInTheDocument();
+    expect(readSessionToken(SHOP)).toBeNull();
+  });
+
+  it('keeps the admin open offline with a stored session', async () => {
+    saveSessionToken(SHOP, SESSION_TOKEN);
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
+    renderAt('/admin/orders');
+    expect(await screen.findByRole('heading', { name: 'Orders' })).toBeInTheDocument();
+    expect(readSessionToken(SHOP)).toBe(SESSION_TOKEN);
+  });
+});
+
 describe('admin', () => {
+  beforeEach(() => saveSessionToken(SHOP, SESSION_TOKEN));
+
   it('opens an empty Orders screen with five tabs and the shop name from the shop', async () => {
     renderAt('/admin');
     expect(await screen.findByRole('heading', { name: 'Orders' })).toBeInTheDocument();
@@ -83,6 +110,7 @@ describe('admin', () => {
     await userEvent.click(await screen.findByRole('link', { name: 'More' }));
     expect(await screen.findByText(/app version/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View storefront' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('button', { name: 'Pair a device' })).toBeInTheDocument();
   });
 
   it('explains how to finish setup when the shop link is missing', async () => {

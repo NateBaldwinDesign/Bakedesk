@@ -60,7 +60,7 @@ Menu names may shift slightly; the Google guide is "Get started with the Google 
 4. **Data Access:** add the scopes `openid` and `.../auth/userinfo.email`. Add nothing else.
 5. **Clients > Create client:**
    - Application type: **Web application**. Name: `BakeDesk site`.
-   - Authorized JavaScript origins, add all three: `https://natebaldw.in`, `http://localhost`, `http://localhost:5173`.
+   - Authorized JavaScript origins, add all four: `https://natebaldw.in`, `http://localhost`, `http://localhost:5173`, `http://localhost:5174`. Google sign-in only works from these exact addresses. If `npm run dev` prints another port (5173 was busy), add that one too, or close the other dev server.
    - Leave "Authorized redirect URIs" empty. Click **Create**.
 6. Copy the **Client ID** (it ends in `.apps.googleusercontent.com`). Google also shows a client secret: BakeDesk does not use it, so do not share or save it anywhere in the project.
 7. **Audience > Test users > Add users:** add the Google account that owns your shop. Leave the app in **Testing**; do not publish. With one shop, only you sign in, and publishing would require a homepage and privacy policy page. (Testing mode's 7-day limit applies to long-term access tokens, which BakeDesk does not use.)
@@ -68,15 +68,24 @@ Menu names may shift slightly; the Google guide is "Get started with the Google 
 
 ### 🔧 Set up your shop
 
-The shop script grows over the coming phases; today it answers only `ping`, which is enough to connect.
+The shop script grows over the coming phases; today it answers `ping` and handles baker sign-in.
+
+**Before you copy the script,** make sure `VITE_GOOGLE_CLIENT_ID` is in your `.env.local`. `npm run build:script` writes that client ID into the script, so the shop can check that each Google sign-in was made for this site. It prints a warning if the ID is missing. (The copy the deployed site serves at `script/shop.gs` already has the ID from the `GOOGLE_CLIENT_ID` variable.)
 
 1. Create a blank Google Sheet named after your shop.
 2. In the Sheet, open **Extensions > Apps Script**. Delete the sample code and paste the contents of `dist-script/shop.gs` (run `npm run build:script` first), then save.
 3. **Skip this step for now.** The `setup` function arrives in Phase 2; until then the script has only `doGet` and `doPost`. Once it exists: choose the function `setup` and click **Run**. Approve the permissions.
-4. Click **Deploy > New deployment**, pick type **Web app**, set **Execute as: Me** and **Who has access: Anyone**, and click **Deploy**. If Google asks you to authorize and shows "Google hasn't verified this app", click **Advanced**, then **Go to (project name)**. This is safe: it is your own script in your own account.
+4. Click **Deploy > New deployment**, pick type **Web app**, set **Execute as: Me** and **Who has access: Anyone**, and click **Deploy**. If Google asks you to authorize and shows "Google hasn't verified this app", click the small **Advanced** link at the bottom left, then **Go to (project name) (unsafe)**. This is safe: it is your own script in your own account.
+   The script asks for three permissions: to see and edit this one Sheet (orders and sign-in sessions), to connect to an external service (it asks Google to confirm each sign-in), and to see your email address (only the shop owner's account may sign in).
 5. Copy the **Web app URL** (it ends in `/exec`, not `/dev`) and save it as the `SHOP_URL` repository variable.
 
-**Updating the script later:** paste the new code over the old, then **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy**. The URL stays the same, so `SHOP_URL` does not change.
+**Updating the script later:** run `npm run build:script`, paste the new code over the old, then **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy**. The URL stays the same, so `SHOP_URL` does not change. If an update adds permissions, Google asks you to approve them during the deploy, as in step 4. Also replace `appsscript.json`: in the Apps Script editor open **Project Settings**, tick **Show "appsscript.json" manifest file in editor**, then paste `dist-script/appsscript.json` over that file before you deploy.
+
+### 🔧 Sign in and pair your iPhone
+
+1. Open the site, tap **Baker sign-in** at the bottom of the storefront, and use **Sign in with Google** with the shop owner's account. Any other account is refused.
+2. The Home Screen app on an iPhone keeps its own storage, separate from Safari. To sign it in, open admin on a signed-in device, go to **More > Pair a device**, and type the 8-character code in the app's sign-in screen within 5 minutes. Each code works once.
+3. Sign-in lasts 30 days from the last time you use it. Up to 3 devices stay signed in; signing in on a fourth signs out the one used least recently. **More > Sign out of this device** ends it right away. Sessions are listed (as hashes, never the real key) in the **Sessions** tab of your Sheet; deleting a row there signs that device out.
 
 The app name comes from `displayName` in `package.json`.
 

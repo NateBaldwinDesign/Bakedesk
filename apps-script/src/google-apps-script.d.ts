@@ -15,7 +15,25 @@ declare namespace GoogleAppsScript {
   interface TextOutput {
     setMimeType(mimeType: unknown): TextOutput;
   }
+  interface Range {
+    getValues(): unknown[][];
+    setValues(values: unknown[][]): Range;
+    setNumberFormat(format: string): Range;
+    clearContents(): Range;
+  }
+  interface Sheet {
+    getLastRow(): number;
+    getRange(row: number, column: number, rows: number, columns: number): Range;
+  }
+  interface Spreadsheet {
+    getName(): string;
+    getSheetByName(name: string): Sheet | null;
+    insertSheet(name: string): Sheet;
+  }
 }
+
+/** The OAuth client ID, written in by `npm run build:script` (tools/build-script.ts). */
+declare const __GOOGLE_CLIENT_ID__: string;
 
 declare const ContentService: {
   MimeType: { JSON: unknown };
@@ -27,5 +45,35 @@ declare const PropertiesService: {
 };
 
 declare const SpreadsheetApp: {
-  getActiveSpreadsheet(): { getName(): string } | null;
+  getActiveSpreadsheet(): GoogleAppsScript.Spreadsheet | null;
+};
+
+declare const Session: {
+  getEffectiveUser(): { getEmail(): string };
+};
+
+declare const UrlFetchApp: {
+  fetch(
+    url: string,
+    options: { muteHttpExceptions: boolean },
+  ): { getResponseCode(): number; getContentText(): string };
+};
+
+declare const Utilities: {
+  getUuid(): string;
+  DigestAlgorithm: { SHA_256: unknown };
+  Charset: { UTF_8: unknown };
+  computeDigest(algorithm: unknown, value: string, charset?: unknown): number[];
+};
+
+declare const LockService: {
+  getScriptLock(): { waitLock(timeoutMs: number): void; releaseLock(): void };
+};
+
+declare const CacheService: {
+  getScriptCache(): {
+    get(key: string): string | null;
+    put(key: string, value: string, seconds: number): void;
+    remove(key: string): void;
+  };
 };

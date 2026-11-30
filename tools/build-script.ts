@@ -6,7 +6,9 @@
 import { build } from 'esbuild';
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { loadEnv } from 'vite';
 import { SCRIPT_VERSION } from '../apps-script/src/Main';
+import { parseGoogleClientId } from '../src/api/shop';
 
 const root = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const GLOBAL = '__BakeDesk';
@@ -14,7 +16,14 @@ const GLOBAL = '__BakeDesk';
 /** Apps Script only finds top-level function declarations, so these call into the bundle. */
 const ENTRY_POINTS = ['doGet', 'doPost'] as const;
 
-export async function bundleShopScript(): Promise<string> {
+/** The same GOOGLE_CLIENT_ID the site uses (.env.local, or the GitHub variable in CI), checked; '' if missing. */
+export function readClientId(): string {
+  const env = loadEnv('production', root(''), 'VITE_');
+  return parseGoogleClientId(env.VITE_GOOGLE_CLIENT_ID ?? '') ?? '';
+}
+
+/** Sign-in checks that each Google ID token was made for this client ID, so it is built into the script. */
+export async function bundleShopScript(clientId = ''): Promise<string> {
   const result = await build({
     entryPoints: [root('apps-script/src/Google.ts')],
     bundle: true,
@@ -26,6 +35,7 @@ export async function bundleShopScript(): Promise<string> {
     charset: 'utf8',
     legalComments: 'inline',
     alias: { chromagentic: root('vendor/chromagentic/src/index.ts') },
+    define: { __GOOGLE_CLIENT_ID__: JSON.stringify(clientId) },
   });
   const code = result.outputFiles[0]?.text ?? '';
   return [
@@ -38,7 +48,11 @@ export async function bundleShopScript(): Promise<string> {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const script = await bundleShopScript();
+  const clientId = readClientId();
+  if (!clientId) {
+    console.warn('No valid VITE_GOOGLE_CLIENT_ID found, so Google sign-in will not work with this script (docs/SETUP.md).');
+  }
+  const script = await bundleShopScript(clientId);
   mkdirSync(root('dist-script'), { recursive: true });
   mkdirSync(root('public/script'), { recursive: true });
   writeFileSync(root('dist-script/shop.gs'), script);

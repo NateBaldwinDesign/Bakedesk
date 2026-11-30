@@ -18,3 +18,11 @@ export function shopUrl(shopId: string): string {
   if (!isShopId(shopId)) throw new Error('Not a valid shop ID');
   return `https://script.google.com/macros/s/${shopId}/exec`;
 }
+
+const GOOGLE_CLIENT_ID = /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/;
+
+/** Accepts an OAuth Web client ID; returns it trimmed, or null if it is missing or malformed. */
+export function parseGoogleClientId(input: string): string | null {
+  const text = input.trim();
+  return GOOGLE_CLIENT_ID.test(text) ? text : null;
+}

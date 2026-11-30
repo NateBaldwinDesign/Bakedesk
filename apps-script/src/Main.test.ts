@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { apiResponseSchema, pingDataSchema } from '../../src/logic/contracts';
 import { SCRIPT_VERSION, ShopError, handleGet, handleRequest, type ShopEnv } from './Main';
+import { makeTestEnv } from './testEnv';
 
-const env: ShopEnv = {
-  shopName: () => 'Crumb & Co',
-  setupComplete: () => false,
-  now: () => new Date('2026-11-24T12:00:00Z'),
-};
+const env: ShopEnv = makeTestEnv({ now: () => new Date('2026-11-24T12:00:00Z') });
 
 describe('handleRequest', () => {
   it('answers ping with the script version and shop name', () => {

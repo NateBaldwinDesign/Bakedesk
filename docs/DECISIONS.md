@@ -91,6 +91,12 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:** `#/` is the storefront and `#/i/TOKEN` the invoice; `#/admin` is the admin, reached from a small "Baker sign-in" link in the storefront footer. The installed app still opens at `#/admin`. Admin gains Storefront content (About, Policies and FAQ, contact and social links), featured goods and drag-to-reorder goods (plan Sections 4, 6, 7, 8, 10.1).
 - **Consequences:** the admin lock arrives with sign-in (P1-T07); until then admin screens hold no shop data, and the shop script refuses admin actions without a session. Drag to reorder needs a package the owner must approve (with Move up and Move down buttons as the fallback).
 
+### D-022 Sign-in sessions
+- **Context:** P1-T07. The shop script must know the owner is signing in, and the Home Screen app on iPhone cannot share Safari's sign-in.
+- **Options:** check a Google ID token on every request (it expires in an hour, so the baker would sign in again often); a shop-issued session token after one Google check.
+- **Decision:** `auth.login` checks the Google ID token with Google's token-info address (`aud` is our client ID, the issuer is Google, not expired, email verified and equal to the owner's email), then returns a random 32-byte session token. The shop stores only its SHA-256 hash in a Sessions tab. Sessions slide to 30 days from last use (saved at most once an hour), at most 3 at once. `auth.pairCreate` makes an 8-character one-time code (5 minutes, 10 wrong tries) so a signed-in device can sign in another. The client ID is written into the script by `npm run build:script`. `auth.login` and `auth.pairRedeem` are public actions because they create the session; every other admin action goes through `requireSession`.
+- **Consequences:** the script needs two more permissions (`script.external_request`, `userinfo.email`), so the owner re-approves on the next deploy. The sign-in screen is its own lazy chunk to keep the admin budget. Changing the client ID means rebuilding and re-pasting the script.
+
 ## Packages
 
 | Package | Why |

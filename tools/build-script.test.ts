@@ -19,7 +19,8 @@ function loadInFakeAppsScript(code: string) {
 
 describe('build:script', () => {
   it('bundles a script whose top-level doPost and doGet answer ping', async () => {
-    const code = await bundleShopScript();
+    const code = await bundleShopScript('1234567890-abc123.apps.googleusercontent.com');
+    expect(code).toContain('"1234567890-abc123.apps.googleusercontent.com"');
     expect(code).toMatch(/^function doGet\(e\)/m);
     expect(code).toMatch(/^function doPost\(e\)/m);
 

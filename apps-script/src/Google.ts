@@ -1,10 +1,24 @@
 /**
- * The only file that touches Google services for now (plan Section 0A, import boundaries).
+ * The only file that touches Google services (plan Section 0A, import boundaries).
  * esbuild bundles this as the script's entry; tools/build-script.ts adds the top-level
  * `doGet` and `doPost` functions Apps Script looks for.
  */
 import { handleGet, handleRequest, type ShopEnv } from './Main';
+import type { SessionRecord } from './Auth';
 import type { ApiResponse } from '../../src/logic/contracts';
+
+const SESSIONS_TAB = 'Sessions';
+const SESSION_COLUMNS = ['token_hash', 'device_label', 'created_at', 'last_used_at', 'expires_at'] as const;
+
+function sessionsSheet(): GoogleAppsScript.Sheet {
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  if (!book) throw new Error('The shop script must be opened from its Google Sheet (Extensions, then Apps Script).');
+  const sheet = book.getSheetByName(SESSIONS_TAB) ?? book.insertSheet(SESSIONS_TAB);
+  if (sheet.getLastRow() === 0) sheet.getRange(1, 1, 1, SESSION_COLUMNS.length).setValues([[...SESSION_COLUMNS]]);
+  return sheet;
+}
+
+const toHex = (bytes: number[]) => bytes.map((byte) => (byte & 0xff).toString(16).padStart(2, '0')).join('');
 
 const googleEnv: ShopEnv = {
   shopName: () =>
@@ -13,6 +27,68 @@ const googleEnv: ShopEnv = {
     'My shop',
   setupComplete: () => PropertiesService.getScriptProperties().getProperty('setup_complete') === 'true',
   now: () => new Date(),
+  ownerEmail: () => Session.getEffectiveUser().getEmail(),
+  googleClientId: () => __GOOGLE_CLIENT_ID__,
+  fetchTokenInfo: (idToken) => {
+    const response = UrlFetchApp.fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`,
+      { muteHttpExceptions: true },
+    );
+    return response.getResponseCode() === 200 ? (JSON.parse(response.getContentText()) as unknown) : null;
+  },
+  randomBytes: (count) => {
+    const bytes: number[] = [];
+    while (bytes.length < count) {
+      const seed = `${Utilities.getUuid()}${Utilities.getUuid()}${Utilities.getUuid()}`;
+      bytes.push(...Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, seed).map((byte) => byte & 0xff));
+    }
+    return bytes.slice(0, count);
+  },
+  sha256Hex: (text) =>
+    toHex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8)),
+  withLock: (work) => {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      return work();
+    } finally {
+      lock.releaseLock();
+    }
+  },
+  sessions: {
+    read: () => {
+      const sheet = sessionsSheet();
+      const last = sheet.getLastRow();
+      if (last < 2) return [];
+      return sheet
+        .getRange(2, 1, last - 1, SESSION_COLUMNS.length)
+        .getValues()
+        .filter((row) => row[0])
+        .map(([tokenHash, deviceLabel, createdAt, lastUsedAt, expiresAt]): SessionRecord => ({
+          tokenHash: String(tokenHash),
+          deviceLabel: String(deviceLabel),
+          createdAt: String(createdAt),
+          lastUsedAt: String(lastUsedAt),
+          expiresAt: String(expiresAt),
+        }));
+    },
+    write: (records) => {
+      const sheet = sessionsSheet();
+      const last = sheet.getLastRow();
+      if (last > 1) sheet.getRange(2, 1, last - 1, SESSION_COLUMNS.length).clearContents();
+      if (records.length === 0) return;
+      // Plain text, so the Sheet never turns the ISO times into dates.
+      sheet
+        .getRange(2, 1, records.length, SESSION_COLUMNS.length)
+        .setNumberFormat('@')
+        .setValues(records.map((r) => [r.tokenHash, r.deviceLabel, r.createdAt, r.lastUsedAt, r.expiresAt]));
+    },
+  },
+  cache: {
+    get: (key) => CacheService.getScriptCache().get(key),
+    put: (key, value, seconds) => CacheService.getScriptCache().put(key, value, seconds),
+    remove: (key) => CacheService.getScriptCache().remove(key),
+  },
 };
 
 const reply = (envelope: ApiResponse) =>

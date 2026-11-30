@@ -1,0 +1,51 @@
+/** Sign-in calls to the shop script (plan Section 6, auth actions). */
+import type { ZodType } from 'zod';
+import { ApiError, callShop, type CallOptions, type ShopResult } from '../../api/client';
+import {
+  emptyDataSchema,
+  pairCodeDataSchema,
+  sessionCheckDataSchema,
+  sessionDataSchema,
+} from '../../logic/contracts';
+import { clearSessionToken, readSessionToken } from './session';
+
+/** Calls an admin action with this device's token. A refused token is removed, which shows the sign-in screen. */
+export async function adminCall<T>(
+  shopId: string,
+  action: string,
+  options: Omit<CallOptions<T>, 'token'> & { schema: ZodType<T> },
+): Promise<ShopResult<T>> {
+  const token = readSessionToken(shopId);
+  if (!token) throw new ApiError('UNAUTHORIZED');
+  try {
+    return await callShop(shopId, action, { ...options, token });
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'UNAUTHORIZED') clearSessionToken(shopId);
+    throw error;
+  }
+}
+
+export const signInWithGoogle = (shopId: string, idToken: string, deviceLabel: string) =>
+  callShop(shopId, 'auth.login', { schema: sessionDataSchema, payload: { idToken, deviceLabel } });
+
+export const signInWithPairCode = (shopId: string, code: string, deviceLabel: string) =>
+  callShop(shopId, 'auth.pairRedeem', { schema: sessionDataSchema, payload: { code, deviceLabel } });
+
+export const checkSession = (shopId: string, signal?: AbortSignal) =>
+  adminCall(shopId, 'auth.session', { schema: sessionCheckDataSchema, signal });
+
+export const createPairCode = (shopId: string) => adminCall(shopId, 'auth.pairCreate', { schema: pairCodeDataSchema });
+
+export const signOut = (shopId: string) => adminCall(shopId, 'auth.logout', { schema: emptyDataSchema });
+
+/** The shop's own message for errors it explains (for example "Only the shop owner can sign in"), else a friendly one. */
+export const signInErrorMessage = (error: unknown) =>
+  error instanceof ApiError ? error.message : 'Sign-in did not work. Try again.';
+
+/** A name for this device in the shop's Sessions tab. */
+export function deviceLabel(): string {
+  const standalone =
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return standalone ? 'Home Screen app' : 'Browser';
+}

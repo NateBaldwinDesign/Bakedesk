@@ -117,3 +117,48 @@ export const pingDataSchema = z.object({
   setupComplete: z.boolean(),
 });
 export type PingData = z.infer<typeof pingDataSchema>;
+
+/* ---------- Sign-in (plan Section 5.2 and 5.3) ---------- */
+
+/** A short name for the device, shown in the Sessions tab. Letters, numbers, spaces and simple punctuation only. */
+export const deviceLabelSchema = z
+  .string()
+  .trim()
+  .max(40)
+  .regex(/^[\p{L}\p{N} ().,'-]*$/u, 'Use letters and numbers only');
+
+/** Pairing codes use 32 letters and digits that are hard to confuse (no 0, O, 1 or I). */
+export const PAIR_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const PAIR_CODE_LENGTH = 8;
+
+export const authLoginPayloadSchema = z.object({
+  idToken: z.string().min(20).max(4096),
+  deviceLabel: deviceLabelSchema.default(''),
+});
+
+export const authPairRedeemPayloadSchema = z.object({
+  /** Spaces, dashes and lowercase letters are tidied up before checking. */
+  code: z
+    .string()
+    .max(20)
+    .transform((code) => code.replace(/[\s-]/g, '').toUpperCase())
+    .pipe(z.string().length(PAIR_CODE_LENGTH)),
+  deviceLabel: deviceLabelSchema.default(''),
+});
+
+/** Returned once by `auth.login` and `auth.pairRedeem`; the shop keeps only a hash of the token. */
+export const sessionDataSchema = z.object({
+  token: z.string().min(40).max(256),
+  expiresAt: z.string(),
+});
+export type SessionData = z.infer<typeof sessionDataSchema>;
+
+export const sessionCheckDataSchema = z.object({ expiresAt: z.string() });
+
+export const pairCodeDataSchema = z.object({
+  code: z.string().length(PAIR_CODE_LENGTH),
+  expiresAt: z.string(),
+});
+export type PairCodeData = z.infer<typeof pairCodeDataSchema>;
+
+export const emptyDataSchema = z.object({});

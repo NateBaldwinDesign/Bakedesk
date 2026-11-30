@@ -342,7 +342,7 @@ A Home Screen web app keeps its storage separate from Safari, and Google sign-in
 
 | Group | Actions |
 | --- | --- |
-| Auth | `auth.login`, `auth.pairCreate`, `auth.pairRedeem`, `auth.logout` |
+| Auth | `auth.session` (checks the token, returns `expiresAt`), `auth.pairCreate`, `auth.logout`. `auth.login` and `auth.pairRedeem` need no session because they create one; each checks its own proof (a Google ID token or a pairing code). |
 | Orders | `orders.list` (filters: status, date range, search), `orders.get`, `orders.save` (create or edit), `orders.setStatus`, `orders.addPayment`, `orders.sendInvoice`, `orders.duplicate`, `orders.cancel` |
 | Goods | `goods.list`, `goods.get`, `goods.save`, `goods.archive`, `goods.uploadImage`, `goods.linkImage` (from a pasted Drive link), `goods.createRecipeDoc`, `goods.recipePreview`, `goods.saveIngredients`, `goods.reorder` (ordered good IDs; rewrites `sort`) |
 | Setup data | `faq.save`, `faq.reorder`, `categories.save`, `questions.save`, `adjustments.save`, `blocked.save`, `settings.get` (includes the shop theme), `settings.save` (validates `accent_color`; when it changes, rebuilds and returns the shop theme) |

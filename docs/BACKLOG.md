@@ -66,12 +66,13 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Try in order:** `zod/mini`; move `ModalsProvider` and `DatesProvider` into admin routes; per-component Mantine CSS; then ask the owner whether to raise the budget.
 - **Acceptance:** a recorded JS and CSS budget, enforced by `tools/check-budget.ts`. **Stop and ask** if 120 KB cannot be met.
 
-### P1-T07 Google sign-in, session and pairing
+### P1-T07 Google sign-in, session and pairing ✅ Done
 - **Goal:** the baker signs in with Google and stays signed in; a pairing code moves the session into the installed app.
 - **Spec:** 05, 08, 11. **Skills:** `admin-screen`, `security-review`.
 - **Acceptance:** plan Phase 1 "Done when": signs in and shows an empty Orders screen. Admin screens show only the sign-in screen until signed in; the storefront and invoice never need sign-in.
 - **Note:** the shop script checks the sign-in token's `aud` against the client ID, so `npm run build:script` must read `VITE_GOOGLE_CLIENT_ID` (or the script reads a script property) and the owner re-pastes the script after setting it.
 - **Depends on:** P0-S2. **Stop and ask** before changing anything in Section 5.
+- **Done:** `auth.login`, `auth.pairRedeem` (public) and `auth.session`, `auth.logout`, `auth.pairCreate` (need a session) in the shop script; sign-in screen, admin gate, and Devices under More. Owner check on a real iPhone still to do (see the session report). Covers the session check part of P2-T03.
 
 ### P1-T08 Install banner
 - **Goal:** on admin routes in Safari, a dismissible "Tap Share, then Add to Home Screen" banner, hidden when standalone and never on storefront or invoice routes.
@@ -93,7 +94,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | --- | --- | --- |
 | P2-T01 | `setup()`: idempotent tabs, folders, `accent_color` | P0-S1 |
 | P2-T02 | `src/logic/schema.ts`, Sheet helper layer, header test | P2-T01 |
-| P2-T03 | Admin auth on the script | P1-T07 |
+| P2-T03 | Admin auth on the script (session check, `ADMIN_ACTIONS` table and the Sessions tab already done in P1-T07; left: apply it to every new admin action) | P1-T07 |
 | P2-T04 | Logic: availability, totals, aggregation (Section 9.5 fixture) | P2-T02 |
 | P2-T05 | `Theme.ts` in the script with caching; `settings.get` returns the shop theme | P0-S7 |
 | P2-T06 | CRUD: settings, categories, blocked dates, adjustments; `system.checkUpdate` | P2-T03 |

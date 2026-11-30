@@ -8,6 +8,8 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Shop ID** | The deployment ID from the shop's web app URL `https://script.google.com/macros/s/ID/exec`. Checked against a strict pattern before any call. | `shopId` |
 | **Storefront** | The customer-facing home page (`#/`): menu, About, Policies and FAQ, contact, and the order request form. Its footer has the 'Baker sign-in' link. | `src/storefront/` |
 | **Admin** | The baker's private app at `#/admin`, locked behind Google sign-in. | `src/admin/` |
+| **Session** | One signed-in device. The device keeps a random session token; the shop keeps only its hash in the Sessions tab. Lasts 30 days from last use; at most 3. | `src/admin/auth/session.ts`, `apps-script/src/Auth.ts` |
+| **Pairing code** | An 8-character, one-time code (5 minutes) made under More on a signed-in device, used to sign in another device such as the Home Screen app. | `auth.pairCreate`, `auth.pairRedeem` |
 | **Site settings** | Values the site is built with, stored as GitHub repository variables (`SHOP_URL`, `GOOGLE_CLIENT_ID`), never in code. | `readSiteConfig` |
 | **Shop script** | The Apps Script code running in a shop's Google account. It alone reads and writes the Sheet, Drive and email. | `apps-script/` |
 | **Good** | Something the shop sells, such as "Chocolate Chip Cookies". One row in the Goods tab, with an optional Drive photo and recipe Doc. | `Good`, `goodId` |

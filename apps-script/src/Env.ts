@@ -1,0 +1,35 @@
+/** What the shop script's handlers need from Google, so tests can pass in-memory versions. */
+import type { ErrorCode } from '../../src/logic/contracts';
+import type { SessionRecord } from './Auth';
+
+export interface ShopEnv {
+  shopName(): string;
+  setupComplete(): boolean;
+  now(): Date;
+  /** The Google account that owns the shop (the script runs as this account). */
+  ownerEmail(): string;
+  /** The OAuth client ID baked in by `npm run build:script`; empty when it was missing. */
+  googleClientId(): string;
+  /** Google's token-info answer for an ID token, or null when Google rejects it. */
+  fetchTokenInfo(idToken: string): unknown;
+  /** Cryptographically random bytes (0 to 255). */
+  randomBytes(count: number): number[];
+  sha256Hex(text: string): string;
+  /** Runs `work` while holding the script lock, so two requests never write at once. */
+  withLock<T>(work: () => T): T;
+  sessions: { read(): SessionRecord[]; write(records: SessionRecord[]): void };
+  cache: {
+    get(key: string): string | null;
+    put(key: string, value: string, seconds: number): void;
+    remove(key: string): void;
+  };
+}
+
+export class ShopError extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}
