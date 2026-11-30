@@ -1,5 +1,5 @@
 /**
- * Requests and replies for the setup-data actions (plan Section 6): categories, adjustments, blocked dates,
+ * Requests and replies for the setup-data actions (plan Section 6): categories, FAQ, adjustments, blocked dates,
  * `settings.save` and `system.checkUpdate`. Kept apart from contracts.ts so pages that don't use them
  * don't download them (D-033).
  */
@@ -29,6 +29,30 @@ export const categorySavePayload = z.object({
     active: z.boolean().default(true),
   }),
 });
+
+export const faqSchema = z.object({
+  faqId: z.string(),
+  question: z.string(),
+  answer: z.string(),
+  sort: z.number().int(),
+  active: z.boolean(),
+});
+export type FaqRecord = z.infer<typeof faqSchema>;
+export const faqDataSchema = z.object({ faq: z.array(faqSchema) });
+export type FaqData = z.infer<typeof faqDataSchema>;
+
+/** Leave out `faqId` to add a question; include it to change one. New questions go to the end. */
+export const faqSavePayload = z.object({
+  faq: z.object({
+    faqId: z.string().trim().min(1).optional(),
+    question: z.string().trim().min(1, 'Add the question.').max(200, 'Keep the question under 200 characters.'),
+    answer: z.string().trim().min(1, 'Add the answer.').max(2000, 'Keep the answer under 2,000 characters.'),
+    active: z.boolean().default(true),
+  }),
+});
+
+/** Every question's ID, in the new order. */
+export const faqReorderPayload = z.object({ faqIds: z.array(z.string().trim().min(1)).max(200) });
 
 export const adjustmentSchema = z.object({
   adjId: z.string(),

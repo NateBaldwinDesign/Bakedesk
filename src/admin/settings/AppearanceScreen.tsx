@@ -18,8 +18,6 @@ import {
 import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { IconChevronLeft } from '@tabler/icons-react';
-import { Link } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
 import { useOnline } from '../../components/OfflineBanner';
 import type { SettingsData } from '../../logic/contracts';
@@ -29,6 +27,7 @@ import { saveShopTheme } from '../../theme/ShopThemeProvider';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
 import { AppearancePreview } from './AppearancePreview';
+import { BackToMore } from './BackToMore';
 import { saveSettings, settingsKey, useShopSettings } from './settingsApi';
 
 /** The shop's own message when it explains the problem, otherwise a friendly one. */
@@ -39,22 +38,6 @@ const SCHEME_OPTIONS: { value: MantineColorScheme; label: string }[] = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
 ];
-
-function BackToMore() {
-  return (
-    <Button
-      component={Link}
-      to="/admin/more"
-      variant="subtle"
-      leftSection={<IconChevronLeft aria-hidden size={20} />}
-      mih={44}
-      px="xs"
-      style={{ alignSelf: 'flex-start' }}
-    >
-      Back to More
-    </Button>
-  );
-}
 
 /** Light, dark or the iPhone's own setting, for this device only (not saved in the Sheet). */
 function ColorSchemeChoice() {

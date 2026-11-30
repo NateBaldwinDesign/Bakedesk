@@ -8,12 +8,23 @@ import { ShopError, type ShopEnv } from './Env';
 import { getSchedule } from './Schedule';
 import { runSetup } from './Setup';
 import { getSettings, saveSettings } from './Settings';
-import { checkUpdate, listAdjustments, listBlocked, listCategories, saveAdjustment, saveBlocked, saveCategory } from './SetupData';
+import {
+  checkUpdate,
+  listAdjustments,
+  listBlocked,
+  listCategories,
+  listFaq,
+  reorderFaq,
+  saveAdjustment,
+  saveBlocked,
+  saveCategory,
+  saveFaq,
+} from './SetupData';
 
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.6.0';
+export const SCRIPT_VERSION = '0.7.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -42,6 +53,9 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'settings.save': (payload, env) => saveSettings(payload, env),
   'categories.list': (_payload, env) => listCategories(env),
   'categories.save': (payload, env) => saveCategory(payload, env),
+  'faq.list': (_payload, env) => listFaq(env),
+  'faq.save': (payload, env) => saveFaq(payload, env),
+  'faq.reorder': (payload, env) => reorderFaq(payload, env),
   'adjustments.list': (_payload, env) => listAdjustments(env),
   'adjustments.save': (payload, env) => saveAdjustment(payload, env),
   'blocked.list': (_payload, env) => listBlocked(env),

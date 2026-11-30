@@ -24,6 +24,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P2-T06 | Saves for settings, categories, adjustments and blocked dates; `system.checkUpdate` | `apps-script/src/SetupData.ts`, `Settings.ts`, `src/logic/setupContracts.ts`, script 0.5.0. Details in D-033 |
 | P3-T05 | Appearance: accent picker, light and dark preview, reset, light or dark per device; the admin repaints in the Sheet's accent | `src/admin/settings/AppearanceScreen.tsx`, `settingsApi.ts`, `saveShopTheme`. Logo and cover photos wait for Drive (P0-S5). Details in D-034 |
 | P3-T04 | Schedule: pause switch, month calendar with order counts, day sheet with capacity used and block or unblock | `src/admin/schedule/`, `src/components/dates/`, `schedule.get` in `apps-script/src/Schedule.ts`, script 0.6.0. The day's order list, stock left and Print this day wait for P3-T02, P3-T01 and P4-T01. Details in D-035 |
+| P3-T06 | Storefront content: About, Policies, FAQ, contact and social links | `src/admin/settings/StorefrontContentScreen.tsx`, `faq.list`, `faq.save`, `faq.reorder` in `apps-script/src/SetupData.ts`, script 0.7.0. The About photo waits for P0-S5. Details in D-036 |
 
 ## Next
 
@@ -116,7 +117,6 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P3-T01 | Goods registry with Drive photo and recipe Doc | P2-T06, P0-S5 |
 | P3-T02 | Orders list, detail and editor | P2-T06 |
 | P3-T03 | Payments and status transitions | P3-T02 |
-| P3-T06 | Storefront content: About, Policies, FAQ (`faq.save`, `faq.reorder`), contact and social links | P2-T06 |
 | P3-T07 | Featured goods and reorder (`goods.reorder`); ask before adding a drag package | P3-T01 |
 | P4-T01 | Print Center, Open Orders sheet, Bake List, `print.css`, CSV | P2-T04, P0-S4 |
 | P4-T02 | Live report tabs in the Sheet | P4-T01 |

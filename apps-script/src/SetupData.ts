@@ -1,15 +1,19 @@
-/** Setup data the baker edits in More: categories, adjustments and blocked dates (plan Section 6; D-033). */
+/** Setup data the baker edits in More: categories, FAQ, adjustments and blocked dates (plan Section 6; D-033). */
 import { z } from 'zod';
 import {
   adjustmentSavePayload,
   blockedSavePayload,
   categorySavePayload,
+  faqReorderPayload,
+  faqSavePayload,
   type AdjustmentRecord,
   type AdjustmentsData,
   type BlockedData,
   type CategoriesData,
   type CategoryRecord,
   type CheckUpdateData,
+  type FaqData,
+  type FaqRecord,
 } from '../../src/logic/setupContracts';
 import { defaultSettings, missingColumns, SCHEMA_VERSION, TAB_NAMES, TABS } from '../../src/logic/schema';
 import { boolCell, centsToDollars, dateCell, intCell, moneyCell, textCell, toCell } from '../../src/logic/sheetCells';
@@ -64,6 +68,56 @@ export function saveCategory(payload: unknown, env: ShopEnv): CategoriesData {
   });
   clearStorefrontCache(env);
   return listCategories(env);
+}
+
+/* ---------- FAQ ---------- */
+
+const faqRow = z.object({ faq_id: textCell, question: textCell, answer: textCell, sort: intCell, active: boolCell });
+
+function readFaq(env: ShopEnv): FaqRecord[] {
+  const read = readTable(env, 'Faq', faqRow);
+  logSkipped(env, 'faq.list', read);
+  return read.rows
+    .filter((row) => row.faq_id !== '')
+    .map((row) => ({ faqId: row.faq_id, question: row.question, answer: row.answer, sort: row.sort ?? 0, active: row.active }))
+    .sort((a, b) => a.sort - b.sort);
+}
+
+export const listFaq = (env: ShopEnv): FaqData => ({ faq: readFaq(env) });
+
+export function saveFaq(payload: unknown, env: ShopEnv): FaqData {
+  const { faq } = parsePayload(faqSavePayload, payload);
+  env.withLock(() => {
+    const existing = readFaq(env);
+    const values = { question: faq.question, answer: faq.answer, active: faq.active, updated_at: stamp(env) };
+    if (faq.faqId) {
+      if (!existing.some((f) => f.faqId === faq.faqId)) {
+        throw new ShopError('NOT_FOUND', 'That question is no longer in the Sheet. Refresh and try again.');
+      }
+      updateRow(env, 'Faq', 'faq_id', faq.faqId, values);
+    } else {
+      const sort = existing.reduce((max, f) => Math.max(max, f.sort + 1), 1);
+      appendRow(env, 'Faq', { ...values, faq_id: newId(env, 'faq'), sort, created_at: stamp(env) });
+    }
+  });
+  clearStorefrontCache(env);
+  return listFaq(env);
+}
+
+export function reorderFaq(payload: unknown, env: ShopEnv): FaqData {
+  const { faqIds } = parsePayload(faqReorderPayload, payload);
+  if (new Set(faqIds).size !== faqIds.length) throw new ShopError('BAD_REQUEST', 'A question appears twice in the new order.');
+  env.withLock(() => {
+    const existing = readFaq(env).map((f) => f.faqId);
+    if (existing.length !== faqIds.length || !existing.every((id) => faqIds.includes(id))) {
+      throw new ShopError('CONFLICT', 'The questions have changed since you opened this screen. Refresh and try again.');
+    }
+    faqIds.forEach((id, index) => {
+      updateRow(env, 'Faq', 'faq_id', id, { sort: index + 1, updated_at: stamp(env) });
+    });
+  });
+  clearStorefrontCache(env);
+  return listFaq(env);
 }
 
 /* ---------- Adjustments ---------- */

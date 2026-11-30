@@ -80,6 +80,8 @@ describe('settings.save', () => {
     expect(refusal({ contact_email: 'not-an-email' })).toContain('email');
     expect(refusal({ timezone: 'Mars/Olympus' })).toContain('time zone');
     expect(refusal({ social_links_json: '[{"label":"Insta","url":"http://x.com"}]' })).toContain('https://');
+    const nine = Array.from({ length: 9 }, (_, i) => ({ label: `Link ${i}`, url: 'https://example.com' }));
+    expect(refusal({ social_links_json: JSON.stringify(nine) })).toContain('up to 8 links');
     expect(JSON.stringify(env.tabs.readRows('Settings'))).toBe(before);
   });
 

@@ -1,0 +1,438 @@
+import { useState } from 'react';
+import {
+  ActionIcon,
+  Alert,
+  Badge,
+  Box,
+  Button,
+  Card,
+  Drawer,
+  Group,
+  LoadingOverlay,
+  Skeleton,
+  Stack,
+  Switch,
+  Text,
+  Textarea,
+  TextInput,
+  Title,
+} from '@mantine/core';
+import { useForm } from '@mantine/form';
+import { notifications } from '@mantine/notifications';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { IconArrowDown, IconArrowUp, IconExternalLink, IconPlus, IconTrash } from '@tabler/icons-react';
+import { ApiError, friendlyError } from '../../api/client';
+import { useOnline } from '../../components/OfflineBanner';
+import type { SettingsData } from '../../logic/contracts';
+import type { FaqRecord } from '../../logic/setupContracts';
+import { STATUS_COLOR } from '../../theme/shopTheme';
+import { useAdminContext } from '../shell/AdminShell';
+import { BackToMore } from './BackToMore';
+import { faqKey, reorderFaq, saveFaq, useFaq, type FaqChange } from './faqApi';
+import { saveSettings, settingsKey, useShopSettings } from './settingsApi';
+
+/** The shop's own message when it explains the problem, otherwise a friendly one. */
+const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
+
+const MAX_LINKS = 8;
+
+interface SocialLink {
+  label: string;
+  url: string;
+}
+
+/** Reads the Sheet's social_links_json, skipping anything that isn't a label and a web address. */
+export function readSocialLinks(json: string | undefined): SocialLink[] {
+  try {
+    const parsed: unknown = JSON.parse(json?.trim() || '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((item: unknown) => {
+      const link = item as Partial<SocialLink> | null;
+      return typeof link?.label === 'string' && typeof link.url === 'string' ? [{ label: link.label, url: link.url }] : [];
+    });
+  } catch {
+    return [];
+  }
+}
+
+const looksLikeEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+/* ---------- About, policies, contact and social links ---------- */
+
+function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
+  const queryClient = useQueryClient();
+  const online = useOnline();
+  const values = data.settings;
+  const form = useForm({
+    initialValues: {
+      about: values.about_text ?? '',
+      policies: values.policies_text ?? '',
+      email: values.contact_email ?? '',
+      phone: values.contact_phone ?? '',
+      links: readSocialLinks(values.social_links_json),
+    },
+    validate: {
+      email: (value) => (value.trim() === '' || looksLikeEmail(value.trim()) ? null : 'Use an email address like you@example.com'),
+      links: {
+        label: (value) => (value.trim() === '' ? 'Add a name, like Instagram' : null),
+        url: (value) => (/^https:\/\/\S+$/.test(value.trim()) ? null : 'Start the web address with https://'),
+      },
+    },
+  });
+
+  const save = useMutation({
+    mutationFn: (details: typeof form.values) =>
+      saveSettings(shopId, {
+        about_text: details.about,
+        policies_text: details.policies,
+        contact_email: details.email.trim(),
+        contact_phone: details.phone.trim(),
+        social_links_json: JSON.stringify(details.links.map((link) => ({ label: link.label.trim(), url: link.url.trim() }))),
+      }),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(settingsKey(shopId), saved);
+      notifications.show({ color: STATUS_COLOR.success, message: 'Storefront details saved' });
+    },
+  });
+  const writeBlocked = !online || save.isPending;
+
+  return (
+    <form onSubmit={form.onSubmit((submitted) => save.mutate(submitted))} noValidate>
+      <Stack gap="lg">
+        <Stack gap="sm">
+          <Title order={3} size="h4">
+            About and policies
+          </Title>
+          <Textarea
+            label="About your shop"
+            description="A few lines about you and your baking."
+            autosize
+            minRows={4}
+            maxLength={5000}
+            {...form.getInputProps('about')}
+          />
+          <Text size="sm" c="dimmed">
+            A photo for About comes in a later update.
+          </Text>
+          <Textarea
+            label="Policies"
+            description="Pickup, payment, cancellations, allergies: anything customers should know before ordering."
+            autosize
+            minRows={4}
+            maxLength={5000}
+            {...form.getInputProps('policies')}
+          />
+        </Stack>
+
+        <Stack gap="sm">
+          <Title order={3} size="h4">
+            Contact
+          </Title>
+          <Text size="sm" c="dimmed">
+            Shown on your storefront. Leave blank to keep them private.
+          </Text>
+          <TextInput label="Email to show customers" type="email" autoComplete="email" maxLength={254} {...form.getInputProps('email')} />
+          <TextInput label="Phone to show customers" type="tel" autoComplete="tel" maxLength={40} {...form.getInputProps('phone')} />
+        </Stack>
+
+        <Stack gap="sm">
+          <Title order={3} size="h4">
+            Social links
+          </Title>
+          {form.values.links.length === 0 && (
+            <Text size="sm" c="dimmed">
+              No links yet. Add your Instagram, Facebook or any other page.
+            </Text>
+          )}
+          {form.values.links.map((_link, index) => (
+            <Card key={form.key(`links.${index}`)} withBorder padding="sm">
+              <Stack gap="xs">
+                <Group justify="space-between" wrap="nowrap">
+                  <Text fw={500}>Link {index + 1}</Text>
+                  <ActionIcon
+                    variant="subtle"
+                    size={44}
+                    aria-label={`Remove link ${index + 1}`}
+                    onClick={() => form.removeListItem('links', index)}
+                  >
+                    <IconTrash aria-hidden size={20} />
+                  </ActionIcon>
+                </Group>
+                <TextInput label={`Link ${index + 1} name`} placeholder="Instagram" maxLength={40} {...form.getInputProps(`links.${index}.label`)} />
+                <TextInput
+                  label={`Link ${index + 1} web address`}
+                  placeholder="https://"
+                  type="url"
+                  maxLength={300}
+                  {...form.getInputProps(`links.${index}.url`)}
+                />
+              </Stack>
+            </Card>
+          ))}
+          <Button
+            variant="default"
+            leftSection={<IconPlus aria-hidden size={20} />}
+            onClick={() => form.insertListItem('links', { label: '', url: 'https://' })}
+            disabled={form.values.links.length >= MAX_LINKS}
+            style={{ alignSelf: 'flex-start' }}
+          >
+            Add a link
+          </Button>
+          {form.values.links.length >= MAX_LINKS && (
+            <Text size="sm" c="dimmed">
+              You can show up to {MAX_LINKS} links.
+            </Text>
+          )}
+        </Stack>
+
+        {save.isError && (
+          <Alert color={STATUS_COLOR.error} title="Couldn’t save your storefront details">
+            {errorText(save.error)}
+          </Alert>
+        )}
+        {!online && <Text size="sm">You’re offline. Connect to the internet to save changes.</Text>}
+        <Button type="submit" loading={save.isPending} disabled={writeBlocked} style={{ alignSelf: 'flex-start' }}>
+          Save storefront details
+        </Button>
+      </Stack>
+    </form>
+  );
+}
+
+/* ---------- FAQ ---------- */
+
+function FaqForm({ shopId, item, onDone }: { shopId: string; item: FaqRecord | null; onDone: () => void }) {
+  const queryClient = useQueryClient();
+  const online = useOnline();
+  const form = useForm({
+    initialValues: { question: item?.question ?? '', answer: item?.answer ?? '', active: item?.active ?? true },
+    validate: {
+      question: (value) => (value.trim() === '' ? 'Add the question.' : null),
+      answer: (value) => (value.trim() === '' ? 'Add the answer.' : null),
+    },
+  });
+  const save = useMutation({
+    mutationFn: (change: FaqChange) => saveFaq(shopId, change),
+    onSuccess: (data) => {
+      queryClient.setQueryData(faqKey(shopId), data);
+      notifications.show({ color: STATUS_COLOR.success, message: 'Question saved' });
+      onDone();
+    },
+  });
+  return (
+    <form
+      onSubmit={form.onSubmit((values) =>
+        save.mutate({
+          ...(item ? { faqId: item.faqId } : {}),
+          question: values.question.trim(),
+          answer: values.answer.trim(),
+          active: values.active,
+        }),
+      )}
+      noValidate
+    >
+      <Stack gap="md">
+        <TextInput label="Question" maxLength={200} {...form.getInputProps('question')} />
+        <Textarea label="Answer" autosize minRows={3} maxLength={2000} {...form.getInputProps('answer')} />
+        <Switch
+          size="lg"
+          label="Show on storefront"
+          description="Turn off to hide this question without deleting it."
+          {...form.getInputProps('active', { type: 'checkbox' })}
+        />
+        {save.isError && (
+          <Alert color={STATUS_COLOR.error} title="Couldn’t save the question">
+            {errorText(save.error)}
+          </Alert>
+        )}
+        {!online && <Text size="sm">You’re offline. Connect to the internet to save questions.</Text>}
+        <Button type="submit" loading={save.isPending} disabled={!online}>
+          Save question
+        </Button>
+      </Stack>
+    </form>
+  );
+}
+
+function FaqSection({ shopId }: { shopId: string }) {
+  const queryClient = useQueryClient();
+  const online = useOnline();
+  const faq = useFaq(shopId);
+  // undefined: sheet closed; null: adding a new question.
+  const [editing, setEditing] = useState<FaqRecord | null | undefined>(undefined);
+  const reorder = useMutation({
+    mutationFn: (faqIds: string[]) => reorderFaq(shopId, faqIds),
+    onSuccess: (data) => {
+      queryClient.setQueryData(faqKey(shopId), data);
+      notifications.show({ color: STATUS_COLOR.success, message: 'Order saved' });
+    },
+  });
+  const items = faq.data?.faq ?? [];
+  const move = (index: number, by: -1 | 1) => {
+    const ids = items.map((item) => item.faqId);
+    const [moved] = ids.splice(index, 1);
+    if (moved === undefined) return;
+    ids.splice(index + by, 0, moved);
+    reorder.mutate(ids);
+  };
+
+  return (
+    <Stack gap="sm">
+      <Title order={3} size="h4">
+        Questions and answers (FAQ)
+      </Title>
+      {faq.isPending && (
+        <Stack gap="sm" aria-label="Loading your questions">
+          <Skeleton height={72} />
+          <Skeleton height={72} />
+        </Stack>
+      )}
+      {faq.isError && !faq.data && (
+        <Alert color={STATUS_COLOR.error} title="Couldn’t load your questions">
+          <Stack gap="sm" align="flex-start">
+            <Text size="sm">{errorText(faq.error)}</Text>
+            <Button variant="light" onClick={() => faq.refetch()}>
+              Try again
+            </Button>
+          </Stack>
+        </Alert>
+      )}
+      {faq.data && items.length === 0 && (
+        <Text size="sm" c="dimmed">
+          No questions yet. Add the ones customers ask most, like pickup times or allergies.
+        </Text>
+      )}
+      {items.length > 0 && (
+        <Box pos="relative">
+          <LoadingOverlay
+            visible={reorder.isPending}
+            overlayProps={{ blur: 1 }}
+            loaderProps={{ size: 'sm', role: 'status', 'aria-label': 'Saving the new order' }}
+          />
+          <Stack component="ul" gap="sm" p={0} m={0} style={{ listStyle: 'none' }}>
+            {items.map((item, index) => (
+              <Card component="li" key={item.faqId} withBorder padding="sm">
+                <Stack gap="xs">
+                  <Group justify="space-between" align="flex-start" wrap="nowrap">
+                    <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
+                      {item.question}
+                    </Text>
+                    {!item.active && (
+                      <Badge color="neutral" variant="light">
+                        Hidden
+                      </Badge>
+                    )}
+                  </Group>
+                  <Text size="sm" c="dimmed" lineClamp={3} style={{ overflowWrap: 'anywhere' }}>
+                    {item.answer}
+                  </Text>
+                  <Group justify="space-between">
+                    <Button variant="light" onClick={() => setEditing(item)} aria-label={`Edit “${item.question}”`}>
+                      Edit
+                    </Button>
+                    <Group gap="xs">
+                      <ActionIcon
+                        variant="default"
+                        size={44}
+                        aria-label={`Move “${item.question}” up`}
+                        disabled={!online || index === 0}
+                        onClick={() => move(index, -1)}
+                      >
+                        <IconArrowUp aria-hidden size={20} />
+                      </ActionIcon>
+                      <ActionIcon
+                        variant="default"
+                        size={44}
+                        aria-label={`Move “${item.question}” down`}
+                        disabled={!online || index === items.length - 1}
+                        onClick={() => move(index, 1)}
+                      >
+                        <IconArrowDown aria-hidden size={20} />
+                      </ActionIcon>
+                    </Group>
+                  </Group>
+                </Stack>
+              </Card>
+            ))}
+          </Stack>
+        </Box>
+      )}
+      {reorder.isError && (
+        <Alert color={STATUS_COLOR.error} title="Couldn’t save the new order">
+          {errorText(reorder.error)}
+        </Alert>
+      )}
+      {faq.data && (
+        <Button
+          variant="default"
+          leftSection={<IconPlus aria-hidden size={20} />}
+          onClick={() => setEditing(null)}
+          disabled={!online}
+          style={{ alignSelf: 'flex-start' }}
+        >
+          Add a question
+        </Button>
+      )}
+      {faq.data && !online && <Text size="sm">You’re offline. Connect to the internet to change questions.</Text>}
+
+      <Drawer
+        opened={editing !== undefined}
+        onClose={() => setEditing(undefined)}
+        position="bottom"
+        title={editing ? 'Edit question' : 'Add a question'}
+      >
+        {editing !== undefined && (
+          <FaqForm key={editing?.faqId ?? 'new'} shopId={shopId} item={editing} onDone={() => setEditing(undefined)} />
+        )}
+      </Drawer>
+    </Stack>
+  );
+}
+
+/** Storefront content: what customers see besides goods (plan Section 8). */
+export function StorefrontContentScreen() {
+  const { shopId } = useAdminContext();
+  const settings = useShopSettings(shopId);
+
+  return (
+    <Stack gap="lg">
+      <BackToMore />
+      <Title order={2} size="h2">
+        Storefront content
+      </Title>
+      <Text c="dimmed">The words customers see on your storefront, besides your goods.</Text>
+      <Button
+        component="a"
+        href={`${import.meta.env.BASE_URL}#/`}
+        target="_blank"
+        rel="noopener"
+        variant="light"
+        rightSection={<IconExternalLink aria-hidden size={20} />}
+        style={{ alignSelf: 'flex-start' }}
+      >
+        View storefront
+      </Button>
+
+      {settings.isPending && (
+        <Stack gap="sm" aria-label="Loading your storefront details">
+          <Skeleton height={120} />
+          <Skeleton height={120} />
+          <Skeleton height={44} />
+        </Stack>
+      )}
+      {settings.isError && !settings.data && (
+        <Alert color={STATUS_COLOR.error} title="Couldn’t load your storefront details">
+          <Stack gap="sm" align="flex-start">
+            <Text size="sm">{errorText(settings.error)}</Text>
+            <Button variant="light" onClick={() => settings.refetch()}>
+              Try again
+            </Button>
+          </Stack>
+        </Alert>
+      )}
+      {settings.data && <DetailsForm shopId={shopId} data={settings.data} />}
+
+      <FaqSection shopId={shopId} />
+    </Stack>
+  );
+}

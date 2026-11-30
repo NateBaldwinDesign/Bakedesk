@@ -6,6 +6,7 @@ import {
   blockedDataSchema,
   categoriesDataSchema,
   checkUpdateDataSchema,
+  faqDataSchema,
 } from '../../src/logic/setupContracts';
 import { ADMIN_ACTION_NAMES, handleRequest, PUBLIC_ACTION_NAMES, SCRIPT_VERSION } from './Main';
 import { STOREFRONT_CACHE_KEY } from './Settings';
@@ -57,6 +58,45 @@ describe('categories', () => {
     call('categories.save', { category: { name: '=IMPORTXML("x")' } });
     expect(env.tabs.readRows('Categories')[0]?.name).toBe(`'=IMPORTXML("x")`);
     expect(env.store.has(STOREFRONT_CACHE_KEY)).toBe(false);
+  });
+});
+
+describe('FAQ', () => {
+  const faqOf = (reply: ApiResponse) => faqDataSchema.parse((reply as { data: unknown }).data).faq;
+
+  it('adds questions to the end, changes and hides them, and lists them in order', async () => {
+    const { env, call } = await signedInShop();
+    env.store.set(STOREFRONT_CACHE_KEY, '{}');
+    call('faq.save', { faq: { question: ' Do you deliver? ', answer: 'Pickup only.' } });
+    const two = faqOf(call('faq.save', { faq: { question: 'Gluten free?', answer: 'Not yet.' } }));
+    expect(two.map((f) => [f.question, f.sort, f.active])).toEqual([['Do you deliver?', 1, true], ['Gluten free?', 2, true]]);
+    expect(two[0]!.faqId).toMatch(/^faq_[a-z0-9]{10}$/);
+    expect(env.store.has(STOREFRONT_CACHE_KEY)).toBe(false);
+
+    const changed = faqOf(call('faq.save', { faq: { faqId: two[1]!.faqId, question: 'Gluten free?', answer: 'Ask us.', active: false } }));
+    expect(changed[1]).toMatchObject({ answer: 'Ask us.', sort: 2, active: false });
+    expect(faqOf(call('faq.list'))).toEqual(changed);
+  });
+
+  it('reorders questions and refuses a list that leaves one out', async () => {
+    const { env, call } = await signedInShop();
+    for (const question of ['A?', 'B?', 'C?']) call('faq.save', { faq: { question, answer: 'Yes.' } });
+    const ids = faqOf(call('faq.list')).map((f) => f.faqId);
+    env.store.set(STOREFRONT_CACHE_KEY, '{}');
+    const moved = faqOf(call('faq.reorder', { faqIds: [ids[2], ids[0], ids[1]] }));
+    expect(moved.map((f) => [f.question, f.sort])).toEqual([['C?', 1], ['A?', 2], ['B?', 3]]);
+    expect(env.store.has(STOREFRONT_CACHE_KEY)).toBe(false);
+    expect(errorText(call('faq.reorder', { faqIds: [ids[0], ids[1]] }))).toContain('changed since');
+    expect(errorCode(call('faq.reorder', { faqIds: [ids[0], ids[0], ids[1]] }))).toBe('BAD_REQUEST');
+  });
+
+  it('refuses a blank question or answer and an unknown ID, and blocks Sheet formulas', async () => {
+    const { env, call } = await signedInShop();
+    expect(errorCode(call('faq.save', { faq: { question: ' ', answer: 'Yes.' } }))).toBe('BAD_REQUEST');
+    expect(errorCode(call('faq.save', { faq: { question: 'Why?', answer: '' } }))).toBe('BAD_REQUEST');
+    expect(errorCode(call('faq.save', { faq: { faqId: 'faq_missing', question: 'Why?', answer: 'Because.' } }))).toBe('NOT_FOUND');
+    call('faq.save', { faq: { question: '+1 for pie?', answer: '=HYPERLINK("x")' } });
+    expect(env.tabs.readRows('Faq')[0]).toMatchObject({ question: "'+1 for pie?", answer: `'=HYPERLINK("x")` });
   });
 });
 

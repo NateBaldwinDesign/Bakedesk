@@ -202,6 +202,17 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** The shop needs script 0.6.0. An older script answers "may be out of date". The calendar shares date helpers with `DatesProvider`, which pulled about 1.3 KB into the admin's first load (199.4 of 200 KB). New admin screens must stay lazy and avoid adding shared code to the shell.
 - **Date:** 2026-11-30
 
+## D-036 Storefront content screen (P3-T06)
+- **Context:** Plan Section 8 asks for a screen where the baker edits the About text, Policies, FAQ, contact details and social links shown on the storefront.
+- **Decision:**
+  - The words, contact details and links save together with one 'Save storefront details' button through `settings.save`. Social links are limited to 8, as plan Section 4 says (the script allowed 20 before).
+  - New admin actions `faq.list`, `faq.save` and `faq.reorder` (`apps-script/src/SetupData.ts`). Reorder sends the full list of question ids. If it doesn't match the questions in the Sheet, the script refuses with "The questions have changed since you opened this screen" instead of guessing.
+  - Questions move with Move up and Move down buttons. Drag-and-drop needs a new package, so it waits. While a new order saves, a loading overlay covers the list (the owner prefers this to disabled controls).
+  - Hidden questions stay in the list with a 'Hidden' badge.
+  - The About photo waits for the Drive spike (P0-S5).
+- **Consequences:** The shop needs script 0.7.0. The screen is a lazy route, so the admin's first load doesn't grow.
+- **Date:** 2026-11-30
+
 ## Packages
 
 | Package | Why |

@@ -93,8 +93,8 @@ const socialLinks: Rule = (value) => {
     label: z.string().trim().min(1).max(40),
     url: z.string().trim().max(300).regex(/^https:\/\/\S+$/),
   });
-  const list = z.array(link).max(20).safeParse(parsed);
-  if (!list.success) return refuse('up to 20 links, each with a short label and a web address starting with https://.');
+  const list = z.array(link).max(8).safeParse(parsed);
+  if (!list.success) return refuse('up to 8 links, each with a short label and a web address starting with https://.');
   return JSON.stringify(list.data);
 };
 
