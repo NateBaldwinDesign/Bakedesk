@@ -137,6 +137,14 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** script 0.3.0. `ShopEnv` gained `tabs`, `timezone` and `markSetupComplete`. Tab and column names live only in `src/logic/schema.ts`.
 - **Date:** 2026-11-30
 
+## D-030 How the shop script reads and writes Sheet cells (P2-T02)
+
+- **Context:** the baker can type into the Sheet by hand, so cells may hold "$12", "yes", "9:00" or real date values. A bad cell must not break the whole shop.
+- **Decision:** one helper layer, `apps-script/src/Table.ts` (`readTable`, `appendRow`, `updateRow`, `logLine`), finds columns by header name and checks every row with Zod cell rules from `src/logic/sheetCells.ts`. Money is read from dollars into integer cents; yes/no accepts TRUE/FALSE, yes/no, y/n and 1/0 (blank is FALSE); dates are `YYYY-MM-DD`, times `HH:MM`. A row that fails is skipped and a plain note naming the row and cell goes to the Log tab. A missing tab or column stops with "Run setup to add it back" instead of reading the wrong cells. `updateRow` writes only the changed cells, so the baker's own columns and formulas survive. Writes are plain text and go through `toCell`, which blocks formulas.
+- **Deferred:** trimming the Log tab to 2,000 rows moves to P6-T02 (nightly cleanup).
+- **Consequences:** script 0.3.1. `ShopEnv.tabs` gained `updateCells`. The real Sheet reader turns dates into text in the shop's timezone with `Utilities.formatDate`.
+- **Date:** 2026-11-30
+
 ## Packages
 
 | Package | Why |

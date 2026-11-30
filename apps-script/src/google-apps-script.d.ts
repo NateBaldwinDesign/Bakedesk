@@ -74,6 +74,7 @@ declare const Utilities: {
   DigestAlgorithm: { SHA_256: unknown };
   Charset: { UTF_8: unknown };
   computeDigest(algorithm: unknown, value: string, charset?: unknown): number[];
+  formatDate(date: Date, timeZone: string, format: string): string;
 };
 
 declare const LockService: {

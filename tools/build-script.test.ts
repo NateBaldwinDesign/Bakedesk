@@ -25,6 +25,7 @@ function loadInFakeAppsScript(code: string, overrides: Record<string, unknown> =
       DigestAlgorithm: { SHA_256: 'sha256' },
       Charset: { UTF_8: 'utf8' },
       getUuid: () => crypto.randomUUID(),
+      formatDate: (date: Date) => date.toISOString().slice(0, 16).replace('T', ' '),
       computeDigest: (_algorithm: unknown, value: string) => [...createHash('sha256').update(value, 'utf8').digest()].map((b) => (b > 127 ? b - 256 : b)),
     },
     Logger: { log: () => undefined },
@@ -171,6 +172,8 @@ describe('build:script', () => {
     expect(frozen.get('Goods')).toBe(1);
     expect(tabs.get('Settings')).toContainEqual(['accent_color', '#4F5D2F', 'TRUE']);
     expect(tabs.get('Settings')).toContainEqual(['timezone', 'America/Denver', 'TRUE']);
+    // A hand-edited Sheet holds real dates and booleans, not just text.
+    tabs.get('Settings')?.push(['opening_day', new Date('2026-12-01T00:00:00Z'), true]);
     const before = JSON.stringify([...tabs]);
     expect(script.setup()).toBe('Setup done. Your Sheet already had everything, so nothing changed.');
     expect(JSON.stringify([...tabs])).toBe(before);

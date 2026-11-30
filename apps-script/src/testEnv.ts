@@ -85,6 +85,16 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
         if (!found) throw new Error(`No tab ${tab}.`);
         rows.forEach((row) => found.rows.push(found.headers.map((name) => row[name] ?? '')));
       },
+      updateCells: (tab, index, values) => {
+        const found = env.sheet.get(tab);
+        const row = found?.rows[index];
+        if (!found || !row) throw new Error(`No row ${index} in ${tab}.`);
+        for (const [name, value] of Object.entries(values)) {
+          const column = found.headers.indexOf(name);
+          if (column < 0) throw new Error(`No column ${name} in ${tab}.`);
+          row[column] = value;
+        }
+      },
     },
     cache: {
       get: (key) => env.store.get(key) ?? null,

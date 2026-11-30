@@ -1,0 +1,79 @@
+/**
+ * The one way the shop script reads and writes its Sheet tabs (plan Section 6, caching; skill
+ * sheet-schema-change). Columns are found by header name, every row is checked on read, and
+ * writes go through `toCell` so nothing typed in becomes a formula. Call the writers inside `env.withLock`.
+ */
+import type { z } from 'zod';
+import { missingColumns, TABS, type TabName } from '../../src/logic/schema';
+import { describeIssues, toCell, type CellValue } from '../../src/logic/sheetCells';
+import { ShopError, type ShopEnv } from './Env';
+
+type Column<T extends TabName> = (typeof TABS)[T][number];
+export type RowValues<T extends TabName> = Partial<Record<Column<T>, CellValue>>;
+
+export interface TableRead<R> {
+  rows: R[];
+  /** Plain-English notes about rows that couldn't be used; they are also written to the Log tab by `logSkipped`. */
+  skipped: string[];
+}
+
+/** Stops with a plain message when the tab or one of its columns is missing, instead of reading wrong cells. */
+function checkTab(env: ShopEnv, tab: TabName): void {
+  const headers = env.tabs.headers(tab);
+  if (headers === null) throw new ShopError('SERVER', `The ${tab} tab is missing from your Sheet. Run setup to add it back.`);
+  const missing = missingColumns(headers, TABS[tab]);
+  if (missing.length > 0) {
+    throw new ShopError('SERVER', `The ${tab} tab is missing the column ${missing.join(', ')}. Run setup to add it back.`);
+  }
+}
+
+/** Every row of `tab` that matches `schema`. Blank rows are ignored; bad rows are skipped and described. */
+export function readTable<R>(env: ShopEnv, tab: TabName, schema: z.ZodType<R>): TableRead<R> {
+  checkTab(env, tab);
+  const result: TableRead<R> = { rows: [], skipped: [] };
+  env.tabs.readRows(tab).forEach((raw, index) => {
+    if (Object.values(raw).every((cell) => cell.trim() === '')) return;
+    const parsed = schema.safeParse(raw);
+    if (parsed.success) result.rows.push(parsed.data);
+    else result.skipped.push(describeIssues(tab, index + 2, parsed.error.issues));
+  });
+  return result;
+}
+
+const cells = (values: Record<string, CellValue | undefined>) =>
+  Object.fromEntries(Object.entries(values).flatMap(([name, value]) => (value === undefined ? [] : [[name, toCell(value)]])));
+
+export function appendRow<T extends TabName>(env: ShopEnv, tab: T, values: RowValues<T>): void {
+  checkTab(env, tab);
+  env.tabs.appendRows(tab, [cells(values)]);
+}
+
+/**
+ * Changes the named cells of the first row whose `keyColumn` equals `key`, leaving every other cell
+ * (including the baker's own columns) alone. Returns false when no row matches.
+ */
+export function updateRow<T extends TabName>(
+  env: ShopEnv,
+  tab: T,
+  keyColumn: Column<T>,
+  key: string,
+  changes: RowValues<T>,
+): boolean {
+  checkTab(env, tab);
+  const index = env.tabs.readRows(tab).findIndex((row) => (row[keyColumn] ?? '').trim() === key);
+  if (index < 0) return false;
+  env.tabs.updateCells(tab, index, cells(changes));
+  return true;
+}
+
+export type LogLevel = 'info' | 'warn' | 'error';
+
+/** Adds a row to the Log tab, which the baker can read in the Sheet. */
+export function logLine(env: ShopEnv, level: LogLevel, action: string, message: string): void {
+  appendRow(env, 'Log', { ts: env.now().toISOString(), level, action, message });
+}
+
+/** Writes each skipped-row note from a read to the Log tab, so the baker can fix the cell. */
+export function logSkipped(env: ShopEnv, action: string, read: TableRead<unknown>): void {
+  for (const note of read.skipped) logLine(env, 'warn', action, note);
+}

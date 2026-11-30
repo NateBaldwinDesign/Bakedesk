@@ -8,6 +8,7 @@ import type { SessionRecord } from './Auth';
 import type { ApiResponse } from '../../src/logic/contracts';
 import { buildShopTheme, DEFAULT_ACCENT } from '../../src/logic/theme';
 import { TABS } from '../../src/logic/schema';
+import { cellText } from '../../src/logic/sheetCells';
 import { describeSetup, runSetup } from './Setup';
 
 const SESSION_COLUMNS = TABS.Sessions;
@@ -64,15 +65,26 @@ const sheetTabs: ShopEnv['tabs'] = {
     const sheet = shopBook().getSheetByName(tab);
     if (!sheet || sheet.getLastRow() < 2) return [];
     const headers = headerRow(sheet);
+    const timezone = shopBook().getSpreadsheetTimeZone();
+    const text = (value: unknown) => cellText(value, (date) => Utilities.formatDate(date, timezone, 'yyyy-MM-dd HH:mm'));
     return sheet
       .getRange(2, 1, sheet.getLastRow() - 1, headers.length)
       .getValues()
-      .map((row) => Object.fromEntries(headers.map((name, i) => [name, String(row[i] ?? '')])));
+      .map((row) => Object.fromEntries(headers.map((name, i) => [name, text(row[i])])));
   },
   appendRows: (tab, rows) => {
     const sheet = existingTab(tab);
     const headers = headerRow(sheet);
     writeText(sheet, sheet.getLastRow() + 1, 1, rows.map((row) => headers.map((name) => row[name] ?? '')));
+  },
+  updateCells: (tab, index, values) => {
+    const sheet = existingTab(tab);
+    const headers = headerRow(sheet);
+    for (const [name, value] of Object.entries(values)) {
+      const column = headers.indexOf(name);
+      if (column < 0) throw new ShopError('SERVER', `The ${tab} tab is missing the column ${name}. Run setup to add it back.`);
+      writeText(sheet, index + 2, column + 1, [[value]]);
+    }
   },
 };
 

@@ -33,6 +33,8 @@ export interface ShopEnv {
     readRows(tab: string): Record<string, string>[];
     /** Adds rows below the last one; keys that aren't headers are ignored. */
     appendRows(tab: string, rows: readonly Record<string, string>[]): void;
+    /** Writes only the named cells of one row; `index` counts rows below the header from 0. */
+    updateCells(tab: string, index: number, values: Readonly<Record<string, string>>): void;
   };
   cache: {
     get(key: string): string | null;
