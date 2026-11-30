@@ -17,14 +17,14 @@ import { ShopError, type ShopEnv } from './Env';
 import { checkTab, parsePayload, readTable } from './Table';
 
 /** "request", "PAID" and " Paid " all count; anything else can't be placed in a segment. */
-const statusCell = z.string().transform((text, ctx): OrderStatus => {
+export const statusCell = z.string().transform((text, ctx): OrderStatus => {
   const match = ORDER_STATUSES.find((status) => status.toLowerCase() === text.trim().toLowerCase());
   if (match) return match;
   ctx.addIssue({ code: 'custom', message: `"${text}" should be one of ${ORDER_STATUSES.join(', ')}` });
   return z.NEVER;
 });
 
-const orderRow = z.object({
+export const orderRow = z.object({
   order_id: textCell.pipe(z.string().min(1, 'is empty')),
   order_number: textCell,
   status: statusCell,
@@ -49,11 +49,12 @@ const orderRow = z.object({
   invoice_sent_at: textCell,
   customer_marked_paid_at: textCell,
 });
-type OrderRow = z.infer<typeof orderRow>;
+export type OrderRow = z.infer<typeof orderRow>;
 
 const itemRow = z.object({
   order_id: textCell,
   line_no: intCell,
+  good_id: textCell,
   good_name: textCell,
   variant: textCell,
   qty: intCell,
@@ -61,7 +62,7 @@ const itemRow = z.object({
   line_total: moneyCell,
   item_note: textCell,
 });
-type ItemRow = z.infer<typeof itemRow>;
+export type ItemRow = z.infer<typeof itemRow>;
 
 const paymentRow = z.object({
   payment_id: textCell,
@@ -72,11 +73,11 @@ const paymentRow = z.object({
   note: textCell,
 });
 
-const answersJson = z.array(z.object({ label: z.string(), value: z.union([z.string(), z.number(), z.boolean()]) }));
-const adjustmentsJson = z.array(z.object({ name: z.string(), kind: z.enum(['tax', 'fee', 'discount']), amount: z.number().int() }));
+export const answersJson = z.array(z.object({ label: z.string(), value: z.union([z.string(), z.number(), z.boolean()]) }));
+export const adjustmentsJson = z.array(z.object({ name: z.string(), kind: z.enum(['tax', 'fee', 'discount']), amount: z.number().int() }));
 
 /** Parsed JSON that matches `schema`, or `fallback` for a blank or broken cell. */
-function lenientJson<T>(text: string, schema: z.ZodType<T>, fallback: T): T {
+export function lenientJson<T>(text: string, schema: z.ZodType<T>, fallback: T): T {
   if (text === '') return fallback;
   try {
     return schema.safeParse(JSON.parse(text)).data ?? fallback;
@@ -85,7 +86,7 @@ function lenientJson<T>(text: string, schema: z.ZodType<T>, fallback: T): T {
   }
 }
 
-function itemsByOrder(env: ShopEnv): Map<string, ItemRow[]> {
+export function itemsByOrder(env: ShopEnv): Map<string, ItemRow[]> {
   const byOrder = new Map<string, ItemRow[]>();
   for (const item of readTable(env, 'OrderItems', itemRow).rows) {
     const lines = byOrder.get(item.order_id) ?? [];
@@ -149,7 +150,7 @@ export function listOrders(payload: unknown, env: ShopEnv): OrdersListData {
 }
 
 /** The order's row, or a plain message naming the cells that stop it being read. */
-function findOrder(env: ShopEnv, orderId: string): OrderRow {
+export function findOrder(env: ShopEnv, orderId: string): OrderRow {
   checkTab(env, 'Orders');
   const raw = env.tabs.readRows('Orders').find((row) => (row.order_id ?? '').trim() === orderId);
   if (!raw) throw new ShopError('NOT_FOUND', "That order isn't in your Sheet. It may have been deleted.");
@@ -187,6 +188,7 @@ export function getOrder(payload: unknown, env: ShopEnv): OrderDetail {
       const qty = line.qty ?? 0;
       return {
         lineNo: line.line_no ?? index + 1,
+        goodId: line.good_id || null,
         goodName: line.good_name,
         variant: line.variant,
         qty,

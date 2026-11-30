@@ -229,6 +229,19 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** The shop needs script 0.8.0. The detail screen is a lazy route.
 - **Date:** 2026-11-30
 
+## D-038 Order editor (P3-T02, part 2)
+- **Context:** Plan Section 8 asks for an order editor: customer, due date and time, pickup or delivery, items with options, order form answers, adjustments, deposit and notes, with live totals and the shop script checking everything on save.
+- **Decision:**
+  - New admin actions `orders.editorData` (customers, goods, questions, active adjustments and schedule rules) and `orders.save` (`apps-script/src/OrderEditor.ts`). The script recomputes prices and totals; the app only shows them.
+  - Goods are read straight from the Goods tab, without photos, until the Goods card (P3-T01). Option price changes in `options_json` are in cents. "+amount" add-ons on order form questions are not applied in the admin editor.
+  - A new order is Confirmed when "Already agreed" is on, otherwise a Request. Orders made by the baker don't lower stock yet (P3-T01).
+  - Date and capacity problems come back as warnings first; the baker can tap "Save anyway". An unchanged due date isn't warned about again. Required questions aren't enforced for the baker.
+  - Adjustments that are no longer active are dropped when an old order is saved again. Answers to questions that were removed are kept and shown as text fields.
+  - Dates and times use the phone's own date and time pickers, so the editor needs no date package.
+  - Choices (options, "Add a good", choice questions) use Mantine `NativeSelect`, the phone's own picker, and the customer name uses the browser's own suggestions. Mantine's `Select` and `Autocomplete` would add about 10 KB to the admin first load: the shell's scroll area already loads part of the same positioning library file, so the bundler puts the whole file in the shell. That would pass the 200 KB limit (D-037).
+- **Consequences:** The shop needs script 0.9.0. The editor is a lazy route at `#/admin/orders/new` and `#/admin/orders/ID/edit`.
+- **Date:** 2026-11-30
+
 ## Packages
 
 | Package | Why |

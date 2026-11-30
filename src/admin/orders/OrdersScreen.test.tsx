@@ -87,7 +87,7 @@ describe('OrdersScreen', () => {
 
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search orders' }), 'ada');
     expect(await screen.findByText('No orders match “ada”.')).toBeInTheDocument();
-    expect(listRequests(shop)).toContainEqual({ view: 'requests', search: 'ada' });
+    await waitFor(() => expect(listRequests(shop)).toContainEqual({ view: 'requests', search: 'ada' }));
   });
 
   it('shows rows it could not read and the truncation note', async () => {

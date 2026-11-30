@@ -1,0 +1,198 @@
+import { describe, expect, it } from 'vitest';
+import type { ApiResponse } from '../../src/logic/contracts';
+import { editorDataSchema, ordersSaveDataSchema, orderDetailSchema, type OrdersSavePayload } from '../../src/logic/orderContracts';
+import { signedInShop } from './testEnv';
+
+const data = <T>(reply: ApiResponse, schema: { parse: (value: unknown) => T }) => {
+  if (!reply.ok) throw new Error(reply.error.message);
+  return schema.parse(reply.data);
+};
+const errorOf = (reply: ApiResponse) => (reply.ok ? null : reply.error);
+
+const GOODS: Record<string, string>[] = [
+  { good_id: 'choc', name: 'Chocolate Chip', price: '18.00', unit_label: 'dozen', status: 'Active', sellable: 'TRUE' },
+  {
+    good_id: 'cake',
+    name: 'Layer Cake',
+    price: '40',
+    min_qty: '1',
+    max_qty: '2',
+    options_json: JSON.stringify([
+      { name: 'Size', required: true, choices: [{ label: '6 inch', priceChange: 0 }, { label: '8 inch', priceChange: 1500 }] },
+    ]),
+  },
+  { good_id: 'custom', name: 'Wedding Cake', price_type: 'variable' },
+  { good_id: 'old', name: 'Fruitcake', price: '10', status: 'archived' },
+  { good_id: 'frost', name: 'Buttercream', sellable: 'FALSE' },
+  { good_id: 'broken', name: 'Broken', price: 'lots' },
+];
+
+async function shop() {
+  const signedIn = await signedInShop();
+  signedIn.env.tabs.appendRows('Goods', GOODS);
+  return signedIn;
+}
+
+const order = (overrides: Partial<OrdersSavePayload> = {}): OrdersSavePayload => ({
+  customer: { name: 'Ada Lovelace', email: 'ada@example.com', phone: '(555) 010-0100' },
+  dueDate: '2026-12-10',
+  dueTime: '10:00',
+  lines: [{ goodId: 'choc', qty: 2 }],
+  ...overrides,
+});
+
+describe('orders.editorData (P3-T02)', () => {
+  it('returns goods for sale, active adjustments, questions, customers, the rules and busy days', async () => {
+    const { env, call } = await shop();
+    env.tabs.appendRows('Adjustments', [
+      { adj_id: 'tax', name: 'Sales tax', kind: 'tax', mode: 'percent', amount: '8', active: 'TRUE', auto_apply: 'TRUE' },
+      { adj_id: 'off', name: 'Old promo', kind: 'discount', mode: 'flat', amount: '5', active: 'FALSE' },
+    ]);
+    env.tabs.appendRows('FormQuestions', [
+      { question_id: 'q2', label: 'Allergies?', type: 'text', sort: '2', active: 'TRUE' },
+      { question_id: 'q1', label: 'Box', type: 'Choice', options: 'Plain|Gift box +5', required: 'TRUE', sort: '1', active: 'TRUE' },
+      { question_id: 'q3', label: 'Per good', type: 'text', scope: 'good', active: 'TRUE' },
+    ]);
+    env.tabs.appendRows('Customers', [{ customer_id: 'cus_1', name: 'Zoe', email: 'z@example.com' }, { customer_id: 'cus_2', name: 'Ada' }]);
+    env.tabs.appendRows('Orders', [
+      { order_id: 'a', status: 'Confirmed', due_date: '2026-12-10' },
+      { order_id: 'b', status: 'Canceled', due_date: '2026-12-10' },
+      { order_id: 'c', status: 'Request', due_date: '2026-11-01' },
+      { order_id: 'me', status: 'Request', due_date: '2026-12-11' },
+    ]);
+    const editor = data(call('orders.editorData', { orderId: 'me' }), editorDataSchema);
+    expect(editor.today).toBe('2026-11-30');
+    expect(editor.goods.map((good) => good.goodId)).toEqual(['choc', 'cake', 'custom']);
+    expect(editor.goods[1]?.options[0]?.choices[1]).toEqual({ label: '8 inch', priceChange: 1500 });
+    expect(editor.goods[2]?.priceType).toBe('variable');
+    expect(editor.adjustments).toEqual([
+      { adjId: 'tax', name: 'Sales tax', kind: 'tax', mode: 'percent', amount: 8, taxable: false, autoApply: true },
+    ]);
+    expect(editor.questions).toEqual([
+      { questionId: 'q1', label: 'Box', type: 'choice', options: ['Plain', 'Gift box'], required: true },
+      { questionId: 'q2', label: 'Allergies?', type: 'text', options: [], required: false },
+    ]);
+    expect(editor.customers.map((customer) => customer.name)).toEqual(['Ada', 'Zoe']);
+    expect(editor.deposit).toEqual({ mode: 'percent', value: 50 });
+    expect(editor.rules).toMatchObject({ leadTimeDays: 3, maxOrdersPerDay: 5, paused: false });
+    expect(editor.dateCounts).toEqual({ '2026-12-10': 1 });
+    expect(editor.problems.join(' ')).toMatch(/Goods.*price/);
+  });
+});
+
+describe('orders.save (P3-T02)', () => {
+  it('adds a manual request: prices from the Goods tab, numbers it, saves the customer and items', async () => {
+    const { env, call } = await shop();
+    env.tabs.appendRows('Adjustments', [
+      { adj_id: 'tax', name: 'Sales tax', kind: 'tax', mode: 'percent', amount: '10', active: 'TRUE' },
+    ]);
+    const saved = data(
+      call('orders.save', order({
+        lines: [
+          { goodId: 'choc', qty: 2, unitPrice: 1 },
+          { goodId: 'cake', qty: 1, choices: { Size: '8 inch' }, itemNote: 'Happy birthday' },
+          { goodId: null, name: 'Candles', qty: 1, unitPrice: 300 },
+        ],
+        adjustmentIds: ['tax'],
+        internalNotes: '=SUM(A1)',
+      })),
+      ordersSaveDataSchema,
+    );
+    expect(saved).toMatchObject({ saved: true, orderNumber: '2026-0001', warnings: [] });
+
+    const [row] = env.tabs.readRows('Orders');
+    expect(row).toMatchObject({
+      order_id: saved.orderId,
+      status: 'Request',
+      source: 'manual',
+      subtotal: '94.00',
+      total: '103.40',
+      deposit_required: '51.70',
+      amount_paid: '0.00',
+      balance_due: '103.40',
+      internal_notes: "'=SUM(A1)",
+    });
+    expect(JSON.parse(row?.adjustments_json ?? '')).toEqual([{ name: 'Sales tax', kind: 'tax', amount: 940 }]);
+    expect(env.tabs.readRows('OrderItems').map((item) => [item.good_name, item.variant, item.unit_price, item.line_total])).toEqual([
+      ['Chocolate Chip', '', '18.00', '36.00'],
+      ['Layer Cake', 'Size: 8 inch', '55.00', '55.00'],
+      ['Candles', '', '3.00', '3.00'],
+    ]);
+    expect(env.tabs.readRows('Customers')).toMatchObject([{ name: 'Ada Lovelace', email: 'ada@example.com', first_order_date: '2026-11-30' }]);
+    expect(env.tabs.readRows('Settings').find((setting) => setting.key === 'order_counter')?.value).toBe('1');
+
+    const second = data(call('orders.save', order({ customer: { name: 'Ada L.', email: 'ADA@example.com' }, alreadyAgreed: true })), ordersSaveDataSchema);
+    expect(second.orderNumber).toBe('2026-0002');
+    expect(env.tabs.readRows('Orders')[1]?.status).toBe('Confirmed');
+    expect(env.tabs.readRows('Customers')).toMatchObject([{ name: 'Ada L.', phone: '(555) 010-0100' }]);
+  });
+
+  it('warns about the date and items, saving nothing until the baker says save anyway', async () => {
+    const { env, call } = await shop();
+    const tooSoon = order({ dueDate: '2026-12-01', lines: [{ goodId: 'cake', qty: 3 }, { goodId: 'old', qty: 1 }] });
+    const warned = data(call('orders.save', tooSoon), ordersSaveDataSchema);
+    expect(warned.saved).toBe(false);
+    expect(warned.warnings).toEqual([
+      'That day is sooner than your lead time of 3 days.',
+      'Layer Cake has a maximum of 2.',
+      'Fruitcake isn’t for sale right now.',
+    ]);
+    expect(env.tabs.readRows('Orders')).toEqual([]);
+
+    const forced = data(call('orders.save', { ...tooSoon, override: true }), ordersSaveDataSchema);
+    expect(forced.saved).toBe(true);
+    // The cake has no size yet, which is a warning too; its base price still counts.
+    expect(env.tabs.readRows('Orders')[0]?.subtotal).toBe('130.00');
+  });
+
+  it('leaves totals blank until every line has a price, and honors a deposit override', async () => {
+    const { env, call } = await shop();
+    data(call('orders.save', order({ lines: [{ goodId: 'custom', qty: 1 }] })), ordersSaveDataSchema);
+    expect(env.tabs.readRows('Orders')[0]).toMatchObject({ subtotal: '', total: '', deposit_required: '', balance_due: '' });
+    expect(env.tabs.readRows('OrderItems')[0]?.unit_price).toBe('');
+
+    data(call('orders.save', order({ lines: [{ goodId: 'custom', qty: 1, unitPrice: 25000 }], depositOverride: 10000 })), ordersSaveDataSchema);
+    expect(env.tabs.readRows('Orders')[1]).toMatchObject({ total: '250.00', deposit_required: '100.00' });
+  });
+
+  it('edits keep the number, status and payments, and replace only that order’s items', async () => {
+    const { env, call } = await shop();
+    const first = data(call('orders.save', order()), ordersSaveDataSchema);
+    data(call('orders.save', order({ customer: { name: 'Grace' } })), ordersSaveDataSchema);
+    env.tabs.updateCells('Orders', 0, { status: 'Pending Deposit', amount_paid: '10.00' });
+
+    const edited = data(
+      call('orders.save', order({ orderId: first.orderId, lines: [{ goodId: 'choc', qty: 1 }, { goodId: null, name: 'Box', qty: 1, unitPrice: 200 }] })),
+      ordersSaveDataSchema,
+    );
+    expect(edited).toMatchObject({ saved: true, orderNumber: '2026-0001' });
+    expect(env.tabs.readRows('Orders')[0]).toMatchObject({ status: 'Pending Deposit', total: '20.00', amount_paid: '10.00', balance_due: '10.00' });
+    expect(env.tabs.readRows('OrderItems').map((item) => [item.order_id === first.orderId, item.good_name, item.order_status])).toEqual([
+      [false, 'Chocolate Chip', 'Request'],
+      [true, 'Chocolate Chip', 'Pending Deposit'],
+      [true, 'Box', 'Pending Deposit'],
+    ]);
+    const detail = data(call('orders.get', { orderId: first.orderId }), orderDetailSchema);
+    expect(detail.lines.map((line) => line.goodId)).toEqual(['choc', null]);
+  });
+
+  it('does not warn again about an unchanged date on an existing order', async () => {
+    const { env, call } = await shop();
+    const saved = data(call('orders.save', order()), ordersSaveDataSchema);
+    env.clock.now = new Date('2026-12-09T12:00:00Z');
+    expect(data(call('orders.save', order({ orderId: saved.orderId })), ordersSaveDataSchema).saved).toBe(true);
+    expect(data(call('orders.save', order({ orderId: saved.orderId, dueDate: '2026-12-10', dueTime: '' })), ordersSaveDataSchema).warnings).toEqual([]);
+  });
+
+  it('refuses unknown goods, options, adjustments and orders in plain words', async () => {
+    const { call } = await shop();
+    expect(errorOf(call('orders.save', order({ lines: [{ goodId: 'nope', qty: 1 }] })))?.message).toMatch(/Item 1 isn’t in your Goods tab/);
+    expect(errorOf(call('orders.save', order({ lines: [{ goodId: 'cake', qty: 1, choices: { Size: '12 inch' } }] })))?.message).toBe(
+      'Layer Cake has a choice that isn’t in its options.',
+    );
+    expect(errorOf(call('orders.save', order({ adjustmentIds: ['gone'] })))?.message).toMatch(/no longer in your Sheet/);
+    expect(errorOf(call('orders.save', order({ orderId: 'missing' })))?.code).toBe('NOT_FOUND');
+    expect(errorOf(call('orders.save', order({ lines: [] })))?.message).toBe('lines: Add at least one item.');
+    expect(errorOf(call('orders.save', order({ lines: [{ goodId: null, qty: 1 }] })))?.message).toBe('name: Name each custom item.');
+  });
+});

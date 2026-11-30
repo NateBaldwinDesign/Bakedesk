@@ -1,0 +1,532 @@
+import { useState, type ReactNode } from 'react';
+import {
+  ActionIcon,
+  Alert,
+  Box,
+  Button,
+  Card,
+  Divider,
+  Group,
+  LoadingOverlay,
+  NativeSelect,
+  NumberInput,
+  SegmentedControl,
+  Skeleton,
+  Stack,
+  Switch,
+  Text,
+  Textarea,
+  TextInput,
+  Title,
+} from '@mantine/core';
+import { useForm, type UseFormReturnType } from '@mantine/form';
+import { notifications } from '@mantine/notifications';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { IconChevronLeft, IconPlus, IconTrash } from '@tabler/icons-react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { ApiError, friendlyError } from '../../api/client';
+import { useOnline } from '../../components/OfflineBanner';
+import { formatCents } from '../../components/formatMoney';
+import type { EditorData, OrderDetail } from '../../logic/orderContracts';
+import { STATUS_COLOR } from '../../theme/shopTheme';
+import { useAdminContext } from '../shell/AdminShell';
+import {
+  blankOrder,
+  dateHint,
+  findGood,
+  linePrice,
+  liveTotals,
+  newCustomLine,
+  newGoodLine,
+  orderValues,
+  pricedByHand,
+  toPayload,
+  type OrderFormValues,
+} from './orderForm';
+import { ordersKey, saveOrder, useEditorData, useOrder } from './ordersApi';
+
+const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
+const CUSTOMER_LIST_ID = 'bd-customer-names';
+const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
+const looksLikeEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+const isWholeQty = (qty: number | string) => typeof qty === 'number' && Number.isInteger(qty) && qty > 0;
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card withBorder component="section" aria-label={title}>
+      <Stack gap="sm">
+        <Title order={3} size="h4">
+          {title}
+        </Title>
+        {children}
+      </Stack>
+    </Card>
+  );
+}
+
+function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <Group justify="space-between" wrap="nowrap" gap="sm">
+      <Text size="sm" fw={strong ? 600 : undefined}>
+        {label}
+      </Text>
+      <Text size="sm" fw={strong ? 600 : undefined} style={{ flexShrink: 0 }}>
+        {value}
+      </Text>
+    </Group>
+  );
+}
+
+type Form = UseFormReturnType<OrderFormValues>;
+
+function ItemLines({ form, editor }: { form: Form; editor: EditorData }) {
+  return (
+    <>
+      {form.values.lines.map((line, index) => {
+        const good = findGood(editor, line.goodId);
+        const price = linePrice(line, editor);
+        const label = good ? good.name : 'Custom item';
+        return (
+          <Stack key={line.key} gap="xs">
+            {index > 0 && <Divider />}
+            <Group justify="space-between" wrap="nowrap" align="flex-start">
+              <Text fw={600} style={wrap}>
+                {label}
+              </Text>
+              <ActionIcon
+                variant="subtle"
+                color={STATUS_COLOR.error}
+                size={44}
+                aria-label={`Remove ${good ? good.name : line.name || 'custom item'}`}
+                onClick={() => form.removeListItem('lines', index)}
+              >
+                <IconTrash aria-hidden size={20} />
+              </ActionIcon>
+            </Group>
+            {!good && <TextInput label="Item name" maxLength={120} {...form.getInputProps(`lines.${index}.name`)} />}
+            <NumberInput
+              label="Quantity"
+              description={good?.unitLabel ? `Per ${good.unitLabel}` : undefined}
+              min={good?.minQty ?? 1}
+              max={good?.maxQty ?? 10_000}
+              step={good?.qtyStep ?? 1}
+              allowDecimal={false}
+              allowNegative={false}
+              {...form.getInputProps(`lines.${index}.qty`)}
+            />
+            {good?.options.map((group) => (
+              <NativeSelect
+                key={group.name}
+                label={group.name}
+                data={[
+                  { value: '', label: group.required ? 'Choose one' : 'None' },
+                  ...group.choices.map((choice) => ({
+                    value: choice.label,
+                    label: choice.priceChange ? `${choice.label} (+${formatCents(choice.priceChange)})` : choice.label,
+                  })),
+                ]}
+                value={line.choices[group.name] ?? ''}
+                onChange={(event) => form.setFieldValue(`lines.${index}.choices.${group.name}`, event.currentTarget.value)}
+              />
+            ))}
+            {pricedByHand(good) ? (
+              <NumberInput
+                label="Price each"
+                description="Leave blank if you haven’t priced it yet."
+                prefix="$"
+                decimalScale={2}
+                min={0}
+                allowNegative={false}
+                {...form.getInputProps(`lines.${index}.price`)}
+              />
+            ) : (
+              <Text size="sm" c="dimmed">
+                {price === null ? 'Not priced yet' : `${formatCents(price)} each`}
+              </Text>
+            )}
+            <TextInput label="Note for this item" maxLength={500} {...form.getInputProps(`lines.${index}.itemNote`)} />
+          </Stack>
+        );
+      })}
+    </>
+  );
+}
+
+function Questions({ form, editor }: { form: Form; editor: EditorData }) {
+  const asked = new Set(editor.questions.map((question) => question.label));
+  // Answers to questions that have since been removed still show, so saving doesn't lose them.
+  const extra = Object.keys(form.values.answers).filter((label) => !asked.has(label));
+  const answer = (label: string) => ({
+    value: form.values.answers[label] ?? '',
+    onChange: (value: string) => form.setFieldValue('answers', { ...form.values.answers, [label]: value }),
+  });
+  if (editor.questions.length === 0 && extra.length === 0) return null;
+  return (
+    <Section title="Order form answers">
+      {editor.questions.map((question) => {
+        const { value, onChange } = answer(question.label);
+        switch (question.type) {
+          case 'choice':
+            return (
+              <NativeSelect
+                key={question.questionId}
+                label={question.label}
+                data={[{ value: '', label: 'No answer' }, ...question.options]}
+                value={value}
+                onChange={(event) => onChange(event.currentTarget.value)}
+              />
+            );
+          case 'longtext':
+            return (
+              <Textarea
+                key={question.questionId}
+                label={question.label}
+                autosize
+                minRows={2}
+                maxLength={1000}
+                value={value}
+                onChange={(event) => onChange(event.currentTarget.value)}
+              />
+            );
+          case 'number':
+          case 'date':
+          case 'text':
+            return (
+              <TextInput
+                key={question.questionId}
+                label={question.label}
+                type={question.type === 'date' ? 'date' : 'text'}
+                inputMode={question.type === 'number' ? 'decimal' : undefined}
+                maxLength={1000}
+                value={value}
+                onChange={(event) => onChange(event.currentTarget.value)}
+              />
+            );
+        }
+      })}
+      {extra.map((label) => {
+        const { value, onChange } = answer(label);
+        return (
+          <TextInput key={label} label={label} maxLength={1000} value={value} onChange={(event) => onChange(event.currentTarget.value)} />
+        );
+      })}
+    </Section>
+  );
+}
+
+function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorData; order?: OrderDetail }) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const online = useOnline();
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [goodToAdd, setGoodToAdd] = useState<string | null>(null);
+  const form = useForm<OrderFormValues>({
+    initialValues: order ? orderValues(order, editor) : blankOrder(editor),
+    validate: {
+      name: (value) => (value.trim() === '' ? 'Add the customer’s name' : null),
+      email: (value) => (value.trim() === '' || looksLikeEmail(value.trim()) ? null : 'Use an email address like you@example.com'),
+      dueDate: (value) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? null : 'Choose the due date'),
+      lines: {
+        name: (value, values, path) => {
+          const index = Number(path.split('.')[1]);
+          return values.lines[index]?.goodId === null && value.trim() === '' ? 'Name this item' : null;
+        },
+        qty: (value) => (isWholeQty(value) ? null : 'Use a whole number of 1 or more'),
+      },
+    },
+  });
+
+  const save = useMutation({
+    mutationFn: ({ values, override }: { values: OrderFormValues; override: boolean }) =>
+      saveOrder(shopId, toPayload(values, editor, order?.orderId, override)),
+    onSuccess: (result) => {
+      if (!result.saved) {
+        setWarnings(result.warnings);
+        return;
+      }
+      void queryClient.invalidateQueries({ queryKey: ordersKey(shopId) });
+      notifications.show({
+        color: STATUS_COLOR.success,
+        message: `Order ${result.orderNumber} saved`,
+      });
+      void navigate(`/admin/orders/${encodeURIComponent(result.orderId)}`);
+    },
+  });
+
+  const submit = (override: boolean) =>
+    form.onSubmit((values) => {
+      setWarnings([]);
+      if (values.lines.length === 0) {
+        form.setFieldError('lines', 'Add at least one item');
+        return;
+      }
+      save.mutate({ values, override });
+    });
+
+  const totals = liveTotals(form.values, editor);
+  const hint = form.values.dueDate !== order?.dueDate ? dateHint(form.values.dueDate, editor) : null;
+  const customerNames = [...new Set(editor.customers.map((customer) => customer.name).filter(Boolean))];
+  const writeBlocked = !online || save.isPending;
+
+  // Picking a saved customer's name from the suggestions fills in their email and phone.
+  const changeName = (name: string) => {
+    const customer = editor.customers.find((candidate) => candidate.name === name);
+    form.setValues(customer ? { name, email: customer.email, phone: customer.phone } : { name });
+  };
+
+  const addGood = (goodId: string | null) => {
+    const good = findGood(editor, goodId);
+    if (good) form.insertListItem('lines', newGoodLine(good));
+    setGoodToAdd(null);
+  };
+
+  return (
+    <Box pos="relative">
+      <LoadingOverlay visible={save.isPending} zIndex={2} overlayProps={{ radius: 'sm', blur: 1 }} />
+      <form onSubmit={submit(false)} noValidate>
+        <Stack gap="md">
+          <Title order={2}>{order ? `Edit order ${order.orderNumber}` : 'New order'}</Title>
+          {editor.problems.length > 0 && (
+            <Alert color={STATUS_COLOR.warning} title="Some rows in your Sheet couldn’t be read">
+              <Stack gap={4}>
+                {editor.problems.map((problem) => (
+                  <Text key={problem} size="sm" style={wrap}>
+                    {problem}
+                  </Text>
+                ))}
+              </Stack>
+            </Alert>
+          )}
+
+          <Section title="Customer">
+            <TextInput
+              label="Name"
+              required
+              list={CUSTOMER_LIST_ID}
+              autoComplete="off"
+              maxLength={120}
+              {...form.getInputProps('name')}
+              onChange={(event) => changeName(event.currentTarget.value)}
+            />
+            <datalist id={CUSTOMER_LIST_ID}>
+              {customerNames.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+            <TextInput label="Email" type="email" inputMode="email" autoComplete="off" maxLength={254} {...form.getInputProps('email')} />
+            <TextInput label="Phone" type="tel" inputMode="tel" autoComplete="off" maxLength={40} {...form.getInputProps('phone')} />
+          </Section>
+
+          <Section title="Due">
+            <TextInput label="Due date" type="date" required {...form.getInputProps('dueDate')} />
+            {hint && (
+              <Alert color={STATUS_COLOR.warning} p="xs">
+                <Text size="sm">{hint} You can still save it.</Text>
+              </Alert>
+            )}
+            <TextInput label="Time (optional)" type="time" {...form.getInputProps('dueTime')} />
+            <SegmentedControl
+              fullWidth
+              aria-label="Pickup or delivery"
+              data={[
+                { value: 'pickup', label: 'Pickup' },
+                { value: 'delivery', label: 'Delivery' },
+              ]}
+              {...form.getInputProps('fulfillment')}
+            />
+            {form.values.fulfillment === 'delivery' && (
+              <Textarea label="Delivery address" autosize minRows={2} maxLength={300} {...form.getInputProps('address')} />
+            )}
+          </Section>
+
+          <Section title="Items">
+            {form.values.lines.length === 0 && (
+              <Text size="sm" c={form.errors.lines ? STATUS_COLOR.error : 'dimmed'}>
+                {form.errors.lines ? String(form.errors.lines) : 'No items yet. Add a good or a custom item.'}
+              </Text>
+            )}
+            <ItemLines form={form} editor={editor} />
+            <Divider />
+            <NativeSelect
+              label="Add a good"
+              disabled={editor.goods.length === 0}
+              data={[
+                { value: '', label: editor.goods.length === 0 ? 'No goods in your Goods tab yet' : 'Choose a good' },
+                ...editor.goods.map((good) => ({ value: good.goodId, label: good.name })),
+              ]}
+              value={goodToAdd ?? ''}
+              onChange={(event) => addGood(event.currentTarget.value || null)}
+            />
+            <Button
+              variant="light"
+              leftSection={<IconPlus aria-hidden size={18} />}
+              onClick={() => form.insertListItem('lines', newCustomLine())}
+            >
+              Add a custom item
+            </Button>
+          </Section>
+
+          <Questions form={form} editor={editor} />
+
+          <Section title="Totals">
+            {editor.adjustments.map((adjustment) => (
+              <Switch
+                key={adjustment.adjId}
+                label={adjustment.name}
+                checked={form.values.adjustmentIds.includes(adjustment.adjId)}
+                onChange={(event) =>
+                  form.setFieldValue(
+                    'adjustmentIds',
+                    event.currentTarget.checked
+                      ? [...form.values.adjustmentIds, adjustment.adjId]
+                      : form.values.adjustmentIds.filter((id) => id !== adjustment.adjId),
+                  )
+                }
+              />
+            ))}
+            {totals === null ? (
+              <Text size="sm" c="dimmed">
+                Totals show once every item has a price.
+              </Text>
+            ) : (
+              <Stack gap={4}>
+                <Row label="Subtotal" value={formatCents(totals.subtotal)} />
+                {totals.applied.map((applied) => (
+                  <Row
+                    key={applied.name}
+                    label={applied.name}
+                    value={applied.kind === 'discount' ? `−${formatCents(Math.abs(applied.amount))}` : formatCents(applied.amount)}
+                  />
+                ))}
+                <Row label="Total" value={formatCents(totals.total)} strong />
+                <Row label="Deposit needed" value={formatCents(totals.depositRequired)} />
+              </Stack>
+            )}
+            <Switch label="Set the deposit by hand" {...form.getInputProps('depositOn', { type: 'checkbox' })} />
+            {form.values.depositOn && (
+              <NumberInput label="Deposit" prefix="$" decimalScale={2} min={0} allowNegative={false} {...form.getInputProps('deposit')} />
+            )}
+          </Section>
+
+          <Section title="Notes">
+            <Textarea label="Notes from the customer" autosize minRows={2} maxLength={5000} {...form.getInputProps('customerNotes')} />
+            <Textarea
+              label="Your notes"
+              description="Only you see these."
+              autosize
+              minRows={2}
+              maxLength={5000}
+              {...form.getInputProps('internalNotes')}
+            />
+          </Section>
+
+          {!order && (
+            <Switch
+              label="Already agreed with the customer"
+              description="Starts the order as Confirmed instead of a request."
+              {...form.getInputProps('alreadyAgreed', { type: 'checkbox' })}
+            />
+          )}
+
+          {warnings.length > 0 && (
+            <Alert color={STATUS_COLOR.warning} title="This order breaks your shop’s rules">
+              <Stack gap="sm" align="flex-start">
+                {warnings.map((warning) => (
+                  <Text key={warning} size="sm" style={wrap}>
+                    {warning}
+                  </Text>
+                ))}
+                <Button type="button" variant="light" disabled={writeBlocked} onClick={() => submit(true)()}>
+                  Save anyway
+                </Button>
+              </Stack>
+            </Alert>
+          )}
+          {save.isError && (
+            <Alert color={STATUS_COLOR.error} title="Couldn’t save the order">
+              {errorText(save.error)}
+            </Alert>
+          )}
+          {!online && (
+            <Text size="sm" c="dimmed">
+              You’re offline. Saving works again when you’re back online.
+            </Text>
+          )}
+          <Button type="submit" disabled={writeBlocked}>
+            Save order
+          </Button>
+        </Stack>
+      </form>
+    </Box>
+  );
+}
+
+function Back({ orderId }: { orderId: string }) {
+  return (
+    <Button
+      component={Link}
+      to={orderId ? `/admin/orders/${encodeURIComponent(orderId)}` : '/admin/orders'}
+      variant="subtle"
+      leftSection={<IconChevronLeft aria-hidden size={20} />}
+      mih={44}
+      px="xs"
+      style={{ alignSelf: 'flex-start' }}
+    >
+      {orderId ? 'Back to the order' : 'Back to Orders'}
+    </Button>
+  );
+}
+
+/** Adds a new order, or edits one when the route has an order ID (plan Section 8). */
+export function OrderEditorScreen() {
+  const { shopId } = useAdminContext();
+  const { orderId = '' } = useParams();
+  const needsOrder = orderId !== '';
+  const editor = useEditorData(shopId, orderId);
+  const order = useOrder(shopId, orderId, needsOrder);
+  const failed = editor.error ?? (needsOrder ? order.error : null);
+  const notFound = failed instanceof ApiError && failed.code === 'NOT_FOUND';
+
+  let body: ReactNode;
+  if (notFound) {
+    body = (
+      <Alert color={STATUS_COLOR.warning} title="Order not found">
+        This order may have been removed from your Sheet.
+      </Alert>
+    );
+  } else if (failed) {
+    body = (
+      <Alert color={STATUS_COLOR.error} title="Couldn’t open the order form">
+        <Stack gap="sm" align="flex-start">
+          <Text size="sm">{errorText(failed)}</Text>
+          <Button
+            variant="light"
+            onClick={() => {
+              void editor.refetch();
+              if (needsOrder) void order.refetch();
+            }}
+          >
+            Try again
+          </Button>
+        </Stack>
+      </Alert>
+    );
+  } else if (!editor.data || (needsOrder && !order.data)) {
+    body = (
+      <Stack gap="sm" aria-label="Loading the order form">
+        <Skeleton height={36} width="50%" />
+        <Skeleton height={180} />
+        <Skeleton height={220} />
+      </Stack>
+    );
+  } else {
+    body = <OrderForm shopId={shopId} editor={editor.data} order={needsOrder ? order.data : undefined} />;
+  }
+
+  return (
+    <Stack gap="md">
+      <Back orderId={orderId} />
+      {body}
+    </Stack>
+  );
+}

@@ -15,7 +15,7 @@ import {
   Title,
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
-import { IconRefresh, IconSearch } from '@tabler/icons-react';
+import { IconPlus, IconRefresh, IconSearch } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
 import { clockTime, shortDate } from '../../components/dates/formatDate';
@@ -119,15 +119,20 @@ export function OrdersList() {
     <Stack gap="md">
       <Group justify="space-between">
         <Title order={2}>Orders</Title>
-        <ActionIcon
-          variant="subtle"
-          size={44}
-          aria-label="Refresh orders"
-          loading={orders.isFetching}
-          onClick={() => void orders.refetch()}
-        >
-          <IconRefresh aria-hidden size={22} />
-        </ActionIcon>
+        <Group gap="xs">
+          <Button component={Link} to="/admin/orders/new" leftSection={<IconPlus aria-hidden size={18} />}>
+            New order
+          </Button>
+          <ActionIcon
+            variant="subtle"
+            size={44}
+            aria-label="Refresh orders"
+            loading={orders.isFetching}
+            onClick={() => void orders.refetch()}
+          >
+            <IconRefresh aria-hidden size={22} />
+          </ActionIcon>
+        </Group>
       </Group>
       <SegmentedControl fullWidth data={segments} value={view} onChange={(value) => setView(value as OrderView)} aria-label="Which orders" />
       <TextInput

@@ -3,7 +3,8 @@
  * (plan Sections 6 and 8). Kept apart from contracts.ts so pages that don't use them don't download them (D-033).
  */
 import { z } from 'zod';
-import { ORDER_STATUSES } from './model';
+import type { DateProblem, GoodProblem } from './availability';
+import { availabilityRulesSchema, depositRuleSchema, goodSchema, ORDER_STATUSES, type AvailabilityRules } from './model';
 
 /** The Orders list segments: Requests, Open, Complete and All. */
 export const ORDER_VIEWS = ['requests', 'open', 'complete', 'all'] as const;
@@ -74,6 +75,8 @@ export const orderDetailSchema = z.object({
   lines: z.array(
     z.object({
       lineNo: z.number().int(),
+      /** Null for a custom one-off line. */
+      goodId: z.string().nullable(),
       goodName: z.string(),
       variant: z.string(),
       qty: z.number().int(),
@@ -102,4 +105,154 @@ export function itemSummary(lines: readonly { qty: number; goodName: string }[])
   if (!first) return 'No items yet';
   const more = rest.length > 0 ? ` +${rest.length}` : '';
   return `${first.qty} × ${first.goodName}${more}`;
+}
+
+/* ---------- The order editor: orders.editorData and orders.save (P3-T02 part 2) ---------- */
+
+export const ordersEditorDataPayload = z.object({
+  /** The order being edited, so it doesn't count against its own day. Blank for a new order. */
+  orderId: z.string().trim().max(64).default(''),
+});
+
+export const QUESTION_TYPES = ['choice', 'text', 'longtext', 'number', 'date'] as const;
+
+export const editorDataSchema = z.object({
+  /** Today in the shop's time zone, YYYY-MM-DD. */
+  today: z.string(),
+  /** Every Active good that is for sale, in Sheet order. */
+  goods: z.array(goodSchema),
+  /** Every active adjustment; `autoApply` ones start switched on for a new order. */
+  adjustments: z.array(
+    z.object({
+      adjId: z.string(),
+      name: z.string(),
+      kind: z.enum(['tax', 'fee', 'discount']),
+      mode: z.enum(['flat', 'percent']),
+      amount: z.number().nonnegative(),
+      taxable: z.boolean(),
+      autoApply: z.boolean(),
+    }),
+  ),
+  /** Active order-form questions asked of every order. */
+  questions: z.array(
+    z.object({
+      questionId: z.string(),
+      label: z.string(),
+      type: z.enum(QUESTION_TYPES),
+      options: z.array(z.string()),
+      required: z.boolean(),
+    }),
+  ),
+  customers: z.array(z.object({ customerId: z.string(), name: z.string(), email: z.string(), phone: z.string() })),
+  deposit: depositRuleSchema,
+  rules: availabilityRulesSchema,
+  /** Orders already due on each day from today on, not counting canceled ones or the order being edited. */
+  dateCounts: z.record(z.string(), z.number().int()),
+  /** Plain-English notes about Goods, Customers or FormQuestions rows the script couldn't read. */
+  problems: z.array(z.string()),
+});
+export type EditorData = z.infer<typeof editorDataSchema>;
+
+const saveLine = z
+  .object({
+    /** Null for a custom one-off line. */
+    goodId: z.string().trim().min(1).max(64).nullable(),
+    /** Custom lines only; goods keep their name from the Goods tab. */
+    name: z.string().trim().max(120).default(''),
+    qty: z.number().int().min(1, 'Use a quantity of 1 or more.').max(10_000, 'Use a quantity under 10,000.'),
+    /** Chosen label per option group name. */
+    choices: z.record(z.string(), z.string().max(120)).default({}),
+    /** Used only for custom lines and goods the baker prices by hand; fixed prices come from the Goods tab. */
+    unitPrice: cents.nonnegative().max(10_000_000).nullable().default(null),
+    itemNote: z.string().trim().max(500, 'Keep each item note under 500 characters.').default(''),
+  })
+  .refine((line) => line.goodId !== null || line.name !== '', { message: 'Name each custom item.', path: ['name'] });
+
+export const ordersSavePayload = z.object({
+  /** Leave out to add a new order. */
+  orderId: z.string().trim().min(1).max(64).optional(),
+  customer: z.object({
+    name: z.string().trim().min(1, 'Add the customer’s name.').max(120, 'Keep the name under 120 characters.'),
+    email: z.union([z.literal(''), z.string().trim().email('Use an email address like you@example.com.').max(254)]).default(''),
+    phone: z.string().trim().max(40, 'Keep the phone number under 40 characters.').default(''),
+  }),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose the due date.'),
+  dueTime: z.union([z.literal(''), z.string().regex(/^\d{2}:\d{2}$/, 'Use a time like 14:30.')]).default(''),
+  fulfillment: z.enum(['pickup', 'delivery', 'shipping']).default('pickup'),
+  address: z.string().trim().max(300, 'Keep the address under 300 characters.').default(''),
+  lines: z.array(saveLine).min(1, 'Add at least one item.').max(100, 'Use 100 items or fewer.'),
+  answers: z.array(z.object({ label: z.string().max(200), value: z.string().trim().max(1000) })).max(50).default([]),
+  adjustmentIds: z.array(z.string().max(64)).max(50).default([]),
+  /** Cents; null uses the shop's deposit setting. */
+  depositOverride: cents.nonnegative().nullable().default(null),
+  customerNotes: z.string().trim().max(5000, 'Keep notes under 5,000 characters.').default(''),
+  internalNotes: z.string().trim().max(5000, 'Keep notes under 5,000 characters.').default(''),
+  /** New orders only: the baker already agreed it, so it starts Confirmed and no invoice is sent. */
+  alreadyAgreed: z.boolean().default(false),
+  /** Save even though the date or an item breaks the shop's rules. */
+  override: z.boolean().default(false),
+});
+export type OrdersSavePayload = z.input<typeof ordersSavePayload>;
+
+export const ordersSaveDataSchema = z.object({
+  /** False when there were warnings and `override` was off; nothing was written. */
+  saved: z.boolean(),
+  orderId: z.string(),
+  orderNumber: z.string(),
+  /** Plain-English reasons the order breaks the shop's rules. */
+  warnings: z.array(z.string()),
+});
+export type OrdersSaveData = z.infer<typeof ordersSaveDataSchema>;
+
+/** "Flavor: Chocolate, Size: Large" from the chosen options, in the good's own group order. */
+export function variantText(
+  groups: readonly { name: string }[],
+  choices: Readonly<Record<string, string>>,
+): string {
+  return groups
+    .filter((group) => (choices[group.name] ?? '') !== '')
+    .map((group) => `${group.name}: ${choices[group.name] ?? ''}`)
+    .join(', ');
+}
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+/** Why the due date breaks the shop's rules, in plain words. */
+export function dateProblemText(problem: DateProblem, rules: AvailabilityRules): string {
+  switch (problem) {
+    case 'paused':
+      return 'Orders are paused right now.';
+    case 'blocked':
+      return 'That day is blocked on your Schedule.';
+    case 'too_soon':
+      return `That day is sooner than your lead time of ${plural(rules.leadTimeDays, 'day')}.`;
+    case 'too_far':
+      return `That day is further out than you take orders (${plural(rules.bookingHorizonMonths, 'month')}).`;
+    case 'full':
+      return `That day already has ${plural(rules.maxOrdersPerDay ?? 0, 'order')}, your daily limit.`;
+  }
+}
+
+/** Why one item breaks its good's rules, in plain words. */
+export function goodProblemText(problem: GoodProblem, good: { name: string; minQty: number | null; maxQty: number | null; qtyStep: number | null }): string {
+  switch (problem) {
+    case 'not_sold':
+      return `${good.name} isn’t for sale right now.`;
+    case 'not_on_date':
+      return `${good.name} isn’t offered on that date.`;
+    case 'not_on_weekday':
+      return `${good.name} isn’t offered on that day of the week.`;
+    case 'too_few':
+      return `${good.name} has a minimum of ${good.minQty ?? 1}.`;
+    case 'too_many':
+      return `${good.name} has a maximum of ${good.maxQty ?? 0}.`;
+    case 'wrong_step':
+      return `${good.name} is sold in steps of ${good.qtyStep ?? 1}.`;
+    case 'missing_option':
+      return `${good.name} needs a choice for every required option.`;
+    case 'unknown_option':
+      return `${good.name} has a choice that isn’t in its options.`;
+    case 'out_of_stock':
+      return `${good.name} doesn’t have that many left.`;
+  }
 }

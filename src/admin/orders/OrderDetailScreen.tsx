@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Alert, Anchor, Button, Card, Divider, Group, Skeleton, Stack, Text, Title } from '@mantine/core';
-import { IconChevronLeft } from '@tabler/icons-react';
+import { IconChevronLeft, IconPencil } from '@tabler/icons-react';
 import { Link, useParams } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
 import { clockTime, longDate } from '../../components/dates/formatDate';
@@ -118,6 +118,15 @@ function OrderBody({ order }: { order: OrderDetail }) {
         </Title>
         <OrderStatusBadge status={order.status} />
       </Group>
+      <Button
+        component={Link}
+        to={`/admin/orders/${encodeURIComponent(order.orderId)}/edit`}
+        variant="light"
+        leftSection={<IconPencil aria-hidden size={18} />}
+        style={{ alignSelf: 'flex-start' }}
+      >
+        Edit order
+      </Button>
       {order.customerMarkedPaidAt && (
         <Alert color={STATUS_COLOR.warning} title="The customer says they sent payment">
           Check that it arrived, then record the payment.
@@ -225,7 +234,7 @@ function OrderBody({ order }: { order: OrderDetail }) {
   );
 }
 
-/** One order, read-only for now; editing comes in the next part of the card (plan Section 8). */
+/** One order, with a button to edit it (plan Section 8). */
 export function OrderDetailScreen() {
   const { shopId } = useAdminContext();
   const { orderId = '' } = useParams();

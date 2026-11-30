@@ -173,8 +173,8 @@ describe('orders.get (P3-T02)', () => {
       balanceDue: 1200,
     });
     expect(reply.lines).toEqual([
-      { lineNo: 1, goodName: 'Chocolate Chip', variant: 'Size: Dozen', qty: 2, unitPrice: 1100, lineTotal: 2200, itemNote: 'Extra crispy' },
-      { lineNo: 2, goodName: 'Custom cake topper', variant: '', qty: 1, unitPrice: null, lineTotal: null, itemNote: '' },
+      { lineNo: 1, goodId: null, goodName: 'Chocolate Chip', variant: 'Size: Dozen', qty: 2, unitPrice: 1100, lineTotal: 2200, itemNote: 'Extra crispy' },
+      { lineNo: 2, goodId: null, goodName: 'Custom cake topper', variant: '', qty: 1, unitPrice: null, lineTotal: null, itemNote: '' },
     ]);
     expect(reply.payments.map((p) => p.paymentId)).toEqual(['pay_1', 'pay_2']);
   });

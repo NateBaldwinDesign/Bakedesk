@@ -44,8 +44,13 @@ const cells = (values: Record<string, CellValue | undefined>) =>
   Object.fromEntries(Object.entries(values).flatMap(([name, value]) => (value === undefined ? [] : [[name, toCell(value)]])));
 
 export function appendRow<T extends TabName>(env: ShopEnv, tab: T, values: RowValues<T>): void {
+  appendRows(env, tab, [values]);
+}
+
+/** Adds several rows in one write. */
+export function appendRows<T extends TabName>(env: ShopEnv, tab: T, rows: readonly RowValues<T>[]): void {
   checkTab(env, tab);
-  env.tabs.appendRows(tab, [cells(values)]);
+  if (rows.length > 0) env.tabs.appendRows(tab, rows.map(cells));
 }
 
 /**

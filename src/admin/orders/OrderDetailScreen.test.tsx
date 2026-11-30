@@ -26,7 +26,7 @@ const detail = (changes: Partial<OrderDetail> = {}): OrderDetail => ({
   internalNotes: 'Use the blue box.',
   photoCount: 2,
   lines: [
-    { lineNo: 1, goodName: 'Chocolate Chip', variant: 'Dozen', qty: 2, unitPrice: 1800, lineTotal: 3600, itemNote: 'Extra chips' },
+    { lineNo: 1, goodId: 'choc', goodName: 'Chocolate Chip', variant: 'Dozen', qty: 2, unitPrice: 1800, lineTotal: 3600, itemNote: 'Extra chips' },
   ],
   subtotal: 3600,
   adjustments: [{ name: 'Holiday discount', kind: 'discount', amount: -600 }],

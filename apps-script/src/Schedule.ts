@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { dateInTimezone } from '../../src/logic/availability';
 import { scheduleGetPayload, type ScheduleData } from '../../src/logic/scheduleContracts';
 import { boolCell, intCell, textCell } from '../../src/logic/sheetCells';
+import type { AvailabilityRules } from '../../src/logic/model';
 import type { ShopEnv } from './Env';
 import { readSettings } from './Settings';
 import { listBlocked } from './SetupData';
@@ -25,16 +26,28 @@ function countOrders(env: ShopEnv, month: string): Record<string, number> {
 
 const settingNumber = (text: string | undefined, fallback: number) => intCell.safeParse(text ?? '').data ?? fallback;
 
-export function getSchedule(payload: unknown, env: ShopEnv): ScheduleData {
-  const { month } = parsePayload(scheduleGetPayload, payload);
-  const settings = readSettings(env);
+/** Today in the shop's time zone, YYYY-MM-DD. */
+export const shopToday = (env: ShopEnv, settings: Record<string, string>): string =>
+  dateInTimezone(env.now(), settings.timezone?.trim() || env.timezone());
+
+/** The availability settings and blocked dates, as the shared availability logic reads them. */
+export function readRules(env: ShopEnv, settings: Record<string, string>): AvailabilityRules {
   const maxOrders = intCell.safeParse(settings.max_orders_per_day ?? '').data ?? null;
   return {
-    today: dateInTimezone(env.now(), settings.timezone?.trim() || env.timezone()),
     paused: boolCell.safeParse(settings.paused ?? '').data ?? false,
     maxOrdersPerDay: maxOrders !== null && maxOrders > 0 ? maxOrders : null,
     leadTimeDays: settingNumber(settings.lead_time_days, 0),
     bookingHorizonMonths: settingNumber(settings.booking_horizon_months, 3),
+    blockedDates: listBlocked(env).blockedDates.map((blocked) => blocked.date),
+  };
+}
+
+export function getSchedule(payload: unknown, env: ShopEnv): ScheduleData {
+  const { month } = parsePayload(scheduleGetPayload, payload);
+  const settings = readSettings(env);
+  return {
+    today: shopToday(env, settings),
+    ...readRules(env, settings),
     blockedDates: listBlocked(env).blockedDates,
     orderCounts: countOrders(env, month),
   };

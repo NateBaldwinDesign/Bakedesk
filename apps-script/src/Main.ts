@@ -5,6 +5,7 @@
 import { apiRequestSchema, type ApiResponse, type ErrorCode, type PingData } from '../../src/logic/contracts';
 import { createPairCode, login, logout, redeemPairCode, requireSession, type SessionRecord } from './Auth';
 import { ShopError, type ShopEnv } from './Env';
+import { getEditorData, saveOrder } from './OrderEditor';
 import { getOrder, listOrders } from './Orders';
 import { getSchedule } from './Schedule';
 import { runSetup } from './Setup';
@@ -25,7 +26,7 @@ import {
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.8.0';
+export const SCRIPT_VERSION = '0.9.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -64,6 +65,8 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'schedule.get': (payload, env) => getSchedule(payload, env),
   'orders.list': (payload, env) => listOrders(payload, env),
   'orders.get': (payload, env) => getOrder(payload, env),
+  'orders.editorData': (payload, env) => getEditorData(payload, env),
+  'orders.save': (payload, env) => saveOrder(payload, env),
   'system.checkUpdate': (_payload, env) => checkUpdate(env, SCRIPT_VERSION),
 };
 

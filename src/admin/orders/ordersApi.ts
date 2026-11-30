@@ -1,7 +1,14 @@
 /** The Orders list and order detail, through the shop script (plan Section 8). */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
-import { orderDetailSchema, ordersListDataSchema, type OrderView } from '../../logic/orderContracts';
+import {
+  editorDataSchema,
+  orderDetailSchema,
+  ordersListDataSchema,
+  ordersSaveDataSchema,
+  type OrdersSavePayload,
+  type OrderView,
+} from '../../logic/orderContracts';
 import { adminCall } from '../auth/authApi';
 
 export const ordersKey = (shopId: string) => ['orders', shopId];
@@ -24,11 +31,26 @@ export function useOrders(shopId: string, view: OrderView, search: string) {
   });
 }
 
-export function useOrder(shopId: string, orderId: string) {
+export function useOrder(shopId: string, orderId: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: [...ordersKey(shopId), 'detail', orderId],
     queryFn: async ({ signal }) =>
       (await adminCall(shopId, 'orders.get', { schema: orderDetailSchema, payload: { orderId }, signal })).data,
     retry: worthRetrying,
   });
+}
+
+/** Goods, adjustments, questions, customers and the shop's rules for adding or editing an order. */
+export function useEditorData(shopId: string, orderId: string) {
+  return useQuery({
+    queryKey: [...ordersKey(shopId), 'editor', orderId],
+    queryFn: async ({ signal }) =>
+      (await adminCall(shopId, 'orders.editorData', { schema: editorDataSchema, payload: { orderId }, signal })).data,
+    retry: worthRetrying,
+  });
+}
+
+export async function saveOrder(shopId: string, payload: OrdersSavePayload) {
+  return (await adminCall(shopId, 'orders.save', { schema: ordersSaveDataSchema, payload })).data;
 }

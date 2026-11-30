@@ -1,0 +1,204 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { notifications } from '@mantine/notifications';
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
+import { renderWithProviders } from '../../../tests/renderWithProviders';
+import { fail, ok, SESSION_TOKEN, sentRequests, stubShop, type FakeReply } from '../../../tests/fakeShop';
+import type { EditorData, OrderDetail } from '../../logic/orderContracts';
+import { saveSessionToken } from '../auth/session';
+import { OrderEditorScreen } from './OrderEditorScreen';
+
+const SHOP = `AKfycb${'e'.repeat(60)}`;
+
+const editorData = (changes: Partial<EditorData> = {}): EditorData => ({
+  today: '2026-11-30',
+  goods: [
+    {
+      goodId: 'choc',
+      name: 'Chocolate Chip',
+      categoryId: '',
+      status: 'Active',
+      sellable: true,
+      priceType: 'fixed',
+      price: 1800,
+      unitLabel: 'dozen',
+      piecesPerUnit: null,
+      minQty: null,
+      maxQty: null,
+      qtyStep: null,
+      options: [],
+      availableDates: [],
+      availableWeekdays: [],
+      stockMode: 'none',
+      stock: null,
+    },
+  ],
+  adjustments: [{ adjId: 'tax', name: 'Sales tax', kind: 'tax', mode: 'percent', amount: 10, taxable: false, autoApply: true }],
+  questions: [{ questionId: 'q1', label: 'Allergies?', type: 'text', options: [], required: false }],
+  customers: [{ customerId: 'cus_1', name: 'Ada Baker', email: 'ada@example.com', phone: '555-0100' }],
+  deposit: { mode: 'percent', value: 50 },
+  rules: { paused: false, leadTimeDays: 3, maxOrdersPerDay: 5, bookingHorizonMonths: 3, blockedDates: [] },
+  dateCounts: {},
+  problems: [],
+  ...changes,
+});
+
+const savedOrder = {
+  orderId: 'o1',
+  orderNumber: '2026-0007',
+  status: 'Confirmed',
+  source: 'manual',
+  customerName: 'Grace Hopper',
+  customerEmail: '',
+  customerPhone: '',
+  dueDate: '2026-12-12',
+  dueTime: '09:30',
+  fulfillment: 'pickup',
+  address: '',
+  answers: [],
+  customerNotes: '',
+  internalNotes: 'Blue box',
+  photoCount: 0,
+  lines: [{ lineNo: 1, goodId: 'choc', goodName: 'Chocolate Chip', variant: '', qty: 3, unitPrice: 1800, lineTotal: 5400, itemNote: '' }],
+  subtotal: 5400,
+  adjustments: [],
+  total: 5400,
+  depositRequired: 2700,
+  amountPaid: 0,
+  balanceDue: 5400,
+  payments: [],
+  invoiceSentAt: '',
+  customerMarkedPaidAt: '',
+} satisfies OrderDetail;
+
+function renderScreen(path: string, options: Parameters<typeof renderWithProviders>[1] = {}) {
+  return renderWithProviders(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route element={<Outlet context={{ shopId: SHOP }} />}>
+          <Route path="/admin/orders/new" element={<OrderEditorScreen />} />
+          <Route path="/admin/orders/:orderId/edit" element={<OrderEditorScreen />} />
+          <Route path="/admin/orders/:orderId" element={<p>Order page</p>} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+    options,
+  );
+}
+
+beforeEach(() => saveSessionToken(SHOP, SESSION_TOKEN));
+afterEach(() => {
+  notifications.clean();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('OrderEditorScreen', () => {
+  it.each(['light', 'dark'] as const)('adds an order with live totals, then saves anyway after a warning (%s)', async (colorScheme) => {
+    const replies: FakeReply[] = [
+      ok({ saved: false, orderId: '', orderNumber: '', warnings: ['That day is sooner than your lead time of 3 days.'] }),
+      ok({ saved: true, orderId: 'new1', orderNumber: '2026-0001', warnings: [] }),
+    ];
+    const shop = stubShop({ 'orders.editorData': ok(editorData()), 'orders.save': () => replies.shift() as FakeReply });
+    renderScreen('/admin/orders/new', { colorScheme, accent: '#2255aa' });
+    const user = userEvent.setup();
+
+    expect(await screen.findByRole('heading', { name: 'New order' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Orders' })).toHaveAttribute('href', '/admin/orders');
+
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
+    expect(screen.getByText('Add the customer’s name')).toBeInTheDocument();
+    expect(sentRequests(shop).some((request) => request.action === 'orders.save')).toBe(false);
+
+    await user.type(screen.getByLabelText(/^Name/, { selector: 'input' }), 'Ada Baker');
+    expect(screen.getByRole('textbox', { name: 'Email' })).toHaveValue('ada@example.com');
+
+    await user.type(screen.getByLabelText(/Due date/), '2026-12-01');
+    expect(screen.getByText(/sooner than your lead time of 3 days\. You can still save it\./)).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText('Add a good'), 'Chocolate Chip');
+    const totals = screen.getByRole('region', { name: 'Totals' });
+    expect(within(totals).getByText('$19.80')).toBeInTheDocument();
+    expect(within(totals).getByText('$9.90')).toBeInTheDocument();
+
+    await user.type(screen.getByRole('textbox', { name: 'Allergies?' }), 'Nuts');
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
+    expect(await screen.findByText('This order breaks your shop’s rules')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Save anyway' }));
+    expect(await screen.findByText('Order page')).toBeInTheDocument();
+    expect(await screen.findByText('Order 2026-0001 saved')).toBeInTheDocument();
+
+    const saves = sentRequests(shop).filter((request) => request.action === 'orders.save');
+    expect(saves.map((request) => (request.payload as { override: boolean }).override)).toEqual([false, true]);
+    expect(saves[1]?.payload).toMatchObject({
+      customer: { name: 'Ada Baker', email: 'ada@example.com', phone: '555-0100' },
+      dueDate: '2026-12-01',
+      lines: [{ goodId: 'choc', qty: 1, unitPrice: null }],
+      answers: [{ label: 'Allergies?', value: 'Nuts' }],
+      adjustmentIds: ['tax'],
+    });
+  });
+
+  it('edits an existing order with its values filled in', async () => {
+    const shop = stubShop({
+      'orders.editorData': ok(editorData()),
+      'orders.get': ok(savedOrder),
+      'orders.save': ok({ saved: true, orderId: 'o1', orderNumber: '2026-0007', warnings: [] }),
+    });
+    renderScreen('/admin/orders/o1/edit');
+    const user = userEvent.setup();
+
+    expect(await screen.findByRole('heading', { name: 'Edit order 2026-0007' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to the order' })).toHaveAttribute('href', '/admin/orders/o1');
+    expect(screen.getByLabelText(/^Name/, { selector: 'input' })).toHaveValue('Grace Hopper');
+    expect(screen.getByRole('textbox', { name: 'Quantity' })).toHaveValue('3');
+    expect(screen.queryByText('Already agreed with the customer')).not.toBeInTheDocument();
+    // An unchanged date isn't warned about again.
+    expect(screen.queryByText(/You can still save it/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Remove Chocolate Chip' }));
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
+    expect(screen.getByText('Add at least one item')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Add a custom item' }));
+    await user.type(screen.getByRole('textbox', { name: 'Item name' }), 'Gift box');
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
+    expect(await screen.findByText('Order page')).toBeInTheDocument();
+    expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).toMatchObject({
+      orderId: 'o1',
+      lines: [{ goodId: null, name: 'Gift box', qty: 1, unitPrice: null }],
+      internalNotes: 'Blue box',
+    });
+  });
+
+  it('shows the shop’s error when saving fails, keeping what was typed', async () => {
+    stubShop({ 'orders.editorData': ok(editorData()), 'orders.get': ok(savedOrder), 'orders.save': fail('BAD_REQUEST', 'Item 1 isn’t in your Goods tab.') });
+    renderScreen('/admin/orders/o1/edit');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Save order' }));
+    expect(await screen.findByText('Item 1 isn’t in your Goods tab.', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Name/, { selector: 'input' })).toHaveValue('Grace Hopper');
+  });
+
+  it('says when the order is not found, and offers Try again for other errors', async () => {
+    stubShop({ 'orders.editorData': ok(editorData()), 'orders.get': fail('NOT_FOUND', 'No order o1.') });
+    renderScreen('/admin/orders/o1/edit');
+    expect(await screen.findByText('Order not found')).toBeInTheDocument();
+  });
+
+  it('offers Try again when the form data can’t load', async () => {
+    stubShop({ 'orders.editorData': fail('SERVER', 'The Goods tab is missing.') });
+    renderScreen('/admin/orders/new');
+    expect(await screen.findByText('The Goods tab is missing.', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('notes Sheet rows it couldn’t read and an empty Goods tab', async () => {
+    stubShop({ 'orders.editorData': ok(editorData({ goods: [], problems: ['Goods: row 3 has a price BakeDesk can’t read.'] })) });
+    renderScreen('/admin/orders/new');
+    expect(await screen.findByText('Goods: row 3 has a price BakeDesk can’t read.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Add a good')).toBeDisabled();
+  });
+});
