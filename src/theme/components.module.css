@@ -19,8 +19,10 @@
   min-height: 2.75rem;
 }
 
-/* Toasts sit above the bottom tab bar when there is one (plan Section 14.1). */
-.notifications {
+/* Toasts sit above the bottom tab bar when there is one (plan Section 14.1).
+   Mantine renders a root for every position, so only bottom roots get this;
+   on a top root it would stretch an invisible box over the page and block taps. */
+.notifications[data-position^='bottom'] {
   bottom: calc(var(--app-shell-footer-offset, 0rem) + var(--mantine-spacing-md));
 }
 
