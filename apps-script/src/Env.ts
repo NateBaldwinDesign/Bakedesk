@@ -18,6 +18,22 @@ export interface ShopEnv {
   /** Runs `work` while holding the script lock, so two requests never write at once. */
   withLock<T>(work: () => T): T;
   sessions: { read(): SessionRecord[]; write(records: SessionRecord[]): void };
+  /** The Sheet's timezone, for example America/Denver. */
+  timezone(): string;
+  /** Marks the shop as set up, so ping reports setupComplete. */
+  markSetupComplete(): void;
+  /** Tabs in the shop's Sheet, by name. Values are text. */
+  tabs: {
+    /** The header row, or null when the tab doesn't exist. */
+    headers(tab: string): string[] | null;
+    create(tab: string, headers: readonly string[]): void;
+    /** Adds header cells after the last used column. */
+    addColumns(tab: string, headers: readonly string[]): void;
+    /** Every row below the header, keyed by header name. */
+    readRows(tab: string): Record<string, string>[];
+    /** Adds rows below the last one; keys that aren't headers are ignored. */
+    appendRows(tab: string, rows: readonly Record<string, string>[]): void;
+  };
   cache: {
     get(key: string): string | null;
     put(key: string, value: string, seconds: number): void;

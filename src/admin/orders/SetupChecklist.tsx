@@ -1,8 +1,10 @@
-import { Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { Alert, Button, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import { IconCircleCheck, IconCircleDashed, IconClock } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
-import { ping } from '../../api/client';
-import { isHomeScreenApp } from '../auth/authApi';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError, friendlyError, ping } from '../../api/client';
+import { useOnline } from '../../components/OfflineBanner';
+import { STATUS_COLOR } from '../../theme/shopTheme';
+import { isHomeScreenApp, setUpSheet } from '../auth/authApi';
 
 type StepState = 'done' | 'todo' | 'later';
 
@@ -46,19 +48,35 @@ export function setupSteps(homeScreenApp: boolean): Step[] {
       state: homeScreenApp ? 'done' : 'todo',
       note: homeScreenApp ? undefined : 'In Safari, tap Share, then Add to Home Screen.',
     },
-    { label: 'Shop Sheet set up', state: 'later' },
+    {
+      label: 'Shop Sheet set up',
+      state: 'todo',
+      note: 'Tap Set up my Sheet to add the tabs and settings your shop needs.',
+    },
     { label: 'Goods and prices', state: 'later' },
     { label: 'Schedule and days off', state: 'later' },
     { label: 'Colors and storefront page', state: 'later' },
   ];
 }
 
+/** An older shop script doesn't know `setup.run` and answers NOT_FOUND. */
+export const setupErrorMessage = (error: unknown) =>
+  error instanceof ApiError && error.code === 'NOT_FOUND'
+    ? 'Your shop script is older than this app. Copy the newest script into Apps Script (see the setup guide), deploy a new version, then try again.'
+    : friendlyError(error);
+
 /** "Getting your shop ready" card, shown on Orders until the shop script says setup is complete. */
 export function SetupChecklist({ shopId }: { shopId: string }) {
+  const queryClient = useQueryClient();
+  const online = useOnline();
   const shop = useQuery({
     queryKey: ['ping', shopId],
     queryFn: ({ signal }) => ping(shopId, { signal }),
     staleTime: 5 * 60_000,
+  });
+  const setup = useMutation({
+    mutationFn: () => setUpSheet(shopId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['ping', shopId] }),
   });
   if (!shop.data || shop.data.data.setupComplete) return null;
 
@@ -81,6 +99,14 @@ export function SetupChecklist({ shopId }: { shopId: string }) {
           </Group>
         ))}
       </Stack>
+      {setup.error && (
+        <Alert color={STATUS_COLOR.error} title="Couldn't set up your Sheet" role="alert" mt="md">
+          {setupErrorMessage(setup.error)}
+        </Alert>
+      )}
+      <Button mt="md" fullWidth loading={setup.isPending} disabled={!online} onClick={() => setup.mutate()}>
+        Set up my Sheet
+      </Button>
     </Paper>
   );
 }

@@ -13,6 +13,9 @@ export interface TestEnv extends ShopEnv {
   tokenInfo: Record<string, unknown> | null;
   writes: number;
   locked: boolean;
+  setupDone: boolean;
+  /** The fake Sheet: each tab's header row and the rows below it. */
+  sheet: Map<string, { headers: string[]; rows: string[][] }>;
 }
 
 export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
@@ -23,6 +26,8 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
     store: new Map(),
     writes: 0,
     locked: false,
+    setupDone: false,
+    sheet: new Map(),
     tokenInfo: {
       aud: CLIENT_ID,
       iss: 'https://accounts.google.com',
@@ -31,7 +36,11 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
       email_verified: 'true',
     },
     shopName: () => 'Crumb & Co',
-    setupComplete: () => false,
+    setupComplete: () => env.setupDone,
+    timezone: () => 'America/Denver',
+    markSetupComplete: () => {
+      env.setupDone = true;
+    },
     now: () => env.clock.now,
     ownerEmail: () => OWNER,
     googleClientId: () => CLIENT_ID,
@@ -52,6 +61,29 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
       write: (records) => {
         env.writes += 1;
         env.rows = records.map((row) => ({ ...row }));
+      },
+    },
+    tabs: {
+      headers: (tab) => (env.sheet.has(tab) ? [...(env.sheet.get(tab)?.headers ?? [])] : null),
+      create: (tab, headers) => {
+        if (env.sheet.has(tab)) throw new Error(`Tab ${tab} already exists.`);
+        env.sheet.set(tab, { headers: [...headers], rows: [] });
+      },
+      addColumns: (tab, headers) => {
+        const found = env.sheet.get(tab);
+        if (!found) throw new Error(`No tab ${tab}.`);
+        found.headers.push(...headers);
+        found.rows.forEach((row) => row.push(...headers.map(() => '')));
+      },
+      readRows: (tab) => {
+        const found = env.sheet.get(tab);
+        if (!found) return [];
+        return found.rows.map((row) => Object.fromEntries(found.headers.map((name, i) => [name, row[i] ?? ''])));
+      },
+      appendRows: (tab, rows) => {
+        const found = env.sheet.get(tab);
+        if (!found) throw new Error(`No tab ${tab}.`);
+        rows.forEach((row) => found.rows.push(found.headers.map((name) => row[name] ?? '')));
       },
     },
     cache: {

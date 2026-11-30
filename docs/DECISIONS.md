@@ -129,6 +129,14 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** script version 0.2.1. `ShopEnv` gained `logError`.
 - **Update (0.2.2):** Google keeps no Executions logs for web app runs (Cloud logs is greyed out), so the script also saves the newest 5 problems in its script properties. The owner reads them by running `showProblems` in the editor. (0.2.3) If saving there fails, the problem goes to the script cache for 6 hours, with the reason the save failed.
 
+## D-029 What `setup` does first (P2-T01)
+
+- **Context:** the plan's `setup()` also creates the Drive folders and the triggers. Drive needs a new permission and the photo spike (P0-S5); triggers belong to Phase 6.
+- **Decision:** `setup` now adds the tabs, any missing columns and the default Settings rows, and marks the shop set up. The Drive folders come with P3-T01 (after P0-S5) and the triggers with Phase 6; each will add itself to `setup`, which stays safe to run again. The owner can run `setup` from the Apps Script editor or tap **Set up my Sheet** in the app (admin action `setup.run`, signed-in only).
+- **Assumptions:** tabs with an ID column (Categories, Goods, Faq, FormQuestions, Adjustments, Customers, Orders, Payments) end with `created_at` and `updated_at`; the others don't. Starting values: `lead_time_days` 3, `max_orders_per_day` 5, `booking_horizon_months` 3, deposit 50 percent, currency USD, timezone from the Sheet, `business_name` from the Sheet name. The payment handles (`venmo_handle` and so on) are private; the invoice page will show them through `invoice.get`. The baker can change any of these in the Sheet.
+- **Consequences:** script 0.3.0. `ShopEnv` gained `tabs`, `timezone` and `markSetupComplete`. Tab and column names live only in `src/logic/schema.ts`.
+- **Date:** 2026-11-30
+
 ## Packages
 
 | Package | Why |

@@ -3,23 +3,78 @@
  * esbuild bundles this as the script's entry; tools/build-script.ts adds the top-level
  * `doGet` and `doPost` functions Apps Script looks for.
  */
-import { handleGet, handleRequest, ShopError, type ShopEnv } from './Main';
+import { handleGet, handleRequest, SCRIPT_VERSION, ShopError, type ShopEnv } from './Main';
 import type { SessionRecord } from './Auth';
 import type { ApiResponse } from '../../src/logic/contracts';
 import { buildShopTheme, DEFAULT_ACCENT } from '../../src/logic/theme';
+import { TABS } from '../../src/logic/schema';
+import { describeSetup, runSetup } from './Setup';
 
-const SESSIONS_TAB = 'Sessions';
-const SESSION_COLUMNS = ['token_hash', 'device_label', 'created_at', 'last_used_at', 'expires_at'] as const;
+const SESSION_COLUMNS = TABS.Sessions;
 
-function sessionsSheet(): GoogleAppsScript.Sheet {
+function shopBook(): GoogleAppsScript.Spreadsheet {
   const book = SpreadsheetApp.getActiveSpreadsheet();
   if (!book) {
     throw new ShopError('SERVER', 'The shop script must be opened from its Google Sheet (Extensions, then Apps Script).');
   }
-  const sheet = book.getSheetByName(SESSIONS_TAB) ?? book.insertSheet(SESSIONS_TAB);
+  return book;
+}
+
+function sessionsSheet(): GoogleAppsScript.Sheet {
+  const book = shopBook();
+  const sheet = book.getSheetByName('Sessions') ?? book.insertSheet('Sessions');
   if (sheet.getLastRow() === 0) sheet.getRange(1, 1, 1, SESSION_COLUMNS.length).setValues([[...SESSION_COLUMNS]]);
   return sheet;
 }
+
+function existingTab(tab: string): GoogleAppsScript.Sheet {
+  const sheet = shopBook().getSheetByName(tab);
+  if (!sheet) throw new ShopError('SERVER', `The ${tab} tab is missing from the shop's Sheet. Run setup again.`);
+  return sheet;
+}
+
+const headerRow = (sheet: GoogleAppsScript.Sheet): string[] => {
+  const width = sheet.getLastColumn();
+  return width === 0 ? [] : sheet.getRange(1, 1, 1, width).getValues()[0]?.map((cell) => String(cell).trim()) ?? [];
+};
+
+// Plain text, so the Sheet never turns dates, times or numbers into something else.
+const writeText = (sheet: GoogleAppsScript.Sheet, row: number, column: number, values: string[][]) => {
+  const width = values[0]?.length ?? 0;
+  if (values.length === 0 || width === 0) return;
+  sheet.getRange(row, column, values.length, width).setNumberFormat('@').setValues(values);
+};
+
+const sheetTabs: ShopEnv['tabs'] = {
+  headers: (tab) => {
+    const sheet = shopBook().getSheetByName(tab);
+    return sheet ? headerRow(sheet) : null;
+  },
+  create: (tab, headers) => {
+    const sheet = shopBook().insertSheet(tab);
+    writeText(sheet, 1, 1, [[...headers]]);
+    sheet.setFrozenRows(1);
+  },
+  addColumns: (tab, headers) => {
+    const sheet = existingTab(tab);
+    writeText(sheet, 1, sheet.getLastColumn() + 1, [[...headers]]);
+    sheet.setFrozenRows(1);
+  },
+  readRows: (tab) => {
+    const sheet = shopBook().getSheetByName(tab);
+    if (!sheet || sheet.getLastRow() < 2) return [];
+    const headers = headerRow(sheet);
+    return sheet
+      .getRange(2, 1, sheet.getLastRow() - 1, headers.length)
+      .getValues()
+      .map((row) => Object.fromEntries(headers.map((name, i) => [name, String(row[i] ?? '')])));
+  },
+  appendRows: (tab, rows) => {
+    const sheet = existingTab(tab);
+    const headers = headerRow(sheet);
+    writeText(sheet, sheet.getLastRow() + 1, 1, rows.map((row) => headers.map((name) => row[name] ?? '')));
+  },
+};
 
 const PROBLEMS_KEY = 'recent_problems';
 const MAX_PROBLEMS = 5;
@@ -64,6 +119,9 @@ const googleEnv: ShopEnv = {
     SpreadsheetApp.getActiveSpreadsheet()?.getName() ??
     'My shop',
   setupComplete: () => PropertiesService.getScriptProperties().getProperty('setup_complete') === 'true',
+  timezone: () => shopBook().getSpreadsheetTimeZone(),
+  markSetupComplete: () => PropertiesService.getScriptProperties().setProperty('setup_complete', 'true'),
+  tabs: sheetTabs,
   now: () => new Date(),
   ownerEmail: () => Session.getEffectiveUser().getEmail(),
   googleClientId: () => __GOOGLE_CLIENT_ID__,
@@ -169,6 +227,13 @@ export function checkTheme(): string {
 
   const matches = googleEnv.sha256Hex(json) === __THEME_CHECK_HASH__;
   const report = `Theme check. Same colors as on your computer: ${matches ? 'yes' : 'NO'}. First build: ${coldMs} ms (goal: under 1000 ms). From cache: ${cachedMs} ms.`;
+  Logger.log(report);
+  return report;
+}
+
+/** Run from the Apps Script editor (or tap Set up my Sheet in the app): adds any missing tabs, columns and settings. */
+export function setup(): string {
+  const report = describeSetup(runSetup(googleEnv, SCRIPT_VERSION));
   Logger.log(report);
   return report;
 }

@@ -1,0 +1,117 @@
+/**
+ * The shop Sheet's tabs, columns and default Settings (plan Section 4). The only place tab and column
+ * names are written down; the shop script's `setup` and every reader use these.
+ */
+import { DEFAULT_ACCENT } from './theme';
+
+/** Bump when a tab or column is added, so `setup` can record which layout the Sheet has. */
+export const SCHEMA_VERSION = 1;
+
+const STAMPS = ['created_at', 'updated_at'] as const;
+
+/** Every tab, in the order `setup` adds them, with its columns. Tabs with an ID column also get created_at and updated_at. */
+export const TABS = {
+  Settings: ['key', 'value', 'public'],
+  Categories: ['category_id', 'name', 'description', 'sort', 'active', ...STAMPS],
+  Goods: [
+    'good_id', 'name', 'description', 'category_id', 'image_file_id', 'image_url', 'recipe_doc_id', 'recipe_url',
+    'yield_qty', 'yield_unit', 'allergens', 'internal_notes', 'sellable', 'status', 'price_type', 'price',
+    'unit_label', 'pieces_per_unit', 'min_qty', 'max_qty', 'qty_step', 'options_json', 'allow_inspiration_photos',
+    'featured', 'available_dates', 'available_weekdays', 'stock_mode', 'stock', 'instant_invoice', 'sort', ...STAMPS,
+  ],
+  Faq: ['faq_id', 'question', 'answer', 'sort', 'active', ...STAMPS],
+  RecipeIngredients: ['good_id', 'line_no', 'ingredient', 'qty', 'unit', 'note'],
+  FormQuestions: [
+    'question_id', 'label', 'print_label', 'type', 'options', 'required', 'scope', 'scope_ids', 'sort', 'active', ...STAMPS,
+  ],
+  BlockedDates: ['date', 'reason'],
+  Adjustments: [
+    'adj_id', 'name', 'kind', 'mode', 'amount', 'taxable', 'coupon_code', 'active', 'auto_apply', ...STAMPS,
+  ],
+  Customers: ['customer_id', 'name', 'email', 'phone', 'notes_internal', 'first_order_date', ...STAMPS],
+  Orders: [
+    'order_id', 'order_number', 'status', 'source', 'customer_id', 'customer_name', 'customer_email', 'customer_phone',
+    'due_date', 'due_time', 'fulfillment', 'address', 'answers_json', 'customer_notes', 'internal_notes',
+    'photo_file_ids', 'subtotal', 'adjustments_json', 'total', 'deposit_required', 'amount_paid', 'balance_due',
+    'invoice_token', 'invoice_sent_at', 'invoice_first_viewed_at', 'customer_marked_paid_at', 'paid_at',
+    'completed_at', 'receipt_pdf_file_id', ...STAMPS,
+  ],
+  OrderItems: [
+    'order_id', 'line_no', 'good_id', 'good_name', 'variant', 'qty', 'unit_price', 'line_total', 'item_note',
+    'due_date', 'order_status',
+  ],
+  Payments: ['payment_id', 'order_id', 'date', 'amount', 'method', 'note', ...STAMPS],
+  Sessions: ['token_hash', 'device_label', 'created_at', 'last_used_at', 'expires_at'],
+  Log: ['ts', 'level', 'action', 'message'],
+} as const satisfies Record<string, readonly string[]>;
+
+export type TabName = keyof typeof TABS;
+export const TAB_NAMES = Object.keys(TABS) as TabName[];
+
+export interface DefaultSetting {
+  key: string;
+  value: string;
+  /** Public settings reach the storefront; the rest stay in the Sheet. */
+  public: boolean;
+}
+
+export interface SettingsContext {
+  businessName: string;
+  timezone: string;
+  scriptVersion: string;
+}
+
+/** Settings rows `setup` adds when missing. Values are text, the way the Sheet stores them. */
+export function defaultSettings({ businessName, timezone, scriptVersion }: SettingsContext): DefaultSetting[] {
+  const pub = (key: string, value = ''): DefaultSetting => ({ key, value, public: true });
+  const own = (key: string, value = ''): DefaultSetting => ({ key, value, public: false });
+  return [
+    pub('business_name', businessName),
+    pub('tagline'),
+    pub('about_text'),
+    pub('about_image_file_id'),
+    pub('policies_text'),
+    pub('contact_email'),
+    pub('contact_phone'),
+    pub('social_links_json', '[]'),
+    pub('timezone', timezone),
+    pub('currency', 'USD'),
+    pub('logo_file_id'),
+    pub('cover_file_id'),
+    pub('accent_color', DEFAULT_ACCENT),
+    pub('announcement_text'),
+    pub('announcement_on', 'FALSE'),
+    pub('paused', 'FALSE'),
+    pub('lead_time_days', '3'),
+    pub('max_orders_per_day', '5'),
+    pub('booking_horizon_months', '3'),
+    pub('deposit_mode', 'percent'),
+    pub('deposit_value', '50'),
+    pub('terms_text'),
+    pub('terms_required', 'FALSE'),
+    pub('default_pickup_address'),
+    own('venmo_handle'),
+    own('cashapp_cashtag'),
+    own('paypal_handle'),
+    own('zelle_contact'),
+    own('payment_notes'),
+    own('order_counter', '0'),
+    own('notify_email_on', 'TRUE'),
+    own('push_provider', 'none'),
+    own('ntfy_topic'),
+    own('drive_root_id'),
+    own('drive_goods_photos_id'),
+    own('drive_inspiration_id'),
+    own('drive_recipes_id'),
+    own('drive_receipts_id'),
+    own('drive_backups_id'),
+    own('script_version', scriptVersion),
+    own('schema_version', String(SCHEMA_VERSION)),
+  ];
+}
+
+/** Columns in `wanted` that the tab's header row lacks, in `wanted` order. Header case and spacing must match. */
+export const missingColumns = (existing: readonly string[], wanted: readonly string[]): string[] => {
+  const have = new Set(existing.map((name) => name.trim()));
+  return wanted.filter((name) => !have.has(name));
+};

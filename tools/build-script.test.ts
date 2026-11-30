@@ -37,6 +37,7 @@ function loadInFakeAppsScript(code: string, overrides: Record<string, unknown> =
     doPost: (e: unknown) => { content: string };
     checkTheme: () => string;
     showProblems: () => string;
+    setup: () => string;
   };
 }
 
@@ -128,5 +129,51 @@ describe('build:script', () => {
     expect(post()).toMatchObject({ ok: true });
     expect(post()).toMatchObject({ ok: true });
     expect(cells).toHaveLength(3);
+  });
+
+  it('sets up a fresh Sheet with real Sheet methods only, and changes nothing the second time', async () => {
+    // A fake spreadsheet whose sheets and ranges have only methods Google's really have.
+    const tabs = new Map<string, unknown[][]>();
+    const frozen = new Map<string, number>();
+    const makeSheet = (name: string) => {
+      const cells = tabs.get(name) ?? [];
+      tabs.set(name, cells);
+      return {
+        getLastRow: () => cells.length,
+        getLastColumn: () => Math.max(0, ...cells.map((row) => row.length)),
+        setFrozenRows: (rows: number) => void frozen.set(name, rows),
+        getRange: (row: number, column: number, rows: number, columns: number) => ({
+          getValues: () => cells.slice(row - 1, row - 1 + rows).map((r) => r.slice(column - 1, column - 1 + columns)),
+          setValues(values: unknown[][]) {
+            values.forEach((v, i) => {
+              const target = (cells[row - 1 + i] ??= []);
+              v.forEach((cell, j) => { target[column - 1 + j] = cell; });
+            });
+            return this;
+          },
+          setNumberFormat() { return this; },
+        }),
+      };
+    };
+    const book = {
+      getName: () => 'Crumb & Co',
+      getSpreadsheetTimeZone: () => 'America/Denver',
+      getSheetByName: (name: string) => (tabs.has(name) ? makeSheet(name) : null),
+      insertSheet: (name: string) => makeSheet(name),
+    };
+    const script = loadInFakeAppsScript(await bundleShopScript(), {
+      SpreadsheetApp: { getActiveSpreadsheet: () => book },
+      LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => undefined }) },
+    });
+
+    expect(script.setup()).toContain('Added tabs: Settings, Categories, Goods');
+    expect(tabs.get('Goods')?.[0]?.[0]).toBe('good_id');
+    expect(frozen.get('Goods')).toBe(1);
+    expect(tabs.get('Settings')).toContainEqual(['accent_color', '#4F5D2F', 'TRUE']);
+    expect(tabs.get('Settings')).toContainEqual(['timezone', 'America/Denver', 'TRUE']);
+    const before = JSON.stringify([...tabs]);
+    expect(script.setup()).toBe('Setup done. Your Sheet already had everything, so nothing changed.');
+    expect(JSON.stringify([...tabs])).toBe(before);
+    expect(JSON.parse(script.doGet({ parameter: { action: 'ping' } }).content)).toMatchObject({ data: { setupComplete: true } });
   });
 });

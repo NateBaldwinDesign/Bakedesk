@@ -16,6 +16,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P1-T06 | API client and Connect | Envelope and error handling, connected-shops store, Connect screen (replaced by P1-T06b) |
 | P1-T06b | One shop, storefront home (D-019 to D-021) | Site settings from GitHub variables (`readSiteConfig`), storefront at `#/` with a 'Baker sign-in' footer link, invoice at `#/i/:token`, admin 'not set up' screen and shop name from `ping`; Connect screen and shop store removed; plan updated with Storefront content, FAQ, featured goods and reorder |
 | P2-T01 (part) | Script bundle and `ping` | `npm run build:script`, `apps-script/src/Main.ts` with `ping`, Google adapter |
+| P2-T01 | `setup()`: tabs, columns, default Settings | `src/logic/schema.ts` (tabs, columns, default Settings), `apps-script/src/Setup.ts`, `setup` editor function, `setup.run` admin action and the **Set up my Sheet** button. Drive folders and triggers moved to later cards (D-029). Script 0.3.0 |
 
 ## Next
 
@@ -32,12 +33,14 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **How:** deploy `dist-script/shop.gs` to a test Sheet (Execute as: Me, Access: Anyone), set it as `SHOP_URL` in `.env.local` and open `#/admin`.
 - **Acceptance:** `ping` succeeds with no CORS errors in both. Result logged in `DECISIONS.md`.
 - **Human check needed:** yes, on the owner's iPhone. **Depends on:** none.
+- **Status (Nov 30):** `ping` works from the deployed site in Chrome on the iPhone, the installed app and the desktop browser. Still to confirm: iPhone Safari.
 
 ### P0-S2 Google sign-in
 - **Goal:** pick a sign-in path that survives relaunch in the installed app.
 - **Spec:** 05, 12. **Skills:** `security-review`.
 - **Acceptance:** sign-in works in Safari and the installed app; the session survives relaunch; the pairing code works; `Session.getEffectiveUser().getEmail()` returns the owner inside the web app.
 - **Human check needed:** yes; needs the `GOOGLE_CLIENT_ID` repository variable (see `docs/SETUP.md`). **Depends on:** P0-S1.
+- **Status (Nov 30):** sign-in works on the deployed site and in the installed app (script 0.2.4), and `getEffectiveUser()` returns the owner. Still to confirm: the session survives closing and reopening the installed app, and a pairing code works on the iPhone.
 
 ### P0-S3 Push
 - **Goal:** choose ntfy or OneSignal web push as the default alert method.
@@ -103,8 +106,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 | ID | Title | Depends on |
 | --- | --- | --- |
-| P2-T01 | `setup()`: idempotent tabs, folders, `accent_color` | P0-S1 |
-| P2-T02 | `src/logic/schema.ts`, Sheet helper layer, header test | P2-T01 |
+| P2-T02 | Sheet helper layer for reading and writing rows by header (`schema.ts` and the header test were done in P2-T01) | P2-T01 |
 | P2-T03 | Admin auth on the script (session check, `ADMIN_ACTIONS` table and the Sessions tab already done in P1-T07; left: apply it to every new admin action) | P1-T07 |
 | P2-T04 | Logic: availability, totals, aggregation (Section 9.5 fixture) | P2-T02 |
 | P2-T05 | `Theme.ts` in the script with caching; `settings.get` returns the shop theme | P0-S7 |

@@ -8,7 +8,7 @@ import { parseGoogleClientId, parseShopId } from './api/shop';
 export const APP_NAME = __APP_NAME__;
 export const APP_VERSION = __APP_VERSION__;
 /** The oldest shop script this app works with (plan Section 6, Versioning). */
-export const MIN_SCRIPT_VERSION = '0.2.0';
+export const MIN_SCRIPT_VERSION = '0.3.0';
 
 export interface SiteEnv {
   VITE_SHOP_URL?: string;

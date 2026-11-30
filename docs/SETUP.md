@@ -69,7 +69,7 @@ Menu names may shift slightly; the Google guide is "Get started with the Google 
 
 ### 🔧 Set up your shop
 
-The shop script grows over the coming phases; today it answers `ping` and handles baker sign-in.
+The shop script grows over the coming phases; today it answers `ping`, handles baker sign-in and sets up your Sheet.
 
 **Getting the script:** the easiest copy is the one the live site serves, which already has your client ID built in. Open `https://natebaldw.in/Bakedesk/script/shop.gs`, press **Cmd+A** then **Cmd+C**. (If the page shows the shop instead of code, your browser has an older copy of the app cached; reload once, or in Terminal run `curl -s https://natebaldw.in/Bakedesk/script/shop.gs | pbcopy`.) To use a local build instead, make sure `VITE_GOOGLE_CLIENT_ID` is in your `.env.local`, run `npm run build:script` (it warns if the ID is missing), then `pbcopy < dist-script/shop.gs`.
 
@@ -79,12 +79,14 @@ The shop script grows over the coming phases; today it answers `ping` and handle
 4. Click **Deploy > New deployment**, pick type **Web app**, set **Execute as: Me** and **Who has access: Anyone**, and click **Deploy**. If Google asks you to authorize again, approve it the same way as step 3.
    The script asks for three permissions: to see and edit this one Sheet (orders and sign-in sessions), to connect to an external service (it asks Google to confirm each sign-in), and to see your email address (only the shop owner's account may sign in).
 5. Copy the **Web app URL** (it ends in `/exec`, not `/dev`) and save it as the `SHOP_URL` repository variable.
+6. **Set up your Sheet.** After you sign in (below), tap **Set up my Sheet** on the Orders screen. Or, in Apps Script, choose `setup` in the function menu and click **Run**. It adds the tabs your shop needs (Settings, Goods, Orders and more), each with its header row, and fills Settings with starting values, such as your accent color `#4F5D2F`. Running it again is safe: it only adds what is missing and never changes or deletes what you have typed.
 
 **Updating the script later:**
 1. Copy the new script (see **Getting the script** above) and paste it over all the old code in `shop.gs`. Save.
 2. Open ⚙️ **Project Settings**, tick **Show "appsscript.json" manifest file in editor**, go back to the **Editor**, and replace everything in `appsscript.json` with the copy at `https://natebaldw.in/Bakedesk/script/appsscript.json`. Save.
 3. Run `authorize` again, as in step 3 above, so Google asks you to approve any new permissions.
 4. **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy.** The URL stays the same, so `SHOP_URL` does not change.
+5. Run `setup` once (or tap **Set up my Sheet** if the app shows it), so your Sheet gets any new tabs or columns.
 
 **If the app says "unexpected problem (reference ABC123)":** open your script in Apps Script. In the function menu at the top (next to **Debug**), choose `showProblems` and click **Run**. The log at the bottom lists the newest problems, each starting with the time and its reference. Copy the one with your reference. Only you can see these; customers only ever see the reference. (Google’s **Executions** page doesn’t keep logs for runs that come from the web app, so the details aren’t there.)
 

@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import { sessionDataSchema, setupReportSchema, type ApiResponse } from '../../src/logic/contracts';
+import { TAB_NAMES, TABS } from '../../src/logic/schema';
+import { handleRequest } from './Main';
+import { describeSetup, runSetup } from './Setup';
+import { makeTestEnv, type TestEnv } from './testEnv';
+
+const call = (env: TestEnv, action: string, token?: string): ApiResponse =>
+  handleRequest(JSON.stringify({ action, token }), env);
+
+const settingsByKey = (env: TestEnv) =>
+  new Map(env.tabs.readRows('Settings').map((row) => [row.key, row]));
+
+describe('runSetup', () => {
+  it('adds every tab with its headers and the default Settings, then marks the shop set up', () => {
+    const env = makeTestEnv();
+    const report = runSetup(env, '0.3.0');
+    expect(report.createdTabs).toEqual(TAB_NAMES);
+    for (const tab of TAB_NAMES) expect(env.sheet.get(tab)?.headers).toEqual(TABS[tab]);
+    const settings = settingsByKey(env);
+    expect(settings.get('accent_color')).toEqual({ key: 'accent_color', value: '#4F5D2F', public: 'TRUE' });
+    expect(settings.get('business_name')?.value).toBe('Crumb & Co');
+    expect(settings.get('timezone')?.value).toBe('America/Denver');
+    expect(settings.get('order_counter')?.public).toBe('FALSE');
+    expect(env.setupComplete()).toBe(true);
+  });
+
+  it('changes nothing the second time', () => {
+    const env = makeTestEnv();
+    runSetup(env, '0.3.0');
+    const before = JSON.stringify([...env.sheet]);
+    expect(runSetup(env, '0.3.0')).toEqual({ createdTabs: [], addedColumns: [], addedSettings: [] });
+    expect(JSON.stringify([...env.sheet])).toBe(before);
+  });
+
+  it("keeps the baker's values, column order and extra columns, adding only what is missing", () => {
+    const env = makeTestEnv();
+    env.sheet.set('Settings', { headers: ['public', 'key', 'value', 'my notes'], rows: [['FALSE', 'accent_color', '#123456', 'mine']] });
+    env.sheet.set('Faq', { headers: ['answer', 'question'], rows: [['Yes', 'Do you deliver?']] });
+    env.sheet.set('Sessions', { headers: [...TABS.Sessions], rows: [['hash', 'iPhone', 'a', 'b', 'c']] });
+
+    const report = runSetup(env, '0.3.0');
+
+    expect(report.createdTabs).not.toContain('Faq');
+    expect(report.addedColumns).toEqual(['Faq: faq_id', 'Faq: sort', 'Faq: active', 'Faq: created_at', 'Faq: updated_at']);
+    expect(report.addedSettings).not.toContain('accent_color');
+    expect(env.sheet.get('Settings')?.rows[0]).toEqual(['FALSE', 'accent_color', '#123456', 'mine']);
+    expect(env.sheet.get('Faq')?.rows[0]).toEqual(['Yes', 'Do you deliver?', '', '', '', '', '']);
+    expect(env.sheet.get('Sessions')?.rows).toEqual([['hash', 'iPhone', 'a', 'b', 'c']]);
+  });
+
+  it('blocks a Sheet name that would become a formula', () => {
+    const env = makeTestEnv({ shopName: () => '=IMPORTXML("x")' });
+    runSetup(env, '0.3.0');
+    expect(settingsByKey(env).get('business_name')?.value).toBe(`'=IMPORTXML("x")`);
+  });
+
+  it('describes what it did in plain words', () => {
+    expect(describeSetup({ createdTabs: ['Goods'], addedColumns: [], addedSettings: ['tagline'] })).toBe(
+      'Setup done. Added tabs: Goods. Added 1 settings.',
+    );
+    expect(describeSetup({ createdTabs: [], addedColumns: [], addedSettings: [] })).toContain('nothing changed');
+  });
+});
+
+describe('setup.run', () => {
+  it('needs the owner to be signed in', () => {
+    const env = makeTestEnv();
+    expect(call(env, 'setup.run')).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED' } });
+    expect(env.sheet.size).toBe(0);
+  });
+
+  it('sets up the Sheet for a signed-in owner and reports what it added', () => {
+    const env = makeTestEnv();
+    const login = handleRequest(JSON.stringify({ action: 'auth.login', payload: { idToken: 'header.payload.signature-from-google' } }), env);
+    const { token } = sessionDataSchema.parse(login.ok && login.data);
+    const reply = call(env, 'setup.run', token);
+    expect(reply.ok).toBe(true);
+    expect(setupReportSchema.parse(reply.ok && reply.data).createdTabs).toContain('Goods');
+    expect(call(env, 'ping')).toMatchObject({ data: { setupComplete: true } });
+  });
+});

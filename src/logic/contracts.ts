@@ -162,3 +162,13 @@ export const pairCodeDataSchema = z.object({
 export type PairCodeData = z.infer<typeof pairCodeDataSchema>;
 
 export const emptyDataSchema = z.object({});
+
+/* ---------- Shop setup (plan Section 4) ---------- */
+
+/** What `setup.run` added; empty lists mean the Sheet already had everything. */
+export const setupReportSchema = z.object({
+  createdTabs: z.array(z.string()),
+  addedColumns: z.array(z.string()),
+  addedSettings: z.array(z.string()),
+});
+export type SetupReport = z.infer<typeof setupReportSchema>;

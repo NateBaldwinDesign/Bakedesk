@@ -6,6 +6,7 @@ import {
   pairCodeDataSchema,
   sessionCheckDataSchema,
   sessionDataSchema,
+  setupReportSchema,
 } from '../../logic/contracts';
 import { clearSessionToken, readSessionToken } from './session';
 
@@ -35,6 +36,8 @@ export const checkSession = (shopId: string, signal?: AbortSignal) =>
   adminCall(shopId, 'auth.session', { schema: sessionCheckDataSchema, signal });
 
 export const createPairCode = (shopId: string) => adminCall(shopId, 'auth.pairCreate', { schema: pairCodeDataSchema });
+
+export const setUpSheet = (shopId: string) => adminCall(shopId, 'setup.run', { schema: setupReportSchema });
 
 export const signOut = (shopId: string) => adminCall(shopId, 'auth.logout', { schema: emptyDataSchema });
 

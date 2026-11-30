@@ -23,12 +23,15 @@ declare namespace GoogleAppsScript {
   }
   interface Sheet {
     getLastRow(): number;
+    getLastColumn(): number;
+    setFrozenRows(rows: number): void;
     getRange(row: number, column: number, rows: number, columns: number): Range;
   }
   interface Spreadsheet {
     getName(): string;
     getSheetByName(name: string): Sheet | null;
     insertSheet(name: string): Sheet;
+    getSpreadsheetTimeZone(): string;
   }
 }
 
