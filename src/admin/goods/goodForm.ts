@@ -1,0 +1,203 @@
+/** The good editor's form values and how they map to and from `goods.save` (plan Section 7, P3-T01). */
+import type { GoodRecord, GoodsSaveInput, GoodStatus } from '../../logic/goodsContracts';
+
+type Amount = number | '';
+
+export interface ChoiceValues {
+  key: string;
+  label: string;
+  /** Dollars, as typed; blank means no change. */
+  priceChange: Amount;
+}
+
+export interface OptionValues {
+  key: string;
+  name: string;
+  required: boolean;
+  choices: ChoiceValues[];
+}
+
+export interface GoodFormValues {
+  name: string;
+  description: string;
+  categoryId: string;
+  allergens: string;
+  internalNotes: string;
+  sellable: boolean;
+  status: GoodStatus;
+  priceType: GoodRecord['priceType'];
+  /** Dollars, as typed. */
+  price: Amount;
+  unitLabel: string;
+  piecesPerUnit: Amount;
+  minQty: Amount;
+  maxQty: Amount;
+  qtyStep: Amount;
+  options: OptionValues[];
+  availableDates: string[];
+  /** Weekday numbers as text, for Mantine's Chip group; 0 is Sunday. */
+  availableWeekdays: string[];
+  stockMode: GoodRecord['stockMode'];
+  stock: Amount;
+  instantInvoice: boolean;
+  allowInspirationPhotos: boolean;
+}
+
+let nextKey = 0;
+const newKey = () => `item-${(nextKey += 1)}`;
+
+const toDollars = (cents: number | null): Amount => (cents === null ? '' : cents / 100);
+const toCents = (dollars: Amount): number | null => (dollars === '' ? null : Math.round(dollars * 100));
+const orBlank = (value: number | null): Amount => value ?? '';
+const orNull = (value: Amount): number | null => (value === '' ? null : value);
+
+export const newChoice = (): ChoiceValues => ({ key: newKey(), label: '', priceChange: '' });
+export const newOption = (): OptionValues => ({ key: newKey(), name: '', required: true, choices: [newChoice()] });
+
+export const blankGood = (): GoodFormValues => ({
+  name: '',
+  description: '',
+  categoryId: '',
+  allergens: '',
+  internalNotes: '',
+  sellable: true,
+  status: 'Active',
+  priceType: 'fixed',
+  price: '',
+  unitLabel: '',
+  piecesPerUnit: '',
+  minQty: '',
+  maxQty: '',
+  qtyStep: '',
+  options: [],
+  availableDates: [],
+  availableWeekdays: [],
+  stockMode: 'none',
+  stock: '',
+  instantInvoice: false,
+  allowInspirationPhotos: false,
+});
+
+export function goodValues(good: GoodRecord): GoodFormValues {
+  return {
+    name: good.name,
+    description: good.description,
+    categoryId: good.categoryId,
+    allergens: good.allergens,
+    internalNotes: good.internalNotes,
+    sellable: good.sellable,
+    status: good.status,
+    priceType: good.priceType,
+    price: toDollars(good.price),
+    unitLabel: good.unitLabel,
+    piecesPerUnit: orBlank(good.piecesPerUnit),
+    minQty: orBlank(good.minQty),
+    maxQty: orBlank(good.maxQty),
+    qtyStep: orBlank(good.qtyStep),
+    options: good.options.map((group) => ({
+      key: newKey(),
+      name: group.name,
+      required: group.required,
+      choices: group.choices.map((choice) => ({ key: newKey(), label: choice.label, priceChange: toDollars(choice.priceChange) })),
+    })),
+    availableDates: [...good.availableDates],
+    availableWeekdays: good.availableWeekdays.map(String),
+    stockMode: good.stockMode,
+    stock: orBlank(good.stock),
+    instantInvoice: good.instantInvoice,
+    allowInspirationPhotos: good.allowInspirationPhotos,
+  };
+}
+
+export function toGoodPayload(values: GoodFormValues, goodId: string | undefined): GoodsSaveInput {
+  return {
+    ...(goodId ? { goodId } : {}),
+    name: values.name.trim(),
+    description: values.description.trim(),
+    categoryId: values.categoryId,
+    allergens: values.allergens.trim(),
+    internalNotes: values.internalNotes.trim(),
+    sellable: values.sellable,
+    status: values.status,
+    priceType: values.priceType,
+    price: values.priceType === 'fixed' ? toCents(values.price) : null,
+    unitLabel: values.unitLabel.trim(),
+    piecesPerUnit: orNull(values.piecesPerUnit),
+    minQty: orNull(values.minQty),
+    maxQty: orNull(values.maxQty),
+    qtyStep: orNull(values.qtyStep),
+    options: values.options.map((group) => ({
+      name: group.name.trim(),
+      required: group.required,
+      choices: group.choices.map((choice) => ({ label: choice.label.trim(), priceChange: toCents(choice.priceChange) ?? 0 })),
+    })),
+    availableDates: [...values.availableDates].sort(),
+    availableWeekdays: values.availableWeekdays.map(Number).sort((a, b) => a - b),
+    stockMode: values.stockMode,
+    stock: values.stockMode === 'none' ? null : orNull(values.stock),
+    instantInvoice: values.instantInvoice,
+    allowInspirationPhotos: values.allowInspirationPhotos,
+  };
+}
+
+const repeats = (texts: string[], text: string) =>
+  texts.filter((other) => other.trim().toLowerCase() === text.trim().toLowerCase()).length > 1;
+
+/** The same checks the shop script makes, shown next to the field (the script still checks on save). */
+export const goodRules = {
+  name: (value: string) => (value.trim() === '' ? 'Add a name.' : null),
+  price: (value: Amount, values: GoodFormValues) =>
+    values.priceType === 'fixed' && value === '' ? 'Add a price, or choose “Set per order”.' : null,
+  maxQty: (value: Amount, values: GoodFormValues) =>
+    value !== '' && values.minQty !== '' && values.minQty > value ? 'The largest order can’t be less than the smallest.' : null,
+  stock: (value: Amount, values: GoodFormValues) =>
+    values.stockMode !== 'none' && value === '' ? 'Add how many you can make.' : null,
+  options: {
+    name: (value: string, values: GoodFormValues) => {
+      if (value.trim() === '') return 'Give the option a name, like Flavor.';
+      return repeats(
+        values.options.map((group) => group.name),
+        value,
+      )
+        ? 'Two options have this name.'
+        : null;
+    },
+    choices: {
+      label: (value: string) => (value.trim() === '' ? 'Give the choice a name.' : null),
+    },
+  },
+};
+
+/** The price in plain words for the Goods list. */
+export function priceText(
+  good: Pick<GoodRecord, 'priceType' | 'price' | 'unitLabel'>,
+  formatCents: (cents: number) => string,
+): string {
+  switch (good.priceType) {
+    case 'fixed':
+      return good.price === null ? 'No price yet' : `${formatCents(good.price)}${good.unitLabel ? ` per ${good.unitLabel}` : ''}`;
+    case 'variable':
+      return 'Price set per order';
+    case 'none':
+      return 'No price';
+  }
+}
+
+export interface GoodsFilter {
+  search: string;
+  categoryId: string;
+  status: GoodStatus | 'all';
+  sellableOnly: boolean;
+}
+
+/** Goods matching the search (name, description, allergens), category, status and the for-sale switch. */
+export function filterGoods(goods: readonly GoodRecord[], filter: GoodsFilter): GoodRecord[] {
+  const words = filter.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return goods.filter((good) => {
+    if (filter.categoryId !== '' && good.categoryId !== filter.categoryId) return false;
+    if (filter.status !== 'all' && good.status !== filter.status) return false;
+    if (filter.sellableOnly && !good.sellable) return false;
+    const haystack = `${good.name} ${good.description} ${good.allergens}`.toLowerCase();
+    return words.every((word) => haystack.includes(word));
+  });
+}

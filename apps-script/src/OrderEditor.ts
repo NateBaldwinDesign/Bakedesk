@@ -1,7 +1,7 @@
 /** `orders.editorData` and `orders.save`: the admin order editor (plan Sections 6 and 8, P3-T02 part 2). */
 import { z } from 'zod';
 import { checkDate, checkGood } from '../../src/logic/availability';
-import { goodSchema, optionGroupSchema, type DepositRule, type Good, type Order, type OrderLine } from '../../src/logic/model';
+import { goodSchema, type DepositRule, type Good, type Order, type OrderLine } from '../../src/logic/model';
 import {
   dateProblemText,
   goodProblemText,
@@ -12,9 +12,10 @@ import {
   type EditorData,
   type OrdersSaveData,
 } from '../../src/logic/orderContracts';
-import { boolCell, centsToDollars, dateCell, intCell, jsonCell, moneyCell, textCell } from '../../src/logic/sheetCells';
+import { boolCell, centsToDollars, intCell, moneyCell, textCell } from '../../src/logic/sheetCells';
 import { orderTotals, unitPrice } from '../../src/logic/totals';
 import { ShopError, type ShopEnv } from './Env';
+import { readGoods as readGoodRecords } from './Goods';
 import { findOrder, itemsByOrder, orderRow, type OrderRow } from './Orders';
 import { readRules, shopToday } from './Schedule';
 import { readSettings } from './Settings';
@@ -23,73 +24,10 @@ import { appendRow, appendRows, logLine, logSkipped, newId, parsePayload, readTa
 
 /* ---------- Reading the tabs ---------- */
 
-const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-const listOf = (text: string) => text.split(/[,|]/).map((part) => part.trim()).filter((part) => part !== '');
-
-/** A Goods row typed by hand: blank status means Active, blank sellable means yes, blank price type follows the price. */
-const goodRow = z
-  .object({
-    good_id: textCell,
-    name: textCell,
-    category_id: textCell,
-    status: textCell,
-    sellable: textCell,
-    price_type: textCell,
-    price: moneyCell,
-    unit_label: textCell,
-    pieces_per_unit: intCell,
-    min_qty: intCell,
-    max_qty: intCell,
-    qty_step: intCell,
-    options_json: jsonCell(z.array(optionGroupSchema), []),
-    available_dates: textCell,
-    available_weekdays: textCell,
-    stock_mode: textCell,
-    stock: intCell,
-  })
-  .transform((row, ctx): Good => {
-    const bad = (column: string, message: string) => ctx.addIssue({ code: 'custom', path: [column], message });
-    const status = ['Active', 'Hidden', 'Archived'].find((word) => word.toLowerCase() === (row.status || 'active').toLowerCase());
-    if (!status) bad('status', 'should be Active, Hidden or Archived');
-    const sellable = row.sellable === '' ? true : boolCell.safeParse(row.sellable).data;
-    if (sellable === undefined) bad('sellable', 'should be TRUE or FALSE');
-    const priceType = (row.price_type || (row.price === null ? 'variable' : 'fixed')).toLowerCase();
-    if (!['fixed', 'variable', 'none'].includes(priceType)) bad('price_type', 'should be fixed, variable or none');
-    const dates = listOf(row.available_dates).map((text) => dateCell.safeParse(text).data ?? null);
-    if (dates.includes(null)) bad('available_dates', 'should be dates like 2026-12-24, separated by commas');
-    const weekdays = listOf(row.available_weekdays).map((text) => {
-      const word = text.toLowerCase();
-      return /^[0-6]$/.test(word) ? Number(word) : WEEKDAYS.indexOf(word.slice(0, 3));
-    });
-    if (weekdays.some((day) => day < 0)) bad('available_weekdays', 'should be days like Mon, Fri or 0 to 6');
-    const stockMode = (row.stock_mode || 'none').toLowerCase();
-    if (!['none', 'total', 'per_date'].includes(stockMode)) bad('stock_mode', 'should be none, total or per_date');
-    return {
-      goodId: row.good_id,
-      name: row.name,
-      categoryId: row.category_id,
-      status: (status ?? 'Active') as Good['status'],
-      sellable: sellable ?? false,
-      priceType: priceType as Good['priceType'],
-      price: row.price,
-      unitLabel: row.unit_label,
-      piecesPerUnit: row.pieces_per_unit,
-      minQty: row.min_qty,
-      maxQty: row.max_qty,
-      qtyStep: row.qty_step,
-      options: row.options_json,
-      availableDates: dates.filter((date): date is string => date !== null),
-      availableWeekdays: weekdays,
-      stockMode: stockMode as Good['stockMode'],
-      stock: row.stock,
-    };
-  })
-  .pipe(goodSchema);
-
+/** The goods as the order logic sees them, without the catalog-only details. */
 function readGoods(env: ShopEnv, action: string): TableRead<Good> {
-  const read = readTable(env, 'Goods', goodRow);
-  logSkipped(env, action, read);
-  return { rows: read.rows.filter((good) => good.goodId !== ''), skipped: read.skipped };
+  const read = readGoodRecords(env, action);
+  return { rows: read.rows.map((good) => goodSchema.parse(good)), skipped: read.skipped };
 }
 
 const customerRow = z.object({ customer_id: textCell, name: textCell, email: textCell, phone: textCell });

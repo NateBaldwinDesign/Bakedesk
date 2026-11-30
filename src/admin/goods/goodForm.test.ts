@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { formatCents } from '../../components/formatMoney';
+import type { GoodRecord } from '../../logic/goodsContracts';
+import { blankGood, filterGoods, goodRules, goodValues, priceText, toGoodPayload } from './goodForm';
+
+const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
+  goodId: 'g1',
+  name: 'Sourdough',
+  categoryId: 'bread',
+  status: 'Active',
+  sellable: true,
+  priceType: 'fixed',
+  price: 1250,
+  unitLabel: 'loaf',
+  piecesPerUnit: null,
+  minQty: 1,
+  maxQty: null,
+  qtyStep: null,
+  options: [{ name: 'Seeds', required: false, choices: [{ label: 'Sesame', priceChange: 75 }] }],
+  availableDates: ['2026-12-24'],
+  availableWeekdays: [5, 1],
+  stockMode: 'none',
+  stock: 4,
+  description: 'Tangy',
+  allergens: 'Wheat',
+  internalNotes: '',
+  instantInvoice: false,
+  allowInspirationPhotos: false,
+  featured: false,
+  sort: 1,
+  imageUrl: '',
+  ...changes,
+});
+
+describe('goodForm', () => {
+  it('round-trips a good through the form in cents, dropping what the settings turn off', () => {
+    const values = goodValues(good());
+    expect(values.price).toBe(12.5);
+    expect(values.options[0]?.choices[0]?.priceChange).toBe(0.75);
+    expect(toGoodPayload(values, 'g1')).toMatchObject({
+      goodId: 'g1',
+      price: 1250,
+      minQty: 1,
+      maxQty: null,
+      options: [{ name: 'Seeds', required: false, choices: [{ label: 'Sesame', priceChange: 75 }] }],
+      availableWeekdays: [1, 5],
+      // No limit, so the leftover stock number isn't sent.
+      stock: null,
+    });
+    expect(toGoodPayload({ ...values, priceType: 'variable' }, 'g1').price).toBeNull();
+    expect(toGoodPayload(blankGood(), undefined)).not.toHaveProperty('goodId');
+  });
+
+  it('checks the same rules as the shop script', () => {
+    const values = { ...blankGood(), minQty: 5 as const, maxQty: 2 as const, stockMode: 'total' as const };
+    expect(goodRules.name('  ')).toBe('Add a name.');
+    expect(goodRules.price('', values)).toMatch(/Add a price/);
+    expect(goodRules.price('', { ...values, priceType: 'none' })).toBeNull();
+    expect(goodRules.maxQty(2, values)).toMatch(/can’t be less/);
+    expect(goodRules.stock('', values)).toMatch(/how many/);
+    const twoFlavors = { ...values, options: [{ key: 'a', name: 'Flavor', required: true, choices: [] }, { key: 'b', name: 'flavor ', required: true, choices: [] }] };
+    expect(goodRules.options.name('Flavor', twoFlavors)).toBe('Two options have this name.');
+  });
+
+  it('says the price in plain words', () => {
+    expect(priceText(good(), formatCents)).toBe('$12.50 per loaf');
+    expect(priceText(good({ priceType: 'variable' }), formatCents)).toBe('Price set per order');
+    expect(priceText(good({ price: null }), formatCents)).toBe('No price yet');
+  });
+
+  it('filters by words, category, status and for sale', () => {
+    const goods = [good(), good({ goodId: 'g2', name: 'Frosting', categoryId: '', sellable: false, status: 'Hidden', allergens: 'Milk' })];
+    const all = { search: '', categoryId: '', status: 'all' as const, sellableOnly: false };
+    expect(filterGoods(goods, { ...all, search: 'milk' }).map((g) => g.goodId)).toEqual(['g2']);
+    expect(filterGoods(goods, { ...all, categoryId: 'bread' }).map((g) => g.goodId)).toEqual(['g1']);
+    expect(filterGoods(goods, { ...all, status: 'Hidden' }).map((g) => g.goodId)).toEqual(['g2']);
+    expect(filterGoods(goods, { ...all, sellableOnly: true }).map((g) => g.goodId)).toEqual(['g1']);
+  });
+});

@@ -1,0 +1,208 @@
+/** The Goods tab: reading goods for every screen, plus `goods.list` and `goods.save` (plan Sections 6 and 7, P3-T01). */
+import { z } from 'zod';
+import {
+  goodRecordSchema,
+  goodsSavePayload,
+  type GoodRecord,
+  type GoodsData,
+  type GoodsSaveData,
+} from '../../src/logic/goodsContracts';
+import { optionGroupSchema } from '../../src/logic/model';
+import { boolCell, centsToDollars, dateCell, intCell, jsonCell, moneyCell, textCell } from '../../src/logic/sheetCells';
+import { ShopError, type ShopEnv } from './Env';
+import { clearStorefrontCache } from './Settings';
+import { listCategories } from './SetupData';
+import { appendRow, logSkipped, newId, parsePayload, readTable, updateRow, type TableRead } from './Table';
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const listOf = (text: string) => text.split(/[,|]/).map((part) => part.trim()).filter((part) => part !== '');
+/** Blank means no for the optional yes/no columns. */
+const optionalBool = (text: string) => (text.trim() === '' ? false : boolCell.safeParse(text).data);
+
+/** A Goods row typed by hand: blank status means Active, blank sellable means yes, blank price type follows the price. */
+const goodRow = z
+  .object({
+    good_id: textCell,
+    name: textCell,
+    description: textCell,
+    category_id: textCell,
+    image_url: textCell,
+    allergens: textCell,
+    internal_notes: textCell,
+    status: textCell,
+    sellable: textCell,
+    price_type: textCell,
+    price: moneyCell,
+    unit_label: textCell,
+    pieces_per_unit: intCell,
+    min_qty: intCell,
+    max_qty: intCell,
+    qty_step: intCell,
+    options_json: jsonCell(z.array(optionGroupSchema), []),
+    allow_inspiration_photos: textCell,
+    featured: textCell,
+    available_dates: textCell,
+    available_weekdays: textCell,
+    stock_mode: textCell,
+    stock: intCell,
+    instant_invoice: textCell,
+    sort: intCell,
+  })
+  .transform((row, ctx): GoodRecord => {
+    const bad = (column: string, message: string) => ctx.addIssue({ code: 'custom', path: [column], message });
+    const status = ['Active', 'Hidden', 'Archived'].find((word) => word.toLowerCase() === (row.status || 'active').toLowerCase());
+    if (!status) bad('status', 'should be Active, Hidden or Archived');
+    const sellable = row.sellable === '' ? true : boolCell.safeParse(row.sellable).data;
+    if (sellable === undefined) bad('sellable', 'should be TRUE or FALSE');
+    const priceType = (row.price_type || (row.price === null ? 'variable' : 'fixed')).toLowerCase();
+    if (!['fixed', 'variable', 'none'].includes(priceType)) bad('price_type', 'should be fixed, variable or none');
+    const dates = listOf(row.available_dates).map((text) => dateCell.safeParse(text).data ?? null);
+    if (dates.includes(null)) bad('available_dates', 'should be dates like 2026-12-24, separated by commas');
+    const weekdays = listOf(row.available_weekdays).map((text) => {
+      const word = text.toLowerCase();
+      return /^[0-6]$/.test(word) ? Number(word) : WEEKDAYS.findIndex((day) => day.toLowerCase() === word.slice(0, 3));
+    });
+    if (weekdays.some((day) => day < 0)) bad('available_weekdays', 'should be days like Mon, Fri or 0 to 6');
+    const stockMode = (row.stock_mode || 'none').toLowerCase();
+    if (!['none', 'total', 'per_date'].includes(stockMode)) bad('stock_mode', 'should be none, total or per_date');
+    const flags = {
+      instant_invoice: optionalBool(row.instant_invoice),
+      allow_inspiration_photos: optionalBool(row.allow_inspiration_photos),
+      featured: optionalBool(row.featured),
+    };
+    for (const [column, value] of Object.entries(flags)) if (value === undefined) bad(column, 'should be TRUE or FALSE');
+    return {
+      goodId: row.good_id,
+      name: row.name,
+      description: row.description,
+      categoryId: row.category_id,
+      allergens: row.allergens,
+      internalNotes: row.internal_notes,
+      imageUrl: row.image_url,
+      status: (status ?? 'Active') as GoodRecord['status'],
+      sellable: sellable ?? false,
+      priceType: priceType as GoodRecord['priceType'],
+      price: row.price,
+      unitLabel: row.unit_label,
+      piecesPerUnit: row.pieces_per_unit,
+      minQty: row.min_qty,
+      maxQty: row.max_qty,
+      qtyStep: row.qty_step,
+      options: row.options_json,
+      availableDates: dates.filter((date): date is string => date !== null),
+      availableWeekdays: weekdays,
+      stockMode: stockMode as GoodRecord['stockMode'],
+      stock: row.stock,
+      instantInvoice: flags.instant_invoice ?? false,
+      allowInspirationPhotos: flags.allow_inspiration_photos ?? false,
+      featured: flags.featured ?? false,
+      sort: row.sort ?? 0,
+    };
+  })
+  .pipe(goodRecordSchema);
+
+/** Every good with an ID, in storefront order. Rows BakeDesk can't read are skipped and noted in the Log tab. */
+export function readGoods(env: ShopEnv, action: string): TableRead<GoodRecord> {
+  const read = readTable(env, 'Goods', goodRow);
+  logSkipped(env, action, read);
+  const rows = read.rows
+    .filter((good) => good.goodId !== '')
+    .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  return { rows, skipped: read.skipped };
+}
+
+function goodsData(env: ShopEnv, action: string): GoodsData {
+  return {
+    goods: readGoods(env, action).rows,
+    categories: listCategories(env).categories.map(({ categoryId, name }) => ({ categoryId, name })),
+  };
+}
+
+export const listGoods = (env: ShopEnv): GoodsData => goodsData(env, 'goods.list');
+
+type GoodInput = z.infer<typeof goodsSavePayload>['good'];
+
+/** The script's own checks; the app shows the same messages but is never trusted (AGENTS.md). */
+function checkGood(good: GoodInput, others: { name: string }[], categoryIds: string[]): void {
+  const refuse = (message: string) => {
+    throw new ShopError('BAD_REQUEST', message);
+  };
+  const sameName = others.find((other) => other.name.trim().toLowerCase() === good.name.toLowerCase());
+  if (sameName) refuse(`There is already a good called ${sameName.name}.`);
+  if (good.categoryId !== '' && !categoryIds.includes(good.categoryId)) {
+    refuse('That category is no longer in the Sheet. Refresh and try again.');
+  }
+  if (good.priceType === 'fixed' && good.price === null) refuse('Add a price, or choose "Price set per order".');
+  if (good.minQty !== null && good.maxQty !== null && good.minQty > good.maxQty) {
+    refuse('The smallest order can’t be more than the largest order.');
+  }
+  if (good.stockMode !== 'none' && good.stock === null) refuse('Add how many you can make, or turn off the stock limit.');
+  const badDate = good.availableDates.find((date) => !dateCell.safeParse(date).success);
+  if (badDate) refuse(`${badDate} is not a real date.`);
+  const names = good.options.map((group) => group.name.toLowerCase());
+  if (new Set(names).size !== names.length) refuse('Two options have the same name. Give each one its own name.');
+  for (const group of good.options) {
+    const labels = group.choices.map((choice) => choice.label.toLowerCase());
+    if (new Set(labels).size !== labels.length) refuse(`${group.name} has the same choice twice.`);
+  }
+}
+
+/** Only the columns the Goods screen edits; photo, recipe, yield, featured and sort columns stay as they are. */
+function goodCells(good: GoodInput) {
+  const unique = <T>(items: T[]) => [...new Set(items)];
+  return {
+    name: good.name,
+    description: good.description,
+    category_id: good.categoryId,
+    allergens: good.allergens,
+    internal_notes: good.internalNotes,
+    sellable: good.sellable,
+    status: good.status,
+    price_type: good.priceType,
+    price: good.priceType === 'fixed' && good.price !== null ? centsToDollars(good.price) : '',
+    unit_label: good.unitLabel,
+    pieces_per_unit: good.piecesPerUnit ?? '',
+    min_qty: good.minQty ?? '',
+    max_qty: good.maxQty ?? '',
+    qty_step: good.qtyStep ?? '',
+    options_json: good.options.length > 0 ? JSON.stringify(good.options) : '',
+    available_dates: unique(good.availableDates).sort().join(', '),
+    available_weekdays: unique(good.availableWeekdays)
+      .sort()
+      .map((day) => WEEKDAYS[day])
+      .join(', '),
+    stock_mode: good.stockMode,
+    stock: good.stockMode === 'none' ? '' : (good.stock ?? ''),
+    instant_invoice: good.instantInvoice,
+    allow_inspiration_photos: good.allowInspirationPhotos,
+  };
+}
+
+export function saveGood(payload: unknown, env: ShopEnv): GoodsSaveData {
+  const { good } = parsePayload(goodsSavePayload, payload);
+  const stamp = env.now().toISOString();
+  let goodId = good.goodId ?? '';
+  env.withLock(() => {
+    // Raw rows, so a good with a damaged cell still counts for names and sort order.
+    const existing = env.tabs.readRows('Goods').map((row) => ({
+      goodId: (row.good_id ?? '').trim(),
+      name: row.name ?? '',
+      sort: intCell.safeParse(row.sort ?? '').data ?? 0,
+    }));
+    if (goodId && !existing.some((row) => row.goodId === goodId)) {
+      throw new ShopError('NOT_FOUND', 'That good is no longer in the Sheet. Refresh and try again.');
+    }
+    const others = existing.filter((row) => row.goodId !== goodId);
+    checkGood(good, others, listCategories(env).categories.map((category) => category.categoryId));
+    const cells = { ...goodCells(good), updated_at: stamp };
+    if (goodId) {
+      updateRow(env, 'Goods', 'good_id', goodId, cells);
+    } else {
+      goodId = newId(env, 'good');
+      const sort = existing.reduce((max, row) => Math.max(max, row.sort + 1), 1);
+      appendRow(env, 'Goods', { ...cells, good_id: goodId, sort, created_at: stamp });
+    }
+  });
+  clearStorefrontCache(env);
+  return { ...goodsData(env, 'goods.save'), goodId };
+}

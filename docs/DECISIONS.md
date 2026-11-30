@@ -252,6 +252,17 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** The shop needs script 0.9.0. The editor is a lazy route at `#/admin/orders/new` and `#/admin/orders/ID/edit`.
 - **Date:** 2026-11-30
 
+## D-040 Goods list and editor (P3-T01, part 1)
+- **Context:** Plan Section 7 asks for a Goods screen with photos, recipes and sale settings. Photos need the Drive photo test (P0-S5) and a new Drive permission; recipe previews need the DOMPurify package. Both need the owner first.
+- **Decision:**
+  - P3-T01 is split. Part 1 (this) is the Goods list (search, category, status, "Only goods for sale") and an editor with Overview and Sale settings tabs. Part 2 is Drive photos. Part 3 is recipe Docs and ingredients. The Orders tab on a good waits for later.
+  - New admin actions `goods.list` and `goods.save` (`apps-script/src/Goods.ts`). `goods.save` writes only the columns the editor shows. It never touches the photo, recipe, featured or sort columns. A new good goes to the end of the list (P3-T07 adds reordering).
+  - Two goods can't share a name, counting archived ones, so old orders stay clear. Duplicate option names and choices are refused too.
+  - Blank cells typed by hand read as: status Active, for sale yes, price type from the price, and the yes-or-no columns no. The order editor now uses the same reader.
+  - Choices use `NativeSelect` and dates use the phone's date picker, as in D-039.
+- **Consequences:** The shop needs script 0.10.0. The screens are lazy routes at `#/admin/goods`, `#/admin/goods/new` and `#/admin/goods/ID`.
+- **Date:** 2026-11-30
+
 ## Packages
 
 | Package | Why |

@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import type { ApiResponse } from '../../src/logic/contracts';
+import { goodsDataSchema, goodsSaveDataSchema, type GoodsSaveInput } from '../../src/logic/goodsContracts';
+import { STOREFRONT_CACHE_KEY } from './Settings';
+import { signedInShop } from './testEnv';
+
+const errorText = (reply: ApiResponse) => (reply.ok ? '' : `${reply.error.code}: ${reply.error.message}`);
+const saved = (reply: ApiResponse) => goodsSaveDataSchema.parse((reply as { data: unknown }).data);
+
+const cookie: GoodsSaveInput = {
+  name: ' Chocolate Chip Cookies ',
+  description: 'Chewy, with sea salt.',
+  priceType: 'fixed',
+  price: 1800,
+  unitLabel: 'dozen',
+  minQty: 1,
+  maxQty: 10,
+  options: [{ name: 'Flavor', required: true, choices: [{ label: 'Classic', priceChange: 0 }, { label: 'Walnut', priceChange: 200 }] }],
+  availableWeekdays: [5, 1, 5],
+  availableDates: ['2026-12-24', '2026-12-20'],
+};
+
+describe('goods.list (P3-T01)', () => {
+  it('reads goods typed by hand, with blanks meaning the usual thing, in storefront order', async () => {
+    const { env, call } = await signedInShop();
+    env.tabs.appendRows('Goods', [
+      { good_id: 'b', name: 'Banana Bread', price: '$12', sort: '2', featured: 'yes', available_weekdays: 'sat, Sun' },
+      { good_id: 'a', name: 'Apple Pie', price_type: 'variable', sort: '1', status: 'hidden', sellable: 'no' },
+      { good_id: 'x', name: 'Broken', instant_invoice: 'maybe' },
+      { good_id: '', name: 'No ID yet' },
+    ]);
+    const data = goodsDataSchema.parse((call('goods.list') as { data: unknown }).data);
+    expect(data.goods.map((good) => good.name)).toEqual(['Apple Pie', 'Banana Bread']);
+    expect(data.goods[0]).toMatchObject({ status: 'Hidden', sellable: false, priceType: 'variable', price: null, featured: false });
+    expect(data.goods[1]).toMatchObject({ status: 'Active', sellable: true, price: 1200, featured: true, availableWeekdays: [6, 0] });
+    expect(env.tabs.readRows('Log').map((row) => row.message).join(' ')).toMatch(/instant_invoice/);
+  });
+});
+
+describe('goods.save (P3-T01)', () => {
+  it('adds a good at the end and writes Sheet-friendly cells', async () => {
+    const { env, call } = await signedInShop();
+    env.store.set(STOREFRONT_CACHE_KEY, '{}');
+    env.tabs.appendRows('Goods', [{ good_id: 'old', name: 'Scones', sort: '4' }]);
+    const data = saved(call('goods.save', { good: cookie }));
+    expect(data.goodId).toMatch(/^good_[a-z0-9]{10}$/);
+    expect(data.goods.map((good) => good.name)).toEqual(['Scones', 'Chocolate Chip Cookies']);
+    expect(env.tabs.readRows('Goods')[1]).toMatchObject({
+      good_id: data.goodId,
+      name: 'Chocolate Chip Cookies',
+      status: 'Active',
+      sellable: 'TRUE',
+      price_type: 'fixed',
+      price: '18.00',
+      available_weekdays: 'Mon, Fri',
+      available_dates: '2026-12-20, 2026-12-24',
+      stock_mode: 'none',
+      sort: '5',
+      created_at: '2026-11-30T12:00:00.000Z',
+    });
+    expect(JSON.parse(env.tabs.readRows('Goods')[1]!.options_json!)).toEqual(cookie.options);
+    expect(env.store.has(STOREFRONT_CACHE_KEY)).toBe(false);
+  });
+
+  it('changes a good without touching its photo, recipe or sort, and clears the price when it is set per order', async () => {
+    const { env, call } = await signedInShop();
+    env.tabs.appendRows('Goods', [
+      { good_id: 'cake', name: 'Cake', price: '40', image_url: 'https://example.com/cake.jpg', recipe_doc_id: 'doc1', sort: '3', featured: 'TRUE' },
+    ]);
+    const data = saved(call('goods.save', { good: { goodId: 'cake', name: 'Layer Cake', priceType: 'variable', price: 4000, status: 'Hidden' } }));
+    expect(data.goods[0]).toMatchObject({ name: 'Layer Cake', priceType: 'variable', price: null, status: 'Hidden', featured: true, sort: 3 });
+    expect(env.tabs.readRows('Goods')[0]).toMatchObject({ image_url: 'https://example.com/cake.jpg', recipe_doc_id: 'doc1', price: '' });
+  });
+
+  it('refuses what the shop can’t use, in plain words', async () => {
+    const { env, call } = await signedInShop();
+    env.tabs.appendRows('Goods', [{ good_id: 'pie', name: 'Pie', price: '20' }]);
+    const save = (good: Partial<GoodsSaveInput>) => errorText(call('goods.save', { good: { name: 'Tart', price: 500, ...good } }));
+    expect(save({ name: ' ' })).toMatch(/BAD_REQUEST.*Add a name/);
+    expect(save({ name: 'PIE' })).toMatch(/already a good called Pie/);
+    expect(save({ goodId: 'gone' })).toMatch(/NOT_FOUND/);
+    expect(save({ categoryId: 'cat_missing' })).toMatch(/category is no longer/);
+    expect(save({ price: null })).toMatch(/Add a price/);
+    expect(save({ price: -1 })).toMatch(/BAD_REQUEST/);
+    expect(save({ minQty: 5, maxQty: 2 })).toMatch(/smallest order/);
+    expect(save({ stockMode: 'total' })).toMatch(/how many you can make/);
+    expect(save({ availableDates: ['2026-02-30'] })).toMatch(/not a real date/);
+    expect(save({ options: [{ name: 'Size', required: true, choices: [] }] })).toMatch(/at least one choice/);
+    const twice = { name: 'Size', required: false, choices: [{ label: 'Big', priceChange: 0 }] };
+    expect(save({ options: [twice, twice] })).toMatch(/same name/);
+    expect(save({ options: [{ ...twice, choices: [...twice.choices, ...twice.choices] }] })).toMatch(/same choice twice/);
+    expect(env.tabs.readRows('Goods')).toHaveLength(1);
+  });
+
+  it('blocks Sheet formulas', async () => {
+    const { env, call } = await signedInShop();
+    call('goods.save', { good: { name: '=HYPERLINK("x")', priceType: 'none', description: '+1 dozen' } });
+    expect(env.tabs.readRows('Goods')[0]).toMatchObject({ name: `'=HYPERLINK("x")`, description: `'+1 dozen` });
+  });
+});

@@ -1,0 +1,22 @@
+/** The Goods screen's data, through the shop script (plan Section 7, P3-T01). */
+import { useQuery } from '@tanstack/react-query';
+import { ApiError } from '../../api/client';
+import { goodsDataSchema, goodsSaveDataSchema, type GoodsSaveInput } from '../../logic/goodsContracts';
+import { adminCall } from '../auth/authApi';
+
+export const goodsKey = (shopId: string) => ['goods', shopId];
+
+const worthRetrying = (failures: number, error: unknown) =>
+  !(error instanceof ApiError && error.code === 'UNAUTHORIZED') && failures < 1;
+
+export function useGoods(shopId: string) {
+  return useQuery({
+    queryKey: goodsKey(shopId),
+    queryFn: async ({ signal }) => (await adminCall(shopId, 'goods.list', { schema: goodsDataSchema, signal })).data,
+    retry: worthRetrying,
+  });
+}
+
+export async function saveGood(shopId: string, good: GoodsSaveInput) {
+  return (await adminCall(shopId, 'goods.save', { schema: goodsSaveDataSchema, payload: { good } })).data;
+}

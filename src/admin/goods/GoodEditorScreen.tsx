@@ -1,0 +1,431 @@
+/** Add or edit a good: Overview and Sale settings (plan Section 7, P3-T01 part 1). Photos and recipes come later. */
+import { useState, type ReactNode } from 'react';
+import {
+  ActionIcon,
+  Alert,
+  Box,
+  Button,
+  Card,
+  Checkbox,
+  Chip,
+  Group,
+  LoadingOverlay,
+  NativeSelect,
+  NumberInput,
+  SegmentedControl,
+  Skeleton,
+  Stack,
+  Switch,
+  Tabs,
+  Text,
+  Textarea,
+  TextInput,
+  Title,
+} from '@mantine/core';
+import { useForm, type UseFormReturnType } from '@mantine/form';
+import { notifications } from '@mantine/notifications';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { IconChevronLeft, IconPlus, IconTrash } from '@tabler/icons-react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { ApiError, friendlyError } from '../../api/client';
+import { useOnline } from '../../components/OfflineBanner';
+import { longDate } from '../../components/dates/formatDate';
+import { GOOD_STATUSES, type GoodRecord, type GoodsData } from '../../logic/goodsContracts';
+import { STATUS_COLOR } from '../../theme/shopTheme';
+import { ordersKey } from '../orders/ordersApi';
+import { useAdminContext } from '../shell/AdminShell';
+import { blankGood, goodRules, goodValues, newChoice, newOption, toGoodPayload, type GoodFormValues } from './goodForm';
+import { goodsKey, saveGood, useGoods } from './goodsApi';
+
+const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
+const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const OVERVIEW_FIELDS = ['name', 'description', 'categoryId', 'allergens', 'internalNotes'];
+
+type Form = UseFormReturnType<GoodFormValues>;
+type Tab = 'overview' | 'sale';
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card withBorder component="section" aria-label={title}>
+      <Stack gap="sm">
+        <Title order={3} size="h4">
+          {title}
+        </Title>
+        {children}
+      </Stack>
+    </Card>
+  );
+}
+
+function OverviewTab({ form, categories }: { form: Form; categories: GoodsData['categories'] }) {
+  return (
+    <Stack gap="md">
+      <TextInput label="Name" required maxLength={80} {...form.getInputProps('name')} />
+      <Textarea
+        label="Description"
+        description="Customers see this on your storefront."
+        autosize
+        minRows={3}
+        maxLength={2000}
+        {...form.getInputProps('description')}
+      />
+      <NativeSelect
+        label="Category"
+        description={categories.length === 0 ? 'Add categories in the Categories tab of your Sheet.' : undefined}
+        data={[{ value: '', label: 'No category' }, ...categories.map((category) => ({ value: category.categoryId, label: category.name }))]}
+        {...form.getInputProps('categoryId')}
+      />
+      <TextInput label="Allergens" placeholder="Wheat, eggs, milk" maxLength={300} {...form.getInputProps('allergens')} />
+      <Textarea
+        label="Your notes"
+        description="Only you see these."
+        autosize
+        minRows={2}
+        maxLength={2000}
+        {...form.getInputProps('internalNotes')}
+      />
+      <Text size="sm" c="dimmed">
+        Adding a photo and a recipe comes in a later update.
+      </Text>
+    </Stack>
+  );
+}
+
+function OptionsEditor({ form }: { form: Form }) {
+  return (
+    <Section title="Options">
+      <Text size="sm" c="dimmed">
+        Choices the customer makes, like Flavor or Size. A price change adds to (or takes off) the price.
+      </Text>
+      {form.values.options.map((group, groupIndex) => (
+        <Card key={group.key} withBorder p="sm" component="fieldset" aria-label={group.name || `Option ${groupIndex + 1}`}>
+          <Stack gap="sm">
+            <TextInput label="Option name" placeholder="Flavor" maxLength={40} {...form.getInputProps(`options.${groupIndex}.name`)} />
+            <Checkbox
+              label="The customer must choose one"
+              {...form.getInputProps(`options.${groupIndex}.required`, { type: 'checkbox' })}
+            />
+            {group.choices.map((choice, choiceIndex) => (
+              <Group key={choice.key} align="flex-end" wrap="nowrap" gap="xs">
+                <TextInput
+                  label="Choice"
+                  style={{ flex: 1, minWidth: 0 }}
+                  maxLength={60}
+                  {...form.getInputProps(`options.${groupIndex}.choices.${choiceIndex}.label`)}
+                />
+                <NumberInput
+                  label="Price change"
+                  w={120}
+                  prefix="$"
+                  decimalScale={2}
+                  {...form.getInputProps(`options.${groupIndex}.choices.${choiceIndex}.priceChange`)}
+                />
+                <ActionIcon
+                  variant="subtle"
+                  size={44}
+                  aria-label={`Remove choice ${choice.label || choiceIndex + 1}`}
+                  disabled={group.choices.length === 1}
+                  onClick={() => form.removeListItem(`options.${groupIndex}.choices`, choiceIndex)}
+                >
+                  <IconTrash aria-hidden size={20} />
+                </ActionIcon>
+              </Group>
+            ))}
+            <Group gap="xs">
+              <Button
+                variant="light"
+                leftSection={<IconPlus aria-hidden size={18} />}
+                disabled={group.choices.length >= 20}
+                onClick={() => form.insertListItem(`options.${groupIndex}.choices`, newChoice())}
+              >
+                Add a choice
+              </Button>
+              <Button variant="subtle" color={STATUS_COLOR.error} onClick={() => form.removeListItem('options', groupIndex)}>
+                Remove {group.name || 'this option'}
+              </Button>
+            </Group>
+          </Stack>
+        </Card>
+      ))}
+      <Button
+        variant="light"
+        leftSection={<IconPlus aria-hidden size={18} />}
+        disabled={form.values.options.length >= 10}
+        onClick={() => form.insertListItem('options', newOption())}
+        style={{ alignSelf: 'flex-start' }}
+      >
+        Add an option
+      </Button>
+    </Section>
+  );
+}
+
+function DatesEditor({ form }: { form: Form }) {
+  const [date, setDate] = useState('');
+  const dates = form.values.availableDates;
+  const add = () => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && !dates.includes(date)) form.setFieldValue('availableDates', [...dates, date].sort());
+    setDate('');
+  };
+  return (
+    <Stack gap="xs">
+      <Group align="flex-end" wrap="nowrap" gap="xs">
+        <TextInput
+          label="Only on these dates"
+          type="date"
+          style={{ flex: 1 }}
+          value={date}
+          onChange={(event) => setDate(event.currentTarget.value)}
+        />
+        <Button variant="light" onClick={add} disabled={date === '' || dates.length >= 60}>
+          Add date
+        </Button>
+      </Group>
+      {dates.map((day) => (
+        <Group key={day} justify="space-between" wrap="nowrap">
+          <Text size="sm">{longDate(day)}</Text>
+          <ActionIcon
+            variant="subtle"
+            size={44}
+            aria-label={`Remove ${longDate(day)}`}
+            onClick={() => form.setFieldValue('availableDates', dates.filter((other) => other !== day))}
+          >
+            <IconTrash aria-hidden size={20} />
+          </ActionIcon>
+        </Group>
+      ))}
+    </Stack>
+  );
+}
+
+function SaleTab({ form }: { form: Form }) {
+  const { values } = form;
+  return (
+    <Stack gap="md">
+      <Section title="Selling">
+        <Switch label="For sale" description="Turn off for things you only bake for yourself." {...form.getInputProps('sellable', { type: 'checkbox' })} />
+        <NativeSelect
+          label="Status"
+          description="Hidden goods stay off the storefront. Archived goods are put away, and old orders keep them."
+          data={[...GOOD_STATUSES]}
+          {...form.getInputProps('status')}
+        />
+        <Switch
+          label="Send the invoice right away"
+          description="Customers get an invoice as soon as they order, without waiting for your review."
+          {...form.getInputProps('instantInvoice', { type: 'checkbox' })}
+        />
+        <Switch
+          label="Customers can add inspiration photos"
+          {...form.getInputProps('allowInspirationPhotos', { type: 'checkbox' })}
+        />
+      </Section>
+
+      <Section title="Price">
+        <SegmentedControl
+          fullWidth
+          aria-label="How it’s priced"
+          data={[
+            { value: 'fixed', label: 'Fixed price' },
+            { value: 'variable', label: 'Set per order' },
+            { value: 'none', label: 'No price' },
+          ]}
+          {...form.getInputProps('priceType')}
+        />
+        {values.priceType === 'fixed' && (
+          <NumberInput label="Price" prefix="$" decimalScale={2} min={0} allowNegative={false} required {...form.getInputProps('price')} />
+        )}
+        <TextInput label="Sold by the" placeholder="dozen" maxLength={30} {...form.getInputProps('unitLabel')} />
+        <NumberInput
+          label="Pieces in each"
+          description="For the Bake List, like 12 cookies in a dozen."
+          min={0}
+          allowDecimal={false}
+          allowNegative={false}
+          {...form.getInputProps('piecesPerUnit')}
+        />
+      </Section>
+
+      <Section title="Quantity">
+        <Group grow align="flex-start">
+          <NumberInput label="Smallest order" min={0} allowDecimal={false} allowNegative={false} {...form.getInputProps('minQty')} />
+          <NumberInput label="Largest order" min={0} allowDecimal={false} allowNegative={false} {...form.getInputProps('maxQty')} />
+        </Group>
+        <NumberInput
+          label="Order in steps of"
+          description="For example 2 to sell only pairs."
+          min={1}
+          allowDecimal={false}
+          allowNegative={false}
+          {...form.getInputProps('qtyStep')}
+        />
+      </Section>
+
+      <OptionsEditor form={form} />
+
+      <Section title="When it’s available">
+        <Text size="sm" c="dimmed">
+          Leave these empty to offer it on any open day.
+        </Text>
+        <Chip.Group multiple {...form.getInputProps('availableWeekdays')}>
+          <Group gap="xs" role="group" aria-label="Only on these days of the week">
+            {WEEKDAYS.map((day, index) => (
+              <Chip key={day} value={String(index)}>
+                {day}
+              </Chip>
+            ))}
+          </Group>
+        </Chip.Group>
+        <DatesEditor form={form} />
+      </Section>
+
+      <Section title="How many you can make">
+        <NativeSelect
+          label="Limit"
+          data={[
+            { value: 'none', label: 'No limit' },
+            { value: 'total', label: 'A total number' },
+            { value: 'per_date', label: 'A number per day' },
+          ]}
+          {...form.getInputProps('stockMode')}
+        />
+        {values.stockMode !== 'none' && (
+          <NumberInput label="How many" min={0} allowDecimal={false} allowNegative={false} required {...form.getInputProps('stock')} />
+        )}
+      </Section>
+    </Stack>
+  );
+}
+
+function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; good: GoodRecord | undefined }) {
+  const online = useOnline();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [tab, setTab] = useState<Tab>('overview');
+  const form = useForm<GoodFormValues>({
+    initialValues: good ? goodValues(good) : blankGood(),
+    validate: goodRules,
+  });
+
+  const save = useMutation({
+    mutationFn: (values: GoodFormValues) => saveGood(shopId, toGoodPayload(values, good?.goodId)),
+    onSuccess: (result, values) => {
+      queryClient.setQueryData(goodsKey(shopId), { goods: result.goods, categories: result.categories });
+      // The order form lists goods too.
+      void queryClient.invalidateQueries({ queryKey: ordersKey(shopId) });
+      notifications.show({ color: STATUS_COLOR.success, message: `${values.name.trim()} saved` });
+      void navigate('/admin/goods');
+    },
+  });
+
+  const submit = form.onSubmit(
+    (values) => save.mutate(values),
+    (errors) => {
+      const onOverview = Object.keys(errors).some((field) => OVERVIEW_FIELDS.includes(field));
+      setTab(onOverview ? 'overview' : 'sale');
+    },
+  );
+  const writeBlocked = !online || save.isPending;
+
+  return (
+    <Box pos="relative">
+      <LoadingOverlay visible={save.isPending} zIndex={2} overlayProps={{ radius: 'sm', blur: 1 }} />
+      <form onSubmit={submit} noValidate>
+        <Stack gap="md">
+          <Title order={2} style={wrap}>
+            {good ? `Edit ${good.name}` : 'New good'}
+          </Title>
+          <Tabs value={tab} onChange={(value) => setTab(value === 'sale' ? 'sale' : 'overview')}>
+            <Tabs.List grow>
+              <Tabs.Tab value="overview">Overview</Tabs.Tab>
+              <Tabs.Tab value="sale">Sale settings</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="overview" pt="md">
+              <OverviewTab form={form} categories={data.categories} />
+            </Tabs.Panel>
+            <Tabs.Panel value="sale" pt="md">
+              <SaleTab form={form} />
+            </Tabs.Panel>
+          </Tabs>
+          {save.isError && (
+            <Alert color={STATUS_COLOR.error} title="Couldn’t save the good">
+              <Text size="sm" style={wrap}>
+                {errorText(save.error)}
+              </Text>
+            </Alert>
+          )}
+          {!online && (
+            <Text size="sm" c="dimmed">
+              You’re offline. Saving works again when you’re back online.
+            </Text>
+          )}
+          <Button type="submit" disabled={writeBlocked}>
+            Save good
+          </Button>
+        </Stack>
+      </form>
+    </Box>
+  );
+}
+
+function Back() {
+  return (
+    <Button
+      component={Link}
+      to="/admin/goods"
+      variant="subtle"
+      leftSection={<IconChevronLeft aria-hidden size={20} />}
+      mih={44}
+      px="xs"
+      style={{ alignSelf: 'flex-start' }}
+    >
+      Back to Goods
+    </Button>
+  );
+}
+
+/** Adds a new good, or edits one when the route has a good ID. */
+export function GoodEditorScreen() {
+  const { shopId } = useAdminContext();
+  const { goodId = '' } = useParams();
+  const goods = useGoods(shopId);
+  const good = goods.data?.goods.find((candidate) => candidate.goodId === goodId);
+
+  let body: ReactNode;
+  if (goods.isPending) {
+    body = (
+      <Stack gap="sm" aria-label="Loading the good">
+        <Skeleton height={36} width="50%" />
+        <Skeleton height={44} />
+        <Skeleton height={240} />
+      </Stack>
+    );
+  } else if (goods.isError && !goods.data) {
+    body = (
+      <Alert color={STATUS_COLOR.error} title="Couldn’t open the good">
+        <Stack gap="sm" align="flex-start">
+          <Text size="sm">{errorText(goods.error)}</Text>
+          <Button variant="light" onClick={() => void goods.refetch()}>
+            Try again
+          </Button>
+        </Stack>
+      </Alert>
+    );
+  } else if (goodId !== '' && !good) {
+    body = (
+      <Alert color={STATUS_COLOR.warning} title="Good not found">
+        This good may have been removed from your Sheet.
+      </Alert>
+    );
+  } else {
+    body = <GoodForm key={goodId} shopId={shopId} data={goods.data} good={good} />;
+  }
+
+  return (
+    <Stack gap="md">
+      <Back />
+      {body}
+    </Stack>
+  );
+}

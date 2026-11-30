@@ -1,0 +1,169 @@
+/** The Goods tab: everything the shop sells, with search and filters (plan Section 7, P3-T01). */
+import { useState } from 'react';
+import {
+  ActionIcon,
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Group,
+  Image,
+  NativeSelect,
+  SegmentedControl,
+  SimpleGrid,
+  Skeleton,
+  Stack,
+  Switch,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core';
+import { IconPlus, IconRefresh, IconSearch } from '@tabler/icons-react';
+import { Link } from 'react-router';
+import { ApiError, friendlyError } from '../../api/client';
+import { formatCents } from '../../components/formatMoney';
+import { GOOD_STATUSES, type GoodRecord, type GoodStatus } from '../../logic/goodsContracts';
+import { STATUS_COLOR } from '../../theme/shopTheme';
+import { useAdminContext } from '../shell/AdminShell';
+import { filterGoods, priceText, type GoodsFilter } from './goodForm';
+import { useGoods } from './goodsApi';
+
+const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
+const wrap = { overflowWrap: 'anywhere' } as const;
+
+const STATUS_BADGE: Record<GoodStatus, { color?: string; variant: 'light' | 'outline' }> = {
+  Active: { variant: 'light' },
+  Hidden: { color: STATUS_COLOR.warning, variant: 'outline' },
+  Archived: { color: 'neutral', variant: 'outline' },
+};
+
+function GoodCard({ good, category }: { good: GoodRecord; category: string }) {
+  const badge = STATUS_BADGE[good.status];
+  return (
+    <Card withBorder component={Link} to={`/admin/goods/${encodeURIComponent(good.goodId)}`} aria-label={good.name}>
+      {good.imageUrl && (
+        <Card.Section>
+          <Image src={good.imageUrl} alt="" h={140} fit="cover" loading="lazy" />
+        </Card.Section>
+      )}
+      <Stack gap={4} mt={good.imageUrl ? 'sm' : 0}>
+        <Group justify="space-between" wrap="nowrap" align="flex-start">
+          <Text fw={600} style={wrap}>
+            {good.name}
+          </Text>
+          <Badge color={badge.color} variant={badge.variant} style={{ flexShrink: 0 }}>
+            {good.status}
+          </Badge>
+        </Group>
+        <Text size="sm">{priceText(good, formatCents)}</Text>
+        {category && (
+          <Text size="sm" c="dimmed" style={wrap}>
+            {category}
+          </Text>
+        )}
+        {!good.sellable && (
+          <Text size="sm" c="dimmed">
+            Not for sale
+          </Text>
+        )}
+      </Stack>
+    </Card>
+  );
+}
+
+export function GoodsScreen() {
+  const { shopId } = useAdminContext();
+  const goods = useGoods(shopId);
+  const [filter, setFilter] = useState<GoodsFilter>({ search: '', categoryId: '', status: 'all', sellableOnly: false });
+  const change = (changes: Partial<GoodsFilter>) => setFilter((current) => ({ ...current, ...changes }));
+
+  let body;
+  if (goods.isPending) {
+    body = (
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm" aria-label="Loading goods">
+        <Skeleton height={96} />
+        <Skeleton height={96} />
+        <Skeleton height={96} />
+      </SimpleGrid>
+    );
+  } else if (goods.isError && !goods.data) {
+    body = (
+      <Alert color={STATUS_COLOR.error} title="Couldn’t load your goods">
+        <Stack gap="sm" align="flex-start">
+          <Text size="sm">{errorText(goods.error)}</Text>
+          <Button variant="light" onClick={() => void goods.refetch()}>
+            Try again
+          </Button>
+        </Stack>
+      </Alert>
+    );
+  } else if (goods.data.goods.length === 0) {
+    body = (
+      <Stack gap="sm" align="flex-start">
+        <Text c="dimmed">No goods yet. Add the first thing you bake and sell.</Text>
+        <Button component={Link} to="/admin/goods/new" variant="light">
+          Add a good
+        </Button>
+      </Stack>
+    );
+  } else {
+    const categoryName = new Map(goods.data.categories.map((category) => [category.categoryId, category.name]));
+    const shown = filterGoods(goods.data.goods, filter);
+    body = shown.length === 0 ? (
+      <Text c="dimmed">No goods match these filters.</Text>
+    ) : (
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
+        {shown.map((good) => (
+          <GoodCard key={good.goodId} good={good} category={categoryName.get(good.categoryId) ?? ''} />
+        ))}
+      </SimpleGrid>
+    );
+  }
+
+  const categories = goods.data?.categories ?? [];
+  return (
+    <Stack gap="md">
+      <Group justify="space-between">
+        <Title order={2}>Goods</Title>
+        <Group gap="xs">
+          <Button component={Link} to="/admin/goods/new" leftSection={<IconPlus aria-hidden size={18} />}>
+            Add a good
+          </Button>
+          <ActionIcon variant="subtle" size={44} aria-label="Refresh goods" loading={goods.isFetching} onClick={() => void goods.refetch()}>
+            <IconRefresh aria-hidden size={22} />
+          </ActionIcon>
+        </Group>
+      </Group>
+      <TextInput
+        type="search"
+        label="Search goods"
+        placeholder="Name, description or allergen"
+        leftSection={<IconSearch aria-hidden size={18} />}
+        value={filter.search}
+        maxLength={100}
+        onChange={(event) => change({ search: event.currentTarget.value })}
+      />
+      <SegmentedControl
+        fullWidth
+        aria-label="Status"
+        data={[{ value: 'all', label: 'All' }, ...GOOD_STATUSES.map((status) => ({ value: status, label: status }))]}
+        value={filter.status}
+        onChange={(value) => change({ status: value as GoodsFilter['status'] })}
+      />
+      {categories.length > 0 && (
+        <NativeSelect
+          label="Category"
+          data={[{ value: '', label: 'All categories' }, ...categories.map((category) => ({ value: category.categoryId, label: category.name }))]}
+          value={filter.categoryId}
+          onChange={(event) => change({ categoryId: event.currentTarget.value })}
+        />
+      )}
+      <Switch
+        label="Only goods for sale"
+        checked={filter.sellableOnly}
+        onChange={(event) => change({ sellableOnly: event.currentTarget.checked })}
+      />
+      {body}
+    </Stack>
+  );
+}

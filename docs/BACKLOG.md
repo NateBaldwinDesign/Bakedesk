@@ -28,6 +28,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P3-T02 (part 1) | Orders list (Requests, Open, Complete, All, search, refresh) and read-only order detail | `src/admin/orders/`, `orders.list` and `orders.get` in `apps-script/src/Orders.ts`, script 0.8.0. The editor is part 2. Details in D-037 |
 | P3-T02 (part 2) | Order editor: new and edit, customer suggestions, items with options, answers, adjustments, deposit, live totals, warnings with "Save anyway" | `src/admin/orders/OrderEditorScreen.tsx`, `orderForm.ts`, `orders.editorData` and `orders.save` in `apps-script/src/OrderEditor.ts`, script 0.9.0. Details in D-039 |
 | UI-R01 | Responsive admin: side navigation from tablet size up | `NavLink` side navigation from 768 px, bottom tabs on phones, content capped at 960 px, wider storefront and invoice on tablets. `frontend-design` and UI/UX Pro Max skills added. Details in D-038 |
+| P3-T01 (part 1) | Goods list (search, category, status, for sale) and good editor (Overview and Sale settings: price, quantity, options, available days and dates, stock) | `src/admin/goods/`, `goods.list` and `goods.save` in `apps-script/src/Goods.ts`, script 0.10.0. Photos (part 2) and recipes (part 3) wait for the owner. Details in D-040 |
 
 ## Next
 
@@ -117,7 +118,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 | ID | Title | Depends on |
 | --- | --- | --- |
-| P3-T01 | Goods registry with Drive photo and recipe Doc | P2-T06, P0-S5 |
+| P3-T01 (parts 2 and 3) | Goods: Drive photo (part 2), recipe Doc and ingredients (part 3, needs DOMPurify approval) | P3-T01 part 1, P0-S5 |
 | P3-T03 | Payments and status transitions | P3-T02 |
 | P3-T07 | Featured goods and reorder (`goods.reorder`); ask before adding a drag package | P3-T01 |
 | P4-T01 | Print Center, Open Orders sheet, Bake List, `print.css`, CSV | P2-T04, P0-S4 |
