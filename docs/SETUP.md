@@ -38,12 +38,13 @@ The site reads two public values when it builds. They are not secrets, and they 
 
 Until `SHOP_URL` is set, the storefront says "This shop isn't set up yet" and admin explains what to do. Nothing breaks.
 
-**On your computer:** create a file named `.env.local` in the project folder (git ignores it) with:
+**On your computer:** the local site needs the same two values in a file named `.env.local` in the project folder (git ignores it). Once the GitHub variables are set, this one Terminal command copies them in for you (run it from the project folder, then restart `npm run dev`):
 
 ```sh
-VITE_SHOP_URL=https://script.google.com/macros/s/AKfyc.../exec
-VITE_GOOGLE_CLIENT_ID=1234567890-abc123.apps.googleusercontent.com
+GH_TOKEN="$(gh auth token --user NateBaldwinDesign)" sh -c 'printf "VITE_SHOP_URL=%s\nVITE_GOOGLE_CLIENT_ID=%s\n" "$(gh variable get SHOP_URL -R NateBaldwinDesign/Bakedesk)" "$(gh variable get GOOGLE_CLIENT_ID -R NateBaldwinDesign/Bakedesk)"' > .env.local
 ```
+
+The finished file has two lines: `VITE_SHOP_URL=` followed by your full shop link (about 110 characters, no `...` in it), and `VITE_GOOGLE_CLIENT_ID=` followed by your full client ID. The example values in the table above are only shapes; pasting them in shows "This site isn't linked to your shop yet".
 
 The site lives at `https://natebaldw.in/Bakedesk/` (your custom domain), so Google needs the origin `https://natebaldw.in`, not a `github.io` address.
 
