@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { AppShell, Button, Center, Loader, Title, UnstyledButton } from '@mantine/core';
 import { ModalsProvider } from '@mantine/modals';
 import { useQuery } from '@tanstack/react-query';
@@ -11,6 +11,8 @@ import { useSessionToken } from '../auth/session';
 import { NotSetUp } from '../../components/NotSetUp';
 import { OfflineBanner } from '../../components/OfflineBanner';
 import { StandalonePage } from '../../components/StandalonePage';
+import { saveShopTheme } from '../../theme/ShopThemeProvider';
+import { useShopSettings } from '../settings/settingsApi';
 import { InstallBanner } from './InstallBanner';
 import classes from './AdminShell.module.css';
 
@@ -83,6 +85,12 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
     staleTime: 5 * 60_000,
   });
   const shopName = shop.data?.data.shopName || 'Your shop';
+  // The Sheet's accent color recolors the admin as soon as it arrives.
+  const settings = useShopSettings(shopId);
+  const savedTheme = settings.data?.theme;
+  useEffect(() => {
+    if (savedTheme) saveShopTheme(shopId, savedTheme);
+  }, [shopId, savedTheme]);
 
   return (
     <AppShell

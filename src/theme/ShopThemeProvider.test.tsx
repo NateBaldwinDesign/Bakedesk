@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import {
   ActionIcon,
   Badge,
@@ -20,7 +20,7 @@ import { renderWithProviders } from '../../tests/renderWithProviders';
 import { AppProviders } from '../AppProviders';
 import { buildShopTheme } from '../logic/theme';
 import { DEFAULT_SHOP_THEME } from './generated/defaultTheme';
-import { resolveShopTheme } from './ShopThemeProvider';
+import { resolveShopTheme, saveShopTheme } from './ShopThemeProvider';
 import { STATUS_COLOR } from './shopTheme';
 
 const ACCENT = '#B5552F';
@@ -147,5 +147,19 @@ describe('resolveShopTheme', () => {
   it('ignores a cached theme that no longer matches the contract', () => {
     window.localStorage.setItem('bakedesk:shop-theme:shop-1', JSON.stringify({ accent: 'nope' }));
     expect(resolveShopTheme(undefined, 'shop-1')).toEqual(DEFAULT_SHOP_THEME);
+  });
+});
+
+describe('saveShopTheme', () => {
+  it('repaints the app at once and remembers the theme for the next visit', () => {
+    render(
+      <AppProviders shopId="shop-3" forceColorScheme="dark">
+        <div />
+      </AppProviders>,
+    );
+    expect(injectedCss()).toContain(`--bd-color-accent: ${DEFAULT_SHOP_THEME.roles.dark.accent}`);
+    act(() => saveShopTheme('shop-3', shop));
+    expect(injectedCss()).toContain(`--bd-color-accent: ${shop.roles.dark.accent}`);
+    expect(resolveShopTheme(undefined, 'shop-3')).toEqual(shop);
   });
 });

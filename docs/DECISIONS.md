@@ -181,6 +181,17 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** `apps-script/src/SetupData.ts` and `Settings.ts`; `deleteRow` added to the Sheet tools; script version 0.5.0. The admin screens that use these come in Phase 3.
 - **Date:** 2026-11-30
 
+## D-034 Appearance screen (P3-T05)
+- **Context:** Plan Section 15.6 asks for an accent picker with a live preview, a reset, and a light or dark choice for each device. The admin's first load is close to its 200 KB limit.
+- **Decision:**
+  - The Appearance screen is its own lazy route (`#/admin/more/appearance`). It imports `buildShopTheme` directly, so Chromagentic loads when the screen opens, not on the first color pick. Only this screen pays for it.
+  - The color picker is always shown on the page, with a text box for typing a color, instead of Mantine's `ColorInput` pop-up. The pop-up code is shared with the sign-in screen, so the build moved it into the admin's first load (207 KB, over the limit). The page picker is also easier to use on a phone.
+  - The preview paints plain elements with the preview theme's `--bd-color-*` variables, light and dark side by side. It does not use a second `MantineProvider` (only `ShopThemeProvider` renders one).
+  - The admin reads `settings.get` when it opens and applies the Sheet's theme through `saveShopTheme`, which repaints the app at once and caches the theme on the device.
+  - The light or dark choice stays on the device and is not saved in the Sheet.
+- **Consequences:** The app now calls `settings.get` and `settings.save`, so the shop needs script 0.5.0. An older script answers "may be out of date", and the screen shows that message with a Try again button.
+- **Date:** 2026-11-30
+
 ## Packages
 
 | Package | Why |

@@ -1,0 +1,26 @@
+/** The shop's settings, read and saved through the shop script (plan Section 15.6). */
+import { useQuery } from '@tanstack/react-query';
+import { ApiError } from '../../api/client';
+import { settingsDataSchema } from '../../logic/contracts';
+import { adminCall } from '../auth/authApi';
+
+export const settingsKey = (shopId: string) => ['settings', shopId] as const;
+
+export const getSettings = async (shopId: string, signal?: AbortSignal) =>
+  (await adminCall(shopId, 'settings.get', { schema: settingsDataSchema, signal })).data;
+
+export const saveSettings = async (shopId: string, values: Record<string, string>) =>
+  (await adminCall(shopId, 'settings.save', { schema: settingsDataSchema, payload: { values } })).data;
+
+/** No point retrying a refusal: an out-of-date shop script answers NOT_FOUND, a signed-out device UNAUTHORIZED. */
+const worthRetrying = (failures: number, error: unknown) =>
+  !(error instanceof ApiError && (error.code === 'NOT_FOUND' || error.code === 'UNAUTHORIZED')) && failures < 1;
+
+export function useShopSettings(shopId: string) {
+  return useQuery({
+    queryKey: settingsKey(shopId),
+    queryFn: ({ signal }) => getSettings(shopId, signal),
+    retry: worthRetrying,
+    staleTime: 5 * 60_000,
+  });
+}

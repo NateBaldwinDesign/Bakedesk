@@ -6,6 +6,8 @@ import { App } from './App';
 import { routes } from './routes';
 import { fail, ok, PING, SESSION_TOKEN, stubShop } from '../tests/fakeShop';
 import { readSessionToken, saveSessionToken } from './admin/auth/session';
+import { buildShopTheme } from './logic/theme';
+import { resolveShopTheme } from './theme/ShopThemeProvider';
 
 vi.mock('./admin/auth/googleIdentity', () => ({ renderGoogleButton: vi.fn(async () => {}) }));
 
@@ -130,6 +132,20 @@ describe('admin', () => {
     expect(await screen.findByText(/app version/i)).toBeInTheDocument();
     expect(screen.queryByText(/Phase \d/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pair a device' })).toBeInTheDocument();
+  });
+
+  it("opens Appearance from More, and paints the admin in the Sheet's accent color", async () => {
+    const theme = buildShopTheme('#B5552F');
+    stubShop({
+      ...SIGNED_IN,
+      'settings.get': ok({ settings: {}, accentColor: '#B5552F', accentInvalid: false, theme }),
+    });
+    renderAt('/admin/more');
+    await userEvent.click(await screen.findByRole('link', { name: 'Appearance' }));
+    expect(await screen.findByRole('heading', { name: 'Appearance' })).toBeInTheDocument();
+    await waitFor(() => expect(resolveShopTheme(undefined, SHOP)).toEqual(theme));
+    await userEvent.click(screen.getByRole('link', { name: 'Back to More' }));
+    expect(await screen.findByText(/app version/i)).toBeInTheDocument();
   });
 
   it('explains how to finish setup when the shop link is missing', async () => {

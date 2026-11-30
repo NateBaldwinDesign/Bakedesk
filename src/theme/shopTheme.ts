@@ -30,8 +30,8 @@ const TEXT_ON = {
   info: 'textOnInfo',
 } as const satisfies Record<FeedbackName, keyof ModeRoles>;
 
-/** The `--bd-color-*` variables CSS Modules read. */
-function bakedeskVariables(r: ModeRoles): Vars {
+/** The `--bd-color-*` variables CSS Modules read. The Appearance preview also sets them on its own panels. */
+export function bakedeskVariables(r: ModeRoles): Vars {
   const vars: Vars = {
     '--bd-color-surface-background': r.background,
     '--bd-color-surface-raised': r.raised,

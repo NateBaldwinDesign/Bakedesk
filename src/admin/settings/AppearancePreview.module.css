@@ -1,0 +1,52 @@
+.panel {
+  flex: 1 1 10rem;
+  min-width: 0;
+  padding: var(--mantine-spacing-md);
+  border: 1px solid var(--bd-color-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--bd-color-surface-background);
+  color: var(--bd-color-text);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  padding: var(--mantine-spacing-sm);
+  border: 1px solid var(--bd-color-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--bd-color-surface-raised);
+  overflow-wrap: anywhere;
+}
+
+.subtle {
+  color: var(--bd-color-text-subtle);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.link {
+  color: var(--bd-color-accent-text);
+  text-decoration: underline;
+}
+
+.chip {
+  align-self: flex-start;
+  padding: 0.125rem var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-xl);
+  background: var(--bd-color-success);
+  color: var(--bd-color-text-on-success);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+}
+
+.button {
+  align-self: flex-start;
+  min-height: 2.75rem;
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  border-radius: var(--mantine-radius-md);
+  background: var(--bd-color-accent);
+  color: var(--bd-color-text-on-accent);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+}

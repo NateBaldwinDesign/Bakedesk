@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { MantineProvider, mergeThemeOverrides, useComputedColorScheme, type MantineColorScheme } from '@mantine/core';
 import { shopThemeSchema, type ShopTheme } from '../logic/contracts';
 import { readJson, writeJson } from '../storage';
@@ -9,6 +9,23 @@ import { themeColor, toMantine } from './shopTheme';
 
 const cacheKey = (shopId: string) => `shop-theme:${shopId}`;
 const colorSchemeManager = createColorSchemeManager();
+
+const savedThemes = new Map<string, ShopTheme>();
+const listeners = new Set<() => void>();
+const subscribeToSaves = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+
+/** Saves a shop's theme on this device and repaints the app in it at once (for example after Appearance saves). */
+export function saveShopTheme(shopId: string, theme: ShopTheme): void {
+  if (savedThemes.get(shopId) === theme) return;
+  writeJson(cacheKey(shopId), theme);
+  savedThemes.set(shopId, theme);
+  listeners.forEach((listener) => listener());
+}
 
 /**
  * The theme to paint now: fresh data when it has arrived, otherwise the active shop's
@@ -44,7 +61,8 @@ interface ShopThemeProviderProps {
 
 /** The app's only MantineProvider (plan Section 14.1). */
 export function ShopThemeProvider({ children, shopTheme, shopId, forceColorScheme }: ShopThemeProviderProps) {
-  const active = resolveShopTheme(shopTheme, shopId);
+  const saved = useSyncExternalStore(subscribeToSaves, () => (shopId ? savedThemes.get(shopId) : undefined));
+  const active = useMemo(() => resolveShopTheme(shopTheme ?? saved, shopId), [shopTheme, saved, shopId]);
 
   useEffect(() => {
     if (shopTheme && shopId) writeJson(cacheKey(shopId), shopTheme);
