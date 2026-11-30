@@ -1,6 +1,7 @@
 import { Alert, Button, Paper, Stack, Text, Title } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { friendlyError } from '../../api/client';
+import { useOnline } from '../../components/OfflineBanner';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { createPairCode, signOut } from '../auth/authApi';
 import { clearSessionToken } from '../auth/session';
@@ -11,6 +12,7 @@ const formatCode = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
 /** Pair another device with a one-time code, or sign this device out (plan Section 5.3). */
 export function DevicesSection({ shopId }: { shopId: string }) {
   const queryClient = useQueryClient();
+  const online = useOnline();
   const pair = useMutation({ mutationFn: () => createPairCode(shopId) });
   const leave = useMutation({
     mutationFn: () => signOut(shopId),
@@ -48,7 +50,7 @@ export function DevicesSection({ shopId }: { shopId: string }) {
         </Alert>
       )}
 
-      <Button variant="light" loading={pair.isPending} onClick={() => pair.mutate()}>
+      <Button variant="light" loading={pair.isPending} disabled={!online} onClick={() => pair.mutate()}>
         {pair.data ? 'Make a new code' : 'Pair a device'}
       </Button>
       <Button variant="default" loading={leave.isPending} onClick={() => leave.mutate()}>

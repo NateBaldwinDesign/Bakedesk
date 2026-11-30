@@ -79,12 +79,14 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Spec:** 11. **Skills:** `admin-screen`, `ios-pwa-check`.
 - **Done:** `InstallBanner` in the admin frame, shown only on iPhone or iPad in Safari after sign-in; 'Got it' hides it for good on that device. Text also points to Pair a device. `ios-pwa-check` skill written. Owner check on a real iPhone still to do.
 
-### P1-T09 Offline banner and persisted cache
+### P1-T09 Offline banner and persisted cache ✅ Done
 - **Goal:** read-only offline mode from the persisted TanStack Query cache, with an offline banner.
 - **Spec:** 11. **Note:** needs new packages (a TanStack persister); log them in `DECISIONS.md`.
+- **Done:** `@tanstack/react-query-persist-client` with our own persister on `src/storage.ts` (D-024); saved for 7 days, cleared by a new version or sign-out; never saves the session check. `OfflineBanner` and `useOnline()` in `src/components/`; Pair a device is off while offline.
 
-### P1-T10 Tab bar icons
+### P1-T10 Tab bar icons ✅ Done
 - **Goal:** icons on the bottom tabs. Needs an icon source; pick a free icon set or inline SVGs and log it.
+- **Done:** Tabler icons above each label (D-025).
 
 ### P1-T11 Remaining skills
 - **Goal:** write the skills not yet created: `sheet-schema-change`, `storefront-and-invoice`, `print-report`, `drive-and-docs-assets`, `security-review`, `onboarding-docs` (owner setup guide). Write each one just before the first card that needs it.

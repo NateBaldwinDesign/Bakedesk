@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { App } from './App';
@@ -82,6 +82,24 @@ describe('admin sign-in gate', () => {
     renderAt('/admin/orders');
     expect(await screen.findByRole('heading', { name: 'Orders' })).toBeInTheDocument();
     expect(readSessionToken(SHOP)).toBe(SESSION_TOKEN);
+  });
+
+  it('shows the saved shop name and the offline banner when there is no connection', async () => {
+    saveSessionToken(SHOP, SESSION_TOKEN);
+    const first = renderAt('/admin/orders');
+    expect(await screen.findByRole('heading', { name: 'Crumb & Co' })).toBeInTheDocument();
+    await waitFor(() => expect(window.localStorage.getItem('bakedesk:query-cache')).toContain('Crumb & Co'), {
+      timeout: 2000,
+    });
+    first.dispose();
+    cleanup();
+
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
+    renderAt('/admin/orders');
+    expect(await screen.findByRole('heading', { name: 'Crumb & Co' })).toBeInTheDocument();
+    expect(screen.getByText("You're offline")).toBeInTheDocument();
+    vi.restoreAllMocks();
   });
 });
 

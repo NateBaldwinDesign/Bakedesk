@@ -1,12 +1,14 @@
 import { lazy, Suspense } from 'react';
 import { AppShell, Center, Loader, Title, UnstyledButton } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
+import { IconBread, IconCalendar, IconDots, IconPrinter, IconReceipt } from '@tabler/icons-react';
 import { NavLink, Outlet, useOutletContext } from 'react-router';
 import { ApiError, ping } from '../../api/client';
 import { GOOGLE_CLIENT_ID, SHOP_ID } from '../../config';
 import { checkSession } from '../auth/authApi';
 import { useSessionToken } from '../auth/session';
 import { NotSetUp } from '../../components/NotSetUp';
+import { OfflineBanner } from '../../components/OfflineBanner';
 import { StandalonePage } from '../../components/StandalonePage';
 import { InstallBanner } from './InstallBanner';
 import classes from './AdminShell.module.css';
@@ -15,11 +17,11 @@ import classes from './AdminShell.module.css';
 const SignInScreen = lazy(() => import('../auth/SignInScreen').then((module) => ({ default: module.SignInScreen })));
 
 export const ADMIN_TABS = [
-  { to: '/admin/orders', label: 'Orders' },
-  { to: '/admin/schedule', label: 'Schedule' },
-  { to: '/admin/goods', label: 'Goods' },
-  { to: '/admin/print', label: 'Print' },
-  { to: '/admin/more', label: 'More' },
+  { to: '/admin/orders', label: 'Orders', Icon: IconReceipt },
+  { to: '/admin/schedule', label: 'Schedule', Icon: IconCalendar },
+  { to: '/admin/goods', label: 'Goods', Icon: IconBread },
+  { to: '/admin/print', label: 'Print', Icon: IconPrinter },
+  { to: '/admin/more', label: 'More', Icon: IconDots },
 ] as const;
 
 /** The admin frame: shop name on top, five tabs at the bottom (plan Section 8), clear of the iPhone notch and home bar. */
@@ -90,6 +92,7 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
       </AppShell.Header>
 
       <AppShell.Main className={classes.main}>
+        <OfflineBanner />
         <InstallBanner />
         <Outlet context={{ shopId } satisfies AdminContext} />
       </AppShell.Main>
@@ -98,7 +101,8 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
         <nav aria-label="Main" className={classes.tabs}>
           {ADMIN_TABS.map((tab) => (
             <UnstyledButton key={tab.to} component={NavLink} to={tab.to} className={classes.tab}>
-              {tab.label}
+              <tab.Icon aria-hidden size={24} stroke={1.75} />
+              <span>{tab.label}</span>
             </UnstyledButton>
           ))}
         </nav>

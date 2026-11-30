@@ -102,6 +102,16 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:** Installed `pbakaus/impeccable` (free, Apache-2.0) for this project with `npx skills add pbakaus/impeccable --skill impeccable`. It lives in `.agents/skills/impeccable`, with a link at `.claude/skills/impeccable`, and its version is pinned in `skills-lock.json`. It is an agent skill, not a site package, so nothing ships to customers. Its helper program downloads from the author's GitHub releases and is checked against a checksum. ESLint ignores `.agents`.
 - **Consequences:** Its advice sits under this project's rules: Mantine components first, colors only from Chromagentic roles, and the accessibility and mobile rules in `AGENTS.md`. Update with `npx skills update`.
 
+### D-024 Offline reading from a saved cache
+- **Context:** P1-T09. Plan Section 11: read-only offline mode from the persisted TanStack Query cache.
+- **Options:** `@tanstack/query-sync-storage-persister` (talks to `localStorage` directly, which our lint rule forbids); a small persister of our own on top of `src/storage.ts`.
+- **Decision:** add only `@tanstack/react-query-persist-client` (owner approved) and write the persister in `src/storage.ts`. Admin queries are saved for 7 days; a new app version or a sign-out clears them. Queries keep running offline only from the cache; nothing is queued for later.
+- **Consequences:** about 2 KB more on the admin first load. Customer data saved on the baker's own device stays in that device's storage only.
+
+### D-025 Icons
+- **Context:** P1-T10. The bottom tabs were text only.
+- **Decision:** `@tabler/icons-react` (owner approved), imported one icon at a time so only used icons ship. Icons sit above the text label; the label stays, so the tabs never rely on the icon alone.
+
 ## Packages
 
 | Package | Why |
@@ -109,6 +119,8 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 | `react`, `react-dom` | UI runtime (D-002) |
 | `react-router` | Hash routing for GitHub Pages |
 | `@tanstack/react-query` | Data fetching and caching |
+| `@tanstack/react-query-persist-client` | Keeps the admin's last data so it can be read offline (P1-T09, D-024) |
+| `@tabler/icons-react` | Tab bar icons; free, MIT, the icon set Mantine's docs use (P1-T10, D-025) |
 | `@mantine/core`, `@mantine/hooks`, `@mantine/form`, `@mantine/dates`, `@mantine/notifications`, `@mantine/modals`, `@mantine/store` | UI layer (D-003) |
 | `dayjs` | Required by `@mantine/dates`; used only in `src/components/dates/` |
 | `zod` | Request and response validation, shared with Apps Script |
