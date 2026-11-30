@@ -7,6 +7,7 @@ import { bundleShopScript } from './build-script';
 /** Runs the bundle the way Apps Script does: one global scope with Google's services in it. */
 function loadInFakeAppsScript(code: string, overrides: Record<string, unknown> = {}) {
   const properties: Record<string, string> = { shop_name: 'Crumb & Co' };
+  const cached: Record<string, string> = {};
   const sandbox: Record<string, unknown> = {
     ContentService: {
       MimeType: { JSON: 'application/json' },
@@ -19,7 +20,7 @@ function loadInFakeAppsScript(code: string, overrides: Record<string, unknown> =
       }),
     },
     SpreadsheetApp: { getActiveSpreadsheet: () => null },
-    CacheService: { getScriptCache: () => ({ store: {} as Record<string, string>, put(this: { store: Record<string, string> }, k: string, v: string) { this.store[k] = v; }, get(this: { store: Record<string, string> }, k: string) { return this.store[k] ?? null; } }) },
+    CacheService: { getScriptCache: () => ({ put: (k: string, v: string) => { cached[k] = v; }, get: (k: string) => cached[k] ?? null }) },
     Utilities: {
       DigestAlgorithm: { SHA_256: 'sha256' },
       Charset: { UTF_8: 'utf8' },
@@ -77,5 +78,21 @@ describe('build:script', () => {
     const reference = /reference ([A-Z0-9]{6})/.exec(reply.error.message)?.[1];
     expect(reference).toBeDefined();
     expect(script.showProblems()).toMatch(new RegExp(`${reference} auth.logout: .*Sheet unavailable`));
+  });
+
+  it('falls back to the script cache when script properties cannot be written', async () => {
+    const script = loadInFakeAppsScript(await bundleShopScript(), {
+      SpreadsheetApp: { getActiveSpreadsheet: () => { throw new Error('Sheet unavailable'); } },
+      PropertiesService: {
+        getScriptProperties: () => ({
+          getProperty: () => null,
+          setProperty: () => { throw new Error('No permission to save'); },
+        }),
+      },
+    });
+    script.doPost({ postData: { contents: '{"action":"auth.logout","token":"abc"}', type: 'text/plain' } });
+    const report = script.showProblems();
+    expect(report).toContain('Sheet unavailable');
+    expect(report).toContain('script properties failed: Error: No permission to save');
   });
 });

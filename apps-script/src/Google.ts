@@ -26,18 +26,34 @@ const MAX_PROBLEMS = 5;
 // Script properties hold about 9 KB each, so keep every saved problem short.
 const MAX_PROBLEM_CHARS = 1500;
 
-function savedProblems(): string[] {
-  const parsed: unknown = JSON.parse(PropertiesService.getScriptProperties().getProperty(PROBLEMS_KEY) ?? '[]');
+function readProblems(stored: string | null): string[] {
+  const parsed: unknown = JSON.parse(stored ?? '[]');
   return Array.isArray(parsed) ? parsed.map(String) : [];
 }
 
-/** Keeps the newest problems where only the owner can read them (Google keeps no logs for web app runs). */
+const addProblem = (entry: string, stored: string | null) =>
+  JSON.stringify([entry, ...readProblems(stored)].slice(0, MAX_PROBLEMS));
+
+function savedProblems(): string[] {
+  const kept = readProblems(PropertiesService.getScriptProperties().getProperty(PROBLEMS_KEY));
+  const backup = readProblems(CacheService.getScriptCache().get(PROBLEMS_KEY));
+  return [...backup, ...kept].sort().reverse().slice(0, MAX_PROBLEMS);
+}
+
+/**
+ * Keeps the newest problems where only the owner can read them (Google keeps no logs for web app runs).
+ * If the script properties can't be written, the problem goes to the script cache (kept 6 hours) with the reason.
+ */
 function saveProblem(line: string): void {
   const entry = `${new Date().toISOString()} ${line}`.slice(0, MAX_PROBLEM_CHARS);
-  PropertiesService.getScriptProperties().setProperty(
-    PROBLEMS_KEY,
-    JSON.stringify([entry, ...savedProblems()].slice(0, MAX_PROBLEMS)),
-  );
+  const properties = PropertiesService.getScriptProperties();
+  try {
+    properties.setProperty(PROBLEMS_KEY, addProblem(entry, properties.getProperty(PROBLEMS_KEY)));
+  } catch (error) {
+    const cache = CacheService.getScriptCache();
+    const note = `${entry}\n(Saved here because script properties failed: ${String(error)})`.slice(0, MAX_PROBLEM_CHARS);
+    cache.put(PROBLEMS_KEY, addProblem(note, cache.get(PROBLEMS_KEY)), 21600);
+  }
 }
 
 const toHex = (bytes: number[]) => bytes.map((byte) => (byte & 0xff).toString(16).padStart(2, '0')).join('');
