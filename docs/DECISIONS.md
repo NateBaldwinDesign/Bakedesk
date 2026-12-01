@@ -326,6 +326,14 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** Script 0.13.0 adds `orders.addPayment`, `orders.deletePayment`, `orders.setStatus` and `orders.sendInvoice` (admin only). The admin first load is at 200.0 of 200 KB; the owner has said going over is fine ("It's ok if we go over 200kb"), so the next card that needs it raises the limit and logs it here.
 - **Date:** 2026-12-01
 
+## D-046 Clearer payment flow (P3-T03 follow-up)
+- **Context:** The owner found the first version confusing: the "Already agreed with the customer" switch didn't say what it did, and after sending an invoice there was no obvious way to record money. He asked for two main choices, "Record deposit" or "Mark as paid", with only "Mark as paid" once the deposit is in.
+- **Decision:**
+  - The order screen's main buttons: Request shows "Send invoice"; Pending Deposit shows "Record deposit" plus a second "Mark as paid"; Confirmed shows "Mark as paid"; Paid shows "Mark complete". "Mark as paid" opens the payment form filled in with the balance.
+  - New orders replace the switch with "Payment so far": Nothing yet (send an invoice), Deposit paid or Paid in full, plus "Paid by". The shop script records that payment itself (amount worked out from the order, never trusted from the browser) and sets the status with the same rules as any payment. It refuses "Deposit paid" when there is no deposit and any payment on an unpriced order. Edits ignore the choice.
+- **Consequences:** Script 0.14.0 (`orders.save` takes `paidSoFar` and `paidMethod` instead of `alreadyAgreed`). Orders can no longer start Confirmed without a payment; "Change status" still can.
+- **Date:** 2026-12-01
+
 ## Packages
 
 | Package | Why |

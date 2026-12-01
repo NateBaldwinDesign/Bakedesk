@@ -79,7 +79,7 @@ describe('order form helpers', () => {
 
   it('sends hand prices only for lines without a fixed price', () => {
     const values = blankOrder(EDITOR);
-    Object.assign(values, { name: ' Ada ', dueDate: '2026-12-11', address: 'Ignored for pickup', alreadyAgreed: true });
+    Object.assign(values, { name: ' Ada ', dueDate: '2026-12-11', address: 'Ignored for pickup', paidSoFar: 'full', paidMethod: 'zelle' });
     values.lines = [{ ...newGoodLine(good({})), price: 1 }, { ...newGoodLine(EDITOR.goods[2] as Good), price: 250.5 }];
     values.answers = { Allergies: 'None', Blank: ' ' };
     expect(toPayload(values, EDITOR, undefined, false)).toMatchObject({
@@ -91,10 +91,11 @@ describe('order form helpers', () => {
       ],
       answers: [{ label: 'Allergies', value: 'None' }],
       depositOverride: null,
-      alreadyAgreed: true,
+      paidSoFar: 'full',
+      paidMethod: 'zelle',
       override: false,
     });
-    expect(toPayload(values, EDITOR, 'o1', true)).toMatchObject({ orderId: 'o1', alreadyAgreed: false, override: true });
+    expect(toPayload(values, EDITOR, 'o1', true)).toMatchObject({ orderId: 'o1', paidSoFar: 'none', override: true });
   });
 
   it('fills the form from a saved order, spotting a hand-set deposit', () => {

@@ -37,7 +37,7 @@ describe('statusAfterPayments', () => {
 
   it('moves Confirmed back only when the removed payment had reached the deposit', () => {
     expect(statusAfterPayments('Confirmed', { ...money, before: 1500, after: 500 })).toBe('Pending Deposit');
-    // Confirmed by hand ("Already agreed") before any deposit: removing a small payment keeps it Confirmed.
+    // Confirmed by hand (Change status) before any deposit: removing a small payment keeps it Confirmed.
     expect(statusAfterPayments('Confirmed', { ...money, before: 500, after: 0 })).toBe('Confirmed');
   });
 

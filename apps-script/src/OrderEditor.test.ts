@@ -121,9 +121,9 @@ describe('orders.save (P3-T02)', () => {
     expect(env.tabs.readRows('Customers')).toMatchObject([{ name: 'Ada Lovelace', email: 'ada@example.com', first_order_date: '2026-11-30' }]);
     expect(env.tabs.readRows('Settings').find((setting) => setting.key === 'order_counter')?.value).toBe('1');
 
-    const second = data(call('orders.save', order({ customer: { name: 'Ada L.', email: 'ADA@example.com' }, alreadyAgreed: true })), ordersSaveDataSchema);
+    const second = data(call('orders.save', order({ customer: { name: 'Ada L.', email: 'ADA@example.com' } })), ordersSaveDataSchema);
     expect(second.orderNumber).toBe('2026-0002');
-    expect(env.tabs.readRows('Orders')[1]?.status).toBe('Confirmed');
+    expect(env.tabs.readRows('Orders')[1]?.status).toBe('Request');
     expect(env.tabs.readRows('Customers')).toMatchObject([{ name: 'Ada L.', phone: '(555) 010-0100' }]);
   });
 
@@ -194,5 +194,48 @@ describe('orders.save (P3-T02)', () => {
     expect(errorOf(call('orders.save', order({ orderId: 'missing' })))?.code).toBe('NOT_FOUND');
     expect(errorOf(call('orders.save', order({ lines: [] })))?.message).toBe('lines: Add at least one item.');
     expect(errorOf(call('orders.save', order({ lines: [{ goodId: null, qty: 1 }] })))?.message).toBe('name: Name each custom item.');
+  });
+});
+
+describe('orders.save: payment already received (P3-T03)', () => {
+  it('records a paid-in-full order as Paid with its payment', async () => {
+    const { env, call } = await shop();
+    const saved = data(call('orders.save', order({ paidSoFar: 'full', paidMethod: 'cash' })), ordersSaveDataSchema);
+    const row = env.tabs.readRows('Orders')[0];
+    expect(row).toMatchObject({ status: 'Paid', balance_due: '0.00', paid_at: env.clock.now.toISOString() });
+    expect(row?.amount_paid).toBe(row?.total);
+    expect(env.tabs.readRows('Payments')).toMatchObject([
+      { order_id: saved.orderId, amount: row?.total, method: 'cash', date: '2026-11-30', note: 'Recorded when the order was added' },
+    ]);
+    expect(env.tabs.readRows('OrderItems').every((item) => item.order_status === 'Paid')).toBe(true);
+  });
+
+  it('records the deposit and starts the order Confirmed', async () => {
+    const { env, call } = await shop();
+    call('orders.save', order({ depositOverride: 2000, paidSoFar: 'deposit', paidMethod: 'venmo' }));
+    expect(env.tabs.readRows('Orders')[0]).toMatchObject({ status: 'Confirmed', amount_paid: '20.00', deposit_required: '20.00' });
+    expect(env.tabs.readRows('Payments')).toMatchObject([{ amount: '20.00', method: 'venmo' }]);
+  });
+
+  it('refuses a deposit when there is none, and payment on an unpriced order', async () => {
+    const { env, call } = await shop();
+    expect(call('orders.save', order({ depositOverride: 0, paidSoFar: 'deposit' }))).toMatchObject({
+      ok: false,
+      error: { message: 'This order has no deposit. Choose “Paid in full” or “Nothing yet”.' },
+    });
+    expect(call('orders.save', order({ lines: [{ goodId: null, name: 'Mystery box', qty: 1, unitPrice: null }], paidSoFar: 'full' }))).toMatchObject({
+      ok: false,
+      error: { message: 'Price every item before marking it paid.' },
+    });
+    expect(env.tabs.readRows('Orders')).toHaveLength(0);
+    expect(env.tabs.readRows('Payments')).toHaveLength(0);
+  });
+
+  it('ignores the payment choice when editing an existing order', async () => {
+    const { env, call } = await shop();
+    const first = data(call('orders.save', order()), ordersSaveDataSchema);
+    call('orders.save', order({ orderId: first.orderId, paidSoFar: 'full' }));
+    expect(env.tabs.readRows('Orders')[0]?.status).toBe('Request');
+    expect(env.tabs.readRows('Payments')).toHaveLength(0);
   });
 });

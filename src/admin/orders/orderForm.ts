@@ -1,7 +1,14 @@
 /** The order editor's form values and how they turn into a save (plan Section 8). */
 import { checkDate } from '../../logic/availability';
 import type { Good } from '../../logic/model';
-import { dateProblemText, type EditorData, type OrderDetail, type OrdersSavePayload } from '../../logic/orderContracts';
+import {
+  dateProblemText,
+  type EditorData,
+  type OrderDetail,
+  type OrdersSavePayload,
+  type PaidSoFar,
+  type PaymentMethod,
+} from '../../logic/orderContracts';
 import { orderTotals, unitPrice, type OrderTotals } from '../../logic/totals';
 
 export interface LineValues {
@@ -34,7 +41,9 @@ export interface OrderFormValues {
   deposit: number | string;
   customerNotes: string;
   internalNotes: string;
-  alreadyAgreed: boolean;
+  /** New orders only: what the customer already paid, and how. */
+  paidSoFar: PaidSoFar;
+  paidMethod: PaymentMethod;
 }
 
 let nextKey = 0;
@@ -141,7 +150,8 @@ export function blankOrder(editor: EditorData): OrderFormValues {
     deposit: '',
     customerNotes: '',
     internalNotes: '',
-    alreadyAgreed: false,
+    paidSoFar: 'none',
+    paidMethod: 'venmo',
   };
 }
 
@@ -176,7 +186,8 @@ export function orderValues(order: OrderDetail, editor: EditorData): OrderFormVa
     deposit: toDollars(order.depositRequired),
     customerNotes: order.customerNotes,
     internalNotes: order.internalNotes,
-    alreadyAgreed: false,
+    paidSoFar: 'none',
+    paidMethod: 'venmo',
   };
   const computed = liveTotals(values, editor);
   values.depositOn = order.depositRequired !== null && computed !== null && computed.depositRequired !== order.depositRequired;
@@ -212,7 +223,8 @@ export function toPayload(values: OrderFormValues, editor: EditorData, orderId: 
     depositOverride: values.depositOn ? (totals?.depositRequired ?? toCents(values.deposit) ?? 0) : null,
     customerNotes: values.customerNotes,
     internalNotes: values.internalNotes,
-    alreadyAgreed: orderId ? false : values.alreadyAgreed,
+    paidSoFar: orderId ? 'none' : values.paidSoFar,
+    paidMethod: values.paidMethod,
     override,
   };
 }

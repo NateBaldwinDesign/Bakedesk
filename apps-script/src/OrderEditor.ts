@@ -11,8 +11,10 @@ import {
   variantText,
   type EditorData,
   type OrdersSaveData,
+  type PaidSoFar,
 } from '../../src/logic/orderContracts';
 import { boolCell, centsToDollars, intCell, moneyCell, textCell } from '../../src/logic/sheetCells';
+import { statusAfterPayments } from '../../src/logic/payments';
 import { orderTotals, unitPrice } from '../../src/logic/totals';
 import { ShopError, type ShopEnv } from './Env';
 import { readGoods as readGoodRecords } from './Goods';
@@ -139,6 +141,21 @@ type SaveInput = z.infer<typeof ordersSavePayload>;
 const digits = (text: string) => text.replace(/\D/g, '');
 const dollars = (cents: number | null) => (cents === null ? '' : centsToDollars(cents));
 
+/** Cents the customer already paid on a new order; refuses choices the order can't support. */
+function paidUpfront(paidSoFar: PaidSoFar, total: number | null, deposit: number | null): number {
+  switch (paidSoFar) {
+    case 'none':
+      return 0;
+    case 'deposit':
+      if (total === null || deposit === null) throw new ShopError('BAD_REQUEST', 'Price every item before recording a deposit.');
+      if (deposit <= 0) throw new ShopError('BAD_REQUEST', 'This order has no deposit. Choose “Paid in full” or “Nothing yet”.');
+      return deposit;
+    case 'full':
+      if (total === null) throw new ShopError('BAD_REQUEST', 'Price every item before marking it paid.');
+      return total;
+  }
+}
+
 /** The customer's ID, matched by email or phone and kept up to date; blank when there's nothing to match on. */
 function upsertCustomer(env: ShopEnv, customer: SaveInput['customer'], today: string): string {
   const email = customer.email.toLowerCase();
@@ -259,8 +276,10 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
     });
     const totals = orderTotals(lines, chosen, depositRule(settings));
     const deposit = totals === null ? null : input.depositOverride === null ? totals.depositRequired : Math.min(input.depositOverride, totals.total);
-    const amountPaid = existing?.amount_paid ?? 0;
-    const status = existing?.status ?? (input.alreadyAgreed ? 'Confirmed' : 'Request');
+    const upfront = existing ? 0 : paidUpfront(input.paidSoFar, totals?.total ?? null, deposit);
+    const amountPaid = existing?.amount_paid ?? upfront;
+    const status =
+      existing?.status ?? statusAfterPayments('Request', { total: totals?.total ?? null, deposit, before: 0, after: upfront });
     const now = env.now().toISOString();
 
     const values = {
@@ -282,6 +301,7 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
       deposit_required: dollars(deposit),
       amount_paid: dollars(amountPaid),
       balance_due: totals === null ? '' : dollars(totals.total - amountPaid),
+      ...(!existing && status === 'Paid' ? { paid_at: now } : {}),
       updated_at: now,
     };
 
@@ -295,6 +315,17 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
       orderId = newId(env, 'ord');
       orderNumber = nextOrderNumber(env, settings, today);
       appendRow(env, 'Orders', { ...values, order_id: orderId, order_number: orderNumber, source: 'manual', created_at: now });
+      if (upfront > 0) {
+        appendRow(env, 'Payments', {
+          payment_id: newId(env, 'pay'),
+          order_id: orderId,
+          date: today,
+          amount: centsToDollars(upfront),
+          method: input.paidMethod,
+          note: 'Recorded when the order was added',
+          created_at: now,
+        });
+      }
     }
     replaceItems(env, orderId, lines, input.dueDate, status);
     logLine(env, 'info', 'orders.save', `${existing ? 'Changed' : 'Added'} order ${orderNumber} for ${input.customer.name}.`);

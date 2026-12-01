@@ -131,11 +131,12 @@ const lastRequest = (shop: ReturnType<typeof stubShop>, action: string) =>
   sentRequests(shop).filter((request) => request.action === action).at(-1);
 
 describe('OrderDetailScreen payments and status (P3-T03)', () => {
-  it('records the rest of the deposit from the main button', async () => {
+  it('offers Record deposit and Mark as paid while waiting for the deposit', async () => {
     const user = userEvent.setup();
     const shop = stubShop({ 'orders.get': ok(detail()), 'orders.addPayment': ok({ saved: true, status: 'Confirmed', warnings: [] }) });
     renderScreen();
-    await user.click(await screen.findByRole('button', { name: 'Record deposit' }));
+    expect(await screen.findByRole('button', { name: 'Mark as paid' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Record deposit' }));
     const sheet = await screen.findByRole('dialog', { name: 'Record deposit' });
     expect(within(sheet).getByLabelText('Amount')).toHaveValue('$5.00');
     expect(within(sheet).getByLabelText('Date')).toHaveValue(todayDate());
@@ -161,8 +162,8 @@ describe('OrderDetailScreen payments and status (P3-T03)', () => {
           : ok({ saved: false, status: 'Confirmed', warnings: ['$50.00 is more than the $20.00 balance.'] }),
     });
     renderScreen();
-    await user.click(await screen.findByRole('button', { name: 'Record payment' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Record payment' });
+    await user.click(await screen.findByRole('button', { name: 'Mark as paid' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Mark as paid' });
     expect(within(sheet).getByLabelText('Amount')).toHaveValue('$20.00');
     await user.clear(within(sheet).getByLabelText('Amount'));
     await user.type(within(sheet).getByLabelText('Amount'), '50');
@@ -203,7 +204,7 @@ describe('OrderDetailScreen payments and status (P3-T03)', () => {
     const shop = stubShop({ 'orders.get': ok(detail({ status: 'Complete' })), 'orders.setStatus': ok({ status: 'Canceled' }) });
     renderScreen();
     await screen.findByRole('heading', { name: 'Order 1001' });
-    expect(screen.queryByRole('button', { name: /Record|Send invoice|Mark complete/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Record|Send invoice|Mark / })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'More order actions' }));
     await user.click(await within(await screen.findByRole('dialog', { name: 'More actions' })).findByRole('button', { name: 'Cancel order' }));

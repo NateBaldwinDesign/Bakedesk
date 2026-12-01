@@ -123,6 +123,12 @@ describe('OrderEditorScreen', () => {
     expect(within(totals).getByText('$9.90')).toBeInTheDocument();
 
     await user.type(screen.getByRole('textbox', { name: 'Allergies?' }), 'Nuts');
+    const paid = screen.getByRole('radiogroup', { name: 'Payment so far' });
+    expect(within(paid).getByRole('radio', { name: /Nothing yet/ })).toBeChecked();
+    expect(screen.queryByLabelText('Paid by')).not.toBeInTheDocument();
+    expect(within(paid).getByText('Records the $9.90 deposit.')).toBeInTheDocument();
+    await user.click(within(paid).getByRole('radio', { name: /Deposit paid/ }));
+    await user.selectOptions(screen.getByLabelText('Paid by'), 'Cash App');
     await user.click(screen.getByRole('button', { name: 'Save order' }));
     expect(await screen.findByText('This order breaks your shop’s rules')).toBeInTheDocument();
 
@@ -138,6 +144,8 @@ describe('OrderEditorScreen', () => {
       lines: [{ goodId: 'choc', qty: 1, unitPrice: null }],
       answers: [{ label: 'Allergies?', value: 'Nuts' }],
       adjustmentIds: ['tax'],
+      paidSoFar: 'deposit',
+      paidMethod: 'cashapp',
     });
   });
 
@@ -154,7 +162,7 @@ describe('OrderEditorScreen', () => {
     expect(screen.getByRole('link', { name: 'Back to the order' })).toHaveAttribute('href', '/admin/orders/o1');
     expect(screen.getByLabelText(/^Name/, { selector: 'input' })).toHaveValue('Grace Hopper');
     expect(screen.getByRole('textbox', { name: 'Quantity' })).toHaveValue('3');
-    expect(screen.queryByText('Already agreed with the customer')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Payment so far' })).not.toBeInTheDocument();
     // An unchanged date isn't warned about again.
     expect(screen.queryByText(/You can still save it/)).not.toBeInTheDocument();
 

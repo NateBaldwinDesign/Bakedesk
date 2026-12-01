@@ -34,7 +34,7 @@ import { addPayment, deletePayment, ordersKey, sendInvoice, setOrderStatus } fro
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 
-type PaymentKind = 'Record deposit' | 'Record payment';
+type PaymentKind = 'Record deposit' | 'Mark as paid';
 
 interface Change {
   run: () => Promise<OrderStatusData>;
@@ -239,14 +239,19 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
         );
       case 'Pending Deposit':
         return (
-          <Button onClick={() => setPaying('Record deposit')} disabled={!online}>
-            Record deposit
-          </Button>
+          <>
+            <Button onClick={() => setPaying('Record deposit')} disabled={!online}>
+              Record deposit
+            </Button>
+            <Button variant="light" onClick={() => setPaying('Mark as paid')} disabled={!online}>
+              Mark as paid
+            </Button>
+          </>
         );
       case 'Confirmed':
         return (
-          <Button onClick={() => setPaying('Record payment')} disabled={!online}>
-            Record payment
+          <Button onClick={() => setPaying('Mark as paid')} disabled={!online}>
+            Mark as paid
           </Button>
         );
       case 'Paid':

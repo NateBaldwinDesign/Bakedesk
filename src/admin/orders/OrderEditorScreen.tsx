@@ -10,6 +10,7 @@ import {
   LoadingOverlay,
   NativeSelect,
   NumberInput,
+  Radio,
   SegmentedControl,
   Skeleton,
   Stack,
@@ -27,7 +28,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
 import { useOnline } from '../../components/OfflineBanner';
 import { formatCents } from '../../components/formatMoney';
-import type { EditorData, OrderDetail } from '../../logic/orderContracts';
+import { PAYMENT_METHOD_LABELS, PAYMENT_METHODS, type EditorData, type OrderDetail } from '../../logic/orderContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
 import {
@@ -421,11 +422,36 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
           </Section>
 
           {!order && (
-            <Switch
-              label="Already agreed with the customer"
-              description="Starts the order as Confirmed instead of a request."
-              {...form.getInputProps('alreadyAgreed', { type: 'checkbox' })}
-            />
+            <Section title="Payment">
+              <Radio.Group label="Payment so far" {...form.getInputProps('paidSoFar')}>
+                <Stack gap="sm" mt="xs">
+                  <Radio value="none" label="Nothing yet" description="You’ll send an invoice from the order page." />
+                  <Radio
+                    value="deposit"
+                    label="Deposit paid"
+                    disabled={!totals || totals.depositRequired <= 0}
+                    description={
+                      totals && totals.depositRequired > 0
+                        ? `Records the ${formatCents(totals.depositRequired)} deposit.`
+                        : 'This order has no deposit.'
+                    }
+                  />
+                  <Radio
+                    value="full"
+                    label="Paid in full"
+                    disabled={!totals}
+                    description={totals ? `Records ${formatCents(totals.total)}.` : 'Price every item first.'}
+                  />
+                </Stack>
+              </Radio.Group>
+              {form.values.paidSoFar !== 'none' && (
+                <NativeSelect
+                  label="Paid by"
+                  data={PAYMENT_METHODS.map((method) => ({ value: method, label: PAYMENT_METHOD_LABELS[method] }))}
+                  {...form.getInputProps('paidMethod')}
+                />
+              )}
+            </Section>
           )}
 
           {warnings.length > 0 && (

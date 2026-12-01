@@ -168,6 +168,27 @@ const saveLine = z
   })
   .refine((line) => line.goodId !== null || line.name !== '', { message: 'Name each custom item.', path: ['name'] });
 
+/** How the customer paid, as written in the Payments tab's `method` column. */
+export const PAYMENT_METHODS = ['venmo', 'zelle', 'cashapp', 'paypal', 'cash', 'other'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  venmo: 'Venmo',
+  zelle: 'Zelle',
+  cashapp: 'Cash App',
+  paypal: 'PayPal',
+  cash: 'Cash',
+  other: 'Other',
+};
+
+/** "Cash App" for `cashapp`; anything typed by hand in the Sheet shows as written. */
+export const paymentMethodLabel = (method: string): string =>
+  PAYMENT_METHOD_LABELS[method.trim().toLowerCase() as PaymentMethod] ?? method;
+
+/** New orders only: what the customer has paid so far, recorded as a payment when the order is added. */
+export const PAID_SO_FAR = ['none', 'deposit', 'full'] as const;
+export type PaidSoFar = (typeof PAID_SO_FAR)[number];
+
 export const ordersSavePayload = z.object({
   /** Leave out to add a new order. */
   orderId: z.string().trim().min(1).max(64).optional(),
@@ -187,8 +208,9 @@ export const ordersSavePayload = z.object({
   depositOverride: cents.nonnegative().nullable().default(null),
   customerNotes: z.string().trim().max(5000, 'Keep notes under 5,000 characters.').default(''),
   internalNotes: z.string().trim().max(5000, 'Keep notes under 5,000 characters.').default(''),
-  /** New orders only: the baker already agreed it, so it starts Confirmed and no invoice is sent. */
-  alreadyAgreed: z.boolean().default(false),
+  /** New orders only: a deposit or full payment the customer already made; ignored when editing. */
+  paidSoFar: z.enum(PAID_SO_FAR).default('none'),
+  paidMethod: z.enum(PAYMENT_METHODS).default('venmo'),
   /** Save even though the date or an item breaks the shop's rules. */
   override: z.boolean().default(false),
 });
@@ -258,23 +280,6 @@ export function goodProblemText(problem: GoodProblem, good: { name: string; minQ
 }
 
 /* ---------- Payments and status changes: orders.addPayment and friends (P3-T03) ---------- */
-
-/** How the customer paid, as written in the Payments tab's `method` column. */
-export const PAYMENT_METHODS = ['venmo', 'zelle', 'cashapp', 'paypal', 'cash', 'other'] as const;
-export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
-
-export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
-  venmo: 'Venmo',
-  zelle: 'Zelle',
-  cashapp: 'Cash App',
-  paypal: 'PayPal',
-  cash: 'Cash',
-  other: 'Other',
-};
-
-/** "Cash App" for `cashapp`; anything typed by hand in the Sheet shows as written. */
-export const paymentMethodLabel = (method: string): string =>
-  PAYMENT_METHOD_LABELS[method.trim().toLowerCase() as PaymentMethod] ?? method;
 
 const orderIdField = z.string().trim().min(1, 'Choose an order.').max(64);
 
