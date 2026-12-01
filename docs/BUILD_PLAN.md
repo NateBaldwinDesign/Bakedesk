@@ -599,7 +599,7 @@ Common errors the admin detects and explains: a `/dev` URL instead of `/exec`; a
 
 1. 🔧 Create a public GitHub repository and set Pages to deploy from GitHub Actions.
 2. 🔧 Create a free Google Cloud project and an OAuth Web client ID with the site origin (`https://natebaldw.in`, plus `http://localhost` and `http://localhost:5173` for local testing; step-by-step in `docs/SETUP.md`); no billing is needed. Save it as the `GOOGLE_CLIENT_ID` repository variable.
-3. ✅ Chromagentic is a Git submodule at `vendor/chromagentic` (pinned to v0.3.0). No change to the Chromagentic repository is needed. Clone BakeDesk with `git clone --recurse-submodules`, or run `git submodule update --init` after cloning.
+3. ✅ Chromagentic is a Git submodule at `vendor/chromagentic` (pinned to v1.0.0-beta.0, D-067). No change to the Chromagentic repository is needed. Clone BakeDesk with `git clone --recurse-submodules`, or run `git submodule update --init` after cloning.
 4. 🔧 Set up your shop with Section 13.1 and save its URL as the `SHOP_URL` repository variable.
 5. 🔧 On the iPhone: install the web app, sign in, and enable alerts.
 6. 🔧 Only if web push is chosen: create a free OneSignal account and app for your shop.

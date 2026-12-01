@@ -15,7 +15,7 @@ import chromagenticPackage from '../../vendor/chromagentic/package.json';
 import { FEEDBACK_NAMES, type FeedbackName, type ModeRoles, type ShopTheme } from './contracts';
 
 /** Bump whenever any setting below changes, so cached themes are rebuilt. */
-export const THEME_GENERATOR_VERSION = 1;
+export const THEME_GENERATOR_VERSION = 2;
 
 /** Deep olive green: the default accent for every shop. */
 export const DEFAULT_ACCENT = '#4F5D2F';
@@ -66,7 +66,8 @@ const ROLES: NonNullable<ThemeConfig['roles']> = {
   // Slightly above 4.5:1 so subtle text also passes on raised surfaces such as cards.
   'text-subtle': { min: 5 },
   'text-disabled': { kind: 'tint', contrast: 2 },
-  border: {},
+  // Chromagentic 1.0 treats a plain `border` as a faint divider; ours also outlines inputs, so it needs 3:1.
+  border: { kind: 'border' },
   'border-strong': { kind: 'border', contrast: 4.5 },
   accent: { color: 'brand', states: ['hover', 'active'] },
   'text-on-accent': {},
@@ -138,7 +139,7 @@ function engineSettings(accent: string, withSteps: boolean): ThemeConfig {
     modes: MODES,
     output: { gamut: 'srgb', format: 'hex' },
     formula: 'wcag2',
-    // Chromagentic 0.3 mis-generates accent states when `steps` and `roles` are combined,
+    // Chromagentic (0.3 to 1.0 beta) mis-generates accent states when `steps` and `roles` are combined,
     // so roles and the ten-shade palettes come from two separate runs (see docs/DECISIONS.md).
     ...(withSteps ? { steps: STEPS } : { roles: ROLES }),
   };
@@ -214,6 +215,23 @@ function closestShade(palette: string[], target: string, background: string): nu
   return distances.indexOf(Math.min(...distances));
 }
 
+/**
+ * The palette shade whose brightness sits closest to halfway between two colors, never outside them.
+ * Since Chromagentic 1.0 main text is softer, so a fixed neutral step could be brighter than the text.
+ */
+function betweenShade(palette: string[], brighter: string, dimmer: string): string {
+  const high = contrast(brighter, '#000000');
+  const low = contrast(dimmer, '#000000');
+  const goal = Math.sqrt(high * low);
+  const inside = palette.filter((hex) => {
+    const value = contrast(hex, '#000000');
+    return value <= high && value >= low;
+  });
+  if (inside.length === 0) return dimmer;
+  const distance = (hex: string) => Math.abs(contrast(hex, '#000000') - goal);
+  return inside.reduce((best, hex) => (distance(hex) < distance(best) ? hex : best));
+}
+
 /** Mantine's two darkest `dark` shades: the background, a little darker in OKLCH lightness. */
 function darkenOklch(hex: string, amount: number): string {
   const color = new Color(hex).to('oklch');
@@ -234,7 +252,7 @@ function build(accent: string): ShopTheme {
   const darkNeutral = scale(scaleTheme, 'dark', 'neutral');
   const darkPalette = [
     dark.text,
-    darkNeutral[8],
+    betweenShade(darkNeutral, dark.text, dark.textSubtle),
     dark.textSubtle,
     // Plan 15.5 named textDisabled here, but it is darker than the border and would break
     // Mantine's light-to-dark order; disabled text still comes from its own variable.

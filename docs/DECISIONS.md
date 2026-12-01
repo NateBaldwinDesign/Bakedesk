@@ -36,11 +36,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 ### D-013 Chromagentic as a Git submodule
 - **Context:** Chromagentic is not on npm. The owner asked for the quickest install that works.
 - **Options:** npm `github:` dependency (needs a build step in Chromagentic); a copied folder (drifts); a Git submodule.
-- **Decision:** Git submodule at `vendor/chromagentic`, pinned to v0.3.0 (`edbb25f`). Vite, Vitest, TypeScript and esbuild import it through the alias `chromagentic` → `vendor/chromagentic/src/index.ts`. `tools/ensure-submodules.mjs` runs on `postinstall` and explains what to do if the folder is empty. The engine's runtime dependency `colorjs.io` is installed here.
+- **Decision:** Git submodule at `vendor/chromagentic`, pinned to v0.3.0 (`edbb25f`), now v1.0.0-beta.0 (`c31795b`, D-067). Vite, Vitest, TypeScript and esbuild import it through the alias `chromagentic` → `vendor/chromagentic/src/index.ts`. `tools/ensure-submodules.mjs` runs on `postinstall` and explains what to do if the folder is empty. The engine's runtime dependency `colorjs.io` is installed here.
 - **Consequences:** clone with `git clone --recurse-submodules`; CI checks out with `submodules: true`. Upgrading means moving the submodule commit, running `npm run theme:default`, and reviewing the snapshot diff. No changes to Chromagentic were needed.
 
 ### D-014 Chromagentic 0.3 issues and workarounds (report to the owner, who maintains Chromagentic)
-1. **`steps` plus `roles` in one call breaks the accent hover and active colors.** Workaround: `src/logic/theme.ts` makes two engine calls, one for roles and one for the ten-step palettes.
+1. **`steps` plus `roles` in one call breaks the accent hover and active colors.** Still true in 1.0.0-beta.0 (D-067). Workaround: `src/logic/theme.ts` makes two engine calls, one for roles and one for the ten-step palettes.
 2. **`steps` turns off status color harmonization.** Workaround: run `harmonizeFeedback` first and pass the results in as named colors.
 3. **Status colors have no `-border` role.** Workaround: custom `{name}-border` and `text-on-{name}` roles.
 4. **The color-blind adjustment can pull status colors down to about 4.5:1.** Workaround: status roles ask for a minimum contrast of 5.4 so they land above 4.5 after adjustment.
@@ -494,6 +494,17 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - Runs **Sunday at 9 pm** shop time from a time trigger, and on demand with **More > Backups > Back up now** (admin action `backup.run`). The last backup date is the private `backup_last_at` Settings key.
 - New permission "run when you're not using it" (`script.scriptapp`) and the Sheets service in `appsscript.json`. Running `authorize` (or `setup`) installs the trigger once. Script 0.26.0.
 - Not yet checked on the real script: whether the Sheets service creates the copy with only these permissions. Owner check after updating.
+
+## D-067 Chromagentic 1.0.0-beta.0 (UI-C01)
+- **Context:** the owner asked to move to the new Chromagentic beta and rebuild the colors with it. Upgrading from 0.3 changes several defaults (see Chromagentic's `docs/UPGRADING.md`).
+- **Decision:** the submodule moves to v1.0.0-beta.0. The role-to-Mantine mapping and the default accent stay the same. We adopt the engine's new defaults except where they would break a rule here:
+  - `border` is now a faint divider by default (about 1.6:1). Ours also outlines inputs, so `theme.ts` asks for `kind: 'border'` to keep it at 3:1.
+  - Main `text` is softer (about 8:1 on the light page instead of 13:1; dark 10:1 instead of 12:1). It stays well above 4.5:1, so we keep it.
+  - Since text is softer, the dark palette's second shade is now picked between main and subtle text, not a fixed neutral step, so Mantine's light-to-dark order holds.
+  - Faint colors (tints, status backgrounds) are now blended with the page, so they look calmer. Menus and popovers sit a touch lighter than the page.
+  - The light accent is now exactly the chosen color (the olive was nudged before).
+  - D-014 item 1 is still present, so the two engine runs stay.
+- **Consequences:** `THEME_GENERATOR_VERSION` is 2, so the shop script builds fresh themes instead of using cached ones. Script 0.26.1: paste the new script so the storefront and invoice get the new colors. Optionally run `checkTheme` in Apps Script again (spike S7).
 
 ## Packages
 
