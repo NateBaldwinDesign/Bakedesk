@@ -56,6 +56,12 @@ const sheetTabs: ShopEnv['tabs'] = {
     writeText(sheet, 1, 1, [[...headers]]);
     sheet.setFrozenRows(1);
   },
+  createReport: (tab, cells) => {
+    const sheet = shopBook().insertSheet(tab);
+    const width = cells[0]?.length ?? 0;
+    if (cells.length === 0 || width === 0) return;
+    sheet.getRange(1, 1, cells.length, width).setValues(cells.map((row) => [...row]));
+  },
   addColumns: (tab, headers) => {
     const sheet = existingTab(tab);
     writeText(sheet, 1, sheet.getLastColumn() + 1, [[...headers]]);

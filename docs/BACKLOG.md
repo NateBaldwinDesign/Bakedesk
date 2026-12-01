@@ -37,6 +37,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P3-T07 | Featured goods and reorder: a star on each good and a Featured switch in the editor; Reorder mode with Move up / Move down for the storefront goods | `src/admin/goods/ReorderGoods.tsx`, `GoodsScreen.tsx`, `apps-script/src/Goods.ts` (`goods.reorder`, `goods.setFeatured`), script 0.15.0. No drag package (owner's choice). Details in D-048 |
 | P4-T01 (part 1) | Print Center: Open Orders sheet with date presets, status and column switches, Print and Download CSV; Print this day on the Schedule | `src/admin/print/`, `src/logic/printCenter.ts`, `src/styles/print.css`, `reports.orders` in `apps-script/src/Reports.ts`, script 0.16.0. The Bake List is part 2. Details in D-049 |
 | P4-T01 (part 2) | Print Center: Bake List with Split by day (then a range total), Order count, Pieces and Item notes switches, Print and Download CSV | `src/admin/print/BakeListSheet.tsx`, `bakeListCsv` in `src/logic/printCenter.ts`. Uses `goods.list`, so no script change. Details in D-050 |
+| P4-T02 | Live report tabs in the Sheet: "Report: Open Orders" (one row per item) and "Report: Bake List", with From, To and include switches | `src/logic/sheetReports.ts`, `runSetup` in `apps-script/src/Setup.ts`, script 0.17.0. Details in D-051 |
 
 ## Next
 
@@ -127,7 +128,6 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 | ID | Title | Depends on |
 | --- | --- | --- |
-| P4-T02 | Live report tabs in the Sheet | P4-T01 |
 | P5-T01 | Storefront (all Section 10.1 sections) and request form with abuse protection | P0-S8, P3-T01, P3-T06 |
 | P5-T02 | Full `order.submit` rules | P5-T01 |
 | P5-T03 | Invoice page, "I sent payment", receipt print | P3-T03 |

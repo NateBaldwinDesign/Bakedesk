@@ -371,6 +371,17 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** Script stays at 0.16.0. The admin first load is unchanged. The owner checks printing on the iPhone.
 - **Date:** 2026-12-01
 
+## D-051 Live report tabs in the Sheet (P4-T02)
+- **Context:** Plan Section 9.4: `setup()` adds report tabs so the baker can print from Google Sheets without the app.
+- **Decision:**
+  - `setup` adds "Report: Open Orders" and "Report: Bake List" when they're missing, and never changes them afterwards. The baker may edit them; deleting one and running `setup` again gives a fresh copy.
+  - Each tab has From (`=TODAY()`) and To (`=TODAY()+6`) in B3 and B4, and Include requests and Include complete (TRUE or FALSE) in B5 and B6. One `QUERY` formula fills in the rest from `OrderItems`, using its copies of due date and status.
+  - Open Orders is one row per item (owner's choice): Due date, Customer (looked up on Orders), Item, Variant, Qty, Item note, Status. The Bake List totals Qty for each item and variant.
+  - Formulas use column letters read from the Sheet's own headers when the tab is made (`src/logic/sheetReports.ts`), so a Sheet with moved columns still works. If the baker moves columns later, a fresh copy of the tab fixes it.
+  - The report tabs are optional, so a missing one doesn't make the app ask for setup, and `schema_version` stays 1.
+- **Consequences:** Script 0.17.0. The owner runs `setup` once in Apps Script to get the tabs, then checks both formulas in the real Sheet.
+- **Date:** 2026-12-01
+
 ## Packages
 
 | Package | Why |

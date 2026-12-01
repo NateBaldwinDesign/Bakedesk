@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sessionDataSchema, setupReportSchema, type ApiResponse } from '../../src/logic/contracts';
 import { TAB_NAMES, TABS } from '../../src/logic/schema';
+import { SHEET_REPORT_TABS, sheetReportCells } from '../../src/logic/sheetReports';
 import { handleRequest } from './Main';
 import { describeSetup, runSetup } from './Setup';
 import { makeTestEnv, type TestEnv } from './testEnv';
@@ -15,7 +16,7 @@ describe('runSetup', () => {
   it('adds every tab with its headers and the default Settings, then marks the shop set up', () => {
     const env = makeTestEnv();
     const report = runSetup(env, '0.3.0');
-    expect(report.createdTabs).toEqual(TAB_NAMES);
+    expect(report.createdTabs).toEqual([...TAB_NAMES, ...SHEET_REPORT_TABS]);
     for (const tab of TAB_NAMES) expect(env.sheet.get(tab)?.headers).toEqual(TABS[tab]);
     const settings = settingsByKey(env);
     expect(settings.get('accent_color')).toEqual({ key: 'accent_color', value: '#4F5D2F', public: 'TRUE' });
@@ -47,6 +48,17 @@ describe('runSetup', () => {
     expect(env.sheet.get('Settings')?.rows[0]).toEqual(['FALSE', 'accent_color', '#123456', 'mine']);
     expect(env.sheet.get('Faq')?.rows[0]).toEqual(['Yes', 'Do you deliver?', '', '', '', '', '']);
     expect(env.sheet.get('Sessions')?.rows).toEqual([['hash', 'iPhone', 'a', 'b', 'c']]);
+  });
+
+  it('adds the report tabs with their formulas, and leaves an existing one alone', () => {
+    const env = makeTestEnv();
+    env.sheet.set('Report: Bake List', { headers: ['My own version'], rows: [] });
+    const report = runSetup(env, '0.3.0');
+    expect(report.createdTabs).toContain('Report: Open Orders');
+    expect(report.createdTabs).not.toContain('Report: Bake List');
+    const [first, ...rest] = sheetReportCells('Report: Open Orders', { Orders: TABS.Orders, OrderItems: TABS.OrderItems });
+    expect(env.sheet.get('Report: Open Orders')).toEqual({ headers: first, rows: rest });
+    expect(env.sheet.get('Report: Bake List')).toEqual({ headers: ['My own version'], rows: [] });
   });
 
   it('blocks a Sheet name that would become a formula', () => {

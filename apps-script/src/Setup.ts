@@ -4,6 +4,7 @@
  */
 import type { SetupReport } from '../../src/logic/contracts';
 import { defaultSettings, missingColumns, TAB_NAMES, TABS } from '../../src/logic/schema';
+import { SHEET_REPORT_TABS, sheetReportCells } from '../../src/logic/sheetReports';
 import { sheetSafe } from './Auth';
 import type { ShopEnv } from './Env';
 
@@ -23,6 +24,14 @@ export function runSetup(env: ShopEnv, scriptVersion: string): SetupReport {
         env.tabs.addColumns(tab, missing);
         report.addedColumns.push(...missing.map((column) => `${tab}: ${column}`));
       }
+    }
+
+    // Report tabs are only added when missing: the baker may change them, or delete one to get a fresh copy.
+    const headers = { Orders: env.tabs.headers('Orders') ?? TABS.Orders, OrderItems: env.tabs.headers('OrderItems') ?? TABS.OrderItems };
+    for (const tab of SHEET_REPORT_TABS) {
+      if (env.tabs.headers(tab) !== null) continue;
+      env.tabs.createReport(tab, sheetReportCells(tab, headers));
+      report.createdTabs.push(tab);
     }
 
     const haveKeys = new Set(env.tabs.readRows('Settings').map((row) => (row.key ?? '').trim()));

@@ -27,6 +27,8 @@ export interface ShopEnv {
     /** The header row, or null when the tab doesn't exist. */
     headers(tab: string): string[] | null;
     create(tab: string, headers: readonly string[]): void;
+    /** Makes a report tab from rows of cells; cells starting with "=" become formulas (plan Section 9.4). */
+    createReport(tab: string, cells: readonly (readonly string[])[]): void;
     /** Adds header cells after the last used column. */
     addColumns(tab: string, headers: readonly string[]): void;
     /** Every row below the header, keyed by header name. */

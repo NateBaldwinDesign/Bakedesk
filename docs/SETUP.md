@@ -89,6 +89,8 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 4. **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy.** The URL stays the same, so `SHOP_URL` does not change.
 5. Run `setup` once (or tap **Set up my Sheet** if the app shows it), so your Sheet gets any new tabs or columns.
 
+**Print from your Sheet (optional):** `setup` adds two tabs, **Report: Open Orders** and **Report: Bake List**. Each one shows the next 7 days. To see other dates, type them in B3 (From) and B4 (To); type TRUE in B5 or B6 to include requests or complete orders. Then use **File > Print** in Google Sheets. If a report tab stops working, delete it and run `setup` again for a fresh copy. The app's **Print** tab does the same with more options.
+
 **If the app says "unexpected problem (reference ABC123)":** open your script in Apps Script. In the function menu at the top (next to **Debug**), choose `showProblems` and click **Run**. The log at the bottom lists the newest problems, each starting with the time and its reference. Copy the one with your reference. Only you can see these; customers only ever see the reference. (Google’s **Executions** page doesn’t keep logs for runs that come from the web app, so the details aren’t there.)
 
 ### 🔧 Sign in and pair your iPhone

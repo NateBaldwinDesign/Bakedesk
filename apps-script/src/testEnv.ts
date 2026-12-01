@@ -82,6 +82,11 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
         if (env.sheet.has(tab)) throw new Error(`Tab ${tab} already exists.`);
         env.sheet.set(tab, { headers: [...headers], rows: [] });
       },
+      createReport: (tab, cells) => {
+        if (env.sheet.has(tab)) throw new Error(`Tab ${tab} already exists.`);
+        const [first = [], ...rest] = cells;
+        env.sheet.set(tab, { headers: [...first], rows: rest.map((row) => [...row]) });
+      },
       addColumns: (tab, headers) => {
         const found = env.sheet.get(tab);
         if (!found) throw new Error(`No tab ${tab}.`);
