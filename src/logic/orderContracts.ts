@@ -116,6 +116,21 @@ export const ordersEditorDataPayload = z.object({
 
 export const QUESTION_TYPES = ['choice', 'text', 'longtext', 'number', 'date'] as const;
 
+/**
+ * An order-form question. `scope` says when it's asked: on every order, or only when the order has one of the
+ * goods or categories in `scopeIds` (plan Section 4, `FormQuestions`; P5-T02).
+ */
+export const formQuestionSchema = z.object({
+  questionId: z.string(),
+  label: z.string(),
+  type: z.enum(QUESTION_TYPES),
+  options: z.array(z.string()),
+  required: z.boolean(),
+  scope: z.enum(['all', 'good', 'category']).default('all'),
+  scopeIds: z.array(z.string()).default([]),
+});
+export type FormQuestion = z.infer<typeof formQuestionSchema>;
+
 export const editorDataSchema = z.object({
   /** Today in the shop's time zone, YYYY-MM-DD. */
   today: z.string(),
@@ -133,16 +148,8 @@ export const editorDataSchema = z.object({
       autoApply: z.boolean(),
     }),
   ),
-  /** Active order-form questions asked of every order. */
-  questions: z.array(
-    z.object({
-      questionId: z.string(),
-      label: z.string(),
-      type: z.enum(QUESTION_TYPES),
-      options: z.array(z.string()),
-      required: z.boolean(),
-    }),
-  ),
+  /** Active order-form questions; the editor shows the ones that fit the order's goods. */
+  questions: z.array(formQuestionSchema),
   customers: z.array(z.object({ customerId: z.string(), name: z.string(), email: z.string(), phone: z.string() })),
   deposit: depositRuleSchema,
   rules: availabilityRulesSchema,

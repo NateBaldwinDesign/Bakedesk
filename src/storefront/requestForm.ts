@@ -4,7 +4,8 @@
  */
 import { addDays, checkDate, checkGood } from '../logic/availability';
 import type { Good, Order } from '../logic/model';
-import { looksLikeEmail, phoneDigits, requestDateText, type OrderSubmitInput, type Ordering, type PublicGood } from '../logic/storefrontContracts';
+import { questionsFor } from '../logic/questions';
+import { looksLikeEmail, phoneDigits, requestDateText, type FormQuestion, type OrderSubmitInput, type Ordering, type PublicGood } from '../logic/storefrontContracts';
 import type { CartItem } from './cart';
 
 export interface RequestValues {
@@ -93,7 +94,7 @@ export function stepProblem(
     case 'handoff':
       return values.fulfillment === 'delivery' && values.address.trim() === '' ? 'Add the delivery address.' : null;
     case 'details': {
-      const missing = ordering.questions.find((question) => question.required && !(values.answers[question.questionId] ?? '').trim());
+      const missing = askedQuestions(ordering, goods, cart).find((question) => question.required && !(values.answers[question.questionId] ?? '').trim());
       return missing ? `Answer “${missing.label}”.` : null;
     }
     case 'contact': {
@@ -106,6 +107,15 @@ export function stepProblem(
     case 'review':
       return null;
   }
+}
+
+/** The questions this request is asked: shop-wide ones plus those for the goods in the cart or their categories. */
+export function askedQuestions(ordering: Ordering, goods: readonly PublicGood[], cart: readonly CartItem[]): FormQuestion[] {
+  const categories = new Map(goods.map((good) => [good.goodId, good.categoryId]));
+  return questionsFor(
+    ordering.questions,
+    cart.map((item) => ({ goodId: item.goodId, categoryId: categories.get(item.goodId) ?? '' })),
+  );
 }
 
 /** True when a good in the request takes inspiration photos. */

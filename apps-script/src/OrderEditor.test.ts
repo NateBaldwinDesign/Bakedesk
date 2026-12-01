@@ -69,8 +69,9 @@ describe('orders.editorData (P3-T02)', () => {
       { adjId: 'tax', name: 'Sales tax', kind: 'tax', mode: 'percent', amount: 8, taxable: false, autoApply: true },
     ]);
     expect(editor.questions).toEqual([
-      { questionId: 'q1', label: 'Box', type: 'choice', options: ['Plain', 'Gift box'], required: true },
-      { questionId: 'q2', label: 'Allergies?', type: 'text', options: [], required: false },
+      { questionId: 'q3', label: 'Per good', type: 'text', options: [], required: false, scope: 'good', scopeIds: [] },
+      { questionId: 'q1', label: 'Box', type: 'choice', options: ['Plain', 'Gift box'], required: true, scope: 'all', scopeIds: [] },
+      { questionId: 'q2', label: 'Allergies?', type: 'text', options: [], required: false, scope: 'all', scopeIds: [] },
     ]);
     expect(editor.customers.map((customer) => customer.name)).toEqual(['Ada', 'Zoe']);
     expect(editor.deposit).toEqual({ mode: 'percent', value: 50 });
@@ -237,5 +238,44 @@ describe('orders.save: payment already received (P3-T03)', () => {
     call('orders.save', order({ orderId: first.orderId, paidSoFar: 'full' }));
     expect(env.tabs.readRows('Orders')[0]?.status).toBe('Request');
     expect(env.tabs.readRows('Payments')).toHaveLength(0);
+  });
+});
+
+describe('orders.save holds “total” stock (P5-T02)', () => {
+  async function fudgeShop() {
+    const signedIn = await shop();
+    signedIn.env.tabs.appendRows('Goods', [{ good_id: 'fudge', name: 'Fudge', price: '10', stock_mode: 'total', stock: '5' }]);
+    const stock = () => signedIn.env.tabs.readRows('Goods').find((row) => row.good_id === 'fudge')?.stock;
+    return { ...signedIn, stock };
+  }
+  const fudge = (qty: number) => order({ lines: [{ goodId: 'fudge', qty }] });
+
+  it('takes stock for a new order and adjusts it by the difference when the order changes', async () => {
+    const { call, stock } = await fudgeShop();
+    const saved = data(call('orders.save', fudge(2)), ordersSaveDataSchema);
+    expect(stock()).toBe('3');
+
+    const bigger = data(call('orders.save', { ...fudge(5), orderId: saved.orderId }), ordersSaveDataSchema);
+    expect(bigger).toMatchObject({ saved: true, warnings: [] });
+    expect(stock()).toBe('0');
+
+    data(call('orders.save', { ...order(), orderId: saved.orderId }), ordersSaveDataSchema);
+    expect(stock()).toBe('5');
+  });
+
+  it('warns when there isn’t enough, and never goes below zero when saved anyway', async () => {
+    const { call, stock } = await fudgeShop();
+    expect(data(call('orders.save', fudge(7)), ordersSaveDataSchema)).toMatchObject({ saved: false });
+    expect(stock()).toBe('5');
+    expect(data(call('orders.save', { ...fudge(7), override: true }), ordersSaveDataSchema).saved).toBe(true);
+    expect(stock()).toBe('0');
+  });
+
+  it('leaves stock alone when editing a canceled order', async () => {
+    const { env, call, stock } = await fudgeShop();
+    const saved = data(call('orders.save', fudge(2)), ordersSaveDataSchema);
+    env.tabs.updateCells('Orders', 0, { status: 'Canceled' });
+    data(call('orders.save', { ...fudge(4), orderId: saved.orderId }), ordersSaveDataSchema);
+    expect(stock()).toBe('3');
   });
 });

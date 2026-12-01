@@ -180,6 +180,22 @@ describe('order.submit (P5-T01 part 3)', () => {
     expect(JSON.parse(orders()[0]?.answers_json ?? '')).toEqual([{ label: 'Pickup time', value: 'Morning' }]);
   });
 
+  it('asks questions for certain goods or categories only when one of them is in the request (P5-T02)', async () => {
+    const { env, submit, ok, orders } = await shop();
+    env.tabs.appendRows('Categories', [{ category_id: 'cat-cakes', name: 'Cakes', sort: '1', active: 'TRUE' }]);
+    env.tabs.updateCells('Goods', 2, { category_id: 'cat-cakes' });
+    env.tabs.appendRows('FormQuestions', [
+      { question_id: 'q1', label: 'Cookie tin?', type: 'text', required: 'TRUE', scope: 'good', scope_ids: 'Cookies', sort: '1', active: 'TRUE' },
+      { question_id: 'q2', label: 'Cake message', type: 'text', required: 'TRUE', scope: 'category', scope_ids: 'cat-cakes', sort: '2', active: 'TRUE' },
+    ]);
+    const cake = { goodId: 'g3', choices: {}, qty: 1, note: '' };
+    expect(submit()).toMatchObject({ ok: false, error: { message: expect.stringContaining('Cookie tin?') } });
+    expect(submit({ lines: [cake] })).toMatchObject({ ok: false, error: { message: expect.stringContaining('Cake message') } });
+
+    ok({ lines: [cake], answers: [{ questionId: 'q2', value: 'Happy birthday' }, { questionId: 'q1', value: 'not asked' }] });
+    expect(JSON.parse(orders()[0]?.answers_json ?? '')).toEqual([{ label: 'Cake message', value: 'Happy birthday' }]);
+  });
+
   it('puts formula-looking text in safely', async () => {
     const { ok, orders } = await shop();
     ok({ customer: { name: '=HYPERLINK("x")', email: 'ada@example.com', phone: '' } });
@@ -203,7 +219,7 @@ describe('storefront.get ordering details (P5-T01 part 3)', () => {
       today: '2026-11-30',
       rules: { paused: false, leadTimeDays: 3, maxOrdersPerDay: 5, bookingHorizonMonths: 3, blockedDates: [] },
       booked: [{ date: '2026-12-05', orders: 1, goods: { g4: 1 } }],
-      questions: [{ questionId: 'q1', label: 'Pickup time', type: 'choice', options: ['Morning', 'Noon'], required: true }],
+      questions: [{ questionId: 'q1', label: 'Pickup time', type: 'choice', options: ['Morning', 'Noon'], required: true, scope: 'all', scopeIds: [] }],
       pickupAddress: '12 Oak Lane',
       deliveryOn: false,
       termsText: 'No refunds.',

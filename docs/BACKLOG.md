@@ -42,6 +42,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P5-T01 (part 2) | Good sheet (details, options, quantity, note, Add to request) and the request cart with a bottom bar and an estimated total | `src/storefront/RequestSheets.tsx`, `src/storefront/cart.ts`. Details in D-053 |
 | P5-T01 (part 3) | Request form page (`#/request`: day, pickup or delivery, questions, contact, review) and public `order.submit` with spam limits; Ordering settings (pickup address, delivery, terms) | `src/storefront/RequestScreen.tsx`, `apps-script/src/OrderSubmit.ts`, script 0.19.0. Details in D-054 |
 | P5-T01 (part 4) | Up to 3 inspiration photos on the request form (when a good allows them), saved in Drive by `order.submit`; shown on the order page, tap to zoom | `src/storefront/RequestPhotos.tsx`, `src/admin/orders/InspirationPhotos.tsx`, script 0.20.0. Details in D-056 |
+| P5-T02 | Full `order.submit` rules: questions for certain goods or categories (storefront, script and order editor); every order that isn't canceled holds "total" stock, canceling gives it back. Question price add-ons skipped for now (owner's idea below in Later) | `src/logic/questions.ts`, `apps-script/src/Stock.ts`, script 0.21.0. Details in D-059 |
 
 ## Next
 
@@ -133,10 +134,10 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | ID | Title | Depends on |
 | --- | --- | --- |
 | P5-T01 | Storefront (all Section 10.1 sections) and request form with abuse protection | P0-S8, P3-T01, P3-T06 |
-| P5-T02 | Full `order.submit` rules | P5-T01 |
 | P5-T03 | Invoice page, "I sent payment", receipt print | P3-T03 |
 | P5-T04 | Themed customer emails, share by text | P5-T03 |
 | P6-T01 | Owner email and push alerts, in-app badge | P0-S3 |
 | P6-T02 | Reminder and weekly backup triggers, quota guards | P6-T01 |
 | P7-T01 | Owner setup guide with screenshots, setup error messages, update checker, `CHANGELOG.md` | P2-T01 |
 | P8-T01 | Extras by value (Section 12, Phase 8) | P5-T04 |
+| Idea | Add-ons as goods of their own, chosen per good, with suggestions such as a discount for 3 or more (owner, P5-T02; replaces question price add-ons) | P5-T02 |

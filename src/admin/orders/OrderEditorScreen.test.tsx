@@ -35,7 +35,7 @@ const editorData = (changes: Partial<EditorData> = {}): EditorData => ({
     },
   ],
   adjustments: [{ adjId: 'tax', name: 'Sales tax', kind: 'tax', mode: 'percent', amount: 10, taxable: false, autoApply: true }],
-  questions: [{ questionId: 'q1', label: 'Allergies?', type: 'text', options: [], required: false }],
+  questions: [{ questionId: 'q1', label: 'Allergies?', type: 'text', options: [], required: false, scope: 'all', scopeIds: [] }],
   customers: [{ customerId: 'cus_1', name: 'Ada Baker', email: 'ada@example.com', phone: '555-0100' }],
   deposit: { mode: 'percent', value: 50 },
   rules: { paused: false, leadTimeDays: 3, maxOrdersPerDay: 5, bookingHorizonMonths: 3, blockedDates: [] },
@@ -179,6 +179,17 @@ describe('OrderEditorScreen', () => {
       lines: [{ goodId: null, name: 'Gift box', qty: 1, unitPrice: null }],
       internalNotes: 'Blue box',
     });
+  });
+
+  it('shows a question for certain goods once one of them is in the order (P5-T02)', async () => {
+    const flavor = { questionId: 'q2', label: 'Cookie size', type: 'text' as const, options: [], required: false, scope: 'good' as const, scopeIds: ['choc'] };
+    stubShop({ 'orders.editorData': ok(editorData({ questions: [flavor] })) });
+    renderScreen('/admin/orders/new');
+    const user = userEvent.setup();
+    expect(await screen.findByRole('heading', { name: 'New order' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Cookie size' })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Add a good'), 'Chocolate Chip');
+    expect(screen.getByRole('textbox', { name: 'Cookie size' })).toBeInTheDocument();
   });
 
   it('shows the shop’s error when saving fails, keeping what was typed', async () => {

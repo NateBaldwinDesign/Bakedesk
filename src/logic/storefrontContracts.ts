@@ -7,7 +7,7 @@ import type { DateProblem } from './availability';
 import { shopThemeSchema } from './contracts';
 import { base64Length, JPEG_BASE64 } from './drive';
 import { availabilityRulesSchema, goodSchema } from './model';
-import { QUESTION_TYPES } from './orderContracts';
+import { formQuestionSchema, type FormQuestion } from './orderContracts';
 
 /** "Only N left" shows at this many or fewer. */
 export const LOW_STOCK = 5;
@@ -30,15 +30,7 @@ export type PublicGood = z.infer<typeof publicGoodSchema>;
 const count = z.number().int().nonnegative();
 const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
-/** An order-form question that applies to every request. */
-export const formQuestionSchema = z.object({
-  questionId: z.string(),
-  label: z.string(),
-  type: z.enum(QUESTION_TYPES),
-  options: z.array(z.string()),
-  required: z.boolean(),
-});
-export type FormQuestion = z.infer<typeof formQuestionSchema>;
+export { formQuestionSchema, type FormQuestion };
 
 /** What the request form needs to show only days that can still be ordered (plan Section 10.1). */
 export const orderingSchema = z.object({

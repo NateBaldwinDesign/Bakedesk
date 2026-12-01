@@ -142,6 +142,22 @@ describe('orders.setStatus (P3-T03)', () => {
     expect(env.tabs.readRows('Log').at(-1)?.message).toMatch(/2026-0001.*Canceled/);
   });
 
+  it('gives “total” stock back when an order is canceled, and takes it again if the order comes back (P5-T02)', async () => {
+    const { env, call } = await shop();
+    env.tabs.appendRows('Goods', [{ good_id: 'pie', name: 'Pie', price: '30', stock_mode: 'total', stock: '1' }]);
+    env.tabs.appendRows('OrderItems', [{ order_id: 'o1', line_no: '2', good_id: 'pie', good_name: 'Pie', qty: '2', order_status: 'Pending Deposit' }]);
+    const stock = () => env.tabs.readRows('Goods').find((row) => row.good_id === 'pie')?.stock;
+
+    call('orders.setStatus', { orderId: 'o1', status: 'Canceled' });
+    expect(stock()).toBe('3');
+    call('orders.setStatus', { orderId: 'o1', status: 'Canceled' });
+    expect(stock()).toBe('3');
+    call('orders.setStatus', { orderId: 'o1', status: 'Confirmed' });
+    expect(stock()).toBe('1');
+    call('orders.setStatus', { orderId: 'o1', status: 'Paid' });
+    expect(stock()).toBe('1');
+  });
+
   it('refuses a status that isn’t one of the six', async () => {
     const { call } = await shop();
     expect(errorOf(call('orders.setStatus', { orderId: 'o1', status: 'Baking' }))?.message).toMatch(/Choose a status/);

@@ -29,6 +29,7 @@ import { ApiError, friendlyError } from '../../api/client';
 import { useOnline } from '../../components/OfflineBanner';
 import { formatCents } from '../../components/formatMoney';
 import { PAYMENT_METHOD_LABELS, PAYMENT_METHODS, type EditorData, type OrderDetail } from '../../logic/orderContracts';
+import { questionsFor } from '../../logic/questions';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
 import {
@@ -154,6 +155,10 @@ function ItemLines({ form, editor }: { form: Form; editor: EditorData }) {
 }
 
 function Questions({ form, editor }: { form: Form; editor: EditorData }) {
+  const inOrder = form.values.lines.flatMap((line) => findGood(editor, line.goodId) ?? []);
+  const fits = new Set(questionsFor(editor.questions, inOrder));
+  // A question for other goods still shows once it has an answer, so the answer isn't hidden.
+  const questions = editor.questions.filter((question) => fits.has(question) || (form.values.answers[question.label] ?? '') !== '');
   const asked = new Set(editor.questions.map((question) => question.label));
   // Answers to questions that have since been removed still show, so saving doesn't lose them.
   const extra = Object.keys(form.values.answers).filter((label) => !asked.has(label));
@@ -161,10 +166,10 @@ function Questions({ form, editor }: { form: Form; editor: EditorData }) {
     value: form.values.answers[label] ?? '',
     onChange: (value: string) => form.setFieldValue('answers', { ...form.values.answers, [label]: value }),
   });
-  if (editor.questions.length === 0 && extra.length === 0) return null;
+  if (questions.length === 0 && extra.length === 0) return null;
   return (
     <Section title="Order form answers">
-      {editor.questions.map((question) => {
+      {questions.map((question) => {
         const { value, onChange } = answer(question.label);
         switch (question.type) {
           case 'choice':

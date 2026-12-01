@@ -17,6 +17,7 @@ import { centsToDollars, type CellValue } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
 import { findOrder, paymentRow, type OrderRow } from './Orders';
 import { shopToday } from './Schedule';
+import { changeTotalStock, heldQty } from './Stock';
 import { clearStorefrontCache, readSettings } from './Settings';
 import { appendRow, logLine, newId, parsePayload, readTable, updateRow, type RowValues } from './Table';
 
@@ -111,6 +112,12 @@ export function setStatus(payload: unknown, env: ShopEnv): OrderStatusData {
   return env.withLock((): OrderStatusData => {
     const order = findOrder(env, input.orderId);
     writeOrder(env, order, input.status);
+    const canceling = input.status === 'Canceled' && order.status !== 'Canceled';
+    const restoring = input.status !== 'Canceled' && order.status === 'Canceled';
+    if (canceling || restoring) {
+      const held = heldQty(env, order.order_id);
+      changeTotalStock(env, new Map([...held].map(([goodId, qty]) => [goodId, canceling ? -qty : qty])), 'orders.setStatus', order.order_number);
+    }
     logLine(env, 'info', 'orders.setStatus', `Changed order ${order.order_number} from ${order.status} to ${input.status}.`);
     return { status: input.status };
   });

@@ -12,8 +12,8 @@ import {
   type EditorData,
   type OrdersSaveData,
   type PaidSoFar,
+  type FormQuestion,
 } from '../../src/logic/orderContracts';
-import type { FormQuestion } from '../../src/logic/storefrontContracts';
 import { boolCell, centsToDollars, intCell, moneyCell, textCell } from '../../src/logic/sheetCells';
 import { statusAfterPayments } from '../../src/logic/payments';
 import { orderTotals, unitPrice } from '../../src/logic/totals';
@@ -21,6 +21,7 @@ import { ShopError, type ShopEnv } from './Env';
 import { readGoods as readGoodRecords } from './Goods';
 import { findOrder, itemsByOrder, orderRow, type OrderRow } from './Orders';
 import { readRules, shopToday } from './Schedule';
+import { changeTotalStock, heldQty, qtyByGood, withHeldBack } from './Stock';
 import { readSettings } from './Settings';
 import { listAdjustments } from './SetupData';
 import { appendRow, appendRows, logLine, logSkipped, newId, parsePayload, readTable, updateRow, type TableRead } from './Table';
@@ -44,16 +45,34 @@ const questionRow = z.object({
   type: textCell.transform((text) => text.toLowerCase() || 'text').pipe(z.enum(QUESTION_TYPES)),
   options: textCell,
   required: boolCell,
-  scope: textCell,
+  scope: textCell.transform((text) => SCOPE_WORDS[text.toLowerCase()] ?? text).pipe(z.enum(['all', 'good', 'category'])),
+  scope_ids: textCell,
   sort: intCell,
   active: boolCell,
 });
 
-/** Active questions asked on every order, in `sort` order; per-good questions come with P5-T02. */
+/** The Scope words the baker might type in the Sheet. */
+const SCOPE_WORDS: Record<string, FormQuestion['scope']> = { '': 'all', all: 'all', good: 'good', goods: 'good', category: 'category', categories: 'category' };
+
+/** Turns the `scope_ids` cell (IDs or names, split by commas or bars) into IDs; names the Sheet doesn't have are dropped. */
+function scopeIds(cell: string, tab: 'Goods' | 'Categories', idColumn: 'good_id' | 'category_id', env: ShopEnv): string[] {
+  const known = env.tabs
+    .readRows(tab)
+    .map((row) => ({ id: (row[idColumn] ?? '').trim(), name: (row.name ?? '').trim().toLowerCase() }))
+    .filter((row) => row.id !== '');
+  const ids = cell
+    .split(/[|,]/)
+    .map((part) => part.trim())
+    .filter((part) => part !== '')
+    .flatMap((part) => (known.find((row) => row.id === part) ?? known.find((row) => row.name === part.toLowerCase()))?.id ?? []);
+  return [...new Set(ids)];
+}
+
+/** Active questions in `sort` order, each with the goods or categories it's asked for. */
 export function readQuestions(env: ShopEnv): TableRead<FormQuestion> {
   const read = readTable(env, 'FormQuestions', questionRow);
   const rows = read.rows
-    .filter((row) => row.active && row.question_id !== '' && row.label !== '' && ['', 'all'].includes(row.scope.toLowerCase()))
+    .filter((row) => row.active && row.question_id !== '' && row.label !== '')
     .sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
     .map((row) => ({
       questionId: row.question_id,
@@ -61,6 +80,13 @@ export function readQuestions(env: ShopEnv): TableRead<FormQuestion> {
       type: row.type,
       options: row.options.split('|').map(choiceLabel).filter((option) => option !== ''),
       required: row.required,
+      scope: row.scope,
+      scopeIds:
+        row.scope === 'good'
+          ? scopeIds(row.scope_ids, 'Goods', 'good_id', env)
+          : row.scope === 'category'
+            ? scopeIds(row.scope_ids, 'Categories', 'category_id', env)
+            : [],
     }));
   return { rows, skipped: read.skipped };
 }
@@ -238,7 +264,10 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
     const settings = readSettings(env);
     const today = shopToday(env, settings);
     const existing = input.orderId === undefined ? null : findOrder(env, input.orderId);
-    const goods = new Map(readOrderGoods(env, 'orders.save').rows.map((good) => [good.goodId, good]));
+    const holdsStock = existing?.status !== 'Canceled';
+    const held = existing && holdsStock ? heldQty(env, existing.order_id) : new Map<string, number>();
+    // The order's own stock counts as available while it's being edited.
+    const goods = withHeldBack(new Map(readOrderGoods(env, 'orders.save').rows.map((good) => [good.goodId, good])), held);
     const others = bookedOrders(env, input.orderId ?? '');
     const warnings: string[] = [];
 
@@ -332,6 +361,11 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
           created_at: now,
         });
       }
+    }
+    if (holdsStock) {
+      const change = qtyByGood(lines.map((line) => ({ goodId: line.goodId ?? '', qty: line.qty })));
+      for (const [goodId, qty] of held) change.set(goodId, (change.get(goodId) ?? 0) - qty);
+      changeTotalStock(env, change, 'orders.save', orderNumber);
     }
     replaceItems(env, orderId, lines, input.dueDate, status);
     logLine(env, 'info', 'orders.save', `${existing ? 'Changed' : 'Added'} order ${orderNumber} for ${input.customer.name}.`);

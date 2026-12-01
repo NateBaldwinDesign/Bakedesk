@@ -27,7 +27,7 @@ import { longDate } from '../components/dates/formatDate';
 import { orderSubmitDataSchema, SUBMIT_LIMITS, type FormQuestion, type OrderSubmitData, type StorefrontData } from '../logic/storefrontContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { cartEstimate, cartLines, type CartItem } from './cart';
-import { calendarFile, dayProblem, photosAllowed, REQUEST_STEPS, requestPayload, stepProblem, type RequestStep, type RequestValues } from './requestForm';
+import { askedQuestions, calendarFile, dayProblem, photosAllowed, REQUEST_STEPS, requestPayload, stepProblem, type RequestStep, type RequestValues } from './requestForm';
 import { RequestPhotos } from './RequestPhotos';
 import { StorefrontFooter } from './Storefront';
 import { storefrontKey, useStorefront } from './storefrontApi';
@@ -301,7 +301,7 @@ function RequestForm({
 
       {step === 'details' && (
         <Stack gap="md">
-          {ordering.questions.map((question) => (
+          {askedQuestions(ordering, data.goods, cart).map((question) => (
             <QuestionInput
               key={question.questionId}
               question={question}

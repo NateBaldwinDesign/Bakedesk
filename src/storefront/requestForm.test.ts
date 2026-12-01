@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Ordering, PublicGood } from '../logic/storefrontContracts';
-import { calendarFile, dayProblem, photosAllowed, requestPayload, stepProblem, type RequestValues } from './requestForm';
+import { askedQuestions, calendarFile, dayProblem, photosAllowed, requestPayload, stepProblem, type RequestValues } from './requestForm';
 
 const ordering: Ordering = {
   today: '2026-11-30',
@@ -141,7 +141,7 @@ describe('stepProblem', () => {
   };
   const asked: Ordering = {
     ...ordering,
-    questions: [{ questionId: 'q1', label: 'Pickup time', type: 'text', options: [], required: true }],
+    questions: [{ questionId: 'q1', label: 'Pickup time', type: 'text', options: [], required: true, scope: 'all', scopeIds: [] }],
     termsRequired: true,
   };
   const cart = [item('pie')];
@@ -160,6 +160,21 @@ describe('stepProblem', () => {
   it('needs every required answer', () => {
     expect(stepProblem('details', blank, asked, goods, cart)).toBe('Answer “Pickup time”.');
     expect(stepProblem('details', { ...blank, answers: { q1: '9am' } }, asked, goods, cart)).toBeNull();
+  });
+
+  it('asks a question for certain goods or categories only when one is in the request (P5-T02)', () => {
+    const scoped: Ordering = {
+      ...ordering,
+      questions: [
+        { questionId: 'q2', label: 'Bread slicing', type: 'text', options: [], required: true, scope: 'good', scopeIds: ['bread'] },
+        { questionId: 'q3', label: 'Cake message', type: 'text', options: [], required: true, scope: 'category', scopeIds: ['cakes'] },
+      ],
+    };
+    const withCake = [...goods, good({ goodId: 'cake', name: 'Cake', categoryId: 'cakes' })];
+    expect(askedQuestions(scoped, withCake, [item('pie')])).toEqual([]);
+    expect(stepProblem('details', blank, scoped, withCake, [item('pie')])).toBeNull();
+    expect(stepProblem('details', blank, scoped, withCake, [item('pie'), item('bread')])).toBe('Answer “Bread slicing”.');
+    expect(askedQuestions(scoped, withCake, [item('cake')]).map((question) => question.label)).toEqual(['Cake message']);
   });
 
   it('needs a name, a way to reach the customer, and the terms when required', () => {

@@ -432,6 +432,14 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - Owner report: saving a good failed with "That category is no longer in the Sheet" even after refreshing. The good's category cell held a value that matched no category, so the picker showed "No category" while the old value was still sent.
 - The good editor now matches the category by ID, or by name if it was typed into the Sheet. If nothing matches, it starts as "No category" with a note saying so. The script's check is unchanged.
 
+## D-059 Full order.submit rules (P5-T02)
+- Questions can be for certain goods or categories. In the FormQuestions tab, set `scope` to `good` or `category` and list the goods or categories in `scope_ids` by ID or name, separated by commas or `|`. Names the Sheet doesn't have are ignored. Shop-wide questions (`scope` blank or `all`) work as before.
+- The request form, the script and the order editor all use one rule (`questionsFor` in `src/logic/questions.ts`). The script drops answers to questions the request wasn't asked. The order editor also keeps showing a question that already has an answer.
+- Question price add-ons ("+5" on a choice) are skipped. Owner: "we could just skip the whole add-on feature for now." His idea for later: add-ons as goods of their own, set per good, with suggestions like a discount for 3 or more (BACKLOG, Later). Instant invoices stay in Phase 8.
+- "Total" stock (`stock` is how many are left) is now held by every order that isn't canceled, including orders the baker adds or edits. Editing an order changes stock by the difference. Canceling gives the stock back; un-canceling takes it again. Stock never goes below 0; a shortfall is noted in the Log.
+- Orders the baker added before script 0.21.0 never took stock, so canceling one of them gives back stock it never took. Check the Goods tab after canceling an old order.
+- Script 0.21.0. The app accepts older scripts (questions without a scope count as shop-wide), so `MIN_SCRIPT_VERSION` is unchanged.
+
 ## Packages
 
 | Package | Why |

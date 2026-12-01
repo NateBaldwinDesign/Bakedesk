@@ -62,7 +62,7 @@ const shop = (changes: Partial<StorefrontData['ordering']> = {}, paused = false)
     today: '2026-11-30',
     rules: { paused, leadTimeDays: 0, maxOrdersPerDay: 1, bookingHorizonMonths: 3, blockedDates: [] },
     booked: [{ date: '2026-11-30', orders: 1, goods: {} }],
-    questions: [{ questionId: 'q1', label: 'Pickup time', type: 'choice', options: ['Morning', 'Afternoon'], required: true }],
+    questions: [{ questionId: 'q1', label: 'Pickup time', type: 'choice', options: ['Morning', 'Afternoon'], required: true, scope: 'all', scopeIds: [] }],
     pickupAddress: '12 Oak St',
     deliveryOn: true,
     termsText: 'No refunds after baking.',
