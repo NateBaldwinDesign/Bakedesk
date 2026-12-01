@@ -463,6 +463,12 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - Owner chose: Payment notes are shown to customers on their order page, below the payment methods, only when something is due. No "pay buttons" preview (owner chose to keep the screen simple).
 - Script 0.23.0 adds `paymentNotes` to `invoice.get`. Older scripts leave it out and the page shows no notes, so `MIN_SCRIPT_VERSION` is unchanged. No setup run is needed.
 
+## D-063 Receipt print (P5-T03 part 3)
+- Plan Section 10.2: once any payment is recorded, the customer's order page shows **Print or save receipt**. Owner chose to add a **Print receipt** button on the baker's order screen too, shown at the same point.
+- One shared receipt (`src/components/Receipt.tsx`) for both: shop name, order number, customer, items, subtotal, adjustments, total, each payment, paid so far, and balance due or "Paid in full". The baker's copy also shows each payment's method; the customer's page doesn't get methods from the script.
+- The receipt is added to the page only when the button is pressed, and only shows on paper (`print.css`); while it's there it is the only thing printed. Always black on white. Saving a PDF uses the phone's print sheet; a PDF saved to Drive stays in Phase 8.
+- A plain table instead of Mantine's Table keeps the invoice page small (202.3 of 210 KB). No script change.
+
 ## Packages
 
 | Package | Why |

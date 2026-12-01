@@ -2,9 +2,11 @@ import type { ReactNode } from 'react';
 import { Alert, Anchor, Badge, Button, Card, CopyButton, Divider, Group, Skeleton, Stack, Text, Title } from '@mantine/core';
 import { IconChevronLeft } from '@tabler/icons-react';
 import { Link, useParams } from 'react-router';
-import { ApiError, friendlyError } from '../../api/client';
+import { useQuery } from '@tanstack/react-query';
+import { ApiError, friendlyError, ping } from '../../api/client';
 import { clockTime, longDate } from '../../components/dates/formatDate';
 import { formatCents } from '../../components/formatMoney';
+import { PrintReceipt } from '../../components/Receipt';
 import { paymentMethodLabel, type OrderDetail } from '../../logic/orderContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
@@ -128,6 +130,21 @@ function CopyCustomerLink({ token }: { token: string }) {
   );
 }
 
+function OrderReceipt({ shopId, order }: { shopId: string; order: OrderDetail }) {
+  const shop = useQuery({ queryKey: ['ping', shopId], queryFn: ({ signal }) => ping(shopId, { signal }), staleTime: 5 * 60_000 });
+  return (
+    <PrintReceipt
+      label="Print receipt"
+      receipt={{
+        ...order,
+        shopName: shop.data?.data.shopName || 'Your shop',
+        adjustments: order.adjustments.map(({ name, kind, amount }) => ({ name, amount: kind === 'discount' ? -Math.abs(amount) : amount })),
+        payments: order.payments.map(({ date, amount, method }) => ({ date, amount, method: paymentMethodLabel(method) })),
+      }}
+    />
+  );
+}
+
 function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
   const { actionBar, removePaymentButton } = useOrderActions(shopId, order);
   return (
@@ -145,6 +162,7 @@ function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
       )}
       {actionBar}
       {order.invoiceToken && <CopyCustomerLink token={order.invoiceToken} />}
+      {order.payments.length > 0 && <OrderReceipt shopId={shopId} order={order} />}
       {order.customerMarkedPaidAt && (
         <Alert color={STATUS_COLOR.warning} title="The customer says they sent payment">
           Check that it arrived, then record the payment.

@@ -10,6 +10,7 @@ import { Link, useParams } from 'react-router';
 import { ApiError, callShop } from '../api/client';
 import { SHOP_ID } from '../config';
 import { NotSetUp } from '../components/NotSetUp';
+import { PrintReceipt } from '../components/Receipt';
 import { StandalonePage } from '../components/StandalonePage';
 import { clockTime, longDate } from '../components/dates/formatDate';
 import { formatCents } from '../components/formatMoney';
@@ -315,6 +316,10 @@ function OrderPage({ shopId, token, invoice }: { shopId: string; token: string; 
           {invoice.payments.map((payment, index) => (
             <Row key={index} label={payment.date ? longDate(payment.date) : 'Payment'} value={formatCents(payment.amount)} />
           ))}
+          <PrintReceipt
+            label="Print or save receipt"
+            receipt={{ ...order, shopName: shop.name, payments: invoice.payments }}
+          />
         </Stack>
       )}
       <Text size="sm" c="dimmed">

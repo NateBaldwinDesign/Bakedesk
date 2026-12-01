@@ -102,6 +102,17 @@ describe('OrderDetailScreen', () => {
     expect(within(payments).getByText('Tuesday, December 1 · Venmo')).toBeInTheDocument();
   });
 
+  it('prints a receipt once a payment is recorded', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    stubShop({ 'orders.get': ok(detail()) });
+    renderScreen();
+    await userEvent.click(await screen.findByRole('button', { name: 'Print receipt' }));
+    expect(print).toHaveBeenCalled();
+    const paper = screen.getByRole('article', { name: 'Receipt' });
+    expect(within(paper).getByText('Tuesday, December 1 · Venmo')).toBeInTheDocument();
+    expect(within(paper).getByText('−$6.00')).toBeInTheDocument();
+  });
+
   it('handles an unpriced pickup order with no items or payments', async () => {
     stubShop({
       'orders.get': ok(
@@ -112,6 +123,7 @@ describe('OrderDetailScreen', () => {
     expect(await screen.findByText('Pickup')).toBeInTheDocument();
     expect(screen.getByText('No items yet.')).toBeInTheDocument();
     expect(screen.getByText('No payments recorded yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Print receipt' })).not.toBeInTheDocument();
     expect(screen.getAllByText('Not priced yet').length).toBeGreaterThan(0);
     expect(screen.queryByText('The customer says they sent payment')).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Notes' })).not.toBeInTheDocument();

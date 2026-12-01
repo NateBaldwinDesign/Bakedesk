@@ -105,6 +105,20 @@ describe('Customer order page (P5-T03)', () => {
     expect(within(pay).getByText(/Deposits are non-refundable\./)).toBeInTheDocument();
   });
 
+  it('offers a printable receipt once a payment is recorded', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    show(ok(invoice({ amountPaid: 1000, balanceDue: 1000 }, { payments: [{ date: '2026-12-01', amount: 1000 }] })));
+    await userEvent.click(await screen.findByRole('button', { name: 'Print or save receipt' }));
+    expect(print).toHaveBeenCalled();
+    expect(within(screen.getByRole('article', { name: 'Receipt' })).getByText('Order BD-1042 · Ada Lovelace')).toBeInTheDocument();
+  });
+
+  it('has no receipt before any payment', async () => {
+    show(ok(invoice()));
+    expect(await screen.findByRole('region', { name: 'Pay' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Print or save receipt' })).not.toBeInTheDocument();
+  });
+
   it('says the shop will explain how to pay when no methods are set up', async () => {
     show(ok(invoice({}, { paymentMethods: [] })));
     expect(await screen.findByText('Crumb & Co will let you know how to pay.')).toBeInTheDocument();

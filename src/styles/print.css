@@ -75,6 +75,11 @@
   margin-top: var(--mantine-spacing-md);
 }
 
+/* The receipt is added straight to <body> and shows only on paper. While it's there, it's the only thing printed. */
+.bd-print-only {
+  display: none;
+}
+
 @page {
   margin: 0.4in;
 }
@@ -99,6 +104,14 @@
   .mantine-AppShell-main {
     padding: 0 !important;
     min-height: 0 !important;
+  }
+
+  .bd-print-only {
+    display: block;
+  }
+
+  body.bd-receipt-printing > :not(.bd-print-only) {
+    display: none !important;
   }
 
   .bd-paper {
