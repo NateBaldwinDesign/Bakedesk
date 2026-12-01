@@ -22,7 +22,7 @@ export const BUDGETS: Budget[] = [
   {
     name: 'Admin first load',
     routes: ['src/admin/shell/AdminShell.tsx', 'src/admin/orders/OrdersScreen.tsx'],
-    maxKb: 200,
+    maxKb: 210, // D-047: the owner allowed going over 200 KB
     enforced: true,
   },
   {

@@ -334,6 +334,12 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** Script 0.14.0 (`orders.save` takes `paidSoFar` and `paidMethod` instead of `alreadyAgreed`). Orders can no longer start Confirmed without a payment; "Change status" still can.
 - **Date:** 2026-12-01
 
+## D-047 Admin first-load budget raised to 210 KB
+- **Context:** After D-046 the admin first load was 200.0 KB, and GitHub's build rounded it just over the 200 KB limit, so the deploy failed. The owner said: "It's ok if we go over 200kb."
+- **Decision:** Raise the admin limit in `tools/check-budget.ts` to 210 KB. The storefront and invoice limits stay as they are.
+- **Consequences:** There's room for P3-T07 and later Phase 3 screens. If the limit needs to go up again, log it here.
+- **Date:** 2026-12-01
+
 ## Packages
 
 | Package | Why |
