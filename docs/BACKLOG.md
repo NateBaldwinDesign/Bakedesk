@@ -36,6 +36,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P3-T03 | Payments and status changes: Send invoice, record deposit or payment (with "Save anyway" above the balance), remove a payment, Mark complete, Change status, Cancel order | `src/logic/payments.ts`, `src/admin/orders/OrderActions.tsx`, `apps-script/src/Payments.ts`, script 0.13.0. Emailing the invoice waits for P5. Details in D-045. Follow-up (script 0.14.0): Record deposit / Mark as paid buttons and "Payment so far" on new orders (D-046) |
 | P3-T07 | Featured goods and reorder: a star on each good and a Featured switch in the editor; Reorder mode with Move up / Move down for the storefront goods | `src/admin/goods/ReorderGoods.tsx`, `GoodsScreen.tsx`, `apps-script/src/Goods.ts` (`goods.reorder`, `goods.setFeatured`), script 0.15.0. No drag package (owner's choice). Details in D-048 |
 | P4-T01 (part 1) | Print Center: Open Orders sheet with date presets, status and column switches, Print and Download CSV; Print this day on the Schedule | `src/admin/print/`, `src/logic/printCenter.ts`, `src/styles/print.css`, `reports.orders` in `apps-script/src/Reports.ts`, script 0.16.0. The Bake List is part 2. Details in D-049 |
+| P4-T01 (part 2) | Print Center: Bake List with Split by day (then a range total), Order count, Pieces and Item notes switches, Print and Download CSV | `src/admin/print/BakeListSheet.tsx`, `bakeListCsv` in `src/logic/printCenter.ts`. Uses `goods.list`, so no script change. Details in D-050 |
 
 ## Next
 
@@ -126,7 +127,6 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 | ID | Title | Depends on |
 | --- | --- | --- |
-| P4-T01 (part 2) | Bake List in the Print Center, with split by day, pieces, order counts and CSV | P4-T01 (part 1) |
 | P4-T02 | Live report tabs in the Sheet | P4-T01 |
 | P5-T01 | Storefront (all Section 10.1 sections) and request form with abuse protection | P0-S8, P3-T01, P3-T06 |
 | P5-T02 | Full `order.submit` rules | P5-T01 |

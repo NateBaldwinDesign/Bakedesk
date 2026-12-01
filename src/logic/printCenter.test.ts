@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seed } from '../../tests/seed';
-import { csvText, itemText, openOrdersCsv, orderDetails, presetRange } from './printCenter';
-import { openOrdersReport } from './reports';
+import { bakeItemText, bakeListCsv, csvText, itemText, openOrdersCsv, orderDetails, presetRange } from './printCenter';
+import { bakeList, openOrdersReport } from './reports';
 
 describe('presetRange', () => {
   // 2026-12-16 is a Wednesday.
@@ -83,5 +83,42 @@ describe('openOrdersCsv (Section 9.5)', () => {
     expect(rows[0]).not.toContain('Phone');
     expect(rows[0]).not.toContain('Balance due');
     expect(rows[1]).toHaveLength(rows[0]?.length ?? 0);
+  });
+});
+
+describe('bakeListCsv (Section 9.5)', () => {
+  const list = bakeList(seed.orders, seed.goods, seed.categories, { from: '2026-12-19', to: '2026-12-20' });
+  const all = { splitByDay: true, orderCount: true, pieces: true, notes: true };
+
+  it('names an item with its variant', () => {
+    expect(bakeItemText({ name: 'Sourdough Loaf', variant: 'Flavor: Rosemary' })).toBe('Sourdough Loaf, Flavor: Rosemary');
+    expect(bakeItemText({ name: 'Cake', variant: '' })).toBe('Cake');
+  });
+
+  it('lists each day, then the range total', () => {
+    const rows = bakeListCsv(list, all);
+    expect(rows[0]).toEqual(['Day', 'Item', 'Qty', 'Unit', 'Pieces', 'Orders', 'Notes']);
+    expect(rows.slice(1)).toEqual([
+      ['2026-12-19', 'Chocolate Chip Cookies', '3', 'dozen', '36', '2', ''],
+      ['2026-12-19', 'Snickerdoodle Cookies', '1', 'dozen', '12', '1', ''],
+      ['2026-12-19', 'Sourdough Loaf, Flavor: Plain', '1', 'loaf', '', '1', ''],
+      ['2026-12-20', 'Sourdough Loaf, Flavor: Rosemary', '6', 'loaf', '', '1', ''],
+      ['Total', 'Chocolate Chip Cookies', '3', 'dozen', '36', '2', ''],
+      ['Total', 'Snickerdoodle Cookies', '1', 'dozen', '12', '1', ''],
+      ['Total', 'Sourdough Loaf, Flavor: Plain', '1', 'loaf', '', '1', ''],
+      ['Total', 'Sourdough Loaf, Flavor: Rosemary', '6', 'loaf', '', '1', ''],
+    ]);
+  });
+
+  it('gives only the total and the chosen columns when not split', () => {
+    const rows = bakeListCsv(list, { splitByDay: false, orderCount: false, pieces: false, notes: true });
+    expect(rows[0]).toEqual(['Day', 'Item', 'Qty', 'Unit', 'Notes']);
+    expect(rows).toHaveLength(5);
+    expect(rows.slice(1).every((row) => row[0] === 'Total')).toBe(true);
+  });
+
+  it('joins item notes', () => {
+    const withNotes = { days: [], total: [{ ...list.total[0]!, notes: ['Extra crispy', 'No nuts'] }] };
+    expect(bakeListCsv(withNotes, all)[1]?.at(-1)).toBe('Extra crispy; No nuts');
   });
 });

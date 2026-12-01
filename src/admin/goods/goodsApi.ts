@@ -22,8 +22,9 @@ export function storeGoods(queryClient: QueryClient, shopId: string, { goods, in
   queryClient.setQueryData<GoodsData>(goodsKey(shopId), { goods, ingredients, categories });
 }
 
-export function useGoods(shopId: string) {
+export function useGoods(shopId: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: goodsKey(shopId),
     queryFn: async ({ signal }) => (await adminCall(shopId, 'goods.list', { schema: goodsDataSchema, signal })).data,
     retry: worthRetrying,

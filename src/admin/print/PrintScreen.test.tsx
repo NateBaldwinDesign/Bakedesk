@@ -147,3 +147,117 @@ describe('PrintScreen: Open Orders sheet (P4-T01)', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
   });
 });
+
+const goodsList = {
+  goods: seed.goods.map((good, index) => ({
+    ...good,
+    description: '',
+    allergens: '',
+    internalNotes: '',
+    instantInvoice: false,
+    allowInspirationPhotos: false,
+    featured: false,
+    sort: index + 1,
+    imageUrl: '',
+    imageFileId: '',
+    recipeDocId: '',
+    recipeUrl: '',
+    yieldQty: null,
+    yieldUnit: '',
+  })),
+  ingredients: [],
+  categories: seed.categories.map(({ categoryId, name }) => ({ categoryId, name })),
+};
+
+const bakeSheet = () => screen.findByRole('article', { name: 'Bake List' });
+const openBakeList = () => userEvent.click(screen.getByRole('radio', { name: 'Bake List' }));
+const rowText = (paper: HTMLElement, name: string) =>
+  within(paper)
+    .getAllByRole('row')
+    .filter((row) => row.textContent?.startsWith(name))
+    .map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent));
+
+describe('PrintScreen: Bake List (P4-T01)', () => {
+  it.each(['light', 'dark'] as const)('splits the range by day, then totals it, in %s mode', async (colorScheme) => {
+    stubShop({ 'reports.orders': ok({ orders, problems: [] }), 'goods.list': ok(goodsList), ping: PING });
+    renderScreen(undefined, { colorScheme, accent: '#2255aa' });
+    await sheet();
+    await openBakeList();
+    const paper = await bakeSheet();
+    expect(within(paper).getByText('Sat, Dec 19')).toBeInTheDocument();
+    expect(within(paper).getByText('Sun, Dec 20')).toBeInTheDocument();
+    expect(within(paper).getByText('Total for Sat, Dec 19 – Sun, Dec 20')).toBeInTheDocument();
+    expect(rowText(paper, 'Chocolate Chip Cookies')).toEqual([
+      ['Chocolate Chip Cookies', '3', 'dozen', '36', '2'],
+      ['Chocolate Chip Cookies', '3', 'dozen', '36', '2'],
+    ]);
+    expect(rowText(paper, 'Sourdough Loaf, Flavor: Rosemary')).toEqual([
+      ['Sourdough Loaf, Flavor: Rosemary', '6', 'loaf', '', '1'],
+      ['Sourdough Loaf, Flavor: Rosemary', '6', 'loaf', '', '1'],
+    ]);
+    expect(screen.queryByRole('article', { name: 'Open Orders sheet' })).not.toBeInTheDocument();
+  });
+
+  it('adds requests, and hides columns and the day split when switched off', async () => {
+    stubShop({ 'reports.orders': ok({ orders, problems: [] }), 'goods.list': ok(goodsList), ping: PING });
+    renderScreen();
+    await sheet();
+    await openBakeList();
+    const paper = await bakeSheet();
+    await userEvent.click(screen.getByRole('switch', { name: 'Include requests' }));
+    expect(rowText(paper, 'Snickerdoodle Cookies').at(-1)).toEqual(['Snickerdoodle Cookies', '3', 'dozen', '36', '2']);
+    await userEvent.click(screen.getByRole('switch', { name: 'Split by day' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Pieces' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Order count' }));
+    expect(within(paper).queryByText('Sat, Dec 19')).not.toBeInTheDocument();
+    expect(rowText(paper, 'Snickerdoodle Cookies')).toEqual([['Snickerdoodle Cookies', '3', 'dozen']]);
+  });
+
+  it('shows item notes only when asked', async () => {
+    const noted = orders.map((order) =>
+      order.orderId === 'A' ? { ...order, lines: order.lines.map((line) => ({ ...line, itemNote: 'Extra crispy' })) } : order,
+    );
+    stubShop({ 'reports.orders': ok({ orders: noted, problems: [] }), 'goods.list': ok(goodsList), ping: PING });
+    renderScreen('/admin/print?from=2026-12-19&to=2026-12-19');
+    await sheet();
+    await openBakeList();
+    const paper = await bakeSheet();
+    expect(screen.queryByRole('switch', { name: 'Split by day' })).not.toBeInTheDocument();
+    expect(within(paper).queryByText('Extra crispy')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('switch', { name: 'Item notes' }));
+    expect(within(paper).getAllByText('Extra crispy')).toHaveLength(2);
+  });
+
+  it('downloads the Bake List as a CSV', async () => {
+    stubShop({ 'reports.orders': ok({ orders, problems: [] }), 'goods.list': ok(goodsList), ping: PING });
+    const createUrl = vi.fn<(blob: Blob) => string>(() => 'blob:csv');
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: vi.fn() }));
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    renderScreen();
+    await sheet();
+    await openBakeList();
+    await bakeSheet();
+    await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
+    const text = await createUrl.mock.calls[0]?.[0].text();
+    expect(text?.split('\r\n')[0]).toBe('Day,Item,Qty,Unit,Pieces,Orders');
+    expect(text).toContain('Total,Chocolate Chip Cookies,3,dozen,36,2');
+  });
+
+  it('says so when nothing is due', async () => {
+    stubShop({ 'reports.orders': ok({ orders: [], problems: [] }), 'goods.list': ok(goodsList), ping: PING });
+    renderScreen('/admin/print');
+    await screen.findByText('No orders are due in these dates.');
+    await openBakeList();
+    expect(await screen.findByText('Nothing to bake in these dates.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Print' })).toBeDisabled();
+  });
+
+  it("explains when the goods can't load", async () => {
+    stubShop({ 'reports.orders': ok({ orders, problems: [] }), 'goods.list': fail('NOT_FOUND', 'This shop does not know that action.'), ping: PING });
+    renderScreen();
+    await sheet();
+    await openBakeList();
+    // The goods list retries once before giving up.
+    expect(await screen.findByText('Couldn’t load your goods', {}, { timeout: 4000 })).toBeInTheDocument();
+  });
+});

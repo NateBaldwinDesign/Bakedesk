@@ -360,6 +360,17 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** Script 0.16.0. The Print tab loads on its own, so the admin first load is unchanged. The owner checks printing on the iPhone (AirPrint or Save as PDF) in light and dark mode.
 - **Date:** 2026-12-01
 
+## D-050 Print Center, part 2: the Bake List (P4-T01)
+- **Context:** Plan Section 9.3 asks for a Bake List next to the Open Orders sheet.
+- **Decision:**
+  - A "Report" switch at the top of the Print tab picks Open Orders or Bake List. Dates and the Include requests and Include complete switches are shared.
+  - The Bake List uses the same orders as the Open Orders sheet plus the existing `goods.list` reply (unit, pieces per unit and category order), so the shop script doesn't change. Goods load only when the Bake List is open. The totals come from `bakeList()` in `src/logic/reports.ts`.
+  - Split by day is on by default and only shows when the dates cover more than one day. When it's on, each day is followed by "Total for" the whole range. Order count and Pieces start on; Item notes start off.
+  - Quantity and unit are separate columns ("6 | loaf"), so the list never needs to guess plurals.
+  - The Bake List prints in portrait. Its CSV has a Day column: the date for each day's rows and "Total" for the range total.
+- **Consequences:** Script stays at 0.16.0. The admin first load is unchanged. The owner checks printing on the iPhone.
+- **Date:** 2026-12-01
+
 ## Packages
 
 | Package | Why |

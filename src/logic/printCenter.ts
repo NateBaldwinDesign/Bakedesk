@@ -1,7 +1,7 @@
-/** Date presets, details text and CSV for the Print Center (plan Section 9). The screen only lays these out. */
+/** Date presets, details text and CSVs for the Print Center (plan Section 9). The screen only lays these out. */
 import { addDays } from './availability';
 import type { Order, OrderLine } from './model';
-import type { OpenOrdersReport } from './reports';
+import type { BakeList, BakeListRow, OpenOrdersReport } from './reports';
 import { centsToDollars, toCell } from './sheetCells';
 
 export const DATE_PRESETS = ['today', 'tomorrow', 'this_week', 'next_7', 'next_30', 'custom'] as const;
@@ -95,6 +95,41 @@ export function openOrdersCsv(report: OpenOrdersReport<Order & DetailsOrder>, op
     ]),
   );
   return [header, ...rows];
+}
+
+export interface BakeListOptions {
+  /** Each day's totals before the range total. */
+  splitByDay: boolean;
+  orderCount: boolean;
+  pieces: boolean;
+  notes: boolean;
+}
+
+/** "Sourdough Loaf, Flavor: Rosemary". */
+export const bakeItemText = (row: Pick<BakeListRow, 'name' | 'variant'>) => (row.variant ? `${row.name}, ${row.variant}` : row.name);
+
+/** The Bake List as spreadsheet rows, header first: each day when split, then the range total. */
+export function bakeListCsv(list: BakeList, options: BakeListOptions): string[][] {
+  const header = [
+    'Day',
+    'Item',
+    'Qty',
+    'Unit',
+    ...(options.pieces ? ['Pieces'] : []),
+    ...(options.orderCount ? ['Orders'] : []),
+    ...(options.notes ? ['Notes'] : []),
+  ];
+  const row = (day: string, item: BakeListRow) => [
+    day,
+    bakeItemText(item),
+    String(item.qty),
+    item.unitLabel,
+    ...(options.pieces ? [item.pieces === null ? '' : String(item.pieces)] : []),
+    ...(options.orderCount ? [String(item.orderCount)] : []),
+    ...(options.notes ? [item.notes.join('; ')] : []),
+  ];
+  const days = options.splitByDay ? list.days.flatMap((day) => day.rows.map((item) => row(day.date, item))) : [];
+  return [header, ...days, ...list.total.map((item) => row('Total', item))];
 }
 
 /** Rows as CSV text. Cells that a spreadsheet would run as a formula get an apostrophe first. */
