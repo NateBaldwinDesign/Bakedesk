@@ -39,8 +39,12 @@ export function shopAccent(env: ShopEnv, settings: Record<string, string>): { ac
   return { accentColor: DEFAULT_ACCENT, accentInvalid: true };
 }
 
+/** What the app sees instead of a saved ntfy access token, which never leaves the script. */
+export const SECRET_SAVED = 'saved';
+
 export function getSettings(env: ShopEnv): SettingsData {
   const settings = readSettings(env);
+  if ((settings.ntfy_token ?? '').trim() !== '') settings.ntfy_token = SECRET_SAVED;
   const accent = shopAccent(env, settings);
   return { settings, ...accent, theme: shopTheme(env, accent.accentColor) };
 }
@@ -48,7 +52,7 @@ export function getSettings(env: ShopEnv): SettingsData {
 /* ---------- settings.save (D-033) ---------- */
 
 /** Keys only the script writes: counters, versions, Drive folders and picked files. */
-const MANAGED = /^(order_counter|script_version|schema_version|ntfy_topic|site_url|drive_.*|logo_file_id|cover_file_id|about_image_file_id)$/;
+const MANAGED = /^(order_counter|script_version|schema_version|ntfy_topic|ntfy_token|site_url|drive_.*|logo_file_id|cover_file_id|about_image_file_id)$/;
 
 type Rule = (value: string) => string;
 const refuse = (message: string): never => {

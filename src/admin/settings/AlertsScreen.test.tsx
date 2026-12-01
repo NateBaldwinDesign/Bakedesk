@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { notifications } from '@mantine/notifications';
@@ -65,15 +65,50 @@ describe('AlertsScreen', () => {
     expect(screen.getByText(/Save to get your private topic/)).toBeInTheDocument();
   });
 
+  it('sends a pasted ntfy access token once, and says when one is saved', async () => {
+    const token = 'tk_abcdefghijklmnopqrstuvwxyz123';
+    const shop = stubShop({
+      'settings.get': ok(settings({ push_provider: 'ntfy', ntfy_topic: TOPIC })),
+      'alerts.save': ok(settings({ push_provider: 'ntfy', ntfy_topic: TOPIC, ntfy_token: 'saved' })),
+    });
+    renderScreen();
+    await userEvent.type(await screen.findByLabelText(/ntfy access token/), token);
+    await userEvent.click(screen.getByRole('button', { name: 'Save alerts' }));
+    expect(await screen.findByText(/A token is saved/)).toBeInTheDocument();
+    expect(payloadOf(shop, 'alerts.save')).toMatchObject({ ntfyToken: token });
+    expect(screen.getByLabelText(/ntfy access token/)).toHaveValue('');
+  });
+
+  it('removes the saved token when phone alerts are turned off', async () => {
+    const shop = stubShop({
+      'settings.get': ok(settings({ push_provider: 'ntfy', ntfy_topic: TOPIC, ntfy_token: 'saved' })),
+      'alerts.save': ok(settings()),
+    });
+    renderScreen();
+    await userEvent.click(await screen.findByRole('switch', { name: /^Phone alerts/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save alerts' }));
+    await waitFor(() => expect(payloadOf(shop, 'alerts.save')).toMatchObject({ push: 'none', ntfyToken: '' }));
+  });
+
+  it('checks the token looks right before saving', async () => {
+    const shop = stubShop({ 'settings.get': ok(settings({ push_provider: 'ntfy', ntfy_topic: TOPIC })) });
+    renderScreen();
+    await userEvent.type(await screen.findByLabelText(/ntfy access token/), 'hello');
+    await userEvent.click(screen.getByRole('button', { name: 'Save alerts' }));
+    expect(await screen.findByText(/starts with tk_/)).toBeInTheDocument();
+    expect(payloadOf(shop, 'alerts.save')).toBeUndefined();
+  });
+
   it('sends a test alert and says what happened', async () => {
     const shop = stubShop({
       'settings.get': ok(settings({ push_provider: 'ntfy', ntfy_topic: TOPIC })),
-      'alerts.test': ok({ email: 'sent', push: 'failed' }),
+      'alerts.test': ok({ email: 'sent', push: 'failed', pushProblem: 'ntfy.sh answered 429: limit reached.' }),
     });
     renderScreen();
     await userEvent.click(await screen.findByRole('button', { name: 'Send a test alert' }));
     expect(await screen.findByText('Email: sent. Check your inbox.')).toBeInTheDocument();
     expect(screen.getByText(/Phone alert: didn’t send/)).toBeInTheDocument();
+    expect(screen.getByText(/ntfy.sh answered 429: limit reached/)).toBeInTheDocument();
     expect(payloadOf(shop, 'alerts.test')).toEqual({});
   });
 

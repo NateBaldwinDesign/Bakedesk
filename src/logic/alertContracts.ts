@@ -10,6 +10,12 @@ export const alertsSavePayload = z.object({
   push: z.enum(PUSH_PROVIDERS),
   /** Where this site lives, so alerts can link to the order. */
   siteUrl: siteUrlField,
+  /** From the owner's free ntfy.sh account. Left out keeps the saved one; blank removes it. */
+  ntfyToken: z
+    .string()
+    .trim()
+    .regex(/^(tk_[A-Za-z0-9]{20,60})?$/, 'That doesn’t look like an ntfy access token. It starts with tk_.')
+    .optional(),
 });
 export type AlertsSaveInput = z.infer<typeof alertsSavePayload>;
 
@@ -19,5 +25,7 @@ export const ALERT_PUSH_RESULTS = ['off', 'sent', 'failed'] as const;
 export const alertsTestDataSchema = z.object({
   email: z.enum(ALERT_EMAIL_RESULTS),
   push: z.enum(ALERT_PUSH_RESULTS),
+  /** What ntfy said when a phone alert didn't send. */
+  pushProblem: z.string().optional(),
 });
 export type AlertsTestData = z.infer<typeof alertsTestDataSchema>;

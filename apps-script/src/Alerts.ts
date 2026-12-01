@@ -133,10 +133,11 @@ export function alertOwner(env: ShopEnv, alert: OwnerAlert): AlertsTestData {
     const topic = (settings.ntfy_topic ?? '').trim();
     if (settings.push_provider === 'ntfy' && TOPIC_PATTERN.test(topic)) {
       try {
-        env.push.ntfy({ topic, ...content.push, ...(link ? { click: link } : {}) });
+        env.push.ntfy({ topic, ...content.push, ...(link ? { click: link } : {}) }, (settings.ntfy_token ?? '').trim());
         result.push = 'sent';
       } catch (error) {
         result.push = 'failed';
+        result.pushProblem = problem(error);
         env.logError(`Couldn’t send the phone alert “${content.push.title}”: ${problem(error)}`);
       }
     }
@@ -154,6 +155,7 @@ export function saveAlerts(payload: unknown, env: ShopEnv): SettingsData {
       notify_email_on: input.emailOn ? 'TRUE' : 'FALSE',
       push_provider: input.push,
       site_url: input.siteUrl,
+      ...(input.ntfyToken === undefined ? {} : { ntfy_token: input.ntfyToken }),
     };
     if (input.push === 'ntfy' && !TOPIC_PATTERN.test((readSettings(env).ntfy_topic ?? '').trim())) values.ntfy_topic = newNtfyTopic(env);
     putSettings(env, values);

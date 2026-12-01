@@ -100,6 +100,7 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('notify_email_on', 'TRUE'),
     own('push_provider', 'none'),
     own('ntfy_topic'),
+    own('ntfy_token'),
     own('site_url'),
     own('drive_root_id'),
     own('drive_goods_photos_id'),

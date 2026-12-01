@@ -22,7 +22,7 @@ export interface TestEnv extends ShopEnv {
   mailbox: OutgoingEmail[];
   mailQuota: number;
   /** ntfy phone alerts sent, oldest first. */
-  pushes: PushMessage[];
+  pushes: (PushMessage & { accessToken: string })[];
 }
 
 export interface DriveItem {
@@ -164,8 +164,8 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
       },
     },
     push: {
-      ntfy: (message) => {
-        env.pushes.push(message);
+      ntfy: (message, accessToken) => {
+        env.pushes.push({ ...message, accessToken });
       },
     },
     logError: () => undefined,

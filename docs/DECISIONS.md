@@ -485,6 +485,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - New admin actions `alerts.save` and `alerts.test`. Owner chose: a **Send a test alert** button that says what happened to the email and the phone alert.
 - An alert never stops the customer's action: failures go to the problem log, and a reached Gmail limit gets a Log row. Anonymous callers can only trigger alerts through paths that are already rate limited (requests: 1 per minute per contact, 60 a day; invoice open: once per order; "I sent payment": 1 per minute per order). Gmail quota guards come in P6-T02.
 - ntfy uses the "connect to an external service" permission the script already has, so no new approval. Script 0.25.0. `MIN_SCRIPT_VERSION` is unchanged; on an older script the Alerts screen asks for a script update.
+- Update (script 0.25.1): the owner's test email arrived but the phone alert didn't. ntfy.sh limits anonymous senders by address, and Google's servers share addresses, so alerts from the shop script often hit that limit. Owner chose: **an optional free ntfy.sh account access token**, pasted on the Alerts screen. It's stored in the private `ntfy_token` Settings key and sent only to ntfy.sh as an `Authorization` header. The app never gets it back (`settings.get` shows only `saved`), and `settings.save` can't change it. Leaving the field empty keeps the saved token; turning phone alerts off and saving removes it. A failed test alert now shows ntfy's own reason.
 
 ## Packages
 

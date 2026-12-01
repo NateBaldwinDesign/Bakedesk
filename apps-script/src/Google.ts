@@ -261,15 +261,24 @@ const googleEnv: ShopEnv = {
       MailApp.sendEmail({ to, subject, htmlBody, body, name, ...(replyTo ? { replyTo } : {}) }),
   },
   push: {
-    ntfy: (message) => {
+    ntfy: (message, accessToken) => {
       const response = UrlFetchApp.fetch('https://ntfy.sh/', {
         method: 'post',
         contentType: 'application/json',
         payload: JSON.stringify(message),
         muteHttpExceptions: true,
+        ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
       });
       const code = response.getResponseCode();
-      if (code < 200 || code > 299) throw new Error(`ntfy.sh answered ${code}.`);
+      if (code < 200 || code > 299) {
+        let reason: string;
+        try {
+          reason = String((JSON.parse(response.getContentText()) as { error?: unknown }).error ?? '');
+        } catch {
+          reason = '';
+        }
+        throw new Error(`ntfy.sh answered ${code}${reason ? `: ${reason.slice(0, 200)}` : ''}.`);
+      }
     },
   },
   logError: (line) => {

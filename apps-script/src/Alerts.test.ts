@@ -71,9 +71,27 @@ describe('alerts.save (P6-T01)', () => {
     expect(errorOf(visit('alerts.test'))?.code).toBe('UNAUTHORIZED');
   });
 
+  it('keeps an ntfy access token secret, uses it to send, and keeps it when none is pasted', async () => {
+    const { env, call } = await shop();
+    const token = 'tk_' + 'a1B2c3'.repeat(5).slice(0, 29);
+    const saved = call('alerts.save', { emailOn: true, push: 'ntfy', siteUrl: SITE, ntfyToken: token });
+    if (!saved.ok) throw new Error(saved.error.message);
+    expect(JSON.stringify(saved.data)).not.toContain(token);
+    expect(settingsDataSchema.parse(saved.data).settings.ntfy_token).toBe('saved');
+    call('alerts.save', { emailOn: true, push: 'ntfy', siteUrl: SITE });
+    call('alerts.test');
+    expect(env.pushes.at(-1)?.accessToken).toBe(token);
+    expect(JSON.stringify(call('settings.get'))).not.toContain(token);
+    expect(errorOf(call('alerts.save', { emailOn: true, push: 'ntfy', siteUrl: SITE, ntfyToken: 'not a token' }))?.code).toBe('BAD_REQUEST');
+    call('alerts.save', { emailOn: true, push: 'ntfy', siteUrl: SITE, ntfyToken: '' });
+    call('alerts.test');
+    expect(env.pushes.at(-1)?.accessToken).toBe('');
+  });
+
   it('keeps the site address and topic out of settings.save', async () => {
     const { call } = await shop();
     expect(errorOf(call('settings.save', { values: { site_url: 'https://evil.example/' } }))?.code).toBe('BAD_REQUEST');
+    expect(errorOf(call('settings.save', { values: { ntfy_token: 'tk_x' } }))?.code).toBe('BAD_REQUEST');
   });
 });
 
@@ -147,7 +165,7 @@ describe('owner alerts (P6-T01)', () => {
     env.push.ntfy = () => {
       throw new Error('down');
     };
-    expect(alertsTestDataSchema.parse((call('alerts.test') as { data: unknown }).data)).toEqual({ email: 'limit', push: 'failed' });
+    expect(alertsTestDataSchema.parse((call('alerts.test') as { data: unknown }).data)).toEqual({ email: 'limit', push: 'failed', pushProblem: 'down' });
     call('alerts.save', { emailOn: false, push: 'none', siteUrl: SITE });
     expect(alertsTestDataSchema.parse((call('alerts.test') as { data: unknown }).data)).toEqual({ email: 'off', push: 'off' });
   });

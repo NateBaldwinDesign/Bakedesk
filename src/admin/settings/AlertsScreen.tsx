@@ -1,4 +1,4 @@
-import { Alert, Button, Code, CopyButton, Group, List, Paper, Skeleton, Stack, Switch, Text, Title } from '@mantine/core';
+import { Alert, Button, Code, CopyButton, Group, List, Paper, Skeleton, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -18,6 +18,8 @@ const errorText = (error: unknown) => {
   }
   return error instanceof ApiError ? error.message : friendlyError(error);
 };
+
+const TOKEN_PATTERN = /^tk_[A-Za-z0-9]{20,60}$/;
 
 const EMAIL_RESULT: Record<AlertsTestData['email'], string> = {
   off: 'Email: off.',
@@ -71,16 +73,30 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   const saved = data.settings;
   const [emailOn, setEmailOn] = useState(saved.notify_email_on !== 'FALSE');
   const [pushOn, setPushOn] = useState(saved.push_provider === 'ntfy');
+  const [token, setToken] = useState('');
+  const [tokenProblem, setTokenProblem] = useState<string | null>(null);
   const topic = saved.push_provider === 'ntfy' ? (saved.ntfy_topic ?? '').trim() : '';
+  const tokenSaved = (saved.ntfy_token ?? '') !== '';
 
   const save = useMutation({
-    mutationFn: () => saveAlerts(shopId, { emailOn, push: pushOn ? 'ntfy' : 'none', siteUrl: siteUrl() }),
+    mutationFn: (ntfyToken: string | undefined) =>
+      saveAlerts(shopId, { emailOn, push: pushOn ? 'ntfy' : 'none', siteUrl: siteUrl(), ...(ntfyToken === undefined ? {} : { ntfyToken }) }),
     onSuccess: (result) => {
       queryClient.setQueryData(settingsKey(shopId), result);
+      setToken('');
       notifications.show({ color: STATUS_COLOR.success, message: 'Alerts saved' });
     },
   });
   const test = useMutation({ mutationFn: () => sendTestAlert(shopId) });
+  const submit = () => {
+    const entered = token.trim();
+    if (pushOn && entered !== '' && !TOKEN_PATTERN.test(entered)) {
+      setTokenProblem('That doesn’t look like an ntfy access token. It starts with tk_.');
+      return;
+    }
+    setTokenProblem(null);
+    save.mutate(!pushOn ? '' : entered === '' ? undefined : entered);
+  };
 
   return (
     <Stack gap="lg">
@@ -96,6 +112,24 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         checked={pushOn}
         onChange={(event) => setPushOn(event.currentTarget.checked)}
       />
+      {pushOn && (
+        <TextInput
+          label="ntfy access token"
+          description={
+            tokenSaved
+              ? 'A token is saved. Paste a new one only to replace it.'
+              : 'Recommended. Sign up for a free account at ntfy.sh, open Account, then Access tokens, and create one. Without it, ntfy often refuses alerts from Google’s shared servers.'
+          }
+          placeholder="tk_…"
+          autoCapitalize="none"
+          autoCorrect="off"
+          autoComplete="off"
+          maxLength={80}
+          value={token}
+          error={tokenProblem}
+          onChange={(event) => setToken(event.currentTarget.value)}
+        />
+      )}
       {pushOn && topic === '' && <Text size="sm">Save to get your private topic and the setup steps.</Text>}
       {pushOn && topic !== '' && <NtfySteps topic={topic} />}
 
@@ -106,7 +140,7 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       )}
       {!online && <Text size="sm">You’re offline. Connect to the internet to save changes or send a test.</Text>}
       <Group>
-        <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!online || save.isPending}>
+        <Button onClick={submit} loading={save.isPending} disabled={!online || save.isPending}>
           Save alerts
         </Button>
       </Group>
@@ -127,6 +161,7 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
           <Stack gap={4} role="status">
             <Text size="sm">{EMAIL_RESULT[test.data.email]}</Text>
             <Text size="sm">{PUSH_RESULT[test.data.push]}</Text>
+            {test.data.pushProblem && <Text size="sm">ntfy said: {test.data.pushProblem}</Text>}
           </Stack>
         )}
         {test.isError && (

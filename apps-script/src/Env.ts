@@ -96,7 +96,8 @@ export interface ShopEnv {
   };
   /** Phone alerts to the owner through ntfy.sh (P6-T01). Throws when ntfy doesn't accept the message. */
   push: {
-    ntfy(message: PushMessage): void;
+    /** `accessToken` is from the owner's ntfy.sh account, or blank to send without one. */
+    ntfy(message: PushMessage, accessToken: string): void;
   };
   /** Records an unexpected error where only the owner can read it (Apps Script, Executions). */
   logError(line: string): void;
