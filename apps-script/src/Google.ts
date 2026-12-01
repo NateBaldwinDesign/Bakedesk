@@ -283,6 +283,7 @@ export function authorize(): string {
   UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo', { muteHttpExceptions: true });
   Session.getEffectiveUser().getEmail();
   Drive.Files.list({ pageSize: 1, fields: 'files(id)' });
+  MailApp.getRemainingDailyQuota();
   return 'Permissions approved.';
 }
 

@@ -475,7 +475,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - The invoice and payment-received emails use the light theme's `accent` and `textOnAccent` for the header band and button; body text stays dark. Both link to the customer's order page (`#/i/CODE`). The browser sends its own site address; the script accepts only `https://` addresses (or `http://localhost` for testing) with no `#` or quotes.
 - An email never undoes the change. The notice says whether it was sent, there was no address, Gmail's daily limit was reached (checked first, with a Log row), or it failed (Log row).
 - Owner chose: **Text the link** shows whenever the customer has a phone number. It opens Messages with "Hi NAME, here's your order NUMBER: LINK" ready to send.
-- Script 0.24.0 needs the new "send email as you" permission: paste it, deploy, and approve when Google asks. Older scripts ignore the new fields and send nothing, so `MIN_SCRIPT_VERSION` is unchanged. Reminder emails stay in P6-T02.
+- Script 0.24.1 needs the new "send email as you" permission: replace `appsscript.json`, paste the script, run `authorize` (it now touches `MailApp` too) and approve, then deploy. Google only asks when a function is run in the editor, not on deploy. Older scripts ignore the new fields and send nothing, so `MIN_SCRIPT_VERSION` is unchanged. Reminder emails stay in P6-T02.
 
 ## Packages
 
