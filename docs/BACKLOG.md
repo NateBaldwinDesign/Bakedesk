@@ -41,6 +41,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P5-T01 (part 1) | Storefront page: header, News, paused notice, Featured, Menu with category chips, About, Policies, FAQ, Contact; public `storefront.get` with a 1-minute cache | `src/storefront/Storefront.tsx`, `apps-script/src/Storefront.ts`, script 0.18.0. Details in D-052 |
 | P5-T01 (part 2) | Good sheet (details, options, quantity, note, Add to request) and the request cart with a bottom bar and an estimated total | `src/storefront/RequestSheets.tsx`, `src/storefront/cart.ts`. Details in D-053 |
 | P5-T01 (part 3) | Request form page (`#/request`: day, pickup or delivery, questions, contact, review) and public `order.submit` with spam limits; Ordering settings (pickup address, delivery, terms) | `src/storefront/RequestScreen.tsx`, `apps-script/src/OrderSubmit.ts`, script 0.19.0. Details in D-054 |
+| P5-T01 (part 4) | Up to 3 inspiration photos on the request form (when a good allows them), saved in Drive by `order.submit`; shown on the order page, tap to zoom | `src/storefront/RequestPhotos.tsx`, `src/admin/orders/InspirationPhotos.tsx`, script 0.20.0. Details in D-056 |
 
 ## Next
 

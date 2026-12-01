@@ -3,6 +3,11 @@
 /** Drive file IDs are long runs of letters, digits, `-` and `_`. */
 export const DRIVE_FILE_ID = /^[A-Za-z0-9_-]{20,200}$/;
 
+/** JPEG as base64 without the `data:` prefix. JPEG base64 always starts with `/9j/`. */
+export const JPEG_BASE64 = /^\/9j\/[A-Za-z0-9+/]+={0,2}$/;
+/** How many base64 characters a file of `bytes` takes. */
+export const base64Length = (bytes: number) => Math.ceil(bytes / 3) * 4;
+
 export const PHOTO_LINK_STYLES = ['thumbnail', 'lh3'] as const;
 export type PhotoLinkStyle = (typeof PHOTO_LINK_STYLES)[number];
 

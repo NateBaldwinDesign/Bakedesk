@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { goodSchema, optionGroupSchema } from './model';
+import { base64Length, JPEG_BASE64 } from './drive';
 
 export const GOOD_STATUSES = ['Active', 'Hidden', 'Archived'] as const;
 export type GoodStatus = (typeof GOOD_STATUSES)[number];
@@ -116,8 +117,8 @@ export const goodsUploadImagePayload = z.object({
   goodId: z.string().trim().min(1),
   image: z
     .string()
-    .max(Math.ceil(MAX_PHOTO_BYTES / 3) * 4, 'That photo is too big. Try a smaller one.')
-    .regex(/^\/9j\/[A-Za-z0-9+/]+={0,2}$/, 'The photo must be a JPEG image.'),
+    .max(base64Length(MAX_PHOTO_BYTES), 'That photo is too big. Try a smaller one.')
+    .regex(JPEG_BASE64, 'The photo must be a JPEG image.'),
 });
 export type GoodsUploadImageInput = z.infer<typeof goodsUploadImagePayload>;
 

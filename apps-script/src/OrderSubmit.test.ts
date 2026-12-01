@@ -22,6 +22,7 @@ async function shop() {
     { good_id: 'g2', name: 'Fudge', price: '10', stock_mode: 'total', stock: '3', sort: '2' },
     { good_id: 'g3', name: 'Wedding Cake', price_type: 'variable', sort: '3' },
     { good_id: 'g4', name: 'Bread', price: '5', stock_mode: 'per_date', stock: '2', sort: '4' },
+    { good_id: 'g5', name: 'Custom Cake', price_type: 'variable', allow_inspiration_photos: 'TRUE', sort: '5' },
   ]);
   const submit = (changes: Partial<OrderSubmitInput> = {}) =>
     handleRequest(JSON.stringify({ action: 'order.submit', payload: { ...base(), ...changes } }), env);
@@ -44,6 +45,7 @@ function base(): OrderSubmitInput {
     answers: [],
     notes: 'Thank you',
     termsAccepted: false,
+    photos: [],
     website: '',
     elapsedMs: 20_000,
   };
@@ -211,3 +213,61 @@ describe('storefront.get ordering details (P5-T01 part 3)', () => {
     expect(JSON.stringify(ordering)).not.toContain('Ada');
   });
 });
+
+describe('order.submit inspiration photos (P5-T01 part 4)', () => {
+  const PHOTO = '/9j/AAAA';
+  const cake = [{ goodId: 'g5', choices: {}, qty: 1, note: '' }];
+  const savedPhotos = (env: TestEnv) => [...env.files.entries()].filter(([, item]) => !item.folder);
+
+  it('saves up to 3 photos in Drive under Photos/Inspiration, link-shared, and lists them on the order', async () => {
+    const { env, ok, orders } = await shop();
+    ok({ lines: cake, photos: [PHOTO, PHOTO, PHOTO] });
+    const photos = savedPhotos(env);
+    expect(photos.map(([, item]) => item.name)).toEqual(['2026-0001-photo-1.jpg', '2026-0001-photo-2.jpg', '2026-0001-photo-3.jpg']);
+    expect(photos.every(([, item]) => item.linkShared && !item.trashed)).toBe(true);
+    const folder = env.files.get(photos[0]![1].parentId ?? '');
+    expect(folder?.name).toBe('Inspiration');
+    expect(env.files.get(folder?.parentId ?? '')?.name).toBe('Photos');
+    expect(orders()[0]?.photo_file_ids).toBe(photos.map(([id]) => id).join(','));
+    expect(env.tabs.readRows('Settings').find((row) => row.key === 'drive_inspiration_id')?.value).toBe(photos[0]![1].parentId);
+  });
+
+  it('ignores photos when no chosen good allows them', async () => {
+    const { env, ok, orders } = await shop();
+    ok({ photos: [PHOTO] });
+    expect(savedPhotos(env)).toEqual([]);
+    expect(orders()[0]?.photo_file_ids).toBe('');
+  });
+
+  it('refuses more than 3 photos, a non-JPEG and a photo over 800 KB', async () => {
+    const { env, submit } = await shop();
+    const tooBig = `/9j/${'A'.repeat(Math.ceil((800 * 1024) / 3) * 4)}`;
+    for (const photos of [[PHOTO, PHOTO, PHOTO, PHOTO], ['iVBORw0KGgo='], [tooBig]]) {
+      const reply = submit({ lines: cake, photos });
+      expect(reply.ok ? '' : reply.error.code).toBe('BAD_REQUEST');
+    }
+    expect(savedPhotos(env)).toEqual([]);
+  });
+
+  it('saves no photos for a request it turns away', async () => {
+    const { env, submit } = await shop();
+    const reply = submit({ lines: cake, photos: [PHOTO], dueDate: '2020-01-01' });
+    expect(reply.ok).toBe(false);
+    expect(savedPhotos(env)).toEqual([]);
+  });
+
+  it('keeps the request when a photo fails to save, and notes it in the Log', async () => {
+    const { env, ok, orders } = await shop();
+    const save = env.drive.saveImage;
+    let calls = 0;
+    env.drive.saveImage = (folderId, name, base64) => {
+      calls += 1;
+      if (calls === 2) throw new Error('Drive is busy');
+      return save(folderId, name, base64);
+    };
+    expect(ok({ lines: cake, photos: [PHOTO, PHOTO] }).orderNumber).toBe('2026-0001');
+    expect(orders()[0]?.photo_file_ids.split(',')).toHaveLength(1);
+    expect(env.tabs.readRows('Log').some((row) => (row.message ?? '').includes('photo 2'))).toBe(true);
+  });
+});
+

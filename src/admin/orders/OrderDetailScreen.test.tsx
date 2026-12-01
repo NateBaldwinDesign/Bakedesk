@@ -26,7 +26,7 @@ const detail = (changes: Partial<OrderDetail> = {}): OrderDetail => ({
   answers: [{ label: 'Allergies?', value: 'Peanuts' }],
   customerNotes: 'Please write Happy Birthday.',
   internalNotes: 'Use the blue box.',
-  photoCount: 2,
+  photoUrls: ['https://example.com/one.jpg', 'https://example.com/two.jpg'],
   lines: [
     { lineNo: 1, goodId: 'choc', goodName: 'Chocolate Chip', variant: 'Dozen', qty: 2, unitPrice: 1800, lineTotal: 3600, itemNote: 'Extra chips' },
   ],
@@ -91,7 +91,11 @@ describe('OrderDetailScreen', () => {
 
     expect(screen.getByText('Peanuts')).toBeInTheDocument();
     expect(screen.getByText('Please write Happy Birthday.')).toBeInTheDocument();
-    expect(screen.getByText('The customer sent 2 photos.')).toBeInTheDocument();
+    const photos = screen.getByRole('region', { name: 'Inspiration photos' });
+    expect(within(photos).getAllByRole('img')).toHaveLength(2);
+    await userEvent.click(within(photos).getByRole('button', { name: 'Open photo 2 of 2' }));
+    const zoomed = await screen.findByRole('dialog', { name: 'Photo 2 of 2' });
+    expect(within(zoomed).getByRole('img')).toHaveAttribute('src', 'https://example.com/two.jpg');
     const payments = screen.getByRole('region', { name: 'Payments' });
     expect(within(payments).getByText('Tuesday, December 1 · Venmo')).toBeInTheDocument();
   });
@@ -99,7 +103,7 @@ describe('OrderDetailScreen', () => {
   it('handles an unpriced pickup order with no items or payments', async () => {
     stubShop({
       'orders.get': ok(
-        detail({ fulfillment: 'pickup', lines: [], subtotal: null, total: null, balanceDue: null, adjustments: [], payments: [], amountPaid: 0, customerMarkedPaidAt: '', answers: [], customerNotes: '', internalNotes: '', photoCount: 0 }),
+        detail({ fulfillment: 'pickup', lines: [], subtotal: null, total: null, balanceDue: null, adjustments: [], payments: [], amountPaid: 0, customerMarkedPaidAt: '', answers: [], customerNotes: '', internalNotes: '', photoUrls: [] }),
       ),
     });
     renderScreen();

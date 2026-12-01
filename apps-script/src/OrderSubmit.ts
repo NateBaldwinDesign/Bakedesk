@@ -2,6 +2,7 @@
  * `order.submit`: a customer's request from the storefront (plan Sections 5.4, 6 and 10.1, P5-T01 part 3).
  * Anyone can call it, so the script trusts nothing it is sent: it re-reads the goods, recomputes every
  * price and checks the day, stock and abuse limits inside the lock.
+ * Inspiration photos are saved after the request is written, so a refused request never fills the baker's Drive.
  * Per-good questions, question price add-ons and instant invoices come with P5-T02.
  */
 import { checkDate, checkGood, stockLeft } from '../../src/logic/availability';
@@ -10,8 +11,10 @@ import { goodProblemText, variantText } from '../../src/logic/orderContracts';
 import { boolCell, centsToDollars } from '../../src/logic/sheetCells';
 import { orderSubmitPayload, phoneDigits, requestDateText, MIN_FILL_MS, type OrderSubmitData, type OrderSubmitInput } from '../../src/logic/storefrontContracts';
 import { orderTotals, unitPrice } from '../../src/logic/totals';
+import { shopFolder } from './DriveFolders';
 import { ShopError, type ShopEnv } from './Env';
-import { bookedOrders, depositRule, nextOrderNumber, readOrderGoods, readQuestions, replaceItems, upsertCustomer } from './OrderEditor';
+import { readGoods } from './Goods';
+import { bookedOrders, depositRule, nextOrderNumber, readQuestions, replaceItems, upsertCustomer } from './OrderEditor';
 import { readRules, shopToday } from './Schedule';
 import { clearStorefrontCache, readSettings } from './Settings';
 import { listAdjustments } from './SetupData';
@@ -66,9 +69,17 @@ function checkAnswers(env: ShopEnv, input: OrderSubmitInput): { label: string; v
 
 const STOCK_PROBLEMS = new Set(['not_sold', 'not_on_date', 'not_on_weekday', 'out_of_stock']);
 
-/** Prices each line from the Goods tab and checks it, including all lines of one good together against its stock. */
-function priceLines(env: ShopEnv, input: OrderSubmitInput, others: ReturnType<typeof bookedOrders>): { lines: OrderLine[]; used: Map<Good, number> } {
-  const goods = new Map(readOrderGoods(env, 'order.submit').rows.map((good) => [good.goodId, good]));
+/**
+ * Prices each line from the Goods tab and checks it, including all lines of one good together against its stock.
+ * Also says whether any chosen good takes inspiration photos.
+ */
+function priceLines(
+  env: ShopEnv,
+  input: OrderSubmitInput,
+  others: ReturnType<typeof bookedOrders>,
+): { lines: OrderLine[]; used: Map<Good, number>; photosAllowed: boolean } {
+  const records = new Map(readGoods(env, 'order.submit').rows.map((good) => [good.goodId, good]));
+  const goods: Map<string, Good> = records;
   const used = new Map<Good, number>();
   const lines = input.lines.map((line): OrderLine => {
     const good = goods.get(line.goodId);
@@ -90,14 +101,27 @@ function priceLines(env: ShopEnv, input: OrderSubmitInput, others: ReturnType<ty
     const left = stockLeft(good, input.dueDate, others);
     if (left !== null && qty > left) throw new ShopError('CONFLICT', goodProblemText('out_of_stock', good));
   }
-  return { lines, used };
+  const photosAllowed = input.lines.some((line) => records.get(line.goodId)?.allowInspirationPhotos === true);
+  return { lines, used, photosAllowed };
+}
+
+/** Saves each photo in Drive, skipping any that fail (noted in the Log) so the request itself is never lost. */
+function savePhotos(env: ShopEnv, folderId: string, orderNumber: string, photos: readonly string[]): string[] {
+  return photos.flatMap((photo, index) => {
+    try {
+      return [env.drive.saveImage(folderId, `${orderNumber}-photo-${index + 1}.jpg`, photo)];
+    } catch (error) {
+      logLine(env, 'warn', 'order.submit', `Request ${orderNumber}: photo ${index + 1} couldn't be saved in Drive (${String(error)}).`);
+      return [];
+    }
+  });
 }
 
 export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
   const input = parsePayload(orderSubmitPayload, payload);
   if (input.website.trim() !== '' || input.elapsedMs < MIN_FILL_MS) return DROPPED;
 
-  return env.withLock((): OrderSubmitData => {
+  const written = env.withLock(() => {
     const settings = readSettings(env);
     const today = shopToday(env, settings);
     const keys = contactKeys(env, input.customer);
@@ -115,7 +139,7 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
       throw new ShopError('BAD_REQUEST', 'Please agree to the terms before sending your request.');
     }
     const answers = checkAnswers(env, input);
-    const { lines, used } = priceLines(env, input, others);
+    const { lines, used, photosAllowed } = priceLines(env, input, others);
 
     const automatic = listAdjustments(env).adjustments.filter((adjustment) => adjustment.active && adjustment.autoApply);
     const totals = orderTotals(lines, automatic, depositRule(settings));
@@ -155,6 +179,19 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
     for (const key of keys) env.cache.put(key, '1', PER_CONTACT_SECONDS);
     clearStorefrontCache(env);
     logLine(env, 'info', 'order.submit', `New request ${orderNumber} from ${input.customer.name} on the storefront.`);
-    return { orderNumber, total: totals?.total ?? null };
+    const photoFolder = photosAllowed && input.photos.length > 0 ? shopFolder(env, 'drive_inspiration_id', ['Photos', 'Inspiration']) : null;
+    return { orderId, orderNumber, total: totals?.total ?? null, photoFolder };
   });
+
+  const { orderId, orderNumber, total, photoFolder } = written;
+  if (photoFolder) {
+    const fileIds = savePhotos(env, photoFolder, orderNumber, input.photos);
+    try {
+      if (fileIds.length > 0) env.withLock(() => updateRow(env, 'Orders', 'order_id', orderId, { photo_file_ids: fileIds.join(',') }));
+    } catch (error) {
+      // The request is already saved, so the customer still gets their order number.
+      logLine(env, 'warn', 'order.submit', `Request ${orderNumber}: its photos are in Drive (${fileIds.join(', ')}) but couldn't be added to the order (${String(error)}).`);
+    }
+  }
+  return { orderNumber, total };
 }

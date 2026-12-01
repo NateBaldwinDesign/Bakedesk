@@ -9,6 +9,9 @@ import type { PublicGood, StorefrontData } from '../logic/storefrontContracts';
 import { writeSessionJson } from '../storage';
 import { RequestPage } from './RequestScreen';
 
+const shrink = vi.hoisted(() => vi.fn((file: Blob) => Promise.resolve(`/9j/${(file as File).name}`)));
+vi.mock('../components/photo', async (original) => ({ ...(await original<object>()), shrinkPhoto: shrink }));
+
 const SHOP = `AKfycb${'s'.repeat(60)}`;
 const LONG = 'Extraordinarily '.repeat(12).trim();
 
@@ -83,8 +86,8 @@ const next = () => userEvent.click(screen.getByRole('button', { name: 'Next' }))
 
 const FULL = 'That day just filled up. Please choose another day.';
 
-/** Fills every step up to the review, checking each step stops on a missing answer. */
-async function fillIn() {
+/** Fills every step up to the review, checking each step stops on a missing answer. `onDetails` runs on step 3. */
+async function fillIn(onDetails: () => unknown = () => undefined) {
   await userEvent.click(await screen.findByRole('button', { name: `Monday, November 30, ${FULL}` }));
   expect(screen.getByRole('alert')).toHaveTextContent(FULL);
   await next();
@@ -106,6 +109,7 @@ async function fillIn() {
   expect(screen.getByRole('alert')).toHaveTextContent('Answer “Pickup time”.');
   await userEvent.selectOptions(screen.getByRole('combobox', { name: /Pickup time/ }), 'Morning');
   await userEvent.type(screen.getByLabelText('Anything else the baker should know?'), LONG);
+  await onDetails();
   await next();
 
   expect(screen.getByRole('heading', { level: 1, name: 'How to reach you' })).toBeInTheDocument();
@@ -231,3 +235,44 @@ describe('RequestPage (P5-T01 part 3)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'We couldn’t load the request form' })).toBeInTheDocument();
   });
 });
+
+describe('RequestPage inspiration photos (P5-T01 part 4)', () => {
+  const photo = (name: string) => new File(['x'], name, { type: 'image/jpeg' });
+  const fileInput = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
+
+  it('adds up to 3 photos when a good takes them, lets the customer remove one, and sends the rest', async () => {
+    const mock = open({ ...shop(), goods: [{ ...pie, allowInspirationPhotos: true }] }, ok({ orderNumber: '1042', total: 6000 }));
+    await fillIn(async () => {
+      expect(screen.getByRole('button', { name: 'Add photos' })).toBeInTheDocument();
+      await userEvent.upload(fileInput(), [photo('a'), photo('b'), photo('c'), photo('d')]);
+      expect(await screen.findByRole('img', { name: 'Your photo 3' })).toBeInTheDocument();
+      expect(screen.getAllByRole('img', { name: /Your photo/ })).toHaveLength(3);
+      expect(screen.getByText('You can add up to 3 photos.')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Add photos' })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Remove photo 2' }));
+      expect(screen.getAllByRole('img', { name: /Your photo/ })).toHaveLength(2);
+    });
+    expect(screen.getByText('2 photos')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
+    await screen.findByRole('heading', { level: 1, name: 'Request sent' });
+    expect(sentRequests(mock).find((request) => request.action === 'order.submit')?.payload).toMatchObject({ photos: ['/9j/a', '/9j/c'] });
+  });
+
+  it('turns away a photo that is still too big after shrinking', async () => {
+    shrink.mockResolvedValueOnce(`/9j/${'A'.repeat(1_200_000)}`);
+    open({ ...shop(), goods: [{ ...pie, allowInspirationPhotos: true }] }, ok({ orderNumber: '1042', total: 6000 }));
+    await fillIn(async () => {
+      await userEvent.upload(fileInput(), [photo('huge')]);
+      expect(await screen.findByText('That photo is too big, even after shrinking. Please try another one.')).toBeInTheDocument();
+      expect(screen.queryByRole('img', { name: /Your photo/ })).not.toBeInTheDocument();
+    });
+  });
+
+  it('offers no photos when no good in the request takes them', async () => {
+    open(shop(), ok({ orderNumber: '1042', total: 6000 }));
+    await fillIn(() => {
+      expect(screen.queryByRole('button', { name: 'Add photos' })).not.toBeInTheDocument();
+    });
+  });
+});
+

@@ -27,7 +27,8 @@ import { longDate } from '../components/dates/formatDate';
 import { orderSubmitDataSchema, SUBMIT_LIMITS, type FormQuestion, type OrderSubmitData, type StorefrontData } from '../logic/storefrontContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { cartEstimate, cartLines, type CartItem } from './cart';
-import { calendarFile, dayProblem, REQUEST_STEPS, requestPayload, stepProblem, type RequestStep, type RequestValues } from './requestForm';
+import { calendarFile, dayProblem, photosAllowed, REQUEST_STEPS, requestPayload, stepProblem, type RequestStep, type RequestValues } from './requestForm';
+import { RequestPhotos } from './RequestPhotos';
 import { StorefrontFooter } from './Storefront';
 import { storefrontKey, useStorefront } from './storefrontApi';
 import { useCart } from './useCart';
@@ -51,6 +52,7 @@ const EMPTY: RequestValues = {
   email: '',
   phone: '',
   termsAccepted: false,
+  photos: [],
   website: '',
 };
 
@@ -198,13 +200,14 @@ function RequestForm({
   const [problem, setProblem] = useState<string | null>(null);
   const step = REQUEST_STEPS[stepIndex] ?? 'day';
   const set = (changes: Partial<RequestValues>) => setValues((current) => ({ ...current, ...changes }));
+  const withPhotos = photosAllowed(data.goods, cart);
 
   const submit = useMutation({
     mutationFn: async () =>
       (
         await callShop(shopId, 'order.submit', {
           schema: orderSubmitDataSchema,
-          payload: requestPayload(values, cart, Date.now() - startedAt),
+          payload: requestPayload(values, cart, Date.now() - startedAt, withPhotos),
         })
       ).data,
     onSuccess: (result) => onSent(result, values),
@@ -314,6 +317,7 @@ function RequestForm({
             value={values.notes}
             onChange={(event) => set({ notes: event.currentTarget.value })}
           />
+          {withPhotos && <RequestPhotos photos={values.photos} onChange={(photos) => set({ photos })} />}
         </Stack>
       )}
 
@@ -387,6 +391,9 @@ function RequestForm({
               </Group>
             ))}
           </Stack>
+          {withPhotos && values.photos.length > 0 && (
+            <Text size="sm">{values.photos.length === 1 ? '1 photo' : `${values.photos.length} photos`}</Text>
+          )}
           <Group justify="space-between">
             <Text fw={700}>Estimated total</Text>
             <Text fw={700}>{formatCents(estimate.total)}</Text>

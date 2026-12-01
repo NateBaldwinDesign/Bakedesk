@@ -11,8 +11,8 @@ import { GoodEditorScreen } from './GoodEditorScreen';
 import { GoodsScreen } from './GoodsScreen';
 import { PhotoCheckScreen } from './PhotoCheckScreen';
 
-vi.mock('./photo', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./photo')>()),
+vi.mock('../../components/photo', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../components/photo')>()),
   shrinkPhoto: vi.fn(async () => '/9j/AAAA'),
 }));
 

@@ -8,6 +8,7 @@ import { formatCents } from '../../components/formatMoney';
 import { paymentMethodLabel, type OrderDetail } from '../../logic/orderContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
+import { InspirationPhotos } from './InspirationPhotos';
 import { useOrderActions } from './OrderActions';
 import { OrderStatusBadge } from './OrderStatusBadge';
 import { useOrder } from './ordersApi';
@@ -179,7 +180,7 @@ function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
           ))}
         </Section>
       )}
-      {(order.customerNotes || order.internalNotes || order.photoCount > 0) && (
+      {(order.customerNotes || order.internalNotes) && (
         <Section title="Notes">
           {order.customerNotes && (
             <Text size="sm" style={wrap}>
@@ -197,11 +198,11 @@ function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
               {order.internalNotes}
             </Text>
           )}
-          {order.photoCount > 0 && (
-            <Text size="sm" c="dimmed">
-              {order.photoCount === 1 ? 'The customer sent 1 photo.' : `The customer sent ${order.photoCount} photos.`}
-            </Text>
-          )}
+        </Section>
+      )}
+      {order.photoUrls.length > 0 && (
+        <Section title="Inspiration photos">
+          <InspirationPhotos urls={order.photoUrls} />
         </Section>
       )}
       <Section title="Payments">

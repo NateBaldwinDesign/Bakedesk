@@ -18,6 +18,8 @@ export interface RequestValues {
   email: string;
   phone: string;
   termsAccepted: boolean;
+  /** Inspiration photos as JPEG base64, already shrunk on the phone. */
+  photos: string[];
   /** The hidden honeypot field. */
   website: string;
 }
@@ -106,7 +108,13 @@ export function stepProblem(
   }
 }
 
-export function requestPayload(values: RequestValues, cart: readonly CartItem[], elapsedMs: number): OrderSubmitInput {
+/** True when a good in the request takes inspiration photos. */
+export function photosAllowed(goods: readonly PublicGood[], cart: readonly CartItem[]): boolean {
+  const ids = new Set(cart.map((item) => item.goodId));
+  return goods.some((good) => good.allowInspirationPhotos && ids.has(good.goodId));
+}
+
+export function requestPayload(values: RequestValues, cart: readonly CartItem[], elapsedMs: number, withPhotos: boolean): OrderSubmitInput {
   return {
     customer: { name: values.name.trim(), email: values.email.trim(), phone: values.phone.trim() },
     dueDate: values.dueDate ?? '',
@@ -118,6 +126,7 @@ export function requestPayload(values: RequestValues, cart: readonly CartItem[],
       .map(([questionId, value]) => ({ questionId, value: value.trim() })),
     notes: values.notes.trim(),
     termsAccepted: values.termsAccepted,
+    photos: withPhotos ? values.photos : [],
     website: values.website,
     elapsedMs,
   };

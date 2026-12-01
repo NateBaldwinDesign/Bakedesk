@@ -70,8 +70,8 @@ export const orderDetailSchema = z.object({
   answers: z.array(z.object({ label: z.string(), value: z.string() })),
   customerNotes: z.string(),
   internalNotes: z.string(),
-  /** How many inspiration photos the customer sent. */
-  photoCount: z.number().int(),
+  /** Links to the inspiration photos the customer sent. */
+  photoUrls: z.array(z.string()),
   lines: z.array(
     z.object({
       lineNo: z.number().int(),

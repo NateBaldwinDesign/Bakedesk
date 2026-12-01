@@ -59,7 +59,7 @@ const savedOrder = {
   answers: [],
   customerNotes: '',
   internalNotes: 'Blue box',
-  photoCount: 0,
+  photoUrls: [],
   lines: [{ lineNo: 1, goodId: 'choc', goodName: 'Chocolate Chip', variant: '', qty: 3, unitPrice: 1800, lineTotal: 5400, itemNote: '' }],
   subtotal: 5400,
   adjustments: [],

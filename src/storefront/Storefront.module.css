@@ -46,3 +46,13 @@
   margin: 0;
   padding: 0;
 }
+
+.photoTile {
+  position: relative;
+}
+
+.photoRemove {
+  position: absolute;
+  top: var(--mantine-spacing-xs);
+  right: var(--mantine-spacing-xs);
+}

@@ -1,5 +1,6 @@
 /** `orders.list` and `orders.get`: the admin Orders list and order detail (plan Sections 6 and 8). */
 import { z } from 'zod';
+import { DRIVE_FILE_ID, drivePhotoUrl } from '../../src/logic/drive';
 import { ORDER_STATUSES, OPEN_STATUSES, type OrderStatus } from '../../src/logic/model';
 import {
   itemSummary,
@@ -183,7 +184,11 @@ export function getOrder(payload: unknown, env: ShopEnv): OrderDetail {
     answers: lenientJson(row.answers_json, answersJson, []).map(({ label, value }) => ({ label, value: String(value) })),
     customerNotes: row.customer_notes,
     internalNotes: row.internal_notes,
-    photoCount: row.photo_file_ids.split(',').filter((id) => id.trim() !== '').length,
+    photoUrls: row.photo_file_ids
+      .split(',')
+      .map((id) => id.trim())
+      .filter((id) => DRIVE_FILE_ID.test(id))
+      .map((id) => drivePhotoUrl(id)),
     lines: lines.map((line, index) => {
       const qty = line.qty ?? 0;
       return {

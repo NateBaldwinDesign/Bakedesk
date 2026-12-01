@@ -7,11 +7,11 @@ import { IconPhoto } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
 import { useOnline } from '../../components/OfflineBanner';
+import { PhotoError, shrinkPhoto } from '../../components/photo';
 import { DRIVE_FILE_ID, driveFileUrl } from '../../logic/drive';
 import type { GoodRecord } from '../../logic/goodsContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { storeGoods, uploadGoodPhoto } from './goodsApi';
-import { PhotoError, shrinkPhoto } from './photo';
 
 const errorText = (error: unknown) =>
   error instanceof ApiError || error instanceof PhotoError ? error.message : friendlyError(error);

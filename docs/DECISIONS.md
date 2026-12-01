@@ -415,6 +415,13 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - When a new version is ready, the app reloads straight away if nothing has been typed on the current screen. If something has, it waits until the app goes to the background or the person moves to another screen, so a half-typed order or request is never lost. No toast is shown.
 - The service worker still waits for the app's go-ahead (`registerType: 'prompt'`), which is what lets the app pick a safe moment.
 
+## D-056 Inspiration photos on requests (P5-T01 part 4)
+- When a good in the request takes inspiration photos, step 3 of the request form offers up to 3. The phone shrinks each to 1,280 px JPEG; anything still over 800 KB is turned away with a plain message (plan Section 5.4).
+- Photos travel inside `order.submit` (script 0.20.0) rather than through a separate upload, so an anonymous caller can't put files in the baker's Drive without a request that passes every check. The script checks the count, the JPEG type and the size, and ignores photos when no chosen good takes them.
+- The request is written first; the photos are saved afterwards, outside the lock, to `Photos/Inspiration` (link-view, unlisted, unguessable IDs) and listed in `photo_file_ids`. A photo that fails to save is noted in the Log and the request still goes through.
+- Owner: "Show the photos on the order page (tap to zoom)". The order page now shows them in an "Inspiration photos" section; tapping one opens it full screen. `orders.get` returns photo links (`photoUrls`) instead of a count.
+- The photo shrinker moved to `src/components/photo.ts` so the storefront and the goods editor share it.
+
 ## Packages
 
 | Package | Why |

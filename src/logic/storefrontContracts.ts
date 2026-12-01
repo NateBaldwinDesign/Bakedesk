@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import type { DateProblem } from './availability';
 import { shopThemeSchema } from './contracts';
+import { base64Length, JPEG_BASE64 } from './drive';
 import { availabilityRulesSchema, goodSchema } from './model';
 import { QUESTION_TYPES } from './orderContracts';
 
@@ -98,6 +99,8 @@ export function requestDateText(problem: DateProblem): string {
 
 /** Length caps from plan Section 5.4. */
 export const SUBMIT_LIMITS = { name: 80, email: 254, phone: 40, address: 200, notes: 1000, answer: 500, itemNote: 500, lines: 30 } as const;
+/** Plan Section 5.4: up to 3 inspiration photos, each at most 800 KB after the phone shrinks it to 1,280 px. */
+export const REQUEST_PHOTOS = { max: 3, maxBytes: 800 * 1024, maxSide: 1280 } as const;
 /** Forms sent faster than this are almost certainly bots, so they are dropped quietly. */
 export const MIN_FILL_MS = 3000;
 
@@ -133,6 +136,16 @@ export const orderSubmitPayload = z.object({
   answers: z.array(z.object({ questionId: z.string().max(64), value: z.string().trim().max(SUBMIT_LIMITS.answer) })).max(50),
   notes: z.string().trim().max(SUBMIT_LIMITS.notes),
   termsAccepted: z.boolean(),
+  /** Inspiration photos, as JPEG base64. Saved only when a chosen good allows them. */
+  photos: z
+    .array(
+      z
+        .string()
+        .max(base64Length(REQUEST_PHOTOS.maxBytes), 'One of your photos is too big. Please choose a smaller one.')
+        .regex(JPEG_BASE64, 'Photos must be JPEG images.'),
+    )
+    .max(REQUEST_PHOTOS.max, `You can add up to ${REQUEST_PHOTOS.max} photos.`)
+    .default([]),
   /** The hidden honeypot field; people never see it, so it stays blank. */
   website: z.string().max(500),
   /** How long the form was open, in milliseconds. */

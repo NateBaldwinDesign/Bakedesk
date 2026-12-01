@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Ordering, PublicGood } from '../logic/storefrontContracts';
-import { calendarFile, dayProblem, requestPayload, stepProblem, type RequestValues } from './requestForm';
+import { calendarFile, dayProblem, photosAllowed, requestPayload, stepProblem, type RequestValues } from './requestForm';
 
 const ordering: Ordering = {
   today: '2026-11-30',
@@ -79,12 +79,13 @@ const values: RequestValues = {
   email: 'ada@example.com',
   phone: '',
   termsAccepted: true,
+  photos: ['/9j/one'],
   website: '',
 };
 
 describe('requestPayload', () => {
   it('sends only what the shop script needs, and no address for pickup', () => {
-    expect(requestPayload(values, [{ goodId: 'pie', choices: { Size: 'Large' }, qty: 2, itemNote: 'Hi' }], 12_345)).toEqual({
+    expect(requestPayload(values, [{ goodId: 'pie', choices: { Size: 'Large' }, qty: 2, itemNote: 'Hi' }], 12_345, false)).toEqual({
       customer: { name: 'Ada', email: 'ada@example.com', phone: '' },
       dueDate: '2026-12-05',
       fulfillment: 'pickup',
@@ -93,10 +94,24 @@ describe('requestPayload', () => {
       answers: [{ questionId: 'q1', value: 'Morning' }],
       notes: 'Thanks',
       termsAccepted: true,
+      photos: [],
       website: '',
       elapsedMs: 12_345,
     });
-    expect(requestPayload({ ...values, fulfillment: 'delivery' }, [], 0).address).toBe('1 Main St');
+    expect(requestPayload({ ...values, fulfillment: 'delivery' }, [], 0, false).address).toBe('1 Main St');
+  });
+
+  it('sends the photos only when a chosen good takes them', () => {
+    expect(requestPayload(values, [], 0, true).photos).toEqual(['/9j/one']);
+  });
+});
+
+describe('photosAllowed', () => {
+  it('is true only when a good in the request takes inspiration photos', () => {
+    const cake = good({ goodId: 'cake', allowInspirationPhotos: true });
+    expect(photosAllowed([...goods, cake], [item('pie'), item('cake')])).toBe(true);
+    expect(photosAllowed([...goods, cake], [item('pie')])).toBe(false);
+    expect(photosAllowed(goods, [item('cake')])).toBe(false);
   });
 });
 
@@ -122,7 +137,7 @@ describe('calendarFile', () => {
 describe('stepProblem', () => {
   const blank: RequestValues = {
     dueDate: null, fulfillment: 'pickup', address: '', answers: {}, notes: '',
-    name: '', email: '', phone: '', termsAccepted: false, website: '',
+    name: '', email: '', phone: '', termsAccepted: false, photos: [], website: '',
   };
   const asked: Ordering = {
     ...ordering,
