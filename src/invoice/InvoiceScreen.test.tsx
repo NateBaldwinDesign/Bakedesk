@@ -42,6 +42,7 @@ const invoice = (order: OrderPart = {}, rest: Partial<Omit<InvoiceData, 'order'>
     { method: 'venmo', handle: '@crumbco' },
     { method: 'zelle', handle: 'pay@crumb.test' },
   ],
+  paymentNotes: '',
   canCancel: true,
   ...rest,
 });
@@ -96,6 +97,12 @@ describe('Customer order page (P5-T03)', () => {
     expect(screen.getByText('Estimated total')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Pay' })).not.toBeInTheDocument();
     expect(screen.queryByText('Deposit')).not.toBeInTheDocument();
+  });
+
+  it("shows the shop's payment notes with the payment", async () => {
+    show(ok(invoice({}, { paymentNotes: `Deposits are non-refundable. ${LONG}` })));
+    const pay = await screen.findByRole('region', { name: 'Pay' });
+    expect(within(pay).getByText(/Deposits are non-refundable\./)).toBeInTheDocument();
   });
 
   it('says the shop will explain how to pay when no methods are set up', async () => {

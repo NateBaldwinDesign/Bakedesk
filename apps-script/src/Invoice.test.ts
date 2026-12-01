@@ -24,6 +24,7 @@ async function shop(changes: Record<string, string> = {}) {
   set('venmo_handle', '@crumbs');
   set('zelle_contact', 'baker@example.com');
   set('default_pickup_address', '1 Main St');
+  set('payment_notes', 'Deposits are non-refundable within 48 hours.');
   env.tabs.appendRows('Orders', [
     {
       order_id: 'o1',
@@ -67,6 +68,7 @@ describe('invoice.get (P5-T03)', () => {
       { method: 'venmo', handle: '@crumbs' },
       { method: 'zelle', handle: 'baker@example.com' },
     ]);
+    expect(invoice.paymentNotes).toBe('Deposits are non-refundable within 48 hours.');
     expect(invoice.canCancel).toBe(true);
     const text = JSON.stringify(invoice);
     for (const secret of ['ada@example.com', '555-0100', 'Secret baker note', 'Quincy Vale', 'Tart', '2026-0002']) expect(text).not.toContain(secret);
@@ -88,6 +90,7 @@ describe('invoice.get (P5-T03)', () => {
     expect(invoice.order.invoiceSent).toBe(false);
     expect(invoice.amountDue).toBeNull();
     expect(invoice.paymentMethods).toEqual([]);
+    expect(invoice.paymentNotes).toBe('');
     expect(cells().invoice_first_viewed_at).toBe('');
   });
 

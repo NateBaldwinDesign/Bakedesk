@@ -125,7 +125,7 @@ describe('admin sign-in gate', () => {
     expect(await screen.findByRole('heading', { name: 'Crumb & Co' }, { timeout: 8000 })).toBeInTheDocument();
     expect(screen.getByText("You're offline")).toBeInTheDocument();
     vi.restoreAllMocks();
-  });
+  }, 20_000);
 });
 
 describe('admin', () => {

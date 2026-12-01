@@ -456,6 +456,13 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - Bundle: the order page first load is about 201 KB, because the shared app shell alone is 176 KB. The owner said "It's ok if we go over 200kb", so the limit goes from 185 KB to 210 KB.
 - Script 0.22.0. After pasting it, run `setup` once to add the `canceled_by_customer_at` column (until then the Orders list asks for setup).
 
+## D-062 Payment methods screen (P5-T03 part 2)
+- **More → Payment methods** edits the deposit (percent of the total, flat amount, or no deposit) and the Venmo, Cash App, PayPal and Zelle details, plus **Payment notes**. These were already Settings keys; before this they could be changed only in the Sheet.
+- A new deposit setting applies to new invoices. Orders already priced keep their deposit.
+- If a Venmo, Cash App or PayPal name can't make a pay link, the screen says so but still saves. Customers then see the name with a Copy button.
+- Owner chose: Payment notes are shown to customers on their order page, below the payment methods, only when something is due. No "pay buttons" preview (owner chose to keep the screen simple).
+- Script 0.23.0 adds `paymentNotes` to `invoice.get`. Older scripts leave it out and the page shows no notes, so `MIN_SCRIPT_VERSION` is unchanged. No setup run is needed.
+
 ## Packages
 
 | Package | Why |

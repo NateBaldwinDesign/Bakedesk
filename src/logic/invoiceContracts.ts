@@ -61,6 +61,8 @@ export const invoiceDataSchema = z.object({
   amountDue: cents.nullable(),
   /** Only the methods the baker set up, and only once the invoice is sent and something is due. */
   paymentMethods: z.array(z.object({ method: z.enum(LINK_METHODS), handle: z.string() })),
+  /** The baker's payment notes, sent with the payment methods. Scripts before 0.23.0 leave it out. */
+  paymentNotes: z.string().default(''),
   canCancel: z.boolean(),
 });
 export type InvoiceData = z.infer<typeof invoiceDataSchema>;

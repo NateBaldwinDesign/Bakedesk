@@ -219,6 +219,11 @@ function Pay({ shopId, token, invoice }: { shopId: string; token: string; invoic
       ) : (
         <Text>{invoice.shop.name} will let you know how to pay.</Text>
       )}
+      {invoice.paymentNotes !== '' && (
+        <Text size="sm" style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
+          {invoice.paymentNotes}
+        </Text>
+      )}
       <MarkSent shopId={shopId} token={token} invoice={invoice} />
     </Stack>
   );

@@ -1,7 +1,7 @@
 /**
  * The customer's private order page (plan Section 10.2, P5-T03, D-060): `invoice.get`, `invoice.markSent` and
  * `invoice.cancel`. Anyone holding the link can call these, so each one finds the order by its exact 32-character
- * code and returns only that order, the shop's look and its public payment handles. Never the customer's contact
+ * code and returns only that order, the shop's look and its public payment handles and notes. Never the customer's contact
  * details, the baker's notes or anything about other orders.
  */
 import { amountDueNow, customerCanCancel, LINK_METHODS, METHOD_SETTING } from '../../src/logic/invoice';
@@ -41,6 +41,7 @@ function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
   const sent = order.invoice_sent_at !== '';
   const open = order.status !== 'Canceled' && order.status !== 'Complete';
   const due = sent && open ? amountDueNow({ total: order.total, deposit: order.deposit_required, paid }) : null;
+  const payNow = due !== null && due > 0;
   const logo = (settings.logo_file_id ?? '').trim();
   const delivery = order.fulfillment.toLowerCase() === 'delivery';
   return {
@@ -84,7 +85,8 @@ function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
       .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
       .map(({ date, amount }) => ({ date, amount })),
     amountDue: due,
-    paymentMethods: due !== null && due > 0 ? paymentHandles(settings) : [],
+    paymentMethods: payNow ? paymentHandles(settings) : [],
+    paymentNotes: payNow ? (settings.payment_notes ?? '').trim() : '',
     canCancel: customerCanCancel(order.status, paid),
   };
 }
