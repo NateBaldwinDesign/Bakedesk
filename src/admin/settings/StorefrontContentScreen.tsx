@@ -70,6 +70,10 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       email: values.contact_email ?? '',
       phone: values.contact_phone ?? '',
       links: readSocialLinks(values.social_links_json),
+      pickupAddress: values.default_pickup_address ?? '',
+      deliveryOn: values.delivery_on === 'TRUE',
+      terms: values.terms_text ?? '',
+      termsRequired: values.terms_required === 'TRUE',
     },
     validate: {
       email: (value) => (value.trim() === '' || looksLikeEmail(value.trim()) ? null : 'Use an email address like you@example.com'),
@@ -88,6 +92,10 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         contact_email: details.email.trim(),
         contact_phone: details.phone.trim(),
         social_links_json: JSON.stringify(details.links.map((link) => ({ label: link.label.trim(), url: link.url.trim() }))),
+        default_pickup_address: details.pickupAddress.trim(),
+        delivery_on: details.deliveryOn ? 'TRUE' : 'FALSE',
+        terms_text: details.terms,
+        terms_required: details.termsRequired ? 'TRUE' : 'FALSE',
       }),
     onSuccess: (saved) => {
       queryClient.setQueryData(settingsKey(shopId), saved);
@@ -121,6 +129,36 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
             minRows={4}
             maxLength={5000}
             {...form.getInputProps('policies')}
+          />
+        </Stack>
+
+        <Stack gap="sm">
+          <Title order={3} size="h4">
+            Ordering
+          </Title>
+          <TextInput
+            label="Pickup address"
+            description="Shown to customers when they choose pickup."
+            autoComplete="street-address"
+            maxLength={300}
+            {...form.getInputProps('pickupAddress')}
+          />
+          <Switch
+            label="Offer delivery"
+            description="Customers can ask for delivery and type their address."
+            {...form.getInputProps('deliveryOn', { type: 'checkbox' })}
+          />
+          <Textarea
+            label="Terms"
+            description="Shown on the request form, for example your refund rules."
+            autosize
+            minRows={3}
+            maxLength={5000}
+            {...form.getInputProps('terms')}
+          />
+          <Switch
+            label="Ask customers to agree to the terms"
+            {...form.getInputProps('termsRequired', { type: 'checkbox' })}
           />
         </Stack>
 

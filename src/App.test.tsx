@@ -48,6 +48,16 @@ describe('storefront home page', () => {
         categories: [],
         goods: [],
         faq: [],
+        ordering: {
+          today: '2026-11-30',
+          rules: { paused: false, leadTimeDays: 0, maxOrdersPerDay: null, bookingHorizonMonths: 3, blockedDates: [] },
+          booked: [],
+          questions: [],
+          pickupAddress: '',
+          deliveryOn: false,
+          termsText: '',
+          termsRequired: false,
+        },
       }),
     });
     const router = renderAt('/');

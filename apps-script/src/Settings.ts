@@ -129,6 +129,7 @@ const RULES: Record<string, Rule> = {
   announcement_on: yesNo,
   paused: yesNo,
   terms_required: yesNo,
+  delivery_on: yesNo,
   notify_email_on: yesNo,
   lead_time_days: wholeNumber(0, 365),
   booking_horizon_months: wholeNumber(1, 24),

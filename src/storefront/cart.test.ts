@@ -22,6 +22,7 @@ const good = (overrides: Partial<PublicGood>): PublicGood => ({
   featured: false,
   allowInspirationPhotos: false,
   stockLeft: null,
+  dailyStock: null,
   ...overrides,
 });
 

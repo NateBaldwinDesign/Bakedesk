@@ -75,10 +75,18 @@ describe('StorefrontContentScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add a link' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Link 2 name' }), 'Facebook');
     await userEvent.type(screen.getByRole('textbox', { name: 'Link 2 web address' }), 'facebook.com/crumb');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Pickup address' }), '12 Oak St');
+    await userEvent.click(screen.getByRole('switch', { name: /Offer delivery/ }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Terms' }), 'No refunds after baking.');
+    await userEvent.click(screen.getByRole('switch', { name: /Ask customers to agree to the terms/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
 
     expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
     expect(savedValues(shop)).toEqual({
+      default_pickup_address: '12 Oak St',
+      delivery_on: 'TRUE',
+      terms_text: 'No refunds after baking.',
+      terms_required: 'TRUE',
       about_text: 'Small-batch sourdough from my home kitchen.',
       policies_text: 'Orders need 3 days notice.',
       contact_email: 'hello@crumb.example',

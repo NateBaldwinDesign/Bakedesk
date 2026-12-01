@@ -17,6 +17,7 @@ import {
   Textarea,
 } from '@mantine/core';
 import { IconTrash } from '@tabler/icons-react';
+import { Link } from 'react-router';
 import { formatCents } from '../components/formatMoney';
 import type { PublicGood } from '../logic/storefrontContracts';
 import { unitPrice } from '../logic/totals';
@@ -152,12 +153,14 @@ export function CartSheet({
   opened,
   cart,
   goods,
+  paused,
   onClose,
   onChange,
 }: {
   opened: boolean;
   cart: CartItem[];
   goods: PublicGood[];
+  paused: boolean;
   onClose: () => void;
   onChange: (cart: CartItem[]) => void;
 }) {
@@ -226,6 +229,13 @@ export function CartSheet({
               This is an estimate. The baker confirms the final price when they send your invoice.
             </Text>
           </Stack>
+          {paused ? (
+            <Text c="dimmed">The shop isn’t taking requests right now. Check back soon.</Text>
+          ) : (
+            <Button component={Link} to="/request" size="lg" fullWidth>
+              Send request
+            </Button>
+          )}
         </Stack>
       )}
     </Drawer>

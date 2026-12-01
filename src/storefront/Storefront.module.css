@@ -31,3 +31,18 @@
   padding-bottom: max(var(--mantine-spacing-sm), env(safe-area-inset-bottom));
   background: var(--mantine-color-body);
 }
+
+/* The spam trap: off screen, so people never see it but simple bots fill it in. */
+.honeypot {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.plainList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}

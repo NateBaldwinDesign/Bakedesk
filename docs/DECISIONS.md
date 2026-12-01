@@ -400,6 +400,16 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - The cart lives in memory and in this tab's sessionStorage under `cart:SHOP_ID` (new helpers in `src/storage.ts`). Goods that leave the menu drop out of it.
 - The sheets load only on the first tap (`React.lazy`), keeping Drawer and NumberInput out of the first load (200.1 of 225 KB).
 
+## D-054 Request form and `order.submit` (P5-T01 part 3)
+- Scope (owner): this part checks dates, stock, prices and spam. Per-good questions, question price add-ons and instant invoices wait for P5-T02.
+- The form is its own page, `#/request`, loaded only when opened, with a "Back to the menu" link (owner). Five steps: day, pickup or delivery, details (shop questions and notes), contact, and check and send.
+- Delivery is a new public setting, `delivery_on` (off by default), set with the pickup address and terms in a new "Ordering" section of the admin Storefront screen (owner). There is no time picker; the baker adds a "Pickup time" question if they want one (owner).
+- `storefront.get` now also sends `ordering`: today, the date rules, how full each future day is (counts only, no customer details), the active questions, pickup address, delivery flag and terms. The calendar uses the same availability rules as the shop script to grey out days that won't work for the whole cart; the script checks everything again.
+- New public action `order.submit` (script 0.19.0). It re-reads goods, prices, dates and stock inside the lock, ignores any price or status sent by the browser, and saves a Request with source "storefront". Goods with total stock are lowered when the request is saved.
+- Spam protection: a hidden "Website" field and a 3-second minimum fill time drop bots quietly (they see a success page with no number). The same email or phone can send once a minute (stored as a hash in the script cache), and the shop takes at most 60 storefront requests a day.
+- On "day filled up" or "sold out" replies, the page reloads the menu, shows the shop's message and keeps everything typed; a date problem goes back to the calendar step.
+- Success shows the request number and an "Add to calendar" (.ics) download, and empties the cart. Choice questions use the phone's own picker (`NativeSelect`).
+
 ## Packages
 
 | Package | Why |

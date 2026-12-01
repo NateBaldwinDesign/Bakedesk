@@ -90,6 +90,7 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     pub('terms_text'),
     pub('terms_required', 'FALSE'),
     pub('default_pickup_address'),
+    pub('delivery_on', 'FALSE'),
     own('venmo_handle'),
     own('cashapp_cashtag'),
     own('paypal_handle'),

@@ -1,0 +1,482 @@
+import { useState } from 'react';
+import {
+  Alert,
+  Anchor,
+  Button,
+  Checkbox,
+  Group,
+  NativeSelect,
+  Progress,
+  SegmentedControl,
+  Stack,
+  Text,
+  Textarea,
+  TextInput,
+  Title,
+} from '@mantine/core';
+import { useNetwork } from '@mantine/hooks';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router';
+import { ApiError, callShop } from '../api/client';
+import { APP_NAME, SHOP_ID } from '../config';
+import { NotSetUp } from '../components/NotSetUp';
+import { StandalonePage } from '../components/StandalonePage';
+import { formatCents } from '../components/formatMoney';
+import { MonthCalendar } from '../components/dates/MonthCalendar';
+import { longDate } from '../components/dates/formatDate';
+import { orderSubmitDataSchema, SUBMIT_LIMITS, type FormQuestion, type OrderSubmitData, type StorefrontData } from '../logic/storefrontContracts';
+import { STATUS_COLOR } from '../theme/shopTheme';
+import { cartEstimate, cartLines, type CartItem } from './cart';
+import { calendarFile, dayProblem, REQUEST_STEPS, requestPayload, stepProblem, type RequestStep, type RequestValues } from './requestForm';
+import { StorefrontFooter } from './Storefront';
+import { storefrontKey, useStorefront } from './storefrontApi';
+import { useCart } from './useCart';
+import classes from './Storefront.module.css';
+
+const STEP_TITLES: Record<RequestStep, string> = {
+  day: 'Choose a day',
+  handoff: 'Pickup or delivery',
+  details: 'A few details',
+  contact: 'How to reach you',
+  review: 'Check and send',
+};
+
+const EMPTY: RequestValues = {
+  dueDate: null,
+  fulfillment: 'pickup',
+  address: '',
+  answers: {},
+  notes: '',
+  name: '',
+  email: '',
+  phone: '',
+  termsAccepted: false,
+  website: '',
+};
+
+/** The shop script's own words for request problems; the standard ones for connection trouble. */
+function customerMessage(failure: unknown): string {
+  if (!(failure instanceof ApiError)) return 'Something went wrong. Please try again.';
+  return ['NETWORK', 'SERVER', 'BAD_RESPONSE'].includes(failure.code) ? failure.friendly : failure.message;
+}
+
+function BackToMenu() {
+  return (
+    <Anchor component={Link} to="/" w="fit-content">
+      ← Back to the menu
+    </Anchor>
+  );
+}
+
+/** The customer's request form, on its own page (plan Section 10.1, D-054). */
+export function RequestScreen() {
+  return (
+    <StandalonePage>
+      {SHOP_ID ? (
+        <RequestPage shopId={SHOP_ID} />
+      ) : (
+        <>
+          <NotSetUp audience="customer" />
+          <StorefrontFooter name={APP_NAME} />
+        </>
+      )}
+    </StandalonePage>
+  );
+}
+
+export function RequestPage({ shopId }: { shopId: string }) {
+  const { data, error, isPending, refetch, isFetching } = useStorefront(shopId);
+  const [cart, setCart] = useCart(shopId);
+  const [sent, setSent] = useState<{ result: OrderSubmitData; values: RequestValues } | null>(null);
+
+  let body;
+  if (isPending) {
+    body = (
+      <Text aria-busy="true" c="dimmed">
+        Loading…
+      </Text>
+    );
+  } else if (!data) {
+    body = (
+      <Stack gap="md">
+        <Title order={1}>We couldn’t load the request form</Title>
+        <Text>{error instanceof ApiError ? error.friendly : 'Something went wrong.'}</Text>
+        <Button onClick={() => void refetch()} loading={isFetching} w="fit-content">
+          Try again
+        </Button>
+      </Stack>
+    );
+  } else if (sent) {
+    body = <Sent data={data} sent={sent.result} values={sent.values} />;
+  } else if (data.shop.paused) {
+    body = (
+      <Stack gap="md">
+        <Title order={1}>Not taking requests right now</Title>
+        <Text>Please check back soon.</Text>
+      </Stack>
+    );
+  } else if (cart.length === 0) {
+    body = (
+      <Stack gap="md">
+        <Title order={1}>Your request is empty</Title>
+        <Text>Add something from the menu first.</Text>
+      </Stack>
+    );
+  } else {
+    body = (
+      <RequestForm
+        shopId={shopId}
+        data={data}
+        cart={cart}
+        onSent={(result, values) => {
+          setCart([]);
+          setSent({ result, values });
+        }}
+      />
+    );
+  }
+
+  return (
+    <>
+      <Stack gap="lg">
+        <BackToMenu />
+        {body}
+      </Stack>
+      <StorefrontFooter name={data?.shop.name ?? APP_NAME} />
+    </>
+  );
+}
+
+function QuestionInput({ question, value, onChange }: { question: FormQuestion; value: string; onChange: (value: string) => void }) {
+  const common = { label: question.label, required: question.required, value };
+  switch (question.type) {
+    case 'choice':
+      return (
+        <NativeSelect
+          {...common}
+          data={[{ value: '', label: 'Choose…' }, ...question.options]}
+          onChange={(event) => onChange(event.currentTarget.value)}
+        />
+      );
+    case 'longtext':
+      return (
+        <Textarea {...common} autosize minRows={2} maxLength={SUBMIT_LIMITS.answer} onChange={(event) => onChange(event.currentTarget.value)} />
+      );
+    case 'number':
+    case 'date':
+    case 'text':
+      return (
+        <TextInput
+          {...common}
+          type={question.type === 'date' ? 'date' : 'text'}
+          inputMode={question.type === 'number' ? 'decimal' : undefined}
+          maxLength={SUBMIT_LIMITS.answer}
+          onChange={(event) => onChange(event.currentTarget.value)}
+        />
+      );
+  }
+}
+
+function RequestForm({
+  shopId,
+  data,
+  cart,
+  onSent,
+}: {
+  shopId: string;
+  data: StorefrontData;
+  cart: CartItem[];
+  onSent: (result: OrderSubmitData, values: RequestValues) => void;
+}) {
+  const { ordering } = data;
+  const queryClient = useQueryClient();
+  const { online } = useNetwork();
+  const [startedAt] = useState(() => Date.now());
+  const [values, setValues] = useState<RequestValues>(EMPTY);
+  const [stepIndex, setStepIndex] = useState(0);
+  const [month, setMonth] = useState(ordering.today.slice(0, 7));
+  const [problem, setProblem] = useState<string | null>(null);
+  const step = REQUEST_STEPS[stepIndex] ?? 'day';
+  const set = (changes: Partial<RequestValues>) => setValues((current) => ({ ...current, ...changes }));
+
+  const submit = useMutation({
+    mutationFn: async () =>
+      (
+        await callShop(shopId, 'order.submit', {
+          schema: orderSubmitDataSchema,
+          payload: requestPayload(values, cart, Date.now() - startedAt),
+        })
+      ).data,
+    onSuccess: (result) => onSent(result, values),
+    onError: (failure) => {
+      if (failure instanceof ApiError && (failure.code === 'CONFLICT' || failure.code === 'UNAVAILABLE_DATE')) {
+        void queryClient.invalidateQueries({ queryKey: storefrontKey(shopId) });
+        if (failure.code === 'UNAVAILABLE_DATE') setStepIndex(0);
+        setProblem(failure.message);
+        return;
+      }
+      setProblem(customerMessage(failure));
+    },
+  });
+
+  const next = () => {
+    const found = stepProblem(step, values, ordering, data.goods, cart);
+    setProblem(found);
+    if (!found) setStepIndex((index) => index + 1);
+  };
+  const back = () => {
+    setProblem(null);
+    setStepIndex((index) => Math.max(0, index - 1));
+  };
+
+  const lines = cartLines(cart, data.goods);
+  const estimate = cartEstimate(lines);
+
+  return (
+    <Stack gap="lg">
+      <Stack gap={4}>
+        <Title order={1}>{STEP_TITLES[step]}</Title>
+        <Text size="sm" c="dimmed">
+          Step {stepIndex + 1} of {REQUEST_STEPS.length}
+        </Text>
+        <Progress value={((stepIndex + 1) / REQUEST_STEPS.length) * 100} aria-hidden="true" />
+      </Stack>
+
+      {step === 'day' && (
+        <Stack gap="sm">
+          <Text>Which day would you like your order?</Text>
+          <MonthCalendar
+            month={month}
+            onMonthChange={setMonth}
+            selected={values.dueDate}
+            onSelect={(date) => {
+              set({ dueDate: date });
+              setProblem(dayProblem(date, ordering, data.goods, cart));
+            }}
+            describeDay={(date) => {
+              const reason = dayProblem(date, ordering, data.goods, cart);
+              return { note: null, description: reason ?? 'available', dimmed: reason !== null };
+            }}
+          />
+          {values.dueDate && <Text fw={600}>{longDate(values.dueDate)}</Text>}
+        </Stack>
+      )}
+
+      {step === 'handoff' && (
+        <Stack gap="md">
+          {ordering.deliveryOn && (
+            <SegmentedControl
+              aria-label="Pickup or delivery"
+              fullWidth
+              value={values.fulfillment}
+              onChange={(value) => set({ fulfillment: value === 'delivery' ? 'delivery' : 'pickup' })}
+              data={[
+                { value: 'pickup', label: 'Pickup' },
+                { value: 'delivery', label: 'Delivery' },
+              ]}
+            />
+          )}
+          {values.fulfillment === 'pickup' ? (
+            <Stack gap={4}>
+              <Text fw={600}>Pickup from</Text>
+              <Text className={classes.prose}>{ordering.pickupAddress || 'The baker will tell you where to pick up.'}</Text>
+            </Stack>
+          ) : (
+            <Textarea
+              label="Delivery address"
+              required
+              autosize
+              minRows={2}
+              maxLength={SUBMIT_LIMITS.address}
+              autoComplete="street-address"
+              value={values.address}
+              onChange={(event) => set({ address: event.currentTarget.value })}
+            />
+          )}
+        </Stack>
+      )}
+
+      {step === 'details' && (
+        <Stack gap="md">
+          {ordering.questions.map((question) => (
+            <QuestionInput
+              key={question.questionId}
+              question={question}
+              value={values.answers[question.questionId] ?? ''}
+              onChange={(value) => set({ answers: { ...values.answers, [question.questionId]: value } })}
+            />
+          ))}
+          <Textarea
+            label="Anything else the baker should know?"
+            autosize
+            minRows={3}
+            maxLength={SUBMIT_LIMITS.notes}
+            value={values.notes}
+            onChange={(event) => set({ notes: event.currentTarget.value })}
+          />
+        </Stack>
+      )}
+
+      {step === 'contact' && (
+        <Stack gap="md">
+          <TextInput
+            label="Your name"
+            required
+            autoComplete="name"
+            maxLength={SUBMIT_LIMITS.name}
+            value={values.name}
+            onChange={(event) => set({ name: event.currentTarget.value })}
+          />
+          <TextInput
+            label="Email"
+            type="email"
+            autoComplete="email"
+            maxLength={SUBMIT_LIMITS.email}
+            value={values.email}
+            onChange={(event) => set({ email: event.currentTarget.value })}
+          />
+          <TextInput
+            label="Phone"
+            type="tel"
+            autoComplete="tel"
+            maxLength={SUBMIT_LIMITS.phone}
+            value={values.phone}
+            onChange={(event) => set({ phone: event.currentTarget.value })}
+          />
+          <Text size="sm" c="dimmed">
+            Add an email or a phone number. The baker uses them only to reply about this request.
+          </Text>
+          <div className={classes.honeypot} aria-hidden="true">
+            <TextInput
+              label="Website"
+              tabIndex={-1}
+              autoComplete="off"
+              value={values.website}
+              onChange={(event) => set({ website: event.currentTarget.value })}
+            />
+          </div>
+          {ordering.termsRequired && (
+            <Stack gap="xs">
+              {ordering.termsText && <Text className={classes.prose}>{ordering.termsText}</Text>}
+              <Checkbox
+                label="I agree to the terms"
+                checked={values.termsAccepted}
+                onChange={(event) => set({ termsAccepted: event.currentTarget.checked })}
+              />
+            </Stack>
+          )}
+        </Stack>
+      )}
+
+      {step === 'review' && (
+        <Stack gap="md">
+          <Stack gap={2}>
+            <Text fw={600}>{values.dueDate ? longDate(values.dueDate) : ''}</Text>
+            <Text className={classes.wrap}>
+              {values.fulfillment === 'delivery' ? `Delivery to ${values.address.trim()}` : 'Pickup'}
+            </Text>
+          </Stack>
+          <Stack gap="xs" component="ul" className={classes.plainList}>
+            {lines.map((line) => (
+              <Group key={line.index} component="li" justify="space-between" wrap="nowrap" align="flex-start">
+                <Text className={classes.wrap}>
+                  {line.qty} × {line.name}
+                  {line.variant ? ` (${line.variant})` : ''}
+                </Text>
+                <Text>{line.lineTotal === null ? 'Price set by the baker' : formatCents(line.lineTotal)}</Text>
+              </Group>
+            ))}
+          </Stack>
+          <Group justify="space-between">
+            <Text fw={700}>Estimated total</Text>
+            <Text fw={700}>{formatCents(estimate.total)}</Text>
+          </Group>
+          <Text size="sm" c="dimmed">
+            This is a request, not an order yet. The baker checks it and sends you an invoice with the final price.
+          </Text>
+          <Text size="sm" c="dimmed" className={classes.wrap}>
+            {values.name.trim()} · {[values.email.trim(), values.phone.trim()].filter(Boolean).join(' · ')}
+          </Text>
+        </Stack>
+      )}
+
+      {problem && (
+        <Alert color={STATUS_COLOR.error} title="Please check this" role="alert">
+          {problem}
+        </Alert>
+      )}
+      {!online && step === 'review' && (
+        <Alert color={STATUS_COLOR.warning} title="You’re offline" role="status">
+          Connect to the internet to send your request. Everything you typed is kept.
+        </Alert>
+      )}
+
+      <Group justify="space-between">
+        {stepIndex > 0 ? (
+          <Button variant="default" onClick={back} disabled={submit.isPending}>
+            Back
+          </Button>
+        ) : (
+          <span />
+        )}
+        {step === 'review' ? (
+          <Button
+            onClick={() => {
+              setProblem(null);
+              submit.mutate();
+            }}
+            loading={submit.isPending}
+            disabled={!online}
+          >
+            Send request
+          </Button>
+        ) : (
+          <Button onClick={next}>Next</Button>
+        )}
+      </Group>
+      <Text size="xs" c="dimmed">
+        We collect only what’s on this form, to make and hand over your order. It’s kept in the baker’s own Google account.
+      </Text>
+    </Stack>
+  );
+}
+
+function downloadCalendar(text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'request.ics';
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function Sent({ data, sent, values }: { data: StorefrontData; sent: OrderSubmitData; values: RequestValues }) {
+  const place = values.fulfillment === 'delivery' ? values.address.trim() : data.ordering.pickupAddress;
+  return (
+    <Stack gap="md">
+      <Title order={1}>Request sent</Title>
+      <Text>
+        Thank you! {data.shop.name} will look at your request and get back to you
+        {values.email.trim() ? ' by email' : values.phone.trim() ? ' by phone' : ''}.
+      </Text>
+      {sent.orderNumber && (
+        <Text>
+          Your request number is <strong>{sent.orderNumber}</strong>.
+        </Text>
+      )}
+      {values.dueDate && (
+        <Button
+          variant="light"
+          w="fit-content"
+          onClick={() =>
+            downloadCalendar(
+              calendarFile({ shopName: data.shop.name, orderNumber: sent.orderNumber, date: values.dueDate ?? '', place, now: new Date() }),
+            )
+          }
+        >
+          Add to calendar
+        </Button>
+      )}
+    </Stack>
+  );
+}

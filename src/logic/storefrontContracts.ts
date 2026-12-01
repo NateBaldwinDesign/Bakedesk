@@ -3,8 +3,10 @@
  * carries only what customers may see: never internal notes, recipes, payment handles or other customers.
  */
 import { z } from 'zod';
+import type { DateProblem } from './availability';
 import { shopThemeSchema } from './contracts';
-import { goodSchema } from './model';
+import { availabilityRulesSchema, goodSchema } from './model';
+import { QUESTION_TYPES } from './orderContracts';
 
 /** "Only N left" shows at this many or fewer. */
 export const LOW_STOCK = 5;
@@ -19,8 +21,37 @@ export const publicGoodSchema = goodSchema
     featured: z.boolean(),
     allowInspirationPhotos: z.boolean(),
     stockLeft: z.number().int().nonnegative().nullable(),
+    /** Each day's limit for goods with `per_date` stock; null otherwise. */
+    dailyStock: z.number().int().nonnegative().nullable(),
   });
 export type PublicGood = z.infer<typeof publicGoodSchema>;
+
+const count = z.number().int().nonnegative();
+const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/** An order-form question that applies to every request. */
+export const formQuestionSchema = z.object({
+  questionId: z.string(),
+  label: z.string(),
+  type: z.enum(QUESTION_TYPES),
+  options: z.array(z.string()),
+  required: z.boolean(),
+});
+export type FormQuestion = z.infer<typeof formQuestionSchema>;
+
+/** What the request form needs to show only days that can still be ordered (plan Section 10.1). */
+export const orderingSchema = z.object({
+  today: dateText,
+  rules: availabilityRulesSchema,
+  /** Future days that already hold requests or orders: how many, and how many of each good. */
+  booked: z.array(z.object({ date: dateText, orders: count, goods: z.record(z.string(), count) })),
+  questions: z.array(formQuestionSchema),
+  pickupAddress: z.string(),
+  deliveryOn: z.boolean(),
+  termsText: z.string(),
+  termsRequired: z.boolean(),
+});
+export type Ordering = z.infer<typeof orderingSchema>;
 
 export const socialLinkSchema = z.object({ label: z.string(), url: z.string() });
 
@@ -45,5 +76,74 @@ export const storefrontDataSchema = z.object({
   categories: z.array(z.object({ categoryId: z.string(), name: z.string(), description: z.string() })),
   goods: z.array(publicGoodSchema),
   faq: z.array(z.object({ faqId: z.string(), question: z.string(), answer: z.string() })),
+  ordering: orderingSchema,
 });
 export type StorefrontData = z.infer<typeof storefrontDataSchema>;
+
+/* ---------- order.submit ---------- */
+
+/** Why a day can't be requested, written for customers. */
+export function requestDateText(problem: DateProblem): string {
+  switch (problem) {
+    case 'paused':
+      return 'We’re not taking new requests right now. Please check back soon.';
+    case 'full':
+      return 'That day just filled up. Please choose another day.';
+    case 'blocked':
+    case 'too_soon':
+    case 'too_far':
+      return 'We can’t take requests for that day. Please choose another day.';
+  }
+}
+
+/** Length caps from plan Section 5.4. */
+export const SUBMIT_LIMITS = { name: 80, email: 254, phone: 40, address: 200, notes: 1000, answer: 500, itemNote: 500, lines: 30 } as const;
+/** Forms sent faster than this are almost certainly bots, so they are dropped quietly. */
+export const MIN_FILL_MS = 3000;
+
+export const looksLikeEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+export const phoneDigits = (value: string) => value.replace(/\D/g, '');
+
+export const orderSubmitPayload = z.object({
+  customer: z
+    .object({
+      name: z.string().trim().min(1, 'Please add your name.').max(SUBMIT_LIMITS.name),
+      email: z
+        .string()
+        .trim()
+        .max(SUBMIT_LIMITS.email)
+        .refine((value) => value === '' || looksLikeEmail(value), 'Please use an email address like you@example.com.'),
+      phone: z.string().trim().max(SUBMIT_LIMITS.phone),
+    })
+    .refine((customer) => customer.email !== '' || phoneDigits(customer.phone).length >= 7, 'Please add an email or a phone number.'),
+  dueDate: dateText,
+  fulfillment: z.enum(['pickup', 'delivery']),
+  address: z.string().trim().max(SUBMIT_LIMITS.address),
+  lines: z
+    .array(
+      z.object({
+        goodId: z.string().trim().min(1).max(64),
+        choices: z.record(z.string().max(100), z.string().max(100)),
+        qty: z.number().int().positive().max(10_000),
+        note: z.string().trim().max(SUBMIT_LIMITS.itemNote),
+      }),
+    )
+    .min(1, 'Your request is empty.')
+    .max(SUBMIT_LIMITS.lines),
+  answers: z.array(z.object({ questionId: z.string().max(64), value: z.string().trim().max(SUBMIT_LIMITS.answer) })).max(50),
+  notes: z.string().trim().max(SUBMIT_LIMITS.notes),
+  termsAccepted: z.boolean(),
+  /** The hidden honeypot field; people never see it, so it stays blank. */
+  website: z.string().max(500),
+  /** How long the form was open, in milliseconds. */
+  elapsedMs: z.number().nonnegative(),
+});
+export type OrderSubmitInput = z.infer<typeof orderSubmitPayload>;
+
+export const orderSubmitDataSchema = z.object({
+  /** Blank only when the request was quietly dropped as spam. */
+  orderNumber: z.string(),
+  /** Cents, or null when the baker sets the price. */
+  total: z.number().int().nullable(),
+});
+export type OrderSubmitData = z.infer<typeof orderSubmitDataSchema>;

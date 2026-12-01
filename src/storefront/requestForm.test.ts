@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vitest';
+import type { Ordering, PublicGood } from '../logic/storefrontContracts';
+import { calendarFile, dayProblem, requestPayload, stepProblem, type RequestValues } from './requestForm';
+
+const ordering: Ordering = {
+  today: '2026-11-30',
+  rules: { paused: false, leadTimeDays: 2, maxOrdersPerDay: 2, bookingHorizonMonths: 1, blockedDates: ['2026-12-10'] },
+  booked: [
+    { date: '2026-12-04', orders: 2, goods: {} },
+    { date: '2026-12-05', orders: 1, goods: { bread: 2 } },
+  ],
+  questions: [],
+  pickupAddress: '',
+  deliveryOn: false,
+  termsText: '',
+  termsRequired: false,
+};
+
+const good = (changes: Partial<PublicGood>): PublicGood => ({
+  goodId: 'g',
+  name: 'Good',
+  categoryId: '',
+  priceType: 'fixed',
+  price: 100,
+  unitLabel: '',
+  minQty: null,
+  maxQty: null,
+  qtyStep: null,
+  options: [],
+  availableDates: [],
+  availableWeekdays: [],
+  stockMode: 'none',
+  description: '',
+  allergens: '',
+  imageUrl: '',
+  featured: false,
+  allowInspirationPhotos: false,
+  stockLeft: null,
+  dailyStock: null,
+  ...changes,
+});
+
+const goods = [
+  good({ goodId: 'pie', name: 'Pie' }),
+  good({ goodId: 'bread', name: 'Bread', stockMode: 'per_date', dailyStock: 3 }),
+  good({ goodId: 'fudge', name: 'Fudge', stockMode: 'total', stockLeft: 2 }),
+  good({ goodId: 'friday', name: 'Friday Rolls', availableWeekdays: [5] }),
+];
+const item = (goodId: string, qty = 1) => ({ goodId, choices: {}, qty, itemNote: '' });
+
+describe('dayProblem', () => {
+  it('follows the shop’s lead time, horizon, blocked days and daily limit', () => {
+    const cart = [item('pie')];
+    expect(dayProblem('2026-12-01', ordering, goods, cart)).toMatch(/can’t take/);
+    expect(dayProblem('2026-12-02', ordering, goods, cart)).toBeNull();
+    expect(dayProblem('2026-12-04', ordering, goods, cart)).toMatch(/filled up/);
+    expect(dayProblem('2026-12-10', ordering, goods, cart)).toMatch(/can’t take/);
+    expect(dayProblem('2026-12-31', ordering, goods, cart)).toMatch(/can’t take/);
+    expect(dayProblem('2026-12-02', { ...ordering, rules: { ...ordering.rules, paused: true } }, goods, cart)).toMatch(/not taking/);
+  });
+
+  it('checks each good’s days and stock, adding up lines of the same good', () => {
+    expect(dayProblem('2026-12-05', ordering, goods, [item('bread')])).toBeNull();
+    expect(dayProblem('2026-12-05', ordering, goods, [item('bread'), item('bread')])).toBe('Bread is sold out that day.');
+    expect(dayProblem('2026-12-06', ordering, goods, [item('bread', 2), item('bread')])).toBeNull();
+    expect(dayProblem('2026-12-06', ordering, goods, [item('fudge', 3)])).toBe('Fudge is sold out that day.');
+    expect(dayProblem('2026-12-03', ordering, goods, [item('friday')])).toBe('Friday Rolls isn’t offered that day.');
+    expect(dayProblem('2026-12-04', { ...ordering, booked: [] }, goods, [item('friday')])).toBeNull();
+  });
+});
+
+const values: RequestValues = {
+  dueDate: '2026-12-05',
+  fulfillment: 'pickup',
+  address: '1 Main St',
+  answers: { q1: 'Morning', q2: '' },
+  notes: ' Thanks ',
+  name: ' Ada ',
+  email: 'ada@example.com',
+  phone: '',
+  termsAccepted: true,
+  website: '',
+};
+
+describe('requestPayload', () => {
+  it('sends only what the shop script needs, and no address for pickup', () => {
+    expect(requestPayload(values, [{ goodId: 'pie', choices: { Size: 'Large' }, qty: 2, itemNote: 'Hi' }], 12_345)).toEqual({
+      customer: { name: 'Ada', email: 'ada@example.com', phone: '' },
+      dueDate: '2026-12-05',
+      fulfillment: 'pickup',
+      address: '',
+      lines: [{ goodId: 'pie', choices: { Size: 'Large' }, qty: 2, note: 'Hi' }],
+      answers: [{ questionId: 'q1', value: 'Morning' }],
+      notes: 'Thanks',
+      termsAccepted: true,
+      website: '',
+      elapsedMs: 12_345,
+    });
+    expect(requestPayload({ ...values, fulfillment: 'delivery' }, [], 0).address).toBe('1 Main St');
+  });
+});
+
+describe('calendarFile', () => {
+  it('makes an all-day event with the details escaped', () => {
+    const text = calendarFile({
+      shopName: 'Crumb, Co; Bakes',
+      orderNumber: '2026-0001',
+      date: '2026-12-31',
+      place: '12 Oak Lane',
+      now: new Date('2026-11-30T12:00:00Z'),
+    });
+    expect(text).toContain('DTSTART;VALUE=DATE:20261231\r\n');
+    expect(text).toContain('DTEND;VALUE=DATE:20270101\r\n');
+    expect(text).toContain('SUMMARY:Crumb\\, Co\\; Bakes request 2026-0001\r\n');
+    expect(text).toContain('LOCATION:12 Oak Lane\r\n');
+    expect(text).toContain('DTSTAMP:20261130T120000Z\r\n');
+    expect(text.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true);
+    expect(calendarFile({ shopName: 'A', orderNumber: '', date: '2026-12-01', place: '', now: new Date(0) })).not.toContain('LOCATION');
+  });
+});
+
+describe('stepProblem', () => {
+  const blank: RequestValues = {
+    dueDate: null, fulfillment: 'pickup', address: '', answers: {}, notes: '',
+    name: '', email: '', phone: '', termsAccepted: false, website: '',
+  };
+  const asked: Ordering = {
+    ...ordering,
+    questions: [{ questionId: 'q1', label: 'Pickup time', type: 'text', options: [], required: true }],
+    termsRequired: true,
+  };
+  const cart = [item('pie')];
+
+  it('needs a day that works for the whole request', () => {
+    expect(stepProblem('day', blank, asked, goods, cart)).toBe('Choose a day.');
+    expect(stepProblem('day', { ...blank, dueDate: '2026-12-04' }, asked, goods, cart)).toMatch(/filled up/);
+    expect(stepProblem('day', { ...blank, dueDate: '2026-12-02' }, asked, goods, cart)).toBeNull();
+  });
+
+  it('needs an address for delivery', () => {
+    expect(stepProblem('handoff', { ...blank, fulfillment: 'delivery', address: ' ' }, asked, goods, cart)).toBe('Add the delivery address.');
+    expect(stepProblem('handoff', blank, asked, goods, cart)).toBeNull();
+  });
+
+  it('needs every required answer', () => {
+    expect(stepProblem('details', blank, asked, goods, cart)).toBe('Answer “Pickup time”.');
+    expect(stepProblem('details', { ...blank, answers: { q1: '9am' } }, asked, goods, cart)).toBeNull();
+  });
+
+  it('needs a name, a way to reach the customer, and the terms when required', () => {
+    expect(stepProblem('contact', blank, asked, goods, cart)).toBe('Add your name.');
+    expect(stepProblem('contact', { ...blank, name: 'Ada' }, asked, goods, cart)).toBe('Add an email or a phone number so the baker can reach you.');
+    expect(stepProblem('contact', { ...blank, name: 'Ada', phone: '555' }, asked, goods, cart)).toBe('Add an email or a phone number so the baker can reach you.');
+    expect(stepProblem('contact', { ...blank, name: 'Ada', email: 'not-an-email' }, asked, goods, cart)).toBe('Check your email address.');
+    expect(stepProblem('contact', { ...blank, name: 'Ada', phone: '555 123 4567' }, asked, goods, cart)).toBe('Please agree to the terms.');
+    expect(stepProblem('contact', { ...blank, name: 'Ada', email: 'ada@example.com', termsAccepted: true }, asked, goods, cart)).toBeNull();
+  });
+});

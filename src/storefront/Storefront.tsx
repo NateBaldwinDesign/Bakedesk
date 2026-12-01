@@ -298,7 +298,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
           />
         )}
         {cartOpen && (
-          <CartSheet opened cart={cart} goods={data.goods} onClose={() => setCartOpen(false)} onChange={setCart} />
+          <CartSheet opened cart={cart} goods={data.goods} paused={shop.paused} onClose={() => setCartOpen(false)} onChange={setCart} />
         )}
       </Suspense>
     </>

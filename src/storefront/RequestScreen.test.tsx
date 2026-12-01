@@ -1,0 +1,233 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { renderWithProviders } from '../../tests/renderWithProviders';
+import { fail, ok, sentRequests, stubShop, type FakeReply } from '../../tests/fakeShop';
+import { buildShopTheme, DEFAULT_ACCENT } from '../logic/theme';
+import type { PublicGood, StorefrontData } from '../logic/storefrontContracts';
+import { writeSessionJson } from '../storage';
+import { RequestPage } from './RequestScreen';
+
+const SHOP = `AKfycb${'s'.repeat(60)}`;
+const LONG = 'Extraordinarily '.repeat(12).trim();
+
+const pie: PublicGood = {
+  goodId: 'pie',
+  name: 'Apple Pie',
+  categoryId: '',
+  priceType: 'fixed',
+  price: 3000,
+  unitLabel: '',
+  minQty: null,
+  maxQty: null,
+  qtyStep: null,
+  options: [],
+  availableDates: [],
+  availableWeekdays: [],
+  stockMode: 'none',
+  description: '',
+  allergens: '',
+  imageUrl: '',
+  featured: false,
+  allowInspirationPhotos: false,
+  stockLeft: null,
+  dailyStock: null,
+};
+
+const shop = (changes: Partial<StorefrontData['ordering']> = {}, paused = false): StorefrontData => ({
+  shop: {
+    name: 'Crumb & Co',
+    tagline: '',
+    announcement: '',
+    paused,
+    currency: 'USD',
+    logoUrl: '',
+    coverUrl: '',
+    aboutText: '',
+    aboutImageUrl: '',
+    policiesText: '',
+    contactEmail: '',
+    contactPhone: '',
+    socialLinks: [],
+  },
+  theme: buildShopTheme(DEFAULT_ACCENT),
+  categories: [],
+  goods: [pie],
+  faq: [],
+  ordering: {
+    today: '2026-11-30',
+    rules: { paused, leadTimeDays: 0, maxOrdersPerDay: 1, bookingHorizonMonths: 3, blockedDates: [] },
+    booked: [{ date: '2026-11-30', orders: 1, goods: {} }],
+    questions: [{ questionId: 'q1', label: 'Pickup time', type: 'choice', options: ['Morning', 'Afternoon'], required: true }],
+    pickupAddress: '12 Oak St',
+    deliveryOn: true,
+    termsText: 'No refunds after baking.',
+    termsRequired: true,
+    ...changes,
+  },
+});
+
+const open = (data: StorefrontData, submit: FakeReply | (() => FakeReply), options: Parameters<typeof renderWithProviders>[1] = {}) => {
+  const mock = stubShop({ 'storefront.get': ok(data), 'order.submit': submit });
+  renderWithProviders(
+    <MemoryRouter>
+      <RequestPage shopId={SHOP} />
+    </MemoryRouter>,
+    options,
+  );
+  return mock;
+};
+
+const next = () => userEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+const FULL = 'That day just filled up. Please choose another day.';
+
+/** Fills every step up to the review, checking each step stops on a missing answer. */
+async function fillIn() {
+  await userEvent.click(await screen.findByRole('button', { name: `Monday, November 30, ${FULL}` }));
+  expect(screen.getByRole('alert')).toHaveTextContent(FULL);
+  await next();
+  expect(screen.getByRole('heading', { level: 1, name: 'Choose a day' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Next month' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Wednesday, December 2, available' }));
+  await next();
+
+  expect(screen.getByRole('heading', { level: 1, name: 'Pickup or delivery' })).toBeInTheDocument();
+  expect(screen.getByText('12 Oak St')).toBeInTheDocument();
+  await userEvent.click(screen.getByText('Delivery'));
+  await next();
+  expect(screen.getByRole('alert')).toHaveTextContent('Add the delivery address.');
+  await userEvent.type(screen.getByLabelText(/Delivery address/), '9 Elm Rd');
+  await next();
+
+  expect(screen.getByRole('heading', { level: 1, name: 'A few details' })).toBeInTheDocument();
+  await next();
+  expect(screen.getByRole('alert')).toHaveTextContent('Answer “Pickup time”.');
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: /Pickup time/ }), 'Morning');
+  await userEvent.type(screen.getByLabelText('Anything else the baker should know?'), LONG);
+  await next();
+
+  expect(screen.getByRole('heading', { level: 1, name: 'How to reach you' })).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText(/Your name/), 'Ada');
+  await userEvent.type(screen.getByLabelText('Email'), 'ada@example.com');
+  await next();
+  expect(screen.getByRole('alert')).toHaveTextContent('Please agree to the terms.');
+  expect(screen.getByText('No refunds after baking.')).toBeInTheDocument();
+  await userEvent.click(screen.getByLabelText('I agree to the terms'));
+  await next();
+  expect(screen.getByRole('heading', { level: 1, name: 'Check and send' })).toBeInTheDocument();
+}
+
+beforeEach(() => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+  window.sessionStorage.clear();
+  writeSessionJson(`cart:${SHOP}`, [{ goodId: 'pie', choices: {}, qty: 2, itemNote: '' }]);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('RequestPage (P5-T01 part 3)', () => {
+  it.each([
+    ['light', undefined],
+    ['dark', undefined],
+    ['light', '#2255AA'],
+  ] as const)('walks through each step and sends the request (%s mode, accent %s)', async (colorScheme, accent) => {
+    const mock = open(shop(), ok({ orderNumber: '1042', total: 6000 }), { colorScheme, accent });
+    await fillIn();
+    expect(screen.getByText('Wednesday, December 2')).toBeInTheDocument();
+    expect(screen.getByText('Delivery to 9 Elm Rd')).toBeInTheDocument();
+    expect(screen.getByText('2 × Apple Pie')).toBeInTheDocument();
+    expect(screen.getAllByText('$60.00')).toHaveLength(2);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Request sent' })).toBeInTheDocument();
+    expect(screen.getByText('1042')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add to calendar' })).toBeInTheDocument();
+
+    const sent = sentRequests(mock).find((request) => request.action === 'order.submit');
+    expect(sent?.payload).toMatchObject({
+      customer: { name: 'Ada', email: 'ada@example.com', phone: '' },
+      dueDate: '2026-12-02',
+      fulfillment: 'delivery',
+      address: '9 Elm Rd',
+      lines: [{ goodId: 'pie', choices: {}, qty: 2, note: '' }],
+      answers: [{ questionId: 'q1', value: 'Morning' }],
+      notes: LONG,
+      termsAccepted: true,
+      website: '',
+    });
+    expect(window.sessionStorage.getItem(Object.keys(window.sessionStorage).find((key) => key.endsWith(`cart:${SHOP}`)) ?? '')).toBe('[]');
+  });
+
+  it('keeps everything typed when the day fills up, and goes back to the calendar', async () => {
+    const mock = open(shop(), fail('UNAVAILABLE_DATE', FULL));
+    await fillIn();
+    await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(FULL);
+    expect(screen.getByRole('heading', { level: 1, name: 'Choose a day' })).toBeInTheDocument();
+    expect(sentRequests(mock).filter((request) => request.action === 'storefront.get').length).toBeGreaterThan(1);
+
+    await next();
+    await next();
+    await next();
+    expect(screen.getByLabelText(/Your name/)).toHaveValue('Ada');
+  });
+
+  it('shows the shop’s message when a good sold out', async () => {
+    open(shop(), fail('CONFLICT', 'Apple Pie is sold out that day.'));
+    await fillIn();
+    await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Apple Pie is sold out that day.');
+    expect(screen.getByRole('heading', { level: 1, name: 'Check and send' })).toBeInTheDocument();
+  });
+
+  it('offers only pickup when delivery is off', async () => {
+    open(shop({ deliveryOn: false }), ok({ orderNumber: '1', total: null }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Next month' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Wednesday, December 2, available' }));
+    await next();
+    expect(screen.getByText('12 Oak St')).toBeInTheDocument();
+    expect(screen.queryByText('Delivery')).not.toBeInTheDocument();
+  });
+
+  it('sends customers back to the menu when the request is empty', async () => {
+    writeSessionJson(`cart:${SHOP}`, []);
+    open(shop(), ok({ orderNumber: '1', total: null }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your request is empty' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '← Back to the menu' })).toHaveAttribute('href', '/');
+  });
+
+  it('says so when the shop is paused', async () => {
+    open(shop({}, true), ok({ orderNumber: '1', total: null }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Not taking requests right now' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+  });
+
+  it('can’t send while offline', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    open(shop({ questions: [], termsRequired: false, deliveryOn: false }), ok({ orderNumber: '1', total: null }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Next month' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Wednesday, December 2, available' }));
+    await next();
+    await next();
+    await next();
+    await userEvent.type(screen.getByLabelText(/Your name/), 'Ada');
+    await userEvent.type(screen.getByLabelText('Phone'), '555 123 4567');
+    await next();
+    expect(screen.getByText(/Connect to the internet/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send request' })).toBeDisabled();
+  });
+
+  it('shows a retry when the form can’t load', async () => {
+    stubShop({ 'storefront.get': fail('BAD_REQUEST', 'nope') });
+    renderWithProviders(
+      <MemoryRouter>
+        <RequestPage shopId={SHOP} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('heading', { level: 1, name: 'We couldn’t load the request form' })).toBeInTheDocument();
+  });
+});

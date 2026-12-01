@@ -1,0 +1,148 @@
+/**
+ * The request form's rules (plan Section 10.1, P5-T01 part 3). These only guide the customer;
+ * the shop script checks everything again when the request is sent.
+ */
+import { addDays, checkDate, checkGood } from '../logic/availability';
+import type { Good, Order } from '../logic/model';
+import { looksLikeEmail, phoneDigits, requestDateText, type OrderSubmitInput, type Ordering, type PublicGood } from '../logic/storefrontContracts';
+import type { CartItem } from './cart';
+
+export interface RequestValues {
+  dueDate: string | null;
+  fulfillment: 'pickup' | 'delivery';
+  address: string;
+  /** By question ID. */
+  answers: Record<string, string>;
+  notes: string;
+  name: string;
+  email: string;
+  phone: string;
+  termsAccepted: boolean;
+  /** The hidden honeypot field. */
+  website: string;
+}
+
+/** The booked counts as stand-in orders, so the shared availability rules can read them. */
+function bookedOrders(ordering: Ordering): Order[] {
+  return ordering.booked.flatMap((day) =>
+    Array.from({ length: Math.max(1, day.orders) }, (_, index) => ({
+      orderId: `${day.date}-${index}`,
+      orderNumber: '',
+      status: 'Request' as const,
+      customerName: '',
+      customerPhone: '',
+      dueDate: day.date,
+      dueTime: '',
+      fulfillment: 'pickup' as const,
+      address: '',
+      customerNotes: '',
+      internalNotes: '',
+      total: null,
+      amountPaid: 0,
+      lines:
+        index === 0
+          ? Object.entries(day.goods).map(([goodId, qty]) => ({ goodId, goodName: '', variant: '', qty, unitPrice: null, itemNote: '' }))
+          : [],
+    })),
+  );
+}
+
+const asGood = (good: PublicGood): Good => ({
+  ...good,
+  status: 'Active',
+  sellable: true,
+  piecesPerUnit: null,
+  stock: good.stockMode === 'total' ? good.stockLeft : good.dailyStock,
+});
+
+/** Why the cart can't be requested for `date`, in customer words, or null when it can. */
+export function dayProblem(date: string, ordering: Ordering, goods: readonly PublicGood[], cart: readonly CartItem[]): string | null {
+  const orders = bookedOrders(ordering);
+  const problem = checkDate(date, ordering.today, ordering.rules, orders);
+  if (problem) return requestDateText(problem);
+
+  const wanted = new Map<string, number>();
+  for (const item of cart) wanted.set(item.goodId, (wanted.get(item.goodId) ?? 0) + item.qty);
+  for (const [goodId, qty] of wanted) {
+    const good = goods.find((candidate) => candidate.goodId === goodId);
+    if (!good) continue;
+    // Only date and stock problems matter here; the good sheet already checked quantities and options.
+    const found = checkGood(asGood(good), { date, qty, choices: {} }, orders);
+    if (found === 'not_on_date' || found === 'not_on_weekday') return `${good.name} isn’t offered that day.`;
+    if (found === 'out_of_stock') return `${good.name} is sold out that day.`;
+  }
+  return null;
+}
+
+export const REQUEST_STEPS = ['day', 'handoff', 'details', 'contact', 'review'] as const;
+export type RequestStep = (typeof REQUEST_STEPS)[number];
+
+/** What still needs doing before the customer can leave `step`, or null. */
+export function stepProblem(
+  step: RequestStep,
+  values: RequestValues,
+  ordering: Ordering,
+  goods: readonly PublicGood[],
+  cart: readonly CartItem[],
+): string | null {
+  switch (step) {
+    case 'day':
+      return values.dueDate ? dayProblem(values.dueDate, ordering, goods, cart) : 'Choose a day.';
+    case 'handoff':
+      return values.fulfillment === 'delivery' && values.address.trim() === '' ? 'Add the delivery address.' : null;
+    case 'details': {
+      const missing = ordering.questions.find((question) => question.required && !(values.answers[question.questionId] ?? '').trim());
+      return missing ? `Answer “${missing.label}”.` : null;
+    }
+    case 'contact': {
+      const email = values.email.trim();
+      if (!values.name.trim()) return 'Add your name.';
+      if (!email && phoneDigits(values.phone).length < 7) return 'Add an email or a phone number so the baker can reach you.';
+      if (email && !looksLikeEmail(email)) return 'Check your email address.';
+      return ordering.termsRequired && !values.termsAccepted ? 'Please agree to the terms.' : null;
+    }
+    case 'review':
+      return null;
+  }
+}
+
+export function requestPayload(values: RequestValues, cart: readonly CartItem[], elapsedMs: number): OrderSubmitInput {
+  return {
+    customer: { name: values.name.trim(), email: values.email.trim(), phone: values.phone.trim() },
+    dueDate: values.dueDate ?? '',
+    fulfillment: values.fulfillment,
+    address: values.fulfillment === 'delivery' ? values.address.trim() : '',
+    lines: cart.map((item) => ({ goodId: item.goodId, choices: item.choices, qty: item.qty, note: item.itemNote })),
+    answers: Object.entries(values.answers)
+      .filter(([, value]) => value.trim() !== '')
+      .map(([questionId, value]) => ({ questionId, value: value.trim() })),
+    notes: values.notes.trim(),
+    termsAccepted: values.termsAccepted,
+    website: values.website,
+    elapsedMs,
+  };
+}
+
+const icsText = (text: string) => text.replace(/[\\;,]/g, (match) => `\\${match}`).replace(/\r?\n/g, '\\n');
+const icsDate = (date: string) => date.replace(/-/g, '');
+
+/** An all-day calendar event (.ics) for the request's day. */
+export function calendarFile(event: { shopName: string; orderNumber: string; date: string; place: string; now: Date }): string {
+  const stamp = event.now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//BakeDesk//Request//EN',
+    'BEGIN:VEVENT',
+    `UID:${event.orderNumber || event.date}-${stamp}@bakedesk`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${icsDate(event.date)}`,
+    `DTEND;VALUE=DATE:${icsDate(addDays(event.date, 1))}`,
+    `SUMMARY:${icsText(`${event.shopName} request ${event.orderNumber}`.trim())}`,
+    ...(event.place.trim() ? [`LOCATION:${icsText(event.place.trim())}`] : []),
+    'DESCRIPTION:Waiting for the baker to confirm.',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+  return `${lines.join('\r\n')}\r\n`;
+}

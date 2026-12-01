@@ -27,12 +27,13 @@ import {
   saveCategory,
   saveFaq,
 } from './SetupData';
+import { submitOrder } from './OrderSubmit';
 import { getStorefront } from './Storefront';
 
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.18.0';
+export const SCRIPT_VERSION = '0.19.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -50,6 +51,7 @@ const PUBLIC_ACTIONS: Record<string, Handler> = {
   'auth.login': login,
   'auth.pairRedeem': redeemPairCode,
   'storefront.get': (_payload, env) => getStorefront(env),
+  'order.submit': submitOrder,
 };
 
 /** Actions that need a valid session token; the token is checked before the handler runs. */

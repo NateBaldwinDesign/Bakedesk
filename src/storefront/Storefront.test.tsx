@@ -31,6 +31,7 @@ const good = (overrides: Partial<PublicGood>): PublicGood => ({
   featured: false,
   allowInspirationPhotos: false,
   stockLeft: null,
+  dailyStock: null,
   ...overrides,
 });
 
@@ -54,6 +55,16 @@ const emptyShop = (): StorefrontData => ({
   categories: [],
   goods: [],
   faq: [],
+  ordering: {
+    today: '2026-11-30',
+    rules: { paused: false, leadTimeDays: 0, maxOrdersPerDay: null, bookingHorizonMonths: 3, blockedDates: [] },
+    booked: [],
+    questions: [],
+    pickupAddress: '',
+    deliveryOn: false,
+    termsText: '',
+    termsRequired: false,
+  },
 });
 
 const fullShop = (): StorefrontData => ({
@@ -243,6 +254,7 @@ describe('Good sheet and request (P5-T01 part 2)', () => {
     expect(within(list).getByText('Price set by the baker')).toBeInTheDocument();
     expect(within(list).getByText('Estimated total')).toBeInTheDocument();
     expect(within(list).getByText(/Some items are priced by the baker/)).toBeInTheDocument();
+    expect(within(list).getByRole('link', { name: 'Send request' })).toHaveAttribute('href', '/request');
 
     await userEvent.click(within(list).getByRole('button', { name: 'Remove Apple Pie' }));
     expect(within(list).getByText(/Nothing here yet/)).toBeInTheDocument();

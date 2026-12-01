@@ -13,6 +13,7 @@ import {
   type OrdersSaveData,
   type PaidSoFar,
 } from '../../src/logic/orderContracts';
+import type { FormQuestion } from '../../src/logic/storefrontContracts';
 import { boolCell, centsToDollars, intCell, moneyCell, textCell } from '../../src/logic/sheetCells';
 import { statusAfterPayments } from '../../src/logic/payments';
 import { orderTotals, unitPrice } from '../../src/logic/totals';
@@ -27,7 +28,7 @@ import { appendRow, appendRows, logLine, logSkipped, newId, parsePayload, readTa
 /* ---------- Reading the tabs ---------- */
 
 /** The goods as the order logic sees them, without the catalog-only details. */
-function readGoods(env: ShopEnv, action: string): TableRead<Good> {
+export function readOrderGoods(env: ShopEnv, action: string): TableRead<Good> {
   const read = readGoodRecords(env, action);
   return { rows: read.rows.map((good) => goodSchema.parse(good)), skipped: read.skipped };
 }
@@ -48,9 +49,25 @@ const questionRow = z.object({
   active: boolCell,
 });
 
+/** Active questions asked on every order, in `sort` order; per-good questions come with P5-T02. */
+export function readQuestions(env: ShopEnv): TableRead<FormQuestion> {
+  const read = readTable(env, 'FormQuestions', questionRow);
+  const rows = read.rows
+    .filter((row) => row.active && row.question_id !== '' && row.label !== '' && ['', 'all'].includes(row.scope.toLowerCase()))
+    .sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
+    .map((row) => ({
+      questionId: row.question_id,
+      label: row.label,
+      type: row.type,
+      options: row.options.split('|').map(choiceLabel).filter((option) => option !== ''),
+      required: row.required,
+    }));
+  return { rows, skipped: read.skipped };
+}
+
 /* ---------- Shared pieces ---------- */
 
-function depositRule(settings: Record<string, string>): DepositRule {
+export function depositRule(settings: Record<string, string>): DepositRule {
   const mode = (settings.deposit_mode ?? '').trim();
   const value = settings.deposit_value ?? '';
   if (mode === 'none') return { mode, value: 0 };
@@ -60,7 +77,7 @@ function depositRule(settings: Record<string, string>): DepositRule {
 }
 
 /** Orders that hold a day or stock, other than `skipId`, in the shape the availability logic reads. */
-function bookedOrders(env: ShopEnv, skipId: string): Order[] {
+export function bookedOrders(env: ShopEnv, skipId: string): Order[] {
   const items = itemsByOrder(env);
   return readTable(env, 'Orders', orderRow)
     .rows.filter((row): row is OrderRow & { due_date: string } => row.order_id !== skipId && row.due_date !== null)
@@ -95,9 +112,9 @@ export function getEditorData(payload: unknown, env: ShopEnv): EditorData {
   const { orderId } = parsePayload(ordersEditorDataPayload, payload);
   const settings = readSettings(env);
   const today = shopToday(env, settings);
-  const goods = readGoods(env, 'orders.editorData');
+  const goods = readOrderGoods(env, 'orders.editorData');
   const customers = readTable(env, 'Customers', customerRow);
-  const questions = readTable(env, 'FormQuestions', questionRow);
+  const questions = readQuestions(env);
   logSkipped(env, 'orders.editorData', customers);
   logSkipped(env, 'orders.editorData', questions);
 
@@ -113,16 +130,7 @@ export function getEditorData(payload: unknown, env: ShopEnv): EditorData {
     adjustments: listAdjustments(env)
       .adjustments.filter((adjustment) => adjustment.active)
       .map(({ adjId, name, kind, mode, amount, taxable, autoApply }) => ({ adjId, name, kind, mode, amount, taxable, autoApply })),
-    questions: questions.rows
-      .filter((row) => row.active && row.question_id !== '' && row.label !== '' && ['', 'all'].includes(row.scope.toLowerCase()))
-      .sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
-      .map((row) => ({
-        questionId: row.question_id,
-        label: row.label,
-        type: row.type,
-        options: row.options.split('|').map(choiceLabel).filter((option) => option !== ''),
-        required: row.required,
-      })),
+    questions: questions.rows,
     customers: customers.rows
       .filter((row) => row.customer_id !== '' && row.name !== '')
       .map((row) => ({ customerId: row.customer_id, name: row.name, email: row.email, phone: row.phone }))
@@ -135,8 +143,6 @@ export function getEditorData(payload: unknown, env: ShopEnv): EditorData {
 }
 
 /* ---------- orders.save ---------- */
-
-type SaveInput = z.infer<typeof ordersSavePayload>;
 
 const digits = (text: string) => text.replace(/\D/g, '');
 const dollars = (cents: number | null) => (cents === null ? '' : centsToDollars(cents));
@@ -157,7 +163,7 @@ function paidUpfront(paidSoFar: PaidSoFar, total: number | null, deposit: number
 }
 
 /** The customer's ID, matched by email or phone and kept up to date; blank when there's nothing to match on. */
-function upsertCustomer(env: ShopEnv, customer: SaveInput['customer'], today: string): string {
+export function upsertCustomer(env: ShopEnv, customer: { name: string; email: string; phone: string }, today: string): string {
   const email = customer.email.toLowerCase();
   const phone = digits(customer.phone);
   if (email === '' && phone.length < 7) return '';
@@ -190,7 +196,7 @@ function upsertCustomer(env: ShopEnv, customer: SaveInput['customer'], today: st
 }
 
 /** The next readable order number, like 2026-0042, from the private `order_counter` setting. Call inside the lock. */
-function nextOrderNumber(env: ShopEnv, settings: Record<string, string>, today: string): string {
+export function nextOrderNumber(env: ShopEnv, settings: Record<string, string>, today: string): string {
   const count = Math.max(0, intCell.safeParse(settings.order_counter ?? '').data ?? 0) + 1;
   const index = env.tabs.readRows('Settings').findIndex((row) => (row.key ?? '').trim() === 'order_counter');
   if (index >= 0) env.tabs.updateCells('Settings', index, { value: String(count) });
@@ -198,7 +204,7 @@ function nextOrderNumber(env: ShopEnv, settings: Record<string, string>, today: 
   return `${today.slice(0, 4)}-${String(count).padStart(4, '0')}`;
 }
 
-function replaceItems(env: ShopEnv, orderId: string, lines: OrderLine[], dueDate: string, status: string): void {
+export function replaceItems(env: ShopEnv, orderId: string, lines: OrderLine[], dueDate: string, status: string): void {
   const rows = env.tabs.readRows('OrderItems');
   for (let index = rows.length - 1; index >= 0; index -= 1) {
     if ((rows[index]?.order_id ?? '').trim() === orderId) env.tabs.deleteRow('OrderItems', index);
@@ -232,7 +238,7 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
     const settings = readSettings(env);
     const today = shopToday(env, settings);
     const existing = input.orderId === undefined ? null : findOrder(env, input.orderId);
-    const goods = new Map(readGoods(env, 'orders.save').rows.map((good) => [good.goodId, good]));
+    const goods = new Map(readOrderGoods(env, 'orders.save').rows.map((good) => [good.goodId, good]));
     const others = bookedOrders(env, input.orderId ?? '');
     const warnings: string[] = [];
 

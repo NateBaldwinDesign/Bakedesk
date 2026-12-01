@@ -2,10 +2,12 @@
 import { z } from 'zod';
 import { DRIVE_FILE_ID, drivePhotoUrl } from '../../src/logic/drive';
 import { boolCell } from '../../src/logic/sheetCells';
-import { socialLinkSchema, storefrontDataSchema, type PublicGood, type StorefrontData } from '../../src/logic/storefrontContracts';
+import { socialLinkSchema, storefrontDataSchema, type Ordering, type PublicGood, type StorefrontData } from '../../src/logic/storefrontContracts';
 import type { GoodRecord } from '../../src/logic/goodsContracts';
 import type { ShopEnv } from './Env';
 import { readGoods } from './Goods';
+import { bookedOrders, readQuestions } from './OrderEditor';
+import { readRules, shopToday } from './Schedule';
 import { readSettings, shopAccent, STOREFRONT_CACHE_KEY } from './Settings';
 import { listCategories, listFaq } from './SetupData';
 import { shopTheme } from './Theme';
@@ -49,6 +51,32 @@ function publicGood(good: GoodRecord): PublicGood {
     featured: good.featured,
     allowInspirationPhotos: good.allowInspirationPhotos,
     stockLeft: good.stockMode === 'total' ? Math.max(0, good.stock ?? 0) : null,
+    dailyStock: good.stockMode === 'per_date' ? Math.max(0, good.stock ?? 0) : null,
+  };
+}
+
+/** What the request form needs to offer only open days. Counts only, never who ordered. */
+function ordering(env: ShopEnv, settings: Record<string, string>): Ordering {
+  const today = shopToday(env, settings);
+  const days = new Map<string, { orders: number; goods: Record<string, number> }>();
+  for (const order of bookedOrders(env, '')) {
+    if (order.status === 'Canceled' || order.dueDate < today) continue;
+    const day = days.get(order.dueDate) ?? { orders: 0, goods: {} };
+    day.orders += 1;
+    for (const line of order.lines) {
+      if (line.goodId) day.goods[line.goodId] = (day.goods[line.goodId] ?? 0) + line.qty;
+    }
+    days.set(order.dueDate, day);
+  }
+  return {
+    today,
+    rules: readRules(env, settings),
+    booked: [...days].sort(([a], [b]) => a.localeCompare(b)).map(([date, day]) => ({ date, ...day })),
+    questions: readQuestions(env).rows,
+    pickupAddress: settings.default_pickup_address ?? '',
+    deliveryOn: yes(settings.delivery_on),
+    termsText: settings.terms_text ?? '',
+    termsRequired: yes(settings.terms_required),
   };
 }
 
@@ -82,6 +110,7 @@ function buildStorefront(env: ShopEnv): StorefrontData {
     faq: listFaq(env)
       .faq.filter((item) => item.active && item.question.trim() !== '')
       .map(({ faqId, question, answer }) => ({ faqId, question, answer })),
+    ordering: ordering(env, settings),
   };
 }
 
