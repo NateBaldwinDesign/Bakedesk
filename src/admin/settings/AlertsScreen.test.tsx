@@ -52,9 +52,26 @@ describe('AlertsScreen', () => {
     await userEvent.click(screen.getByRole('switch', { name: /^Phone alerts with the ntfy app/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Save alerts' }));
     expect(await screen.findByText('Alerts saved')).toBeInTheDocument();
-    expect(payloadOf(shop, 'alerts.save')).toEqual({ emailOn: true, push: 'ntfy', siteUrl: `${window.location.origin}${window.location.pathname}` });
+    expect(payloadOf(shop, 'alerts.save')).toEqual({
+      emailOn: true,
+      push: 'ntfy',
+      siteUrl: `${window.location.origin}${window.location.pathname}`,
+      reminderBalance: true,
+      reminderPickup: true,
+    });
     expect(screen.getByText(TOPIC)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copy topic' })).toBeInTheDocument();
+  });
+
+  it('shows the saved reminder choices and saves a change', async () => {
+    const shop = stubShop({ 'settings.get': ok(settings({ reminder_pickup_on: 'FALSE' })), 'alerts.save': ok(settings()) });
+    renderScreen();
+    const balance = await screen.findByRole('switch', { name: /^Balance reminders/ });
+    expect(balance).toBeChecked();
+    expect(screen.getByRole('switch', { name: /^Pickup and delivery reminders/ })).not.toBeChecked();
+    await userEvent.click(balance);
+    await userEvent.click(screen.getByRole('button', { name: 'Save alerts' }));
+    await waitFor(() => expect(payloadOf(shop, 'alerts.save')).toMatchObject({ reminderBalance: false, reminderPickup: false }));
   });
 
   it('shows the ntfy steps only once phone alerts are saved', async () => {

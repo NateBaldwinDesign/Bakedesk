@@ -508,6 +508,15 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
   - The dark palette's middle shades are picked between their neighbors (main text, subtle text, border) instead of fixed neutral steps, so Mantine's light-to-dark order holds.
 - **Consequences:** `THEME_GENERATOR_VERSION` is 2, so the shop script builds fresh themes instead of using cached ones. Script 0.26.1: paste the new script so the storefront and invoice get the new colors. Optionally run `checkTheme` in Apps Script again (spike S7).
 
+## D-068 Customer reminders (P6-T02 part 2)
+- Plan Section 10.4. The owner chose: a **balance reminder 2 days before** the order date (only once the invoice is sent and a balance is owed; at most once every 2 days), a **pickup or delivery reminder the day before**, both **on** by default, sent **daily at 8 am** shop time by a time trigger (`dailyReminders`). When both are due the customer gets one email.
+- Only Pending Deposit, Confirmed and Paid orders get reminders. The rule is shared logic (`src/logic/reminders.ts`); the script stamps `balance_reminded_at` and `pickup_reminded_at` on the order so a reminder is never sent twice.
+- **Gmail limit:** reminders never use the last **10** emails of the day; those stay for invoices and owner alerts. Reminders that wait are tried again the next morning, and the owner gets one alert saying how many wait (no customer names).
+- Orders with no email show **Needs reminder** in the Orders list. The order page offers **Text reminder** (Messages with a ready-made text) or **Mark as reminded** when there is no phone; either clears the tag (`orders.markReminded`, admin only; the script works out which reminders it covers).
+- The switches live in a new **Customer reminders** section on More > Alerts (`reminder_balance_on`, `reminder_pickup_on`).
+- Script 0.27.0. After pasting, run `setup` once: it adds the two Orders columns and the 8 am trigger. Until then the Orders list asks for setup (as in D-060).
+- Next: phone alerts move from ntfy to Telegram (P6-T03). The owner chose: paste the bot token, send the bot a message, tap Connect (the script finds the chat with `getUpdates`); phone alerts leave out customer names. The Telegram Bot API is free and its limits are per bot, not per server address.
+
 ## Packages
 
 | Package | Why |

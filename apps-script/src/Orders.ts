@@ -15,6 +15,8 @@ import {
 import { dateCell, intCell, moneyCell, textCell, timeCell } from '../../src/logic/sheetCells';
 import { balanceDue } from '../../src/logic/totals';
 import { ShopError, type ShopEnv } from './Env';
+import { textReminders } from './Reminders';
+import { readSettings } from './Settings';
 import { checkTab, parsePayload, readTable } from './Table';
 
 /** "request", "PAID" and " Paid " all count; anything else can't be placed in a segment. */
@@ -52,6 +54,8 @@ export const orderRow = z.object({
   customer_marked_paid_at: textCell,
   canceled_by_customer_at: textCell,
   invoice_token: textCell,
+  balance_reminded_at: textCell,
+  pickup_reminded_at: textCell,
 });
 export type OrderRow = z.infer<typeof orderRow>;
 
@@ -131,6 +135,7 @@ export function listOrders(payload: unknown, env: ShopEnv): OrdersListData {
     .filter((row) => inView(view, row.status) && matchesSearch(row, search))
     .sort((a, b) => (newestFirst ? dueKey(b).localeCompare(dueKey(a)) : dueKey(a).localeCompare(dueKey(b))));
   const items = itemsByOrder(env);
+  const settings = readSettings(env);
   const orders = matches.slice(0, ORDER_LIST_LIMIT).map(
     (row): OrderSummary => ({
       orderId: row.order_id,
@@ -144,6 +149,7 @@ export function listOrders(payload: unknown, env: ShopEnv): OrdersListData {
       balanceDue: balanceDue(row.total, row.amount_paid ?? 0),
       customerMarkedPaid: row.customer_marked_paid_at !== '',
       canceledByCustomer: row.status === 'Canceled' && row.canceled_by_customer_at !== '',
+      needsReminder: textReminders(env, row, settings),
     }),
   );
   return {
@@ -223,5 +229,6 @@ export function getOrder(payload: unknown, env: ShopEnv): OrderDetail {
     customerMarkedPaidAt: row.customer_marked_paid_at,
     canceledByCustomerAt: row.status === 'Canceled' ? row.canceled_by_customer_at : '',
     invoiceToken: row.invoice_token,
+    needsReminder: textReminders(env, row, readSettings(env)),
   };
 }

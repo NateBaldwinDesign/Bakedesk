@@ -7,7 +7,7 @@ import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/
 import { todayDate } from '../../components/dates/formatDate';
 import type { OrderDetail } from '../../logic/orderContracts';
 import { saveSessionToken } from '../auth/session';
-import { customerLink, OrderDetailScreen } from './OrderDetailScreen';
+import { customerLink, OrderDetailScreen, reminderText } from './OrderDetailScreen';
 
 const SHOP = `AKfycb${'f'.repeat(60)}`;
 const SITE_URL = `${window.location.origin}${window.location.pathname}`;
@@ -42,6 +42,7 @@ const detail = (changes: Partial<OrderDetail> = {}): OrderDetail => ({
   customerMarkedPaidAt: '2026-12-02 10:00',
   canceledByCustomerAt: '',
   invoiceToken: 'T'.repeat(32),
+  needsReminder: [],
   ...changes,
 });
 
@@ -148,6 +149,37 @@ describe('OrderDetailScreen', () => {
     expect(href.startsWith('sms:5550100100&body=')).toBe(true);
     const body = decodeURIComponent(href.split('&body=')[1] ?? '');
     expect(body).toBe(`Hi Ada Baker, here’s your order 1001: ${customerLink('T'.repeat(32))}`);
+  });
+
+  it('offers Text reminder when an order needs one, and marks it done when tapped', async () => {
+    const mock = stubShop({ 'orders.get': ok(detail({ needsReminder: ['balance', 'pickup'] })), 'orders.markReminded': ok({ needsReminder: [] }) });
+    renderScreen();
+    expect(await screen.findByText('Needs reminder')).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Text reminder' });
+    const href = link.getAttribute('href') ?? '';
+    expect(decodeURIComponent(href.split('&body=')[1] ?? '')).toBe(reminderText(detail({ needsReminder: ['balance', 'pickup'] })));
+    link.addEventListener('click', (event) => event.preventDefault());
+    await userEvent.click(link);
+    await waitFor(() => expect(sentRequests(mock).map((r) => r.action)).toContain('orders.markReminded'));
+    expect(sentRequests(mock).find((r) => r.action === 'orders.markReminded')?.payload).toEqual({ orderId: 'o1' });
+  });
+
+  it('writes the reminder text with the day, the balance and the order link', () => {
+    expect(reminderText(detail({ needsReminder: ['balance', 'pickup'] }))).toBe(
+      `Hi Ada Baker, a reminder that your order 1001 is tomorrow, Thursday, December 24. Balance due: $20.00. Your order: ${customerLink('T'.repeat(32))}`,
+    );
+    expect(reminderText(detail({ needsReminder: ['balance'], invoiceToken: '' }))).toBe(
+      'Hi Ada Baker, a reminder that your order 1001 is on Thursday, December 24. Balance due: $20.00.',
+    );
+    expect(reminderText(detail({ needsReminder: ['pickup'] }))).not.toContain('Balance');
+  });
+
+  it('offers Mark as reminded when the order needs a reminder but has no phone', async () => {
+    const mock = stubShop({ 'orders.get': ok(detail({ customerPhone: '', needsReminder: ['pickup'] })), 'orders.markReminded': ok({ needsReminder: [] }) });
+    renderScreen();
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark as reminded' }));
+    await waitFor(() => expect(sentRequests(mock).map((r) => r.action)).toContain('orders.markReminded'));
+    expect(screen.queryByRole('link', { name: 'Text reminder' })).not.toBeInTheDocument();
   });
 
   it('has no Text the link without a phone number', async () => {

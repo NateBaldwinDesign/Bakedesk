@@ -72,6 +72,7 @@ const savedOrder = {
   customerMarkedPaidAt: '',
   canceledByCustomerAt: '',
   invoiceToken: '',
+  needsReminder: [],
 } satisfies OrderDetail;
 
 function renderScreen(path: string, options: Parameters<typeof renderWithProviders>[1] = {}) {

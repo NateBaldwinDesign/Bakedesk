@@ -7,6 +7,7 @@ import {
   orderDetailSchema,
   ordersAddPaymentDataSchema,
   ordersListDataSchema,
+  ordersMarkRemindedDataSchema,
   ordersSaveDataSchema,
   orderStatusDataSchema,
   type OrdersAddPaymentPayload,
@@ -90,6 +91,10 @@ export async function setOrderStatus(shopId: string, orderId: string, status: Or
 
 export async function sendInvoice(shopId: string, payload: OrdersSendInvoicePayload) {
   return (await adminCall(shopId, 'orders.sendInvoice', { schema: orderStatusDataSchema, payload })).data;
+}
+
+export async function markReminded(shopId: string, orderId: string) {
+  return (await adminCall(shopId, 'orders.markReminded', { schema: ordersMarkRemindedDataSchema, payload: { orderId } })).data;
 }
 
 /** The site's own address, so the shop script can put the order link in emails. */

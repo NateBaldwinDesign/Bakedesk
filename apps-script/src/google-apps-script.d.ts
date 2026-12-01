@@ -87,6 +87,7 @@ declare const Utilities: {
 
 interface TimeTriggerBuilder {
   onWeekDay(day: unknown): TimeTriggerBuilder;
+  everyDays(days: number): TimeTriggerBuilder;
   atHour(hour: number): TimeTriggerBuilder;
   everyDays(days: number): TimeTriggerBuilder;
   inTimezone(timezone: string): TimeTriggerBuilder;

@@ -26,6 +26,7 @@ export type OwnerAlert =
     }
   | { kind: 'viewed'; orderId: string; orderNumber: string; customerName: string }
   | { kind: 'paymentSent'; orderId: string; orderNumber: string; customerName: string; method: PaymentMethod; note: string }
+  | { kind: 'remindersWaiting'; count: number }
   | { kind: 'test' };
 
 const TOPIC_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
@@ -91,6 +92,21 @@ function message(alert: OwnerAlert): Message {
         push: { title: `Order ${alert.orderNumber}: payment sent`, message: `The customer says they paid by ${method}. Check it arrived.`, priority: 4 },
       };
     }
+    case 'remindersWaiting': {
+      const reminders = alert.count === 1 ? '1 customer reminder is' : `${alert.count} customer reminders are`;
+      return {
+        subject: `${reminders} waiting`,
+        layout: {
+          greeting: '',
+          intro: `Gmail’s daily email limit is almost used up, so BakeDesk kept the last few emails for invoices and alerts. ${reminders} waiting. BakeDesk tries again tomorrow morning, or you can text those customers yourself.`,
+          rows: [],
+          button: 'Open Orders',
+          link: '',
+          footer,
+        },
+        push: { title: `${reminders} waiting`, message: 'Gmail’s daily limit is almost reached. BakeDesk tries again tomorrow.', priority: 3 },
+      };
+    }
     case 'test':
       return {
         subject: 'Test alert from BakeDesk',
@@ -103,7 +119,16 @@ function message(alert: OwnerAlert): Message {
 function linkFor(settings: Record<string, string>, alert: OwnerAlert): string {
   const site = (settings.site_url ?? '').trim();
   if (site === '') return '';
-  return alert.kind === 'test' ? `${site}#/admin` : `${site}#/admin/orders/${encodeURIComponent(alert.orderId)}`;
+  switch (alert.kind) {
+    case 'test':
+      return `${site}#/admin`;
+    case 'remindersWaiting':
+      return `${site}#/admin/orders`;
+    case 'request':
+    case 'viewed':
+    case 'paymentSent':
+      return `${site}#/admin/orders/${encodeURIComponent(alert.orderId)}`;
+  }
 }
 
 const problem = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -156,6 +181,8 @@ export function saveAlerts(payload: unknown, env: ShopEnv): SettingsData {
       push_provider: input.push,
       site_url: input.siteUrl,
       ...(input.ntfyToken === undefined ? {} : { ntfy_token: input.ntfyToken }),
+      ...(input.reminderBalance === undefined ? {} : { reminder_balance_on: input.reminderBalance ? 'TRUE' : 'FALSE' }),
+      ...(input.reminderPickup === undefined ? {} : { reminder_pickup_on: input.reminderPickup ? 'TRUE' : 'FALSE' }),
     };
     if (input.push === 'ntfy' && !TOPIC_PATTERN.test((readSettings(env).ntfy_topic ?? '').trim())) values.ntfy_topic = newNtfyTopic(env);
     putSettings(env, values);

@@ -50,6 +50,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P6-T01 | Owner alerts: email and ntfy phone alerts for a new request, the first time a customer opens their invoice, and "I sent payment"; tapping one opens the order. Alerts screen under More with switches, ntfy setup steps and a private topic to copy, and Send a test alert. Phone alerts leave out customer names. Settles P0-S3 (ntfy; the owner's tap-through check is still due) | `apps-script/src/Alerts.ts`, `src/admin/settings/AlertsScreen.tsx`, script 0.25.1 (tap Save alerts to store the site address; optional ntfy access token). Details in D-065 |
 | P6-T02 (part 1) | Weekly Sheet backup (Sunday 9 pm, keeps 4) and More > Backups with Back up now | `apps-script/src/Backups.ts`, `src/admin/settings/BackupScreen.tsx`, script 0.26.0 (paste the new `appsscript.json` and run `authorize`). Details in D-066 |
 | UI-C01 | Chromagentic 1.0.0-beta.0: colors rebuilt on the engine's recommendations (lighter page, softer main text, engine shade steps, calmer tints; input borders kept at 3:1) | `vendor/chromagentic`, `src/logic/theme.ts`, regenerated default theme, script 0.26.1 (paste the new script). Details in D-067 |
+| P6-T02 (part 2) | Customer reminders at 8 am: a balance reminder 2 days before the order date and a pickup or delivery reminder the day before (switches under More > Alerts, both on). Orders with no email show "Needs reminder" with Text reminder. Reminders keep the last 10 emails of the day for invoices and alerts, and the owner is told when some wait | `apps-script/src/Reminders.ts`, `src/logic/reminders.ts`, script 0.27.0 (paste, deploy, run `setup`). Details in D-068 |
 
 ## Next
 
@@ -141,7 +142,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | ID | Title | Depends on |
 | --- | --- | --- |
 | P5-T01 | Storefront (all Section 10.1 sections) and request form with abuse protection | P0-S8, P3-T01, P3-T06 |
-| P6-T02 (part 2) | Reminder triggers (balance due in 2 days, pickup tomorrow; both on by default) and Gmail quota guards (keep 10 for invoices and alerts) | P6-T02 (part 1) |
+| P6-T03 | Phone alerts by Telegram instead of ntfy (ntfy.sh limits Google’s shared servers, D-065): the owner pastes a bot token from @BotFather, sends the bot a message, taps Connect; no customer names; ntfy removed | P6-T02 (part 2) |
 | P7-T01 | Owner setup guide with screenshots, setup error messages, update checker, `CHANGELOG.md` | P2-T01 |
 | P8-T01 | Extras by value (Section 12, Phase 8) | P5-T04 |
 | Idea | Add-ons as goods of their own, chosen per good, with suggestions such as a discount for 3 or more (owner, P5-T02; replaces question price add-ons) | P5-T02 |

@@ -171,6 +171,7 @@ describe('build:script', () => {
         const builder = {
           timeBased: () => builder,
           onWeekDay: (day: string) => { trigger.day = day; return builder; },
+          everyDays: (days: number) => { trigger.day = `every ${days}`; return builder; },
           atHour: (hour: number) => { trigger.hour = hour; return builder; },
           inTimezone: () => builder,
           create: () => { triggers.push(trigger); },
@@ -204,9 +205,12 @@ describe('build:script', () => {
     // A hand-edited Sheet holds real dates and booleans, not just text.
     tabs.get('Settings')?.push(['opening_day', new Date('2026-12-01T00:00:00Z'), true]);
     const before = JSON.stringify([...tabs]);
-    expect(script.setup()).toBe('Setup done. Your Sheet already had everything, so nothing changed. Weekly backups are on (Sunday nights).');
+    expect(script.setup()).toBe('Setup done. Your Sheet already had everything, so nothing changed. Weekly backups are on (Sunday nights). Customer reminders go out daily at 8 am.');
     expect(JSON.stringify([...tabs])).toBe(before);
-    expect(triggers).toEqual([{ handler: 'weeklyBackup', day: 'SUNDAY', hour: 21 }]);
+    expect(triggers).toEqual([
+      { handler: 'weeklyBackup', day: 'SUNDAY', hour: 21 },
+      { handler: 'dailyReminders', day: 'every 1', hour: 8 },
+    ]);
     expect(JSON.parse(script.doGet({ parameter: { action: 'ping' } }).content)).toMatchObject({ data: { setupComplete: true } });
 
     // settings.get reads the real Settings cells and builds the theme with Chromagentic inside the bundle.

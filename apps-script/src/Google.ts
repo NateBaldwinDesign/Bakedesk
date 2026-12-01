@@ -11,6 +11,7 @@ import { TABS } from '../../src/logic/schema';
 import { cellText } from '../../src/logic/sheetCells';
 import { describeSetup, runSetup } from './Setup';
 import { runBackup } from './Backups';
+import { runReminders } from './Reminders';
 
 const SESSION_COLUMNS = TABS.Sessions;
 
@@ -332,7 +333,21 @@ function installJobs(): string {
   if (!have.has('weeklyBackup')) {
     ScriptApp.newTrigger('weeklyBackup').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(21).inTimezone(googleEnv.timezone()).create();
   }
-  return 'Weekly backups are on (Sunday nights).';
+  if (!have.has('dailyReminders')) {
+    ScriptApp.newTrigger('dailyReminders').timeBased().everyDays(1).atHour(8).inTimezone(googleEnv.timezone()).create();
+  }
+  return 'Weekly backups are on (Sunday nights). Customer reminders go out daily at 8 am.';
+}
+
+/** Run by the daily trigger at 8 am: emails balance and pickup reminders (P6-T02). */
+export function dailyReminders(): string {
+  try {
+    const result = runReminders(googleEnv);
+    return `Sent ${result.sent} reminders; ${result.waiting} waiting.`;
+  } catch (error) {
+    googleEnv.logError(`Daily reminders failed: ${error instanceof Error ? error.message : String(error)}`);
+    throw error;
+  }
 }
 
 /** Run by the weekly trigger: saves a copy of the Sheet in the Backups folder. */

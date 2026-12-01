@@ -22,6 +22,7 @@ const summary = (changes: Partial<OrderSummary> = {}): OrderSummary => ({
   balanceDue: 2000,
   customerMarkedPaid: false,
   canceledByCustomer: false,
+  needsReminder: [],
   ...changes,
 });
 
@@ -83,6 +84,13 @@ describe('OrdersScreen', () => {
     renderScreen({}, '/admin/orders?view=complete');
     const card = await screen.findByRole('link', { name: 'Order 1001, Ada Baker' });
     expect(within(card).getByText('Canceled by customer')).toBeInTheDocument();
+  });
+
+  it('tags orders that need a texted reminder', async () => {
+    stubShop({ ping: PING, 'orders.list': ok(list({ orders: [summary({ needsReminder: ['pickup'] }), summary({ orderId: 'o2', orderNumber: '1002', customerName: 'Grace' })] })) });
+    renderScreen();
+    expect(within(await screen.findByRole('link', { name: 'Order 1001, Ada Baker' })).getByText('Needs reminder')).toBeInTheDocument();
+    expect(within(screen.getByRole('link', { name: 'Order 1002, Grace' })).queryByText('Needs reminder')).not.toBeInTheDocument();
   });
 
   it('starts on Open, switches segments, shows the request count and searches', async () => {

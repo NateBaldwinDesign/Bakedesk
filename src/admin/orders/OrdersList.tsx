@@ -93,6 +93,11 @@ function OrderRow({ order }: { order: OrderSummary }) {
                 Canceled by customer
               </Badge>
             )}
+            {order.needsReminder.length > 0 && (
+              <Badge color={STATUS_COLOR.warning} variant="outline">
+                Needs reminder
+              </Badge>
+            )}
           </Group>
         </Stack>
         <IconChevronRight aria-hidden size={20} className={classes.chevron} />

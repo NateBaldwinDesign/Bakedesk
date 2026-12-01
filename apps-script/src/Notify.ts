@@ -148,6 +148,32 @@ export function paymentEmail(
   });
 }
 
+/** A reminder before the order date (P6-T02): the pickup or delivery tomorrow, the balance still owed, or both. */
+export function reminderEmail(
+  look: EmailLook,
+  facts: { customerName: string; orderNumber: string; dueDate: string; delivery: boolean; pickup: boolean; balance: number | null; link: string },
+): EmailContent {
+  const day = longDay(facts.dueDate);
+  const rows: [string, string][] = [['For', day], ...(facts.balance === null ? [] : [['Balance due', money(facts.balance)] as [string, string]])];
+  const layout = {
+    greeting: `Hi ${facts.customerName},`,
+    rows,
+    button: facts.balance === null ? 'View your order' : 'View and pay',
+    link: facts.link,
+  };
+  if (facts.pickup) {
+    const ready = facts.delivery ? 'coming to you' : 'ready for pickup';
+    return build(look, `Your order ${facts.orderNumber} from ${look.shopName} is tomorrow`, {
+      ...layout,
+      intro: `Just a reminder: your order ${facts.orderNumber} will be ${ready} tomorrow, ${day}.`,
+    });
+  }
+  return build(look, `Reminder: balance due for order ${facts.orderNumber} from ${look.shopName}`, {
+    ...layout,
+    intro: `Your order ${facts.orderNumber} is coming up on ${day}. There’s still a balance to pay.`,
+  });
+}
+
 /** Sends one customer email and logs it. A problem never stops the change the baker made; it's reported instead. */
 export function emailCustomer(env: ShopEnv, address: string, look: EmailLook, content: EmailContent, what: string): EmailResult {
   const to = emailAddress.safeParse(address);

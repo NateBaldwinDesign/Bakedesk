@@ -16,6 +16,9 @@ export const alertsSavePayload = z.object({
     .trim()
     .regex(/^(tk_[A-Za-z0-9]{20,60})?$/, 'That doesn’t look like an ntfy access token. It starts with tk_.')
     .optional(),
+  /** Customer reminders (P6-T02). Left out keeps the saved choice. */
+  reminderBalance: z.boolean().optional(),
+  reminderPickup: z.boolean().optional(),
 });
 export type AlertsSaveInput = z.infer<typeof alertsSavePayload>;
 

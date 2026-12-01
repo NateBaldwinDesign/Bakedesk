@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Alert, Anchor, Badge, Button, Card, CopyButton, Divider, Group, Skeleton, Stack, Text, Title } from '@mantine/core';
 import { IconChevronLeft } from '@tabler/icons-react';
 import { Link, useParams } from 'react-router';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError, ping } from '../../api/client';
 import { clockTime, longDate } from '../../components/dates/formatDate';
 import { formatCents } from '../../components/formatMoney';
@@ -13,7 +13,7 @@ import { useAdminContext } from '../shell/AdminShell';
 import { InspirationPhotos } from './InspirationPhotos';
 import { useOrderActions } from './OrderActions';
 import { OrderStatusBadge } from './OrderStatusBadge';
-import { useOrder } from './ordersApi';
+import { markReminded, ordersKey, useOrder } from './ordersApi';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
@@ -132,9 +132,53 @@ function CopyCustomerLink({ token }: { token: string }) {
 
 /** An iPhone Messages link with the order link ready to send (plan Section 10.4). */
 export function textLink(phone: string, name: string, orderNumber: string, token: string): string {
+  return smsLink(phone, `Hi ${name}, here’s your order ${orderNumber}: ${customerLink(token)}`);
+}
+
+function smsLink(phone: string, message: string): string {
   const number = phone.trim().startsWith('+') ? `+${phone.replace(/\D/g, '')}` : phone.replace(/\D/g, '');
-  const message = `Hi ${name}, here’s your order ${orderNumber}: ${customerLink(token)}`;
   return `sms:${number}&body=${encodeURIComponent(message)}`;
+}
+
+/** The reminder the script would have emailed, as a text (P6-T02). */
+export function reminderText(order: OrderDetail): string {
+  const day = order.dueDate ? longDate(order.dueDate) : 'soon';
+  const when = order.needsReminder.includes('pickup') ? `tomorrow, ${day}` : `on ${day}`;
+  const balance = order.needsReminder.includes('balance') && order.balanceDue ? ` Balance due: ${formatCents(order.balanceDue)}.` : '';
+  const link = order.invoiceToken ? ` Your order: ${customerLink(order.invoiceToken)}` : '';
+  return `Hi ${order.customerName}, a reminder that your order ${order.orderNumber} is ${when}.${balance}${link}`;
+}
+
+function ReminderNeeded({ shopId, order }: { shopId: string; order: OrderDetail }) {
+  const queryClient = useQueryClient();
+  const done = useMutation({
+    mutationFn: () => markReminded(shopId, order.orderId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ordersKey(shopId) }),
+  });
+  const canText = /\d/.test(order.customerPhone);
+  return (
+    <Alert color={STATUS_COLOR.warning} title="Needs reminder">
+      <Stack gap="sm">
+        <Text size="sm">
+          This order has no email, so BakeDesk can’t send the reminder. {canText ? 'Text the customer instead.' : 'Call the customer, then mark it done.'}
+        </Text>
+        {done.isError && (
+          <Text size="sm" c={STATUS_COLOR.error}>
+            {errorText(done.error)}
+          </Text>
+        )}
+        {canText ? (
+          <Button component="a" variant="light" w="fit-content" href={smsLink(order.customerPhone, reminderText(order))} onClick={() => done.mutate()}>
+            Text reminder
+          </Button>
+        ) : (
+          <Button variant="light" w="fit-content" loading={done.isPending} onClick={() => done.mutate()}>
+            Mark as reminded
+          </Button>
+        )}
+      </Stack>
+    </Alert>
+  );
 }
 
 function OrderReceipt({ shopId, order }: { shopId: string; order: OrderDetail }) {
@@ -178,6 +222,7 @@ function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
           )}
         </Group>
       )}
+      {order.needsReminder.length > 0 && <ReminderNeeded shopId={shopId} order={order} />}
       {order.payments.length > 0 && <OrderReceipt shopId={shopId} order={order} />}
       {order.customerMarkedPaidAt && (
         <Alert color={STATUS_COLOR.warning} title="The customer says they sent payment">

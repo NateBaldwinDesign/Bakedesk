@@ -73,6 +73,8 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   const saved = data.settings;
   const [emailOn, setEmailOn] = useState(saved.notify_email_on !== 'FALSE');
   const [pushOn, setPushOn] = useState(saved.push_provider === 'ntfy');
+  const [reminderBalance, setReminderBalance] = useState(saved.reminder_balance_on !== 'FALSE');
+  const [reminderPickup, setReminderPickup] = useState(saved.reminder_pickup_on !== 'FALSE');
   const [token, setToken] = useState('');
   const [tokenProblem, setTokenProblem] = useState<string | null>(null);
   const topic = saved.push_provider === 'ntfy' ? (saved.ntfy_topic ?? '').trim() : '';
@@ -80,7 +82,14 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
 
   const save = useMutation({
     mutationFn: (ntfyToken: string | undefined) =>
-      saveAlerts(shopId, { emailOn, push: pushOn ? 'ntfy' : 'none', siteUrl: siteUrl(), ...(ntfyToken === undefined ? {} : { ntfyToken }) }),
+      saveAlerts(shopId, {
+        emailOn,
+        push: pushOn ? 'ntfy' : 'none',
+        siteUrl: siteUrl(),
+        reminderBalance,
+        reminderPickup,
+        ...(ntfyToken === undefined ? {} : { ntfyToken }),
+      }),
     onSuccess: (result) => {
       queryClient.setQueryData(settingsKey(shopId), result);
       setToken('');
@@ -132,6 +141,27 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       )}
       {pushOn && topic === '' && <Text size="sm">Save to get your private topic and the setup steps.</Text>}
       {pushOn && topic !== '' && <NtfySteps topic={topic} />}
+
+      <Stack gap="sm">
+        <Title order={3} size="h4">
+          Customer reminders
+        </Title>
+        <Text size="sm" c="dimmed">
+          BakeDesk emails these at 8 am. Orders with no email show “Needs reminder” so you can text the customer.
+        </Text>
+        <Switch
+          label="Balance reminders"
+          description="Two days before the order date, when the invoice is sent and a balance is still owed."
+          checked={reminderBalance}
+          onChange={(event) => setReminderBalance(event.currentTarget.checked)}
+        />
+        <Switch
+          label="Pickup and delivery reminders"
+          description="The day before the order date."
+          checked={reminderPickup}
+          onChange={(event) => setReminderPickup(event.currentTarget.checked)}
+        />
+      </Stack>
 
       {save.isError && (
         <Alert color={STATUS_COLOR.error} title="Couldn’t save your alerts">

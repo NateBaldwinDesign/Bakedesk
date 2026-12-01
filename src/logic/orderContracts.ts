@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import type { DateProblem, GoodProblem } from './availability';
 import { availabilityRulesSchema, depositRuleSchema, goodSchema, ORDER_STATUSES, type AvailabilityRules } from './model';
+import { REMINDER_KINDS } from './reminders';
 
 /** The Orders list segments: Requests, Open, Complete and All. */
 export const ORDER_VIEWS = ['requests', 'open', 'complete', 'all'] as const;
@@ -38,6 +39,8 @@ export const orderSummarySchema = z.object({
   customerMarkedPaid: z.boolean(),
   /** The customer canceled it from their order page (D-060). Older scripts don't send it. */
   canceledByCustomer: z.boolean().default(false),
+  /** Reminders due today that can't be emailed (no email on file), so the baker texts instead. Older scripts don't send it. */
+  needsReminder: z.array(z.enum(REMINDER_KINDS)).default([]),
 });
 export type OrderSummary = z.infer<typeof orderSummarySchema>;
 
@@ -101,6 +104,7 @@ export const orderDetailSchema = z.object({
   canceledByCustomerAt: z.string().default(''),
   /** The private order link code; blank for older orders until their invoice is sent. */
   invoiceToken: z.string().default(''),
+  needsReminder: z.array(z.enum(REMINDER_KINDS)).default([]),
 });
 export type OrderDetail = z.infer<typeof orderDetailSchema>;
 
@@ -111,6 +115,11 @@ export function itemSummary(lines: readonly { qty: number; goodName: string }[])
   const more = rest.length > 0 ? ` +${rest.length}` : '';
   return `${first.qty} × ${first.goodName}${more}`;
 }
+
+/** orders.markReminded: the baker texted the reminders the order needs today (P6-T02). */
+export const ordersMarkRemindedPayload = ordersGetPayload;
+export const ordersMarkRemindedDataSchema = z.object({ needsReminder: z.array(z.enum(REMINDER_KINDS)) });
+export type OrdersMarkRemindedData = z.infer<typeof ordersMarkRemindedDataSchema>;
 
 /* ---------- The order editor: orders.editorData and orders.save (P3-T02 part 2) ---------- */
 
