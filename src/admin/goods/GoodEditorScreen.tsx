@@ -212,6 +212,11 @@ function SaleTab({ form }: { form: Form }) {
           {...form.getInputProps('status')}
         />
         <Switch
+          label="Featured"
+          description="Featured goods show in their own section at the top of your storefront."
+          {...form.getInputProps('featured', { type: 'checkbox' })}
+        />
+        <Switch
           label="Send the invoice right away"
           description="Customers get an invoice as soon as they order, without waiting for your review."
           {...form.getInputProps('instantInvoice', { type: 'checkbox' })}

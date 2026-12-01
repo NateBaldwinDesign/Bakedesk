@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatCents } from '../../components/formatMoney';
 import type { GoodRecord } from '../../logic/goodsContracts';
-import { blankGood, filterGoods, goodRules, goodValues, priceText, toGoodPayload } from './goodForm';
+import { blankGood, filterGoods, goodRules, goodValues, moveItem, onStorefront, priceText, toGoodPayload } from './goodForm';
 
 const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   goodId: 'g1',
@@ -35,6 +35,25 @@ const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   yieldQty: null,
   yieldUnit: '',
   ...changes,
+});
+
+describe('featured and reorder (P3-T07)', () => {
+  it('sends Featured from the form', () => {
+    expect(toGoodPayload(goodValues(good({ featured: true })), 'g1').featured).toBe(true);
+    expect(toGoodPayload(blankGood(), undefined).featured).toBe(false);
+  });
+
+  it('lists only goods on the storefront, in their order', () => {
+    const goods = [good({ goodId: 'a' }), good({ goodId: 'h', status: 'Hidden' }), good({ goodId: 'n', sellable: false }), good({ goodId: 'b' })];
+    expect(onStorefront(goods).map((item) => item.goodId)).toEqual(['a', 'b']);
+  });
+
+  it('moves an item up or down, staying in the list', () => {
+    expect(moveItem(['a', 'b', 'c'], 2, -1)).toEqual(['a', 'c', 'b']);
+    expect(moveItem(['a', 'b', 'c'], 0, 1)).toEqual(['b', 'a', 'c']);
+    expect(moveItem(['a', 'b', 'c'], 0, -1)).toEqual(['a', 'b', 'c']);
+    expect(moveItem(['a', 'b', 'c'], 2, 1)).toEqual(['a', 'b', 'c']);
+  });
 });
 
 describe('goodForm', () => {

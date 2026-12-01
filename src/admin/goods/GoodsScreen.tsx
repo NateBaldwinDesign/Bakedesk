@@ -4,6 +4,7 @@ import {
   ActionIcon,
   Alert,
   Badge,
+  Box,
   Button,
   Card,
   Group,
@@ -18,16 +19,20 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { IconPlus, IconRefresh, IconSearch } from '@tabler/icons-react';
+import { notifications } from '@mantine/notifications';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { IconArrowsSort, IconPlus, IconRefresh, IconSearch, IconStar, IconStarFilled } from '@tabler/icons-react';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
+import { useOnline } from '../../components/OfflineBanner';
 import { formatCents } from '../../components/formatMoney';
 import type { GoodRecord, GoodStatus } from '../../logic/goodsContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
 import { useIsWideScreen } from '../shell/useIsWideScreen';
 import { filterGoods, priceText, type GoodsFilter } from './goodForm';
-import { useGoods } from './goodsApi';
+import { setGoodFeatured, storeGoods, useGoods } from './goodsApi';
+import { ReorderGoods } from './ReorderGoods';
 import { GOODS_STATUS_LABELS, GOODS_STATUS_TITLES, GOODS_STATUS_VIEWS, readGoodsStatus, type GoodsStatusView } from './goodsViewParam';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
@@ -39,10 +44,46 @@ const STATUS_BADGE: Record<GoodStatus, { color?: string; variant: 'light' | 'out
   Archived: { color: 'neutral', variant: 'outline' },
 };
 
-function GoodCard({ good, category }: { good: GoodRecord; category: string }) {
+function FeatureStar({ shopId, good }: { shopId: string; good: GoodRecord }) {
+  const queryClient = useQueryClient();
+  const online = useOnline();
+  const feature = useMutation({
+    mutationFn: () => setGoodFeatured(shopId, good.goodId, !good.featured),
+    onSuccess: (result) => storeGoods(queryClient, shopId, result),
+    onError: (error) =>
+      notifications.show({ color: STATUS_COLOR.error, message: error instanceof ApiError ? error.message : friendlyError(error) }),
+  });
+  return (
+    <ActionIcon
+      variant="default"
+      size={44}
+      aria-label={`Feature ${good.name}`}
+      aria-pressed={good.featured}
+      loading={feature.isPending}
+      disabled={!online}
+      onClick={() => feature.mutate()}
+      pos="absolute"
+      bottom={8}
+      right={8}
+    >
+      {good.featured ? <IconStarFilled aria-hidden size={20} /> : <IconStar aria-hidden size={20} />}
+    </ActionIcon>
+  );
+}
+
+function GoodCard({ shopId, good, category }: { shopId: string; good: GoodRecord; category: string }) {
+  return (
+    <Box pos="relative">
+      <GoodLink good={good} category={category} />
+      <FeatureStar shopId={shopId} good={good} />
+    </Box>
+  );
+}
+
+function GoodLink({ good, category }: { good: GoodRecord; category: string }) {
   const badge = STATUS_BADGE[good.status];
   return (
-    <Card withBorder component={Link} to={`/admin/goods/${encodeURIComponent(good.goodId)}`} aria-label={good.name}>
+    <Card withBorder h="100%" pb={60} component={Link} to={`/admin/goods/${encodeURIComponent(good.goodId)}`} aria-label={good.name}>
       {good.imageUrl && (
         <Card.Section>
           <Image src={good.imageUrl} alt="" h={140} fit="cover" loading="lazy" />
@@ -58,6 +99,11 @@ function GoodCard({ good, category }: { good: GoodRecord; category: string }) {
           </Badge>
         </Group>
         <Text size="sm">{priceText(good, formatCents)}</Text>
+        {good.featured && (
+          <Text size="sm" fw={600}>
+            Featured
+          </Text>
+        )}
         {category && (
           <Text size="sm" c="dimmed" style={wrap}>
             {category}
@@ -84,6 +130,7 @@ export function GoodsScreen() {
   const [rest, setRest] = useState<Omit<GoodsFilter, 'status'>>({ search: '', categoryId: '', sellableOnly: false });
   const filter: GoodsFilter = { ...rest, status };
   const change = (changes: Partial<Omit<GoodsFilter, 'status'>>) => setRest((current) => ({ ...current, ...changes }));
+  const [reordering, setReordering] = useState(false);
 
   let body;
   if (goods.isPending) {
@@ -122,9 +169,18 @@ export function GoodsScreen() {
     ) : (
       <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
         {shown.map((good) => (
-          <GoodCard key={good.goodId} good={good} category={categoryName.get(good.categoryId) ?? ''} />
+          <GoodCard key={good.goodId} shopId={shopId} good={good} category={categoryName.get(good.categoryId) ?? ''} />
         ))}
       </SimpleGrid>
+    );
+  }
+
+  if (reordering && goods.data) {
+    return (
+      <Stack gap="md">
+        <Title order={2}>Storefront order</Title>
+        <ReorderGoods shopId={shopId} goods={goods.data.goods} onDone={() => setReordering(false)} />
+      </Stack>
     );
   }
 
@@ -134,6 +190,11 @@ export function GoodsScreen() {
       <Group justify="space-between">
         <Title order={2}>{isWide ? GOODS_STATUS_TITLES[status] : 'Goods'}</Title>
         <Group gap="xs">
+          {goods.data && goods.data.goods.length > 1 && (
+            <Button variant="light" leftSection={<IconArrowsSort aria-hidden size={18} />} onClick={() => setReordering(true)}>
+              Reorder
+            </Button>
+          )}
           <Button component={Link} to="/admin/goods/new" leftSection={<IconPlus aria-hidden size={18} />}>
             Add a good
           </Button>

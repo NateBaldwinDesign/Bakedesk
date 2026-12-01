@@ -34,6 +34,14 @@ export async function saveGood(shopId: string, good: GoodsSaveInput) {
   return (await adminCall(shopId, 'goods.save', { schema: goodsSaveDataSchema, payload: { good } })).data;
 }
 
+export async function reorderGoods(shopId: string, goodIds: string[]) {
+  return (await adminCall(shopId, 'goods.reorder', { schema: goodsDataSchema, payload: { goodIds } })).data;
+}
+
+export async function setGoodFeatured(shopId: string, goodId: string, featured: boolean) {
+  return (await adminCall(shopId, 'goods.setFeatured', { schema: goodsDataSchema, payload: { goodId, featured } })).data;
+}
+
 export async function uploadGoodPhoto(shopId: string, payload: GoodsUploadImageInput) {
   return (await adminCall(shopId, 'goods.uploadImage', { schema: goodsSaveDataSchema, payload })).data;
 }

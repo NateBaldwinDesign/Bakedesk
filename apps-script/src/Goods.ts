@@ -2,7 +2,9 @@
 import { z } from 'zod';
 import {
   goodRecordSchema,
+  goodsReorderPayload,
   goodsSavePayload,
+  goodsSetFeaturedPayload,
   type GoodRecord,
   type GoodsData,
   type Ingredient,
@@ -179,7 +181,7 @@ function checkGood(good: GoodInput, others: { name: string }[], categoryIds: str
   }
 }
 
-/** Only the columns the Goods screen edits; photo, recipe, yield, featured and sort columns stay as they are. */
+/** Only the columns the Goods editor changes; photo, recipe, yield and sort columns stay as they are. */
 function goodCells(good: GoodInput) {
   const unique = <T>(items: T[]) => [...new Set(items)];
   return {
@@ -207,6 +209,7 @@ function goodCells(good: GoodInput) {
     stock: good.stockMode === 'none' ? '' : (good.stock ?? ''),
     instant_invoice: good.instantInvoice,
     allow_inspiration_photos: good.allowInspirationPhotos,
+    ...(good.featured === undefined ? {} : { featured: good.featured }),
   };
 }
 
@@ -237,4 +240,38 @@ export function saveGood(payload: unknown, env: ShopEnv): GoodsSaveData {
   });
   clearStorefrontCache(env);
   return { ...goodsData(env, 'goods.save'), goodId };
+}
+
+/** `goods.reorder`: rewrites `sort` so the storefront goods come first, in the baker's order (P3-T07). */
+export function reorderGoods(payload: unknown, env: ShopEnv): GoodsData {
+  const { goodIds } = parsePayload(goodsReorderPayload, payload);
+  if (new Set(goodIds).size !== goodIds.length) throw new ShopError('BAD_REQUEST', 'A good appears twice in the new order.');
+  env.withLock(() => {
+    const goods = readGoods(env, 'goods.reorder').rows;
+    const onSale = goods.filter((good) => good.sellable && good.status === 'Active').map((good) => good.goodId);
+    if (onSale.length !== goodIds.length || !onSale.every((id) => goodIds.includes(id))) {
+      throw new ShopError('CONFLICT', 'Your goods have changed since you opened this screen. Refresh and try again.');
+    }
+    const rest = goods.map((good) => good.goodId).filter((id) => !goodIds.includes(id));
+    const stamp = env.now().toISOString();
+    [...goodIds, ...rest].forEach((id, index) => {
+      const good = goods.find((candidate) => candidate.goodId === id);
+      if (good?.sort !== index + 1) updateRow(env, 'Goods', 'good_id', id, { sort: index + 1, updated_at: stamp });
+    });
+  });
+  clearStorefrontCache(env);
+  return goodsData(env, 'goods.reorder');
+}
+
+/** `goods.setFeatured`: the star on the Goods screen (P3-T07). */
+export function setGoodFeatured(payload: unknown, env: ShopEnv): GoodsData {
+  const { goodId, featured } = parsePayload(goodsSetFeaturedPayload, payload);
+  env.withLock(() => {
+    if (!env.tabs.readRows('Goods').some((row) => (row.good_id ?? '').trim() === goodId)) {
+      throw new ShopError('NOT_FOUND', 'That good is no longer in the Sheet. Refresh and try again.');
+    }
+    updateRow(env, 'Goods', 'good_id', goodId, { featured, updated_at: env.now().toISOString() });
+  });
+  clearStorefrontCache(env);
+  return goodsData(env, 'goods.setFeatured');
 }

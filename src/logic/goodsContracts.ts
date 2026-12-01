@@ -1,6 +1,6 @@
 /**
  * Requests and replies for the Goods screen (plan Sections 6 and 7, P3-T01): `goods.list`, `goods.save`,
- * `goods.uploadImage` and the recipe actions. Featured goods and reordering come with later cards.
+ * `goods.uploadImage`, the recipe actions, `goods.reorder` and `goods.setFeatured`.
  */
 import { z } from 'zod';
 import { goodSchema, optionGroupSchema } from './model';
@@ -94,11 +94,18 @@ export const goodsSavePayload = z.object({
     stock: quantity,
     instantInvoice: z.boolean().default(false),
     allowInspirationPhotos: z.boolean().default(false),
+    /** Left out keeps the Sheet's value. */
+    featured: z.boolean().optional(),
   }),
 });
 export type GoodsSaveInput = z.input<typeof goodsSavePayload>['good'];
 
 export const goodsSaveDataSchema = goodsDataSchema.extend({ goodId: z.string() });
+
+/** The storefront goods (sellable and Active) in their new order; the rest keep their order after them. */
+export const goodsReorderPayload = z.object({ goodIds: z.array(z.string().trim().min(1)).max(500) });
+
+export const goodsSetFeaturedPayload = z.object({ goodId: z.string().trim().min(1), featured: z.boolean() });
 export type GoodsSaveData = z.infer<typeof goodsSaveDataSchema>;
 
 /** The largest photo the script accepts. The app shrinks photos to 1,600 px first, so most are well under 1 MB. */

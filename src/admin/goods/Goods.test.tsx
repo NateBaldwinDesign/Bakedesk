@@ -102,6 +102,35 @@ describe('GoodsScreen', () => {
     expect(screen.getByText('No goods match these filters.')).toBeInTheDocument();
   });
 
+  it('features a good with the star', async () => {
+    const shop = stubShop({ 'goods.list': ok(twoGoods), 'goods.setFeatured': ok(data([good({ featured: true }), twoGoods.goods[1] as GoodRecord])) });
+    renderAt('/admin/goods');
+    const user = userEvent.setup();
+    const star = await screen.findByRole('button', { name: 'Feature Sourdough' });
+    expect(star).toHaveAttribute('aria-pressed', 'false');
+    await user.click(star);
+    expect(await screen.findByRole('button', { name: 'Feature Sourdough', pressed: true })).toBeInTheDocument();
+    expect(within(screen.getByRole('link', { name: 'Sourdough' })).getByText('Featured')).toBeInTheDocument();
+    expect(sentRequests(shop).find((request) => request.action === 'goods.setFeatured')?.payload).toEqual({ goodId: 'g1', featured: true });
+  });
+
+  it('reorders the storefront goods with Move up and Move down', async () => {
+    const three = data([good(), twoGoods.goods[1] as GoodRecord, good({ goodId: 'g3', name: 'Rye', sort: 3 })]);
+    const shop = stubShop({ 'goods.list': ok(three), 'goods.reorder': ok(three) });
+    renderAt('/admin/goods');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Reorder' }));
+    const list = screen.getByRole('list', { name: 'Storefront order' });
+    expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual([expect.stringContaining('Sourdough'), expect.stringContaining('Rye')]);
+    expect(screen.getByRole('button', { name: 'Move Sourdough up' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Move Rye up' }));
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('Rye');
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
+    expect(await screen.findByText('Storefront order saved')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Storefront order' })).not.toBeInTheDocument();
+    expect(sentRequests(shop).find((request) => request.action === 'goods.reorder')?.payload).toEqual({ goodIds: ['g3', 'g1'] });
+  });
+
   it('invites the baker to add the first good', async () => {
     stubShop({ 'goods.list': ok(data([])) });
     renderAt('/admin/goods');
@@ -140,6 +169,7 @@ describe('GoodEditorScreen', () => {
     await user.type(screen.getByRole('textbox', { name: 'Choice' }), 'Chocolate');
     await user.type(screen.getByRole('textbox', { name: 'Price change' }), '2');
     await user.click(screen.getByRole('checkbox', { name: 'Fri' }));
+    await user.click(screen.getByRole('switch', { name: /Featured/ }));
 
     await user.click(screen.getByRole('button', { name: 'Save good' }));
     expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
@@ -156,6 +186,7 @@ describe('GoodEditorScreen', () => {
         price: 1800,
         options: [{ name: 'Flavor', required: true, choices: [{ label: 'Chocolate', priceChange: 200 }] }],
         availableWeekdays: [5],
+        featured: true,
       }),
     });
   });

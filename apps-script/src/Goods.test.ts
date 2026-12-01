@@ -98,3 +98,59 @@ describe('goods.save (P3-T01)', () => {
     expect(env.tabs.readRows('Goods')[0]).toMatchObject({ name: `'=HYPERLINK("x")`, description: `'+1 dozen` });
   });
 });
+
+describe('goods.reorder and goods.setFeatured (P3-T07)', () => {
+  const rows: Record<string, string>[] = [
+    { good_id: 'a', name: 'Apple Pie', sort: '1' },
+    { good_id: 'h', name: 'Hidden Tart', sort: '2', status: 'Hidden' },
+    { good_id: 'b', name: 'Banana Bread', sort: '3' },
+    { good_id: 'f', name: 'Frosting', sort: '4', sellable: 'no' },
+    { good_id: 'c', name: 'Carrot Cake', sort: '5' },
+  ];
+
+  it('puts the storefront goods in the new order and keeps the rest after them', async () => {
+    const { env, call } = await signedInShop();
+    env.tabs.appendRows('Goods', rows);
+    env.store.set(STOREFRONT_CACHE_KEY, '{}');
+    const data = goodsDataSchema.parse((call('goods.reorder', { goodIds: ['c', 'a', 'b'] }) as { data: unknown }).data);
+    expect(data.goods.map((good) => good.goodId)).toEqual(['c', 'a', 'b', 'h', 'f']);
+    expect(env.tabs.readRows('Goods').map((row) => [row.good_id, row.sort])).toEqual([
+      ['a', '2'],
+      ['h', '4'],
+      ['b', '3'],
+      ['f', '5'],
+      ['c', '1'],
+    ]);
+    expect(env.store.has(STOREFRONT_CACHE_KEY)).toBe(false);
+  });
+
+  it('refuses a list that no longer matches the storefront goods', async () => {
+    const { env, call } = await signedInShop();
+    env.tabs.appendRows('Goods', rows);
+    expect(errorText(call('goods.reorder', { goodIds: ['a', 'b'] }))).toBe(
+      'CONFLICT: Your goods have changed since you opened this screen. Refresh and try again.',
+    );
+    expect(errorText(call('goods.reorder', { goodIds: ['a', 'b', 'h'] }))).toMatch(/^CONFLICT/);
+    expect(errorText(call('goods.reorder', { goodIds: ['a', 'a', 'b'] }))).toMatch(/^BAD_REQUEST/);
+    expect(env.tabs.readRows('Goods').map((row) => row.sort)).toEqual(['1', '2', '3', '4', '5']);
+  });
+
+  it('features and unfeatures a good', async () => {
+    const { env, call } = await signedInShop();
+    env.tabs.appendRows('Goods', rows);
+    const data = goodsDataSchema.parse((call('goods.setFeatured', { goodId: 'b', featured: true }) as { data: unknown }).data);
+    expect(data.goods.find((good) => good.goodId === 'b')?.featured).toBe(true);
+    expect(env.tabs.readRows('Goods')[2]?.featured).toBe('TRUE');
+    call('goods.setFeatured', { goodId: 'b', featured: false });
+    expect(env.tabs.readRows('Goods')[2]?.featured).toBe('FALSE');
+    expect(errorText(call('goods.setFeatured', { goodId: 'zzz', featured: true }))).toMatch(/^NOT_FOUND/);
+  });
+
+  it('saves Featured from the editor and leaves it alone when left out', async () => {
+    const { env, call } = await signedInShop();
+    const data = saved(call('goods.save', { good: { ...cookie, featured: true } }));
+    expect(env.tabs.readRows('Goods')[0]?.featured).toBe('TRUE');
+    call('goods.save', { good: { ...cookie, goodId: data.goodId } });
+    expect(env.tabs.readRows('Goods')[0]?.featured).toBe('TRUE');
+  });
+});

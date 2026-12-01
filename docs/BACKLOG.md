@@ -34,6 +34,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P3-T01 (part 3) | Goods: Recipe tab with ingredients scaled by batch, "Make recipe Doc" in the baker's Drive, and a cleaned preview | `src/admin/goods/RecipeTab.tsx`, `RecipePreview.tsx`, `recipeForm.ts`, `apps-script/src/Recipes.ts`, `DriveFolders.ts`, `src/logic/recipe.ts`, script 0.12.0. Details in D-044 |
 | UI-R02 | Page tabs as nested side navigation links on tablets and wider | Orders lists (`?view=`), Goods lists (`?status=`) nest under their section; the good editor keeps its own tabs in `src/admin/shell/SideNav.tsx` (lazy); tabs only on phones. Details in D-043 |
 | P3-T03 | Payments and status changes: Send invoice, record deposit or payment (with "Save anyway" above the balance), remove a payment, Mark complete, Change status, Cancel order | `src/logic/payments.ts`, `src/admin/orders/OrderActions.tsx`, `apps-script/src/Payments.ts`, script 0.13.0. Emailing the invoice waits for P5. Details in D-045. Follow-up (script 0.14.0): Record deposit / Mark as paid buttons and "Payment so far" on new orders (D-046) |
+| P3-T07 | Featured goods and reorder: a star on each good and a Featured switch in the editor; Reorder mode with Move up / Move down for the storefront goods | `src/admin/goods/ReorderGoods.tsx`, `GoodsScreen.tsx`, `apps-script/src/Goods.ts` (`goods.reorder`, `goods.setFeatured`), script 0.15.0. No drag package (owner's choice). Details in D-048 |
 
 ## Next
 
@@ -124,7 +125,6 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 | ID | Title | Depends on |
 | --- | --- | --- |
-| P3-T07 | Featured goods and reorder (`goods.reorder`); ask before adding a drag package | P3-T01 |
 | P4-T01 | Print Center, Open Orders sheet, Bake List, `print.css`, CSV | P2-T04, P0-S4 |
 | P4-T02 | Live report tabs in the Sheet | P4-T01 |
 | P5-T01 | Storefront (all Section 10.1 sections) and request form with abuse protection | P0-S8, P3-T01, P3-T06 |

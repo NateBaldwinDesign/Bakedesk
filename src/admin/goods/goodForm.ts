@@ -41,6 +41,7 @@ export interface GoodFormValues {
   stock: Amount;
   instantInvoice: boolean;
   allowInspirationPhotos: boolean;
+  featured: boolean;
 }
 
 let nextKey = 0;
@@ -76,6 +77,7 @@ export const blankGood = (): GoodFormValues => ({
   stock: '',
   instantInvoice: false,
   allowInspirationPhotos: false,
+  featured: false,
 });
 
 export function goodValues(good: GoodRecord): GoodFormValues {
@@ -106,6 +108,7 @@ export function goodValues(good: GoodRecord): GoodFormValues {
     stock: orBlank(good.stock),
     instantInvoice: good.instantInvoice,
     allowInspirationPhotos: good.allowInspirationPhotos,
+    featured: good.featured,
   };
 }
 
@@ -137,6 +140,7 @@ export function toGoodPayload(values: GoodFormValues, goodId: string | undefined
     stock: values.stockMode === 'none' ? null : orNull(values.stock),
     instantInvoice: values.instantInvoice,
     allowInspirationPhotos: values.allowInspirationPhotos,
+    featured: values.featured,
   };
 }
 
@@ -200,4 +204,17 @@ export function filterGoods(goods: readonly GoodRecord[], filter: GoodsFilter): 
     const haystack = `${good.name} ${good.description} ${good.allergens}`.toLowerCase();
     return words.every((word) => haystack.includes(word));
   });
+}
+
+/** Goods the storefront shows (for sale and Active), in their storefront order. */
+export const onStorefront = (goods: readonly GoodRecord[]): GoodRecord[] =>
+  goods.filter((good) => good.sellable && good.status === 'Active');
+
+/** A copy of the list with one item moved by `step` places; moves past either end change nothing. */
+export function moveItem<T>(items: readonly T[], index: number, step: -1 | 1): T[] {
+  const target = index + step;
+  const moved = [...items];
+  if (target < 0 || target >= items.length) return moved;
+  [moved[index], moved[target]] = [moved[target] as T, moved[index] as T];
+  return moved;
 }

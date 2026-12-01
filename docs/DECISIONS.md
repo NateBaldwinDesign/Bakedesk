@@ -340,6 +340,15 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** There's room for P3-T07 and later Phase 3 screens. If the limit needs to go up again, log it here.
 - **Date:** 2026-12-01
 
+## D-048 Featured goods and reorder (P3-T07)
+- **Context:** Plan Section 7 asks for a Featured star and a Reorder mode, with drag as an option that needs a package.
+- **Decision:**
+  - The owner chose Move up / Move down buttons only, so no drag package is added.
+  - Reorder mode lists only the goods on the storefront (for sale and Active, owner's choice). `goods.reorder` puts them first in the baker's order and keeps every other good after them in its old order. If the storefront goods have changed since the screen opened, it refuses and asks the baker to refresh.
+  - Featured can be set in two places (owner's choice): a star on each good in the grid, and a switch in the editor. The star uses a new admin action, `goods.setFeatured`, which isn't in the plan's list but saves sending the whole good. `goods.save` accepts `featured`; leaving it out keeps the Sheet's value.
+- **Consequences:** Script 0.15.0. Both actions clear the storefront cache. The storefront's Featured section comes with P5-T01.
+- **Date:** 2026-12-01
+
 ## Packages
 
 | Package | Why |
