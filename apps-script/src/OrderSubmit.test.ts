@@ -56,7 +56,8 @@ describe('order.submit (P5-T01 part 3)', () => {
     const { env, ok, orders } = await shop();
     env.store.set(STOREFRONT_CACHE_KEY, 'old');
     const reply = ok();
-    expect(reply).toEqual({ orderNumber: '2026-0001', total: 800 });
+    expect(reply).toEqual({ orderNumber: '2026-0001', total: 800, orderToken: expect.stringMatching(/^[A-Za-z0-9]{32}$/) });
+    expect(env.tabs.readRows('Orders')[0]?.invoice_token).toBe(reply.orderToken);
     expect(orders()[0]).toMatchObject({
       status: 'Request',
       source: 'storefront',
@@ -83,8 +84,8 @@ describe('order.submit (P5-T01 part 3)', () => {
 
   it('quietly drops bots: a filled honeypot or a form sent too fast', async () => {
     const { ok, orders } = await shop();
-    expect(ok({ website: 'http://spam.example' })).toEqual({ orderNumber: '', total: null });
-    expect(ok({ elapsedMs: 1200 })).toEqual({ orderNumber: '', total: null });
+    expect(ok({ website: 'http://spam.example' })).toEqual({ orderNumber: '', total: null, orderToken: '' });
+    expect(ok({ elapsedMs: 1200 })).toEqual({ orderNumber: '', total: null, orderToken: '' });
     expect(orders()).toHaveLength(0);
   });
 

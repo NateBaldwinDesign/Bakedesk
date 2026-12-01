@@ -139,7 +139,7 @@ describe('RequestPage (P5-T01 part 3)', () => {
     ['dark', undefined],
     ['light', '#2255AA'],
   ] as const)('walks through each step and sends the request (%s mode, accent %s)', async (colorScheme, accent) => {
-    const mock = open(shop(), ok({ orderNumber: '1042', total: 6000 }), { colorScheme, accent });
+    const mock = open(shop(), ok({ orderNumber: '1042', total: 6000, orderToken: 'K'.repeat(32) }), { colorScheme, accent });
     await fillIn();
     expect(screen.getByText('Wednesday, December 2')).toBeInTheDocument();
     expect(screen.getByText('Delivery to 9 Elm Rd')).toBeInTheDocument();
@@ -150,6 +150,7 @@ describe('RequestPage (P5-T01 part 3)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Request sent' })).toBeInTheDocument();
     expect(screen.getByText('1042')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add to calendar' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View your order' })).toHaveAttribute('href', `/i/${'K'.repeat(32)}`);
 
     const sent = sentRequests(mock).find((request) => request.action === 'order.submit');
     expect(sent?.payload).toMatchObject({

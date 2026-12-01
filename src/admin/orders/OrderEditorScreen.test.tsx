@@ -70,6 +70,8 @@ const savedOrder = {
   payments: [],
   invoiceSentAt: '',
   customerMarkedPaidAt: '',
+  canceledByCustomerAt: '',
+  invoiceToken: '',
 } satisfies OrderDetail;
 
 function renderScreen(path: string, options: Parameters<typeof renderWithProviders>[1] = {}) {

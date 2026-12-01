@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Alert, Anchor, Button, Card, Divider, Group, Skeleton, Stack, Text, Title } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Card, CopyButton, Divider, Group, Skeleton, Stack, Text, Title } from '@mantine/core';
 import { IconChevronLeft } from '@tabler/icons-react';
 import { Link, useParams } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
@@ -112,6 +112,22 @@ function TotalsSection({ order }: { order: OrderDetail }) {
   );
 }
 
+/** The customer's private order page, on this same site (D-060). */
+export const customerLink = (token: string, location: Pick<Location, 'origin' | 'pathname'> = window.location) =>
+  `${location.origin}${location.pathname}#/i/${token}`;
+
+function CopyCustomerLink({ token }: { token: string }) {
+  return (
+    <CopyButton value={customerLink(token)}>
+      {({ copied, copy }) => (
+        <Button variant="light" onClick={copy} w="fit-content">
+          {copied ? 'Link copied' : 'Copy customer link'}
+        </Button>
+      )}
+    </CopyButton>
+  );
+}
+
 function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
   const { actionBar, removePaymentButton } = useOrderActions(shopId, order);
   return (
@@ -122,7 +138,13 @@ function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
         </Title>
         <OrderStatusBadge status={order.status} />
       </Group>
+      {order.status === 'Canceled' && order.canceledByCustomerAt && (
+        <Badge color={STATUS_COLOR.error} variant="outline">
+          Canceled by customer
+        </Badge>
+      )}
       {actionBar}
+      {order.invoiceToken && <CopyCustomerLink token={order.invoiceToken} />}
       {order.customerMarkedPaidAt && (
         <Alert color={STATUS_COLOR.warning} title="The customer says they sent payment">
           Check that it arrived, then record the payment.

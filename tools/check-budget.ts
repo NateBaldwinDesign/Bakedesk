@@ -35,7 +35,8 @@ export const BUDGETS: Budget[] = [
   {
     name: 'Invoice first load',
     routes: ['src/invoice/InvoiceScreen.tsx'],
-    maxKb: 185,
+    // D-027 set 185 KB; D-061: the full order page needs about 201 KB, and the owner allowed going over 200 KB.
+    maxKb: 210,
     enforced: true,
   },
 ];

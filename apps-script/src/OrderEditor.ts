@@ -20,6 +20,7 @@ import { orderTotals, unitPrice } from '../../src/logic/totals';
 import { ShopError, type ShopEnv } from './Env';
 import { readGoods as readGoodRecords } from './Goods';
 import { findOrder, itemsByOrder, orderRow, type OrderRow } from './Orders';
+import { newInvoiceToken } from './Payments';
 import { readRules, shopToday } from './Schedule';
 import { changeTotalStock, heldQty, qtyByGood, withHeldBack } from './Stock';
 import { readSettings } from './Settings';
@@ -349,7 +350,14 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
     } else {
       orderId = newId(env, 'ord');
       orderNumber = nextOrderNumber(env, settings, today);
-      appendRow(env, 'Orders', { ...values, order_id: orderId, order_number: orderNumber, source: 'manual', created_at: now });
+      appendRow(env, 'Orders', {
+        ...values,
+        order_id: orderId,
+        order_number: orderNumber,
+        source: 'manual',
+        invoice_token: newInvoiceToken(env),
+        created_at: now,
+      });
       if (upfront > 0) {
         appendRow(env, 'Payments', {
           payment_id: newId(env, 'pay'),

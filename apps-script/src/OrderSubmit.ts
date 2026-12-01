@@ -17,6 +17,7 @@ import { ShopError, type ShopEnv } from './Env';
 import { readGoods } from './Goods';
 import { bookedOrders, depositRule, nextOrderNumber, readQuestions, replaceItems, upsertCustomer } from './OrderEditor';
 import { readRules, shopToday } from './Schedule';
+import { newInvoiceToken } from './Payments';
 import { changeTotalStock } from './Stock';
 import { clearStorefrontCache, readSettings } from './Settings';
 import { listAdjustments } from './SetupData';
@@ -27,7 +28,7 @@ const PER_CONTACT_SECONDS = 60;
 const PER_DAY = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const DROPPED: OrderSubmitData = { orderNumber: '', total: null };
+const DROPPED: OrderSubmitData = { orderNumber: '', total: null, orderToken: '' };
 const yes = (text: string | undefined) => boolCell.safeParse(text ?? '').data ?? false;
 const dollars = (cents: number | null) => (cents === null ? '' : centsToDollars(cents));
 
@@ -153,6 +154,7 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
     const now = env.now().toISOString();
     const orderId = newId(env, 'ord');
     const orderNumber = nextOrderNumber(env, settings, today);
+    const orderToken = newInvoiceToken(env);
     appendRow(env, 'Orders', {
       order_id: orderId,
       order_number: orderNumber,
@@ -173,6 +175,7 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
       deposit_required: dollars(totals?.depositRequired ?? null),
       amount_paid: dollars(0),
       balance_due: dollars(totals?.total ?? null),
+      invoice_token: orderToken,
       created_at: now,
       updated_at: now,
     });
@@ -183,10 +186,10 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
     clearStorefrontCache(env);
     logLine(env, 'info', 'order.submit', `New request ${orderNumber} from ${input.customer.name} on the storefront.`);
     const photoFolder = photosAllowed && input.photos.length > 0 ? shopFolder(env, 'drive_inspiration_id', ['Photos', 'Inspiration']) : null;
-    return { orderId, orderNumber, total: totals?.total ?? null, photoFolder };
+    return { orderId, orderNumber, orderToken, total: totals?.total ?? null, photoFolder };
   });
 
-  const { orderId, orderNumber, total, photoFolder } = written;
+  const { orderId, orderNumber, orderToken, total, photoFolder } = written;
   if (photoFolder) {
     const fileIds = savePhotos(env, photoFolder, orderNumber, input.photos);
     try {
@@ -196,5 +199,5 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
       logLine(env, 'warn', 'order.submit', `Request ${orderNumber}: its photos are in Drive (${fileIds.join(', ')}) but couldn't be added to the order (${String(error)}).`);
     }
   }
-  return { orderNumber, total };
+  return { orderNumber, total, orderToken };
 }

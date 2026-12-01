@@ -150,5 +150,7 @@ export const orderSubmitDataSchema = z.object({
   orderNumber: z.string(),
   /** Cents, or null when the baker sets the price. */
   total: z.number().int().nullable(),
+  /** The private order page code (P5-T03); blank for dropped spam and older scripts. */
+  orderToken: z.string().default(''),
 });
 export type OrderSubmitData = z.infer<typeof orderSubmitDataSchema>;

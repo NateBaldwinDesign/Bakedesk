@@ -445,6 +445,17 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - Instead, P5-T03 gives each request its private order link (the invoice token, 24+ random characters) as soon as it is sent. The page shows the status, items and payments, and later the invoice.
 - Owner chose: the customer can cancel directly until a deposit is paid. After that, the page says to contact the baker. Canceling gives back held stock (D-059).
 
+## D-061 The customer's order page (P5-T03 part 1)
+- Every new order (from the storefront or typed in by the baker) gets its private link code when it is made: 32 random letters and numbers, kept in the Orders `invoice_token` column. Older orders get one when their invoice is sent. The request "sent" screen shows **View your order**; the order page has **Copy customer link** for the baker.
+- Three public actions, no sign-in: `invoice.get`, `invoice.markSent` and `invoice.cancel`. Each needs the exact code. A wrong, near or badly formed code all get the same "We couldn’t find that order" reply. The reply never includes the customer's email or phone, the baker's notes, or other orders.
+- Before the invoice is sent, the page shows the items and an "estimated total" with no way to pay. After, it shows the deposit (or balance) due, a **Pay with** button for Venmo, Cash App and PayPal, and the Zelle details with a Copy button. Methods appear only when something is due.
+- **I sent payment** asks how the customer paid and takes an optional note (up to 300 characters). It sets `customer_marked_paid_at` and writes the method and note to the Log only. Limited to once a minute per order.
+- **Cancel my order** works only for a Request or Pending Deposit with nothing paid. It cancels the order, gives back held stock (D-059) and stamps a new Orders column, `canceled_by_customer_at`. The baker sees a **Canceled by customer** badge on the order and in the list. If the baker changes the status back, the stamp is cleared.
+- The first time a customer opens a sent invoice, `invoice_first_viewed_at` is stamped and a Log row is added.
+- The dropdown on the page is Mantine `NativeSelect` (the phone's own picker), which saves about 17 KB over `Select`.
+- Bundle: the order page first load is about 201 KB, because the shared app shell alone is 176 KB. The owner said "It's ok if we go over 200kb", so the limit goes from 185 KB to 210 KB.
+- Script 0.22.0. After pasting it, run `setup` once to add the `canceled_by_customer_at` column (until then the Orders list asks for setup).
+
 ## Packages
 
 | Package | Why |

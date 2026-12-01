@@ -1,11 +1,385 @@
-import { ScreenPlaceholder } from '../components/ScreenPlaceholder';
+/**
+ * The customer's private order page at `#/i/:token` (plan Section 10.2, P5-T03, D-060). No sign-in: the long code
+ * in the link is the key. Shows the order, what to pay and how, "I sent payment", and cancel while nothing is paid.
+ */
+import { useEffect, useState, type ReactNode } from 'react';
+import { Alert, Anchor, Badge, Button, CopyButton, Divider, Group, Image, NativeSelect, Skeleton, Stack, Text, Textarea, Title } from '@mantine/core';
+import { useNetwork } from '@mantine/hooks';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useParams } from 'react-router';
+import { ApiError, callShop } from '../api/client';
+import { SHOP_ID } from '../config';
+import { NotSetUp } from '../components/NotSetUp';
 import { StandalonePage } from '../components/StandalonePage';
+import { clockTime, longDate } from '../components/dates/formatDate';
+import { formatCents } from '../components/formatMoney';
+import { paymentLink, type LinkMethod } from '../logic/invoice';
+import { INVOICE_TOKEN, invoiceDataSchema, type InvoiceData } from '../logic/invoiceContracts';
+import type { OrderStatus } from '../logic/model';
+import { PAYMENT_METHOD_LABELS, type PaymentMethod } from '../logic/orderContracts';
+import { saveShopTheme } from '../theme/ShopThemeProvider';
+import { STATUS_COLOR } from '../theme/shopTheme';
 
-/** Customer invoice at `#/i/:token`; built in Phase 5. */
+const invoiceKey = (shopId: string, token: string) => ['invoice', shopId, token];
+
+const STATUS_WORDS: Record<OrderStatus, { label: string; color: string }> = {
+  Request: { label: 'Request received', color: 'accent' },
+  'Pending Deposit': { label: 'Waiting for payment', color: STATUS_COLOR.warning },
+  Confirmed: { label: 'Confirmed', color: STATUS_COLOR.success },
+  Paid: { label: 'Paid', color: STATUS_COLOR.success },
+  Complete: { label: 'Complete', color: STATUS_COLOR.success },
+  Canceled: { label: 'Canceled', color: STATUS_COLOR.error },
+};
+
+/** The shop script's own words for order problems; the standard ones for connection trouble. */
+function problemText(failure: unknown): string {
+  if (!(failure instanceof ApiError)) return 'Something went wrong. Please try again.';
+  return ['NETWORK', 'SERVER', 'BAD_RESPONSE'].includes(failure.code) ? failure.friendly : failure.message;
+}
+
+const notFound = (failure: unknown) =>
+  failure instanceof ApiError && (failure.code === 'NOT_FOUND' || failure.code === 'BAD_REQUEST');
+
+function useInvoice(shopId: string, token: string) {
+  const query = useQuery({
+    queryKey: invoiceKey(shopId, token),
+    queryFn: async ({ signal }) =>
+      (await callShop(shopId, 'invoice.get', { schema: invoiceDataSchema, payload: { token }, signal })).data,
+    retry: (failures, error) => !notFound(error) && failures < 1,
+  });
+  const theme = query.data?.theme;
+  useEffect(() => {
+    if (theme) saveShopTheme(shopId, theme);
+  }, [shopId, theme]);
+  return query;
+}
+
+/** "I sent payment" and "Cancel my order" both reply with the fresh order. */
+function useOrderAction(shopId: string, token: string, action: 'invoice.markSent' | 'invoice.cancel') {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (extra: Record<string, string>) =>
+      (await callShop(shopId, action, { schema: invoiceDataSchema, payload: { token, ...extra } })).data,
+    onSuccess: (fresh) => queryClient.setQueryData(invoiceKey(shopId, token), fresh),
+  });
+}
+
+function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <Group justify="space-between" wrap="nowrap" align="flex-start">
+      <Text fw={strong ? 700 : undefined} style={{ overflowWrap: 'anywhere' }}>
+        {label}
+      </Text>
+      <Text fw={strong ? 700 : undefined} style={{ whiteSpace: 'nowrap' }}>
+        {value}
+      </Text>
+    </Group>
+  );
+}
+
+const money = (cents: number | null) => (cents === null ? 'To be priced' : formatCents(cents));
+const signedMoney = (cents: number) => (cents < 0 ? `−${formatCents(-cents)}` : formatCents(cents));
+
+function Items({ invoice }: { invoice: InvoiceData }) {
+  const { order } = invoice;
+  const hasDeposit = order.invoiceSent && order.depositRequired !== null && order.depositRequired > 0;
+  return (
+    <Stack gap="xs" component="section" aria-label="Your items">
+      <Title order={2}>Your items</Title>
+      {order.lines.map((line, index) => (
+        <Stack key={`${line.goodName}-${index}`} gap={0}>
+          <Row label={`${line.qty} × ${line.goodName}${line.variant ? ` (${line.variant})` : ''}`} value={money(line.lineTotal)} />
+          {line.itemNote && (
+            <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
+              {line.itemNote}
+            </Text>
+          )}
+        </Stack>
+      ))}
+      <Divider />
+      {order.subtotal !== null && order.adjustments.length > 0 && <Row label="Subtotal" value={formatCents(order.subtotal)} />}
+      {order.adjustments.map((adjustment, index) => (
+        <Row key={`${adjustment.name}-${index}`} label={adjustment.name} value={signedMoney(adjustment.amount)} />
+      ))}
+      <Row label={order.invoiceSent ? 'Total' : 'Estimated total'} value={money(order.total)} strong />
+      {hasDeposit && <Row label="Deposit" value={formatCents(order.depositRequired ?? 0)} />}
+      {order.amountPaid > 0 && <Row label="Paid so far" value={formatCents(order.amountPaid)} />}
+      {order.amountPaid > 0 && order.balanceDue !== null && <Row label="Balance" value={formatCents(order.balanceDue)} strong />}
+    </Stack>
+  );
+}
+
+function PayWith({ method, handle, amount, note }: { method: LinkMethod; handle: string; amount: number; note: string }) {
+  const link = paymentLink(method, handle, amount, note);
+  const label = PAYMENT_METHOD_LABELS[method];
+  if (link) {
+    return (
+      <Button component="a" href={link} target="_blank" rel="noopener noreferrer" variant="light" fullWidth>
+        Pay with {label}
+      </Button>
+    );
+  }
+  return (
+    <Group justify="space-between" wrap="nowrap">
+      <Text style={{ overflowWrap: 'anywhere' }}>
+        {label}: <strong>{handle}</strong>
+      </Text>
+      <CopyButton value={handle}>
+        {({ copied, copy }) => (
+          <Button variant="subtle" onClick={copy} aria-label={`Copy the ${label} details`}>
+            {copied ? 'Copied' : 'Copy'}
+          </Button>
+        )}
+      </CopyButton>
+    </Group>
+  );
+}
+
+function MarkSent({ shopId, token, invoice }: { shopId: string; token: string; invoice: InvoiceData }) {
+  const methods: PaymentMethod[] = [...invoice.paymentMethods.map((entry) => entry.method), 'cash', 'other'];
+  const [open, setOpen] = useState(false);
+  const [method, setMethod] = useState<PaymentMethod>(methods[0] ?? 'other');
+  const [note, setNote] = useState('');
+  const send = useOrderAction(shopId, token, 'invoice.markSent');
+
+  if (invoice.order.customerMarkedPaid) {
+    return (
+      <Alert color={STATUS_COLOR.info} title="Thanks for paying" role="status">
+        We’re waiting for {invoice.shop.name} to confirm your payment.
+      </Alert>
+    );
+  }
+  if (!open) {
+    return (
+      <Button variant="default" onClick={() => setOpen(true)} w="fit-content">
+        I sent payment
+      </Button>
+    );
+  }
+  return (
+    <Stack
+      gap="sm"
+      component="form"
+      aria-label="I sent payment"
+      onSubmit={(event) => {
+        event.preventDefault();
+        send.mutate({ method, note });
+      }}
+    >
+      <NativeSelect
+        label="How did you pay?"
+        data={methods.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }))}
+        value={method}
+        onChange={(event) => setMethod(event.currentTarget.value as PaymentMethod)}
+      />
+      <Textarea
+        label="Note (optional)"
+        value={note}
+        onChange={(event) => setNote(event.currentTarget.value)}
+        maxLength={300}
+        autosize
+        minRows={2}
+      />
+      {send.error && (
+        <Alert color={STATUS_COLOR.error} role="alert">
+          {problemText(send.error)}
+        </Alert>
+      )}
+      <Group>
+        <Button type="submit" loading={send.isPending}>
+          Let them know
+        </Button>
+        <Button variant="subtle" onClick={() => setOpen(false)}>
+          Not yet
+        </Button>
+      </Group>
+    </Stack>
+  );
+}
+
+function Pay({ shopId, token, invoice }: { shopId: string; token: string; invoice: InvoiceData }) {
+  const { amountDue, order } = invoice;
+  if (amountDue === null || amountDue <= 0) return null;
+  const isDeposit = order.depositRequired !== null && order.amountPaid < order.depositRequired;
+  const note = `${invoice.shop.name} order ${order.orderNumber}`;
+  return (
+    <Stack gap="sm" component="section" aria-label="Pay">
+      <Title order={2}>
+        {isDeposit ? 'Deposit due' : 'Amount due'}: {formatCents(amountDue)}
+      </Title>
+      {invoice.paymentMethods.length > 0 ? (
+        <>
+          <Text size="sm" c="dimmed">
+            Please add “{note}” to your payment.
+          </Text>
+          {invoice.paymentMethods.map(({ method, handle }) => (
+            <PayWith key={method} method={method} handle={handle} amount={amountDue} note={note} />
+          ))}
+        </>
+      ) : (
+        <Text>{invoice.shop.name} will let you know how to pay.</Text>
+      )}
+      <MarkSent shopId={shopId} token={token} invoice={invoice} />
+    </Stack>
+  );
+}
+
+function CancelOrder({ shopId, token }: { shopId: string; token: string }) {
+  const [asking, setAsking] = useState(false);
+  const cancel = useOrderAction(shopId, token, 'invoice.cancel');
+  if (!asking) {
+    return (
+      <Button variant="subtle" color={STATUS_COLOR.error} onClick={() => setAsking(true)} w="fit-content">
+        Cancel my order
+      </Button>
+    );
+  }
+  return (
+    <Alert color={STATUS_COLOR.warning} title="Cancel this order?">
+      <Stack gap="sm">
+        <Text>You can’t undo this. To order again, send a new request.</Text>
+        {cancel.error && (
+          <Text c={STATUS_COLOR.error} role="alert">
+            {problemText(cancel.error)}
+          </Text>
+        )}
+        <Group>
+          <Button color={STATUS_COLOR.error} loading={cancel.isPending} onClick={() => cancel.mutate({})}>
+            Yes, cancel it
+          </Button>
+          <Button variant="subtle" onClick={() => setAsking(false)}>
+            Keep my order
+          </Button>
+        </Group>
+      </Stack>
+    </Alert>
+  );
+}
+
+function OrderPage({ shopId, token, invoice }: { shopId: string; token: string; invoice: InvoiceData }) {
+  const { shop, order } = invoice;
+  const { online } = useNetwork();
+  const status = STATUS_WORDS[order.status];
+  const when = order.dueDate
+    ? `${longDate(order.dueDate)}${order.dueTime ? `, ${clockTime(order.dueTime)}` : ''}`
+    : 'Day to be set';
+  return (
+    <Stack gap="lg">
+      <Group gap="sm" wrap="nowrap">
+        {shop.logoUrl && <Image src={shop.logoUrl} alt="" w={48} h={48} radius="md" />}
+        <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
+          {shop.name}
+        </Text>
+      </Group>
+      <Stack gap="xs">
+        <Title order={1}>Order {order.orderNumber}</Title>
+        <Group gap="xs">
+          <Badge color={status.color}>{status.label}</Badge>
+        </Group>
+        <Text style={{ overflowWrap: 'anywhere' }}>For {order.customerName}</Text>
+      </Stack>
+      {!online && (
+        <Alert color={STATUS_COLOR.warning} title="You’re offline" role="status">
+          This page may be out of date until you’re back online.
+        </Alert>
+      )}
+      {order.status === 'Canceled' && (
+        <Alert
+          color={STATUS_COLOR.error}
+          title={order.canceledByCustomer ? 'You canceled this order' : 'This order was canceled'}
+          role="status"
+        >
+          Contact {shop.name} if you have questions.
+        </Alert>
+      )}
+      {order.status === 'Request' && !order.invoiceSent && (
+        <Alert title="We got your request" role="status">
+          {shop.name} will check it and send your invoice. Prices here are an estimate until then.
+        </Alert>
+      )}
+      <Stack gap={4} component="section" aria-label="When and where">
+        <Title order={2}>{order.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}</Title>
+        <Text>{when}</Text>
+        {order.place && <Text style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>{order.place}</Text>}
+      </Stack>
+      <Items invoice={invoice} />
+      {order.status !== 'Canceled' && <Pay shopId={shopId} token={token} invoice={invoice} />}
+      {invoice.payments.length > 0 && (
+        <Stack gap="xs" component="section" aria-label="Payments">
+          <Title order={2}>Payments</Title>
+          {invoice.payments.map((payment, index) => (
+            <Row key={index} label={payment.date ? longDate(payment.date) : 'Payment'} value={formatCents(payment.amount)} />
+          ))}
+        </Stack>
+      )}
+      <Text size="sm" c="dimmed">
+        Save this page’s link to check your order any time.
+      </Text>
+      {invoice.canCancel && <CancelOrder shopId={shopId} token={token} />}
+      {(shop.contactEmail || shop.contactPhone) && (
+        <Stack gap={4} component="section" aria-label="Contact">
+          <Title order={2}>Questions?</Title>
+          {shop.contactEmail && <Anchor href={`mailto:${shop.contactEmail}`}>{shop.contactEmail}</Anchor>}
+          {shop.contactPhone && <Anchor href={`tel:${shop.contactPhone.replace(/[^\d+]/g, '')}`}>{shop.contactPhone}</Anchor>}
+        </Stack>
+      )}
+    </Stack>
+  );
+}
+
+function Message({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Stack gap="md">
+      <Title order={1}>{title}</Title>
+      {children}
+      <Anchor component={Link} to="/" w="fit-content">
+        Go to the menu
+      </Anchor>
+    </Stack>
+  );
+}
+
+const NOT_FOUND_MESSAGE = (
+  <Message title="We couldn’t find that order">
+    <Text>Please check the link you were sent, or contact the shop.</Text>
+  </Message>
+);
+
+export function InvoiceView({ shopId, token }: { shopId: string; token: string }) {
+  const { data, error, isPending, refetch, isFetching } = useInvoice(shopId, token);
+  if (isPending) {
+    return (
+      <Stack gap="md" aria-busy="true" aria-label="Loading your order">
+        <Skeleton h={32} w="60%" />
+        <Skeleton h={16} w="40%" />
+        <Skeleton h={120} />
+      </Stack>
+    );
+  }
+  if (data) return <OrderPage shopId={shopId} token={token} invoice={data} />;
+  if (notFound(error)) return NOT_FOUND_MESSAGE;
+  return (
+    <Message title="We couldn’t load your order">
+      <Text>{problemText(error)}</Text>
+      <Button onClick={() => void refetch()} loading={isFetching} w="fit-content">
+        Try again
+      </Button>
+    </Message>
+  );
+}
+
+/** Customer order page at `#/i/:token`. */
 export function InvoiceScreen() {
+  const token = useParams().token ?? '';
   return (
     <StandalonePage>
-      <ScreenPlaceholder title="Invoice" order={1}>Invoices are coming soon.</ScreenPlaceholder>
+      {!SHOP_ID ? (
+        <NotSetUp audience="customer" />
+      ) : INVOICE_TOKEN.test(token) ? (
+        <InvoiceView shopId={SHOP_ID} token={token} />
+      ) : (
+        NOT_FOUND_MESSAGE
+      )}
     </StandalonePage>
   );
 }

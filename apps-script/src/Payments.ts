@@ -27,7 +27,7 @@ const formatDollars = (cents: number) => `$${centsToDollars(cents)}`;
 /** Dollars for a money cell. Negative amounts go in as numbers, so the formula guard doesn't make them text. */
 const moneyValue = (cents: number): CellValue => (cents < 0 ? cents / 100 : centsToDollars(cents));
 
-const paidSoFar = (env: ShopEnv, orderId: string): number =>
+export const paidSoFar = (env: ShopEnv, orderId: string): number =>
   readTable(env, 'Payments', paymentRow)
     .rows.filter((payment) => payment.order_id === orderId)
     .reduce((sum, payment) => sum + payment.amount, 0);
@@ -40,7 +40,7 @@ function copyStatusToItems(env: ShopEnv, orderId: string, status: OrderStatus): 
 }
 
 /** Writes the order's new status (and any other cells), stamping when it became Paid or Complete. */
-function writeOrder(env: ShopEnv, order: OrderRow, status: OrderStatus, changes: RowValues<'Orders'> = {}): void {
+export function writeOrder(env: ShopEnv, order: OrderRow, status: OrderStatus, changes: RowValues<'Orders'> = {}): void {
   const now = env.now().toISOString();
   const stamps: RowValues<'Orders'> = {};
   if (status !== order.status) {
@@ -111,9 +111,9 @@ export function setStatus(payload: unknown, env: ShopEnv): OrderStatusData {
   const input = parsePayload(ordersSetStatusPayload, payload);
   return env.withLock((): OrderStatusData => {
     const order = findOrder(env, input.orderId);
-    writeOrder(env, order, input.status);
-    const canceling = input.status === 'Canceled' && order.status !== 'Canceled';
     const restoring = input.status !== 'Canceled' && order.status === 'Canceled';
+    writeOrder(env, order, input.status, restoring ? { canceled_by_customer_at: '' } : {});
+    const canceling = input.status === 'Canceled' && order.status !== 'Canceled';
     if (canceling || restoring) {
       const held = heldQty(env, order.order_id);
       changeTotalStock(env, new Map([...held].map(([goodId, qty]) => [goodId, canceling ? -qty : qty])), 'orders.setStatus', order.order_number);
@@ -125,13 +125,13 @@ export function setStatus(payload: unknown, env: ShopEnv): OrderStatusData {
 
 const TOKEN_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
-/** 32 random letters and digits: the order's private invoice link code (plan Section 5). */
-const newInvoiceToken = (env: ShopEnv) =>
+/** 32 random letters and digits: the order's private link code (plan Section 5). Made when the order is. */
+export const newInvoiceToken = (env: ShopEnv) =>
   env.randomBytes(32).map((byte) => TOKEN_ALPHABET[byte % TOKEN_ALPHABET.length]).join('');
 
 /**
- * Marks the invoice as sent and makes its link code the first time. The invoice page and emails come in
- * Phase 5 (P5-T03, P5-T04); until then the baker sends the amount themselves.
+ * Marks the invoice as sent, making the order's link code if an older order has none. Emails come with P5-T04;
+ * until then the baker sends the customer the order link themselves.
  */
 export function sendInvoice(payload: unknown, env: ShopEnv): OrderStatusData {
   const input = parsePayload(ordersSendInvoicePayload, payload);
@@ -139,10 +139,9 @@ export function sendInvoice(payload: unknown, env: ShopEnv): OrderStatusData {
     const order = findOrder(env, input.orderId);
     if (order.status === 'Canceled') throw new ShopError('BAD_REQUEST', 'This order is canceled. Change its status first.');
     if (order.total === null) throw new ShopError('BAD_REQUEST', 'Price every item before sending the invoice.');
-    const token = env.tabs.readRows('Orders').find((row) => (row.order_id ?? '').trim() === order.order_id)?.invoice_token?.trim();
     const paid = paidSoFar(env, order.order_id);
     const status = statusAfterInvoice(order.status, { total: order.total, deposit: order.deposit_required, paid });
-    writeOrder(env, order, status, { invoice_token: token || newInvoiceToken(env), invoice_sent_at: env.now().toISOString() });
+    writeOrder(env, order, status, { invoice_token: order.invoice_token || newInvoiceToken(env), invoice_sent_at: env.now().toISOString() });
     logLine(env, 'info', 'orders.sendInvoice', `Marked the invoice for order ${order.order_number} as sent.`);
     return { status };
   });

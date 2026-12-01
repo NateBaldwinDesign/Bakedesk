@@ -48,7 +48,10 @@ export const orderRow = z.object({
   deposit_required: moneyCell,
   amount_paid: moneyCell,
   invoice_sent_at: textCell,
+  invoice_first_viewed_at: textCell,
   customer_marked_paid_at: textCell,
+  canceled_by_customer_at: textCell,
+  invoice_token: textCell,
 });
 export type OrderRow = z.infer<typeof orderRow>;
 
@@ -140,6 +143,7 @@ export function listOrders(payload: unknown, env: ShopEnv): OrdersListData {
       total: row.total,
       balanceDue: balanceDue(row.total, row.amount_paid ?? 0),
       customerMarkedPaid: row.customer_marked_paid_at !== '',
+      canceledByCustomer: row.status === 'Canceled' && row.canceled_by_customer_at !== '',
     }),
   );
   return {
@@ -217,5 +221,7 @@ export function getOrder(payload: unknown, env: ShopEnv): OrderDetail {
     })),
     invoiceSentAt: row.invoice_sent_at,
     customerMarkedPaidAt: row.customer_marked_paid_at,
+    canceledByCustomerAt: row.status === 'Canceled' ? row.canceled_by_customer_at : '',
+    invoiceToken: row.invoice_token,
   };
 }

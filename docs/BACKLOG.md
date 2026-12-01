@@ -43,6 +43,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P5-T01 (part 3) | Request form page (`#/request`: day, pickup or delivery, questions, contact, review) and public `order.submit` with spam limits; Ordering settings (pickup address, delivery, terms) | `src/storefront/RequestScreen.tsx`, `apps-script/src/OrderSubmit.ts`, script 0.19.0. Details in D-054 |
 | P5-T01 (part 4) | Up to 3 inspiration photos on the request form (when a good allows them), saved in Drive by `order.submit`; shown on the order page, tap to zoom | `src/storefront/RequestPhotos.tsx`, `src/admin/orders/InspirationPhotos.tsx`, script 0.20.0. Details in D-056 |
 | P5-T02 | Full `order.submit` rules: questions for certain goods or categories (storefront, script and order editor); every order that isn't canceled holds "total" stock, canceling gives it back. Question price add-ons skipped for now (owner's idea below in Later) | `src/logic/questions.ts`, `apps-script/src/Stock.ts`, script 0.21.0. Details in D-059 |
+| P5-T03 (part 1) | Customer's private order page (`#/i/CODE`): status, items, estimate or invoice totals, Pay with Venmo, Cash App, PayPal or Zelle, "I sent payment", Cancel my order until something is paid; View your order after a request; Copy customer link and a Canceled by customer badge for the baker | `src/invoice/InvoiceScreen.tsx`, `src/logic/invoice.ts`, `apps-script/src/Invoice.ts`, script 0.22.0 (run setup for the new column). Details in D-061 |
 
 ## Next
 
@@ -134,7 +135,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | ID | Title | Depends on |
 | --- | --- | --- |
 | P5-T01 | Storefront (all Section 10.1 sections) and request form with abuse protection | P0-S8, P3-T01, P3-T06 |
-| P5-T03 | Invoice page, "I sent payment", receipt print. Also (owner, D-060): the customer gets their private order link right after sending a request, showing status, items and payments, with "Cancel my request" until a deposit is paid | P3-T03 |
+| P5-T03 (parts 2–3) | Part 1 done (D-061). Part 2: a Payment methods screen under More (Venmo, Cash App, PayPal, Zelle handles). Part 3: receipt print | P5-T03 (part 1) |
 | P5-T04 | Themed customer emails, share by text | P5-T03 |
 | P6-T01 | Owner email and push alerts, in-app badge | P0-S3 |
 | P6-T02 | Reminder and weekly backup triggers, quota guards | P6-T01 |

@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest';
+import type { ApiResponse } from '../../src/logic/contracts';
+import { invoiceDataSchema } from '../../src/logic/invoiceContracts';
+import { orderDetailSchema, ordersListDataSchema } from '../../src/logic/orderContracts';
+import { signedInShop } from './testEnv';
+
+const TOKEN = 'Abc123'.repeat(5) + 'xy';
+const OTHER = 'Zzz999'.repeat(5) + 'zz';
+
+const data = (reply: ApiResponse) => {
+  if (!reply.ok) throw new Error(reply.error.message);
+  return invoiceDataSchema.parse(reply.data);
+};
+const errorOf = (reply: ApiResponse) => (reply.ok ? null : reply.error);
+
+/** A $30 order with a $15 deposit, its invoice sent, and another customer's order. */
+async function shop(changes: Record<string, string> = {}) {
+  const signedIn = await signedInShop();
+  const { env } = signedIn;
+  const { handleRequest } = await import('./Main');
+  const visit = (action: string, payload?: unknown) => handleRequest(JSON.stringify({ action, payload }), env);
+  const settings = env.tabs.readRows('Settings');
+  const set = (key: string, value: string) => env.tabs.updateCells('Settings', settings.findIndex((row) => row.key === key), { value });
+  set('venmo_handle', '@crumbs');
+  set('zelle_contact', 'baker@example.com');
+  set('default_pickup_address', '1 Main St');
+  env.tabs.appendRows('Orders', [
+    {
+      order_id: 'o1',
+      order_number: '2026-0001',
+      status: 'Pending Deposit',
+      customer_name: 'Ada',
+      customer_email: 'ada@example.com',
+      customer_phone: '555-0100',
+      internal_notes: 'Secret baker note',
+      due_date: '2026-12-10',
+      fulfillment: 'pickup',
+      subtotal: '30.00',
+      total: '30.00',
+      deposit_required: '15.00',
+      amount_paid: '0',
+      balance_due: '30.00',
+      invoice_token: TOKEN,
+      invoice_sent_at: '2026-11-29T10:00:00Z',
+      ...changes,
+    },
+    { order_id: 'o2', order_number: '2026-0002', status: 'Request', customer_name: 'Quincy Vale', total: '10', invoice_token: OTHER },
+  ]);
+  env.tabs.appendRows('Goods', [{ good_id: 'pie', name: 'Pie', price: '30', stock_mode: 'total', stock: '1' }]);
+  env.tabs.appendRows('OrderItems', [
+    { order_id: 'o1', line_no: '1', good_id: 'pie', good_name: 'Pie', qty: '1', unit_price: '30', line_total: '30', order_status: 'Pending Deposit' },
+    { order_id: 'o2', line_no: '1', good_name: 'Tart', qty: '1', order_status: 'Request' },
+  ]);
+  const cells = () => env.tabs.readRows('Orders').find((row) => row.order_id === 'o1') ?? {};
+  const stock = () => env.tabs.readRows('Goods').find((row) => row.good_id === 'pie')?.stock;
+  return { ...signedIn, visit, cells, stock };
+}
+
+describe('invoice.get (P5-T03)', () => {
+  it('needs no sign-in and shows only this order, with the deposit due and the payment handles', async () => {
+    const { visit } = await shop();
+    const invoice = data(visit('invoice.get', { token: TOKEN }));
+    expect(invoice.order).toMatchObject({ orderNumber: '2026-0001', customerName: 'Ada', place: '1 Main St', total: 3000, invoiceSent: true });
+    expect(invoice.order.lines).toEqual([{ goodName: 'Pie', variant: '', qty: 1, lineTotal: 3000, itemNote: '' }]);
+    expect(invoice.amountDue).toBe(1500);
+    expect(invoice.paymentMethods).toEqual([
+      { method: 'venmo', handle: '@crumbs' },
+      { method: 'zelle', handle: 'baker@example.com' },
+    ]);
+    expect(invoice.canCancel).toBe(true);
+    const text = JSON.stringify(invoice);
+    for (const secret of ['ada@example.com', '555-0100', 'Secret baker note', 'Quincy Vale', 'Tart', '2026-0002']) expect(text).not.toContain(secret);
+  });
+
+  it('stamps the first view once, after the invoice is sent', async () => {
+    const { env, visit, cells } = await shop();
+    visit('invoice.get', { token: TOKEN });
+    const first = cells().invoice_first_viewed_at;
+    expect(first).toBe('2026-11-30T12:00:00.000Z');
+    expect(env.tabs.readRows('Log').at(-1)?.message).toMatch(/opened the invoice for order 2026-0001/);
+    visit('invoice.get', { token: TOKEN });
+    expect(env.tabs.readRows('Log').filter((row) => row.action === 'invoice.get')).toHaveLength(1);
+  });
+
+  it('shows an estimate with no payment links before the invoice is sent', async () => {
+    const { visit, cells } = await shop({ status: 'Request', invoice_sent_at: '' });
+    const invoice = data(visit('invoice.get', { token: TOKEN }));
+    expect(invoice.order.invoiceSent).toBe(false);
+    expect(invoice.amountDue).toBeNull();
+    expect(invoice.paymentMethods).toEqual([]);
+    expect(cells().invoice_first_viewed_at).toBe('');
+  });
+
+  it('gives the same not-found reply for a wrong, near or badly formed code', async () => {
+    const { visit } = await shop();
+    const near = `${TOKEN.slice(0, -1)}z`;
+    for (const token of [near, 'short', `${TOKEN}'; DROP`, '']) {
+      expect(errorOf(visit('invoice.get', { token }))?.code).toMatch(/NOT_FOUND|BAD_REQUEST/);
+    }
+    expect(errorOf(visit('invoice.get', { token: near }))?.message).toBe('We couldn’t find that order. Please check the link, or contact the shop.');
+  });
+});
+
+describe('invoice.markSent (P5-T03)', () => {
+  it('flags the order for the baker and notes the method in the Log', async () => {
+    const { env, call, visit, cells } = await shop();
+    const invoice = data(visit('invoice.markSent', { token: TOKEN, method: 'venmo', note: 'Sent from Ada' }));
+    expect(invoice.order.customerMarkedPaid).toBe(true);
+    expect(cells().customer_marked_paid_at).toBe('2026-11-30T12:00:00.000Z');
+    expect(env.tabs.readRows('Log').at(-1)?.message).toMatch(/sent payment for order 2026-0001 by Venmo: “Sent from Ada”/);
+    const list = ordersListDataSchema.parse((call('orders.list', { view: 'all', search: '' }) as { data: unknown }).data);
+    expect(list.orders.find((order) => order.orderId === 'o1')?.customerMarkedPaid).toBe(true);
+  });
+
+  it('allows one note a minute per order', async () => {
+    const { visit } = await shop();
+    visit('invoice.markSent', { token: TOKEN, method: 'zelle' });
+    expect(errorOf(visit('invoice.markSent', { token: TOKEN, method: 'zelle' }))?.code).toBe('RATE_LIMITED');
+  });
+
+  it('refuses an overlong note and keeps a formula-looking note as plain text', async () => {
+    const { env, visit, cells } = await shop();
+    expect(errorOf(visit('invoice.markSent', { token: TOKEN, method: 'venmo', note: 'x'.repeat(301) }))?.code).toBe('BAD_REQUEST');
+    expect(cells().customer_marked_paid_at).toBe('');
+    visit('invoice.markSent', { token: TOKEN, method: 'other', note: '=HYPERLINK("x")' });
+    expect(String(env.tabs.readRows('Log').at(-1)?.message)).toMatch(/^The customer says/);
+  });
+
+  it('refuses when nothing is due yet', async () => {
+    const { visit } = await shop({ invoice_sent_at: '' });
+    expect(errorOf(visit('invoice.markSent', { token: TOKEN, method: 'venmo' }))?.code).toBe('BAD_REQUEST');
+  });
+});
+
+describe('invoice.cancel (P5-T03, D-060)', () => {
+  it('cancels an unpaid order, gives its stock back and marks it as canceled by the customer', async () => {
+    const { call, visit, cells, stock } = await shop();
+    const invoice = data(visit('invoice.cancel', { token: TOKEN }));
+    expect(invoice.order).toMatchObject({ status: 'Canceled', canceledByCustomer: true });
+    expect(invoice.canCancel).toBe(false);
+    expect(invoice.paymentMethods).toEqual([]);
+    expect(cells()).toMatchObject({ status: 'Canceled', canceled_by_customer_at: '2026-11-30T12:00:00.000Z' });
+    expect(stock()).toBe('2');
+
+    const detail = orderDetailSchema.parse((call('orders.get', { orderId: 'o1' }) as { data: unknown }).data);
+    expect(detail.canceledByCustomerAt).toBe('2026-11-30T12:00:00.000Z');
+    call('orders.setStatus', { orderId: 'o1', status: 'Pending Deposit' });
+    expect(cells().canceled_by_customer_at).toBe('');
+  });
+
+  it('refuses once a payment is recorded or the order is confirmed', async () => {
+    const paid = await shop();
+    paid.call('orders.addPayment', { orderId: 'o1', amount: 500, method: 'cash' });
+    expect(errorOf(paid.visit('invoice.cancel', { token: TOKEN }))?.code).toBe('BAD_REQUEST');
+    const confirmed = await shop({ status: 'Confirmed' });
+    expect(errorOf(confirmed.visit('invoice.cancel', { token: TOKEN }))?.code).toBe('BAD_REQUEST');
+    expect(confirmed.cells().status).toBe('Confirmed');
+  });
+});
+
+describe('order links (P5-T03)', () => {
+  it('gives every new storefront and manual order its own link code', async () => {
+    const { env, call } = await shop();
+    call('orders.save', {
+      customer: { name: 'Cy', email: '', phone: '' },
+      dueDate: '2026-12-12',
+      fulfillment: 'pickup',
+      lines: [{ goodId: null, name: 'Cake', qty: 1, unitPrice: 1000 }],
+    });
+    const added = env.tabs.readRows('Orders').at(-1);
+    expect(added?.invoice_token).toMatch(/^[A-Za-z0-9]{32}$/);
+  });
+});

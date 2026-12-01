@@ -34,7 +34,7 @@ export const TABS = {
     'due_date', 'due_time', 'fulfillment', 'address', 'answers_json', 'customer_notes', 'internal_notes',
     'photo_file_ids', 'subtotal', 'adjustments_json', 'total', 'deposit_required', 'amount_paid', 'balance_due',
     'invoice_token', 'invoice_sent_at', 'invoice_first_viewed_at', 'customer_marked_paid_at', 'paid_at',
-    'completed_at', 'receipt_pdf_file_id', ...STAMPS,
+    'completed_at', 'receipt_pdf_file_id', 'canceled_by_customer_at', ...STAMPS,
   ],
   OrderItems: [
     'order_id', 'line_no', 'good_id', 'good_name', 'variant', 'qty', 'unit_price', 'line_total', 'item_note',

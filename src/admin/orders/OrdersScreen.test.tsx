@@ -21,6 +21,7 @@ const summary = (changes: Partial<OrderSummary> = {}): OrderSummary => ({
   total: 4500,
   balanceDue: 2000,
   customerMarkedPaid: false,
+  canceledByCustomer: false,
   ...changes,
 });
 
@@ -71,9 +72,17 @@ describe('OrdersScreen', () => {
     const second = screen.getByRole('link', { name: 'Order 1001, Grace' });
     expect(within(second).getByText('Not priced yet')).toBeInTheDocument();
     expect(within(second).getByText('Says they paid')).toBeInTheDocument();
+    expect(within(second).queryByText('Canceled by customer')).not.toBeInTheDocument();
     expect(within(second).getByText('Thu, Dec 24')).toBeInTheDocument();
     const group = screen.getByRole('list', { name: 'Orders' });
     expect(within(group).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('marks orders the customer canceled', async () => {
+    stubShop({ ping: PING, 'orders.list': ok(list({ orders: [summary({ status: 'Canceled', canceledByCustomer: true })] })) });
+    renderScreen({}, '/admin/orders?view=complete');
+    const card = await screen.findByRole('link', { name: 'Order 1001, Ada Baker' });
+    expect(within(card).getByText('Canceled by customer')).toBeInTheDocument();
   });
 
   it('starts on Open, switches segments, shows the request count and searches', async () => {

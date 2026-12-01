@@ -88,6 +88,11 @@ function OrderRow({ order }: { order: OrderSummary }) {
                 Says they paid
               </Badge>
             )}
+            {order.canceledByCustomer && (
+              <Badge color={STATUS_COLOR.error} variant="outline">
+                Canceled by customer
+              </Badge>
+            )}
           </Group>
         </Stack>
         <IconChevronRight aria-hidden size={20} className={classes.chevron} />

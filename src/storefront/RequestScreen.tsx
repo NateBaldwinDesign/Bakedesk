@@ -471,6 +471,16 @@ function Sent({ data, sent, values }: { data: StorefrontData; sent: OrderSubmitD
           Your request number is <strong>{sent.orderNumber}</strong>.
         </Text>
       )}
+      {sent.orderToken && (
+        <Stack gap={4}>
+          <Button component={Link} to={`/i/${sent.orderToken}`} w="fit-content">
+            View your order
+          </Button>
+          <Text size="sm" c="dimmed">
+            Bookmark that page or save its link: it shows your order and lets you pay or cancel.
+          </Text>
+        </Stack>
+      )}
       {values.dueDate && (
         <Button
           variant="light"

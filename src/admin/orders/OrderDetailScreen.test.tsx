@@ -7,7 +7,7 @@ import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/
 import { todayDate } from '../../components/dates/formatDate';
 import type { OrderDetail } from '../../logic/orderContracts';
 import { saveSessionToken } from '../auth/session';
-import { OrderDetailScreen } from './OrderDetailScreen';
+import { customerLink, OrderDetailScreen } from './OrderDetailScreen';
 
 const SHOP = `AKfycb${'f'.repeat(60)}`;
 
@@ -39,6 +39,8 @@ const detail = (changes: Partial<OrderDetail> = {}): OrderDetail => ({
   payments: [{ paymentId: 'p1', date: '2026-12-01', amount: 1000, method: 'Venmo', note: 'Thanks!' }],
   invoiceSentAt: '',
   customerMarkedPaidAt: '2026-12-02 10:00',
+  canceledByCustomerAt: '',
+  invoiceToken: 'T'.repeat(32),
   ...changes,
 });
 
@@ -113,6 +115,24 @@ describe('OrderDetailScreen', () => {
     expect(screen.getAllByText('Not priced yet').length).toBeGreaterThan(0);
     expect(screen.queryByText('The customer says they sent payment')).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Notes' })).not.toBeInTheDocument();
+  });
+
+  it('offers the customer link, and marks an order the customer canceled', async () => {
+    stubShop({ 'orders.get': ok(detail({ status: 'Canceled', canceledByCustomerAt: '2026-12-02 10:00' })) });
+    renderScreen();
+    expect(await screen.findByRole('button', { name: 'Copy customer link' })).toBeInTheDocument();
+    expect(screen.getByText('Canceled by customer')).toBeInTheDocument();
+    expect(customerLink('T'.repeat(32), { origin: 'https://baker.github.io', pathname: '/Bakedesk/' })).toBe(
+      `https://baker.github.io/Bakedesk/#/i/${'T'.repeat(32)}`,
+    );
+  });
+
+  it('hides the customer link when the order has none', async () => {
+    stubShop({ 'orders.get': ok(detail({ invoiceToken: '' })) });
+    renderScreen();
+    expect(await screen.findByRole('heading', { name: 'Order 1001' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy customer link' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Canceled by customer')).not.toBeInTheDocument();
   });
 
   it('says when the order is not found', async () => {

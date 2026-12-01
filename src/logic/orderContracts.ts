@@ -36,6 +36,8 @@ export const orderSummarySchema = z.object({
   balanceDue: cents.nullable(),
   /** The customer tapped 'I sent payment'. */
   customerMarkedPaid: z.boolean(),
+  /** The customer canceled it from their order page (D-060). Older scripts don't send it. */
+  canceledByCustomer: z.boolean().default(false),
 });
 export type OrderSummary = z.infer<typeof orderSummarySchema>;
 
@@ -96,6 +98,9 @@ export const orderDetailSchema = z.object({
   ),
   invoiceSentAt: z.string(),
   customerMarkedPaidAt: z.string(),
+  canceledByCustomerAt: z.string().default(''),
+  /** The private order link code; blank for older orders until their invoice is sent. */
+  invoiceToken: z.string().default(''),
 });
 export type OrderDetail = z.infer<typeof orderDetailSchema>;
 
