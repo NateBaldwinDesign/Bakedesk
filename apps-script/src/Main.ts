@@ -11,6 +11,7 @@ import { createRecipeDoc, recipePreview, saveIngredients } from './Recipes';
 import { getEditorData, saveOrder } from './OrderEditor';
 import { getOrder, listOrders } from './Orders';
 import { addPayment, deletePayment, sendInvoice, setStatus } from './Payments';
+import { reportOrders } from './Reports';
 import { getSchedule } from './Schedule';
 import { runSetup } from './Setup';
 import { getSettings, saveSettings } from './Settings';
@@ -30,7 +31,7 @@ import {
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.15.0';
+export const SCRIPT_VERSION = '0.16.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -83,6 +84,7 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'orders.deletePayment': (payload, env) => deletePayment(payload, env),
   'orders.setStatus': (payload, env) => setStatus(payload, env),
   'orders.sendInvoice': (payload, env) => sendInvoice(payload, env),
+  'reports.orders': (payload, env) => reportOrders(payload, env),
   'system.checkUpdate': (_payload, env) => checkUpdate(env, SCRIPT_VERSION),
 };
 

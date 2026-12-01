@@ -71,7 +71,7 @@ export const routes: RouteObject[] = [
             path: 'goods/:goodId',
             lazy: async () => ({ Component: (await import('./admin/goods/GoodEditorScreen')).GoodEditorScreen }),
           },
-          { path: 'print', lazy: async () => ({ Component: (await import('./admin/placeholders')).PrintScreen }) },
+          { path: 'print', lazy: async () => ({ Component: (await import('./admin/print/PrintScreen')).PrintScreen }) },
           { path: 'more', lazy: async () => ({ Component: (await import('./admin/settings/MoreScreen')).MoreScreen }) },
           {
             path: 'more/storefront',

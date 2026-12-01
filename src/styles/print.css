@@ -1,0 +1,137 @@
+/*
+ * Print Center paper and printing (plan Section 9.1). Reports are black on white whatever the
+ * shop's accent or the device's color scheme, so this is the one stylesheet with color literals.
+ */
+
+.bd-paper {
+  color-scheme: light;
+  --mantine-color-body: #fff;
+  --mantine-color-text: #000;
+  --mantine-color-dimmed: #000;
+  --mantine-color-default-border: #000;
+  --table-border-color: #000;
+  background: #fff;
+  color: #000;
+  padding: var(--mantine-spacing-md);
+  border: 1px solid #bbb;
+  border-radius: var(--mantine-radius-md);
+}
+
+.bd-report-header {
+  margin-bottom: var(--mantine-spacing-md);
+}
+
+.bd-report-scroll {
+  overflow-x: auto;
+}
+
+.bd-report {
+  min-width: 44rem;
+  border-collapse: collapse;
+  font-family: var(--mantine-font-family);
+}
+
+.bd-report th,
+.bd-report td {
+  border: 1px solid #000;
+  padding: 0.35rem 0.45rem;
+  vertical-align: top;
+  text-align: left;
+  font-size: max(10pt, 0.875rem);
+  overflow-wrap: anywhere;
+}
+
+.bd-report .bd-day th {
+  background: #fff;
+  font-weight: 700;
+}
+
+.bd-money {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.bd-strong {
+  font-weight: 700;
+}
+
+.bd-checkbox {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  border: 1px solid #000;
+}
+
+.bd-empty {
+  padding: var(--mantine-spacing-lg) 0;
+}
+
+.bd-report-footer {
+  margin-top: var(--mantine-spacing-md);
+}
+
+@page {
+  margin: 0.4in;
+}
+
+@media print {
+  :root,
+  body {
+    --mantine-color-body: #fff;
+    --mantine-color-text: #000;
+    background: #fff;
+    color: #000;
+  }
+
+  .mantine-AppShell-header,
+  .mantine-AppShell-navbar,
+  .mantine-AppShell-footer,
+  .mantine-Notifications-root,
+  .bd-no-print {
+    display: none !important;
+  }
+
+  .mantine-AppShell-main {
+    padding: 0 !important;
+    min-height: 0 !important;
+  }
+
+  .bd-paper {
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+  }
+
+  .bd-report-scroll {
+    overflow: visible;
+  }
+
+  .bd-report {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .bd-report thead {
+    display: table-header-group;
+  }
+
+  .bd-report tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .bd-report .bd-day {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+}
+
+/* Open Orders asks for landscape. A hint only: iPhone may ignore it, so the sheet reads well in portrait too. */
+@page landscape-sheet {
+  size: landscape;
+  margin: 0.4in;
+}
+
+.bd-paper-landscape {
+  page: landscape-sheet;
+}

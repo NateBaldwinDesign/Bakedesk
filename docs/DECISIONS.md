@@ -349,6 +349,17 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** Script 0.15.0. Both actions clear the storefront cache. The storefront's Featured section comes with P5-T01.
 - **Date:** 2026-12-01
 
+## D-049 Print Center, part 1: the Open Orders sheet (P4-T01)
+- **Context:** Plan Section 9 asks for a Print Center with the Open Orders sheet and the Bake List. The iPhone printing check (P0-S4) hasn't been run yet.
+- **Decision:**
+  - The owner chose to build first and run the iPhone printing check on the finished screen, and to ship in two parts: the Open Orders sheet now, the Bake List next.
+  - A new admin action, `reports.orders` (`apps-script/src/Reports.ts`), returns every order due in a range of up to 92 days, except canceled ones, with items, answers under each question's print label, notes and address. The screen picks statuses itself, so the Include requests and Include complete switches don't ask the shop again.
+  - Filtering, sorting and totals stay in `src/logic/reports.ts`; presets, details text and the CSV are in `src/logic/printCenter.ts`. "This week" runs from today through Sunday. CSV cells that start with `=`, `+`, `-` or `@` get an apostrophe.
+  - The preview is the printout: a white "paper" card styled by `src/styles/print.css` in both color schemes. Printing hides the app's header, tab bar, banners and controls. Landscape is asked for through a named `@page`; portrait still reads well.
+  - The Schedule day sheet has a "Print this day" button (owner's choice) that opens the Print tab on that day.
+- **Consequences:** Script 0.16.0. The Print tab loads on its own, so the admin first load is unchanged. The owner checks printing on the iPhone (AirPrint or Save as PDF) in light and dark mode.
+- **Date:** 2026-12-01
+
 ## Packages
 
 | Package | Why |

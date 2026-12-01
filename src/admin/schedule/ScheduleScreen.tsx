@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { IconPrinter } from '@tabler/icons-react';
+import { Link } from 'react-router';
 import { Alert, Box, Button, Drawer, LoadingOverlay, Skeleton, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -164,8 +166,11 @@ function DayDetails({ shopId, date, data }: { shopId: string; date: string; data
         </Alert>
       )}
       {!online && <Text size="sm">You’re offline. Connect to the internet to block or unblock days.</Text>}
+      <Button component={Link} to={`/admin/print?from=${date}&to=${date}`} variant="default" leftSection={<IconPrinter aria-hidden size={20} />}>
+        Print this day
+      </Button>
       <Text size="sm" c="dimmed">
-        The day’s order list, stock left and a Print this day button will show here once orders and goods are in BakeDesk.
+        The day’s order list and stock left will show here in a later update.
       </Text>
     </Stack>
   );

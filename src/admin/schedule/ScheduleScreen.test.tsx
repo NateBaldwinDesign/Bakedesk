@@ -73,6 +73,7 @@ describe('ScheduleScreen', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Friday, December 18' });
     expect(within(sheet).getByText('2 orders')).toBeInTheDocument();
     expect(within(sheet).getByText('2 of 5 spots used.')).toBeInTheDocument();
+    expect(within(sheet).getByRole('link', { name: 'Print this day' })).toHaveAttribute('href', '/admin/print?from=2026-12-18&to=2026-12-18');
     expect(within(sheet).getByText('Open. Customers can request this day.')).toBeInTheDocument();
 
     await userEvent.type(within(sheet).getByLabelText('Reason (optional)'), 'Farmers market');

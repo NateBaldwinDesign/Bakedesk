@@ -136,8 +136,10 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
 
       <AppShell.Main className={classes.main}>
         <div className={classes.content}>
-          <OfflineBanner />
-          <InstallBanner />
+          <div className="bd-no-print">
+            <OfflineBanner />
+            <InstallBanner />
+          </div>
           <Outlet context={{ shopId } satisfies AdminContext} />
         </div>
       </AppShell.Main>

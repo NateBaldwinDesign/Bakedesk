@@ -1,0 +1,107 @@
+/** Date presets, details text and CSV for the Print Center (plan Section 9). The screen only lays these out. */
+import { addDays } from './availability';
+import type { Order, OrderLine } from './model';
+import type { OpenOrdersReport } from './reports';
+import { centsToDollars, toCell } from './sheetCells';
+
+export const DATE_PRESETS = ['today', 'tomorrow', 'this_week', 'next_7', 'next_30', 'custom'] as const;
+export type DatePreset = (typeof DATE_PRESETS)[number];
+
+export const DATE_PRESET_LABELS: Record<DatePreset, string> = {
+  today: 'Today',
+  tomorrow: 'Tomorrow',
+  this_week: 'This week',
+  next_7: 'Next 7 days',
+  next_30: 'Next 30 days',
+  custom: 'Custom',
+};
+
+/** The dates a preset covers, from `today` (YYYY-MM-DD). "This week" runs through Sunday. */
+export function presetRange(preset: Exclude<DatePreset, 'custom'>, today: string): { from: string; to: string } {
+  switch (preset) {
+    case 'today':
+      return { from: today, to: today };
+    case 'tomorrow':
+      return { from: addDays(today, 1), to: addDays(today, 1) };
+    case 'this_week': {
+      const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+      return { from: today, to: addDays(today, (7 - weekday) % 7) };
+    }
+    case 'next_7':
+      return { from: today, to: addDays(today, 6) };
+    case 'next_30':
+      return { from: today, to: addDays(today, 29) };
+  }
+}
+
+/** "2 × Sourdough Loaf, Flavor: Plain". */
+export function itemText(line: Pick<OrderLine, 'qty' | 'goodName' | 'variant'>): string {
+  const variant = line.variant.trim();
+  return `${line.qty} × ${line.goodName.trim()}${variant ? `, ${variant}` : ''}`;
+}
+
+export type DetailsOrder = Pick<Order, 'customerNotes' | 'internalNotes' | 'address'> & {
+  answers: readonly { label: string; value: string }[];
+};
+
+/** The Details column: order-form answers, notes and the address, one per line. */
+export function orderDetails(order: DetailsOrder, internalNotes: boolean): string[] {
+  return [
+    ...order.answers.map((answer) => `${answer.label}: ${answer.value}`),
+    ...(order.customerNotes.trim() ? [`Note: ${order.customerNotes.trim()}`] : []),
+    ...(internalNotes && order.internalNotes.trim() ? [`Internal: ${order.internalNotes.trim()}`] : []),
+    ...(order.address.trim() ? [`Address: ${order.address.trim()}`] : []),
+  ];
+}
+
+export const FULFILLMENT_LABELS: Record<Order['fulfillment'], string> = {
+  pickup: 'Pickup',
+  delivery: 'Delivery',
+  shipping: 'Shipping',
+};
+
+export interface OpenOrdersOptions {
+  contact: boolean;
+  balance: boolean;
+  internalNotes: boolean;
+}
+
+/** The Open Orders sheet as spreadsheet rows, header first. */
+export function openOrdersCsv(report: OpenOrdersReport<Order & DetailsOrder>, options: OpenOrdersOptions): string[][] {
+  const header = [
+    'Due date',
+    'Due time',
+    'Order',
+    'Customer',
+    ...(options.contact ? ['Phone'] : []),
+    'Items',
+    'Details',
+    'Fulfillment',
+    'Status',
+    ...(options.balance ? ['Balance due'] : []),
+  ];
+  const rows = report.days.flatMap((day) =>
+    day.orders.map((order) => [
+      order.dueDate,
+      order.dueTime ?? '',
+      order.orderNumber,
+      order.customerName,
+      ...(options.contact ? [order.customerPhone] : []),
+      order.lines.map((line) => `${itemText(line)}${line.itemNote.trim() ? ` (${line.itemNote.trim()})` : ''}`).join('; '),
+      orderDetails(order, options.internalNotes).join('; '),
+      FULFILLMENT_LABELS[order.fulfillment],
+      order.status,
+      ...(options.balance ? [order.balanceDue === null ? 'Not priced' : centsToDollars(order.balanceDue)] : []),
+    ]),
+  );
+  return [header, ...rows];
+}
+
+/** Rows as CSV text. Cells that a spreadsheet would run as a formula get an apostrophe first. */
+export function csvText(rows: readonly (readonly string[])[]): string {
+  const cell = (value: string) => {
+    const safe = toCell(value);
+    return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  return rows.map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';
+}

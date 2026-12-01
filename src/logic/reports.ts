@@ -20,7 +20,7 @@ export function reportStatuses(filter: ReportFilter): OrderStatus[] {
 const byName = (a: string, b: string) => a.localeCompare(b, 'en', { sensitivity: 'base' });
 
 /** Orders in the filter, by due date, then due time (untimed last), then customer name. */
-export function selectOrders(orders: readonly Order[], filter: ReportFilter): Order[] {
+export function selectOrders<T extends Order>(orders: readonly T[], filter: ReportFilter): T[] {
   const statuses = reportStatuses(filter);
   return orders
     .filter((order) => statuses.includes(order.status) && order.dueDate >= filter.from && order.dueDate <= filter.to)
@@ -38,17 +38,17 @@ function byDay<T>(items: readonly T[], dateOf: (item: T) => string): { date: str
   return [...days].map(([date, dayItems]) => ({ date, items: dayItems }));
 }
 
-export type ReportOrder = Order & { balanceDue: number | null };
+export type ReportOrder<T extends Order = Order> = T & { balanceDue: number | null };
 
-export interface OpenOrdersReport {
-  days: { date: string; orders: ReportOrder[] }[];
+export interface OpenOrdersReport<T extends Order = Order> {
+  days: { date: string; orders: ReportOrder<T>[] }[];
   orderCount: number;
   /** Sum of the known balances; unpriced orders add nothing. */
   balanceDue: number;
 }
 
-export function openOrdersReport(orders: readonly Order[], filter: ReportFilter): OpenOrdersReport {
-  const selected = selectOrders(orders, filter).map((order) => ({ ...order, balanceDue: balanceDue(order.total, order.amountPaid) }));
+export function openOrdersReport<T extends Order>(orders: readonly T[], filter: ReportFilter): OpenOrdersReport<T> {
+  const selected = selectOrders(orders, filter).map((order): ReportOrder<T> => ({ ...order, balanceDue: balanceDue(order.total, order.amountPaid) }));
   return {
     days: byDay(selected, (order) => order.dueDate).map(({ date, items }) => ({ date, orders: items })),
     orderCount: selected.length,
