@@ -43,36 +43,40 @@ const NEUTRAL_KEYS = [
   { l: 0.55, c: 0.02 },
   { l: 0.2, c: 0.012 },
 ] as const;
-/** Ten WCAG contrast steps, because Mantine needs ten shades per color. */
+/**
+ * Ten of Chromagentic's own WCAG contrast steps (its default ladder has 16), because Mantine needs
+ * ten shades per color. Evenly spread from the faintest tint to near-black text.
+ */
 const STEPS = {
-  '0': 1.08,
-  '1': 1.25,
-  '2': 1.6,
-  '3': 2.2,
-  '4': 3,
-  '5': 4.5,
-  '6': 6,
-  '7': 8,
-  '8': 11,
-  '9': 14,
+  '0': 1.06,
+  '1': 1.15,
+  '2': 1.32,
+  '3': 1.6,
+  '4': 2,
+  '5': 3.22,
+  '6': 4.79,
+  '7': 6.29,
+  '8': 10,
+  '9': 14.8,
 };
+/** OKLCH page lightness, chosen by the owner: 0.99 light (a hint of the warm tint), 0.15 dark. */
 const MODES = {
-  light: { backgroundLightness: 0.97 },
+  light: { backgroundLightness: 0.99 },
   dark: { backgroundLightness: 0.15 },
 };
+// Still needed in 1.0: without it, status colors drop below 4.5:1 on their own tinted background.
 const FEEDBACK_CONTRAST = 5.4;
 const ROLES: NonNullable<ThemeConfig['roles']> = {
   text: {},
-  // Slightly above 4.5:1 so subtle text also passes on raised surfaces such as cards.
-  'text-subtle': { min: 5 },
+  // Chromagentic 1.0 keeps text tiers apart and holds 4.5:1 on cards and menus too.
+  'text-subtle': {},
   'text-disabled': { kind: 'tint', contrast: 2 },
   // Chromagentic 1.0 treats a plain `border` as a faint divider; ours also outlines inputs, so it needs 3:1.
   border: { kind: 'border' },
-  'border-strong': { kind: 'border', contrast: 4.5 },
+  'border-strong': { kind: 'border' },
   accent: { color: 'brand', states: ['hover', 'active'] },
   'text-on-accent': {},
   // `status: true` adds each status color and its `-background`; borders and on-colors are ours.
-  // Status colors aim a little above 4.5:1 so they also pass on their own tinted background.
   error: { kind: 'feedback', color: 'red', contrast: FEEDBACK_CONTRAST, min: FEEDBACK_CONTRAST },
   success: { kind: 'feedback', color: 'green', contrast: FEEDBACK_CONTRAST, min: FEEDBACK_CONTRAST },
   warning: { kind: 'feedback', color: 'orange', contrast: FEEDBACK_CONTRAST, min: FEEDBACK_CONTRAST },
@@ -256,7 +260,7 @@ function build(accent: string): ShopTheme {
     dark.textSubtle,
     // Plan 15.5 named textDisabled here, but it is darker than the border and would break
     // Mantine's light-to-dark order; disabled text still comes from its own variable.
-    darkNeutral[5],
+    betweenShade(darkNeutral, dark.textSubtle, dark.border),
     dark.border,
     dark.floating,
     dark.raised,

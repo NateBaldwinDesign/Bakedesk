@@ -497,13 +497,15 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 
 ## D-067 Chromagentic 1.0.0-beta.0 (UI-C01)
 - **Context:** the owner asked to move to the new Chromagentic beta and rebuild the colors with it. Upgrading from 0.3 changes several defaults (see Chromagentic's `docs/UPGRADING.md`).
-- **Decision:** the submodule moves to v1.0.0-beta.0. The role-to-Mantine mapping and the default accent stay the same. We adopt the engine's new defaults except where they would break a rule here:
-  - `border` is now a faint divider by default (about 1.6:1). Ours also outlines inputs, so `theme.ts` asks for `kind: 'border'` to keep it at 3:1.
-  - Main `text` is softer (about 8:1 on the light page instead of 13:1; dark 10:1 instead of 12:1). It stays well above 4.5:1, so we keep it.
-  - Since text is softer, the dark palette's second shade is now picked between main and subtle text, not a fixed neutral step, so Mantine's light-to-dark order holds.
-  - Faint colors (tints, status backgrounds) are now blended with the page, so they look calmer. Menus and popovers sit a touch lighter than the page.
+- **Decision:** the submodule moves to v1.0.0-beta.0, and `theme.ts` follows the engine's recommendations wherever it has one. The role-to-Mantine mapping, the default accent and the earthy neutral tint (D-007) stay.
+  - Removed our own levels: subtle text (was at least 5:1) and strong borders (was 4.5:1) now use the engine's tiers, which hold their minimums on cards and menus too.
+  - The ten Mantine shades are ten of the engine's own contrast steps (1.06 to 14.8) instead of our hand-picked ones.
+  - The light page is lighter: OKLCH lightness 0.99, chosen by the owner within the engine's recommended 0.98 to 1 (was 0.97). Dark stays at 0.15, the engine default.
+  - Main `text` is softer: about 8:1 on the light page (was 13:1) and 10:1 in dark (was 12:1).
+  - Faint colors (tints, status backgrounds) blend with the page, so they look calmer. Menus sit a touch lighter than the page.
   - The light accent is now exactly the chosen color (the olive was nudged before).
-  - D-014 item 1 is still present, so the two engine runs stay.
+  - Kept, because the beta still needs them: `border` asks for `kind: 'border'` (the engine's plain `border` is a faint 1.6:1 divider, but ours outlines inputs, which need 3:1). Status colors keep their 5.4:1 setting (without it they drop below 4.5:1 on their own tint). The two engine runs stay (D-014 item 1 is still present).
+  - The dark palette's middle shades are picked between their neighbors (main text, subtle text, border) instead of fixed neutral steps, so Mantine's light-to-dark order holds.
 - **Consequences:** `THEME_GENERATOR_VERSION` is 2, so the shop script builds fresh themes instead of using cached ones. Script 0.26.1: paste the new script so the storefront and invoice get the new colors. Optionally run `checkTheme` in Apps Script again (spike S7).
 
 ## Packages
