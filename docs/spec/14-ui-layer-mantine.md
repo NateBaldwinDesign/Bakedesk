@@ -10,7 +10,7 @@ Mantine is BakeDesk's only UI toolkit. It supplies components, hooks, forms, dat
 | `@mantine/hooks` | `useMediaQuery`, `useDisclosure`, `useDebouncedValue`, `useNetwork` (offline banner), `useClipboard`, `useInterval` (60-second polling), `useDocumentVisibility` (pause polling) | Server data |
 | `@mantine/form` | Every form, validated with `schemaResolver(zodSchema, { sync: true })` using the same Zod schemas as the server | |
 | `@mantine/dates` | `Calendar`, `DatePickerInput`, `TimeInput` for due dates, schedules and report ranges; `DatesProvider` set to the shop timezone, first day of week and locale | Date math in `src/logic` |
-| `@mantine/notifications` | Success, error, undo and 'Update available' toasts, placed bottom-center above the tab bar | Messages that need an answer |
+| `@mantine/notifications` | Success, error and undo toasts, placed bottom-center above the tab bar | Messages that need an answer |
 | `@mantine/modals` | Confirm dialogs for destructive actions; opened with `modals.openConfirmModal` | Long forms (use a full screen or `Drawer`) |
 | `@mantine/store` | Small app-wide state: active shop ID, offline flag, install-banner dismissal | Anything from the shop script (TanStack Query owns it) |
 

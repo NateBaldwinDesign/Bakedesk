@@ -531,7 +531,7 @@ Spike S3 tests both push options on a real iPhone. The one that delivers reliabl
 | Safe areas | Pad headers and the tab bar with `env(safe-area-inset-*)` (set on Mantine `AppShell` header and footer). |
 | Install | iOS shows no install prompt. On admin routes in Safari, show a dismissible banner ('Tap Share, then Add to Home Screen') unless already running standalone (`navigator.standalone`). Never show it on storefront or invoice routes. |
 | Storage | The Home Screen app's storage is separate from Safari's. The session token, last shop theme and color-scheme choice live in the installed app's own `localStorage`, which is why the pairing code exists. Treat every cache as disposable. |
-| Service worker | Precache the hashed app shell. Stale-while-revalidate for Drive images (cap about 100 entries and 30 days). Never cache calls to the shop script. Navigation fallback to the cached index. Update mode is 'prompt': show an 'Update available, reload' toast, and show the app version under More. |
+| Service worker | Precache the hashed app shell. Stale-while-revalidate for Drive images (cap about 100 entries and 30 days). Never cache calls to the shop script. Navigation fallback to the cached index. A new version loads by itself when nothing can be lost: straight away if nothing has been typed on the screen, otherwise when the app goes to the background or the person moves to another screen (D-055). Show the app version under More. |
 | Offline | Read-only from the persisted TanStack Query cache, with an offline banner. No write queue in v1. |
 | Navigation | A standalone web app has no browser back button, so every screen needs an in-app back control and routing that works with the edge-swipe gesture. |
 | Inputs | Font size of at least 16 px (prevents zoom); Mantine's default input text is 14 px, so the theme sets every input, select, date picker and number input to 16 px (Section 14.2). Correct `inputmode`, `type` and `autocomplete` for phone, email and name fields. |
@@ -652,7 +652,7 @@ Mantine is BakeDesk's only UI toolkit. It supplies components, hooks, forms, dat
 | `@mantine/hooks` | `useMediaQuery`, `useDisclosure`, `useDebouncedValue`, `useNetwork` (offline banner), `useClipboard`, `useInterval` (60-second polling), `useDocumentVisibility` (pause polling) | Server data |
 | `@mantine/form` | Every form, validated with `schemaResolver(zodSchema, { sync: true })` using the same Zod schemas as the server | |
 | `@mantine/dates` | `Calendar`, `DatePickerInput`, `TimeInput` for due dates, schedules and report ranges; `DatesProvider` set to the shop timezone, first day of week and locale | Date math in `src/logic` |
-| `@mantine/notifications` | Success, error, undo and 'Update available' toasts, placed bottom-center above the tab bar | Messages that need an answer |
+| `@mantine/notifications` | Success, error and undo toasts, placed bottom-center above the tab bar | Messages that need an answer |
 | `@mantine/modals` | Confirm dialogs for destructive actions; opened with `modals.openConfirmModal` | Long forms (use a full screen or `Drawer`) |
 | `@mantine/store` | Small app-wide state: active shop ID, offline flag, install-banner dismissal | Anything from the shop script (TanStack Query owns it) |
 

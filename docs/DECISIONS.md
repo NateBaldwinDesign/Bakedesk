@@ -410,6 +410,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - On "day filled up" or "sold out" replies, the page reloads the menu, shows the shop's message and keeps everything typed; a date problem goes back to the calendar step.
 - Success shows the request number and an "Add to calendar" (.ics) download, and empties the cart. Choice questions use the phone's own picker (`NativeSelect`).
 
+## D-055 Updates load by themselves
+- Owner: "just reload automatically" instead of the "Update available" toast, choosing "when safe".
+- When a new version is ready, the app reloads straight away if nothing has been typed on the current screen. If something has, it waits until the app goes to the background or the person moves to another screen, so a half-typed order or request is never lost. No toast is shown.
+- The service worker still waits for the app's go-ahead (`registerType: 'prompt'`), which is what lets the app pick a safe moment.
+
 ## Packages
 
 | Package | Why |

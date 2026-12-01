@@ -1,33 +1,48 @@
-import { useEffect } from 'react';
-import { Button, Group, Text } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
+import { useEffect, useRef } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
-import { APP_NAME } from '../config';
 
-const NOTICE_ID = 'app-update';
-
-/** Shows an 'Update available' toast when a new version is ready (plan Section 11, update mode 'prompt'). */
+/**
+ * Loads a new version by itself, when it can't lose anything (D-055): straight away if nothing has been
+ * typed on this screen, otherwise when the app goes to the background or the person moves to another screen.
+ */
 export function UpdatePrompt() {
   const {
     needRefresh: [needRefresh],
     updateServiceWorker,
   } = useRegisterSW();
+  const typed = useRef(false);
+
+  useEffect(() => {
+    const onInput = () => {
+      typed.current = true;
+    };
+    const onScreenChange = () => {
+      typed.current = false;
+    };
+    document.addEventListener('input', onInput, true);
+    window.addEventListener('hashchange', onScreenChange);
+    return () => {
+      document.removeEventListener('input', onInput, true);
+      window.removeEventListener('hashchange', onScreenChange);
+    };
+  }, []);
 
   useEffect(() => {
     if (!needRefresh) return;
-    notifications.show({
-      id: NOTICE_ID,
-      title: 'Update available',
-      message: (
-        <Group justify="space-between" wrap="nowrap">
-          <Text size="sm">A new version of {APP_NAME} is ready.</Text>
-          <Button size="xs" onClick={() => updateServiceWorker(true)}>
-            Reload
-          </Button>
-        </Group>
-      ),
-      autoClose: false,
-    });
+    const reload = () => void updateServiceWorker(true);
+    if (!typed.current || document.visibilityState === 'hidden') {
+      reload();
+      return;
+    }
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') reload();
+    };
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('hashchange', reload);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('hashchange', reload);
+    };
   }, [needRefresh, updateServiceWorker]);
 
   return null;

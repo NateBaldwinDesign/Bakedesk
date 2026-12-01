@@ -20,7 +20,7 @@ Check each item in **light and dark mode**, and once with a **non-default accent
 
 ## Offline and updates
 - [ ] With Airplane Mode on, the app still opens and shows an offline message instead of a blank screen.
-- [ ] After a new deploy, the app offers "Update available" and reloads into the new version.
+- [ ] After a new deploy, the app reloads into the new version by itself (right away, or after you switch away if you were typing).
 
 ## This phase
 - [ ] (Add the phase's own checks from its acceptance criteria.)
