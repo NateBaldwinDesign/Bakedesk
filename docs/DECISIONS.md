@@ -391,6 +391,15 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - Category chips wrap onto new lines instead of scrolling sideways; this is easier on a phone and keeps ScrollArea (about 5 KB) out of the page.
 - Storefront size limit raised from 185 KB to 225 KB (owner: "raise-225"), leaving room for the request form. Part 1 measures 196.5 KB.
 
+## D-053 Good sheet and request cart (P5-T01 part 2)
+- Tapping a good opens a bottom `Drawer` with photo, price, description, allergens, option pickers (`Radio.Group`; optional groups have "None"), a `NumberInput` for quantity and an optional note (500 characters). Required options must be chosen before "Add to request".
+- Quantity starts at the good's minimum (or one step), moves in its step, and tops out at the smaller of its maximum and the stock left. A typed amount is rounded to the nearest allowed step.
+- Adding the same good with the same options adds to the quantity already there; a new note is joined to the old one (owner).
+- The request shows in a bar stuck to the bottom of the screen ("Your request · 3 items · about $36.00") that opens the list, where customers change quantities or remove items (owner). The total is labeled as an estimate the baker confirms; goods the baker prices are marked "Price set by the baker" and left out of the total.
+- Paused shop or sold-out good: details still open, but "Add to request" is replaced by the reason (owner).
+- The cart lives in memory and in this tab's sessionStorage under `cart:SHOP_ID` (new helpers in `src/storage.ts`). Goods that leave the menu drop out of it.
+- The sheets load only on the first tap (`React.lazy`), keeping Drawer and NumberInput out of the first load (200.1 of 225 KB).
+
 ## Packages
 
 | Package | Why |

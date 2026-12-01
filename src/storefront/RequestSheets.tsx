@@ -1,0 +1,233 @@
+/**
+ * The good sheet and the request list (plan Section 10.1). Loaded only when a customer taps,
+ * so the Drawer and NumberInput stay out of the storefront's first load.
+ */
+import { useState } from 'react';
+import {
+  ActionIcon,
+  AspectRatio,
+  Button,
+  Drawer,
+  Group,
+  Image,
+  NumberInput,
+  Radio,
+  Stack,
+  Text,
+  Textarea,
+} from '@mantine/core';
+import { IconTrash } from '@tabler/icons-react';
+import { formatCents } from '../components/formatMoney';
+import type { PublicGood } from '../logic/storefrontContracts';
+import { unitPrice } from '../logic/totals';
+import {
+  cartEstimate,
+  cartLines,
+  changeQty,
+  qtyRules,
+  removeFromCart,
+  snapQty,
+  type CartItem,
+} from './cart';
+import { priceLabel } from './goodLabels';
+import classes from './Storefront.module.css';
+
+const NOTE_MAX = 500;
+
+const choiceLabel = (label: string, priceChange: number) =>
+  priceChange === 0 ? label : `${label} (${priceChange > 0 ? '+' : '−'}${formatCents(Math.abs(priceChange))})`;
+
+function GoodForm({ good, paused, onAdd }: { good: PublicGood; paused: boolean; onAdd: (item: CartItem) => void }) {
+  const rules = qtyRules(good);
+  const soldOut = rules.max !== null && rules.max < rules.min;
+  const [choices, setChoices] = useState<Record<string, string>>({});
+  const [qty, setQty] = useState<number>(rules.min);
+  const [note, setNote] = useState('');
+  const [tried, setTried] = useState(false);
+
+  const missing = good.options.filter((group) => group.required && !choices[group.name]);
+  const price = unitPrice(good, choices);
+  const reason = paused ? 'Not taking requests right now' : soldOut ? 'Sold out' : null;
+
+  const add = () => {
+    setTried(true);
+    if (missing.length > 0 || reason) return;
+    const chosen = Object.fromEntries(Object.entries(choices).filter(([, value]) => value !== ''));
+    onAdd({ goodId: good.goodId, choices: chosen, qty: snapQty(qty, rules), itemNote: note.trim() });
+  };
+
+  return (
+    <Stack gap="md">
+      {good.imageUrl && (
+        <AspectRatio ratio={4 / 3}>
+          <Image src={good.imageUrl} alt={good.name} radius="md" />
+        </AspectRatio>
+      )}
+      <Text fw={600}>{priceLabel(good)}</Text>
+      {good.description && <Text className={classes.prose}>{good.description}</Text>}
+      {good.allergens && (
+        <Text size="sm" className={classes.prose}>
+          <Text span fw={600} inherit>
+            Allergens:{' '}
+          </Text>
+          {good.allergens}
+        </Text>
+      )}
+      {good.options.map((group) => (
+        <Radio.Group
+          key={group.name}
+          label={group.name}
+          withAsterisk={group.required}
+          value={choices[group.name] ?? ''}
+          onChange={(value) => setChoices((current) => ({ ...current, [group.name]: value }))}
+          error={tried && group.required && !choices[group.name] ? 'Please choose one' : undefined}
+        >
+          <Stack gap="xs" mt="xs">
+            {!group.required && <Radio value="" label="None" />}
+            {group.choices.map((choice) => (
+              <Radio key={choice.label} value={choice.label} label={choiceLabel(choice.label, choice.priceChange)} />
+            ))}
+          </Stack>
+        </Radio.Group>
+      ))}
+      {!reason && (
+        <NumberInput
+          label={good.unitLabel.trim() ? `How many (${good.unitLabel.trim()})` : 'How many'}
+          description={rules.step > 1 ? `In steps of ${rules.step}` : undefined}
+          min={rules.min}
+          max={rules.max ?? undefined}
+          step={rules.step}
+          allowDecimal={false}
+          allowNegative={false}
+          value={qty}
+          onChange={(value) => setQty(typeof value === 'number' ? value : Number.NaN)}
+          onBlur={() => setQty((current) => snapQty(current, rules))}
+        />
+      )}
+      {!reason && (
+        <Textarea
+          label="Note for the baker (optional)"
+          placeholder="For example: “Happy birthday, Sam” on top"
+          autosize
+          minRows={2}
+          maxLength={NOTE_MAX}
+          value={note}
+          onChange={(event) => setNote(event.currentTarget.value)}
+        />
+      )}
+      {reason ? (
+        <Text fw={600} role="status">
+          {reason}
+        </Text>
+      ) : (
+        <Button onClick={add} fullWidth>
+          {price === null ? 'Add to request' : `Add to request · ${formatCents(price * snapQty(qty, rules))}`}
+        </Button>
+      )}
+    </Stack>
+  );
+}
+
+/** A good's details, options, quantity and note, with “Add to request”. */
+export function GoodSheet({
+  good,
+  paused,
+  onClose,
+  onAdd,
+}: {
+  good: PublicGood | null;
+  paused: boolean;
+  onClose: () => void;
+  onAdd: (item: CartItem) => void;
+}) {
+  return (
+    <Drawer opened={good !== null} onClose={onClose} position="bottom" size="90%" title={good?.name}>
+      {good && <GoodForm key={good.goodId} good={good} paused={paused} onAdd={onAdd} />}
+    </Drawer>
+  );
+}
+
+/** The customer's request: each item with its quantity, and the estimated total. */
+export function CartSheet({
+  opened,
+  cart,
+  goods,
+  onClose,
+  onChange,
+}: {
+  opened: boolean;
+  cart: CartItem[];
+  goods: PublicGood[];
+  onClose: () => void;
+  onChange: (cart: CartItem[]) => void;
+}) {
+  const lines = cartLines(cart, goods);
+  const estimate = cartEstimate(lines);
+  return (
+    <Drawer opened={opened} onClose={onClose} position="bottom" size="90%" title="Your request">
+      {lines.length === 0 ? (
+        <Text c="dimmed">Nothing here yet. Tap a good on the menu to add it.</Text>
+      ) : (
+        <Stack gap="lg">
+          {lines.map((line) => {
+            const rules = qtyRules(line.good);
+            return (
+              <Stack key={line.index} gap="xs" component="section" aria-label={line.name}>
+                <Group justify="space-between" wrap="nowrap" align="flex-start">
+                  <Stack gap={2}>
+                    <Text fw={600} className={classes.wrap}>
+                      {line.name}
+                    </Text>
+                    {line.variant && (
+                      <Text size="sm" c="dimmed" className={classes.wrap}>
+                        {line.variant}
+                      </Text>
+                    )}
+                    {line.itemNote && (
+                      <Text size="sm" className={classes.prose}>
+                        Note: {line.itemNote}
+                      </Text>
+                    )}
+                  </Stack>
+                  <ActionIcon
+                    variant="subtle"
+                    aria-label={`Remove ${line.name}`}
+                    onClick={() => onChange(removeFromCart(cart, line.index))}
+                  >
+                    <IconTrash size={20} />
+                  </ActionIcon>
+                </Group>
+                <Group justify="space-between" wrap="nowrap">
+                  <NumberInput
+                    label="How many"
+                    w={140}
+                    min={rules.min}
+                    max={rules.max ?? undefined}
+                    step={rules.step}
+                    allowDecimal={false}
+                    allowNegative={false}
+                    value={line.qty}
+                    onChange={(value) => {
+                      if (typeof value === 'number' && value >= rules.min) onChange(changeQty(cart, line.index, snapQty(value, rules)));
+                    }}
+                  />
+                  <Text fw={600}>{line.lineTotal === null ? 'Price set by the baker' : formatCents(line.lineTotal)}</Text>
+                </Group>
+              </Stack>
+            );
+          })}
+          <Stack gap={4}>
+            <Group justify="space-between">
+              <Text fw={700}>Estimated total</Text>
+              <Text fw={700}>{formatCents(estimate.total)}</Text>
+            </Group>
+            <Text size="sm" c="dimmed">
+              {estimate.needsBaker ? 'Some items are priced by the baker. ' : ''}
+              This is an estimate. The baker confirms the final price when they send your invoice.
+            </Text>
+          </Stack>
+        </Stack>
+      )}
+    </Drawer>
+  );
+}

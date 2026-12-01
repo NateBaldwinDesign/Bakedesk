@@ -4,11 +4,11 @@ import { STATUS_COLOR } from '../theme/shopTheme';
 import { priceLabel, stockLabel } from './goodLabels';
 import classes from './Storefront.module.css';
 
-/** One good in the storefront grid: photo, name, price and a stock note. */
-export function GoodCard({ good }: { good: PublicGood }) {
+/** One good in the storefront grid: photo, name, price and a stock note. Tapping it opens the good sheet. */
+export function GoodCard({ good, onOpen }: { good: PublicGood; onOpen: (good: PublicGood) => void }) {
   const stock = stockLabel(good);
   return (
-    <Card withBorder padding="sm" component="article" aria-label={good.name}>
+    <Card withBorder padding="sm" component="button" type="button" className={classes.goodButton} onClick={() => onOpen(good)}>
       {good.imageUrl && (
         <Card.Section>
           <AspectRatio ratio={4 / 3}>

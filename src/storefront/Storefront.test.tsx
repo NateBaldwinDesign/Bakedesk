@@ -90,7 +90,10 @@ const show = (data: StorefrontData | ReturnType<typeof fail>, options: Parameter
   );
 };
 
-beforeEach(() => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true));
+beforeEach(() => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+  window.sessionStorage.clear();
+});
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -181,5 +184,84 @@ describe('Storefront (P5-T01)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'We couldn’t load the menu' }, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Baker sign-in' })).toBeInTheDocument();
+  });
+});
+
+const cookieShop = (): StorefrontData => {
+  const data = fullShop();
+  data.goods[0] = good({
+    goodId: 'g1',
+    name: 'Chocolate Chip',
+    categoryId: 'c1',
+    price: 1800,
+    unitLabel: 'dozen',
+    description: 'Brown butter and sea salt.',
+    allergens: 'Wheat, eggs, milk',
+    options: [{ name: 'Size', required: true, choices: [{ label: 'Regular', priceChange: 0 }, { label: 'Large', priceChange: 200 }] }],
+  });
+  return data;
+};
+
+const openGood = async (name: string) => {
+  const menu = await screen.findByRole('region', { name: 'Menu' });
+  await userEvent.click(within(menu).getByRole('button', { name: new RegExp(name) }));
+  return screen.findByRole('dialog', { name });
+};
+
+describe('Good sheet and request (P5-T01 part 2)', () => {
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('adds a good with its options, quantity and note (%s mode)', async (colorScheme, accent) => {
+    show(cookieShop(), { colorScheme, accent });
+    const sheet = await openGood('Chocolate Chip');
+    expect(within(sheet).getByText('Brown butter and sea salt.')).toBeInTheDocument();
+    expect(within(sheet).getByText('Wheat, eggs, milk')).toBeInTheDocument();
+
+    await userEvent.click(within(sheet).getByRole('button', { name: /Add to request/ }));
+    expect(within(sheet).getByText('Please choose one')).toBeInTheDocument();
+
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Large (+$2.00)' }));
+    const qty = within(sheet).getByRole('textbox', { name: 'How many (dozen)' });
+    await userEvent.clear(qty);
+    await userEvent.type(qty, '2');
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Note for the baker (optional)' }), 'Box them');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add to request · $40.00' }));
+
+    expect(await screen.findByRole('button', { name: 'Your request · 2 items · about $40.00' })).toBeInTheDocument();
+  });
+
+  it('lists the request with an estimated total, and keeps it after a reload', async () => {
+    const view = show(cookieShop());
+    const sheet = await openGood('Apple Pie');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add to request' }));
+    view.unmount();
+
+    show(cookieShop());
+    await userEvent.click(await screen.findByRole('button', { name: 'Your request · 1 item' }));
+    const list = await screen.findByRole('dialog', { name: 'Your request' });
+    expect(within(list).getByText('Price set by the baker')).toBeInTheDocument();
+    expect(within(list).getByText('Estimated total')).toBeInTheDocument();
+    expect(within(list).getByText(/Some items are priced by the baker/)).toBeInTheDocument();
+
+    await userEvent.click(within(list).getByRole('button', { name: 'Remove Apple Pie' }));
+    expect(within(list).getByText(/Nothing here yet/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Your request ·/ })).not.toBeInTheDocument();
+  });
+
+  it('shows details but no Add button for a sold-out good or a paused shop', async () => {
+    show(cookieShop());
+    const sheet = await openGood(LONG);
+    expect(within(sheet).getByRole('status')).toHaveTextContent('Sold out');
+    expect(within(sheet).queryByRole('button', { name: /Add to request/ })).not.toBeInTheDocument();
+  });
+
+  it('turns adding off while the shop is paused', async () => {
+    const data = cookieShop();
+    data.shop.paused = true;
+    show(data);
+    const sheet = await openGood('Chocolate Chip');
+    expect(within(sheet).getByRole('status')).toHaveTextContent('Not taking requests right now');
+    expect(within(sheet).queryByRole('button', { name: /Add to request/ })).not.toBeInTheDocument();
   });
 });

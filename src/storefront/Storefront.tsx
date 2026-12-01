@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import {
   Accordion,
   Divider,
@@ -18,8 +18,11 @@ import {
 import { useNetwork } from '@mantine/hooks';
 import { Link } from 'react-router';
 import { ApiError } from '../api/client';
-import type { StorefrontData } from '../logic/storefrontContracts';
+import type { PublicGood, StorefrontData } from '../logic/storefrontContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
+import { formatCents } from '../components/formatMoney';
+import { addToCart, cartEstimate, cartLines } from './cart';
+import { useCart } from './useCart';
 import { GoodCard } from './GoodCard';
 import { menuSections } from './menu';
 import { useStorefront } from './storefrontApi';
@@ -67,7 +70,24 @@ function Header({ shop }: { shop: StorefrontData['shop'] }) {
   );
 }
 
-function Menu({ data }: { data: StorefrontData }) {
+const GoodSheet = lazy(() => import('./RequestSheets').then((module) => ({ default: module.GoodSheet })));
+const CartSheet = lazy(() => import('./RequestSheets').then((module) => ({ default: module.CartSheet })));
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+/** “Your request · 3 items · about $36.00”, stuck to the bottom of the screen while the request has items. */
+function CartBar({ count, total, onOpen }: { count: number; total: number; onOpen: () => void }) {
+  const parts = ['Your request', plural(count, 'item'), ...(total > 0 ? [`about ${formatCents(total)}`] : [])];
+  return (
+    <div className={classes.cartBar}>
+      <Button fullWidth size="lg" onClick={onOpen}>
+        {parts.join(' · ')}
+      </Button>
+    </div>
+  );
+}
+
+function Menu({ data, onOpen }: { data: StorefrontData; onOpen: (good: PublicGood) => void }) {
   const sections = menuSections(data.categories, data.goods);
   const [chosen, setChosen] = useState('all');
   const shown = chosen === 'all' ? sections : sections.filter((section) => section.categoryId === chosen);
@@ -91,7 +111,7 @@ function Menu({ data }: { data: StorefrontData }) {
           {section.description && <Prose>{section.description}</Prose>}
           <SimpleGrid cols={2} spacing="sm">
             {section.goods.map((good) => (
-              <GoodCard key={good.goodId} good={good} />
+              <GoodCard key={good.goodId} good={good} onOpen={onOpen} />
             ))}
           </SimpleGrid>
         </Stack>
@@ -151,6 +171,9 @@ function Loading() {
 export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackName: string }) {
   const { data, error, isPending, refetch, isFetching } = useStorefront(shopId);
   const { online } = useNetwork();
+  const [cart, setCart] = useCart(shopId);
+  const [openGood, setOpenGood] = useState<PublicGood | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
 
   if (isPending) {
     return (
@@ -177,6 +200,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   }
 
   const { shop } = data;
+  const estimate = cartEstimate(cartLines(cart, data.goods));
   const featured = data.goods.filter((good) => good.featured);
   const hasContact = shop.contactEmail !== '' || shop.contactPhone !== '' || shop.socialLinks.length > 0;
   const jumps = [
@@ -218,13 +242,13 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
           <Section title="Featured">
             <SimpleGrid cols={2} spacing="sm">
               {featured.map((good) => (
-                <GoodCard key={good.goodId} good={good} />
+                <GoodCard key={good.goodId} good={good} onOpen={setOpenGood} />
               ))}
             </SimpleGrid>
           </Section>
         )}
         {data.goods.length > 0 ? (
-          <Menu data={data} />
+          <Menu data={data} onOpen={setOpenGood} />
         ) : (
           <Section id={SECTION_IDS.menu} title="Menu">
             <Text c="dimmed">The menu is being baked. Check back soon.</Text>
@@ -259,7 +283,24 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
         )}
         {hasContact && <Contact shop={shop} />}
       </Stack>
+      {estimate.count > 0 && <CartBar count={estimate.count} total={estimate.total} onOpen={() => setCartOpen(true)} />}
       <StorefrontFooter name={shop.name} />
+      <Suspense fallback={null}>
+        {openGood !== null && (
+          <GoodSheet
+            good={openGood}
+            paused={shop.paused}
+            onClose={() => setOpenGood(null)}
+            onAdd={(item) => {
+              setCart((current) => addToCart(current, item));
+              setOpenGood(null);
+            }}
+          />
+        )}
+        {cartOpen && (
+          <CartSheet opened cart={cart} goods={data.goods} onClose={() => setCartOpen(false)} onChange={setCart} />
+        )}
+      </Suspense>
     </>
   );
 }

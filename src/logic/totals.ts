@@ -2,7 +2,9 @@
 import type { Adjustment, DepositRule, Good } from './model';
 
 /** The price of one unit with the chosen options, or null when the baker prices it by hand. */
-export function unitPrice(good: Good, choices: Readonly<Record<string, string>>): number | null {
+export function unitPrice(
+  good: Pick<Good, 'priceType' | 'price' | 'options'>,
+  choices: Readonly<Record<string, string>>): number | null {
   if (good.priceType !== 'fixed' || good.price === null) return null;
   return good.options.reduce((price, group) => {
     const chosen = group.choices.find((choice) => choice.label === choices[group.name]);

@@ -12,3 +12,22 @@
 .section {
   scroll-margin-top: max(var(--mantine-spacing-md), env(safe-area-inset-top));
 }
+
+/* A good card is one big button that opens the good sheet. */
+.goodButton {
+  width: 100%;
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The request bar stays at the bottom of the screen, clear of the home bar. */
+.cartBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: var(--mantine-spacing-xl);
+  padding-top: var(--mantine-spacing-sm);
+  padding-bottom: max(var(--mantine-spacing-sm), env(safe-area-inset-bottom));
+  background: var(--mantine-color-body);
+}

@@ -39,6 +39,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P4-T01 (part 2) | Print Center: Bake List with Split by day (then a range total), Order count, Pieces and Item notes switches, Print and Download CSV | `src/admin/print/BakeListSheet.tsx`, `bakeListCsv` in `src/logic/printCenter.ts`. Uses `goods.list`, so no script change. Details in D-050 |
 | P4-T02 | Live report tabs in the Sheet: "Report: Open Orders" (one row per item) and "Report: Bake List", with From, To and include switches | `src/logic/sheetReports.ts`, `runSetup` in `apps-script/src/Setup.ts`, script 0.17.0. Details in D-051 |
 | P5-T01 (part 1) | Storefront page: header, News, paused notice, Featured, Menu with category chips, About, Policies, FAQ, Contact; public `storefront.get` with a 1-minute cache | `src/storefront/Storefront.tsx`, `apps-script/src/Storefront.ts`, script 0.18.0. Details in D-052 |
+| P5-T01 (part 2) | Good sheet (details, options, quantity, note, Add to request) and the request cart with a bottom bar and an estimated total | `src/storefront/RequestSheets.tsx`, `src/storefront/cart.ts`. Details in D-053 |
 
 ## Next
 
