@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
 import { Alert, Anchor, Button, Card, Divider, Group, Skeleton, Stack, Text, Title } from '@mantine/core';
-import { IconChevronLeft, IconPencil } from '@tabler/icons-react';
+import { IconChevronLeft } from '@tabler/icons-react';
 import { Link, useParams } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
 import { clockTime, longDate } from '../../components/dates/formatDate';
 import { formatCents } from '../../components/formatMoney';
-import type { OrderDetail } from '../../logic/orderContracts';
+import { paymentMethodLabel, type OrderDetail } from '../../logic/orderContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
+import { useOrderActions } from './OrderActions';
 import { OrderStatusBadge } from './OrderStatusBadge';
 import { useOrder } from './ordersApi';
 
@@ -110,7 +111,8 @@ function TotalsSection({ order }: { order: OrderDetail }) {
   );
 }
 
-function OrderBody({ order }: { order: OrderDetail }) {
+function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
+  const { actionBar, removePaymentButton } = useOrderActions(shopId, order);
   return (
     <Stack gap="md">
       <Group justify="space-between" wrap="nowrap" align="flex-start">
@@ -119,15 +121,7 @@ function OrderBody({ order }: { order: OrderDetail }) {
         </Title>
         <OrderStatusBadge status={order.status} />
       </Group>
-      <Button
-        component={Link}
-        to={`/admin/orders/${encodeURIComponent(order.orderId)}/edit`}
-        variant="light"
-        leftSection={<IconPencil aria-hidden size={18} />}
-        style={{ alignSelf: 'flex-start' }}
-      >
-        Edit order
-      </Button>
+      {actionBar}
       {order.customerMarkedPaidAt && (
         <Alert color={STATUS_COLOR.warning} title="The customer says they sent payment">
           Check that it arrived, then record the payment.
@@ -218,10 +212,15 @@ function OrderBody({ order }: { order: OrderDetail }) {
         ) : (
           order.payments.map((payment) => (
             <Stack key={payment.paymentId} gap={0}>
-              <Row
-                label={[payment.date ? longDate(payment.date) : 'No date', payment.method].filter(Boolean).join(' · ')}
-                value={formatCents(payment.amount)}
-              />
+              <Group wrap="nowrap" gap="xs">
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <Row
+                    label={[payment.date ? longDate(payment.date) : 'No date', paymentMethodLabel(payment.method)].filter(Boolean).join(' · ')}
+                    value={formatCents(payment.amount)}
+                  />
+                </div>
+                {removePaymentButton(payment.paymentId, payment.amount)}
+              </Group>
               {payment.note && (
                 <Text size="sm" c="dimmed" style={wrap}>
                   {payment.note}
@@ -235,7 +234,7 @@ function OrderBody({ order }: { order: OrderDetail }) {
   );
 }
 
-/** One order, with a button to edit it (plan Section 8). */
+/** One order, with its next step, payments and status changes (plan Sections 4 and 8). */
 export function OrderDetailScreen() {
   const { shopId } = useAdminContext();
   const { orderId = '' } = useParams();
@@ -265,7 +264,7 @@ export function OrderDetailScreen() {
           </Stack>
         </Alert>
       ) : (
-        <OrderBody order={order.data} />
+        <OrderBody shopId={shopId} order={order.data} />
       )}
     </Stack>
   );

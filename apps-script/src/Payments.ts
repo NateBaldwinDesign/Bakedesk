@@ -1,0 +1,142 @@
+/**
+ * Payments and status changes on one order (plan Sections 4 and 6, P3-T03): `orders.addPayment`,
+ * `orders.deletePayment`, `orders.setStatus` and `orders.sendInvoice`. The script works out the amount paid,
+ * the balance and the automatic status itself; it never takes them from the app.
+ */
+import {
+  ordersAddPaymentPayload,
+  ordersDeletePaymentPayload,
+  ordersSendInvoicePayload,
+  ordersSetStatusPayload,
+  type OrdersAddPaymentData,
+  type OrderStatusData,
+} from '../../src/logic/orderContracts';
+import type { OrderStatus } from '../../src/logic/model';
+import { statusAfterInvoice, statusAfterPayments } from '../../src/logic/payments';
+import { centsToDollars, type CellValue } from '../../src/logic/sheetCells';
+import { ShopError, type ShopEnv } from './Env';
+import { findOrder, paymentRow, type OrderRow } from './Orders';
+import { shopToday } from './Schedule';
+import { clearStorefrontCache, readSettings } from './Settings';
+import { appendRow, logLine, newId, parsePayload, readTable, updateRow, type RowValues } from './Table';
+
+/** "$15.00" for messages. */
+const formatDollars = (cents: number) => `$${centsToDollars(cents)}`;
+
+/** Dollars for a money cell. Negative amounts go in as numbers, so the formula guard doesn't make them text. */
+const moneyValue = (cents: number): CellValue => (cents < 0 ? cents / 100 : centsToDollars(cents));
+
+const paidSoFar = (env: ShopEnv, orderId: string): number =>
+  readTable(env, 'Payments', paymentRow)
+    .rows.filter((payment) => payment.order_id === orderId)
+    .reduce((sum, payment) => sum + payment.amount, 0);
+
+/** Copies the status to the order's item rows, which the baker uses for their own reports. */
+function copyStatusToItems(env: ShopEnv, orderId: string, status: OrderStatus): void {
+  env.tabs.readRows('OrderItems').forEach((row, index) => {
+    if ((row.order_id ?? '').trim() === orderId) env.tabs.updateCells('OrderItems', index, { order_status: status });
+  });
+}
+
+/** Writes the order's new status (and any other cells), stamping when it became Paid or Complete. */
+function writeOrder(env: ShopEnv, order: OrderRow, status: OrderStatus, changes: RowValues<'Orders'> = {}): void {
+  const now = env.now().toISOString();
+  const stamps: RowValues<'Orders'> = {};
+  if (status !== order.status) {
+    const unpaid = status === 'Request' || status === 'Pending Deposit' || status === 'Confirmed';
+    stamps.paid_at = status === 'Paid' ? now : unpaid ? '' : undefined;
+    stamps.completed_at = status === 'Complete' ? now : '';
+  }
+  updateRow(env, 'Orders', 'order_id', order.order_id, { ...stamps, ...changes, status, updated_at: now });
+  if (status !== order.status) copyStatusToItems(env, order.order_id, status);
+  clearStorefrontCache(env);
+}
+
+/** The amount paid and balance after the payments changed, with the automatic status. */
+function afterPaymentsChanged(env: ShopEnv, order: OrderRow, before: number): { status: OrderStatus; changes: RowValues<'Orders'> } {
+  const after = paidSoFar(env, order.order_id);
+  const status = statusAfterPayments(order.status, { total: order.total, deposit: order.deposit_required, before, after });
+  return {
+    status,
+    changes: { amount_paid: moneyValue(after), balance_due: order.total === null ? '' : moneyValue(order.total - after) },
+  };
+}
+
+export function addPayment(payload: unknown, env: ShopEnv): OrdersAddPaymentData {
+  const input = parsePayload(ordersAddPaymentPayload, payload);
+  return env.withLock((): OrdersAddPaymentData => {
+    const order = findOrder(env, input.orderId);
+    const before = paidSoFar(env, order.order_id);
+    const warnings: string[] = [];
+    if (order.total !== null && input.amount > order.total - before) {
+      warnings.push(`${formatDollars(input.amount)} is more than the ${formatDollars(Math.max(order.total - before, 0))} balance.`);
+    }
+    if (warnings.length > 0 && !input.override) return { saved: false, status: order.status, warnings };
+
+    appendRow(env, 'Payments', {
+      payment_id: newId(env, 'pay'),
+      order_id: order.order_id,
+      date: input.date || shopToday(env, readSettings(env)),
+      amount: centsToDollars(input.amount),
+      method: input.method,
+      note: input.note,
+      created_at: env.now().toISOString(),
+    });
+    const { status, changes } = afterPaymentsChanged(env, order, before);
+    // The baker has now seen the customer's 'I sent payment', so the flag clears.
+    writeOrder(env, order, status, { ...changes, customer_marked_paid_at: '' });
+    logLine(env, 'info', 'orders.addPayment', `Recorded ${formatDollars(input.amount)} by ${input.method} for order ${order.order_number}.`);
+    return { saved: true, status, warnings };
+  });
+}
+
+export function deletePayment(payload: unknown, env: ShopEnv): OrderStatusData {
+  const input = parsePayload(ordersDeletePaymentPayload, payload);
+  return env.withLock((): OrderStatusData => {
+    const order = findOrder(env, input.orderId);
+    const rows = env.tabs.readRows('Payments');
+    const index = rows.findIndex((row) => (row.payment_id ?? '').trim() === input.paymentId && (row.order_id ?? '').trim() === order.order_id);
+    if (index < 0) throw new ShopError('NOT_FOUND', "That payment isn't in your Sheet anymore. Reload the order.");
+    const before = paidSoFar(env, order.order_id);
+    env.tabs.deleteRow('Payments', index);
+    const { status, changes } = afterPaymentsChanged(env, order, before);
+    writeOrder(env, order, status, changes);
+    logLine(env, 'info', 'orders.deletePayment', `Removed a ${rows[index]?.amount ?? ''} payment from order ${order.order_number}.`);
+    return { status };
+  });
+}
+
+export function setStatus(payload: unknown, env: ShopEnv): OrderStatusData {
+  const input = parsePayload(ordersSetStatusPayload, payload);
+  return env.withLock((): OrderStatusData => {
+    const order = findOrder(env, input.orderId);
+    writeOrder(env, order, input.status);
+    logLine(env, 'info', 'orders.setStatus', `Changed order ${order.order_number} from ${order.status} to ${input.status}.`);
+    return { status: input.status };
+  });
+}
+
+const TOKEN_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
+/** 32 random letters and digits: the order's private invoice link code (plan Section 5). */
+const newInvoiceToken = (env: ShopEnv) =>
+  env.randomBytes(32).map((byte) => TOKEN_ALPHABET[byte % TOKEN_ALPHABET.length]).join('');
+
+/**
+ * Marks the invoice as sent and makes its link code the first time. The invoice page and emails come in
+ * Phase 5 (P5-T03, P5-T04); until then the baker sends the amount themselves.
+ */
+export function sendInvoice(payload: unknown, env: ShopEnv): OrderStatusData {
+  const input = parsePayload(ordersSendInvoicePayload, payload);
+  return env.withLock((): OrderStatusData => {
+    const order = findOrder(env, input.orderId);
+    if (order.status === 'Canceled') throw new ShopError('BAD_REQUEST', 'This order is canceled. Change its status first.');
+    if (order.total === null) throw new ShopError('BAD_REQUEST', 'Price every item before sending the invoice.');
+    const token = env.tabs.readRows('Orders').find((row) => (row.order_id ?? '').trim() === order.order_id)?.invoice_token?.trim();
+    const paid = paidSoFar(env, order.order_id);
+    const status = statusAfterInvoice(order.status, { total: order.total, deposit: order.deposit_required, paid });
+    writeOrder(env, order, status, { invoice_token: token || newInvoiceToken(env), invoice_sent_at: env.now().toISOString() });
+    logLine(env, 'info', 'orders.sendInvoice', `Marked the invoice for order ${order.order_number} as sent.`);
+    return { status };
+  });
+}

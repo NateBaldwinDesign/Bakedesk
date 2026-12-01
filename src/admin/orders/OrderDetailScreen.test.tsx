@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { renderWithProviders } from '../../../tests/renderWithProviders';
-import { fail, ok, SESSION_TOKEN, stubShop } from '../../../tests/fakeShop';
+import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/fakeShop';
+import { todayDate } from '../../components/dates/formatDate';
 import type { OrderDetail } from '../../logic/orderContracts';
 import { saveSessionToken } from '../auth/session';
 import { OrderDetailScreen } from './OrderDetailScreen';
@@ -122,5 +124,114 @@ describe('OrderDetailScreen', () => {
     expect(screen.getByLabelText('Loading the order')).toBeInTheDocument();
     expect(await screen.findByText('Couldn’t load this order', {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+});
+
+const lastRequest = (shop: ReturnType<typeof stubShop>, action: string) =>
+  sentRequests(shop).filter((request) => request.action === action).at(-1);
+
+describe('OrderDetailScreen payments and status (P3-T03)', () => {
+  it('records the rest of the deposit from the main button', async () => {
+    const user = userEvent.setup();
+    const shop = stubShop({ 'orders.get': ok(detail()), 'orders.addPayment': ok({ saved: true, status: 'Confirmed', warnings: [] }) });
+    renderScreen();
+    await user.click(await screen.findByRole('button', { name: 'Record deposit' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Record deposit' });
+    expect(within(sheet).getByLabelText('Amount')).toHaveValue('$5.00');
+    expect(within(sheet).getByLabelText('Date')).toHaveValue(todayDate());
+    await user.selectOptions(within(sheet).getByLabelText('Paid by'), 'Zelle');
+    await user.type(within(sheet).getByLabelText('Note (optional)'), 'Deposit');
+    await user.click(within(sheet).getByRole('button', { name: 'Save payment' }));
+    await waitFor(() =>
+      expect(lastRequest(shop, 'orders.addPayment')?.payload).toEqual({
+        orderId: 'o1', amount: 500, method: 'zelle', date: todayDate(), note: 'Deposit', override: false,
+      }),
+    );
+    expect(await screen.findByText('Payment recorded. The order is now Confirmed.')).toBeInTheDocument();
+  });
+
+  it('warns about paying more than the balance and saves anyway when asked', async () => {
+    const user = userEvent.setup();
+    let tries = 0;
+    const shop = stubShop({
+      'orders.get': ok(detail({ status: 'Confirmed' })),
+      'orders.addPayment': () =>
+        (tries += 1) > 1
+          ? ok({ saved: true, status: 'Paid', warnings: [] })
+          : ok({ saved: false, status: 'Confirmed', warnings: ['$50.00 is more than the $20.00 balance.'] }),
+    });
+    renderScreen();
+    await user.click(await screen.findByRole('button', { name: 'Record payment' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Record payment' });
+    expect(within(sheet).getByLabelText('Amount')).toHaveValue('$20.00');
+    await user.clear(within(sheet).getByLabelText('Amount'));
+    await user.type(within(sheet).getByLabelText('Amount'), '50');
+    await user.click(within(sheet).getByRole('button', { name: 'Save payment' }));
+    expect(await within(sheet).findByText('$50.00 is more than the $20.00 balance.')).toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: 'Save anyway' }));
+    await waitFor(() => expect(lastRequest(shop, 'orders.addPayment')?.payload).toMatchObject({ amount: 5000, override: true }));
+  });
+
+  it('sends the invoice for a request after a check', async () => {
+    const user = userEvent.setup();
+    const shop = stubShop({ 'orders.get': ok(detail({ status: 'Request' })), 'orders.sendInvoice': ok({ status: 'Pending Deposit' }) });
+    renderScreen();
+    await user.click(await screen.findByRole('button', { name: 'Send invoice' }));
+    const check = await screen.findByRole('dialog', { name: 'Send the invoice?' });
+    expect(within(check).getByText(/total \$30\.00 and the deposit \$15\.00/)).toBeInTheDocument();
+    await user.click(within(check).getByRole('button', { name: 'Mark as sent' }));
+    await waitFor(() => expect(lastRequest(shop, 'orders.sendInvoice')?.payload).toEqual({ orderId: 'o1' }));
+  });
+
+  it('asks the baker to price a request before sending the invoice', async () => {
+    stubShop({ 'orders.get': ok(detail({ status: 'Request', total: null, subtotal: null, balanceDue: null })) });
+    renderScreen();
+    expect(await screen.findByRole('button', { name: 'Send invoice' })).toBeDisabled();
+    expect(screen.getByText('Price every item before sending the invoice.')).toBeInTheDocument();
+  });
+
+  it('marks a paid order complete, and shows no main button once complete', async () => {
+    const user = userEvent.setup();
+    const shop = stubShop({ 'orders.get': ok(detail({ status: 'Paid' })), 'orders.setStatus': ok({ status: 'Complete' }) });
+    renderScreen();
+    await user.click(await screen.findByRole('button', { name: 'Mark complete' }));
+    await waitFor(() => expect(lastRequest(shop, 'orders.setStatus')?.payload).toEqual({ orderId: 'o1', status: 'Complete' }));
+  });
+
+  it('hides the main button once complete, and cancels from the menu', async () => {
+    const user = userEvent.setup();
+    const shop = stubShop({ 'orders.get': ok(detail({ status: 'Complete' })), 'orders.setStatus': ok({ status: 'Canceled' }) });
+    renderScreen();
+    await screen.findByRole('heading', { name: 'Order 1001' });
+    expect(screen.queryByRole('button', { name: /Record|Send invoice|Mark complete/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'More order actions' }));
+    await user.click(await within(await screen.findByRole('dialog', { name: 'More actions' })).findByRole('button', { name: 'Cancel order' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Cancel this order?' })).getByRole('button', { name: 'Cancel order' }));
+    await waitFor(() => expect(lastRequest(shop, 'orders.setStatus')?.payload).toEqual({ orderId: 'o1', status: 'Canceled' }));
+  });
+
+  it('changes the status by hand from the menu', async () => {
+    const user = userEvent.setup();
+    const shop = stubShop({ 'orders.get': ok(detail({ status: 'Canceled' })), 'orders.setStatus': ok({ status: 'Confirmed' }) });
+    renderScreen();
+    await user.click(await screen.findByRole('button', { name: 'More order actions' }));
+    const changeStatus = await within(await screen.findByRole('dialog', { name: 'More actions' })).findByRole('button', { name: 'Change status' });
+    expect(screen.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument();
+    await user.click(changeStatus);
+    const sheet = await screen.findByRole('dialog', { name: 'Change status' });
+    await user.selectOptions(within(sheet).getByLabelText('Status'), 'Confirmed');
+    await user.click(within(sheet).getByRole('button', { name: 'Save status' }));
+    await waitFor(() => expect(lastRequest(shop, 'orders.setStatus')?.payload).toEqual({ orderId: 'o1', status: 'Confirmed' }));
+    expect(await screen.findByText('The order is now Confirmed.')).toBeInTheDocument();
+  });
+
+  it('removes a payment after a check', async () => {
+    const user = userEvent.setup();
+    const shop = stubShop({ 'orders.get': ok(detail()), 'orders.deletePayment': ok({ status: 'Pending Deposit' }) });
+    renderScreen();
+    await user.click(await screen.findByRole('button', { name: 'Remove the $10.00 payment' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Remove this payment?' })).getByRole('button', { name: 'Remove payment' }));
+    await waitFor(() => expect(lastRequest(shop, 'orders.deletePayment')?.payload).toEqual({ orderId: 'o1', paymentId: 'p1' }));
   });
 });

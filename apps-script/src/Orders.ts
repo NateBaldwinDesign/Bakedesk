@@ -64,7 +64,7 @@ const itemRow = z.object({
 });
 export type ItemRow = z.infer<typeof itemRow>;
 
-const paymentRow = z.object({
+export const paymentRow = z.object({
   payment_id: textCell,
   order_id: textCell,
   date: dateCell,

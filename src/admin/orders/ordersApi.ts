@@ -5,12 +5,16 @@ import { ApiError } from '../../api/client';
 import {
   editorDataSchema,
   orderDetailSchema,
+  ordersAddPaymentDataSchema,
   ordersListDataSchema,
   ordersSaveDataSchema,
+  orderStatusDataSchema,
+  type OrdersAddPaymentPayload,
   type OrdersListData,
   type OrdersSavePayload,
   type OrderView,
 } from '../../logic/orderContracts';
+import type { OrderStatus } from '../../logic/model';
 import { adminCall } from '../auth/authApi';
 
 export const ordersKey = (shopId: string) => ['orders', shopId];
@@ -69,4 +73,20 @@ export function useEditorData(shopId: string, orderId: string) {
 
 export async function saveOrder(shopId: string, payload: OrdersSavePayload) {
   return (await adminCall(shopId, 'orders.save', { schema: ordersSaveDataSchema, payload })).data;
+}
+
+export async function addPayment(shopId: string, payload: OrdersAddPaymentPayload) {
+  return (await adminCall(shopId, 'orders.addPayment', { schema: ordersAddPaymentDataSchema, payload })).data;
+}
+
+export async function deletePayment(shopId: string, orderId: string, paymentId: string) {
+  return (await adminCall(shopId, 'orders.deletePayment', { schema: orderStatusDataSchema, payload: { orderId, paymentId } })).data;
+}
+
+export async function setOrderStatus(shopId: string, orderId: string, status: OrderStatus) {
+  return (await adminCall(shopId, 'orders.setStatus', { schema: orderStatusDataSchema, payload: { orderId, status } })).data;
+}
+
+export async function sendInvoice(shopId: string, orderId: string) {
+  return (await adminCall(shopId, 'orders.sendInvoice', { schema: orderStatusDataSchema, payload: { orderId } })).data;
 }

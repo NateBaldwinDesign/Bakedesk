@@ -313,6 +313,19 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** Script 0.12.0. A Doc deleted or trashed in Drive can be made again from the app.
 - **Date:** 2026-11-30
 
+## D-045 Payments and status changes (P3-T03)
+- **Context:** The baker needs to send the invoice, record deposits and payments, fix mistakes and move orders through their statuses (plan Section 4).
+- **Decision:**
+  - One set of status rules in `src/logic/payments.ts`, used by the shop script. Reaching the total makes an order Paid; reaching the deposit moves Request or Pending Deposit to Confirmed. Complete and Canceled never change on their own.
+  - Removing a payment moves the status back (Paid to Confirmed or Pending Deposit; Confirmed to Pending Deposit only when the payment took it below the deposit), so orders confirmed by hand stay Confirmed. The owner asked for payment removal.
+  - "Send invoice" (owner's choice: the light version) marks the invoice as sent, makes the invoice link code (32 random characters, kept if it already exists) and moves a Request on. It is refused for unpriced or canceled orders. Emailing and sharing the link wait for Phase 5.
+  - A payment above the balance shows a warning with "Save anyway", like the order editor. The script recomputes the amount paid from the Payments tab every time.
+  - The order screen shows one main button for the next step: Send invoice, Record deposit (filled in with what's still owed), Record payment (the balance) or Mark complete. "Change status" and "Cancel order" sit behind a ⋯ button. Canceling is a status change, not a separate action.
+  - The ⋯ button opens a bottom sheet, not a dropdown Menu: Menu's positioning code pushed the admin first load 12 KB over budget.
+  - Duplicate order is left out (owner's choice).
+- **Consequences:** Script 0.13.0 adds `orders.addPayment`, `orders.deletePayment`, `orders.setStatus` and `orders.sendInvoice` (admin only). The admin first load is at 200.0 of 200 KB; the owner has said going over is fine ("It's ok if we go over 200kb"), so the next card that needs it raises the limit and logs it here.
+- **Date:** 2026-12-01
+
 ## Packages
 
 | Package | Why |

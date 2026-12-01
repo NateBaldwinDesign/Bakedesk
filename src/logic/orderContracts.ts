@@ -256,3 +256,60 @@ export function goodProblemText(problem: GoodProblem, good: { name: string; minQ
       return `${good.name} doesn’t have that many left.`;
   }
 }
+
+/* ---------- Payments and status changes: orders.addPayment and friends (P3-T03) ---------- */
+
+/** How the customer paid, as written in the Payments tab's `method` column. */
+export const PAYMENT_METHODS = ['venmo', 'zelle', 'cashapp', 'paypal', 'cash', 'other'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  venmo: 'Venmo',
+  zelle: 'Zelle',
+  cashapp: 'Cash App',
+  paypal: 'PayPal',
+  cash: 'Cash',
+  other: 'Other',
+};
+
+/** "Cash App" for `cashapp`; anything typed by hand in the Sheet shows as written. */
+export const paymentMethodLabel = (method: string): string =>
+  PAYMENT_METHOD_LABELS[method.trim().toLowerCase() as PaymentMethod] ?? method;
+
+const orderIdField = z.string().trim().min(1, 'Choose an order.').max(64);
+
+export const ordersAddPaymentPayload = z.object({
+  orderId: orderIdField,
+  amount: cents.min(1, 'Enter an amount above $0.').max(10_000_000, 'Use an amount under $100,000.'),
+  method: z.enum(PAYMENT_METHODS, { message: 'Choose how the customer paid.' }),
+  /** YYYY-MM-DD; blank means today in the shop's time zone. */
+  date: z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose the payment date.')]).default(''),
+  note: z.string().trim().max(500, 'Keep the note under 500 characters.').default(''),
+  /** Record it even though it's more than the balance. */
+  override: z.boolean().default(false),
+});
+export type OrdersAddPaymentPayload = z.input<typeof ordersAddPaymentPayload>;
+
+export const ordersAddPaymentDataSchema = z.object({
+  /** False when there were warnings and `override` was off; nothing was written. */
+  saved: z.boolean(),
+  status: z.enum(ORDER_STATUSES),
+  warnings: z.array(z.string()),
+});
+export type OrdersAddPaymentData = z.infer<typeof ordersAddPaymentDataSchema>;
+
+export const ordersDeletePaymentPayload = z.object({
+  orderId: orderIdField,
+  paymentId: z.string().trim().min(1, 'Choose a payment.').max(64),
+});
+
+export const ordersSetStatusPayload = z.object({
+  orderId: orderIdField,
+  status: z.enum(ORDER_STATUSES, { message: 'Choose a status.' }),
+});
+
+export const ordersSendInvoicePayload = z.object({ orderId: orderIdField });
+
+/** The order's status after a payment is removed, the status is changed or the invoice is sent. */
+export const orderStatusDataSchema = z.object({ status: z.enum(ORDER_STATUSES) });
+export type OrderStatusData = z.infer<typeof orderStatusDataSchema>;

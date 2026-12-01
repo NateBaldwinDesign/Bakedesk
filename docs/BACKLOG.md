@@ -33,6 +33,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P3-T01 (part 2) | Goods: add or replace a photo, saved in the baker's Drive; Test photo links screen for P0-S5 | `src/admin/goods/GoodPhoto.tsx`, `PhotoCheckScreen.tsx`, `photo.ts`, `goods.uploadImage` in `apps-script/src/GoodPhotos.ts`, `src/logic/drive.ts`, script 0.11.0. Details in D-041 |
 | P3-T01 (part 3) | Goods: Recipe tab with ingredients scaled by batch, "Make recipe Doc" in the baker's Drive, and a cleaned preview | `src/admin/goods/RecipeTab.tsx`, `RecipePreview.tsx`, `recipeForm.ts`, `apps-script/src/Recipes.ts`, `DriveFolders.ts`, `src/logic/recipe.ts`, script 0.12.0. Details in D-044 |
 | UI-R02 | Page tabs as nested side navigation links on tablets and wider | Orders lists (`?view=`), Goods lists (`?status=`) nest under their section; the good editor keeps its own tabs in `src/admin/shell/SideNav.tsx` (lazy); tabs only on phones. Details in D-043 |
+| P3-T03 | Payments and status changes: Send invoice, record deposit or payment (with "Save anyway" above the balance), remove a payment, Mark complete, Change status, Cancel order | `src/logic/payments.ts`, `src/admin/orders/OrderActions.tsx`, `apps-script/src/Payments.ts`, script 0.13.0. Emailing the invoice waits for P5. Details in D-045 |
 
 ## Next
 
@@ -123,7 +124,6 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 | ID | Title | Depends on |
 | --- | --- | --- |
-| P3-T03 | Payments and status transitions | P3-T02 |
 | P3-T07 | Featured goods and reorder (`goods.reorder`); ask before adding a drag package | P3-T01 |
 | P4-T01 | Print Center, Open Orders sheet, Bake List, `print.css`, CSV | P2-T04, P0-S4 |
 | P4-T02 | Live report tabs in the Sheet | P4-T01 |

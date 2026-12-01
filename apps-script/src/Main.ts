@@ -10,6 +10,7 @@ import { listGoods, saveGood } from './Goods';
 import { createRecipeDoc, recipePreview, saveIngredients } from './Recipes';
 import { getEditorData, saveOrder } from './OrderEditor';
 import { getOrder, listOrders } from './Orders';
+import { addPayment, deletePayment, sendInvoice, setStatus } from './Payments';
 import { getSchedule } from './Schedule';
 import { runSetup } from './Setup';
 import { getSettings, saveSettings } from './Settings';
@@ -29,7 +30,7 @@ import {
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.12.0';
+export const SCRIPT_VERSION = '0.13.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -76,6 +77,10 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'orders.get': (payload, env) => getOrder(payload, env),
   'orders.editorData': (payload, env) => getEditorData(payload, env),
   'orders.save': (payload, env) => saveOrder(payload, env),
+  'orders.addPayment': (payload, env) => addPayment(payload, env),
+  'orders.deletePayment': (payload, env) => deletePayment(payload, env),
+  'orders.setStatus': (payload, env) => setStatus(payload, env),
+  'orders.sendInvoice': (payload, env) => sendInvoice(payload, env),
   'system.checkUpdate': (_payload, env) => checkUpdate(env, SCRIPT_VERSION),
 };
 

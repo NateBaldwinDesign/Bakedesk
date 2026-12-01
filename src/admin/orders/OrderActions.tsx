@@ -1,0 +1,356 @@
+import { useState, type FormEvent } from 'react';
+import {
+  ActionIcon,
+  Alert,
+  Button,
+  Drawer,
+  Group,
+  Modal,
+  NativeSelect,
+  NumberInput,
+  Stack,
+  Text,
+  Textarea,
+  TextInput,
+} from '@mantine/core';
+import { modals } from '@mantine/modals';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { IconDots, IconPencil, IconTrash } from '@tabler/icons-react';
+import { Link } from 'react-router';
+import { ApiError, friendlyError } from '../../api/client';
+import { todayDate } from '../../components/dates/formatDate';
+import { useOnline } from '../../components/OfflineBanner';
+import { formatCents } from '../../components/formatMoney';
+import { ORDER_STATUSES, type OrderStatus } from '../../logic/model';
+import {
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_METHODS,
+  type OrderDetail,
+  type OrderStatusData,
+  type PaymentMethod,
+} from '../../logic/orderContracts';
+import { STATUS_COLOR } from '../../theme/shopTheme';
+import { addPayment, deletePayment, ordersKey, sendInvoice, setOrderStatus } from './ordersApi';
+
+const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
+
+type PaymentKind = 'Record deposit' | 'Record payment';
+
+interface Change {
+  run: () => Promise<OrderStatusData>;
+  done: (status: OrderStatus) => string;
+}
+
+/** Runs one change to the order, then reloads it and says what happened. */
+function useOrderChange(shopId: string) {
+  const queryClient = useQueryClient();
+  const [notice, setNotice] = useState('');
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ordersKey(shopId) });
+  const change = useMutation({
+    mutationFn: ({ run }: Change) => run(),
+    onMutate: () => setNotice(''),
+    onSuccess: ({ status }, { done }) => {
+      setNotice(done(status));
+      refresh();
+    },
+  });
+  const report = (message: string) => {
+    setNotice(message);
+    refresh();
+  };
+  return { change, notice, report };
+}
+
+/** What's still owed toward the deposit or the total, for the amount field. */
+function amountOwed(order: OrderDetail, kind: PaymentKind): number {
+  const owed = kind === 'Record deposit' ? (order.depositRequired ?? 0) - order.amountPaid : (order.balanceDue ?? 0);
+  return Math.max(0, owed);
+}
+
+function PaymentForm({
+  shopId,
+  order,
+  kind,
+  onSaved,
+}: {
+  shopId: string;
+  order: OrderDetail;
+  kind: PaymentKind;
+  onSaved: (status: OrderStatus) => void;
+}) {
+  const online = useOnline();
+  const owed = amountOwed(order, kind);
+  const [amount, setAmount] = useState<string | number>(owed > 0 ? owed / 100 : '');
+  const [method, setMethod] = useState<PaymentMethod>('venmo');
+  const [date, setDate] = useState(todayDate());
+  const [note, setNote] = useState('');
+  const [amountError, setAmountError] = useState('');
+  const cents = Math.round(Number(amount) * 100);
+  const save = useMutation({
+    mutationFn: (override: boolean) =>
+      addPayment(shopId, { orderId: order.orderId, amount: cents, method, date, note: note.trim(), override }),
+    onSuccess: (result) => {
+      if (result.saved) onSaved(result.status);
+    },
+  });
+  const warnings = save.data && !save.data.saved ? save.data.warnings : [];
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!Number.isFinite(cents) || cents < 1) {
+      setAmountError('Enter an amount above $0.');
+      return;
+    }
+    setAmountError('');
+    save.mutate(false);
+  };
+
+  return (
+    <form onSubmit={submit} noValidate>
+      <Stack gap="sm">
+        <NumberInput
+          label="Amount"
+          prefix="$"
+          decimalScale={2}
+          fixedDecimalScale
+          min={0}
+          allowNegative={false}
+          inputMode="decimal"
+          value={amount}
+          onChange={(value) => {
+            setAmount(value);
+            save.reset();
+          }}
+          error={amountError || undefined}
+        />
+        <NativeSelect
+          label="Paid by"
+          value={method}
+          onChange={(event) => setMethod(event.currentTarget.value as PaymentMethod)}
+          data={PAYMENT_METHODS.map((value) => ({ value, label: PAYMENT_METHOD_LABELS[value] }))}
+        />
+        <TextInput label="Date" type="date" value={date} onChange={(event) => setDate(event.currentTarget.value)} />
+        <Textarea label="Note (optional)" autosize minRows={2} maxLength={500} value={note} onChange={(event) => setNote(event.currentTarget.value)} />
+        {warnings.length > 0 && (
+          <Alert color={STATUS_COLOR.warning} title="Check the amount">
+            <Stack gap="sm" align="flex-start">
+              {warnings.map((warning) => (
+                <Text key={warning} size="sm">
+                  {warning}
+                </Text>
+              ))}
+              <Button variant="light" loading={save.isPending} disabled={!online} onClick={() => save.mutate(true)}>
+                Save anyway
+              </Button>
+            </Stack>
+          </Alert>
+        )}
+        {save.error && (
+          <Alert color={STATUS_COLOR.error} title="Couldn’t save the payment" role="alert">
+            {errorText(save.error)}
+          </Alert>
+        )}
+        <Button type="submit" loading={save.isPending} disabled={!online}>
+          Save payment
+        </Button>
+      </Stack>
+    </form>
+  );
+}
+
+function StatusForm({ current, onSave }: { current: OrderStatus; onSave: (status: OrderStatus) => void }) {
+  const [status, setStatus] = useState<OrderStatus>(current);
+  return (
+    <Stack gap="sm">
+      <Text size="sm">Use this to fix the status by hand. Payments stay as they are.</Text>
+      <NativeSelect
+        label="Status"
+        value={status}
+        onChange={(event) => setStatus(event.currentTarget.value as OrderStatus)}
+        data={[...ORDER_STATUSES]}
+      />
+      <Button onClick={() => onSave(status)} disabled={status === current}>
+        Save status
+      </Button>
+    </Stack>
+  );
+}
+
+const nowStatus = (status: OrderStatus) => `The order is now ${status}.`;
+
+/** The main next step, Edit, the ⋯ sheet, and payment removal for one order (plan Sections 4 and 8). */
+export function useOrderActions(shopId: string, order: OrderDetail) {
+  const online = useOnline();
+  const { change, notice, report } = useOrderChange(shopId);
+  const [paying, setPaying] = useState<PaymentKind>();
+  const [changingStatus, setChangingStatus] = useState(false);
+  // A bottom sheet rather than a dropdown Menu: Menu's positioning code would add 12 KB to the admin's first load.
+  const [moreOpen, setMoreOpen] = useState(false);
+  const busy = change.isPending;
+  const unpriced = order.total === null;
+
+  const confirmInvoice = () =>
+    modals.openConfirmModal({
+      title: 'Send the invoice?',
+      children: (
+        <Text size="sm">
+          {order.depositRequired
+            ? `Check the total ${formatCents(order.total ?? 0)} and the deposit ${formatCents(order.depositRequired)} first.`
+            : `Check the total ${formatCents(order.total ?? 0)} first. No deposit is needed, so the order will be Confirmed.`}{' '}
+          This marks the invoice as sent. Emailing it to the customer comes in a later update.
+        </Text>
+      ),
+      labels: { confirm: 'Mark as sent', cancel: 'Not yet' },
+      onConfirm: () => change.mutate({ run: () => sendInvoice(shopId, order.orderId), done: (status) => `Invoice marked as sent. ${nowStatus(status)}` }),
+    });
+
+  const setStatus = (status: OrderStatus) =>
+    change.mutate({ run: () => setOrderStatus(shopId, order.orderId, status), done: nowStatus });
+
+  const confirmCancel = () =>
+    modals.openConfirmModal({
+      title: 'Cancel this order?',
+      children: <Text size="sm">It leaves your open orders and bake list. Payments stay recorded. You can change the status back later.</Text>,
+      labels: { confirm: 'Cancel order', cancel: 'Keep order' },
+      confirmProps: { color: STATUS_COLOR.error },
+      onConfirm: () => setStatus('Canceled'),
+    });
+
+  const confirmRemovePayment = (paymentId: string, amount: number) =>
+    modals.openConfirmModal({
+      title: 'Remove this payment?',
+      children: <Text size="sm">{`The ${formatCents(amount)} payment comes off the order, and the status moves back if it no longer covers the deposit or total.`}</Text>,
+      labels: { confirm: 'Remove payment', cancel: 'Keep it' },
+      confirmProps: { color: STATUS_COLOR.error },
+      onConfirm: () =>
+        change.mutate({ run: () => deletePayment(shopId, order.orderId, paymentId), done: (status) => `Payment removed. ${nowStatus(status)}` }),
+    });
+
+  const primary = (() => {
+    switch (order.status) {
+      case 'Request':
+        return (
+          <Stack gap={4}>
+            <Button onClick={confirmInvoice} disabled={!online || unpriced} loading={busy}>
+              Send invoice
+            </Button>
+            {unpriced && <Text size="sm">Price every item before sending the invoice.</Text>}
+          </Stack>
+        );
+      case 'Pending Deposit':
+        return (
+          <Button onClick={() => setPaying('Record deposit')} disabled={!online}>
+            Record deposit
+          </Button>
+        );
+      case 'Confirmed':
+        return (
+          <Button onClick={() => setPaying('Record payment')} disabled={!online}>
+            Record payment
+          </Button>
+        );
+      case 'Paid':
+        return (
+          <Button onClick={() => setStatus('Complete')} disabled={!online} loading={busy}>
+            Mark complete
+          </Button>
+        );
+      case 'Complete':
+      case 'Canceled':
+        return null;
+    }
+  })();
+
+  const actionBar = (
+    <Stack gap="sm">
+      <Group gap="sm" align="flex-start">
+        {primary}
+        <Button
+          component={Link}
+          to={`/admin/orders/${encodeURIComponent(order.orderId)}/edit`}
+          variant="light"
+          leftSection={<IconPencil aria-hidden size={18} />}
+        >
+          Edit order
+        </Button>
+        <ActionIcon variant="default" size={44} aria-label="More order actions" onClick={() => setMoreOpen(true)}>
+          <IconDots aria-hidden size={20} />
+        </ActionIcon>
+      </Group>
+      <Drawer opened={moreOpen} onClose={() => setMoreOpen(false)} position="bottom" title="More actions">
+        <Stack gap="sm">
+          <Button
+            variant="default"
+            disabled={!online}
+            onClick={() => {
+              setMoreOpen(false);
+              setChangingStatus(true);
+            }}
+          >
+            Change status
+          </Button>
+          {order.status !== 'Canceled' && (
+            <Button
+              variant="light"
+              color={STATUS_COLOR.error}
+              disabled={!online}
+              onClick={() => {
+                setMoreOpen(false);
+                confirmCancel();
+              }}
+            >
+              Cancel order
+            </Button>
+          )}
+        </Stack>
+      </Drawer>
+      {!online && <Text size="sm">You’re offline. Connect to the internet to record payments or change the status.</Text>}
+      {notice && (
+        <Alert color={STATUS_COLOR.success} role="status">
+          {notice}
+        </Alert>
+      )}
+      {change.error && (
+        <Alert color={STATUS_COLOR.error} title="Couldn’t change the order" role="alert">
+          {errorText(change.error)}
+        </Alert>
+      )}
+      <Drawer opened={paying !== undefined} onClose={() => setPaying(undefined)} position="bottom" title={paying}>
+        {paying && (
+          <PaymentForm
+            shopId={shopId}
+            order={order}
+            kind={paying}
+            onSaved={(status) => {
+              setPaying(undefined);
+              report(`Payment recorded. ${nowStatus(status)}`);
+            }}
+          />
+        )}
+      </Drawer>
+      <Modal opened={changingStatus} onClose={() => setChangingStatus(false)} title="Change status">
+        <StatusForm
+          current={order.status}
+          onSave={(status) => {
+            setChangingStatus(false);
+            setStatus(status);
+          }}
+        />
+      </Modal>
+    </Stack>
+  );
+
+  const removePaymentButton = (paymentId: string, amount: number) => (
+    <ActionIcon
+      variant="subtle"
+      size={44}
+      aria-label={`Remove the ${formatCents(amount)} payment`}
+      disabled={!online || busy}
+      onClick={() => confirmRemovePayment(paymentId, amount)}
+    >
+      <IconTrash aria-hidden size={20} />
+    </ActionIcon>
+  );
+
+  return { actionBar, removePaymentButton };
+}

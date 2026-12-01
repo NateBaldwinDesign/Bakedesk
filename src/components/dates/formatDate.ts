@@ -19,3 +19,7 @@ export function clockTime(time: string): string {
   const suffix = hours >= 12 ? 'PM' : 'AM';
   return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${suffix}`;
 }
+
+/** Today on this device as YYYY-MM-DD, for date fields that start on today. */
+export const todayDate = (now = new Date()) =>
+  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
