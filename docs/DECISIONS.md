@@ -477,6 +477,15 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - Owner chose: **Text the link** shows whenever the customer has a phone number. It opens Messages with "Hi NAME, here's your order NUMBER: LINK" ready to send.
 - Script 0.24.1 needs the new "send email as you" permission: replace `appsscript.json`, paste the script, run `authorize` (it now touches `MailApp` too) and approve, then deploy. Google only asks when a function is run in the editor, not on deploy. Older scripts ignore the new fields and send nothing, so `MIN_SCRIPT_VERSION` is unchanged. Reminder emails stay in P6-T02.
 
+## D-065 Owner alerts by email and ntfy (P6-T01)
+- Plan Section 10.3 and spike P0-S3. Owner chose **ntfy** for phone alerts (free, no account, works on iPhone through the ntfy app). OneSignal was not added. The in-app badge already came with the Orders card.
+- Alerts go out for a new request, the first time a customer opens their invoice (once per order), and when a customer taps "I sent payment". Email goes to the Google account that owns the shop from its own Gmail; it may include the customer's name, items and estimate. Owner chose: **phone alerts never include customer names**, because ntfy.sh is someone else's server. They carry only the order number, the date, the item count and the payment method.
+- The ntfy topic is made by the script: `bakedesk-` plus 24 random characters (120 bits). Anyone with the topic can read the alerts, so the screen says to keep it private. It's stored in the `ntfy_topic` Settings key, which `settings.save` can't change.
+- New Settings key `site_url`, written only by the admin action `alerts.save` (from the browser's own address, `https://` only). Alerts use it to link to `#/admin/orders/ID`. Public actions can't set it, so nobody can plant a fake link in the owner's alerts.
+- New admin actions `alerts.save` and `alerts.test`. Owner chose: a **Send a test alert** button that says what happened to the email and the phone alert.
+- An alert never stops the customer's action: failures go to the problem log, and a reached Gmail limit gets a Log row. Anonymous callers can only trigger alerts through paths that are already rate limited (requests: 1 per minute per contact, 60 a day; invoice open: once per order; "I sent payment": 1 per minute per order). Gmail quota guards come in P6-T02.
+- ntfy uses the "connect to an external service" permission the script already has, so no new approval. Script 0.25.0. `MIN_SCRIPT_VERSION` is unchanged; on an older script the Alerts screen asks for a script update.
+
 ## Packages
 
 | Package | Why |

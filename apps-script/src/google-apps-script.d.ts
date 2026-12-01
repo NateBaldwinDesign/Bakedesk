@@ -71,7 +71,7 @@ declare const MailApp: {
 declare const UrlFetchApp: {
   fetch(
     url: string,
-    options: { muteHttpExceptions: boolean; headers?: Record<string, string> },
+    options: { muteHttpExceptions: boolean; headers?: Record<string, string>; method?: 'get' | 'post'; contentType?: string; payload?: string },
   ): { getResponseCode(): number; getContentText(): string };
 };
 

@@ -48,7 +48,7 @@ export function getSettings(env: ShopEnv): SettingsData {
 /* ---------- settings.save (D-033) ---------- */
 
 /** Keys only the script writes: counters, versions, Drive folders and picked files. */
-const MANAGED = /^(order_counter|script_version|schema_version|ntfy_topic|drive_.*|logo_file_id|cover_file_id|about_image_file_id)$/;
+const MANAGED = /^(order_counter|script_version|schema_version|ntfy_topic|site_url|drive_.*|logo_file_id|cover_file_id|about_image_file_id)$/;
 
 type Rule = (value: string) => string;
 const refuse = (message: string): never => {
@@ -181,6 +181,16 @@ function checkValues(raw: Record<string, string | number | boolean>, current: Re
   return clean;
 }
 
+/** Writes Settings values, adding rows that are missing. The caller holds the lock and has checked the values. */
+export function putSettings(env: ShopEnv, values: Record<string, string>, publicKeys: ReadonlySet<string> = new Set()): void {
+  const rows = env.tabs.readRows('Settings');
+  for (const [key, value] of Object.entries(values)) {
+    const index = rows.findIndex((row) => (row.key ?? '').trim() === key);
+    if (index >= 0) env.tabs.updateCells('Settings', index, { value: toCell(value) });
+    else appendRow(env, 'Settings', { key, value, public: publicKeys.has(key) });
+  }
+}
+
 export function saveSettings(payload: unknown, env: ShopEnv): SettingsData {
   const { values } = parsePayload(settingsSavePayload, payload);
   const publicKeys = new Set(
@@ -192,12 +202,7 @@ export function saveSettings(payload: unknown, env: ShopEnv): SettingsData {
     const current = readSettings(env);
     const clean = checkValues(values, current);
     oldAccent = shopAccent(env, current).accentColor;
-    const rows = env.tabs.readRows('Settings');
-    for (const [key, value] of Object.entries(clean)) {
-      const index = rows.findIndex((row) => (row.key ?? '').trim() === key);
-      if (index >= 0) env.tabs.updateCells('Settings', index, { value: toCell(value) });
-      else appendRow(env, 'Settings', { key, value, public: publicKeys.has(key) });
-    }
+    putSettings(env, clean, publicKeys);
     newAccent = clean.accent_color ?? oldAccent;
   });
   if (newAccent !== oldAccent) {

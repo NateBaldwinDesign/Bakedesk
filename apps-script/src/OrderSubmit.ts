@@ -5,6 +5,8 @@
  * Inspiration photos are saved after the request is written, so a refused request never fills the baker's Drive.
  * Questions can be for certain goods or categories (P5-T02). Instant invoices come with Phase 8.
  */
+import { itemText } from '../../src/logic/printCenter';
+import { alertOwner } from './Alerts';
 import { checkDate, checkGood, stockLeft } from '../../src/logic/availability';
 import type { Good, OrderLine } from '../../src/logic/model';
 import { goodProblemText, variantText } from '../../src/logic/orderContracts';
@@ -186,10 +188,10 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
     clearStorefrontCache(env);
     logLine(env, 'info', 'order.submit', `New request ${orderNumber} from ${input.customer.name} on the storefront.`);
     const photoFolder = photosAllowed && input.photos.length > 0 ? shopFolder(env, 'drive_inspiration_id', ['Photos', 'Inspiration']) : null;
-    return { orderId, orderNumber, orderToken, total: totals?.total ?? null, photoFolder };
+    return { orderId, orderNumber, orderToken, total: totals?.total ?? null, photoFolder, lines };
   });
 
-  const { orderId, orderNumber, orderToken, total, photoFolder } = written;
+  const { orderId, orderNumber, orderToken, total, photoFolder, lines } = written;
   if (photoFolder) {
     const fileIds = savePhotos(env, photoFolder, orderNumber, input.photos);
     try {
@@ -199,5 +201,14 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
       logLine(env, 'warn', 'order.submit', `Request ${orderNumber}: its photos are in Drive (${fileIds.join(', ')}) but couldn't be added to the order (${String(error)}).`);
     }
   }
+  alertOwner(env, {
+    kind: 'request',
+    orderId,
+    orderNumber,
+    customerName: input.customer.name,
+    dueDate: input.dueDate,
+    items: lines.map((line) => ({ qty: line.qty, text: itemText(line) })),
+    total,
+  });
   return { orderNumber, total, orderToken };
 }

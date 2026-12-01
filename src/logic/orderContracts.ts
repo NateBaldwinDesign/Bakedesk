@@ -299,15 +299,16 @@ const orderIdField = z.string().trim().min(1, 'Choose an order.').max(64);
  * Emailing the customer (P5-T04). `siteUrl` is where this site lives (like https://you.github.io/Bakedesk/), so the
  * email can link to the customer's order page. Only https, or localhost while developing, and no `#` part.
  */
+export const siteUrlField = z
+  .string()
+  .trim()
+  .max(300)
+  .regex(/^(https:\/\/[^\s#"'<>]+|http:\/\/localhost(:\d+)?\/[^\s#"'<>]*)$/, 'The site address isn’t valid. Reload the app and try again.')
+  .or(z.literal(''));
+
 const emailFields = {
   email: z.boolean().default(false),
-  siteUrl: z
-    .string()
-    .trim()
-    .max(300)
-    .regex(/^(https:\/\/[^\s#"'<>]+|http:\/\/localhost(:\d+)?\/[^\s#"'<>]*)$/, 'The site address isn’t valid. Reload the app and try again.')
-    .or(z.literal(''))
-    .default(''),
+  siteUrl: siteUrlField.default(''),
 };
 const needsSiteUrl = (input: { email: boolean; siteUrl: string }) => !input.email || input.siteUrl !== '';
 const SITE_URL_MISSING = { message: 'The site address is missing. Reload the app and try again.', path: ['siteUrl'] };

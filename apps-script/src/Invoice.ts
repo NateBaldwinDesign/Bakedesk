@@ -4,6 +4,7 @@
  * code and returns only that order, the shop's look and its public payment handles and notes. Never the customer's contact
  * details, the baker's notes or anything about other orders.
  */
+import { alertOwner } from './Alerts';
 import { amountDueNow, customerCanCancel, LINK_METHODS, METHOD_SETTING } from '../../src/logic/invoice';
 import { invoiceCancelPayload, invoiceGetPayload, invoiceMarkSentPayload, type InvoiceData } from '../../src/logic/invoiceContracts';
 import { paymentMethodLabel } from '../../src/logic/orderContracts';
@@ -97,13 +98,14 @@ export function getInvoice(payload: unknown, env: ShopEnv): InvoiceData {
   if (order.invoice_sent_at !== '' && order.invoice_first_viewed_at === '') {
     env.withLock(() => updateRow(env, 'Orders', 'order_id', order.order_id, { invoice_first_viewed_at: env.now().toISOString() }));
     logLine(env, 'info', 'invoice.get', `The customer opened the invoice for order ${order.order_number}.`);
+    alertOwner(env, { kind: 'viewed', orderId: order.order_id, orderNumber: order.order_number, customerName: order.customer_name });
   }
   return invoiceData(env, order);
 }
 
 export function markSent(payload: unknown, env: ShopEnv): InvoiceData {
   const input = parsePayload(invoiceMarkSentPayload, payload);
-  return env.withLock((): InvoiceData => {
+  const { reply, order } = env.withLock(() => {
     const order = findByToken(env, input.token);
     const data = invoiceData(env, order);
     if (data.amountDue === null || data.amountDue === 0) throw new ShopError('BAD_REQUEST', 'There’s nothing to pay on this order right now.');
@@ -114,8 +116,17 @@ export function markSent(payload: unknown, env: ShopEnv): InvoiceData {
     env.cache.put(key, '1', MARK_SENT_SECONDS);
     const note = input.note === '' ? '' : `: “${input.note}”`;
     logLine(env, 'info', 'invoice.markSent', `The customer says they sent payment for order ${order.order_number} by ${paymentMethodLabel(input.method)}${note}.`);
-    return { ...data, order: { ...data.order, customerMarkedPaid: true } };
+    return { reply: { ...data, order: { ...data.order, customerMarkedPaid: true } }, order };
   });
+  alertOwner(env, {
+    kind: 'paymentSent',
+    orderId: order.order_id,
+    orderNumber: order.order_number,
+    customerName: order.customer_name,
+    method: input.method,
+    note: input.note,
+  });
+  return reply;
 }
 
 export function cancelOrder(payload: unknown, env: ShopEnv): InvoiceData {

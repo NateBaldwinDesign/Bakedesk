@@ -1,7 +1,7 @@
 /** An in-memory ShopEnv for tests: a fake clock, a fake Google token check and predictable randomness. */
 import { createHash } from 'node:crypto';
 import type { SessionRecord } from './Auth';
-import type { OutgoingEmail, ShopEnv } from './Env';
+import type { OutgoingEmail, PushMessage, ShopEnv } from './Env';
 
 export const CLIENT_ID = '1234567890-abc123.apps.googleusercontent.com';
 export const OWNER = 'baker@example.com';
@@ -21,6 +21,8 @@ export interface TestEnv extends ShopEnv {
   /** Emails sent, oldest first. */
   mailbox: OutgoingEmail[];
   mailQuota: number;
+  /** ntfy phone alerts sent, oldest first. */
+  pushes: PushMessage[];
 }
 
 export interface DriveItem {
@@ -46,6 +48,7 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
     files: new Map(),
     mailbox: [],
     mailQuota: 100,
+    pushes: [],
     tokenInfo: {
       aud: CLIENT_ID,
       iss: 'https://accounts.google.com',
@@ -158,6 +161,11 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
       send: (email) => {
         env.mailbox.push(email);
         env.mailQuota -= 1;
+      },
+    },
+    push: {
+      ntfy: (message) => {
+        env.pushes.push(message);
       },
     },
     logError: () => undefined,

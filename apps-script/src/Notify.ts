@@ -43,8 +43,8 @@ export function emailLook(env: ShopEnv, settings: Record<string, string>): Email
 
 export const orderLink = (siteUrl: string, token: string) => `${siteUrl}#/i/${token}`;
 
-const money = (cents: number) => `$${centsToDollars(cents)}`;
-const oneLine = (text: string) => text.replace(/[\r\n]+/g, ' ').trim();
+export const money = (cents: number) => `$${centsToDollars(cents)}`;
+export const oneLine = (text: string) => text.replace(/[\r\n]+/g, ' ').trim();
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
 
@@ -52,18 +52,24 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** "Saturday, December 19" from YYYY-MM-DD. */
-function longDay(date: string): string {
+export function longDay(date: string): string {
   const day = new Date(`${date}T12:00:00Z`);
   return Number.isNaN(day.getTime()) ? date : `${WEEKDAYS[day.getUTCDay()]}, ${MONTHS[day.getUTCMonth()]} ${day.getUTCDate()}`;
 }
 
-interface Layout {
+export interface Layout {
+  /** Left out when blank. */
   greeting: string;
   intro: string;
   rows: [label: string, value: string][];
   button: string;
+  /** The button shows only with a link. */
   link: string;
+  /** The last line. Defaults to inviting a reply. */
+  footer?: string;
 }
+
+const REPLY_FOOTER = 'Questions? Just reply to this email.';
 
 function html(look: EmailLook, layout: Layout): string {
   const font = 'font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif';
@@ -78,31 +84,31 @@ function html(look: EmailLook, layout: Layout): string {
     `<div style="${font};color:${look.text};max-width:560px;margin:0 auto;font-size:16px;line-height:1.5">`,
     `<div style="background:${look.accent};color:${look.textOnAccent};padding:16px 20px;font-size:20px;font-weight:700">${escapeHtml(look.shopName)}</div>`,
     '<div style="padding:20px">',
-    `<p style="margin:0 0 12px">${escapeHtml(layout.greeting)}</p>`,
+    layout.greeting ? `<p style="margin:0 0 12px">${escapeHtml(layout.greeting)}</p>` : '',
     `<p style="margin:0 0 16px">${escapeHtml(layout.intro)}</p>`,
     rows ? `<table role="presentation" style="width:100%;border-collapse:collapse;margin:0 0 20px">${rows}</table>` : '',
-    `<p style="margin:0 0 20px"><a href="${escapeHtml(layout.link)}" style="display:inline-block;background:${look.accent};color:${look.textOnAccent};padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600">${escapeHtml(layout.button)}</a></p>`,
-    '<p style="margin:0;font-size:14px">Questions? Just reply to this email.</p>',
+    layout.link === ''
+      ? ''
+      : `<p style="margin:0 0 20px"><a href="${escapeHtml(layout.link)}" style="display:inline-block;background:${look.accent};color:${look.textOnAccent};padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600">${escapeHtml(layout.button)}</a></p>`,
+    `<p style="margin:0;font-size:14px">${escapeHtml(layout.footer ?? REPLY_FOOTER)}</p>`,
     '</div></div>',
   ].join('');
 }
 
 function text(look: EmailLook, layout: Layout): string {
   return [
-    layout.greeting,
-    '',
+    ...(layout.greeting ? [layout.greeting, ''] : []),
     layout.intro,
     '',
     ...layout.rows.map(([label, value]) => `${label}: ${value}`),
     '',
-    `${layout.button}: ${layout.link}`,
-    '',
-    'Questions? Just reply to this email.',
+    ...(layout.link ? [`${layout.button}: ${layout.link}`, ''] : []),
+    layout.footer ?? REPLY_FOOTER,
     look.shopName,
   ].join('\n');
 }
 
-const build = (look: EmailLook, subject: string, layout: Layout): EmailContent => ({
+export const build = (look: EmailLook, subject: string, layout: Layout): EmailContent => ({
   subject: oneLine(subject),
   htmlBody: html(look, layout),
   body: text(look, layout),

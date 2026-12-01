@@ -260,6 +260,18 @@ const googleEnv: ShopEnv = {
     send: ({ to, subject, htmlBody, body, name, replyTo }) =>
       MailApp.sendEmail({ to, subject, htmlBody, body, name, ...(replyTo ? { replyTo } : {}) }),
   },
+  push: {
+    ntfy: (message) => {
+      const response = UrlFetchApp.fetch('https://ntfy.sh/', {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify(message),
+        muteHttpExceptions: true,
+      });
+      const code = response.getResponseCode();
+      if (code < 200 || code > 299) throw new Error(`ntfy.sh answered ${code}.`);
+    },
+  },
   logError: (line) => {
     saveProblem(line);
     // eslint-disable-next-line no-console

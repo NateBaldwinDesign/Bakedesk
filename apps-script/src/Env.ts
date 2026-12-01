@@ -2,6 +2,17 @@
 import type { ErrorCode } from '../../src/logic/contracts';
 import type { SessionRecord } from './Auth';
 
+/** One ntfy phone alert. Never holds a customer's name: ntfy.sh is someone else's server. */
+export interface PushMessage {
+  topic: string;
+  title: string;
+  message: string;
+  /** 1 (min) to 5 (max). */
+  priority: number;
+  /** Opens this link when the alert is tapped. */
+  click?: string;
+}
+
 /** One email from the baker's Gmail (plan Section 10.4). */
 export interface OutgoingEmail {
   to: string;
@@ -82,6 +93,10 @@ export interface ShopEnv {
   mail: {
     remainingQuota(): number;
     send(email: OutgoingEmail): void;
+  };
+  /** Phone alerts to the owner through ntfy.sh (P6-T01). Throws when ntfy doesn't accept the message. */
+  push: {
+    ntfy(message: PushMessage): void;
   };
   /** Records an unexpected error where only the owner can read it (Apps Script, Executions). */
   logError(line: string): void;
