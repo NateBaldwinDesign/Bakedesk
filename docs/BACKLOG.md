@@ -48,6 +48,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P5-T03 (part 3) | Receipt print: "Print or save receipt" on the customer's order page and "Print receipt" on the baker's order screen, once any payment is recorded. Black on white, with items, totals, payments and balance | `src/components/Receipt.tsx`, `src/styles/print.css`. No script change. Details in D-063 |
 | P5-T04 | Customer emails: "Send invoice" and "Record deposit"/"Mark as paid" can email the customer (a checkbox, on by default) from the baker's Gmail in the shop's accent color, with a link to their order page; "Text the link" opens Messages with the order link ready | `apps-script/src/Notify.ts`, `src/admin/orders/OrderActions.tsx`, script 0.24.1 (replace `appsscript.json`, run `authorize` to approve email). Details in D-064 |
 | P6-T01 | Owner alerts: email and ntfy phone alerts for a new request, the first time a customer opens their invoice, and "I sent payment"; tapping one opens the order. Alerts screen under More with switches, ntfy setup steps and a private topic to copy, and Send a test alert. Phone alerts leave out customer names. Settles P0-S3 (ntfy; the owner's tap-through check is still due) | `apps-script/src/Alerts.ts`, `src/admin/settings/AlertsScreen.tsx`, script 0.25.1 (tap Save alerts to store the site address; optional ntfy access token). Details in D-065 |
+| P6-T02 (part 1) | Weekly Sheet backup (Sunday 9 pm, keeps 4) and More > Backups with Back up now | `apps-script/src/Backups.ts`, `src/admin/settings/BackupScreen.tsx`, script 0.26.0 (paste the new `appsscript.json` and run `authorize`). Details in D-066 |
 
 ## Next
 
@@ -139,7 +140,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | ID | Title | Depends on |
 | --- | --- | --- |
 | P5-T01 | Storefront (all Section 10.1 sections) and request form with abuse protection | P0-S8, P3-T01, P3-T06 |
-| P6-T02 | Reminder and weekly backup triggers, quota guards | P6-T01 |
+| P6-T02 (part 2) | Reminder triggers (balance due in 2 days, pickup tomorrow; both on by default) and Gmail quota guards (keep 10 for invoices and alerts) | P6-T02 (part 1) |
 | P7-T01 | Owner setup guide with screenshots, setup error messages, update checker, `CHANGELOG.md` | P2-T01 |
 | P8-T01 | Extras by value (Section 12, Phase 8) | P5-T04 |
 | Idea | Add-ons as goods of their own, chosen per good, with suggestions such as a discount for 3 or more (owner, P5-T02; replaces question price add-ons) | P5-T02 |

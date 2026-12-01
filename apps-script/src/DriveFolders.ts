@@ -6,7 +6,7 @@ export function readSetting(env: ShopEnv, key: string): string {
   return (env.tabs.readRows('Settings').find((row) => (row.key ?? '').trim() === key)?.value ?? '').trim();
 }
 
-function writeSetting(env: ShopEnv, key: string, value: string): void {
+export function writeSetting(env: ShopEnv, key: string, value: string): void {
   if (!updateRow(env, 'Settings', 'key', key, { value })) appendRow(env, 'Settings', { key, value, public: 'FALSE' });
 }
 

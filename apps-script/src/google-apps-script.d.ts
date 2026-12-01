@@ -85,8 +85,24 @@ declare const Utilities: {
   formatDate(date: Date, timeZone: string, format: string): string;
 };
 
+interface TimeTriggerBuilder {
+  onWeekDay(day: unknown): TimeTriggerBuilder;
+  atHour(hour: number): TimeTriggerBuilder;
+  everyDays(days: number): TimeTriggerBuilder;
+  inTimezone(timezone: string): TimeTriggerBuilder;
+  create(): unknown;
+}
+
 declare const ScriptApp: {
   getOAuthToken(): string;
+  getProjectTriggers(): { getHandlerFunction(): string }[];
+  newTrigger(functionName: string): { timeBased(): TimeTriggerBuilder };
+  WeekDay: { SUNDAY: unknown };
+};
+
+/** The advanced Sheets service (Sheets API v4), turned on in appsscript.json. Only makes backup Sheets (P6-T02). */
+declare const Sheets: {
+  Spreadsheets: { create(resource: Record<string, unknown>): { spreadsheetId: string } };
 };
 
 declare const LockService: {
@@ -106,8 +122,8 @@ declare const Drive: {
   Files: {
     get(fileId: string, options: { fields: string }): { id: string; mimeType: string; trashed: boolean };
     create(resource: Record<string, unknown>, media: unknown, options: { fields: string }): { id: string };
-    update(resource: Record<string, unknown>, fileId: string): unknown;
-    list(options: { pageSize: number; fields: string }): unknown;
+    update(resource: Record<string, unknown>, fileId: string, media?: unknown, options?: Record<string, string>): unknown;
+    list(options: { pageSize: number; fields: string; q?: string }): { files?: { id: string; name: string; createdTime: string }[] };
   };
   Permissions: {
     create(resource: { role: string; type: string; allowFileDiscovery: boolean }, fileId: string): unknown;

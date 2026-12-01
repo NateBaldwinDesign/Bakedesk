@@ -87,6 +87,10 @@ export const routes: RouteObject[] = [
             lazy: async () => ({ Component: (await import('./admin/settings/AlertsScreen')).AlertsScreen }),
           },
           {
+            path: 'more/backups',
+            lazy: async () => ({ Component: (await import('./admin/settings/BackupScreen')).BackupScreen }),
+          },
+          {
             path: 'more/appearance',
             lazy: async () => ({ Component: (await import('./admin/settings/AppearanceScreen')).AppearanceScreen }),
           },

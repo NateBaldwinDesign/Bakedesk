@@ -11,6 +11,7 @@ Read this whole file before every task. It is the only always-loaded rule file. 
 
 ## The $0 rule
 Use only free tiers that need no credit card and only free open-source packages. Never add a paid service. If something seems to need payment, stop and ask.
+Before recommending or adding any outside service, check that it is free for our exact use (for example, called from the shop script on Google's shared servers, at our volume), not just that it has a free tier. Cite the source (D-065).
 
 ## Stack
 Vite 8 + React 19 + TypeScript (strict) · React Router (hash mode) · TanStack Query · Mantine 9 (core, hooks, form, dates, notifications, modals, store) · Chromagentic (Git submodule at `vendor/chromagentic`, imported as `chromagentic`) · Zod · `vite-plugin-pwa` · Vitest + React Testing Library · esbuild for the shop script · ESLint. Node 24.

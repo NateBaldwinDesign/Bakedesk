@@ -52,7 +52,7 @@ export function getSettings(env: ShopEnv): SettingsData {
 /* ---------- settings.save (D-033) ---------- */
 
 /** Keys only the script writes: counters, versions, Drive folders and picked files. */
-const MANAGED = /^(order_counter|script_version|schema_version|ntfy_topic|ntfy_token|site_url|drive_.*|logo_file_id|cover_file_id|about_image_file_id)$/;
+const MANAGED = /^(order_counter|script_version|schema_version|ntfy_topic|ntfy_token|site_url|backup_last_at|drive_.*|logo_file_id|cover_file_id|about_image_file_id)$/;
 
 type Rule = (value: string) => string;
 const refuse = (message: string): never => {

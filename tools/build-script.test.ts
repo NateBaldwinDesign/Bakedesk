@@ -162,8 +162,25 @@ describe('build:script', () => {
       getSheetByName: (name: string) => (tabs.has(name) ? makeSheet(name) : null),
       insertSheet: (name: string) => makeSheet(name),
     };
+    const triggers: { handler: string; day: string; hour: number }[] = [];
+    const ScriptApp = {
+      WeekDay: { SUNDAY: 'SUNDAY' },
+      getProjectTriggers: () => triggers.map((t) => ({ getHandlerFunction: () => t.handler })),
+      newTrigger: (handler: string) => {
+        const trigger = { handler, day: '', hour: -1 };
+        const builder = {
+          timeBased: () => builder,
+          onWeekDay: (day: string) => { trigger.day = day; return builder; },
+          atHour: (hour: number) => { trigger.hour = hour; return builder; },
+          inTimezone: () => builder,
+          create: () => { triggers.push(trigger); },
+        };
+        return builder;
+      },
+    };
     const CLIENT_ID = '1234567890-abc123.apps.googleusercontent.com';
     const script = loadInFakeAppsScript(await bundleShopScript(CLIENT_ID), {
+      ScriptApp,
       SpreadsheetApp: { getActiveSpreadsheet: () => book },
       LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => undefined }) },
       Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }) },
@@ -187,8 +204,9 @@ describe('build:script', () => {
     // A hand-edited Sheet holds real dates and booleans, not just text.
     tabs.get('Settings')?.push(['opening_day', new Date('2026-12-01T00:00:00Z'), true]);
     const before = JSON.stringify([...tabs]);
-    expect(script.setup()).toBe('Setup done. Your Sheet already had everything, so nothing changed.');
+    expect(script.setup()).toBe('Setup done. Your Sheet already had everything, so nothing changed. Weekly backups are on (Sunday nights).');
     expect(JSON.stringify([...tabs])).toBe(before);
+    expect(triggers).toEqual([{ handler: 'weeklyBackup', day: 'SUNDAY', hour: 21 }]);
     expect(JSON.parse(script.doGet({ parameter: { action: 'ping' } }).content)).toMatchObject({ data: { setupComplete: true } });
 
     // settings.get reads the real Settings cells and builds the theme with Chromagentic inside the bundle.

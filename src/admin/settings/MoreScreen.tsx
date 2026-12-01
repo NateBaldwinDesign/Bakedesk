@@ -1,5 +1,5 @@
 import { Button, Stack, Text } from '@mantine/core';
-import { IconBell, IconBuildingStore, IconCash, IconChevronRight, IconPalette } from '@tabler/icons-react';
+import { IconArchive, IconBell, IconBuildingStore, IconCash, IconChevronRight, IconPalette } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { APP_VERSION } from '../../config';
 import { ScreenPlaceholder } from '../../components/ScreenPlaceholder';
@@ -7,7 +7,7 @@ import { useAdminContext } from '../shell/AdminShell';
 import { CheckForUpdates } from './CheckForUpdates';
 import { DevicesSection } from './DevicesSection';
 
-/** Settings home: Storefront content, Payment methods, Alerts, Appearance, devices and sign-out, and the app version with a check for updates (plan Section 8). */
+/** Settings home: Storefront content, Payment methods, Alerts, Backups, Appearance, devices and sign-out, and the app version with a check for updates (plan Section 8). */
 export function MoreScreen() {
   const { shopId } = useAdminContext();
   return (
@@ -50,6 +50,18 @@ export function MoreScreen() {
         rightSection={<IconChevronRight aria-hidden size={20} />}
       >
         Alerts
+      </Button>
+      <Button
+        component={Link}
+        to="/admin/more/backups"
+        variant="default"
+        size="md"
+        justify="space-between"
+        fullWidth
+        leftSection={<IconArchive aria-hidden size={20} />}
+        rightSection={<IconChevronRight aria-hidden size={20} />}
+      >
+        Backups
       </Button>
       <Button
         component={Link}

@@ -31,11 +31,12 @@ import {
 import { submitOrder } from './OrderSubmit';
 import { getStorefront } from './Storefront';
 import { cancelOrder, getInvoice, markSent } from './Invoice';
+import { runBackup } from './Backups';
 
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.25.1';
+export const SCRIPT_VERSION = '0.26.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -69,6 +70,7 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'settings.save': (payload, env) => saveSettings(payload, env),
   'alerts.save': (payload, env) => saveAlerts(payload, env),
   'alerts.test': (payload, env) => testAlert(payload, env),
+  'backup.run': (_payload, env) => runBackup(env),
   'categories.list': (_payload, env) => listCategories(env),
   'categories.save': (payload, env) => saveCategory(payload, env),
   'faq.list': (_payload, env) => listFaq(env),

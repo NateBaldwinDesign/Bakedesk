@@ -85,6 +85,7 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 1. Copy the new script (see **Getting the script** above) and paste it over all the old code in `shop.gs`. Save.
 2. Open ⚙️ **Project Settings**, tick **Show "appsscript.json" manifest file in editor**, go back to the **Editor**, and replace everything in `appsscript.json` with the copy at `https://natebaldw.in/Bakedesk/script/appsscript.json`. Save.
 3. Run `authorize` again, as in step 3 above, so Google asks you to approve any new permissions.
+   Script 0.26.0 adds two: running on a schedule (for the weekly backup) and the Sheets service. `authorize` also turns on the weekly backup (Sunday nights). Check **More > Backups** to see the last backup, or tap **Back up now**.
    If it stops with **"Drive is not defined"** or **"Specified permissions are not sufficient"**, Apps Script is still using the old `appsscript.json`. Do step 2 again: make sure the manifest shows `drive.file` and `Drive`, press **Cmd+S**, then run `authorize` again.
 4. **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy.** The URL stays the same, so `SHOP_URL` does not change.
 5. Run `setup` once (or tap **Set up my Sheet** if the app shows it), so your Sheet gets any new tabs or columns.

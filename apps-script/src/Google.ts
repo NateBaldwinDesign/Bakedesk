@@ -10,6 +10,7 @@ import { buildShopTheme, DEFAULT_ACCENT } from '../../src/logic/theme';
 import { TABS } from '../../src/logic/schema';
 import { cellText } from '../../src/logic/sheetCells';
 import { describeSetup, runSetup } from './Setup';
+import { runBackup } from './Backups';
 
 const SESSION_COLUMNS = TABS.Sessions;
 
@@ -178,6 +179,23 @@ const driveFiles: ShopEnv['drive'] = {
   trash: (fileId) => {
     Drive.Files.update({ trashed: true }, fileId);
   },
+  createSheet: (folderId, name, tabs) => {
+    // Every cell as a plain string, so nothing in the copy turns into a formula, date or number.
+    const sheets = tabs.map((tab) => ({
+      properties: { title: tab.title },
+      data: [{ rowData: tab.rows.map((row) => ({ values: row.map((cell) => ({ userEnteredValue: { stringValue: cell } })) })) }],
+    }));
+    const { spreadsheetId } = Sheets.Spreadsheets.create({ properties: { title: name }, sheets });
+    const { parents = [] } = Drive.Files.get(spreadsheetId, { fields: 'parents' }) as { parents?: string[] };
+    Drive.Files.update({}, spreadsheetId, null, { addParents: folderId, removeParents: parents.join(',') });
+    return spreadsheetId;
+  },
+  listFiles: (folderId) =>
+    Drive.Files.list({
+      q: `'${folderId.replace(/[^A-Za-z0-9_-]/g, '')}' in parents and trashed = false`,
+      pageSize: 100,
+      fields: 'files(id,name,createdTime)',
+    }).files ?? [],
 };
 
 const toHex = (bytes: number[]) => bytes.map((byte) => (byte & 0xff).toString(16).padStart(2, '0')).join('');
@@ -305,7 +323,27 @@ export function authorize(): string {
   Session.getEffectiveUser().getEmail();
   Drive.Files.list({ pageSize: 1, fields: 'files(id)' });
   MailApp.getRemainingDailyQuota();
-  return 'Permissions approved.';
+  return `Permissions approved. ${installJobs()}`;
+}
+
+/** Scheduled jobs (P6-T02): adds any that are missing, so running it twice changes nothing. */
+function installJobs(): string {
+  const have = new Set(ScriptApp.getProjectTriggers().map((trigger) => trigger.getHandlerFunction()));
+  if (!have.has('weeklyBackup')) {
+    ScriptApp.newTrigger('weeklyBackup').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(21).inTimezone(googleEnv.timezone()).create();
+  }
+  return 'Weekly backups are on (Sunday nights).';
+}
+
+/** Run by the weekly trigger: saves a copy of the Sheet in the Backups folder. */
+export function weeklyBackup(): string {
+  try {
+    const result = runBackup(googleEnv);
+    return `Saved ${result.name}.`;
+  } catch (error) {
+    googleEnv.logError(`Weekly backup failed: ${error instanceof Error ? error.message : String(error)}`);
+    throw error;
+  }
 }
 
 /**
@@ -331,7 +369,7 @@ export function checkTheme(): string {
 
 /** Run from the Apps Script editor (or tap Set up my Sheet in the app): adds any missing tabs, columns and settings. */
 export function setup(): string {
-  const report = describeSetup(runSetup(googleEnv, SCRIPT_VERSION));
+  const report = `${describeSetup(runSetup(googleEnv, SCRIPT_VERSION))} ${installJobs()}`;
   Logger.log(report);
   return report;
 }

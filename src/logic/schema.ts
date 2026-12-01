@@ -108,6 +108,7 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('drive_recipes_id'),
     own('drive_receipts_id'),
     own('drive_backups_id'),
+    own('backup_last_at'),
     own('script_version', scriptVersion),
     own('schema_version', String(SCHEMA_VERSION)),
   ];

@@ -26,6 +26,12 @@ export interface OutgoingEmail {
   replyTo: string;
 }
 
+/** One tab of a backup Sheet: the header row first. */
+export interface BackupTab {
+  title: string;
+  rows: readonly (readonly string[])[];
+}
+
 export interface ShopEnv {
   shopName(): string;
   setupComplete(): boolean;
@@ -86,6 +92,10 @@ export interface ShopEnv {
     createDoc(folderId: string, name: string, html: string): string;
     /** A Google Doc exported as HTML. */
     exportHtml(fileId: string): string;
+    /** Makes a private Google Sheet in the folder, one tab per entry, every cell as plain text. Returns its ID. */
+    createSheet(folderId: string, name: string, tabs: readonly BackupTab[]): string;
+    /** The files BakeDesk made in the folder that aren't in the trash. */
+    listFiles(folderId: string): { id: string; name: string; createdTime: string }[];
     /** Moves a file to the Drive trash, where the baker can still restore it for 30 days. */
     trash(fileId: string): void;
   };

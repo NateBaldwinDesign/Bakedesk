@@ -1,7 +1,7 @@
 /** An in-memory ShopEnv for tests: a fake clock, a fake Google token check and predictable randomness. */
 import { createHash } from 'node:crypto';
 import type { SessionRecord } from './Auth';
-import type { OutgoingEmail, PushMessage, ShopEnv } from './Env';
+import type { BackupTab, OutgoingEmail, PushMessage, ShopEnv } from './Env';
 
 export const CLIENT_ID = '1234567890-abc123.apps.googleusercontent.com';
 export const OWNER = 'baker@example.com';
@@ -33,6 +33,9 @@ export interface DriveItem {
   linkShared: boolean;
   /** What a Doc holds, as HTML. */
   content?: string;
+  /** What a backup Sheet holds. */
+  sheet?: BackupTab[];
+  createdTime?: string;
 }
 
 export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
@@ -150,6 +153,19 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
         if (!item || item.trashed || item.content === undefined) throw new Error(`File not found: ${fileId}`);
         return item.content;
       },
+      createSheet: (folderId, name, tabs) =>
+        addDriveItem(env, {
+          name,
+          parentId: folderId,
+          folder: false,
+          trashed: false,
+          linkShared: false,
+          sheet: tabs.map((tab) => ({ title: tab.title, rows: tab.rows.map((row) => [...row]) })),
+        }),
+      listFiles: (folderId) =>
+        [...env.files.entries()]
+          .filter(([, item]) => item.parentId === folderId && !item.folder && !item.trashed)
+          .map(([id, item]) => ({ id, name: item.name, createdTime: item.createdTime ?? '' })),
       trash: (fileId) => {
         const item = env.files.get(fileId);
         if (!item) throw new Error(`File not found: ${fileId}`);
@@ -176,7 +192,7 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
 
 function addDriveItem(env: TestEnv, item: DriveItem): string {
   const id = `drive_${String(env.files.size + 1).padStart(20, '0')}`;
-  env.files.set(id, item);
+  env.files.set(id, { createdTime: new Date(env.clock.now.getTime() + env.files.size).toISOString(), ...item });
   return id;
 }
 

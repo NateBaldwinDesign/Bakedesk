@@ -27,7 +27,7 @@ describe('schema', () => {
 
   it('keeps private settings off the storefront', () => {
     const publicKeys = defaultSettings(context).filter((s) => s.public).map((s) => s.key);
-    for (const key of ['order_counter', 'ntfy_topic', 'ntfy_token', 'site_url', 'push_provider', 'notify_email_on', 'drive_root_id', 'venmo_handle', 'schema_version']) {
+    for (const key of ['order_counter', 'ntfy_topic', 'ntfy_token', 'site_url', 'backup_last_at', 'push_provider', 'notify_email_on', 'drive_root_id', 'venmo_handle', 'schema_version']) {
       expect(publicKeys).not.toContain(key);
     }
   });
