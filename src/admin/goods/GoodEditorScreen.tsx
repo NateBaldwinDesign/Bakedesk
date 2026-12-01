@@ -39,7 +39,6 @@ import { GoodPhoto } from './GoodPhoto';
 import { RecipeTab } from './RecipeTab';
 import { saveGood, storeGoods, useGoods } from './goodsApi';
 import { GOOD_TAB_LABELS, GOOD_TABS, goodTabPath, readGoodTab, type GoodTab } from './goodsViewParam';
-import { useIsWideScreen } from '../shell/useIsWideScreen';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
@@ -303,8 +302,7 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
   const online = useOnline();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const isWide = useIsWideScreen();
-  // The tab lives in the address, so the side navigation on wide screens can pick it too (D-043).
+  // The tab lives in the address, so it survives a reload. Editing one good keeps its tabs on every screen size (D-043).
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const tab = readGoodTab(searchParams);
@@ -342,27 +340,25 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
           {good ? `Edit ${good.name}` : 'New good'}
         </Title>
         <Tabs value={tab} onChange={(value) => setTab(GOOD_TABS.find((option) => option === value) ?? 'overview')}>
-          {!isWide && (
-            <Tabs.List grow>
-              {GOOD_TABS.map((option) => (
-                <Tabs.Tab key={option} value={option}>
-                  {GOOD_TAB_LABELS[option]}
-                </Tabs.Tab>
-              ))}
-            </Tabs.List>
-          )}
+          <Tabs.List grow>
+            {GOOD_TABS.map((option) => (
+              <Tabs.Tab key={option} value={option}>
+                {GOOD_TAB_LABELS[option]}
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
           {/* The recipe saves on its own, so it sits outside the good's form (forms can't nest). */}
           {tab === 'recipe' ? (
-            <Tabs.Panel value="recipe" pt={isWide ? 0 : 'md'}>
+            <Tabs.Panel value="recipe" pt="md">
               <RecipeTab shopId={shopId} good={good} ingredients={data.ingredients} />
             </Tabs.Panel>
           ) : (
             <form onSubmit={submit} noValidate>
               <Stack gap="md">
-                <Tabs.Panel value="overview" pt={isWide ? 0 : 'md'}>
+                <Tabs.Panel value="overview" pt="md">
                   <OverviewTab form={form} categories={data.categories} photo={<GoodPhoto shopId={shopId} good={good} />} />
                 </Tabs.Panel>
-                <Tabs.Panel value="sale" pt={isWide ? 0 : 'md'}>
+                <Tabs.Panel value="sale" pt="md">
                   <SaleTab form={form} />
                 </Tabs.Panel>
                 {save.isError && (

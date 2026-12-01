@@ -181,7 +181,7 @@ describe('admin', () => {
       );
     });
 
-    it('picks the Goods list, and a good’s tab, from nested links under Goods', async () => {
+    it('picks the Goods list from nested links under Goods, and keeps a good’s own tabs', async () => {
       const sourdough = {
         goodId: 'g1', name: 'Sourdough', categoryId: '', status: 'Hidden', sellable: true, priceType: 'none', price: null,
         unitLabel: '', piecesPerUnit: null, minQty: null, maxQty: null, qtyStep: null, options: [], availableDates: [],
@@ -204,13 +204,13 @@ describe('admin', () => {
 
       await userEvent.click(await screen.findByRole('link', { name: 'Sourdough' }));
       expect(await screen.findByRole('heading', { name: 'Edit Sourdough' })).toBeInTheDocument();
-      expect(screen.queryByRole('tab', { name: 'Overview' })).not.toBeInTheDocument();
-      expect(within(nav).getByText('Edit good')).toBeInTheDocument();
-      expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
-      await userEvent.click(within(nav).getByRole('link', { name: 'Sale settings' }));
-      expect(within(nav).getByRole('link', { name: 'Sale settings' })).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('tab', { name: 'Recipe' })).toBeInTheDocument();
+      expect(within(nav).queryByText('Edit good')).not.toBeInTheDocument();
+      expect(within(nav).queryByRole('link', { name: 'Sale settings' })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('tab', { name: 'Sale settings' }));
       expect(screen.getByRole('heading', { name: 'Price' })).toBeInTheDocument();
-      await userEvent.click(within(nav).getByRole('link', { name: 'Recipe' }));
+      await userEvent.click(screen.getByRole('tab', { name: 'Recipe' }));
       expect(await screen.findByText(/No ingredients yet/)).toBeInTheDocument();
     });
   });

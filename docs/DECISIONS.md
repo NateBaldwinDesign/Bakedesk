@@ -295,7 +295,8 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
   - The chosen list lives in the address (`#/admin/orders?view=requests`), so both the side links and the phone's segment tabs use it. An unknown or missing view opens Open.
   - On wide screens the segment tabs are hidden and the heading names the list ("Open orders", "Order requests", ...). Phones are unchanged.
   - The request count in the side navigation is read from the Orders list already loaded, so no extra request is sent.
-  - The same applies to every page with view tabs: Goods has its status lists (All, Active, Hidden, Archived) nested under it (`?status=`), and while a good is open, "Edit good" (or "New good") holds Overview and Sale settings (`?tab=`). On wide screens those pages hide their tabs; the Goods heading names the list ("Active goods", ...).
+  - The same applies to every list page with view tabs: Goods has its status lists (All, Active, Hidden, Archived) nested under it (`?status=`). On wide screens it hides its tabs; the heading names the list ("Active goods", ...).
+  - Focused flows keep their tabs on every screen size. Editing one good keeps its Overview, Sale settings and Recipe tabs (`?tab=`, so a reload keeps the tab); they never move into the side navigation.
   - Choices inside a form (pickup or delivery, how a good is priced, light or dark) are answers, not pages, so they stay as segment controls everywhere.
   - The current link is tinted, without a left bar, to match the visual refresh (D-042).
 - **Consequences:** Admin first load stays under 200 KB; the side navigation and its links load only on wide screens.
