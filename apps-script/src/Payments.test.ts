@@ -46,7 +46,7 @@ describe('orders.addPayment (P3-T03)', () => {
     const { env, call } = await shop();
     env.cache.put(STOREFRONT_CACHE_KEY, 'old', 300);
     const reply = data(call('orders.addPayment', { orderId: 'o1', amount: 1500, method: 'venmo', note: 'Deposit' }), ordersAddPaymentDataSchema);
-    expect(reply).toEqual({ saved: true, status: 'Confirmed', warnings: [] });
+    expect(reply).toEqual({ saved: true, status: 'Confirmed', warnings: [], email: 'off' });
 
     const payment = env.tabs.readRows('Payments')[0];
     expect(payment).toMatchObject({ order_id: 'o1', date: '2026-11-30', amount: '15.00', method: 'venmo', note: 'Deposit' });
@@ -87,7 +87,7 @@ describe('orders.addPayment (P3-T03)', () => {
   it('records a payment on an order that has no total yet without a warning', async () => {
     const { call } = await shop('Request', { total: '', deposit_required: '', balance_due: '' });
     const reply = data(call('orders.addPayment', { orderId: 'o1', amount: 500, method: 'other' }), ordersAddPaymentDataSchema);
-    expect(reply).toEqual({ saved: true, status: 'Confirmed', warnings: [] });
+    expect(reply).toEqual({ saved: true, status: 'Confirmed', warnings: [], email: 'off' });
   });
 
   it('refuses bad amounts, methods and dates, and unknown orders', async () => {
@@ -189,5 +189,78 @@ describe('orders.sendInvoice (P3-T03)', () => {
     const canceled = await shop('Canceled');
     expect(errorOf(canceled.call('orders.sendInvoice', { orderId: 'o1' }))?.code).toBe('BAD_REQUEST');
     expect(orderCells(canceled.env).invoice_token ?? '').toBe('');
+  });
+});
+
+describe('emailing the customer (P5-T04)', () => {
+  const SITE = 'https://baker.github.io/Bakedesk/';
+  const withEmail = { customer_email: 'ada@example.com' };
+
+  it('emails the invoice when asked, from the shop with replies going to the shop', async () => {
+    const { env, call } = await shop('Request', withEmail);
+    env.tabs.appendRows('Settings', [
+      { key: 'business_name', value: 'Crumb & Co' },
+      { key: 'contact_email', value: 'hello@crumb.example' },
+    ]);
+    const reply = data(call('orders.sendInvoice', { orderId: 'o1', email: true, siteUrl: SITE }), orderStatusDataSchema);
+    expect(reply).toEqual({ status: 'Pending Deposit', email: 'sent' });
+    expect(env.mailbox).toHaveLength(1);
+    const [sent] = env.mailbox;
+    expect(sent).toMatchObject({ to: 'ada@example.com', name: 'Crumb & Co', replyTo: 'hello@crumb.example' });
+    expect(sent?.htmlBody).toContain(`${SITE}#/i/${orderCells(env).invoice_token}`);
+    expect(sent?.body).toContain('Due now: $15.00');
+    expect(env.tabs.readRows('Log').some((row) => row.message === 'Emailed the invoice for order 2026-0001.')).toBe(true);
+  });
+
+  it('sends nothing when the box is off or the customer has no email', async () => {
+    const off = await shop('Request', withEmail);
+    expect(data(off.call('orders.sendInvoice', { orderId: 'o1', siteUrl: SITE }), orderStatusDataSchema).email).toBe('off');
+    expect(off.env.mailbox).toHaveLength(0);
+    const none = await shop('Request', { customer_email: 'not an email' });
+    expect(data(none.call('orders.sendInvoice', { orderId: 'o1', email: true, siteUrl: SITE }), orderStatusDataSchema)).toEqual({
+      status: 'Pending Deposit',
+      email: 'noAddress',
+    });
+    expect(none.env.mailbox).toHaveLength(0);
+  });
+
+  it('still sends the invoice when Gmail’s daily limit is reached or sending fails', async () => {
+    const limited = await shop('Request', withEmail);
+    limited.env.mailQuota = 0;
+    expect(data(limited.call('orders.sendInvoice', { orderId: 'o1', email: true, siteUrl: SITE }), orderStatusDataSchema).email).toBe('limit');
+    expect(orderCells(limited.env).invoice_sent_at).not.toBe('');
+
+    const errors: string[] = [];
+    const broken = await shop('Request', withEmail);
+    broken.env.mail.send = () => {
+      throw new Error('Service invoked too many times');
+    };
+    broken.env.logError = (line) => void errors.push(line);
+    expect(data(broken.call('orders.sendInvoice', { orderId: 'o1', email: true, siteUrl: SITE }), orderStatusDataSchema)).toEqual({
+      status: 'Pending Deposit',
+      email: 'failed',
+    });
+    expect(errors.join()).toMatch(/too many times/);
+  });
+
+  it('only links to an https site address', async () => {
+    const { env, call } = await shop('Request', withEmail);
+    for (const siteUrl of ['', 'javascript:alert(1)', 'http://baker.example/', `${SITE}#/admin`, 'https://a.example/"><script>']) {
+      expect(errorOf(call('orders.sendInvoice', { orderId: 'o1', email: true, siteUrl }))?.code).toBe('BAD_REQUEST');
+    }
+    expect(env.mailbox).toHaveLength(0);
+  });
+
+  it('emails a receipt link when a payment is saved, but not when it only warns', async () => {
+    const { env, call } = await shop('Pending Deposit', { ...withEmail, invoice_token: 'T'.repeat(32) });
+    const warned = data(call('orders.addPayment', { orderId: 'o1', amount: 4000, method: 'venmo', email: true, siteUrl: SITE }), ordersAddPaymentDataSchema);
+    expect(warned.saved).toBe(false);
+    expect(env.mailbox).toHaveLength(0);
+
+    const saved = data(call('orders.addPayment', { orderId: 'o1', amount: 1500, method: 'venmo', email: true, siteUrl: SITE }), ordersAddPaymentDataSchema);
+    expect(saved).toMatchObject({ saved: true, email: 'sent' });
+    expect(env.mailbox[0]?.body).toContain('We got your payment of $15.00');
+    expect(env.mailbox[0]?.body).toContain('Balance due: $15.00');
+    expect(env.mailbox[0]?.htmlBody).toContain(`${SITE}#/i/${'T'.repeat(32)}`);
   });
 });

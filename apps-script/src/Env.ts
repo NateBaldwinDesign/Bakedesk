@@ -2,6 +2,19 @@
 import type { ErrorCode } from '../../src/logic/contracts';
 import type { SessionRecord } from './Auth';
 
+/** One email from the baker's Gmail (plan Section 10.4). */
+export interface OutgoingEmail {
+  to: string;
+  subject: string;
+  htmlBody: string;
+  /** The plain-text version, for mail apps that don't show HTML. */
+  body: string;
+  /** The sender name, the shop's name. */
+  name: string;
+  /** Empty means replies go to the Gmail account itself. */
+  replyTo: string;
+}
+
 export interface ShopEnv {
   shopName(): string;
   setupComplete(): boolean;
@@ -64,6 +77,11 @@ export interface ShopEnv {
     exportHtml(fileId: string): string;
     /** Moves a file to the Drive trash, where the baker can still restore it for 30 days. */
     trash(fileId: string): void;
+  };
+  /** Sends from the baker's Gmail (`MailApp`), which allows about 100 recipients a day on a free account. */
+  mail: {
+    remainingQuota(): number;
+    send(email: OutgoingEmail): void;
   };
   /** Records an unexpected error where only the owner can read it (Apps Script, Executions). */
   logError(line: string): void;

@@ -63,6 +63,11 @@ declare const Session: {
   getEffectiveUser(): { getEmail(): string };
 };
 
+declare const MailApp: {
+  getRemainingDailyQuota(): number;
+  sendEmail(message: { to: string; subject: string; htmlBody: string; body: string; name: string; replyTo?: string }): void;
+};
+
 declare const UrlFetchApp: {
   fetch(
     url: string,

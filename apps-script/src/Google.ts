@@ -255,6 +255,11 @@ const googleEnv: ShopEnv = {
     remove: (key) => CacheService.getScriptCache().remove(key),
   },
   drive: driveFiles,
+  mail: {
+    remainingQuota: () => MailApp.getRemainingDailyQuota(),
+    send: ({ to, subject, htmlBody, body, name, replyTo }) =>
+      MailApp.sendEmail({ to, subject, htmlBody, body, name, ...(replyTo ? { replyTo } : {}) }),
+  },
   logError: (line) => {
     saveProblem(line);
     // eslint-disable-next-line no-console

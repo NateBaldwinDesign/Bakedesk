@@ -46,6 +46,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | P5-T03 (part 1) | Customer's private order page (`#/i/CODE`): status, items, estimate or invoice totals, Pay with Venmo, Cash App, PayPal or Zelle, "I sent payment", Cancel my order until something is paid; View your order after a request; Copy customer link and a Canceled by customer badge for the baker | `src/invoice/InvoiceScreen.tsx`, `src/logic/invoice.ts`, `apps-script/src/Invoice.ts`, script 0.22.0 (run setup for the new column). Details in D-061 |
 | P5-T03 (part 2) | Payment methods screen under More: deposit (percent, flat or none), Venmo, Cash App, PayPal and Zelle, with a warning when a name can't make a pay button; Payment notes shown to customers on their order page | `src/admin/settings/PaymentMethodsScreen.tsx`, `apps-script/src/Invoice.ts`, script 0.23.0. Details in D-062 |
 | P5-T03 (part 3) | Receipt print: "Print or save receipt" on the customer's order page and "Print receipt" on the baker's order screen, once any payment is recorded. Black on white, with items, totals, payments and balance | `src/components/Receipt.tsx`, `src/styles/print.css`. No script change. Details in D-063 |
+| P5-T04 | Customer emails: "Send invoice" and "Record deposit"/"Mark as paid" can email the customer (a checkbox, on by default) from the baker's Gmail in the shop's accent color, with a link to their order page; "Text the link" opens Messages with the order link ready | `apps-script/src/Notify.ts`, `src/admin/orders/OrderActions.tsx`, script 0.24.0 (approve the new email permission). Details in D-064 |
 
 ## Next
 
@@ -137,7 +138,6 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | ID | Title | Depends on |
 | --- | --- | --- |
 | P5-T01 | Storefront (all Section 10.1 sections) and request form with abuse protection | P0-S8, P3-T01, P3-T06 |
-| P5-T04 | Themed customer emails, share by text | P5-T03 |
 | P6-T01 | Owner email and push alerts, in-app badge | P0-S3 |
 | P6-T02 | Reminder and weekly backup triggers, quota guards | P6-T01 |
 | P7-T01 | Owner setup guide with screenshots, setup error messages, update checker, `CHANGELOG.md` | P2-T01 |

@@ -469,6 +469,14 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - The receipt is added to the page only when the button is pressed, and only shows on paper (`print.css`); while it's there it is the only thing printed. Always black on white. Saving a PDF uses the phone's print sheet; a PDF saved to Drive stays in Phase 8.
 - A plain table instead of Mantine's Table keeps the invoice page small (202.3 of 210 KB). No script change.
 
+## D-064 Customer emails and Text the link (P5-T04)
+- Plan Section 10.4: emails go from the baker's own Gmail through `MailApp`, so no email service sees customer data. Replies go to the shop's `contact_email` when it's set.
+- Owner chose: **Send invoice** shows "Email it to …" and the payment form shows "Email a receipt to …", both checkboxes **on by default**, shown only when the order has an email. With no email, the invoice box points to Text the link or Copy customer link.
+- The invoice and payment-received emails use the light theme's `accent` and `textOnAccent` for the header band and button; body text stays dark. Both link to the customer's order page (`#/i/CODE`). The browser sends its own site address; the script accepts only `https://` addresses (or `http://localhost` for testing) with no `#` or quotes.
+- An email never undoes the change. The notice says whether it was sent, there was no address, Gmail's daily limit was reached (checked first, with a Log row), or it failed (Log row).
+- Owner chose: **Text the link** shows whenever the customer has a phone number. It opens Messages with "Hi NAME, here's your order NUMBER: LINK" ready to send.
+- Script 0.24.0 needs the new "send email as you" permission: paste it, deploy, and approve when Google asks. Older scripts ignore the new fields and send nothing, so `MIN_SCRIPT_VERSION` is unchanged. Reminder emails stay in P6-T02.
+
 ## Packages
 
 | Package | Why |

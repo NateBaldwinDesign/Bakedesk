@@ -3,6 +3,7 @@ import {
   ActionIcon,
   Alert,
   Button,
+  Checkbox,
   Drawer,
   Group,
   Modal,
@@ -25,12 +26,13 @@ import { ORDER_STATUSES, type OrderStatus } from '../../logic/model';
 import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_METHODS,
+  type EmailResult,
   type OrderDetail,
   type OrderStatusData,
   type PaymentMethod,
 } from '../../logic/orderContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
-import { addPayment, deletePayment, ordersKey, sendInvoice, setOrderStatus } from './ordersApi';
+import { addPayment, deletePayment, ordersKey, sendInvoice, setOrderStatus, siteUrl } from './ordersApi';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 
@@ -41,6 +43,23 @@ interface Change {
   done: (status: OrderStatus) => string;
 }
 
+/** What to add to the notice about the customer email. Older shop scripts don't say, which reads as 'off'. */
+export function emailNote(result: EmailResult | undefined, what: string): string {
+  switch (result) {
+    case undefined:
+    case 'off':
+      return '';
+    case 'sent':
+      return ` Emailed ${what} to the customer.`;
+    case 'noAddress':
+      return ' No email on file, so nothing was emailed.';
+    case 'limit':
+      return ' Gmail’s daily email limit is reached, so nothing was emailed. Try Text the link instead.';
+    case 'failed':
+      return ' The email didn’t go out. Try Text the link instead.';
+  }
+}
+
 /** Runs one change to the order, then reloads it and says what happened. */
 function useOrderChange(shopId: string) {
   const queryClient = useQueryClient();
@@ -49,8 +68,8 @@ function useOrderChange(shopId: string) {
   const change = useMutation({
     mutationFn: ({ run }: Change) => run(),
     onMutate: () => setNotice(''),
-    onSuccess: ({ status }, { done }) => {
-      setNotice(done(status));
+    onSuccess: ({ status, email }, { done }) => {
+      setNotice(done(status) + emailNote(email, 'the invoice'));
       refresh();
     },
   });
@@ -76,7 +95,7 @@ function PaymentForm({
   shopId: string;
   order: OrderDetail;
   kind: PaymentKind;
-  onSaved: (status: OrderStatus) => void;
+  onSaved: (status: OrderStatus, email: EmailResult | undefined) => void;
 }) {
   const online = useOnline();
   const owed = amountOwed(order, kind);
@@ -84,13 +103,24 @@ function PaymentForm({
   const [method, setMethod] = useState<PaymentMethod>('venmo');
   const [date, setDate] = useState(todayDate());
   const [note, setNote] = useState('');
+  const canEmail = order.customerEmail !== '';
+  const [email, setEmail] = useState(canEmail);
   const [amountError, setAmountError] = useState('');
   const cents = Math.round(Number(amount) * 100);
   const save = useMutation({
     mutationFn: (override: boolean) =>
-      addPayment(shopId, { orderId: order.orderId, amount: cents, method, date, note: note.trim(), override }),
+      addPayment(shopId, {
+        orderId: order.orderId,
+        amount: cents,
+        method,
+        date,
+        note: note.trim(),
+        override,
+        email: email && canEmail,
+        siteUrl: siteUrl(),
+      }),
     onSuccess: (result) => {
-      if (result.saved) onSaved(result.status);
+      if (result.saved) onSaved(result.status, result.email);
     },
   });
   const warnings = save.data && !save.data.saved ? save.data.warnings : [];
@@ -131,6 +161,13 @@ function PaymentForm({
         />
         <TextInput label="Date" type="date" value={date} onChange={(event) => setDate(event.currentTarget.value)} />
         <Textarea label="Note (optional)" autosize minRows={2} maxLength={500} value={note} onChange={(event) => setNote(event.currentTarget.value)} />
+        {canEmail && (
+          <Checkbox
+            label={`Email a receipt to ${order.customerEmail}`}
+            checked={email}
+            onChange={(event) => setEmail(event.currentTarget.checked)}
+          />
+        )}
         {warnings.length > 0 && (
           <Alert color={STATUS_COLOR.warning} title="Check the amount">
             <Stack gap="sm" align="flex-start">
@@ -189,20 +226,40 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
   const busy = change.isPending;
   const unpriced = order.total === null;
 
-  const confirmInvoice = () =>
+  const confirmInvoice = () => {
+    const canEmail = order.customerEmail !== '';
+    // The confirm box's content is fixed once open, so the checkbox keeps its own state and reports here.
+    let email = canEmail;
     modals.openConfirmModal({
       title: 'Send the invoice?',
       children: (
-        <Text size="sm">
-          {order.depositRequired
-            ? `Check the total ${formatCents(order.total ?? 0)} and the deposit ${formatCents(order.depositRequired)} first.`
-            : `Check the total ${formatCents(order.total ?? 0)} first. No deposit is needed, so the order will be Confirmed.`}{' '}
-          This marks the invoice as sent. Emailing it to the customer comes in a later update.
-        </Text>
+        <Stack gap="sm">
+          <Text size="sm">
+            {order.depositRequired
+              ? `Check the total ${formatCents(order.total ?? 0)} and the deposit ${formatCents(order.depositRequired)} first.`
+              : `Check the total ${formatCents(order.total ?? 0)} first. No deposit is needed, so the order will be Confirmed.`}
+          </Text>
+          {canEmail ? (
+            <Checkbox
+              label={`Email it to ${order.customerEmail}`}
+              defaultChecked
+              onChange={(event) => {
+                email = event.currentTarget.checked;
+              }}
+            />
+          ) : (
+            <Text size="sm">No email on file. After sending, use Text the link or Copy customer link.</Text>
+          )}
+        </Stack>
       ),
-      labels: { confirm: 'Mark as sent', cancel: 'Not yet' },
-      onConfirm: () => change.mutate({ run: () => sendInvoice(shopId, order.orderId), done: (status) => `Invoice marked as sent. ${nowStatus(status)}` }),
+      labels: { confirm: 'Send invoice', cancel: 'Not yet' },
+      onConfirm: () =>
+        change.mutate({
+          run: () => sendInvoice(shopId, { orderId: order.orderId, email, siteUrl: siteUrl() }),
+          done: (status) => `Invoice sent. ${nowStatus(status)}`,
+        }),
     });
+  };
 
   const setStatus = (status: OrderStatus) =>
     change.mutate({ run: () => setOrderStatus(shopId, order.orderId, status), done: nowStatus });
@@ -326,9 +383,9 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
             shopId={shopId}
             order={order}
             kind={paying}
-            onSaved={(status) => {
+            onSaved={(status, email) => {
               setPaying(undefined);
-              report(`Payment recorded. ${nowStatus(status)}`);
+              report(`Payment recorded. ${nowStatus(status)}${emailNote(email, 'a receipt')}`);
             }}
           />
         )}

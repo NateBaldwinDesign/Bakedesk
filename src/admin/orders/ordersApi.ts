@@ -10,6 +10,7 @@ import {
   ordersSaveDataSchema,
   orderStatusDataSchema,
   type OrdersAddPaymentPayload,
+  type OrdersSendInvoicePayload,
   type OrdersListData,
   type OrdersSavePayload,
   type OrderView,
@@ -87,6 +88,9 @@ export async function setOrderStatus(shopId: string, orderId: string, status: Or
   return (await adminCall(shopId, 'orders.setStatus', { schema: orderStatusDataSchema, payload: { orderId, status } })).data;
 }
 
-export async function sendInvoice(shopId: string, orderId: string) {
-  return (await adminCall(shopId, 'orders.sendInvoice', { schema: orderStatusDataSchema, payload: { orderId } })).data;
+export async function sendInvoice(shopId: string, payload: OrdersSendInvoicePayload) {
+  return (await adminCall(shopId, 'orders.sendInvoice', { schema: orderStatusDataSchema, payload })).data;
 }
+
+/** The site's own address, so the shop script can put the order link in emails. */
+export const siteUrl = () => `${window.location.origin}${window.location.pathname}`;

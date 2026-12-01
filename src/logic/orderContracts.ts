@@ -295,6 +295,27 @@ export function goodProblemText(problem: GoodProblem, good: { name: string; minQ
 
 const orderIdField = z.string().trim().min(1, 'Choose an order.').max(64);
 
+/**
+ * Emailing the customer (P5-T04). `siteUrl` is where this site lives (like https://you.github.io/Bakedesk/), so the
+ * email can link to the customer's order page. Only https, or localhost while developing, and no `#` part.
+ */
+const emailFields = {
+  email: z.boolean().default(false),
+  siteUrl: z
+    .string()
+    .trim()
+    .max(300)
+    .regex(/^(https:\/\/[^\s#"'<>]+|http:\/\/localhost(:\d+)?\/[^\s#"'<>]*)$/, 'The site address isn’t valid. Reload the app and try again.')
+    .or(z.literal(''))
+    .default(''),
+};
+const needsSiteUrl = (input: { email: boolean; siteUrl: string }) => !input.email || input.siteUrl !== '';
+const SITE_URL_MISSING = { message: 'The site address is missing. Reload the app and try again.', path: ['siteUrl'] };
+
+/** What happened to the customer email: not asked for, sent, no email on file, Gmail's daily limit, or an error. */
+export const EMAIL_RESULTS = ['off', 'sent', 'noAddress', 'limit', 'failed'] as const;
+export type EmailResult = (typeof EMAIL_RESULTS)[number];
+
 export const ordersAddPaymentPayload = z.object({
   orderId: orderIdField,
   amount: cents.min(1, 'Enter an amount above $0.').max(10_000_000, 'Use an amount under $100,000.'),
@@ -304,7 +325,8 @@ export const ordersAddPaymentPayload = z.object({
   note: z.string().trim().max(500, 'Keep the note under 500 characters.').default(''),
   /** Record it even though it's more than the balance. */
   override: z.boolean().default(false),
-});
+  ...emailFields,
+}).refine(needsSiteUrl, SITE_URL_MISSING);
 export type OrdersAddPaymentPayload = z.input<typeof ordersAddPaymentPayload>;
 
 export const ordersAddPaymentDataSchema = z.object({
@@ -312,6 +334,8 @@ export const ordersAddPaymentDataSchema = z.object({
   saved: z.boolean(),
   status: z.enum(ORDER_STATUSES),
   warnings: z.array(z.string()),
+  /** Scripts before 0.24.0 leave it out. */
+  email: z.enum(EMAIL_RESULTS).optional(),
 });
 export type OrdersAddPaymentData = z.infer<typeof ordersAddPaymentDataSchema>;
 
@@ -325,8 +349,13 @@ export const ordersSetStatusPayload = z.object({
   status: z.enum(ORDER_STATUSES, { message: 'Choose a status.' }),
 });
 
-export const ordersSendInvoicePayload = z.object({ orderId: orderIdField });
+export const ordersSendInvoicePayload = z.object({ orderId: orderIdField, ...emailFields }).refine(needsSiteUrl, SITE_URL_MISSING);
+export type OrdersSendInvoicePayload = z.input<typeof ordersSendInvoicePayload>;
 
 /** The order's status after a payment is removed, the status is changed or the invoice is sent. */
-export const orderStatusDataSchema = z.object({ status: z.enum(ORDER_STATUSES) });
+export const orderStatusDataSchema = z.object({
+  status: z.enum(ORDER_STATUSES),
+  /** Only from orders.sendInvoice; scripts before 0.24.0 leave it out. */
+  email: z.enum(EMAIL_RESULTS).optional(),
+});
 export type OrderStatusData = z.infer<typeof orderStatusDataSchema>;

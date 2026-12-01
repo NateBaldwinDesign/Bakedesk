@@ -10,6 +10,7 @@ import { saveSessionToken } from '../auth/session';
 import { customerLink, OrderDetailScreen } from './OrderDetailScreen';
 
 const SHOP = `AKfycb${'f'.repeat(60)}`;
+const SITE_URL = `${window.location.origin}${window.location.pathname}`;
 
 const detail = (changes: Partial<OrderDetail> = {}): OrderDetail => ({
   orderId: 'o1',
@@ -139,11 +140,29 @@ describe('OrderDetailScreen', () => {
     );
   });
 
+  it('offers Text the link with a ready-made message when the customer has a phone', async () => {
+    stubShop({ 'orders.get': ok(detail()) });
+    renderScreen();
+    const text = await screen.findByRole('link', { name: 'Text the link' });
+    const href = text.getAttribute('href') ?? '';
+    expect(href.startsWith('sms:5550100100&body=')).toBe(true);
+    const body = decodeURIComponent(href.split('&body=')[1] ?? '');
+    expect(body).toBe(`Hi Ada Baker, here’s your order 1001: ${customerLink('T'.repeat(32))}`);
+  });
+
+  it('has no Text the link without a phone number', async () => {
+    stubShop({ 'orders.get': ok(detail({ customerPhone: '' })) });
+    renderScreen();
+    expect(await screen.findByRole('button', { name: 'Copy customer link' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Text the link' })).not.toBeInTheDocument();
+  });
+
   it('hides the customer link when the order has none', async () => {
     stubShop({ 'orders.get': ok(detail({ invoiceToken: '' })) });
     renderScreen();
     expect(await screen.findByRole('heading', { name: 'Order 1001' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Copy customer link' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Text the link' })).not.toBeInTheDocument();
     expect(screen.queryByText('Canceled by customer')).not.toBeInTheDocument();
   });
 
@@ -178,13 +197,45 @@ describe('OrderDetailScreen payments and status (P3-T03)', () => {
     expect(within(sheet).getByLabelText('Date')).toHaveValue(todayDate());
     await user.selectOptions(within(sheet).getByLabelText('Paid by'), 'Zelle');
     await user.type(within(sheet).getByLabelText('Note (optional)'), 'Deposit');
+    expect(within(sheet).getByRole('checkbox', { name: 'Email a receipt to ada@example.com' })).toBeChecked();
     await user.click(within(sheet).getByRole('button', { name: 'Save payment' }));
     await waitFor(() =>
       expect(lastRequest(shop, 'orders.addPayment')?.payload).toEqual({
-        orderId: 'o1', amount: 500, method: 'zelle', date: todayDate(), note: 'Deposit', override: false,
+        orderId: 'o1', amount: 500, method: 'zelle', date: todayDate(), note: 'Deposit', override: false, email: true, siteUrl: SITE_URL,
       }),
     );
     expect(await screen.findByText('Payment recorded. The order is now Confirmed.')).toBeInTheDocument();
+  });
+
+  it('says when the receipt email went out, or didn’t', async () => {
+    const user = userEvent.setup();
+    let reply: 'sent' | 'failed' = 'sent';
+    stubShop({ 'orders.get': ok(detail()), 'orders.addPayment': () => ok({ saved: true, status: 'Confirmed', warnings: [], email: reply }) });
+    renderScreen();
+    await user.click(await screen.findByRole('button', { name: 'Record deposit' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Record deposit' })).getByRole('button', { name: 'Save payment' }));
+    expect(await screen.findByText('Payment recorded. The order is now Confirmed. Emailed a receipt to the customer.')).toBeInTheDocument();
+    reply = 'failed';
+    await user.click(screen.getByRole('button', { name: 'Record deposit' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Record deposit' })).getByRole('button', { name: 'Save payment' }));
+    expect(await screen.findByText(/The email didn’t go out\. Try Text the link instead\./)).toBeInTheDocument();
+  });
+
+  it('lets the baker skip the receipt email, and has no box without an email address', async () => {
+    const user = userEvent.setup();
+    const shop = stubShop({ 'orders.get': ok(detail()), 'orders.addPayment': ok({ saved: true, status: 'Confirmed', warnings: [] }) });
+    const view = renderScreen();
+    await user.click(await screen.findByRole('button', { name: 'Record deposit' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Record deposit' });
+    await user.click(within(sheet).getByRole('checkbox', { name: 'Email a receipt to ada@example.com' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Save payment' }));
+    await waitFor(() => expect(lastRequest(shop, 'orders.addPayment')?.payload).toMatchObject({ email: false }));
+    view.unmount();
+
+    stubShop({ 'orders.get': ok(detail({ customerEmail: '' })) });
+    renderScreen();
+    await user.click(await screen.findByRole('button', { name: 'Record deposit' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Record deposit' })).queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
   it('warns about paying more than the balance and saves anyway when asked', async () => {
@@ -216,8 +267,36 @@ describe('OrderDetailScreen payments and status (P3-T03)', () => {
     await user.click(await screen.findByRole('button', { name: 'Send invoice' }));
     const check = await screen.findByRole('dialog', { name: 'Send the invoice?' });
     expect(within(check).getByText(/total \$30\.00 and the deposit \$15\.00/)).toBeInTheDocument();
-    await user.click(within(check).getByRole('button', { name: 'Mark as sent' }));
-    await waitFor(() => expect(lastRequest(shop, 'orders.sendInvoice')?.payload).toEqual({ orderId: 'o1' }));
+    expect(within(check).getByRole('checkbox', { name: 'Email it to ada@example.com' })).toBeChecked();
+    await user.click(within(check).getByRole('button', { name: 'Send invoice' }));
+    await waitFor(() => expect(lastRequest(shop, 'orders.sendInvoice')?.payload).toEqual({ orderId: 'o1', email: true, siteUrl: SITE_URL }));
+  });
+
+  it('can send the invoice without the email, and says what happened', async () => {
+    const user = userEvent.setup();
+    const shop = stubShop({ 'orders.get': ok(detail({ status: 'Request' })), 'orders.sendInvoice': ok({ status: 'Pending Deposit', email: 'off' }) });
+    renderScreen();
+    await user.click(await screen.findByRole('button', { name: 'Send invoice' }));
+    const check = await screen.findByRole('dialog', { name: 'Send the invoice?' });
+    await user.click(within(check).getByRole('checkbox', { name: 'Email it to ada@example.com' }));
+    await user.click(within(check).getByRole('button', { name: 'Send invoice' }));
+    await waitFor(() => expect(lastRequest(shop, 'orders.sendInvoice')?.payload).toMatchObject({ email: false }));
+    expect(await screen.findByText('Invoice sent. The order is now Pending Deposit.')).toBeInTheDocument();
+  });
+
+  it('says to text the link when the customer has no email', async () => {
+    const user = userEvent.setup();
+    const shop = stubShop({
+      'orders.get': ok(detail({ status: 'Request', customerEmail: '' })),
+      'orders.sendInvoice': ok({ status: 'Pending Deposit', email: 'noAddress' }),
+    });
+    renderScreen();
+    await user.click(await screen.findByRole('button', { name: 'Send invoice' }));
+    const check = await screen.findByRole('dialog', { name: 'Send the invoice?' });
+    expect(within(check).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(within(check).getByText(/No email on file/)).toBeInTheDocument();
+    await user.click(within(check).getByRole('button', { name: 'Send invoice' }));
+    await waitFor(() => expect(lastRequest(shop, 'orders.sendInvoice')?.payload).toMatchObject({ email: false }));
   });
 
   it('asks the baker to price a request before sending the invoice', async () => {

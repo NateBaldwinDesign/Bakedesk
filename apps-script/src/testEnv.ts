@@ -1,7 +1,7 @@
 /** An in-memory ShopEnv for tests: a fake clock, a fake Google token check and predictable randomness. */
 import { createHash } from 'node:crypto';
 import type { SessionRecord } from './Auth';
-import type { ShopEnv } from './Env';
+import type { OutgoingEmail, ShopEnv } from './Env';
 
 export const CLIENT_ID = '1234567890-abc123.apps.googleusercontent.com';
 export const OWNER = 'baker@example.com';
@@ -18,6 +18,9 @@ export interface TestEnv extends ShopEnv {
   sheet: Map<string, { headers: string[]; rows: string[][] }>;
   /** The fake Drive: every folder and file BakeDesk made, by ID. */
   files: Map<string, DriveItem>;
+  /** Emails sent, oldest first. */
+  mailbox: OutgoingEmail[];
+  mailQuota: number;
 }
 
 export interface DriveItem {
@@ -41,6 +44,8 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
     setupDone: false,
     sheet: new Map(),
     files: new Map(),
+    mailbox: [],
+    mailQuota: 100,
     tokenInfo: {
       aud: CLIENT_ID,
       iss: 'https://accounts.google.com',
@@ -146,6 +151,13 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
         const item = env.files.get(fileId);
         if (!item) throw new Error(`File not found: ${fileId}`);
         item.trashed = true;
+      },
+    },
+    mail: {
+      remainingQuota: () => env.mailQuota,
+      send: (email) => {
+        env.mailbox.push(email);
+        env.mailQuota -= 1;
       },
     },
     logError: () => undefined,

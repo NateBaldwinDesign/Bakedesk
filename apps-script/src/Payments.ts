@@ -12,9 +12,11 @@ import {
   type OrderStatusData,
 } from '../../src/logic/orderContracts';
 import type { OrderStatus } from '../../src/logic/model';
+import { amountDueNow } from '../../src/logic/invoice';
 import { statusAfterInvoice, statusAfterPayments } from '../../src/logic/payments';
 import { centsToDollars, type CellValue } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
+import { emailCustomer, emailLook, invoiceEmail, orderLink, paymentEmail } from './Notify';
 import { findOrder, paymentRow, type OrderRow } from './Orders';
 import { shopToday } from './Schedule';
 import { changeTotalStock, heldQty } from './Stock';
@@ -84,10 +86,23 @@ export function addPayment(payload: unknown, env: ShopEnv): OrdersAddPaymentData
       created_at: env.now().toISOString(),
     });
     const { status, changes } = afterPaymentsChanged(env, order, before);
+    const token = order.invoice_token || (input.email ? newInvoiceToken(env) : '');
     // The baker has now seen the customer's 'I sent payment', so the flag clears.
-    writeOrder(env, order, status, { ...changes, customer_marked_paid_at: '' });
+    writeOrder(env, order, status, { ...changes, customer_marked_paid_at: '', ...(token ? { invoice_token: token } : {}) });
     logLine(env, 'info', 'orders.addPayment', `Recorded ${formatDollars(input.amount)} by ${input.method} for order ${order.order_number}.`);
-    return { saved: true, status, warnings };
+    if (!input.email) return { saved: true, status, warnings, email: 'off' };
+    const paid = before + input.amount;
+    const look = emailLook(env, readSettings(env));
+    const content = paymentEmail(look, {
+      customerName: order.customer_name,
+      orderNumber: order.order_number,
+      amount: input.amount,
+      paid,
+      balance: order.total === null ? null : order.total - paid,
+      link: orderLink(input.siteUrl, token),
+    });
+    const email = emailCustomer(env, order.customer_email, look, content, `a payment receipt for order ${order.order_number}`);
+    return { saved: true, status, warnings, email };
   });
 }
 
@@ -130,8 +145,8 @@ export const newInvoiceToken = (env: ShopEnv) =>
   env.randomBytes(32).map((byte) => TOKEN_ALPHABET[byte % TOKEN_ALPHABET.length]).join('');
 
 /**
- * Marks the invoice as sent, making the order's link code if an older order has none. Emails come with P5-T04;
- * until then the baker sends the customer the order link themselves.
+ * Marks the invoice as sent, making the order's link code if an older order has none, and emails the customer when
+ * the baker asks (P5-T04). An email problem never undoes the invoice; the reply says what happened.
  */
 export function sendInvoice(payload: unknown, env: ShopEnv): OrderStatusData {
   const input = parsePayload(ordersSendInvoicePayload, payload);
@@ -141,8 +156,19 @@ export function sendInvoice(payload: unknown, env: ShopEnv): OrderStatusData {
     if (order.total === null) throw new ShopError('BAD_REQUEST', 'Price every item before sending the invoice.');
     const paid = paidSoFar(env, order.order_id);
     const status = statusAfterInvoice(order.status, { total: order.total, deposit: order.deposit_required, paid });
-    writeOrder(env, order, status, { invoice_token: order.invoice_token || newInvoiceToken(env), invoice_sent_at: env.now().toISOString() });
+    const token = order.invoice_token || newInvoiceToken(env);
+    writeOrder(env, order, status, { invoice_token: token, invoice_sent_at: env.now().toISOString() });
     logLine(env, 'info', 'orders.sendInvoice', `Marked the invoice for order ${order.order_number} as sent.`);
-    return { status };
+    if (!input.email) return { status, email: 'off' };
+    const look = emailLook(env, readSettings(env));
+    const content = invoiceEmail(look, {
+      customerName: order.customer_name,
+      orderNumber: order.order_number,
+      total: order.total,
+      amountDue: amountDueNow({ total: order.total, deposit: order.deposit_required, paid }),
+      dueDate: order.due_date,
+      link: orderLink(input.siteUrl, token),
+    });
+    return { status, email: emailCustomer(env, order.customer_email, look, content, `the invoice for order ${order.order_number}`) };
   });
 }

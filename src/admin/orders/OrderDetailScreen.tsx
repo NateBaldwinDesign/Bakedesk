@@ -130,6 +130,13 @@ function CopyCustomerLink({ token }: { token: string }) {
   );
 }
 
+/** An iPhone Messages link with the order link ready to send (plan Section 10.4). */
+export function textLink(phone: string, name: string, orderNumber: string, token: string): string {
+  const number = phone.trim().startsWith('+') ? `+${phone.replace(/\D/g, '')}` : phone.replace(/\D/g, '');
+  const message = `Hi ${name}, here’s your order ${orderNumber}: ${customerLink(token)}`;
+  return `sms:${number}&body=${encodeURIComponent(message)}`;
+}
+
 function OrderReceipt({ shopId, order }: { shopId: string; order: OrderDetail }) {
   const shop = useQuery({ queryKey: ['ping', shopId], queryFn: ({ signal }) => ping(shopId, { signal }), staleTime: 5 * 60_000 });
   return (
@@ -161,7 +168,16 @@ function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
         </Badge>
       )}
       {actionBar}
-      {order.invoiceToken && <CopyCustomerLink token={order.invoiceToken} />}
+      {order.invoiceToken && (
+        <Group gap="sm">
+          <CopyCustomerLink token={order.invoiceToken} />
+          {/\d/.test(order.customerPhone) && (
+            <Button component="a" variant="light" href={textLink(order.customerPhone, order.customerName, order.orderNumber, order.invoiceToken)}>
+              Text the link
+            </Button>
+          )}
+        </Group>
+      )}
       {order.payments.length > 0 && <OrderReceipt shopId={shopId} order={order} />}
       {order.customerMarkedPaidAt && (
         <Alert color={STATUS_COLOR.warning} title="The customer says they sent payment">
