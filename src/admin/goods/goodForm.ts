@@ -80,6 +80,19 @@ export const blankGood = (): GoodFormValues => ({
   featured: false,
 });
 
+/**
+ * The good's category as the picker knows it. A category typed into the Sheet by name is matched to its ID;
+ * one that's no longer in the Sheet becomes "No category", so saving isn't refused for a value the baker can't see.
+ */
+export function matchCategory(categoryId: string, categories: { categoryId: string; name: string }[]): string {
+  const value = categoryId.trim();
+  if (value === '') return '';
+  const match =
+    categories.find((category) => category.categoryId === value) ??
+    categories.find((category) => category.name.trim().toLowerCase() === value.toLowerCase());
+  return match?.categoryId ?? '';
+}
+
 export function goodValues(good: GoodRecord): GoodFormValues {
   return {
     name: good.name,

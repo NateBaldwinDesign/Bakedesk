@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { notifications } from '@mantine/notifications';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
@@ -206,6 +206,17 @@ describe('GoodEditorScreen', () => {
     expect(sentRequests(shop).find((request) => request.action === 'goods.save')?.payload).toMatchObject({
       good: { goodId: 'g1', categoryId: 'bread', allergens: 'Wheat', price: 1250 },
     });
+  });
+
+  it('clears a category that’s no longer in the Sheet, so the good can still be saved', async () => {
+    const shop = stubShop({ 'goods.list': ok(data([good({ categoryId: 'cat-old' })])), 'goods.save': ok({ ...data([good()]), goodId: 'g1' }) });
+    renderAt('/admin/goods/g1');
+    expect(await screen.findByText(/category in your Sheet wasn’t found/)).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Category' })).toHaveValue('');
+    await userEvent.click(screen.getByRole('button', { name: 'Save good' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).find((request) => request.action === 'goods.save')?.payload).toMatchObject({ good: { categoryId: '' } }),
+    );
   });
 
   it('says when the good isn’t in the Sheet', async () => {

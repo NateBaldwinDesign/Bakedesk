@@ -428,6 +428,10 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - More has a "Check for updates" button under the app version. It says whether you have the latest version, a newer one is on its way, or the phone is offline.
 - Phones still on an older version need one manual refresh to get this fix: swipe the app away and reopen it.
 
+## D-058 A good's missing category no longer blocks saving
+- Owner report: saving a good failed with "That category is no longer in the Sheet" even after refreshing. The good's category cell held a value that matched no category, so the picker showed "No category" while the old value was still sent.
+- The good editor now matches the category by ID, or by name if it was typed into the Sheet. If nothing matches, it starts as "No category" with a note saying so. The script's check is unchanged.
+
 ## Packages
 
 | Package | Why |

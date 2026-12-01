@@ -34,7 +34,7 @@ import { GOOD_STATUSES, type GoodRecord, type GoodsData } from '../../logic/good
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { ordersKey } from '../orders/ordersApi';
 import { useAdminContext } from '../shell/AdminShell';
-import { blankGood, goodRules, goodValues, newChoice, newOption, toGoodPayload, type GoodFormValues } from './goodForm';
+import { blankGood, goodRules, goodValues, matchCategory, newChoice, newOption, toGoodPayload, type GoodFormValues } from './goodForm';
 import { GoodPhoto } from './GoodPhoto';
 import { RecipeTab } from './RecipeTab';
 import { saveGood, storeGoods, useGoods } from './goodsApi';
@@ -60,7 +60,23 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function OverviewTab({ form, categories, photo }: { form: Form; categories: GoodsData['categories']; photo: ReactNode }) {
+function OverviewTab({
+  form,
+  categories,
+  lostCategory,
+  photo,
+}: {
+  form: Form;
+  categories: GoodsData['categories'];
+  lostCategory: boolean;
+  photo: ReactNode;
+}) {
+  const categoryHelp =
+    categories.length === 0
+      ? 'Add categories in the Categories tab of your Sheet.'
+      : lostCategory
+        ? 'The category in your Sheet wasn’t found, so this good has none. Choose one, or save to keep none.'
+        : undefined;
   return (
     <Stack gap="md">
       {photo}
@@ -75,7 +91,7 @@ function OverviewTab({ form, categories, photo }: { form: Form; categories: Good
       />
       <NativeSelect
         label="Category"
-        description={categories.length === 0 ? 'Add categories in the Categories tab of your Sheet.' : undefined}
+        description={categoryHelp}
         data={[{ value: '', label: 'No category' }, ...categories.map((category) => ({ value: category.categoryId, label: category.name }))]}
         {...form.getInputProps('categoryId')}
       />
@@ -313,7 +329,7 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
   const tab = readGoodTab(searchParams);
   const setTab = (next: GoodTab) => void navigate(goodTabPath(location.pathname, next), { replace: true });
   const form = useForm<GoodFormValues>({
-    initialValues: good ? goodValues(good) : blankGood(),
+    initialValues: good ? { ...goodValues(good), categoryId: matchCategory(good.categoryId, data.categories) } : blankGood(),
     validate: goodRules,
   });
 
@@ -361,7 +377,11 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
             <form onSubmit={submit} noValidate>
               <Stack gap="md">
                 <Tabs.Panel value="overview" pt="md">
-                  <OverviewTab form={form} categories={data.categories} photo={<GoodPhoto shopId={shopId} good={good} />} />
+                  <OverviewTab
+                    form={form}
+                    categories={data.categories}
+                    lostCategory={good !== undefined && good.categoryId.trim() !== '' && matchCategory(good.categoryId, data.categories) === ''}
+                    photo={<GoodPhoto shopId={shopId} good={good} />} />
                 </Tabs.Panel>
                 <Tabs.Panel value="sale" pt="md">
                   <SaleTab form={form} />

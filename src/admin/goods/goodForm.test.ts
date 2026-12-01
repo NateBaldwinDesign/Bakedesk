@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatCents } from '../../components/formatMoney';
 import type { GoodRecord } from '../../logic/goodsContracts';
-import { blankGood, filterGoods, goodRules, goodValues, moveItem, onStorefront, priceText, toGoodPayload } from './goodForm';
+import { blankGood, filterGoods, goodRules, goodValues, matchCategory, moveItem, onStorefront, priceText, toGoodPayload } from './goodForm';
 
 const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   goodId: 'g1',
@@ -99,5 +99,13 @@ describe('goodForm', () => {
     expect(filterGoods(goods, { ...all, categoryId: 'bread' }).map((g) => g.goodId)).toEqual(['g1']);
     expect(filterGoods(goods, { ...all, status: 'Hidden' }).map((g) => g.goodId)).toEqual(['g2']);
     expect(filterGoods(goods, { ...all, sellableOnly: true }).map((g) => g.goodId)).toEqual(['g1']);
+  });
+
+  it('matches a good’s category by ID, or by a name typed into the Sheet, and drops one that’s gone', () => {
+    const categories = [{ categoryId: 'cat-1', name: 'Breads' }];
+    expect(matchCategory('cat-1', categories)).toBe('cat-1');
+    expect(matchCategory(' breads ', categories)).toBe('cat-1');
+    expect(matchCategory('cat-old', categories)).toBe('');
+    expect(matchCategory('', categories)).toBe('');
   });
 });
