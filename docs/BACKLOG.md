@@ -134,7 +134,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | ID | Title | Depends on |
 | --- | --- | --- |
 | P5-T01 | Storefront (all Section 10.1 sections) and request form with abuse protection | P0-S8, P3-T01, P3-T06 |
-| P5-T03 | Invoice page, "I sent payment", receipt print | P3-T03 |
+| P5-T03 | Invoice page, "I sent payment", receipt print. Also (owner, D-060): the customer gets their private order link right after sending a request, showing status, items and payments, with "Cancel my request" until a deposit is paid | P3-T03 |
 | P5-T04 | Themed customer emails, share by text | P5-T03 |
 | P6-T01 | Owner email and push alerts, in-app badge | P0-S3 |
 | P6-T02 | Reminder and weekly backup triggers, quota guards | P6-T01 |

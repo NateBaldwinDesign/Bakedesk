@@ -440,6 +440,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - Orders the baker added before script 0.21.0 never took stock, so canceling one of them gives back stock it never took. Check the Goods tab after canceling an old order.
 - Script 0.21.0. The app accepts older scripts (questions without a scope count as shop-wide), so `MIN_SCRIPT_VERSION` is unchanged.
 
+## D-060 Customers see and cancel their order through a private link
+- Owner: customers "have no way to see their order again ... and no way to cancel within the app." Customer sign-in stays out of scope for v1 (plan Section 1): it would widen the security surface and shut out customers without Google accounts.
+- Instead, P5-T03 gives each request its private order link (the invoice token, 24+ random characters) as soon as it is sent. The page shows the status, items and payments, and later the invoice.
+- Owner chose: the customer can cancel directly until a deposit is paid. After that, the page says to contact the baker. Canceling gives back held stock (D-059).
+
 ## Packages
 
 | Package | Why |
