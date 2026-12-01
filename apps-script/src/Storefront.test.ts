@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { storefrontDataSchema } from '../../src/logic/storefrontContracts';
+import { handleRequest } from './Main';
+import { STOREFRONT_CACHE_KEY } from './Settings';
+import { signedInShop } from './testEnv';
+
+async function shop() {
+  const { env, call } = await signedInShop();
+  const visit = () => {
+    const reply = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);
+    if (!reply.ok) throw new Error(reply.error.message);
+    return storefrontDataSchema.parse(reply.data);
+  };
+  return { env, call, visit };
+}
+
+const setSetting = (env: Awaited<ReturnType<typeof shop>>['env'], key: string, value: string) => {
+  const rows = env.tabs.readRows('Settings');
+  const index = rows.findIndex((row) => row.key === key);
+  env.tabs.updateCells('Settings', index, { value });
+};
+
+describe('storefront.get (P5-T01)', () => {
+  it('needs no sign-in and shows only what customers may see', async () => {
+    const { env, visit } = await shop();
+    setSetting(env, 'tagline', 'Small-batch bakes');
+    setSetting(env, 'venmo_handle', 'secret-venmo');
+    setSetting(env, 'announcement_text', 'Closed Thanksgiving week');
+    setSetting(env, 'social_links_json', '[{"label":"Instagram","url":"https://instagram.com/bakes"}]');
+    env.tabs.appendRows('Categories', [
+      { category_id: 'c2', name: 'Pies', sort: '2', active: 'TRUE' },
+      { category_id: 'c1', name: 'Cookies', description: 'By the dozen', sort: '1', active: 'TRUE' },
+      { category_id: 'c3', name: 'Old', sort: '3', active: 'FALSE' },
+    ]);
+    env.tabs.appendRows('Goods', [
+      { good_id: 'g1', name: 'Apple Pie', category_id: 'c2', price: '30', sort: '1', internal_notes: 'Use Honeycrisp', recipe_url: 'https://docs.google.com/x' },
+      { good_id: 'g2', name: 'Hidden Tart', status: 'Hidden', sort: '2' },
+      { good_id: 'g3', name: 'Staff Bread', sellable: 'FALSE', sort: '3' },
+      { good_id: 'g4', name: 'Fudge', stock_mode: 'total', stock: '2', featured: 'TRUE', sort: '4' },
+    ]);
+    env.tabs.appendRows('Faq', [
+      { faq_id: 'f2', question: 'Delivery?', answer: 'Nearby only.', sort: '2', active: 'TRUE' },
+      { faq_id: 'f1', question: 'Gluten free?', answer: 'Not yet.', sort: '1', active: 'TRUE' },
+      { faq_id: 'f3', question: 'Off', answer: 'x', sort: '3', active: 'FALSE' },
+    ]);
+
+    const data = visit();
+    expect(data.shop).toMatchObject({ tagline: 'Small-batch bakes', announcement: '', paused: false });
+    expect(data.shop.socialLinks).toEqual([{ label: 'Instagram', url: 'https://instagram.com/bakes' }]);
+    expect(data.categories).toEqual([
+      { categoryId: 'c1', name: 'Cookies', description: 'By the dozen' },
+      { categoryId: 'c2', name: 'Pies', description: '' },
+    ]);
+    expect(data.goods.map((good) => good.name)).toEqual(['Apple Pie', 'Fudge']);
+    expect(data.goods[0]).toMatchObject({ price: 3000, stockLeft: null });
+    expect(data.goods[1]).toMatchObject({ featured: true, stockLeft: 2 });
+    expect(data.faq.map((item) => item.faqId)).toEqual(['f1', 'f2']);
+    expect(data.theme.roles.light.accent).toMatch(/^#/);
+
+    const text = JSON.stringify(data);
+    for (const secret of ['secret-venmo', 'Honeycrisp', 'docs.google.com', 'baker@example.com', 'Hidden Tart', 'Staff Bread']) {
+      expect(text).not.toContain(secret);
+    }
+  });
+
+  it('shows the announcement only when it is on, and the paused flag', async () => {
+    const { env, visit } = await shop();
+    setSetting(env, 'announcement_text', 'Closed Thanksgiving week');
+    setSetting(env, 'announcement_on', 'TRUE');
+    setSetting(env, 'paused', 'TRUE');
+    expect(visit().shop).toMatchObject({ announcement: 'Closed Thanksgiving week', paused: true });
+  });
+
+  it('drops social links it cannot read instead of failing', async () => {
+    const { env, visit } = await shop();
+    setSetting(env, 'social_links_json', 'not json');
+    expect(visit().shop.socialLinks).toEqual([]);
+  });
+
+  it('keeps a copy for a minute, and app saves clear it', async () => {
+    const { env, call, visit } = await shop();
+    expect(visit().shop.tagline).toBe('');
+    setSetting(env, 'tagline', 'Typed in the Sheet');
+    expect(visit().shop.tagline).toBe('');
+    call('settings.save', { values: { tagline: 'Saved in the app' } });
+    expect(env.cache.get(STOREFRONT_CACHE_KEY)).toBeNull();
+    expect(visit().shop.tagline).toBe('Saved in the app');
+  });
+});

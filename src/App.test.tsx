@@ -37,8 +37,21 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('storefront home page', () => {
   it('shows the storefront at the site root, with a Baker sign-in link and no admin tabs', async () => {
+    stubShop({
+      ...SIGNED_IN,
+      'storefront.get': ok({
+        shop: {
+          name: 'Rise Bakery', tagline: '', announcement: '', paused: false, currency: 'USD', logoUrl: '', coverUrl: '',
+          aboutText: '', aboutImageUrl: '', policiesText: '', contactEmail: '', contactPhone: '', socialLinks: [],
+        },
+        theme: buildShopTheme('#4F5D2F'),
+        categories: [],
+        goods: [],
+        faq: [],
+      }),
+    });
     const router = renderAt('/');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Storefront' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Rise Bakery' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
 
     await userEvent.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Baker sign-in' }));

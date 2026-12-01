@@ -1,0 +1,106 @@
+/** The public storefront (plan Section 10.1, P5-T01): everything customers see, kept in the script cache for a minute. */
+import { z } from 'zod';
+import { DRIVE_FILE_ID, drivePhotoUrl } from '../../src/logic/drive';
+import { boolCell } from '../../src/logic/sheetCells';
+import { socialLinkSchema, storefrontDataSchema, type PublicGood, type StorefrontData } from '../../src/logic/storefrontContracts';
+import type { GoodRecord } from '../../src/logic/goodsContracts';
+import type { ShopEnv } from './Env';
+import { readGoods } from './Goods';
+import { readSettings, shopAccent, STOREFRONT_CACHE_KEY } from './Settings';
+import { listCategories, listFaq } from './SetupData';
+import { shopTheme } from './Theme';
+
+/** The owner chose one minute, so edits typed straight into the Sheet show up soon (P5-T01). */
+export const STOREFRONT_CACHE_SECONDS = 60;
+/** CacheService refuses values over 100 KB. */
+const MAX_CACHED_CHARS = 90_000;
+
+const yes = (text: string | undefined) => boolCell.safeParse(text ?? '').data ?? false;
+const photoUrl = (fileId: string | undefined) => (fileId && DRIVE_FILE_ID.test(fileId.trim()) ? drivePhotoUrl(fileId.trim()) : '');
+const httpsOnly = (url: string) => (/^https:\/\/\S+$/.test(url.trim()) ? url.trim() : '');
+
+function socialLinks(text: string | undefined) {
+  try {
+    const parsed = z.array(socialLinkSchema).safeParse(JSON.parse(text || '[]'));
+    return parsed.success ? parsed.data.filter((link) => httpsOnly(link.url) !== '') : [];
+  } catch {
+    return [];
+  }
+}
+
+function publicGood(good: GoodRecord): PublicGood {
+  return {
+    goodId: good.goodId,
+    name: good.name,
+    categoryId: good.categoryId,
+    priceType: good.priceType,
+    price: good.price,
+    unitLabel: good.unitLabel,
+    minQty: good.minQty,
+    maxQty: good.maxQty,
+    qtyStep: good.qtyStep,
+    options: good.options,
+    availableDates: good.availableDates,
+    availableWeekdays: good.availableWeekdays,
+    stockMode: good.stockMode,
+    description: good.description,
+    allergens: good.allergens,
+    imageUrl: httpsOnly(good.imageUrl),
+    featured: good.featured,
+    allowInspirationPhotos: good.allowInspirationPhotos,
+    stockLeft: good.stockMode === 'total' ? Math.max(0, good.stock ?? 0) : null,
+  };
+}
+
+function buildStorefront(env: ShopEnv): StorefrontData {
+  const settings = readSettings(env);
+  const { accentColor } = shopAccent(env, settings);
+  const announcement = yes(settings.announcement_on) ? (settings.announcement_text ?? '').trim() : '';
+  return {
+    shop: {
+      name: (settings.business_name ?? '').trim() || env.shopName(),
+      tagline: settings.tagline ?? '',
+      announcement,
+      paused: yes(settings.paused),
+      currency: settings.currency || 'USD',
+      logoUrl: photoUrl(settings.logo_file_id),
+      coverUrl: photoUrl(settings.cover_file_id),
+      aboutText: settings.about_text ?? '',
+      aboutImageUrl: photoUrl(settings.about_image_file_id),
+      policiesText: settings.policies_text ?? '',
+      contactEmail: settings.contact_email ?? '',
+      contactPhone: settings.contact_phone ?? '',
+      socialLinks: socialLinks(settings.social_links_json),
+    },
+    theme: shopTheme(env, accentColor),
+    categories: listCategories(env)
+      .categories.filter((category) => category.active)
+      .map(({ categoryId, name, description }) => ({ categoryId, name, description })),
+    goods: readGoods(env, 'storefront.get')
+      .rows.filter((good) => good.status === 'Active' && good.sellable)
+      .map(publicGood),
+    faq: listFaq(env)
+      .faq.filter((item) => item.active && item.question.trim() !== '')
+      .map(({ faqId, question, answer }) => ({ faqId, question, answer })),
+  };
+}
+
+function cachedStorefront(env: ShopEnv): StorefrontData | null {
+  const text = env.cache.get(STOREFRONT_CACHE_KEY);
+  if (text === null) return null;
+  try {
+    const parsed = storefrontDataSchema.safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getStorefront(env: ShopEnv): StorefrontData {
+  const hit = cachedStorefront(env);
+  if (hit) return hit;
+  const data = buildStorefront(env);
+  const text = JSON.stringify(data);
+  if (text.length <= MAX_CACHED_CHARS) env.cache.put(STOREFRONT_CACHE_KEY, text, STOREFRONT_CACHE_SECONDS);
+  return data;
+}

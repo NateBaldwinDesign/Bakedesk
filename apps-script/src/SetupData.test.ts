@@ -17,7 +17,7 @@ const errorText = (reply: ApiResponse) => (reply.ok ? '' : reply.error.message);
 
 describe('admin actions (P2-T03)', () => {
   it('lists only the actions anyone may call as public', () => {
-    expect(PUBLIC_ACTION_NAMES.sort()).toEqual(['auth.login', 'auth.pairRedeem', 'ping']);
+    expect(PUBLIC_ACTION_NAMES.sort()).toEqual(['auth.login', 'auth.pairRedeem', 'ping', 'storefront.get']);
   });
 
   it('refuses every admin action without a session, and with a made-up one', () => {

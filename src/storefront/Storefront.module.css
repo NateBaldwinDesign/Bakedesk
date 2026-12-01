@@ -1,0 +1,14 @@
+/* Customer text can be long and typed with line breaks. */
+.prose {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wrap {
+  overflow-wrap: anywhere;
+}
+
+/* Section jumps land below the notch. */
+.section {
+  scroll-margin-top: max(var(--mantine-spacing-md), env(safe-area-inset-top));
+}

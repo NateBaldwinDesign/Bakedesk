@@ -28,8 +28,8 @@ export const BUDGETS: Budget[] = [
   {
     name: 'Storefront first load',
     routes: ['src/storefront/StorefrontScreen.tsx'],
-    // The owner set 185 KB after spike S8: React, React Router and Mantine alone are about 125 KB (D-027).
-    maxKb: 185,
+    // D-027 set 185 KB; D-052: the owner raised it to 225 KB for the full storefront and request form.
+    maxKb: 225,
     enforced: true,
   },
   {

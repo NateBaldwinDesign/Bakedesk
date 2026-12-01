@@ -382,6 +382,15 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** Script 0.17.0. The owner runs `setup` once in Apps Script to get the tabs, then checks both formulas in the real Sheet.
 - **Date:** 2026-12-01
 
+## D-052 Storefront page (P5-T01 part 1)
+- Split into 4 parts (owner): 1 the read-only page, 2 the good sheet and request cart, 3 the request form and `order.submit`, 4 inspiration photos.
+- New public action `storefront.get` (script 0.18.0) sends only what customers see: shop name, tagline, announcement (only when switched on), paused flag, currency, photos, About, Policies, contact, social links, theme, active categories, Active and sellable goods, and active FAQ entries. Public settings come from a fixed list in `apps-script/src/Storefront.ts`, not the Sheet's `public` column, so a mistaken cell can never leak a private setting.
+- The reply is cached for 1 minute (owner), so hand edits in the Sheet show within a minute; every save from the app clears it at once.
+- Sold-out goods stay on the menu with a "Sold out" label; "Only N left" shows at 5 or fewer (owner). Stock counts are sent only for goods with a total stock limit.
+- Goods with no category, or a switched-off one, show under "More" ("Menu" when there are no categories). Empty categories are hidden.
+- Category chips wrap onto new lines instead of scrolling sideways; this is easier on a phone and keeps ScrollArea (about 5 KB) out of the page.
+- Storefront size limit raised from 185 KB to 225 KB (owner: "raise-225"), leaving room for the request form. Part 1 measures 196.5 KB.
+
 ## Packages
 
 | Package | Why |
