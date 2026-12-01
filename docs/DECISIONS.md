@@ -422,6 +422,12 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - Owner: "Show the photos on the order page (tap to zoom)". The order page now shows them in an "Inspiration photos" section; tapping one opens it full screen. `orders.get` returns photo links (`photoUrls`) instead of a count.
 - The photo shrinker moved to `src/components/photo.ts` so the storefront and the goods editor share it.
 
+## D-057 Check for updates
+- Owner: "When I open the PWA on my phone it's always behind". The Home Screen app on iPhone usually wakes up from memory without reloading, so the service worker never looked for a new version.
+- The app now asks for a new version each time it comes back to the front and every hour while open. When one is found, it reloads by the D-055 rules.
+- More has a "Check for updates" button under the app version. It says whether you have the latest version, a newer one is on its way, or the phone is offline.
+- Phones still on an older version need one manual refresh to get this fix: swipe the app away and reopen it.
+
 ## Packages
 
 | Package | Why |

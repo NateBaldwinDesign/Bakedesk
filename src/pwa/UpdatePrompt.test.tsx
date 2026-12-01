@@ -5,9 +5,14 @@ import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../tests/renderWithProviders';
 import { UpdatePrompt } from './UpdatePrompt';
 
-const sw = vi.hoisted(() => ({ needRefresh: false, update: vi.fn(async () => {}) }));
+const sw = vi.hoisted(() => ({
+  needRefresh: false,
+  update: vi.fn(async () => {}),
+  registration: { installing: null, waiting: null, update: vi.fn(async () => {}) },
+}));
 vi.mock('virtual:pwa-register/react', () => ({
-  useRegisterSW: () => ({
+  useRegisterSW: (options?: { onRegisteredSW?: (url: string, registration: unknown) => void }) => ({
+    ...(options?.onRegisteredSW?.('sw.js', sw.registration), {}),
     needRefresh: [sw.needRefresh, vi.fn()],
     offlineReady: [false, vi.fn()],
     updateServiceWorker: sw.update,
@@ -38,6 +43,7 @@ function arrive() {
 afterEach(() => {
   sw.needRefresh = false;
   sw.update.mockClear();
+  sw.registration.update.mockClear();
   hidden.mockReturnValue('visible');
 });
 
@@ -71,5 +77,16 @@ describe('UpdatePrompt (D-055)', () => {
 
     fireEvent(window, new Event('hashchange'));
     expect(sw.update).toHaveBeenCalledWith(true);
+  });
+
+  it('checks for a new version each time the app comes back to the front', () => {
+    renderWithProviders(<App />);
+    sw.registration.update.mockClear();
+    hidden.mockReturnValue('hidden');
+    fireEvent(document, new Event('visibilitychange'));
+    expect(sw.registration.update).not.toHaveBeenCalled();
+    hidden.mockReturnValue('visible');
+    fireEvent(document, new Event('visibilitychange'));
+    expect(sw.registration.update).toHaveBeenCalledTimes(1);
   });
 });

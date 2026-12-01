@@ -4,9 +4,10 @@ import { Link } from 'react-router';
 import { APP_VERSION } from '../../config';
 import { ScreenPlaceholder } from '../../components/ScreenPlaceholder';
 import { useAdminContext } from '../shell/AdminShell';
+import { CheckForUpdates } from './CheckForUpdates';
 import { DevicesSection } from './DevicesSection';
 
-/** Settings home: Storefront content, Appearance, devices and sign-out, and the app version (plan Section 8). */
+/** Settings home: Storefront content, Appearance, devices and sign-out, and the app version with a check for updates (plan Section 8). */
 export function MoreScreen() {
   const { shopId } = useAdminContext();
   return (
@@ -39,9 +40,12 @@ export function MoreScreen() {
         Appearance
       </Button>
       <DevicesSection shopId={shopId} />
-      <Text size="sm" c="dimmed">
-        App version {APP_VERSION}
-      </Text>
+      <Stack gap={0}>
+        <Text size="sm" c="dimmed">
+          App version {APP_VERSION}
+        </Text>
+        <CheckForUpdates />
+      </Stack>
     </Stack>
   );
 }
