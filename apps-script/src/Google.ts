@@ -279,26 +279,32 @@ const googleEnv: ShopEnv = {
     send: ({ to, subject, htmlBody, body, name, replyTo }) =>
       MailApp.sendEmail({ to, subject, htmlBody, body, name, ...(replyTo ? { replyTo } : {}) }),
   },
-  push: {
-    ntfy: (message, accessToken) => {
-      const response = UrlFetchApp.fetch('https://ntfy.sh/', {
+  telegram: (botToken, method, params) => {
+    const hide = (text: string) => text.split(botToken).join('…').slice(0, 200);
+    let response: ReturnType<typeof UrlFetchApp.fetch>;
+    try {
+      response = UrlFetchApp.fetch(`https://api.telegram.org/bot${botToken}/${method}`, {
         method: 'post',
         contentType: 'application/json',
-        payload: JSON.stringify(message),
+        payload: JSON.stringify(params),
         muteHttpExceptions: true,
-        ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
       });
-      const code = response.getResponseCode();
-      if (code < 200 || code > 299) {
-        let reason: string;
-        try {
-          reason = String((JSON.parse(response.getContentText()) as { error?: unknown }).error ?? '');
-        } catch {
-          reason = '';
-        }
-        throw new Error(`ntfy.sh answered ${code}${reason ? `: ${reason.slice(0, 200)}` : ''}.`);
-      }
-    },
+    } catch (error) {
+      // Google's own errors repeat the address, and the address holds the token, so the original isn't kept as a cause.
+      // eslint-disable-next-line preserve-caught-error
+      throw new Error(`Couldn’t reach Telegram: ${hide(error instanceof Error ? error.message : String(error))}`);
+    }
+    let body: { ok?: unknown; result?: unknown; description?: unknown } = {};
+    try {
+      body = JSON.parse(response.getContentText()) as typeof body;
+    } catch {
+      body = {};
+    }
+    if (body.ok !== true) {
+      const reason = hide(String(body.description ?? ''));
+      throw new Error(`Telegram answered ${response.getResponseCode()}${reason ? `: ${reason}` : ''}.`);
+    }
+    return body.result;
   },
   logError: (line) => {
     saveProblem(line);

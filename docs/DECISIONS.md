@@ -517,6 +517,15 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - Script 0.27.0. After pasting, run `setup` once: it adds the two Orders columns and the 8 am trigger. Until then the Orders list asks for setup (as in D-060).
 - Next: phone alerts move from ntfy to Telegram (P6-T03). The owner chose: paste the bot token, send the bot a message, tap Connect (the script finds the chat with `getUpdates`); phone alerts leave out customer names. The Telegram Bot API is free and its limits are per bot, not per server address.
 
+## D-069 Phone alerts by Telegram (P6-T03)
+- Replaces ntfy (D-065), which isn't free when sending from Google's shared servers. Checked first, as the owner asked: Telegram's Bot FAQ (https://core.telegram.org/bots/faq, "My bot is hitting limits") says bots message people at no cost, and its limits are per bot and per chat (about 1 message a second in one chat), not per server address. BakeDesk sends a few alerts a day. Its Bot API page (https://core.telegram.org/bots/api#getting-updates) says messages to a bot wait at most 24 hours, so the owner taps Connect within a day of tapping Start.
+- The owner makes their own bot with @BotFather and pastes its token on More > Alerts. The script checks it with Telegram (`getMe`) before saving and stores the bot's name. The token is in the private `telegram_token` Settings key: the app only ever sees `saved`, `settings.save` can't change it, and it's taken out of any error text.
+- **Connect** (new admin action `alerts.connectTelegram`) reads the bot's waiting messages (`getUpdates`), saves the newest private chat (`telegram_chat_id`, `telegram_chat_name`) and says hello there. The screen shows "Connected to NAME" so the owner can tell if a stranger messaged the bot first, and Connect again fixes it. A new token starts unconnected.
+- Alerts are one message: the title, then the details, with an **Open in BakeDesk** button when the site address is saved. Invoice-opened alerts arrive without a sound. Still no customer names (D-065).
+- Owner chose: turning phone alerts off **keeps** the bot and connection, so turning them back on needs no setup. And `setup` **clears the old ntfy rows**: it takes out `ntfy_topic` and `ntfy_token` and changes a `push_provider` of `ntfy` to `none` (Sheet schema version 2).
+- No new permission: Telegram uses the "connect to an external service" permission the script already has. Script 0.28.0. `MIN_SCRIPT_VERSION` is unchanged; on an older script, saving Telegram or tapping Connect asks for a script update.
+- The plan sections that still mention ntfy (spec 02, 03, 04, 10, 12, 13) are replaced by this decision.
+
 ## Packages
 
 | Package | Why |

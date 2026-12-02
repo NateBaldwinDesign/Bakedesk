@@ -11,10 +11,11 @@ import { saveSessionToken } from '../auth/session';
 import { AlertsScreen } from './AlertsScreen';
 
 const SHOP = `AKfycb${'a'.repeat(60)}`;
-const TOPIC = 'bakedesk-abcdefghijkmnpqrstuvwx';
+const BOT_TOKEN = `123456789:AAH${'x1Y_'.repeat(8)}`;
+const BOT = { push_provider: 'telegram', telegram_token: 'saved', telegram_bot: 'crumb_alerts_bot' };
 
 const settings = (values: Record<string, string> = {}): SettingsData => ({
-  settings: { notify_email_on: 'TRUE', push_provider: 'none', ntfy_topic: '', site_url: '', ...values },
+  settings: { notify_email_on: 'TRUE', push_provider: 'none', site_url: '', ...values },
   accentColor: DEFAULT_ACCENT,
   accentInvalid: false,
   theme: buildShopTheme(DEFAULT_ACCENT),
@@ -45,22 +46,21 @@ afterEach(() => {
 
 describe('AlertsScreen', () => {
   it.each(['light', 'dark'] as const)('saves the alert choices with this site’s address, in %s mode', async (colorScheme) => {
-    const shop = stubShop({ 'settings.get': ok(settings()), 'alerts.save': ok(settings({ push_provider: 'ntfy', ntfy_topic: TOPIC })) });
+    const shop = stubShop({ 'settings.get': ok(settings()), 'alerts.save': ok(settings({ push_provider: 'telegram' })) });
     renderScreen({ colorScheme, accent: '#2255aa' });
     expect(await screen.findByRole('switch', { name: /^Email me/ })).toBeChecked();
     expect(screen.getByRole('link', { name: 'Back to More' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('switch', { name: /^Phone alerts with the ntfy app/ }));
+    await userEvent.click(screen.getByRole('switch', { name: /^Phone alerts with Telegram/ }));
+    expect(screen.getByText(/send \/newbot/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save alerts' }));
     expect(await screen.findByText('Alerts saved')).toBeInTheDocument();
     expect(payloadOf(shop, 'alerts.save')).toEqual({
       emailOn: true,
-      push: 'ntfy',
+      push: 'telegram',
       siteUrl: `${window.location.origin}${window.location.pathname}`,
       reminderBalance: true,
       reminderPickup: true,
     });
-    expect(screen.getByText(TOPIC)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Copy topic' })).toBeInTheDocument();
   });
 
   it('shows the saved reminder choices and saves a change', async () => {
@@ -74,58 +74,69 @@ describe('AlertsScreen', () => {
     await waitFor(() => expect(payloadOf(shop, 'alerts.save')).toMatchObject({ reminderBalance: false, reminderPickup: false }));
   });
 
-  it('shows the ntfy steps only once phone alerts are saved', async () => {
-    stubShop({ 'settings.get': ok(settings()) });
+  it('sends a pasted bot token once, then shows how to connect the bot', async () => {
+    const shop = stubShop({ 'settings.get': ok(settings({ push_provider: 'telegram' })), 'alerts.save': ok(settings(BOT)) });
     renderScreen();
-    await userEvent.click(await screen.findByRole('switch', { name: /^Phone alerts with the ntfy app/ }));
-    expect(screen.queryByText(TOPIC)).not.toBeInTheDocument();
-    expect(screen.getByText(/Save to get your private topic/)).toBeInTheDocument();
-  });
-
-  it('sends a pasted ntfy access token once, and says when one is saved', async () => {
-    const token = 'tk_abcdefghijklmnopqrstuvwxyz123';
-    const shop = stubShop({
-      'settings.get': ok(settings({ push_provider: 'ntfy', ntfy_topic: TOPIC })),
-      'alerts.save': ok(settings({ push_provider: 'ntfy', ntfy_topic: TOPIC, ntfy_token: 'saved' })),
-    });
-    renderScreen();
-    await userEvent.type(await screen.findByLabelText(/ntfy access token/), token);
+    await userEvent.type(await screen.findByLabelText(/Bot token/), BOT_TOKEN);
     await userEvent.click(screen.getByRole('button', { name: 'Save alerts' }));
-    expect(await screen.findByText(/A token is saved/)).toBeInTheDocument();
-    expect(payloadOf(shop, 'alerts.save')).toMatchObject({ ntfyToken: token });
-    expect(screen.getByLabelText(/ntfy access token/)).toHaveValue('');
+    expect(await screen.findByText(/@crumb_alerts_bot is saved/)).toBeInTheDocument();
+    expect(payloadOf(shop, 'alerts.save')).toMatchObject({ telegramToken: BOT_TOKEN });
+    expect(screen.getByLabelText(/Bot token/)).toHaveValue('');
+    expect(screen.getByRole('link', { name: 'Open @crumb_alerts_bot in Telegram' })).toHaveAttribute('href', 'https://t.me/crumb_alerts_bot');
+    expect(screen.getByRole('button', { name: 'Connect' })).toBeInTheDocument();
   });
 
-  it('removes the saved token when phone alerts are turned off', async () => {
+  it('connects the bot and shows who it’s connected to', async () => {
+    let connected = false;
     const shop = stubShop({
-      'settings.get': ok(settings({ push_provider: 'ntfy', ntfy_topic: TOPIC, ntfy_token: 'saved' })),
-      'alerts.save': ok(settings()),
+      'settings.get': () => ok(settings(connected ? { ...BOT, telegram_chat_id: '7001', telegram_chat_name: 'Nate' } : BOT)),
+      'alerts.connectTelegram': () => {
+        connected = true;
+        return ok({ name: 'Nate' });
+      },
     });
+    renderScreen();
+    await userEvent.click(await screen.findByRole('button', { name: 'Connect' }));
+    expect(await screen.findByText(/Connected to Nate/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Connect again' })).toBeInTheDocument();
+    expect(payloadOf(shop, 'alerts.connectTelegram')).toEqual({});
+  });
+
+  it('says to message the bot first when nobody has', async () => {
+    stubShop({ 'settings.get': ok(settings(BOT)), 'alerts.connectTelegram': ok({ name: null }) });
+    renderScreen();
+    await userEvent.click(await screen.findByRole('button', { name: 'Connect' }));
+    expect(await screen.findByText(/hasn’t had a message yet/)).toBeInTheDocument();
+  });
+
+  it('keeps the bot when phone alerts are turned off', async () => {
+    const shop = stubShop({ 'settings.get': ok(settings(BOT)), 'alerts.save': ok(settings()) });
     renderScreen();
     await userEvent.click(await screen.findByRole('switch', { name: /^Phone alerts/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Save alerts' }));
-    await waitFor(() => expect(payloadOf(shop, 'alerts.save')).toMatchObject({ push: 'none', ntfyToken: '' }));
+    await waitFor(() => expect(payloadOf(shop, 'alerts.save')).toMatchObject({ push: 'none' }));
+    expect(payloadOf(shop, 'alerts.save')).not.toHaveProperty('telegramToken');
   });
 
   it('checks the token looks right before saving', async () => {
-    const shop = stubShop({ 'settings.get': ok(settings({ push_provider: 'ntfy', ntfy_topic: TOPIC })) });
+    const shop = stubShop({ 'settings.get': ok(settings({ push_provider: 'telegram' })) });
     renderScreen();
-    await userEvent.type(await screen.findByLabelText(/ntfy access token/), 'hello');
+    await userEvent.type(await screen.findByLabelText(/Bot token/), 'hello');
     await userEvent.click(screen.getByRole('button', { name: 'Save alerts' }));
-    expect(await screen.findByText(/starts with tk_/)).toBeInTheDocument();
+    expect(await screen.findByText(/doesn’t look like a Telegram bot token/)).toBeInTheDocument();
     expect(payloadOf(shop, 'alerts.save')).toBeUndefined();
   });
 
   it('sends a test alert and says what happened', async () => {
     const shop = stubShop({
-      'settings.get': ok(settings({ push_provider: 'ntfy', ntfy_topic: TOPIC })),
-      'alerts.test': ok({ email: 'sent', push: 'failed', pushProblem: 'ntfy.sh answered 429: limit reached.' }),
+      'settings.get': ok(settings(BOT)),
+      'alerts.test': ok({ email: 'sent', push: 'failed', pushProblem: 'Telegram answered 403: Forbidden: bot was blocked by the user.' }),
     });
     renderScreen();
     await userEvent.click(await screen.findByRole('button', { name: 'Send a test alert' }));
     expect(await screen.findByText('Email: sent. Check your inbox.')).toBeInTheDocument();
     expect(screen.getByText(/Phone alert: didn’t send/)).toBeInTheDocument();
-    expect(screen.getByText(/ntfy.sh answered 429: limit reached/)).toBeInTheDocument();
+    expect(screen.getByText(/Telegram answered 403: Forbidden/)).toBeInTheDocument();
     expect(payloadOf(shop, 'alerts.test')).toEqual({});
   });
 

@@ -5,7 +5,10 @@
 import { DEFAULT_ACCENT } from './theme';
 
 /** Bump when a tab or column is added, so `setup` can record which layout the Sheet has. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
+
+/** Settings rows an older version made and setup now removes: ntfy gave way to Telegram (D-069). */
+export const RETIRED_SETTINGS = ['ntfy_topic', 'ntfy_token'] as const;
 
 const STAMPS = ['created_at', 'updated_at'] as const;
 
@@ -100,8 +103,10 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('order_counter', '0'),
     own('notify_email_on', 'TRUE'),
     own('push_provider', 'none'),
-    own('ntfy_topic'),
-    own('ntfy_token'),
+    own('telegram_token'),
+    own('telegram_bot'),
+    own('telegram_chat_id'),
+    own('telegram_chat_name'),
     own('site_url'),
     own('reminder_balance_on', 'TRUE'),
     own('reminder_pickup_on', 'TRUE'),

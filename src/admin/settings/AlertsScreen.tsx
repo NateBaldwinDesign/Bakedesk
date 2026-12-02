@@ -1,16 +1,16 @@
-import { Alert, Button, Code, CopyButton, Group, List, Paper, Skeleton, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Button, Group, List, Paper, Skeleton, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ApiError, friendlyError } from '../../api/client';
 import { useOnline } from '../../components/OfflineBanner';
-import type { AlertsTestData } from '../../logic/alertContracts';
+import { TELEGRAM_TOKEN_PATTERN, type AlertsTestData } from '../../logic/alertContracts';
 import type { SettingsData } from '../../logic/contracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { siteUrl } from '../orders/ordersApi';
 import { useAdminContext } from '../shell/AdminShell';
 import { BackToMore } from './BackToMore';
-import { saveAlerts, sendTestAlert, settingsKey, useShopSettings } from './settingsApi';
+import { connectTelegram, saveAlerts, sendTestAlert, settingsKey, useShopSettings } from './settingsApi';
 
 const errorText = (error: unknown) => {
   if (error instanceof ApiError && error.code === 'NOT_FOUND') {
@@ -19,7 +19,7 @@ const errorText = (error: unknown) => {
   return error instanceof ApiError ? error.message : friendlyError(error);
 };
 
-const TOKEN_PATTERN = /^tk_[A-Za-z0-9]{20,60}$/;
+const BOT_NAME = /^[A-Za-z0-9_]{5,64}$/;
 
 const EMAIL_RESULT: Record<AlertsTestData['email'], string> = {
   off: 'Email: off.',
@@ -29,38 +29,92 @@ const EMAIL_RESULT: Record<AlertsTestData['email'], string> = {
 };
 const PUSH_RESULT: Record<AlertsTestData['push'], string> = {
   off: 'Phone alert: off.',
-  sent: 'Phone alert: sent. Check the ntfy app.',
+  sent: 'Phone alert: sent. Check Telegram.',
   failed: 'Phone alert: didn’t send. Try again in a few minutes.',
 };
 
-function NtfySteps({ topic }: { topic: string }) {
+/** Connecting the owner's own bot: Telegram keeps the Start message for a day, so Connect finds it (D-069). */
+function TelegramConnect({ shopId, bot, chatName }: { shopId: string; bot: string; chatName: string }) {
+  const queryClient = useQueryClient();
+  const online = useOnline();
+  const connect = useMutation({
+    mutationFn: () => connectTelegram(shopId),
+    onSuccess: (result) => {
+      if (result.name !== null) void queryClient.invalidateQueries({ queryKey: settingsKey(shopId) });
+    },
+  });
+  return (
+    <Stack gap="sm">
+      {chatName !== '' ? (
+        <Text size="sm" role="status">
+          Connected to {chatName} on Telegram. If that isn’t you, message your bot from your own phone and tap Connect again.
+        </Text>
+      ) : (
+        <Text size="sm">Open your bot, tap Start, then come back here within a day and tap Connect.</Text>
+      )}
+      <Group>
+        {BOT_NAME.test(bot) && (
+          <Button component="a" variant="light" href={`https://t.me/${bot}`} target="_blank" rel="noreferrer">
+            Open @{bot} in Telegram
+          </Button>
+        )}
+        <Button variant={chatName === '' ? 'filled' : 'default'} onClick={() => connect.mutate()} loading={connect.isPending} disabled={!online || connect.isPending}>
+          {chatName === '' ? 'Connect' : 'Connect again'}
+        </Button>
+      </Group>
+      {connect.data?.name === null && (
+        <Alert color={STATUS_COLOR.warning} title="Not connected yet">
+          Your bot hasn’t had a message yet. Open it, tap Start, then tap Connect again.
+        </Alert>
+      )}
+      {connect.isError && (
+        <Alert color={STATUS_COLOR.error} title="Couldn’t connect">
+          {errorText(connect.error)}
+        </Alert>
+      )}
+    </Stack>
+  );
+}
+
+function TelegramSteps({ shopId, saved, token, tokenProblem, onToken }: {
+  shopId: string;
+  saved: SettingsData['settings'];
+  token: string;
+  tokenProblem: string | null;
+  onToken: (value: string) => void;
+}) {
+  const bot = (saved.telegram_bot ?? '').trim();
+  const tokenSaved = (saved.telegram_token ?? '') !== '';
   return (
     <Paper withBorder p="md">
       <Stack gap="sm">
         <Title order={3} size="h4">
-          Set up the ntfy app
+          Set up your Telegram bot
         </Title>
-        <List type="ordered" spacing="xs">
-          <List.Item>Install the free ntfy app from the App Store.</List.Item>
-          <List.Item>Open it and tap +.</List.Item>
-          <List.Item>Paste your topic below. Leave “Use another server” off.</List.Item>
-          <List.Item>Tap Subscribe, then allow notifications.</List.Item>
-        </List>
-        <Text size="sm">Your private topic:</Text>
-        <Code block style={{ wordBreak: 'break-all' }}>
-          {topic}
-        </Code>
-        <Group>
-          <CopyButton value={topic}>
-            {({ copied, copy }) => (
-              <Button variant="light" onClick={copy}>
-                {copied ? 'Copied' : 'Copy topic'}
-              </Button>
-            )}
-          </CopyButton>
-        </Group>
+        {!tokenSaved && (
+          <List type="ordered" spacing="xs">
+            <List.Item>Install the free Telegram app and sign up.</List.Item>
+            <List.Item>In Telegram, search for @BotFather, tap Start, then send /newbot and pick any name.</List.Item>
+            <List.Item>BotFather replies with a token. Copy it, paste it below and tap Save alerts.</List.Item>
+          </List>
+        )}
+        <TextInput
+          label="Bot token"
+          description={tokenSaved ? `Your bot @${bot} is saved. Paste a new token only to change bots.` : 'It looks like 123456789:AAH… Keep it private.'}
+          autoCapitalize="none"
+          autoCorrect="off"
+          autoComplete="off"
+          maxLength={80}
+          value={token}
+          error={tokenProblem}
+          onChange={(event) => onToken(event.currentTarget.value)}
+        />
+        {tokenSaved && <TelegramConnect shopId={shopId} bot={bot} chatName={(saved.telegram_chat_name ?? '').trim()} />}
         <Text size="sm" c="dimmed">
-          Keep the topic private: anyone who has it can read your alerts. Phone alerts never include customer names.
+          Phone alerts never include customer names.{' '}
+          <Anchor href="https://core.telegram.org/bots/faq" target="_blank" rel="noreferrer" size="sm">
+            Telegram bots are free.
+          </Anchor>
         </Text>
       </Stack>
     </Paper>
@@ -72,23 +126,21 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   const online = useOnline();
   const saved = data.settings;
   const [emailOn, setEmailOn] = useState(saved.notify_email_on !== 'FALSE');
-  const [pushOn, setPushOn] = useState(saved.push_provider === 'ntfy');
+  const [pushOn, setPushOn] = useState(saved.push_provider === 'telegram');
   const [reminderBalance, setReminderBalance] = useState(saved.reminder_balance_on !== 'FALSE');
   const [reminderPickup, setReminderPickup] = useState(saved.reminder_pickup_on !== 'FALSE');
   const [token, setToken] = useState('');
   const [tokenProblem, setTokenProblem] = useState<string | null>(null);
-  const topic = saved.push_provider === 'ntfy' ? (saved.ntfy_topic ?? '').trim() : '';
-  const tokenSaved = (saved.ntfy_token ?? '') !== '';
 
   const save = useMutation({
-    mutationFn: (ntfyToken: string | undefined) =>
+    mutationFn: (telegramToken: string | undefined) =>
       saveAlerts(shopId, {
         emailOn,
-        push: pushOn ? 'ntfy' : 'none',
+        push: pushOn ? 'telegram' : 'none',
         siteUrl: siteUrl(),
         reminderBalance,
         reminderPickup,
-        ...(ntfyToken === undefined ? {} : { ntfyToken }),
+        ...(telegramToken === undefined ? {} : { telegramToken }),
       }),
     onSuccess: (result) => {
       queryClient.setQueryData(settingsKey(shopId), result);
@@ -99,12 +151,13 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   const test = useMutation({ mutationFn: () => sendTestAlert(shopId) });
   const submit = () => {
     const entered = token.trim();
-    if (pushOn && entered !== '' && !TOKEN_PATTERN.test(entered)) {
-      setTokenProblem('That doesn’t look like an ntfy access token. It starts with tk_.');
+    if (pushOn && entered !== '' && !TELEGRAM_TOKEN_PATTERN.test(entered)) {
+      setTokenProblem('That doesn’t look like a Telegram bot token. BotFather sends one like 123456789:AAH…');
       return;
     }
     setTokenProblem(null);
-    save.mutate(!pushOn ? '' : entered === '' ? undefined : entered);
+    // Turning phone alerts off keeps the bot, so turning them back on needs no setup.
+    save.mutate(pushOn && entered !== '' ? entered : undefined);
   };
 
   return (
@@ -116,31 +169,12 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         onChange={(event) => setEmailOn(event.currentTarget.checked)}
       />
       <Switch
-        label="Phone alerts with the ntfy app"
-        description="The same alerts on your phone's lock screen, through the free ntfy app."
+        label="Phone alerts with Telegram"
+        description="The same alerts on your phone's lock screen, from your own free Telegram bot."
         checked={pushOn}
         onChange={(event) => setPushOn(event.currentTarget.checked)}
       />
-      {pushOn && (
-        <TextInput
-          label="ntfy access token"
-          description={
-            tokenSaved
-              ? 'A token is saved. Paste a new one only to replace it.'
-              : 'Recommended. Sign up for a free account at ntfy.sh, open Account, then Access tokens, and create one. Without it, ntfy often refuses alerts from Google’s shared servers.'
-          }
-          placeholder="tk_…"
-          autoCapitalize="none"
-          autoCorrect="off"
-          autoComplete="off"
-          maxLength={80}
-          value={token}
-          error={tokenProblem}
-          onChange={(event) => setToken(event.currentTarget.value)}
-        />
-      )}
-      {pushOn && topic === '' && <Text size="sm">Save to get your private topic and the setup steps.</Text>}
-      {pushOn && topic !== '' && <NtfySteps topic={topic} />}
+      {pushOn && <TelegramSteps shopId={shopId} saved={saved} token={token} tokenProblem={tokenProblem} onToken={setToken} />}
 
       <Stack gap="sm">
         <Title order={3} size="h4">
@@ -191,7 +225,7 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
           <Stack gap={4} role="status">
             <Text size="sm">{EMAIL_RESULT[test.data.email]}</Text>
             <Text size="sm">{PUSH_RESULT[test.data.push]}</Text>
-            {test.data.pushProblem && <Text size="sm">ntfy said: {test.data.pushProblem}</Text>}
+            {test.data.pushProblem && <Text size="sm">{test.data.pushProblem}</Text>}
           </Stack>
         )}
         {test.isError && (
@@ -204,7 +238,7 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   );
 }
 
-/** Owner alerts by email and ntfy (plan Section 10.3, P6-T01). */
+/** Owner alerts by email and Telegram (plan Section 10.3, P6-T01, P6-T03). */
 export function AlertsScreen() {
   const { shopId } = useAdminContext();
   const settings = useShopSettings(shopId);

@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiResponse } from '../../src/logic/contracts';
 import { settingsDataSchema } from '../../src/logic/contracts';
-import { alertsTestDataSchema } from '../../src/logic/alertContracts';
-import { OWNER, signedInShop } from './testEnv';
+import { alertsConnectDataSchema, alertsTestDataSchema } from '../../src/logic/alertContracts';
+import { BOT_TOKEN, OWNER, signedInShop } from './testEnv';
 
 const TOKEN = 'Abc123'.repeat(5) + 'xy';
 const SITE = 'https://baker.example/Bakedesk/';
 const errorOf = (reply: ApiResponse) => (reply.ok ? null : reply.error);
 
-/** A shop with one good and one sent invoice, and alerts by email and ntfy. */
+/** A message someone sent the bot, as Telegram's getUpdates lists it. */
+const chatMessage = (chatId: number, firstName: string, type = 'private') => ({
+  update_id: chatId,
+  message: { message_id: 1, date: 1, text: '/start', chat: { id: chatId, type, first_name: firstName }, from: { id: chatId, first_name: firstName } },
+});
+const sentText = (sent: Record<string, unknown> | undefined) => String(sent?.text ?? '');
+
+/** A shop with one good and one sent invoice, and alerts by email and a connected Telegram bot. */
 async function shop() {
   const signedIn = await signedInShop();
   const { env, call } = signedIn;
@@ -32,9 +39,12 @@ async function shop() {
       invoice_sent_at: '2026-11-29T10:00:00Z',
     },
   ]);
-  const saved = call('alerts.save', { emailOn: true, push: 'ntfy', siteUrl: SITE });
+  const saved = call('alerts.save', { emailOn: true, push: 'telegram', siteUrl: SITE, telegramToken: BOT_TOKEN });
   if (!saved.ok) throw new Error(saved.error.message);
-  const topic = settingsDataSchema.parse(saved.data).settings.ntfy_topic ?? '';
+  env.bot.updates.push(chatMessage(7001, 'Nate'));
+  const connected = call('alerts.connectTelegram');
+  if (!connected.ok) throw new Error(connected.error.message);
+  env.bot.sent.length = 0;
   const submit = () =>
     visit('order.submit', {
       customer: { name: 'Ada Baker', email: 'ada@example.com', phone: '' },
@@ -49,55 +59,85 @@ async function shop() {
       website: '',
       elapsedMs: 20_000,
     });
-  return { ...signedIn, visit, topic, submit };
+  return { ...signedIn, visit, submit };
 }
 
-describe('alerts.save (P6-T01)', () => {
-  it('saves the choices and the site address, and makes a private ntfy topic once', async () => {
-    const { env, call, topic } = await shop();
-    expect(topic).toMatch(/^bakedesk-[a-z0-9]{24}$/);
+describe('alerts.save and alerts.connectTelegram (P6-T01, P6-T03)', () => {
+  it('saves the choices, checks the bot token with Telegram and keeps it secret', async () => {
+    const { env, call } = await shop();
     const settings = () => Object.fromEntries(env.tabs.readRows('Settings').map((row) => [row.key, row.value]));
-    expect(settings()).toMatchObject({ notify_email_on: 'TRUE', push_provider: 'ntfy', site_url: SITE });
-    call('alerts.save', { emailOn: false, push: 'none', siteUrl: SITE });
-    call('alerts.save', { emailOn: false, push: 'ntfy', siteUrl: SITE });
-    expect(settings()).toMatchObject({ notify_email_on: 'FALSE', push_provider: 'ntfy', ntfy_topic: topic });
+    expect(settings()).toMatchObject({
+      notify_email_on: 'TRUE',
+      push_provider: 'telegram',
+      site_url: SITE,
+      telegram_token: BOT_TOKEN,
+      telegram_bot: 'crumb_alerts_bot',
+      telegram_chat_id: '7001',
+      telegram_chat_name: 'Nate',
+    });
+    const reply = call('settings.get');
+    expect(JSON.stringify(reply)).not.toContain(BOT_TOKEN);
+    expect(settingsDataSchema.parse((reply as { data: unknown }).data).settings.telegram_token).toBe('saved');
   });
 
-  it('refuses bad input and callers who aren’t signed in', async () => {
+  it('keeps the bot and its connection when phone alerts are turned off, and forgets both when the token is removed', async () => {
+    const { env, call } = await shop();
+    const settings = () => Object.fromEntries(env.tabs.readRows('Settings').map((row) => [row.key, row.value]));
+    call('alerts.save', { emailOn: false, push: 'none', siteUrl: SITE });
+    expect(settings()).toMatchObject({ push_provider: 'none', telegram_token: BOT_TOKEN, telegram_chat_id: '7001' });
+    call('alerts.save', { emailOn: false, push: 'telegram', siteUrl: SITE, telegramToken: BOT_TOKEN });
+    expect(settings()).toMatchObject({ telegram_chat_id: '7001' });
+    call('alerts.save', { emailOn: false, push: 'none', siteUrl: SITE, telegramToken: '' });
+    expect(settings()).toMatchObject({ telegram_token: '', telegram_bot: '', telegram_chat_id: '', telegram_chat_name: '' });
+  });
+
+  it('refuses a token Telegram doesn’t know, and a new bot needs connecting again', async () => {
+    const { env, call } = await shop();
+    const other = `987654321:BBH${'z9Q-'.repeat(8)}`;
+    const refused = errorOf(call('alerts.save', { emailOn: true, push: 'telegram', siteUrl: SITE, telegramToken: other }));
+    expect(refused?.code).toBe('BAD_REQUEST');
+    expect(refused?.message).toContain('Telegram didn’t accept that bot token');
+    expect(refused?.message).not.toContain(other);
+    env.bot.token = other;
+    call('alerts.save', { emailOn: true, push: 'telegram', siteUrl: SITE, telegramToken: other });
+    const settings = Object.fromEntries(env.tabs.readRows('Settings').map((row) => [row.key, row.value]));
+    expect(settings).toMatchObject({ telegram_token: other, telegram_chat_id: '', telegram_chat_name: '' });
+  });
+
+  it('connects to the newest private chat, says hello there, and says when nobody has messaged the bot', async () => {
+    const { env, call } = await shop();
+    env.bot.updates.length = 0;
+    expect(alertsConnectDataSchema.parse((call('alerts.connectTelegram') as { data: unknown }).data)).toEqual({ name: null });
+    env.bot.updates.push(chatMessage(8001, 'Old'), chatMessage(-5, 'A group', 'group'), chatMessage(8002, '=Sam'));
+    expect(alertsConnectDataSchema.parse((call('alerts.connectTelegram') as { data: unknown }).data)).toEqual({ name: '=Sam' });
+    const settings = Object.fromEntries(env.tabs.readRows('Settings').map((row) => [row.key, row.value]));
+    expect(settings).toMatchObject({ telegram_chat_id: '8002', telegram_chat_name: "'=Sam" });
+    expect(env.bot.sent.at(-1)).toMatchObject({ chat_id: '8002' });
+    expect(sentText(env.bot.sent.at(-1))).toContain('BakeDesk is connected');
+  });
+
+  it('refuses bad input, connecting with no token, and callers who aren’t signed in', async () => {
     const { call, visit } = await shop();
-    expect(errorOf(call('alerts.save', { emailOn: true, push: 'onesignal', siteUrl: SITE }))?.code).toBe('BAD_REQUEST');
+    expect(errorOf(call('alerts.save', { emailOn: true, push: 'ntfy', siteUrl: SITE }))?.code).toBe('BAD_REQUEST');
     expect(errorOf(call('alerts.save', { emailOn: true, push: 'none', siteUrl: 'javascript:alert(1)' }))?.code).toBe('BAD_REQUEST');
+    expect(errorOf(call('alerts.save', { emailOn: true, push: 'telegram', siteUrl: SITE, telegramToken: 'not a token' }))?.code).toBe('BAD_REQUEST');
     expect(errorOf(visit('alerts.save', { emailOn: true, push: 'none', siteUrl: SITE }))?.code).toBe('UNAUTHORIZED');
     expect(errorOf(visit('alerts.test'))?.code).toBe('UNAUTHORIZED');
+    expect(errorOf(visit('alerts.connectTelegram'))?.code).toBe('UNAUTHORIZED');
+    call('alerts.save', { emailOn: true, push: 'none', siteUrl: SITE, telegramToken: '' });
+    expect(errorOf(call('alerts.connectTelegram'))?.code).toBe('BAD_REQUEST');
   });
 
-  it('keeps an ntfy access token secret, uses it to send, and keeps it when none is pasted', async () => {
-    const { env, call } = await shop();
-    const token = 'tk_' + 'a1B2c3'.repeat(5).slice(0, 29);
-    const saved = call('alerts.save', { emailOn: true, push: 'ntfy', siteUrl: SITE, ntfyToken: token });
-    if (!saved.ok) throw new Error(saved.error.message);
-    expect(JSON.stringify(saved.data)).not.toContain(token);
-    expect(settingsDataSchema.parse(saved.data).settings.ntfy_token).toBe('saved');
-    call('alerts.save', { emailOn: true, push: 'ntfy', siteUrl: SITE });
-    call('alerts.test');
-    expect(env.pushes.at(-1)?.accessToken).toBe(token);
-    expect(JSON.stringify(call('settings.get'))).not.toContain(token);
-    expect(errorOf(call('alerts.save', { emailOn: true, push: 'ntfy', siteUrl: SITE, ntfyToken: 'not a token' }))?.code).toBe('BAD_REQUEST');
-    call('alerts.save', { emailOn: true, push: 'ntfy', siteUrl: SITE, ntfyToken: '' });
-    call('alerts.test');
-    expect(env.pushes.at(-1)?.accessToken).toBe('');
-  });
-
-  it('keeps the site address and topic out of settings.save', async () => {
+  it('keeps the site address and Telegram settings out of settings.save', async () => {
     const { call } = await shop();
     expect(errorOf(call('settings.save', { values: { site_url: 'https://evil.example/' } }))?.code).toBe('BAD_REQUEST');
-    expect(errorOf(call('settings.save', { values: { ntfy_token: 'tk_x' } }))?.code).toBe('BAD_REQUEST');
+    expect(errorOf(call('settings.save', { values: { telegram_chat_id: '1' } }))?.code).toBe('BAD_REQUEST');
   });
 });
 
 describe('owner alerts (P6-T01)', () => {
   it('emails the owner and sends a phone alert without the customer’s name for a new request', async () => {
-    const { env, submit, topic } = await shop();
+    const { env, submit } = await shop();
     expect(submit().ok).toBe(true);
     const email = env.mailbox.at(-1);
     expect(email?.to).toBe(OWNER);
@@ -105,10 +145,10 @@ describe('owner alerts (P6-T01)', () => {
     expect(email?.body).toContain('Ada Baker');
     expect(email?.body).toContain('4 × Cookies');
     expect(email?.body).toContain(`${SITE}#/admin/orders/`);
-    expect(env.pushes).toHaveLength(1);
-    const push = env.pushes[0];
-    expect(push).toMatchObject({ topic, title: 'New order request 2026-0001', message: 'For Saturday, December 5. 4 items.', priority: 4 });
-    expect(push?.click).toMatch(/^https:\/\/baker\.example\/Bakedesk\/#\/admin\/orders\/ord_/);
+    expect(env.bot.sent).toHaveLength(1);
+    const push = env.bot.sent[0];
+    expect(push).toMatchObject({ chat_id: '7001', text: 'New order request 2026-0001\nFor Saturday, December 5. 4 items.', disable_notification: false });
+    expect(JSON.stringify(push?.reply_markup)).toMatch(/"text":"Open in BakeDesk","url":"https:\/\/baker\.example\/Bakedesk\/#\/admin\/orders\/ord_/);
     expect(JSON.stringify(push)).not.toContain('Ada');
   });
 
@@ -116,10 +156,11 @@ describe('owner alerts (P6-T01)', () => {
     const { env, visit } = await shop();
     visit('invoice.get', { token: TOKEN });
     visit('invoice.get', { token: TOKEN });
-    expect(env.pushes.map((push) => push.title)).toEqual(['Order 2026-0001: invoice opened']);
+    expect(env.bot.sent.map(sentText)).toEqual(['Order 2026-0001: invoice opened\nThe customer opened their invoice.']);
+    expect(env.bot.sent[0]).toMatchObject({ disable_notification: true });
     expect(env.mailbox.at(-1)?.subject).toBe('Order 2026-0001: Ada Baker opened the invoice');
     visit('invoice.markSent', { token: TOKEN, method: 'venmo', note: 'Sent!' });
-    expect(env.pushes.at(-1)).toMatchObject({ title: 'Order 2026-0001: payment sent', message: 'The customer says they paid by Venmo. Check it arrived.', priority: 4 });
+    expect(sentText(env.bot.sent.at(-1))).toBe('Order 2026-0001: payment sent\nThe customer says they paid by Venmo. Check it arrived.');
     expect(env.mailbox.at(-1)?.body).toContain('Sent!');
   });
 
@@ -128,22 +169,22 @@ describe('owner alerts (P6-T01)', () => {
     call('alerts.save', { emailOn: false, push: 'none', siteUrl: SITE });
     submit();
     expect(env.mailbox).toHaveLength(0);
-    expect(env.pushes).toHaveLength(0);
+    expect(env.bot.sent).toHaveLength(0);
   });
 
   it('never stops the customer when an alert fails', async () => {
     const { env, submit, visit } = await shop();
     const problems: string[] = [];
     env.logError = (line) => void problems.push(line);
-    env.push.ntfy = () => {
-      throw new Error('ntfy is down');
+    env.telegram = () => {
+      throw new Error('Telegram is down');
     };
     env.mail.send = () => {
       throw new Error('Mail is down');
     };
     expect(submit().ok).toBe(true);
     expect(visit('invoice.get', { token: TOKEN }).ok).toBe(true);
-    expect(problems.join(' ')).toContain('ntfy is down');
+    expect(problems.join(' ')).toContain('Telegram is down');
     expect(problems.join(' ')).toContain('Mail is down');
   });
 
@@ -152,7 +193,7 @@ describe('owner alerts (P6-T01)', () => {
     env.mailQuota = 0;
     expect(submit().ok).toBe(true);
     expect(env.mailbox).toHaveLength(0);
-    expect(env.pushes).toHaveLength(1);
+    expect(env.bot.sent).toHaveLength(1);
   });
 
   it('sends a test alert and says what happened', async () => {
@@ -160,13 +201,24 @@ describe('owner alerts (P6-T01)', () => {
     const reply = call('alerts.test');
     if (!reply.ok) throw new Error(reply.error.message);
     expect(alertsTestDataSchema.parse(reply.data)).toEqual({ email: 'sent', push: 'sent' });
-    expect(env.pushes.at(-1)).toMatchObject({ title: 'Test alert from BakeDesk', click: `${SITE}#/admin` });
+    expect(sentText(env.bot.sent.at(-1))).toBe('Test alert from BakeDesk\nAlerts are working.');
+    expect(JSON.stringify(env.bot.sent.at(-1)?.reply_markup)).toContain(`"url":"${SITE}#/admin"`);
     env.mailQuota = 0;
-    env.push.ntfy = () => {
+    env.telegram = () => {
       throw new Error('down');
     };
     expect(alertsTestDataSchema.parse((call('alerts.test') as { data: unknown }).data)).toEqual({ email: 'limit', push: 'failed', pushProblem: 'down' });
     call('alerts.save', { emailOn: false, push: 'none', siteUrl: SITE });
     expect(alertsTestDataSchema.parse((call('alerts.test') as { data: unknown }).data)).toEqual({ email: 'off', push: 'off' });
+  });
+
+  it('says Telegram isn’t connected yet instead of failing quietly', async () => {
+    const { env, call } = await shop();
+    env.bot.token = `987654321:BBH${'z9Q-'.repeat(8)}`;
+    call('alerts.save', { emailOn: false, push: 'telegram', siteUrl: SITE, telegramToken: env.bot.token });
+    const reply = alertsTestDataSchema.parse((call('alerts.test') as { data: unknown }).data);
+    expect(reply).toMatchObject({ push: 'failed' });
+    expect(reply.pushProblem).toContain('Connect');
+    expect(env.bot.sent).toHaveLength(0);
   });
 });

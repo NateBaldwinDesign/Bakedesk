@@ -2,7 +2,7 @@
  * The shop script's request handling, with no Google services (those live in Google.ts).
  * Every reply is an API envelope (plan Section 6), because Apps Script cannot set HTTP status codes.
  */
-import { saveAlerts, testAlert } from './Alerts';
+import { connectTelegram, saveAlerts, testAlert } from './Alerts';
 import { apiRequestSchema, type ApiResponse, type ErrorCode, type PingData } from '../../src/logic/contracts';
 import { createPairCode, login, logout, redeemPairCode, requireSession, type SessionRecord } from './Auth';
 import { ShopError, type ShopEnv } from './Env';
@@ -37,7 +37,7 @@ import { markReminded } from './Reminders';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.27.0';
+export const SCRIPT_VERSION = '0.28.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -71,6 +71,7 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'settings.save': (payload, env) => saveSettings(payload, env),
   'alerts.save': (payload, env) => saveAlerts(payload, env),
   'alerts.test': (payload, env) => testAlert(payload, env),
+  'alerts.connectTelegram': (payload, env) => connectTelegram(payload, env),
   'backup.run': (_payload, env) => runBackup(env),
   'categories.list': (_payload, env) => listCategories(env),
   'categories.save': (payload, env) => saveCategory(payload, env),

@@ -1,15 +1,16 @@
 /**
- * Owner alerts (plan Section 10.3, P6-T01): an email to the owner's Gmail and a phone alert through ntfy for a new
- * request, the first time a customer opens their invoice, and when a customer says they sent payment. Alerts never
- * stop the customer's action: every problem is logged instead. Phone alerts leave out customer names because
- * ntfy.sh is someone else's server.
+ * Owner alerts (plan Section 10.3, P6-T01): an email to the owner's Gmail and a phone alert from the owner's own
+ * Telegram bot (P6-T03, D-069) for a new request, the first time a customer opens their invoice, and when a customer
+ * says they sent payment. Alerts never stop the customer's action: every problem is logged instead. Phone alerts
+ * leave out customer names because Telegram is someone else's server.
  */
-import { alertsSavePayload, type AlertsTestData } from '../../src/logic/alertContracts';
+import { z } from 'zod';
+import { alertsSavePayload, type AlertsConnectData, type AlertsTestData } from '../../src/logic/alertContracts';
 import type { PaymentMethod } from '../../src/logic/orderContracts';
 import { paymentMethodLabel } from '../../src/logic/orderContracts';
 import { boolCell } from '../../src/logic/sheetCells';
 import type { SettingsData } from '../../src/logic/contracts';
-import type { PushMessage, ShopEnv } from './Env';
+import { ShopError, type PushMessage, type ShopEnv } from './Env';
 import { build, emailLook, longDay, money, type Layout } from './Notify';
 import { getSettings, putSettings, readSettings } from './Settings';
 import { logLine, parsePayload } from './Table';
@@ -29,23 +30,12 @@ export type OwnerAlert =
   | { kind: 'remindersWaiting'; count: number }
   | { kind: 'test' };
 
-const TOPIC_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
-const TOPIC_LETTERS = 'abcdefghijkmnpqrstuvwxyz23456789';
-
-/** A private ntfy topic: anyone who knows it can read the alerts, so it's 120 random bits. */
-export function newNtfyTopic(env: ShopEnv): string {
-  return `bakedesk-${env
-    .randomBytes(24)
-    .map((byte) => TOPIC_LETTERS[byte & 31])
-    .join('')}`;
-}
-
 const on = (text: string | undefined) => boolCell.safeParse(text ?? '').data ?? false;
 
 interface Message {
   subject: string;
   layout: Layout;
-  push: Omit<PushMessage, 'topic' | 'click'>;
+  push: Omit<PushMessage, 'click'>;
 }
 
 function message(alert: OwnerAlert): Message {
@@ -133,6 +123,21 @@ function linkFor(settings: Record<string, string>, alert: OwnerAlert): string {
 
 const problem = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+const setting = (settings: Record<string, string>, key: string) => (settings[key] ?? '').trim();
+
+/** One message to the owner's chat. A link becomes a button; low priority arrives without a sound. */
+function sendTelegram(env: ShopEnv, settings: Record<string, string>, push: PushMessage): void {
+  const token = setting(settings, 'telegram_token');
+  const chatId = setting(settings, 'telegram_chat_id');
+  if (token === '' || chatId === '') throw new Error('Telegram isn’t connected yet. Open your bot, tap Start, then tap Connect on the Alerts screen.');
+  env.telegram(token, 'sendMessage', {
+    chat_id: chatId,
+    text: `${push.title}\n${push.message}`,
+    disable_notification: push.priority <= 2,
+    ...(push.click ? { reply_markup: { inline_keyboard: [[{ text: 'Open in BakeDesk', url: push.click }]] } } : {}),
+  });
+}
+
 /** Sends the alert by every channel the owner turned on. Never throws. Call it outside the script lock. */
 export function alertOwner(env: ShopEnv, alert: OwnerAlert): AlertsTestData {
   const result: AlertsTestData = { email: 'off', push: 'off' };
@@ -155,10 +160,9 @@ export function alertOwner(env: ShopEnv, alert: OwnerAlert): AlertsTestData {
         env.logError(`Couldn’t email you about “${content.subject}”: ${problem(error)}`);
       }
     }
-    const topic = (settings.ntfy_topic ?? '').trim();
-    if (settings.push_provider === 'ntfy' && TOPIC_PATTERN.test(topic)) {
+    if (settings.push_provider === 'telegram') {
       try {
-        env.push.ntfy({ topic, ...content.push, ...(link ? { click: link } : {}) }, (settings.ntfy_token ?? '').trim());
+        sendTelegram(env, settings, { ...content.push, ...(link ? { click: link } : {}) });
         result.push = 'sent';
       } catch (error) {
         result.push = 'failed';
@@ -172,22 +176,73 @@ export function alertOwner(env: ShopEnv, alert: OwnerAlert): AlertsTestData {
   return result;
 }
 
+const botSchema = z.object({ username: z.string().min(1).max(64) });
+
+/** Asks Telegram who the bot is, which also checks the token. Never shows the token. */
+function botName(env: ShopEnv, token: string): string {
+  try {
+    return botSchema.parse(env.telegram(token, 'getMe', {})).username;
+  } catch {
+    throw new ShopError('BAD_REQUEST', 'Telegram didn’t accept that bot token. Copy it again from your chat with BotFather.');
+  }
+}
+
 /** alerts.save: the owner's alert choices and the site address the links use. */
 export function saveAlerts(payload: unknown, env: ShopEnv): SettingsData {
   const input = parsePayload(alertsSavePayload, payload);
+  const newToken = input.telegramToken !== undefined && input.telegramToken !== '' && input.telegramToken !== setting(readSettings(env), 'telegram_token');
+  const bot = newToken && input.telegramToken ? botName(env, input.telegramToken) : '';
   env.withLock(() => {
     const values: Record<string, string> = {
       notify_email_on: input.emailOn ? 'TRUE' : 'FALSE',
       push_provider: input.push,
       site_url: input.siteUrl,
-      ...(input.ntfyToken === undefined ? {} : { ntfy_token: input.ntfyToken }),
       ...(input.reminderBalance === undefined ? {} : { reminder_balance_on: input.reminderBalance ? 'TRUE' : 'FALSE' }),
       ...(input.reminderPickup === undefined ? {} : { reminder_pickup_on: input.reminderPickup ? 'TRUE' : 'FALSE' }),
     };
-    if (input.push === 'ntfy' && !TOPIC_PATTERN.test((readSettings(env).ntfy_topic ?? '').trim())) values.ntfy_topic = newNtfyTopic(env);
+    // A new or removed bot starts unconnected: its chat is the one the owner opens next.
+    if (input.telegramToken === '' || newToken) {
+      Object.assign(values, { telegram_token: input.telegramToken ?? '', telegram_bot: bot, telegram_chat_id: '', telegram_chat_name: '' });
+    }
     putSettings(env, values);
   });
   return getSettings(env);
+}
+
+const updatesSchema = z.array(
+  z.object({
+    message: z
+      .object({ chat: z.object({ id: z.union([z.number(), z.string()]), type: z.string(), first_name: z.string().max(200).optional() }) })
+      .optional(),
+  }),
+);
+
+/**
+ * alerts.connectTelegram: finds the newest private chat with the bot (the owner tapped Start), saves it and says hello
+ * there. Telegram keeps those messages for 24 hours. Returns the person's first name so the owner can check it's them.
+ */
+export function connectTelegram(_payload: unknown, env: ShopEnv): AlertsConnectData {
+  const token = setting(readSettings(env), 'telegram_token');
+  if (token === '') throw new ShopError('BAD_REQUEST', 'Paste your bot token and save alerts first.');
+  let updates: z.infer<typeof updatesSchema>;
+  try {
+    updates = updatesSchema.parse(env.telegram(token, 'getUpdates', { allowed_updates: ['message'] }));
+  } catch (error) {
+    throw new ShopError('SERVER', `Couldn’t reach Telegram: ${problem(error)}`);
+  }
+  const chat = updates
+    .map((update) => update.message?.chat)
+    .filter((found) => found?.type === 'private')
+    .at(-1);
+  if (chat === undefined) return { name: null };
+  const name = (chat.first_name ?? '').trim() || 'you';
+  env.withLock(() => putSettings(env, { telegram_chat_id: String(chat.id), telegram_chat_name: name }));
+  try {
+    env.telegram(token, 'sendMessage', { chat_id: String(chat.id), text: 'BakeDesk is connected. Your shop alerts will arrive here.' });
+  } catch (error) {
+    throw new ShopError('SERVER', `Connected, but Telegram didn’t take the hello message: ${problem(error)}`);
+  }
+  return { name };
 }
 
 /** alerts.test: one alert on every channel that's on, and what happened. */

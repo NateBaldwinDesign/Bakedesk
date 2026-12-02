@@ -30,7 +30,7 @@ describe('runSetup', () => {
     const env = makeTestEnv();
     runSetup(env, '0.3.0');
     const before = JSON.stringify([...env.sheet]);
-    expect(runSetup(env, '0.3.0')).toEqual({ createdTabs: [], addedColumns: [], addedSettings: [] });
+    expect(runSetup(env, '0.3.0')).toEqual({ createdTabs: [], addedColumns: [], addedSettings: [], removedSettings: [] });
     expect(JSON.stringify([...env.sheet])).toBe(before);
   });
 
@@ -61,6 +61,34 @@ describe('runSetup', () => {
     expect(env.sheet.get('Report: Bake List')).toEqual({ headers: ['My own version'], rows: [] });
   });
 
+  it('takes out the old ntfy rows, turns ntfy phone alerts off and marks the Sheet as the new version (D-069)', () => {
+    const env = makeTestEnv();
+    runSetup(env, '0.3.0');
+    const rows = env.sheet.get('Settings')?.rows ?? [];
+    const keyAt = env.sheet.get('Settings')?.headers.indexOf('key') ?? 0;
+    const valueAt = env.sheet.get('Settings')?.headers.indexOf('value') ?? 1;
+    const set = (key: string, value: string) => {
+      const row = rows.find((cells) => cells[keyAt] === key);
+      if (row) row[valueAt] = value;
+      else rows.push(Object.assign(['', '', ''], { [keyAt]: key, [valueAt]: value }));
+    };
+    set('ntfy_topic', 'bakedesk-abc');
+    set('ntfy_token', 'tk_secret');
+    set('push_provider', 'ntfy');
+    set('schema_version', '1');
+
+    const report = runSetup(env, '0.3.0');
+
+    expect(report.removedSettings).toEqual(['ntfy_topic', 'ntfy_token']);
+    const settings = settingsByKey(env);
+    expect(settings.has('ntfy_topic')).toBe(false);
+    expect(settings.has('ntfy_token')).toBe(false);
+    expect(settings.get('push_provider')?.value).toBe('none');
+    expect(settings.get('schema_version')?.value).toBe('2');
+    expect(settings.has('telegram_token')).toBe(true);
+    expect(describeSetup(report)).toContain('Took out 2 old settings.');
+  });
+
   it('blocks a Sheet name that would become a formula', () => {
     const env = makeTestEnv({ shopName: () => '=IMPORTXML("x")' });
     runSetup(env, '0.3.0');
@@ -68,10 +96,10 @@ describe('runSetup', () => {
   });
 
   it('describes what it did in plain words', () => {
-    expect(describeSetup({ createdTabs: ['Goods'], addedColumns: [], addedSettings: ['tagline'] })).toBe(
+    expect(describeSetup({ createdTabs: ['Goods'], addedColumns: [], addedSettings: ['tagline'], removedSettings: [] })).toBe(
       'Setup done. Added tabs: Goods. Added 1 settings.',
     );
-    expect(describeSetup({ createdTabs: [], addedColumns: [], addedSettings: [] })).toContain('nothing changed');
+    expect(describeSetup({ createdTabs: [], addedColumns: [], addedSettings: [], removedSettings: [] })).toContain('nothing changed');
   });
 });
 

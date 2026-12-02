@@ -1,7 +1,7 @@
 /** An in-memory ShopEnv for tests: a fake clock, a fake Google token check and predictable randomness. */
 import { createHash } from 'node:crypto';
 import type { SessionRecord } from './Auth';
-import type { BackupTab, OutgoingEmail, PushMessage, ShopEnv } from './Env';
+import type { BackupTab, OutgoingEmail, ShopEnv } from './Env';
 
 export const CLIENT_ID = '1234567890-abc123.apps.googleusercontent.com';
 export const OWNER = 'baker@example.com';
@@ -21,9 +21,11 @@ export interface TestEnv extends ShopEnv {
   /** Emails sent, oldest first. */
   mailbox: OutgoingEmail[];
   mailQuota: number;
-  /** ntfy phone alerts sent, oldest first. */
-  pushes: (PushMessage & { accessToken: string })[];
+  /** The fake Telegram bot: the token it answers to, what people sent it, and what it sent (oldest first). */
+  bot: { token: string; username: string; updates: unknown[]; sent: Record<string, unknown>[] };
 }
+
+export const BOT_TOKEN = `123456789:AAH${'x1Y_'.repeat(8)}`;
 
 export interface DriveItem {
   name: string;
@@ -51,7 +53,7 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
     files: new Map(),
     mailbox: [],
     mailQuota: 100,
-    pushes: [],
+    bot: { token: BOT_TOKEN, username: 'crumb_alerts_bot', updates: [], sent: [] },
     tokenInfo: {
       aud: CLIENT_ID,
       iss: 'https://accounts.google.com',
@@ -179,10 +181,17 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
         env.mailQuota -= 1;
       },
     },
-    push: {
-      ntfy: (message, accessToken) => {
-        env.pushes.push({ ...message, accessToken });
-      },
+    telegram: (botToken, method, params) => {
+      if (botToken !== env.bot.token) throw new Error('Telegram answered 401: Unauthorized.');
+      switch (method) {
+        case 'getMe':
+          return { id: 99, is_bot: true, first_name: 'Crumb alerts', username: env.bot.username };
+        case 'getUpdates':
+          return env.bot.updates;
+        case 'sendMessage':
+          env.bot.sent.push({ ...params });
+          return { message_id: env.bot.sent.length };
+      }
     },
     logError: () => undefined,
     ...overrides,

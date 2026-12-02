@@ -1,7 +1,7 @@
 /** The shop's settings, read and saved through the shop script (plan Section 15.6). */
 import { useQuery } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
-import { alertsTestDataSchema, type AlertsSaveInput } from '../../logic/alertContracts';
+import { alertsConnectDataSchema, alertsTestDataSchema, type AlertsSaveInput } from '../../logic/alertContracts';
 import { backupRunDataSchema } from '../../logic/backupContracts';
 import { settingsDataSchema } from '../../logic/contracts';
 import { adminCall } from '../auth/authApi';
@@ -32,6 +32,9 @@ export const saveAlerts = async (shopId: string, input: AlertsSaveInput) =>
 
 export const sendTestAlert = async (shopId: string) =>
   (await adminCall(shopId, 'alerts.test', { schema: alertsTestDataSchema, payload: {} })).data;
+
+export const connectTelegram = async (shopId: string) =>
+  (await adminCall(shopId, 'alerts.connectTelegram', { schema: alertsConnectDataSchema, payload: {} })).data;
 
 export const runBackup = async (shopId: string) =>
   (await adminCall(shopId, 'backup.run', { schema: backupRunDataSchema, payload: {} })).data;

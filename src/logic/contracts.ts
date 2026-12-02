@@ -170,6 +170,8 @@ export const setupReportSchema = z.object({
   createdTabs: z.array(z.string()),
   addedColumns: z.array(z.string()),
   addedSettings: z.array(z.string()),
+  /** Old Settings rows setup took out (D-069). */
+  removedSettings: z.array(z.string()).default([]),
 });
 export type SetupReport = z.infer<typeof setupReportSchema>;
 
