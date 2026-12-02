@@ -24,11 +24,15 @@ import {
   listAdjustments,
   listBlocked,
   listCategories,
+  listTags,
   listFaq,
   reorderFaq,
   saveAdjustment,
   saveBlocked,
   saveCategory,
+  saveTag,
+  reorderCategories,
+  reorderTags,
   saveFaq,
 } from './SetupData';
 import { submitOrder } from './OrderSubmit';
@@ -40,7 +44,7 @@ import { markReminded } from './Reminders';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.34.0';
+export const SCRIPT_VERSION = '0.35.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -81,6 +85,10 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'backup.run': (_payload, env) => runBackup(env),
   'categories.list': (_payload, env) => listCategories(env),
   'categories.save': (payload, env) => saveCategory(payload, env),
+  'categories.reorder': (payload, env) => reorderCategories(payload, env),
+  'tags.list': (_payload, env) => listTags(env),
+  'tags.save': (payload, env) => saveTag(payload, env),
+  'tags.reorder': (payload, env) => reorderTags(payload, env),
   'faq.list': (_payload, env) => listFaq(env),
   'faq.save': (payload, env) => saveFaq(payload, env),
   'drops.list': (_payload, env) => listDrops(env),

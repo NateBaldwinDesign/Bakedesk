@@ -154,3 +154,28 @@ describe('goods.reorder and goods.setFeatured (P3-T07)', () => {
     expect(env.tabs.readRows('Goods')[0]?.featured).toBe('TRUE');
   });
 });
+
+describe('tags and ingredients on goods (BK-07)', () => {
+  it('reads tags typed by hand and lists only tags that are turned on', async () => {
+    const { env, call } = await signedInShop();
+    env.tabs.appendRows('Tags', [
+      { tag_id: 'tag_gf', name: 'Gluten free', sort: '1', active: 'TRUE' },
+      { tag_id: 'tag_old', name: 'Old', sort: '2', active: 'FALSE' },
+    ]);
+    env.tabs.appendRows('Goods', [{ good_id: 'a', name: 'Apple Pie', tag_ids: 'tag_gf, tag_old | tag_gf', show_ingredients: 'yes' }]);
+    const data = goodsDataSchema.parse((call('goods.list') as { data: unknown }).data);
+    expect(data.tags).toEqual([{ tagId: 'tag_gf', name: 'Gluten free' }]);
+    expect(data.goods[0]).toMatchObject({ tagIds: ['tag_gf', 'tag_old'], showIngredients: true });
+  });
+
+  it('saves known tags, drops unknown ones, and saves Show ingredients', async () => {
+    const { env, call } = await signedInShop();
+    env.tabs.appendRows('Tags', [
+      { tag_id: 'tag_gf', name: 'Gluten free', sort: '1', active: 'TRUE' },
+      { tag_id: 'tag_old', name: 'Old', sort: '2', active: 'FALSE' },
+    ]);
+    const data = saved(call('goods.save', { good: { ...cookie, tagIds: ['tag_gf', 'tag_nope', 'tag_old'], showIngredients: true } }));
+    expect(data.goods[0]).toMatchObject({ tagIds: ['tag_gf', 'tag_old'], showIngredients: true });
+    expect(env.tabs.readRows('Goods')[0]).toMatchObject({ tag_ids: 'tag_gf | tag_old', show_ingredients: 'TRUE' });
+  });
+});

@@ -5,7 +5,7 @@
 import { DEFAULT_ACCENT } from './theme';
 
 /** Bump when a tab or column is added, so `setup` can record which layout the Sheet has. */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 /** Settings rows an older version made and setup now removes: ntfy gave way to Telegram (D-069). */
 export const RETIRED_SETTINGS = ['ntfy_topic', 'ntfy_token'] as const;
@@ -16,11 +16,13 @@ const STAMPS = ['created_at', 'updated_at'] as const;
 export const TABS = {
   Settings: ['key', 'value', 'public'],
   Categories: ['category_id', 'name', 'description', 'sort', 'active', ...STAMPS],
+  Tags: ['tag_id', 'name', 'sort', 'active', ...STAMPS],
   Goods: [
     'good_id', 'name', 'description', 'category_id', 'image_file_id', 'image_url', 'recipe_doc_id', 'recipe_url',
     'yield_qty', 'yield_unit', 'allergens', 'internal_notes', 'sellable', 'status', 'price_type', 'price',
     'unit_label', 'pieces_per_unit', 'min_qty', 'max_qty', 'qty_step', 'options_json', 'allow_inspiration_photos',
-    'featured', 'available_dates', 'available_weekdays', 'stock_mode', 'stock', 'instant_invoice', 'sort', ...STAMPS,
+    'featured', 'available_dates', 'available_weekdays', 'stock_mode', 'stock', 'instant_invoice', 'sort',
+    'tag_ids', 'show_ingredients', ...STAMPS,
   ],
   Faq: ['faq_id', 'question', 'answer', 'sort', 'active', ...STAMPS],
   RecipeIngredients: ['good_id', 'line_no', 'ingredient', 'qty', 'unit', 'note'],

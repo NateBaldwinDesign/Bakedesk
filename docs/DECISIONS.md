@@ -687,6 +687,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:** The owner raised the admin first-load limit to 220 KB (`tools/check-budget.ts`). New admin screens still load lazily.
 - **Date:** 2026-12-02
 
+## D-087 Categories and tags are managed in the app
+- **Context:** Categories could only be added by typing in the Sheet. The baker wants to add one while editing a good, and customers want to filter the menu by things like "Gluten free" (BK-07).
+- **Decision:** Settings > **Categories and tags** lists both, with add, edit, hide (never delete) and up/down order. The good editor's Category list ends with **Add new category…**, and its Tags chips with **Add new tag…**. A new **Tags** tab holds the baker's tags; each good keeps its tag IDs in `tag_ids` (separated by `|`). They are called tags, not labels, because "labels" already means the status badges on goods. Unlike categories (D-058), the script quietly drops tag IDs it doesn't know instead of refusing the save. A **Show ingredients on the storefront** switch per good (`show_ingredients`, off by default) prepares BK-08. Script 0.35.0, schema version 5; the owner runs `setup` once.
+- **Date:** 2026-12-03
+
 ## Packages
 
 | Package | Why |

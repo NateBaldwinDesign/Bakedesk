@@ -20,6 +20,7 @@ describe('Settings screen', () => {
     const links: Array<[string, string]> = [
       ['Drops', '/admin/more/drops'],
       ['Storefront content', '/admin/more/storefront'],
+      ['Categories and tags', '/admin/more/categories'],
       ['Payment methods', '/admin/more/payments'],
       ['Alerts', '/admin/more/alerts'],
       ['Backups', '/admin/more/backups'],

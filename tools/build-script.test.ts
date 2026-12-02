@@ -197,7 +197,7 @@ describe('build:script', () => {
     });
     const post = (body: object) => JSON.parse(script.doPost({ postData: { contents: JSON.stringify(body), type: 'text/plain' } }).content);
 
-    expect(script.setup()).toContain('Added tabs: Settings, Categories, Goods');
+    expect(script.setup()).toContain('Added tabs: Settings, Categories, Tags, Goods');
     expect(tabs.get('Goods')?.[0]?.[0]).toBe('good_id');
     expect(frozen.get('Goods')).toBe(1);
     expect(tabs.get('Settings')).toContainEqual(['accent_color', '#A4462A', 'TRUE']);

@@ -13,6 +13,8 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Site settings** | Values the site is built with, stored as GitHub repository variables (`SHOP_URL`, `GOOGLE_CLIENT_ID`), never in code. | `readSiteConfig` |
 | **Shop script** | The Apps Script code running in a shop's Google account. It alone reads and writes the Sheet, Drive and email. | `apps-script/` |
 | **Good** | Something the shop sells, such as "Chocolate Chip Cookies". One row in the Goods tab, with an optional Drive photo and recipe Doc. | `Good`, `goodId` |
+| **Category** | A group of goods on the storefront menu, such as "Sourdough bread" or "Pies". Each good is in at most one. Managed under Settings > Categories and tags. | `categoryId`, Categories tab |
+| **Tag** | A feature customers can filter the menu by, such as "Gluten free" or "Non-sourdough". A good can have several. Not the same as the status labels on goods. | `tagIds`, Tags tab |
 | **Option** | A choice group on a good, such as Flavor or Size, with choices that may change the price. | `options_json`, `OptionGroup` |
 | **Variant** | The chosen option labels saved on an order line, such as `Flavor: Chocolate Chip`. The Bake List totals by good plus variant. | `variant` |
 | **Request** | An order a customer submitted that the baker has not yet approved. Status `Request`. | `'Request'` |

@@ -45,6 +45,8 @@ const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   recipeUrl: '',
   yieldQty: null,
   yieldUnit: '',
+  tagIds: [],
+  showIngredients: false,
   ...changes,
 });
 
@@ -52,6 +54,12 @@ describe('featured and reorder (P3-T07)', () => {
   it('sends Featured from the form', () => {
     expect(toGoodPayload(goodValues(good({ featured: true })), 'g1').featured).toBe(true);
     expect(toGoodPayload(blankGood(), undefined).featured).toBe(false);
+  });
+
+  it('sends tags and Show ingredients from the form (BK-07)', () => {
+    const payload = toGoodPayload(goodValues(good({ tagIds: ['tag_a'], showIngredients: true })), 'g1');
+    expect(payload).toMatchObject({ tagIds: ['tag_a'], showIngredients: true });
+    expect(toGoodPayload(blankGood(), undefined)).toMatchObject({ tagIds: [], showIngredients: false });
   });
 
   it('lists only goods on the storefront, in their order', () => {

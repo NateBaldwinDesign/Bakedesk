@@ -18,8 +18,8 @@ const worthRetrying = (failures: number, error: unknown) =>
   !(error instanceof ApiError && error.code === 'UNAUTHORIZED') && failures < 1;
 
 /** Every goods action replies with the whole list, so the screen updates without loading it again. */
-export function storeGoods(queryClient: QueryClient, shopId: string, { goods, ingredients, categories }: GoodsData) {
-  queryClient.setQueryData<GoodsData>(goodsKey(shopId), { goods, ingredients, categories });
+export function storeGoods(queryClient: QueryClient, shopId: string, { goods, ingredients, categories, tags }: GoodsData) {
+  queryClient.setQueryData<GoodsData>(goodsKey(shopId), { goods, ingredients, categories, tags });
 }
 
 /** The goods list; shared by the screens and background loading (D-073). */

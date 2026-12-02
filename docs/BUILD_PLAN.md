@@ -253,7 +253,9 @@ Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level f
 
 **Categories:** `category_id, name, description, sort, active`
 
-**Goods** (the catalog; one row per good): `good_id, name, description, category_id, image_file_id, image_url, recipe_doc_id, recipe_url, yield_qty, yield_unit, allergens, internal_notes, sellable, status (Active|Hidden|Archived), price_type (fixed|variable|none), price, unit_label, pieces_per_unit, min_qty, max_qty, qty_step, options_json, allow_inspiration_photos, featured, available_dates, available_weekdays, stock_mode (none|total|per_date), stock, instant_invoice, sort`. Goods with `sellable = FALSE` (for example a frosting) appear only in the catalog and recipes. Archived goods stay so old orders keep their history.
+**Tags** (BK-07; storefront filters such as Gluten free): `tag_id, name, sort, active`
+
+**Goods** (the catalog; one row per good): `good_id, name, description, category_id, image_file_id, image_url, recipe_doc_id, recipe_url, yield_qty, yield_unit, allergens, internal_notes, sellable, status (Active|Hidden|Archived), price_type (fixed|variable|none), price, unit_label, pieces_per_unit, min_qty, max_qty, qty_step, options_json, allow_inspiration_photos, featured, available_dates, available_weekdays, stock_mode (none|total|per_date), stock, instant_invoice, sort, tag_ids (tag IDs separated by `|`), show_ingredients`. Goods with `sellable = FALSE` (for example a frosting) appear only in the catalog and recipes. Archived goods stay so old orders keep their history.
 
 `options_json` is an array of option groups, for example a Flavor group with required `true` and choices each holding a label and a price change. The chosen choice labels are stored on the order line as `variant`, for example `Flavor: Chocolate Chip`.
 
@@ -349,7 +351,7 @@ A Home Screen web app keeps its storage separate from Safari, and Google sign-in
 | Auth | `auth.session` (checks the token, returns `expiresAt`), `auth.pairCreate`, `auth.logout`. `auth.login` and `auth.pairRedeem` need no session because they create one; each checks its own proof (a Google ID token or a pairing code). |
 | Orders | `orders.list` (filters: status, date range, search), `orders.get`, `orders.save` (create or edit), `orders.setStatus`, `orders.addPayment`, `orders.sendInvoice`, `orders.duplicate`, `orders.cancel` |
 | Goods | `goods.list`, `goods.get`, `goods.save`, `goods.archive`, `goods.uploadImage`, `goods.linkImage` (from a pasted Drive link), `goods.createRecipeDoc`, `goods.recipePreview`, `goods.saveIngredients`, `goods.reorder` (ordered good IDs; rewrites `sort`) |
-| Setup data | `faq.save`, `faq.reorder`, `categories.save`, `questions.save`, `adjustments.save`, `blocked.save`, `settings.get` (includes the shop theme), `settings.save` (validates `accent_color`; when it changes, rebuilds and returns the shop theme) |
+| Setup data | `faq.save`, `faq.reorder`, `categories.list`, `categories.save`, `categories.reorder`, `tags.list`, `tags.save`, `tags.reorder`, `questions.save`, `adjustments.save`, `blocked.save`, `settings.get` (includes the shop theme), `settings.save` (validates `accent_color`; when it changes, rebuilds and returns the shop theme) |
 | Reports | `reports.openOrders`, `reports.bakeList`, `reports.exportCsv` |
 | System | `push.test`, `backup.run`, `system.checkUpdate` |
 

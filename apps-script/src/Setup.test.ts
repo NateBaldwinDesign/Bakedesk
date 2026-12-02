@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sessionDataSchema, setupReportSchema, type ApiResponse } from '../../src/logic/contracts';
-import { TAB_NAMES, TABS } from '../../src/logic/schema';
+import { SCHEMA_VERSION, TAB_NAMES, TABS } from '../../src/logic/schema';
 import { SHEET_REPORT_TABS, sheetReportCells } from '../../src/logic/sheetReports';
 import { handleRequest } from './Main';
 import { describeSetup, runSetup } from './Setup';
@@ -84,7 +84,7 @@ describe('runSetup', () => {
     expect(settings.has('ntfy_topic')).toBe(false);
     expect(settings.has('ntfy_token')).toBe(false);
     expect(settings.get('push_provider')?.value).toBe('none');
-    expect(settings.get('schema_version')?.value).toBe('4');
+    expect(settings.get('schema_version')?.value).toBe(String(SCHEMA_VERSION));
     expect(settings.has('telegram_token')).toBe(true);
     expect(describeSetup(report)).toContain('Took out 2 old settings.');
   });

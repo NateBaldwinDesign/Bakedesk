@@ -6,7 +6,7 @@ const context = { businessName: 'Crumb & Co', timezone: 'America/Denver', script
 describe('schema', () => {
   it('lists every tab from plan Section 4, with no repeated column in any tab', () => {
     expect(TAB_NAMES).toEqual([
-      'Settings', 'Categories', 'Goods', 'Faq', 'RecipeIngredients', 'FormQuestions', 'BlockedDates',
+      'Settings', 'Categories', 'Tags', 'Goods', 'Faq', 'RecipeIngredients', 'FormQuestions', 'BlockedDates',
       'Adjustments', 'Messages', 'Drops', 'Customers', 'Orders', 'OrderItems', 'Payments', 'Sessions', 'Log',
     ]);
     for (const tab of TAB_NAMES) expect(new Set(TABS[tab]).size).toBe(TABS[tab].length);

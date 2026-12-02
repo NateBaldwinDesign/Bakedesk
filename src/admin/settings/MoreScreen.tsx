@@ -1,5 +1,5 @@
 import { Card, Group, SimpleGrid, Stack, Text, ThemeIcon } from '@mantine/core';
-import { IconArchive, IconBell, IconBuildingStore, IconCalendarEvent, IconCash, IconChevronRight, IconMessage, IconPalette } from '@tabler/icons-react';
+import { IconArchive, IconBell, IconBuildingStore, IconCalendarEvent, IconCash, IconChevronRight, IconMessage, IconPalette, IconTags } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { APP_BUILD, APP_VERSION } from '../../config';
 import { ScreenPlaceholder } from '../../components/ScreenPlaceholder';
@@ -12,6 +12,7 @@ const SETTINGS_LINKS = [
   { to: '/admin/more/messages', title: 'Messages', description: 'Customers asking about goods', Icon: IconMessage },
   { to: '/admin/more/drops', title: 'Drops', description: 'Limited bakes customers order ahead', Icon: IconCalendarEvent },
   { to: '/admin/more/storefront', title: 'Storefront content', description: 'Banner, about, policies and questions', Icon: IconBuildingStore },
+  { to: '/admin/more/categories', title: 'Categories and tags', description: 'How your menu is grouped and filtered', Icon: IconTags },
   { to: '/admin/more/payments', title: 'Payment methods', description: 'How customers pay you', Icon: IconCash },
   { to: '/admin/more/alerts', title: 'Alerts', description: 'Email and phone alerts, customer reminders', Icon: IconBell },
   { to: '/admin/more/backups', title: 'Backups', description: 'Weekly copies of your Sheet', Icon: IconArchive },

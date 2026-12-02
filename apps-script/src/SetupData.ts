@@ -3,9 +3,12 @@ import { z } from 'zod';
 import {
   adjustmentSavePayload,
   blockedSavePayload,
+  categoriesReorderPayload,
   categorySavePayload,
   faqReorderPayload,
   faqSavePayload,
+  tagSavePayload,
+  tagsReorderPayload,
   type AdjustmentRecord,
   type AdjustmentsData,
   type BlockedData,
@@ -14,6 +17,8 @@ import {
   type CheckUpdateData,
   type FaqData,
   type FaqRecord,
+  type TagRecord,
+  type TagsData,
 } from '../../src/logic/setupContracts';
 import { defaultSettings, missingColumns, SCHEMA_VERSION, TAB_NAMES, TABS } from '../../src/logic/schema';
 import { boolCell, centsToDollars, dateCell, intCell, moneyCell, textCell, toCell } from '../../src/logic/sheetCells';
@@ -68,6 +73,73 @@ export function saveCategory(payload: unknown, env: ShopEnv): CategoriesData {
   });
   clearStorefrontCache(env);
   return listCategories(env);
+}
+
+/**
+ * A new order must list exactly the rows there are now, so a change made on another device isn't lost.
+ */
+function checkNewOrder(existing: string[], ids: string[], what: string): void {
+  if (new Set(ids).size !== ids.length) throw new ShopError('BAD_REQUEST', `A ${what} appears twice in the new order.`);
+  if (existing.length !== ids.length || !existing.every((id) => ids.includes(id))) {
+    throw new ShopError('CONFLICT', `Your ${what}s have changed since you opened this screen. Refresh and try again.`);
+  }
+}
+
+export function reorderCategories(payload: unknown, env: ShopEnv): CategoriesData {
+  const { categoryIds } = parsePayload(categoriesReorderPayload, payload);
+  env.withLock(() => {
+    checkNewOrder(readCategories(env).map((c) => c.categoryId), categoryIds, 'category');
+    categoryIds.forEach((id, index) => updateRow(env, 'Categories', 'category_id', id, { sort: index + 1, updated_at: stamp(env) }));
+  });
+  clearStorefrontCache(env);
+  return listCategories(env);
+}
+
+/* ---------- Tags ---------- */
+
+const tagRow = z.object({ tag_id: textCell, name: textCell, sort: intCell, active: boolCell });
+
+function readTags(env: ShopEnv): TagRecord[] {
+  const read = readTable(env, 'Tags', tagRow);
+  logSkipped(env, 'tags.list', read);
+  return read.rows
+    .filter((row) => row.tag_id !== '')
+    .map((row) => ({ tagId: row.tag_id, name: row.name, sort: row.sort ?? 0, active: row.active }))
+    .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
+
+export const listTags = (env: ShopEnv): TagsData => ({ tags: readTags(env) });
+
+export function saveTag(payload: unknown, env: ShopEnv): TagsData {
+  const { tag } = parsePayload(tagSavePayload, payload);
+  env.withLock(() => {
+    const existing = readTags(env);
+    if (tag.tagId && !existing.some((t) => t.tagId === tag.tagId)) {
+      throw new ShopError('NOT_FOUND', 'That tag is no longer in the Sheet. Refresh and try again.');
+    }
+    if (existing.some((t) => t.tagId !== tag.tagId && sameText(t.name, tag.name))) {
+      throw new ShopError('BAD_REQUEST', `There is already a tag called ${tag.name}.`);
+    }
+    const values = { name: tag.name, active: tag.active, updated_at: stamp(env) };
+    if (tag.tagId) {
+      updateRow(env, 'Tags', 'tag_id', tag.tagId, values);
+    } else {
+      const sort = existing.reduce((max, t) => Math.max(max, t.sort + 1), 1);
+      appendRow(env, 'Tags', { ...values, tag_id: newId(env, 'tag'), sort, created_at: stamp(env) });
+    }
+  });
+  clearStorefrontCache(env);
+  return listTags(env);
+}
+
+export function reorderTags(payload: unknown, env: ShopEnv): TagsData {
+  const { tagIds } = parsePayload(tagsReorderPayload, payload);
+  env.withLock(() => {
+    checkNewOrder(readTags(env).map((t) => t.tagId), tagIds, 'tag');
+    tagIds.forEach((id, index) => updateRow(env, 'Tags', 'tag_id', id, { sort: index + 1, updated_at: stamp(env) }));
+  });
+  clearStorefrontCache(env);
+  return listTags(env);
 }
 
 /* ---------- FAQ ---------- */

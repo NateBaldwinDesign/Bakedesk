@@ -50,10 +50,12 @@ const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   recipeUrl: '',
   yieldQty: null,
   yieldUnit: '',
+  tagIds: [],
+  showIngredients: false,
   ...changes,
 });
 
-const data = (goods: GoodRecord[], ingredients: GoodsData['ingredients'] = []): GoodsData => ({ goods, ingredients, categories: [{ categoryId: 'bread', name: 'Breads' }] });
+const data = (goods: GoodRecord[], ingredients: GoodsData['ingredients'] = []): GoodsData => ({ goods, ingredients, categories: [{ categoryId: 'bread', name: 'Breads' }], tags: [] });
 const twoGoods = data([
   good(),
   good({ goodId: 'g2', name: 'Vanilla frosting with a very long name that has to wrap on a phone', categoryId: '', sellable: false, status: 'Hidden', priceType: 'none', price: null }),
@@ -218,6 +220,53 @@ describe('GoodEditorScreen', () => {
     await waitFor(() =>
       expect(sentRequests(shop).find((request) => request.action === 'goods.save')?.payload).toMatchObject({ good: { categoryId: '' } }),
     );
+  });
+
+  it('adds a new category and tag from the editor, keeps hidden tags, and saves Show ingredients (BK-07)', async () => {
+    const start = { ...data([good({ tagIds: ['tag_gf', 'tag_off'] })]), tags: [{ tagId: 'tag_gf', name: 'Gluten free' }] };
+    const shop = stubShop({
+      'goods.list': ok(start),
+      'categories.save': ok({
+        categories: [
+          { categoryId: 'bread', name: 'Breads', description: '', sort: 1, active: true },
+          { categoryId: 'cat_pie', name: 'Pies', description: '', sort: 2, active: true },
+        ],
+      }),
+      'tags.save': ok({
+        tags: [
+          { tagId: 'tag_gf', name: 'Gluten free', sort: 1, active: true },
+          { tagId: 'tag_vg', name: 'Vegan', sort: 2, active: true },
+        ],
+      }),
+      'goods.save': ok({ ...start, goodId: 'g1' }),
+    });
+    renderAt('/admin/goods/g1');
+    const user = userEvent.setup();
+    const category = await screen.findByRole('combobox', { name: 'Category' });
+    expect(screen.getByRole('checkbox', { name: 'Gluten free' })).toBeChecked();
+
+    await user.selectOptions(category, 'Add new category…');
+    let sheet = await screen.findByRole('dialog', { name: 'Add a category' });
+    await user.type(within(sheet).getByRole('textbox', { name: 'Name' }), 'Pies');
+    await user.click(within(sheet).getByRole('button', { name: 'Save category' }));
+    await waitFor(() => expect(category).toHaveValue('cat_pie'));
+
+    await user.click(screen.getByRole('button', { name: 'Add new tag…' }));
+    sheet = await screen.findByRole('dialog', { name: 'Add a tag' });
+    await user.type(within(sheet).getByRole('textbox', { name: 'Name' }), 'Vegan');
+    await user.click(within(sheet).getByRole('button', { name: 'Save tag' }));
+    expect(await screen.findByRole('checkbox', { name: 'Vegan' })).toBeChecked();
+
+    await user.click(screen.getByRole('switch', { name: /Show ingredients on the storefront/ }));
+    await user.click(screen.getByRole('button', { name: 'Save good' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).find((request) => request.action === 'goods.save')?.payload).toMatchObject({
+        good: { categoryId: 'cat_pie', tagIds: ['tag_gf', 'tag_off', 'tag_vg'], showIngredients: true },
+      }),
+    );
+    expect(sentRequests(shop).find((request) => request.action === 'categories.save')?.payload).toEqual({
+      category: { name: 'Pies', description: '', active: true },
+    });
   });
 
   it('adds dates by range and removes single days (BK-05)', async () => {

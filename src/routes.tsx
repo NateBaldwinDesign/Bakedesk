@@ -104,6 +104,10 @@ export const routes: RouteObject[] = [
             lazy: async () => ({ Component: (await import('./admin/settings/StorefrontContentScreen')).StorefrontContentScreen }),
           },
           {
+            path: 'more/categories',
+            lazy: async () => ({ Component: (await import('./admin/settings/CategoriesScreen')).CategoriesScreen }),
+          },
+          {
             path: 'more/payments',
             lazy: async () => ({ Component: (await import('./admin/settings/PaymentMethodsScreen')).PaymentMethodsScreen }),
           },

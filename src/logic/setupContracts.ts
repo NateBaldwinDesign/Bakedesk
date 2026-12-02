@@ -31,6 +31,32 @@ export const categorySavePayload = z.object({
   }),
 });
 
+/** Every category's ID, in the new order. */
+export const categoriesReorderPayload = z.object({ categoryIds: z.array(z.string().trim().min(1)).max(200) });
+
+/** A tag the baker puts on goods, like Gluten free, so customers can filter the menu. */
+export const tagSchema = z.object({
+  tagId: z.string(),
+  name: z.string(),
+  sort: z.number().int(),
+  active: z.boolean(),
+});
+export type TagRecord = z.infer<typeof tagSchema>;
+export const tagsDataSchema = z.object({ tags: z.array(tagSchema) });
+export type TagsData = z.infer<typeof tagsDataSchema>;
+
+/** Leave out `tagId` to add a tag; include it to change one. New tags go to the end. */
+export const tagSavePayload = z.object({
+  tag: z.object({
+    tagId: z.string().trim().min(1).optional(),
+    name: z.string().trim().min(1, 'Add a name.').max(40, 'Keep the name under 40 characters.'),
+    active: z.boolean().default(true),
+  }),
+});
+
+/** Every tag's ID, in the new order. */
+export const tagsReorderPayload = z.object({ tagIds: z.array(z.string().trim().min(1)).max(200) });
+
 export const faqSchema = z.object({
   faqId: z.string(),
   question: z.string(),

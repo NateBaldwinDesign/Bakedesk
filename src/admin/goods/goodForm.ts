@@ -21,6 +21,8 @@ export interface GoodFormValues {
   name: string;
   description: string;
   categoryId: string;
+  /** Tags the editor doesn't list (turned off ones) are kept as they are. */
+  tagIds: string[];
   allergens: string;
   internalNotes: string;
   sellable: boolean;
@@ -44,6 +46,7 @@ export interface GoodFormValues {
   instantInvoice: boolean;
   allowInspirationPhotos: boolean;
   featured: boolean;
+  showIngredients: boolean;
 }
 
 export type AvailableWhen = 'any' | 'weekdays' | 'dates';
@@ -66,6 +69,7 @@ export const blankGood = (): GoodFormValues => ({
   name: '',
   description: '',
   categoryId: '',
+  tagIds: [],
   allergens: '',
   internalNotes: '',
   sellable: true,
@@ -86,6 +90,7 @@ export const blankGood = (): GoodFormValues => ({
   instantInvoice: false,
   allowInspirationPhotos: false,
   featured: false,
+  showIngredients: false,
 });
 
 /**
@@ -132,6 +137,7 @@ export function goodValues(good: GoodRecord): GoodFormValues {
     name: good.name,
     description: good.description,
     categoryId: good.categoryId,
+    tagIds: [...good.tagIds],
     allergens: good.allergens,
     internalNotes: good.internalNotes,
     sellable: good.sellable,
@@ -155,6 +161,7 @@ export function goodValues(good: GoodRecord): GoodFormValues {
     instantInvoice: good.instantInvoice,
     allowInspirationPhotos: good.allowInspirationPhotos,
     featured: good.featured,
+    showIngredients: good.showIngredients,
   };
 }
 
@@ -164,6 +171,7 @@ export function toGoodPayload(values: GoodFormValues, goodId: string | undefined
     name: values.name.trim(),
     description: values.description.trim(),
     categoryId: values.categoryId,
+    tagIds: values.tagIds,
     allergens: values.allergens.trim(),
     internalNotes: values.internalNotes.trim(),
     sellable: values.sellable,
@@ -187,6 +195,7 @@ export function toGoodPayload(values: GoodFormValues, goodId: string | undefined
     instantInvoice: values.instantInvoice,
     allowInspirationPhotos: values.allowInspirationPhotos,
     featured: values.featured,
+    showIngredients: values.showIngredients,
   };
 }
 

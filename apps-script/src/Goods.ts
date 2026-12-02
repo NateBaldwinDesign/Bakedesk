@@ -14,7 +14,7 @@ import { optionGroupSchema } from '../../src/logic/model';
 import { boolCell, centsToDollars, dateCell, decimalCell, intCell, jsonCell, moneyCell, textCell } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
 import { clearStorefrontCache } from './Settings';
-import { listCategories } from './SetupData';
+import { listCategories, listTags } from './SetupData';
 import { appendRow, logSkipped, newId, parsePayload, readTable, updateRow, type TableRead } from './Table';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -55,6 +55,8 @@ const goodRow = z
     recipe_url: textCell,
     yield_qty: decimalCell,
     yield_unit: textCell,
+    tag_ids: textCell,
+    show_ingredients: textCell,
   })
   .transform((row, ctx): GoodRecord => {
     const bad = (column: string, message: string) => ctx.addIssue({ code: 'custom', path: [column], message });
@@ -77,6 +79,7 @@ const goodRow = z
       instant_invoice: optionalBool(row.instant_invoice),
       allow_inspiration_photos: optionalBool(row.allow_inspiration_photos),
       featured: optionalBool(row.featured),
+      show_ingredients: optionalBool(row.show_ingredients),
     };
     for (const [column, value] of Object.entries(flags)) if (value === undefined) bad(column, 'should be TRUE or FALSE');
     return {
@@ -110,6 +113,8 @@ const goodRow = z
       recipeUrl: row.recipe_url,
       yieldQty: row.yield_qty,
       yieldUnit: row.yield_unit,
+      tagIds: [...new Set(listOf(row.tag_ids))],
+      showIngredients: flags.show_ingredients ?? false,
     };
   })
   .pipe(goodRecordSchema);
@@ -149,6 +154,7 @@ export function goodsData(env: ShopEnv, action: string): GoodsData {
     goods: readGoods(env, action).rows,
     ingredients: readIngredients(env, action),
     categories: listCategories(env).categories.map(({ categoryId, name }) => ({ categoryId, name })),
+    tags: listTags(env).tags.filter((tag) => tag.active).map(({ tagId, name }) => ({ tagId, name })),
   };
 }
 
@@ -182,7 +188,7 @@ function checkGood(good: GoodInput, others: { name: string }[], categoryIds: str
 }
 
 /** Only the columns the Goods editor changes; photo, recipe, yield and sort columns stay as they are. */
-function goodCells(good: GoodInput) {
+function goodCells(good: GoodInput, tagIds: string[]) {
   const unique = <T>(items: T[]) => [...new Set(items)];
   return {
     name: good.name,
@@ -209,6 +215,8 @@ function goodCells(good: GoodInput) {
     stock: good.stockMode === 'none' ? '' : (good.stock ?? ''),
     instant_invoice: good.instantInvoice,
     allow_inspiration_photos: good.allowInspirationPhotos,
+    tag_ids: tagIds.join(' | '),
+    show_ingredients: good.showIngredients,
     ...(good.featured === undefined ? {} : { featured: good.featured }),
   };
 }
@@ -229,7 +237,10 @@ export function saveGood(payload: unknown, env: ShopEnv): GoodsSaveData {
     }
     const others = existing.filter((row) => row.goodId !== goodId);
     checkGood(good, others, listCategories(env).categories.map((category) => category.categoryId));
-    const cells = { ...goodCells(good), updated_at: stamp };
+    // Tags removed from the Sheet by hand are dropped rather than refused, so the baker can always save (like D-058).
+    const knownTags = new Set(listTags(env).tags.map((tag) => tag.tagId));
+    const tagIds = [...new Set(good.tagIds)].filter((id) => knownTags.has(id));
+    const cells = { ...goodCells(good, tagIds), updated_at: stamp };
     if (goodId) {
       updateRow(env, 'Goods', 'good_id', goodId, cells);
     } else {

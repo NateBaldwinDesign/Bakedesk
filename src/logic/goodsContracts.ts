@@ -28,6 +28,10 @@ export const goodRecordSchema = goodSchema.extend({
   /** How much one batch of the recipe makes, for example 2 loaves. */
   yieldQty: z.number().nullable(),
   yieldUnit: z.string(),
+  /** The baker's tags on this good, like Gluten free. */
+  tagIds: z.array(z.string()),
+  /** Show the recipe's ingredient names (never amounts) on the storefront. */
+  showIngredients: z.boolean(),
 });
 export type GoodRecord = z.infer<typeof goodRecordSchema>;
 
@@ -43,10 +47,13 @@ export const ingredientSchema = z.object({
 export type Ingredient = z.infer<typeof ingredientSchema>;
 
 export const goodsDataSchema = z.object({
-  goods: z.array(goodRecordSchema),
+  // Scripts older than 0.35.0 send goods without tags; read them as none.
+  goods: z.array(goodRecordSchema.extend({ tagIds: z.array(z.string()).default([]), showIngredients: z.boolean().default(false) })),
   /** Every good's ingredients, in line order. */
   ingredients: z.array(ingredientSchema),
   categories: z.array(z.object({ categoryId: z.string(), name: z.string() })),
+  /** Tags that are turned on, in the baker's order. */
+  tags: z.array(z.object({ tagId: z.string(), name: z.string() })).default([]),
 });
 export type GoodsData = z.infer<typeof goodsDataSchema>;
 
@@ -76,6 +83,7 @@ export const goodsSavePayload = z.object({
     name: z.string().trim().min(1, 'Add a name.').max(80, 'Keep the name under 80 characters.'),
     description: longText(2000),
     categoryId: z.string().trim().default(''),
+    tagIds: z.array(z.string().trim().min(1)).max(20, 'A good can have up to 20 tags.').default([]),
     allergens: longText(300),
     internalNotes: longText(2000),
     sellable: z.boolean().default(true),
@@ -95,6 +103,7 @@ export const goodsSavePayload = z.object({
     stock: quantity,
     instantInvoice: z.boolean().default(false),
     allowInspirationPhotos: z.boolean().default(false),
+    showIngredients: z.boolean().default(false),
     /** Left out keeps the Sheet's value. */
     featured: z.boolean().optional(),
   }),

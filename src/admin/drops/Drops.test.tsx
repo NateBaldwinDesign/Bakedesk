@@ -17,12 +17,13 @@ const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   goodId: 'g1', name: 'Apple pie', categoryId: '', status: 'Active', sellable: true, priceType: 'fixed', price: 2600, unitLabel: 'pie',
   piecesPerUnit: null, minQty: null, maxQty: null, qtyStep: null, options: [], availableDates: [], availableWeekdays: [], stockMode: 'none',
   stock: null, description: '', allergens: '', internalNotes: '', instantInvoice: false, allowInspirationPhotos: false, featured: false,
-  sort: 1, imageUrl: '', imageFileId: '', recipeDocId: '', recipeUrl: '', yieldQty: null, yieldUnit: '', ...changes,
+  sort: 1, imageUrl: '', imageFileId: '', recipeDocId: '', recipeUrl: '', yieldQty: null, yieldUnit: '', tagIds: [], showIngredients: false, ...changes,
 });
 const goods: GoodsData = {
   goods: [good(), good({ goodId: 'g2', name: 'Custom cake', priceType: 'variable', price: null })],
   ingredients: [],
   categories: [],
+  tags: [],
 };
 const drop = { dropId: 'd1', name: 'Holiday pies', message: '', pickupDate: '2026-12-07', opensOn: '2026-11-28', closesOn: '2026-12-05', goods: [{ goodId: 'g1', minQty: null, maxQty: 2, qty: 30 }], ended: false, ordered: { g1: 4 } };
 const list = (drops: DropsListData['drops'] = [drop]): DropsListData => ({ drops, today: '2026-11-30' });

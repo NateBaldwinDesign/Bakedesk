@@ -42,6 +42,8 @@ import { saveGood, storeGoods, useGoods } from './goodsApi';
 import { GOOD_TAB_LABELS, GOOD_TABS, goodTabPath, readGoodTab, type GoodTab } from './goodsViewParam';
 import { ContentBusy } from '../../components/ContentBusy';
 import { EditPage } from '../../components/EditPage';
+import { findByName, saveCategory, saveTag, storeCategories, storeTags } from '../settings/categoriesApi';
+import { NameSheet, type NameValues } from '../settings/NameSheet';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
@@ -64,23 +66,76 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+const ADD_NEW = '__add_new__';
+
+/** The good editor's "Add new…" sheet: saves a category or tag, then hands back its new ID. */
+function useAddNew(shopId: string, noun: 'category' | 'tag', onAdded: (id: string) => void) {
+  const queryClient = useQueryClient();
+  const [opened, setOpened] = useState(false);
+  const add = useMutation({
+    mutationFn: async ({ name, description }: NameValues) => {
+      if (noun === 'category') {
+        const data = await saveCategory(shopId, { name, description, active: true });
+        storeCategories(queryClient, shopId, data);
+        return findByName(data.categories, name)?.categoryId;
+      }
+      const data = await saveTag(shopId, { name, active: true });
+      storeTags(queryClient, shopId, data);
+      return findByName(data.tags, name)?.tagId;
+    },
+    onSuccess: (id, { name }) => {
+      if (id) onAdded(id);
+      notifications.show({ color: STATUS_COLOR.success, message: `${name} added` });
+      setOpened(false);
+    },
+  });
+  const open = () => {
+    add.reset();
+    setOpened(true);
+  };
+  const sheet = (
+    <NameSheet
+      opened={opened}
+      onClose={() => setOpened(false)}
+      noun={noun}
+      item={null}
+      withDescription={noun === 'category'}
+      saving={add.isPending}
+      error={add.error}
+      onSave={(values) => add.mutate(values)}
+    />
+  );
+  return { open, sheet };
+}
+
 function OverviewTab({
+  shopId,
   form,
   categories,
+  tags,
   lostCategory,
   photo,
 }: {
+  shopId: string;
   form: Form;
   categories: GoodsData['categories'];
+  tags: GoodsData['tags'];
   lostCategory: boolean;
   photo: ReactNode;
 }) {
+  const online = useOnline();
+  const addCategory = useAddNew(shopId, 'category', (id) => form.setFieldValue('categoryId', id));
+  const addTag = useAddNew(shopId, 'tag', (id) => form.setFieldValue('tagIds', [...form.getValues().tagIds, id]));
   const categoryHelp =
     categories.length === 0
-      ? 'Add categories in the Categories tab of your Sheet.'
+      ? 'No categories yet. Choose “Add new category…” to make one.'
       : lostCategory
         ? 'The category in your Sheet wasn’t found, so this good has none. Choose one, or save to keep none.'
         : undefined;
+  const categoryInput = form.getInputProps('categoryId');
+  // Tags that are turned off stay on the good, out of sight, so saving never drops them.
+  const shownTagIds = new Set(tags.map((tag) => tag.tagId));
+  const hiddenTagIds = form.values.tagIds.filter((tagId) => !shownTagIds.has(tagId));
   return (
     <Stack gap="md">
       {photo}
@@ -96,10 +151,39 @@ function OverviewTab({
       <NativeSelect
         label="Category"
         description={categoryHelp}
-        data={[{ value: '', label: 'No category' }, ...categories.map((category) => ({ value: category.categoryId, label: category.name }))]}
-        {...form.getInputProps('categoryId')}
+        data={[
+          { value: '', label: 'No category' },
+          ...categories.map((category) => ({ value: category.categoryId, label: category.name })),
+          { value: ADD_NEW, label: 'Add new category…', disabled: !online },
+        ]}
+        {...categoryInput}
+        onChange={(event) => (event.currentTarget.value === ADD_NEW ? addCategory.open() : categoryInput.onChange(event))}
       />
+      <Input.Wrapper label="Tags" description="Customers can filter your menu by these, like “Gluten free”.">
+        <Group gap="xs" mt={4}>
+          <Chip.Group
+            multiple
+            value={form.values.tagIds.filter((tagId) => shownTagIds.has(tagId))}
+            onChange={(picked) => form.setFieldValue('tagIds', [...hiddenTagIds, ...picked])}
+          >
+            {tags.map((tag) => (
+              <Chip key={tag.tagId} value={tag.tagId} size="md">
+                {tag.name}
+              </Chip>
+            ))}
+          </Chip.Group>
+          <Button variant="subtle" size="compact-md" mih={44} leftSection={<IconPlus aria-hidden size={18} />} onClick={addTag.open} disabled={!online}>
+            Add new tag…
+          </Button>
+        </Group>
+      </Input.Wrapper>
       <TextInput label="Allergens" placeholder="Wheat, eggs, milk" maxLength={300} {...form.getInputProps('allergens')} />
+      <Switch
+        size="lg"
+        label="Show ingredients on the storefront"
+        description="Lists the ingredient names from this good’s recipe on its storefront page. Amounts stay private."
+        {...form.getInputProps('showIngredients', { type: 'checkbox' })}
+      />
       <Textarea
         label="Your notes"
         description="Only you see these."
@@ -108,6 +192,8 @@ function OverviewTab({
         maxLength={2000}
         {...form.getInputProps('internalNotes')}
       />
+      {addCategory.sheet}
+      {addTag.sheet}
     </Stack>
   );
 }
@@ -412,8 +498,10 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
             <>
               <Tabs.Panel value="overview" pt="md">
                 <OverviewTab
+                  shopId={shopId}
                   form={form}
                   categories={data.categories}
+                  tags={data.tags}
                   lostCategory={lostCategory}
                   photo={<GoodPhoto shopId={shopId} good={good} />} />
               </Tabs.Panel>

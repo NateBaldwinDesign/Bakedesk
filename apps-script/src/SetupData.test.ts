@@ -7,6 +7,7 @@ import {
   categoriesDataSchema,
   checkUpdateDataSchema,
   faqDataSchema,
+  tagsDataSchema,
 } from '../../src/logic/setupContracts';
 import { ADMIN_ACTION_NAMES, handleRequest, PUBLIC_ACTION_NAMES, SCRIPT_VERSION } from './Main';
 import { STOREFRONT_CACHE_KEY } from './Settings';
@@ -68,6 +69,50 @@ describe('categories', () => {
     call('categories.save', { category: { name: '=IMPORTXML("x")' } });
     expect(env.tabs.readRows('Categories')[0]?.name).toBe(`'=IMPORTXML("x")`);
     expect(env.store.has(STOREFRONT_CACHE_KEY)).toBe(false);
+  });
+});
+
+describe('category order (BK-07)', () => {
+  it('reorders categories and refuses a list that leaves one out', async () => {
+    const { env, call } = await signedInShop();
+    for (const name of ['Breads', 'Pies', 'Cookies']) call('categories.save', { category: { name } });
+    const ids = categoriesDataSchema.parse((call('categories.list') as { data: unknown }).data).categories.map((c) => c.categoryId);
+    env.store.set(STOREFRONT_CACHE_KEY, '{}');
+    const moved = categoriesDataSchema.parse((call('categories.reorder', { categoryIds: [ids[2], ids[0], ids[1]] }) as { data: unknown }).data);
+    expect(moved.categories.map((c) => [c.name, c.sort])).toEqual([['Cookies', 1], ['Breads', 2], ['Pies', 3]]);
+    expect(env.store.has(STOREFRONT_CACHE_KEY)).toBe(false);
+    expect(errorCode(call('categories.reorder', { categoryIds: [ids[0], ids[1]] }))).toBe('CONFLICT');
+  });
+});
+
+describe('tags (BK-07)', () => {
+  const tagsOf = (reply: ApiResponse) => tagsDataSchema.parse((reply as { data: unknown }).data).tags;
+
+  it('adds tags to the end, changes and hides them, reorders and lists them', async () => {
+    const { env, call } = await signedInShop();
+    env.store.set(STOREFRONT_CACHE_KEY, '{}');
+    call('tags.save', { tag: { name: ' Gluten free ' } });
+    const two = tagsOf(call('tags.save', { tag: { name: 'Non-sourdough' } }));
+    expect(two.map((t) => [t.name, t.sort, t.active])).toEqual([['Gluten free', 1, true], ['Non-sourdough', 2, true]]);
+    expect(two[0]!.tagId).toMatch(/^tag_[a-z0-9]{10}$/);
+    expect(env.store.has(STOREFRONT_CACHE_KEY)).toBe(false);
+
+    const hidden = tagsOf(call('tags.save', { tag: { tagId: two[0]!.tagId, name: 'Gluten free', active: false } }));
+    expect(hidden[0]).toMatchObject({ active: false, sort: 1 });
+    const moved = tagsOf(call('tags.reorder', { tagIds: [two[1]!.tagId, two[0]!.tagId] }));
+    expect(moved.map((t) => t.name)).toEqual(['Non-sourdough', 'Gluten free']);
+    expect(tagsOf(call('tags.list'))).toEqual(moved);
+  });
+
+  it('refuses a blank or repeated name, an unknown ID and an out-of-date order, and blocks Sheet formulas', async () => {
+    const { env, call } = await signedInShop();
+    call('tags.save', { tag: { name: 'Vegan' } });
+    expect(errorCode(call('tags.save', { tag: { name: ' ' } }))).toBe('BAD_REQUEST');
+    expect(errorText(call('tags.save', { tag: { name: 'vegan' } }))).toContain('already a tag called vegan');
+    expect(errorCode(call('tags.save', { tag: { tagId: 'tag_missing', name: 'Nutty' } }))).toBe('NOT_FOUND');
+    expect(errorCode(call('tags.reorder', { tagIds: [] }))).not.toBeNull();
+    call('tags.save', { tag: { name: '@home' } });
+    expect(env.tabs.readRows('Tags')[1]?.name).toBe("'@home");
   });
 });
 
