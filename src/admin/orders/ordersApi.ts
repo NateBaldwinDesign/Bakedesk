@@ -11,6 +11,8 @@ import {
   ordersSaveDataSchema,
   orderStatusDataSchema,
   type OrdersAddPaymentPayload,
+  type EmailResult,
+  type OrdersPaymentNotReceivedPayload,
   type OrdersSendInvoicePayload,
   type OrdersListData,
   type OrdersSavePayload,
@@ -99,8 +101,29 @@ export async function sendInvoice(shopId: string, payload: OrdersSendInvoicePayl
   return (await adminCall(shopId, 'orders.sendInvoice', { schema: orderStatusDataSchema, payload })).data;
 }
 
+export async function paymentNotReceived(shopId: string, payload: OrdersPaymentNotReceivedPayload) {
+  return (await adminCall(shopId, 'orders.paymentNotReceived', { schema: orderStatusDataSchema, payload })).data;
+}
+
 export async function markReminded(shopId: string, orderId: string) {
   return (await adminCall(shopId, 'orders.markReminded', { schema: ordersMarkRemindedDataSchema, payload: { orderId } })).data;
+}
+
+/** What to add to the notice about the customer email. Older shop scripts don't say, which reads as 'off'. */
+export function emailNote(result: EmailResult | undefined, what: string): string {
+  switch (result) {
+    case undefined:
+    case 'off':
+      return '';
+    case 'sent':
+      return ` Emailed ${what} to the customer.`;
+    case 'noAddress':
+      return ' No email on file, so nothing was emailed.';
+    case 'limit':
+      return ' Gmail’s daily email limit is reached, so nothing was emailed. Try Text the link instead.';
+    case 'failed':
+      return ' The email didn’t go out. Try Text the link instead.';
+  }
 }
 
 /** The site's own address, so the shop script can put the order link in emails. */

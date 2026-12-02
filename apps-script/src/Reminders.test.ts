@@ -27,6 +27,7 @@ const order = (id: string, cells: Record<string, string>) => ({
 /** Today in the shop is Monday, November 30 (the test clock, Denver time). */
 async function shop() {
   const signedIn = await signedInShop();
+  signedIn.call('settings.save', { values: { business_name: 'Crumb & Co' } });
   const saved = signedIn.call('alerts.save', { emailOn: true, push: 'none', siteUrl: SITE });
   if (!saved.ok) throw new Error(saved.error.message);
   signedIn.env.tabs.appendRows('Orders', [
@@ -48,11 +49,11 @@ describe('daily reminders (P6-T02)', () => {
     expect(runReminders(env)).toEqual({ sent: 2, waiting: 0 });
     const [first, second] = env.mailbox;
     expect(first?.to).toBe('ada@example.com');
-    expect(first?.subject).toBe('Your order 2026-0001 from Crumb & Co is tomorrow');
+    expect(first?.subject).toBe('Crumb & Co: Your order 2026-0001 is tomorrow');
     expect(first?.body).toContain('ready for pickup tomorrow, Tuesday, December 1');
     expect(first?.body).toContain('Balance due: $20.00');
     expect(first?.body).toContain(`${SITE}#/i/${TOKEN}`);
-    expect(second?.subject).toBe('Reminder: balance due for order 2026-0005 from Crumb & Co');
+    expect(second?.subject).toBe('Crumb & Co: Balance due 2026-0005');
     expect(cell(env, 'o1', 'balance_reminded_at')).toBe('2026-11-30T12:00:00.000Z');
     expect(cell(env, 'o1', 'pickup_reminded_at')).toBe('2026-11-30T12:00:00.000Z');
     expect(env.tabs.readRows('Log').some((row) => row.message === 'Emailed a reminder for order 2026-0001.')).toBe(true);
@@ -77,7 +78,7 @@ describe('daily reminders (P6-T02)', () => {
     expect(runReminders(env)).toEqual({ sent: 0, waiting: 2 });
     expect(env.mailbox).toHaveLength(1);
     expect(env.mailbox[0]?.to).toBe(OWNER);
-    expect(env.mailbox[0]?.subject).toBe('2 customer reminders are waiting');
+    expect(env.mailbox[0]?.subject).toBe('Crumb & Co: 2 customer reminders are waiting');
     expect(cell(env, 'o1', 'balance_reminded_at')).toBe('');
   });
 

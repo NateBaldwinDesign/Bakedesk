@@ -32,6 +32,8 @@ header.header {
 
 /* The footer itself is see-through; only the pill inside it can be tapped, so content under the gaps stays reachable. */
 footer.footer {
+  /* Above the ContentBusy loading overlay (150), below sheets and dialogs (200). */
+  z-index: 160;
   background: none;
   pointer-events: none;
   padding: 0 max(var(--mantine-spacing-md), env(safe-area-inset-right))

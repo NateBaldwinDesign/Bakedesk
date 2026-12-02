@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import Color from 'colorjs.io';
 import { checkCvd, contrast } from 'chromagentic';
 import { shopThemeSchema, type ModeRoles, type ShopTheme } from './contracts';
-import { ACCENT_PRESETS, DEFAULT_ACCENT, buildShopTheme, neutralKeys, normalizeAccent } from './theme';
+import {
+  ACCENT_PRESETS,
+  DEFAULT_ACCENT,
+  DEFAULT_TINT,
+  TINT_NONE,
+  TINT_PRESETS,
+  buildShopTheme,
+  neutralKeys,
+  normalizeAccent,
+  normalizeTint,
+  resolveExactButtons,
+  resolveTint,
+} from './theme';
 
 const MATRIX = ['#A4462A', '#4F5D2F', '#FFFF00', '#F5DEB3', '#FFFFFF', '#000000', '#808080', '#FF0000', '#0000FF', '#ABC'];
 const BAD_INPUTS: unknown[] = ['olive', '', '#12', '#GGGGGG', null, 42];
@@ -25,14 +38,78 @@ describe('normalizeAccent', () => {
   });
 });
 
-describe('neutralKeys', () => {
-  it('gives every accent the same pure grays', () => {
-    expect(neutralKeys()).toEqual(['oklch(0.96 0 0)', 'oklch(0.55 0 0)', 'oklch(0.2 0 0)']);
+describe('normalizeTint', () => {
+  it('accepts a hex color or "none" (any case)', () => {
+    expect(normalizeTint('#abc')).toBe('#AABBCC');
+    expect(normalizeTint(' None ')).toBe(TINT_NONE);
   });
 
-  it('keeps the app chrome gray whatever the accent', () => {
+  it.each(BAD_INPUTS)('rejects %j', (input) => {
+    expect(normalizeTint(input)).toBeNull();
+  });
+
+  it('uses the warm default for a blank or unreadable Sheet value', () => {
+    expect(resolveTint('')).toEqual({ tint: DEFAULT_TINT, invalid: false });
+    expect(resolveTint(undefined)).toEqual({ tint: DEFAULT_TINT, invalid: false });
+    expect(resolveTint('beige')).toEqual({ tint: DEFAULT_TINT, invalid: true });
+    expect(resolveTint('none')).toEqual({ tint: TINT_NONE, invalid: false });
+  });
+});
+
+describe('neutralKeys', () => {
+  const chroma = (key: string) => Number(new Color(key).to('oklch').coords[1]);
+  const hue = (key: string) => Number(new Color(key).to('oklch').coords[2]);
+
+  it('gives pure grays for no tint, or a gray tint', () => {
+    expect(neutralKeys(TINT_NONE)).toEqual(['oklch(0.96 0 0)', 'oklch(0.55 0 0)', 'oklch(0.2 0 0)']);
+    expect(neutralKeys('#808080')).toEqual(neutralKeys(TINT_NONE));
+  });
+
+  it.each(['#FF0000', '#00FF00', '#0000FF', '#FFFF00', ...TINT_PRESETS.filter((p) => p.hex !== TINT_NONE).map((p) => p.hex)])(
+    'keeps only the hue of %s, at a barely visible strength',
+    (tint) => {
+      const keys = neutralKeys(tint);
+      for (const key of keys) expect(chroma(key)).toBeLessThanOrEqual(0.02);
+      expect(hue(keys[1] as string)).toBeCloseTo(hue(tint), 0);
+    },
+  );
+
+  it('is chosen apart from the accent', () => {
     expect(theme('#0000FF').roles.light.background).toBe(theme('#A4462A').roles.light.background);
-    expect(theme('#0000FF').roles.dark.raised).toBe(theme('#A4462A').roles.dark.raised);
+    expect(buildShopTheme('#A4462A', '#5584B4').roles.light.background).not.toBe(theme('#A4462A').roles.light.background);
+    expect(buildShopTheme('#A4462A', TINT_NONE).roles.dark.raised).not.toBe(theme('#A4462A').roles.dark.raised);
+  });
+
+  it.each(['#A4462A', '#4F5D2F', '#4A5D7E', '#C08A2E'])('never changes the %s buttons', (accent) => {
+    const gray = buildShopTheme(accent, TINT_NONE).roles;
+    for (const preset of TINT_PRESETS) {
+      const tinted = buildShopTheme(accent, preset.hex).roles;
+      for (const mode of ['light', 'dark'] as const) {
+        expect(tinted[mode].accent, `${preset.name} ${mode}`).toBe(gray[mode].accent);
+        expect(tinted[mode].accentActive, `${preset.name} ${mode}`).toBe(gray[mode].accentActive);
+        expect(contrast(tinted[mode].textOnAccent, gray[mode].textOnAccent)).toBeLessThan(1.1);
+      }
+    }
+  });
+
+  it('falls back to the warm default for a tint it cannot read, without a warning', () => {
+    const result = buildShopTheme(DEFAULT_ACCENT, 'beige');
+    expect(result.roles).toEqual(theme(DEFAULT_ACCENT).roles);
+    expect(result.warnings).toEqual([]);
+  });
+});
+
+describe.each(['#FF00FF', '#00FF00', TINT_NONE, ...TINT_PRESETS.map((p) => p.hex)])('with the %s tint', (tint) => {
+  const tinted = buildShopTheme(DEFAULT_ACCENT, tint);
+  it.each(['light', 'dark'] as const)('keeps text, borders and status colors readable in %s mode', (mode) => {
+    const r = tinted.roles[mode];
+    for (const surface of [r.background, r.raised, r.floating]) {
+      atLeast(r.text, surface, 4.5);
+      atLeast(r.textSubtle, surface, 4.5);
+      atLeast(r.accentText, surface, 4.5);
+    }
+    atLeast(r.border, r.background, 3);
+    for (const name of FEEDBACK) atLeast(r[name], r[`${name}Background`], 4.5);
   });
 });
 
@@ -42,6 +119,42 @@ describe.each(MATRIX)('buildShopTheme(%s)', (accent) => {
     expect(shopThemeSchema.parse(result)).toEqual(result);
     expect(result.fallback).toBe(false);
     expect(result.accent).toBe(normalizeAccent(accent));
+  });
+
+  it('gives headings more contrast than body text on every surface', () => {
+    for (const roles of Object.values(theme(accent).roles)) {
+      for (const surface of [roles.background, roles.raised, roles.floating]) {
+        expect(contrast(roles.textHeading ?? '', surface)).toBeGreaterThan(contrast(roles.text, surface));
+      }
+      atLeast(roles.textHeading ?? '', roles.background, 11.5);
+    }
+  });
+
+  it('makes increased-contrast colors stronger than the regular ones and keeps buttons readable', () => {
+    const result = theme(accent);
+    for (const scheme of ['light', 'dark'] as const) {
+      const regular = result.roles[scheme];
+      const high = result.highContrast?.[scheme];
+      if (!high) throw new Error('missing high-contrast colors');
+      expect(high.background).toBe(regular.background);
+      for (const role of ['text', 'textSubtle', 'border', 'borderStrong'] as const) {
+        expect(contrast(high[role], high.background), `${scheme} ${role}`).toBeGreaterThan(contrast(regular[role], regular.background));
+      }
+      atLeast(high.text, high.background, 15);
+      atLeast(high.accentText, high.background, 7);
+      atLeast(high.textOnAccent, high.accent, 4.5);
+    }
+  });
+
+  it('makes the selected segment of a segmented control stand out from its track', () => {
+    const result = theme(accent);
+    for (const roles of [...Object.values(result.roles), ...Object.values(result.highContrast ?? {})]) {
+      // Track: raised. Selected segment: floating, outlined in border-strong. Unselected labels: subtle text.
+      atLeast(roles.borderStrong, roles.raised, 3);
+      atLeast(roles.borderStrong, roles.floating, 3);
+      atLeast(roles.textSubtle, roles.raised, 4.5);
+      atLeast(roles.text, roles.floating, 4.5);
+    }
   });
 
   it('orders every palette from lightest to darkest', () => {
@@ -113,6 +226,44 @@ describe.each(MATRIX)('buildShopTheme(%s)', (accent) => {
   });
 });
 
+describe('buttons in the exact accent', () => {
+  const lightness = (hex: string) => Number(new Color(hex).to('oklch').coords[0]);
+
+  it('reads the two Settings switches, treating anything but TRUE as adjusted', () => {
+    expect(resolveExactButtons({ exact_buttons_light: 'true', exact_buttons_dark: 'FALSE' })).toEqual({ light: true, dark: false });
+    expect(resolveExactButtons({ exact_buttons_dark: ' TRUE ' })).toEqual({ light: false, dark: true });
+    expect(resolveExactButtons({ exact_buttons_light: 'yes' })).toEqual({ light: false, dark: false });
+  });
+
+  it('keeps a yellow exact in light mode, darkening for hover and pressed, and leaves dark mode alone', () => {
+    const exact = buildShopTheme('#F4C430', DEFAULT_TINT, { light: true, dark: false });
+    const adjusted = buildShopTheme('#F4C430');
+    const r = exact.roles.light;
+    expect(r.accent).toBe('#F4C430');
+    expect(lightness(r.accentHover)).toBeLessThan(lightness(r.accent));
+    expect(lightness(r.accentActive)).toBeLessThan(lightness(r.accentHover));
+    expect(exact.roles.dark).toEqual(adjusted.roles.dark);
+    expect(exact.highContrast?.light).toEqual(adjusted.highContrast?.light);
+    expect(exact.adjusted).toBe(false);
+  });
+
+  it('keeps a deep navy exact in dark mode, lightening for hover and pressed', () => {
+    const r = buildShopTheme('#1B2A4A', DEFAULT_TINT, { light: false, dark: true }).roles.dark;
+    expect(r.accent).toBe('#1B2A4A');
+    expect(lightness(r.accentHover)).toBeGreaterThan(lightness(r.accent));
+  });
+
+  it.each(MATRIX)('keeps button text readable in every state for %s', (accent) => {
+    const built = buildShopTheme(accent, DEFAULT_TINT, { light: true, dark: true });
+    expect(shopThemeSchema.safeParse(built).success).toBe(true);
+    for (const mode of ['light', 'dark'] as const) {
+      const r = built.roles[mode];
+      for (const state of [r.accent, r.accentHover, r.accentActive]) atLeast(r.textOnAccent, state, 4.5);
+      for (const surface of [r.background, r.raised, r.floating]) atLeast(r.accentText, surface, 4.5);
+    }
+  });
+});
+
 describe('buildShopTheme with bad input', () => {
   const fallbackFor = buildShopTheme(DEFAULT_ACCENT);
 
@@ -137,5 +288,10 @@ describe('the default theme', () => {
     expect(ACCENT_PRESETS[0]?.hex).toBe(DEFAULT_ACCENT);
     expect(ACCENT_PRESETS.slice(0, 7).map((p) => p.name)).toEqual(['Rust', 'Terracotta', 'Clay', 'Walnut', 'Cocoa', 'Honey', 'Wheat']);
     for (const preset of ACCENT_PRESETS) expect(normalizeAccent(preset.hex)).toBe(preset.hex);
+  });
+
+  it('offers None and the warm default first among the tints, and every tint is valid', () => {
+    expect(TINT_PRESETS.slice(0, 2).map((p) => p.hex)).toEqual([TINT_NONE, DEFAULT_TINT]);
+    for (const preset of TINT_PRESETS) expect(normalizeTint(preset.hex)).toBe(preset.hex);
   });
 });

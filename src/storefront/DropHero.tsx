@@ -1,41 +1,81 @@
 /**
- * The drop hero at the top of the storefront (DR-01). An open drop gets its name, dates, message and a button down to
- * its goods; an upcoming drop gets a teaser. The dates line is built from the drop itself, so it is always right (K10).
+ * An open drop leads the storefront (DR-01, K14) in the same layout as the shop's own hero (SF-R08): the drop's name
+ * as the page's H1, its message, its dates as quick facts, a button down to its goods, and the drop photo (or the
+ * shop's cover) beside the words. The dates come from the drop itself, so they are always right (K10).
  */
-import { Button, Stack, Text, Title } from '@mantine/core';
+import { Button, Group, Text, Title } from '@mantine/core';
+import { IconClock, IconShoppingBag } from '@tabler/icons-react';
 import { longDate } from '../components/dates/formatDate';
 import type { PublicDrop } from '../logic/storefrontContracts';
 import { jumpTo } from './StoreHeader';
-import heroClasses from './DropHero.module.css';
 import classes from './Storefront.module.css';
 
+/** One line about a drop's dates, for the upcoming drop's section. */
 export function dropDates(drop: PublicDrop): string {
   return drop.state === 'open'
     ? `Order by ${longDate(drop.closesOn)} · Pickup ${longDate(drop.pickupDate)}`
     : `Orders open ${longDate(drop.opensOn)} · Pickup ${longDate(drop.pickupDate)}`;
 }
 
-/** `target` is the id of the section the button scrolls to: the drop's goods. */
-export function DropHero({ drop, target }: { drop: PublicDrop; target: string }) {
-  const open = drop.state === 'open';
+/** The short line in the top strip while a drop is showing, when the baker has no News of her own. */
+export function dropNews(drop: PublicDrop): string {
+  return drop.state === 'open'
+    ? `${drop.name} is open · Order by ${longDate(drop.closesOn)}`
+    : `${drop.name} · Orders open ${longDate(drop.opensOn)}`;
+}
+
+export function DropHero({
+  drop,
+  coverUrl,
+  menuId,
+  aboutId,
+}: {
+  drop: PublicDrop;
+  /** The shop's cover, shown when the drop has no photo of its own. */
+  coverUrl: string;
+  /** Section ids the buttons jump to; `aboutId` is left out when the shop has no story. */
+  menuId: string;
+  aboutId?: string;
+}) {
+  const photo = drop.photoUrl || coverUrl;
+  const facts = [
+    { key: 'order', icon: IconClock, text: `Order by ${longDate(drop.closesOn)}` },
+    { key: 'pickup', icon: IconShoppingBag, text: `Pickup ${longDate(drop.pickupDate)}` },
+  ];
   return (
-    <section className={heroClasses.hero} data-photo={drop.photoUrl ? '' : undefined} aria-label={drop.name}>
-      {drop.photoUrl && <img src={drop.photoUrl} alt="" className={heroClasses.photo} />}
-      <div className={heroClasses.content}>
-        <div className={classes.inner}>
-          <Stack gap="sm" className={heroClasses.words}>
-            <Text fw={600} tt="uppercase" size="sm">
-              {open ? 'Now taking orders' : 'Coming soon'}
-            </Text>
-            <Title order={2} fz={{ base: 'h1', sm: '2.75rem' }}>
+    <section className={classes.hero} aria-labelledby="drop-hero-title">
+      <div className={classes.inner}>
+        <div className={classes.heroGrid} data-photo={photo ? '' : undefined}>
+          <div className={classes.heroWords}>
+            <Text className={`${classes.eyebrow} ${classes.eyebrowAccent}`}>Now taking orders</Text>
+            <Title order={1} id="drop-hero-title" className={`${classes.display} ${classes.heroTitle}`}>
               {drop.name}
             </Title>
-            <Text fw={600}>{dropDates(drop)}</Text>
-            {drop.message && <Text>{drop.message}</Text>}
-            <Button size="lg" className={heroClasses.button} onClick={() => jumpTo(target)} w="fit-content" mt="xs">
-              {open ? 'Shop the drop' : 'See what’s coming'}
-            </Button>
-          </Stack>
+            {drop.message && <Text className={`${classes.lead} ${classes.heroText}`}>{drop.message}</Text>}
+            <Group gap="sm" mt="xs">
+              <Button size="lg" onClick={() => jumpTo(menuId)}>
+                Shop the drop
+              </Button>
+              {aboutId && (
+                <Button size="lg" variant="outline" onClick={() => jumpTo(aboutId)}>
+                  Our story
+                </Button>
+              )}
+            </Group>
+            <ul className={classes.facts} aria-label="Good to know">
+              {facts.map(({ key, icon: Icon, text }) => (
+                <li key={key} className={classes.fact}>
+                  <Icon size={18} stroke={1.75} aria-hidden="true" className={classes.factIcon} />
+                  {text}
+                </li>
+              ))}
+            </ul>
+          </div>
+          {photo && (
+            <div className={classes.heroPhoto}>
+              <img src={photo} alt="" />
+            </div>
+          )}
         </div>
       </div>
     </section>

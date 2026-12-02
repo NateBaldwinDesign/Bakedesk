@@ -15,6 +15,8 @@ export const modeRolesSchema = z.object({
   floating: hexColorSchema,
   text: hexColorSchema,
   textSubtle: hexColorSchema,
+  /** Headings. Optional: themes saved by scripts before 0.43.0 don't have it, so headings use `text`. */
+  textHeading: hexColorSchema.optional(),
   textDisabled: hexColorSchema,
   border: hexColorSchema,
   borderStrong: hexColorSchema,
@@ -66,6 +68,8 @@ export const shopThemeSchema = z.object({
     blue: paletteSchema,
   }),
   roles: z.object({ light: modeRolesSchema, dark: modeRolesSchema }),
+  /** Increased-contrast colors. Optional: themes saved by scripts before 0.44.0 don't have them. */
+  highContrast: z.object({ light: modeRolesSchema, dark: modeRolesSchema }).optional(),
   primaryShade: z.object({
     light: z.number().int().min(0).max(9),
     dark: z.number().int().min(0).max(9),

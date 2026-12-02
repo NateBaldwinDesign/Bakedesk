@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { remindersDue, type ReminderFacts } from './reminders';
+import { remindersDue, textReminderReasons, type ReminderFacts, type TextReminderFacts } from './reminders';
 
 const TODAY = '2026-12-01';
 const NOW = new Date('2026-12-01T15:00:00Z');
@@ -55,5 +55,38 @@ describe('remindersDue', () => {
     expect(remindersDue(both, TODAY, NOW, { balance: false, pickup: true })).toEqual(['pickup']);
     expect(remindersDue(both, TODAY, NOW, { balance: true, pickup: false })).toEqual(['balance']);
     expect(remindersDue(order({ dueDate: null }), TODAY, NOW, ON)).toEqual([]);
+  });
+});
+
+describe('textReminderReasons (OR-02)', () => {
+  const facts = (more: Partial<TextReminderFacts> = {}): TextReminderFacts => ({
+    status: 'Confirmed',
+    dueDate: '2026-12-20',
+    balanceDue: 0,
+    ...more,
+  });
+
+  it('finds nothing for a paid order that isn’t due soon', () => {
+    expect(textReminderReasons(facts({ status: 'Paid' }), TODAY)).toEqual([]);
+    expect(textReminderReasons(facts(), TODAY)).toEqual([]);
+  });
+
+  it('flags an unpaid deposit and a balance still owed', () => {
+    expect(textReminderReasons(facts({ status: 'Pending Deposit', balanceDue: 5000 }), TODAY)).toEqual(['unpaid']);
+    expect(textReminderReasons(facts({ balanceDue: 2000 }), TODAY)).toEqual(['owes']);
+    expect(textReminderReasons(facts({ status: 'Complete', dueDate: '2026-11-20', balanceDue: 2000 }), TODAY)).toEqual(['owes']);
+  });
+
+  it('flags an order due in the next 2 days, and one whose date passed while still open', () => {
+    expect(textReminderReasons(facts({ status: 'Paid', dueDate: TODAY }), TODAY)).toEqual(['soon']);
+    expect(textReminderReasons(facts({ status: 'Paid', dueDate: '2026-12-03' }), TODAY)).toEqual(['soon']);
+    expect(textReminderReasons(facts({ status: 'Paid', dueDate: '2026-12-04' }), TODAY)).toEqual([]);
+    expect(textReminderReasons(facts({ dueDate: '2026-11-30', balanceDue: 1000 }), TODAY)).toEqual(['owes', 'past']);
+    expect(textReminderReasons(facts({ status: 'Complete', dueDate: '2026-11-30' }), TODAY)).toEqual([]);
+  });
+
+  it('never flags requests or canceled orders', () => {
+    expect(textReminderReasons(facts({ status: 'Request', dueDate: TODAY, balanceDue: 5000 }), TODAY)).toEqual([]);
+    expect(textReminderReasons(facts({ status: 'Canceled', dueDate: TODAY, balanceDue: 5000 }), TODAY)).toEqual([]);
   });
 });

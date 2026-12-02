@@ -8,6 +8,7 @@ import {
   Card,
   Drawer,
   Group,
+  NumberInput,
   Skeleton,
   Stack,
   Switch,
@@ -17,9 +18,8 @@ import {
   Title,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { IconArrowDown, IconArrowUp, IconExternalLink, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconArrowDown, IconArrowUp, IconExternalLink, IconPlus } from '@tabler/icons-react';
 import { ApiError, friendlyError } from '../../api/client';
 import { EditPage, type EditPageSave } from '../../components/EditPage';
 import { useOnline } from '../../components/OfflineBanner';
@@ -30,38 +30,28 @@ import { useAdminContext } from '../shell/AdminShell';
 import { BackToMore } from './BackToMore';
 import { faqKey, reorderFaq, saveFaq, useFaq, type FaqChange } from './faqApi';
 import { saveSettings, settingsKey, useShopSettings } from './settingsApi';
+import { scheduleKey } from '../schedule/scheduleApi';
 import { ContentBusy } from '../../components/ContentBusy';
 import { SheetSave } from '../../components/SheetSave';
 import { ShopHero } from './ShopHero';
-import { ShopLogo } from './ShopLogo';
+import { showSaved } from '../../components/savedToast';
 
 /** The shop's own message when it explains the problem, otherwise a friendly one. */
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 
-const MAX_LINKS = 8;
+/** A setting that is on unless the baker turned it off; older Sheets don't have the row yet. */
+const notOff = (value: string | undefined) => (value ?? '').trim().toUpperCase() !== 'FALSE';
 
-interface SocialLink {
-  label: string;
-  url: string;
+/** The saved notice period, or the shop default of 3 when the row is missing or unreadable. */
+function savedLeadTime(value: string | undefined): number | string {
+  const days = Number((value ?? '').trim());
+  return (value ?? '').trim() !== '' && Number.isInteger(days) && days >= 0 ? days : 3;
 }
 
-/** Reads the Sheet's social_links_json, skipping anything that isn't a label and a web address. */
-export function readSocialLinks(json: string | undefined): SocialLink[] {
-  try {
-    const parsed: unknown = JSON.parse(json?.trim() || '[]');
-    if (!Array.isArray(parsed)) return [];
-    return parsed.flatMap((item: unknown) => {
-      const link = item as Partial<SocialLink> | null;
-      return typeof link?.label === 'string' && typeof link.url === 'string' ? [{ label: link.label, url: link.url }] : [];
-    });
-  } catch {
-    return [];
-  }
-}
+/** The same words the storefront's quick facts use (StoreHero), so the switch says exactly what customers see. */
+const leadTimeFact = (days: number | string) => (Number(days) === 1 ? 'Order 1 day ahead' : `Order ${days} days ahead`);
 
-const looksLikeEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-
-/* ---------- About, policies, contact and social links ---------- */
+/* ---------- Top of the storefront, banner, policies, ordering and the special request panel ---------- */
 
 function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   const queryClient = useQueryClient();
@@ -69,11 +59,16 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   const values = data.settings;
   const form = useForm({
     initialValues: {
-      about: values.about_text ?? '',
+      headline: values.tagline ?? '',
+      heroText: values.hero_text ?? '',
+      showLeadTime: notOff(values.hero_show_lead_time),
+      showHandoff: notOff(values.hero_show_handoff),
+      leadTimeDays: savedLeadTime(values.lead_time_days),
+      ctaOn: notOff(values.cta_on),
+      ctaTitle: values.cta_title ?? '',
+      ctaText: values.cta_text ?? '',
+      ctaButton: values.cta_button ?? '',
       policies: values.policies_text ?? '',
-      email: values.contact_email ?? '',
-      phone: values.contact_phone ?? '',
-      links: readSocialLinks(values.social_links_json),
       pickupAddress: values.default_pickup_address ?? '',
       deliveryOn: values.delivery_on === 'TRUE',
       terms: values.terms_text ?? '',
@@ -84,24 +79,17 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       bannerUntil: values.announcement_until ?? '',
     },
     validate: {
+      leadTimeDays: (value) =>
+        typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 365 ? null : 'Add a number of days, 0 or more',
       bannerUntil: (value, all) => (value && all.bannerFrom && value < all.bannerFrom ? 'Pick a day on or after the first day' : null),
       bannerText: (value, all) => (all.bannerOn && value.trim() === '' ? 'Add the banner text, or turn the banner off' : null),
-      email: (value) => (value.trim() === '' || looksLikeEmail(value.trim()) ? null : 'Use an email address like you@example.com'),
-      links: {
-        label: (value) => (value.trim() === '' ? 'Add a name, like Instagram' : null),
-        url: (value) => (/^https:\/\/\S+$/.test(value.trim()) ? null : 'Start the web address with https://'),
-      },
     },
   });
 
   const save = useMutation({
     mutationFn: (details: typeof form.values) =>
       saveSettings(shopId, {
-        about_text: details.about,
         policies_text: details.policies,
-        contact_email: details.email.trim(),
-        contact_phone: details.phone.trim(),
-        social_links_json: JSON.stringify(details.links.map((link) => ({ label: link.label.trim(), url: link.url.trim() }))),
         default_pickup_address: details.pickupAddress.trim(),
         delivery_on: details.deliveryOn ? 'TRUE' : 'FALSE',
         terms_text: details.terms,
@@ -110,11 +98,22 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         announcement_on: details.bannerOn ? 'TRUE' : 'FALSE',
         announcement_from: details.bannerFrom,
         announcement_until: details.bannerUntil,
+        tagline: details.headline.trim(),
+        hero_text: details.heroText.trim(),
+        hero_show_lead_time: details.showLeadTime ? 'TRUE' : 'FALSE',
+        hero_show_handoff: details.showHandoff ? 'TRUE' : 'FALSE',
+        lead_time_days: String(details.leadTimeDays),
+        cta_on: details.ctaOn ? 'TRUE' : 'FALSE',
+        cta_title: details.ctaTitle.trim(),
+        cta_text: details.ctaText.trim(),
+        cta_button: details.ctaButton.trim(),
       }),
     onSuccess: (saved, details) => {
       form.resetDirty(details);
       queryClient.setQueryData(settingsKey(shopId), saved);
-      notifications.show({ color: STATUS_COLOR.success, message: 'Storefront details saved' });
+      // The Schedule screen shows which days are too soon, so it needs the new notice period.
+      void queryClient.invalidateQueries({ queryKey: scheduleKey(shopId) });
+      showSaved('Storefront details saved');
     },
   });
 
@@ -138,8 +137,42 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         </>
       }
     >
-      <Stack gap="lg">
-        <ShopLogo shopId={shopId} data={data} />
+      <Stack gap="section">
+        <Stack gap="sm" component="section" aria-label="Top of your storefront">
+          <Title order={2} size="h4">
+            Top of your storefront
+          </Title>
+          <Text size="sm" c="dimmed">
+            The first thing customers read. Your shop name (under Brand) shows small above the headline.
+          </Text>
+          <TextInput
+            label="Headline"
+            description="A short line about your baking. Leave it blank to use your shop name."
+            maxLength={140}
+            {...form.getInputProps('headline')}
+          />
+          <Textarea
+            label="Description"
+            description="One or two sentences under the headline, like what you bake and where."
+            autosize
+            minRows={2}
+            maxLength={400}
+            {...form.getInputProps('heroText')}
+          />
+          <Text size="sm" fw={500}>
+            Quick facts under the buttons
+          </Text>
+          <Switch
+            label={`Show “${leadTimeFact(form.values.leadTimeDays)}”`}
+            description="Change the number of days under Ordering. Nothing shows when it’s 0."
+            {...form.getInputProps('showLeadTime', { type: 'checkbox' })}
+          />
+          <Switch
+            label={`Show “${form.values.deliveryOn ? 'Pickup or delivery' : 'Pickup only'}”`}
+            description="Changes with your delivery choice under Ordering."
+            {...form.getInputProps('showHandoff', { type: 'checkbox' })}
+          />
+        </Stack>
         <ShopHero shopId={shopId} data={data} />
         <Stack gap="sm">
           <Title order={2} size="h4">
@@ -165,22 +198,11 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
 
         <Stack gap="sm">
           <Title order={2} size="h4">
-            About and policies
+            Policies
           </Title>
           <Textarea
-            label="About your shop"
-            description="A few lines about you and your baking."
-            autosize
-            minRows={4}
-            maxLength={5000}
-            {...form.getInputProps('about')}
-          />
-          <Text size="sm" c="dimmed">
-            A photo for About comes in a later update.
-          </Text>
-          <Textarea
             label="Policies"
-            description="Pickup, payment, cancellations, allergies: anything customers should know before ordering."
+            description="Pickup, payment, cancellations, allergies: anything customers should know before ordering. Leave it blank to hide Policies on the storefront."
             autosize
             minRows={4}
             maxLength={5000}
@@ -192,6 +214,15 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
           <Title order={2} size="h4">
             Ordering
           </Title>
+          <NumberInput
+            label="Days ahead to order"
+            description="How much notice you need. Customers can’t pick a day sooner than this. Use 0 for same-day orders."
+            min={0}
+            max={365}
+            allowDecimal={false}
+            allowNegative={false}
+            {...form.getInputProps('leadTimeDays')}
+          />
           <TextInput
             label="Pickup address"
             description="Shown to customers when they choose pickup."
@@ -218,66 +249,36 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
           />
         </Stack>
 
-        <Stack gap="sm">
+        <Stack gap="sm" component="section" aria-label="Special request panel">
           <Title order={2} size="h4">
-            Contact
+            Special request panel
           </Title>
           <Text size="sm" c="dimmed">
-            Shown on your storefront. Leave blank to keep them private.
+            A box near the bottom of your storefront that sends customers to your contact details. It only shows when you
+            add an email, phone or social link under Brand. Leave a field blank to keep the wording shown in grey.
           </Text>
-          <TextInput label="Email to show customers" type="email" autoComplete="email" maxLength={254} {...form.getInputProps('email')} />
-          <TextInput label="Phone to show customers" type="tel" autoComplete="tel" maxLength={40} {...form.getInputProps('phone')} />
+          <Switch label="Show the special request panel" {...form.getInputProps('ctaOn', { type: 'checkbox' })} />
+          {form.values.ctaOn && (
+            <>
+              <TextInput
+                label="Panel heading"
+                placeholder="Have something special in mind?"
+                maxLength={80}
+                {...form.getInputProps('ctaTitle')}
+              />
+              <Textarea
+                label="Panel text"
+                placeholder="Tell us about your celebration and we’ll see what we can bake."
+                autosize
+                minRows={2}
+                maxLength={280}
+                {...form.getInputProps('ctaText')}
+              />
+              <TextInput label="Button words" placeholder="Get in touch" maxLength={30} {...form.getInputProps('ctaButton')} />
+            </>
+          )}
         </Stack>
 
-        <Stack gap="sm">
-          <Title order={2} size="h4">
-            Social links
-          </Title>
-          {form.values.links.length === 0 && (
-            <Text size="sm" c="dimmed">
-              No links yet. Add your Instagram, Facebook or any other page.
-            </Text>
-          )}
-          {form.values.links.map((_link, index) => (
-            <Card key={form.key(`links.${index}`)} withBorder padding="sm">
-              <Stack gap="xs">
-                <Group justify="space-between" wrap="nowrap">
-                  <Text fw={500}>Link {index + 1}</Text>
-                  <ActionIcon
-                    variant="subtle"
-                    size={44}
-                    aria-label={`Remove link ${index + 1}`}
-                    onClick={() => form.removeListItem('links', index)}
-                  >
-                    <IconTrash aria-hidden size={20} />
-                  </ActionIcon>
-                </Group>
-                <TextInput label={`Link ${index + 1} name`} placeholder="Instagram" maxLength={40} {...form.getInputProps(`links.${index}.label`)} />
-                <TextInput
-                  label={`Link ${index + 1} web address`}
-                  placeholder="https://"
-                  type="url"
-                  maxLength={300}
-                  {...form.getInputProps(`links.${index}.url`)}
-                />
-              </Stack>
-            </Card>
-          ))}
-          <Button
-            variant="default"
-            leftSection={<IconPlus aria-hidden size={20} />}
-            onClick={() => form.insertListItem('links', { label: '', url: 'https://' })}
-            disabled={form.values.links.length >= MAX_LINKS}
-            style={{ alignSelf: 'flex-start' }}
-          >
-            Add a link
-          </Button>
-          {form.values.links.length >= MAX_LINKS && (
-            <Text size="sm" c="dimmed">
-              You can show up to {MAX_LINKS} links.
-            </Text>
-          )}
-        </Stack>
       </Stack>
     </DetailsPage>
   );
@@ -327,7 +328,7 @@ function FaqForm({ shopId, item, onDone }: { shopId: string; item: FaqRecord | n
     mutationFn: (change: FaqChange) => saveFaq(shopId, change),
     onSuccess: (data) => {
       queryClient.setQueryData(faqKey(shopId), data);
-      notifications.show({ color: STATUS_COLOR.success, message: 'Question saved' });
+      showSaved('Question saved');
       onDone();
     },
   });
@@ -373,7 +374,7 @@ function FaqSection({ shopId }: { shopId: string }) {
     mutationFn: (faqIds: string[]) => reorderFaq(shopId, faqIds),
     onSuccess: (data) => {
       queryClient.setQueryData(faqKey(shopId), data);
-      notifications.show({ color: STATUS_COLOR.success, message: 'Order saved' });
+      showSaved('Order saved');
     },
   });
   const items = faq.data?.faq ?? [];
@@ -500,7 +501,7 @@ export function StorefrontContentScreen() {
   const settings = useShopSettings(shopId);
 
   return (
-    <Stack gap="xl">
+    <Stack gap="section">
       {settings.data ? (
         <DetailsForm shopId={shopId} data={settings.data} />
       ) : (

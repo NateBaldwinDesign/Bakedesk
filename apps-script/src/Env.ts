@@ -2,19 +2,6 @@
 import type { ErrorCode } from '../../src/logic/contracts';
 import type { SessionRecord } from './Auth';
 
-/** One phone alert. Never holds a customer's name: Telegram is someone else's server. */
-export interface PushMessage {
-  title: string;
-  message: string;
-  /** 1 (min) to 5 (max). 2 or less arrives without a sound. */
-  priority: number;
-  /** Opens this link when the alert's button is tapped. */
-  click?: string;
-}
-
-export const TELEGRAM_METHODS = ['getMe', 'getUpdates', 'sendMessage'] as const;
-export type TelegramMethod = (typeof TELEGRAM_METHODS)[number];
-
 /** One email from the baker's Gmail (plan Section 10.4). */
 export interface OutgoingEmail {
   to: string;
@@ -35,7 +22,6 @@ export interface BackupTab {
 }
 
 export interface ShopEnv {
-  shopName(): string;
   setupComplete(): boolean;
   now(): Date;
   /** The Google account that owns the shop (the script runs as this account). */
@@ -106,11 +92,6 @@ export interface ShopEnv {
     remainingQuota(): number;
     send(email: OutgoingEmail): void;
   };
-  /**
-   * Calls the owner's Telegram bot (P6-T03) and returns Telegram's `result`. Throws with Telegram's own reason when
-   * it says no; the bot token never appears in the error.
-   */
-  telegram(botToken: string, method: TelegramMethod, params: Readonly<Record<string, unknown>>): unknown;
   /** Records an unexpected error where only the owner can read it (Apps Script, Executions). */
   logError(line: string): void;
 }

@@ -7,7 +7,8 @@ import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/
 import { todayDate } from '../../components/dates/formatDate';
 import type { OrderDetail } from '../../logic/orderContracts';
 import { saveSessionToken } from '../auth/session';
-import { customerLink, OrderDetailScreen, reminderText } from './OrderDetailScreen';
+import { addDays } from '../../logic/availability';
+import { customerLink, manualReminderText, OrderDetailScreen, reminderText } from './OrderDetailScreen';
 
 const SHOP = `AKfycb${'f'.repeat(60)}`;
 const SITE_URL = `${window.location.origin}${window.location.pathname}`;
@@ -186,6 +187,44 @@ describe('OrderDetailScreen', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Mark as reminded' }));
     await waitFor(() => expect(sentRequests(mock).map((r) => r.action)).toContain('orders.markReminded'));
     expect(screen.queryByRole('link', { name: 'Text reminder' })).not.toBeInTheDocument();
+  });
+
+  it('offers Text a reminder when money is owed and the order is due soon (OR-02)', async () => {
+    const order = detail({ status: 'Confirmed', dueDate: addDays(todayDate(), 1) });
+    stubShop({ 'orders.get': ok(order) });
+    renderScreen();
+    const link = await screen.findByRole('link', { name: 'Text a reminder' });
+    expect(screen.getByText('Money still owed · Due soon')).toBeInTheDocument();
+    const href = link.getAttribute('href') ?? '';
+    expect(href.startsWith('sms:5550100100&body=')).toBe(true);
+    expect(decodeURIComponent(href.split('&body=')[1] ?? '')).toBe(manualReminderText(order, todayDate()));
+  });
+
+  it('has no Text a reminder for a paid order far off, or without a phone', async () => {
+    stubShop({ 'orders.get': ok(detail({ status: 'Paid', balanceDue: 0, dueDate: addDays(todayDate(), 10) })) });
+    const first = renderScreen();
+    expect(await screen.findByRole('button', { name: 'Copy customer link' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Text a reminder' })).not.toBeInTheDocument();
+    first.unmount();
+
+    stubShop({ 'orders.get': ok(detail({ customerPhone: '' })) });
+    renderScreen();
+    expect(await screen.findByRole('button', { name: 'Copy customer link' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Text a reminder' })).not.toBeInTheDocument();
+  });
+
+  it('writes a hand-sent reminder for an unpaid deposit, a balance, and a passed date', () => {
+    const today = '2026-12-20';
+    const link = customerLink('T'.repeat(32));
+    expect(manualReminderText(detail({ dueDate: '2026-12-21' }), today)).toBe(
+      `Hi Ada Baker, a reminder about your order 1001. Your delivery is tomorrow, Monday, December 21. Deposit due: $5.00. Your order: ${link}`,
+    );
+    expect(manualReminderText(detail({ status: 'Confirmed', fulfillment: 'pickup', dueDate: today, invoiceToken: '' }), today)).toBe(
+      'Hi Ada Baker, a reminder about your order 1001. Your pickup is today. Balance due: $20.00.',
+    );
+    expect(manualReminderText(detail({ status: 'Paid', balanceDue: 0, fulfillment: 'pickup', dueDate: '2026-12-18', invoiceToken: '' }), today)).toBe(
+      'Hi Ada Baker, a reminder about your order 1001. Your pickup date was Friday, December 18. Let me know when works for you.',
+    );
   });
 
   it('has no Text the link without a phone number', async () => {
@@ -389,5 +428,32 @@ describe('OrderDetailScreen payments and status (P3-T03)', () => {
     await user.click(await screen.findByRole('button', { name: 'Remove the $10.00 payment' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Remove this payment?' })).getByRole('button', { name: 'Remove payment' }));
     await waitFor(() => expect(lastRequest(shop, 'orders.deletePayment')?.payload).toEqual({ orderId: 'o1', paymentId: 'p1' }));
+  });
+});
+
+describe('OrderDetailScreen payment hasn’t arrived (OR-03)', () => {
+  it.each(['light', 'dark'] as const)('tells the customer their reported payment hasn’t arrived, in %s mode', async (colorScheme) => {
+    const user = userEvent.setup();
+    const shop = stubShop({ 'orders.get': ok(detail()), 'orders.paymentNotReceived': ok({ status: 'Pending Deposit', email: 'sent' }) });
+    renderScreen({ colorScheme, accent: '#2255aa' });
+    await user.click(await screen.findByRole('button', { name: 'Payment hasn’t arrived' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Payment hasn’t arrived?' });
+    expect(within(dialog).getByRole('checkbox', { name: 'Email ada@example.com that it hasn’t arrived' })).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: 'Mark as not received' }));
+    await waitFor(() => expect(lastRequest(shop, 'orders.paymentNotReceived')?.payload).toEqual({ orderId: 'o1', email: true, siteUrl: SITE_URL }));
+    expect(
+      await screen.findByText('Marked the payment as not received. Emailed a note to the customer.'),
+    ).toBeInTheDocument();
+  });
+
+  it('can skip the email', async () => {
+    const user = userEvent.setup();
+    const shop = stubShop({ 'orders.get': ok(detail()), 'orders.paymentNotReceived': ok({ status: 'Pending Deposit', email: 'off' }) });
+    renderScreen();
+    await user.click(await screen.findByRole('button', { name: 'Payment hasn’t arrived' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Payment hasn’t arrived?' });
+    await user.click(within(dialog).getByRole('checkbox'));
+    await user.click(within(dialog).getByRole('button', { name: 'Mark as not received' }));
+    await waitFor(() => expect(lastRequest(shop, 'orders.paymentNotReceived')?.payload).toMatchObject({ email: false }));
   });
 });

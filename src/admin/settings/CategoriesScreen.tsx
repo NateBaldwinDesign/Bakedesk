@@ -4,7 +4,6 @@
  */
 import { useState } from 'react';
 import { ActionIcon, Alert, Badge, Box, Button, Card, Group, Skeleton, Stack, Text, Title } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { IconArrowDown, IconArrowUp, IconPlus } from '@tabler/icons-react';
 import { ApiError, friendlyError } from '../../api/client';
@@ -25,6 +24,7 @@ import {
   useTags,
 } from './categoriesApi';
 import { NameSheet, type NameValues } from './NameSheet';
+import { showSaved } from '../../components/savedToast';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 
@@ -55,13 +55,13 @@ function ListSection({ noun, title, intro, empty, query, items, withDescription 
   const saving = useMutation({
     mutationFn: (values: NameValues) => save(values, editing?.id),
     onSuccess: (_data, values) => {
-      notifications.show({ color: STATUS_COLOR.success, message: `${values.name} saved` });
+      showSaved(`${values.name} saved`);
       setEditing(undefined);
     },
   });
   const moving = useMutation({
     mutationFn: reorder,
-    onSuccess: () => notifications.show({ color: STATUS_COLOR.success, message: 'Order saved' }),
+    onSuccess: () => showSaved('Order saved'),
   });
   const move = (index: number, by: -1 | 1) => {
     const ids = items.map((item) => item.id);
@@ -195,7 +195,7 @@ export function CategoriesScreen() {
   const tags = useTags(shopId);
 
   return (
-    <Stack gap="xl">
+    <Stack gap="section">
       <BackToMore />
       <ScreenPlaceholder title="Categories and tags">
         Categories group your storefront menu. Tags let customers filter it.

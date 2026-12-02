@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { ApiError, callShop, friendlyError, ping } from './client';
+import { ApiError, callShop, friendlyError, onShopAnswer, ping } from './client';
 
 const SHOP = `AKfycb${'a'.repeat(60)}`;
 const json = (body: unknown, status = 200) =>
@@ -48,6 +48,35 @@ describe('callShop', () => {
     const fetchImpl = vi.fn();
     await expect(ping('https://example.com', { fetchImpl })).rejects.toThrow();
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe('onShopAnswer (D-114)', () => {
+  const call = (action: string, reply: unknown, token?: string) =>
+    callShop(SHOP, action, { schema: z.unknown(), token, fetchImpl: vi.fn(async () => json(reply)) }).catch(() => undefined);
+
+  it('hears signed-in calls before the caller gets the answer', async () => {
+    const heard: string[] = [];
+    const stop = onShopAnswer((answer) => heard.push(answer.action));
+    const seenWhenAnswered = await callShop(SHOP, 'goods.save', {
+      schema: z.unknown(),
+      token: 'secret',
+      fetchImpl: vi.fn(async () => json(okEnvelope({}))),
+    }).then(() => heard.length);
+    await call('orders.setStatus', okEnvelope({}), 'secret');
+    stop();
+    await call('goods.save', okEnvelope({}), 'secret');
+    expect(seenWhenAnswered).toBe(1);
+    expect(heard).toEqual(['goods.save', 'orders.setStatus']);
+  });
+
+  it('stays quiet for failed calls and calls without a session', async () => {
+    const listener = vi.fn();
+    const stop = onShopAnswer(listener);
+    await call('goods.save', { ok: false, error: { code: 'CONFLICT', message: 'x' }, version: '0.1.0' }, 'secret');
+    await call('order.submit', okEnvelope({}));
+    stop();
+    expect(listener).not.toHaveBeenCalled();
   });
 });
 

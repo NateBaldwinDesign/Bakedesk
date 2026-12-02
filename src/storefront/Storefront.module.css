@@ -33,7 +33,19 @@
   z-index: 3;
   padding-top: env(safe-area-inset-top);
   background-color: var(--bd-chrome);
-  box-shadow: 0 1px 6px color-mix(in srgb, var(--bd-shadow-color) 12%, transparent);
+  /* No shadow at the top of the page; it fades in once the customer scrolls. */
+  box-shadow: 0 2px 12px color-mix(in srgb, var(--bd-shadow-color) 0%, transparent);
+  transition: box-shadow 300ms ease;
+}
+
+.header[data-scrolled] {
+  box-shadow: 0 2px 12px color-mix(in srgb, var(--bd-shadow-color) 16%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header {
+    transition: none;
+  }
 }
 
 .headerInner {
@@ -56,7 +68,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--mantine-h3-font-size);
+  font-size: var(--mantine-h4-font-size);
+  line-height: 1.2;
 }
 
 /* Phones use the menu button; the links show in the bar from tablet size up. */
@@ -117,7 +130,7 @@
 .sections {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-xl);
+  gap: var(--mantine-spacing-section);
 }
 
 /* A good card is one big link to the good's own page (BK-08). */
@@ -132,22 +145,68 @@
 
 /* With a mouse, a good card lifts a little so it reads as something to click. */
 @media (hover: hover) {
+  .goodButton {
+    transition: transform 150ms ease, box-shadow 150ms ease;
+  }
+
   .goodButton:hover {
+    transform: translateY(-3px);
     box-shadow: var(--mantine-shadow-md);
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .goodButton:hover {
+    transform: none;
+  }
+}
+
+/* Good cards (SF-R01): square photo with the stock note on it, then name, a short description and the price at the bottom. */
+.goodCard {
+  height: 100%;
+}
+
+.goodPhoto {
+  position: relative;
+}
+
+.goodBadge {
+  position: absolute;
+  left: var(--mantine-spacing-sm);
+  bottom: var(--mantine-spacing-sm);
+  max-width: calc(100% - var(--mantine-spacing-sm) * 2);
+}
+
+.goodBody {
+  flex: 1;
+}
+
+.goodName {
+  font-size: 1.125rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.goodPrice {
+  margin-top: auto;
+  padding-top: var(--mantine-spacing-sm);
+  border-top: 1px solid var(--bd-divider);
+}
+
 /*
- * The request bar (BK-09): Mantine's ActionBar stretched across the bottom of the screen, clear of the home bar.
+ * The request bar (BK-09): Mantine's Affix stretched across the bottom of the screen, clear of the home bar.
  * Each row keeps to the page's inner column; on phones the actions sit under the summary.
  */
 .requestBar {
+  display: flex;
   flex-direction: column;
   align-items: stretch;
   width: 100%;
   padding: 0 0 env(safe-area-inset-bottom);
-  border-inline: 0;
-  border-bottom: 0;
+  background-color: var(--bd-card);
+  border-top: 1px solid var(--mantine-color-default-border);
+  /* The shadow falls upward, onto the page above the bar. */
+  box-shadow: 0 -2px 12px color-mix(in srgb, var(--bd-shadow-color) 16%, transparent);
 }
 
 .requestRow {
@@ -188,7 +247,7 @@
  * Text-heavy parts keep a comfortable reading width inside it.
  */
 .band {
-  padding-block: var(--mantine-spacing-xl);
+  padding-block: clamp(3.5rem, 8vw, 7rem);
 }
 
 .band[data-raised] {
@@ -206,23 +265,233 @@
   max-width: 42rem;
 }
 
-/* The cover photo fills the screen width; on big screens it is cropped to a banner, not a wall. */
-.cover {
-  aspect-ratio: 16 / 9;
-  max-height: 28rem;
-  width: 100%;
-  overflow: hidden;
+/*
+ * Storefront display type (SF-R01, D-098): a small spaced-out capital label over a large regular-weight heading.
+ * Sizes use rem at the low end, so they still grow with larger iOS text sizes.
+ */
+.eyebrow {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bd-color-text-subtle);
+  overflow-wrap: anywhere;
 }
 
-/* Policies and questions on the left, contact details beside them on desktop. */
-.info {
+.eyebrowAccent {
+  color: var(--bd-color-accent-text);
+}
+
+.display {
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.heroTitle {
+  font-size: clamp(2.5rem, 6.5vw, 4.75rem);
+  line-height: 1.06;
+}
+
+.heroText {
+  max-width: 34rem;
+  white-space: pre-line;
+}
+
+.sectionTitle {
+  font-size: clamp(1.875rem, 4vw, 3rem);
+  line-height: 1.1;
+}
+
+/* The space from a section's heading to its content. */
+.sectionHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  margin-bottom: clamp(0.5rem, 2vw, 1.75rem);
+}
+
+.lead {
+  font-size: var(--mantine-font-size-lg);
+  line-height: 1.6;
+  color: var(--bd-color-text-subtle);
+}
+
+/* The News banner (K4, D-098): a thin accent strip across the very top that scrolls away with the page.
+   Its text lines up with the page column; the close button sits at the far right (SF-07). */
+.strip {
+  padding-block: var(--mantine-spacing-xs);
+  padding-top: max(var(--mantine-spacing-xs), env(safe-area-inset-top));
+  background-color: var(--bd-color-accent);
+  color: var(--bd-color-text-on-accent);
+  letter-spacing: 0.02em;
+}
+
+.stripText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stripClose {
+  flex: none;
+  color: inherit;
+  margin-block: calc(var(--mantine-spacing-xs) * -1);
+}
+
+/* The store hero: words first, then the cover photo; on phones the photo sits on top. */
+.hero {
+  padding-block: clamp(2rem, 6vw, 5.5rem);
+}
+
+.heroGrid {
+  display: grid;
+  gap: clamp(1.5rem, 4vw, 3.5rem);
+  align-items: center;
+}
+
+.heroWords {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+  max-width: 40rem;
+}
+
+.heroPhoto {
+  order: -1;
+  aspect-ratio: 4 / 5;
+  max-height: 26rem;
+  overflow: hidden;
+  border-radius: var(--mantine-radius-lg);
+}
+
+.heroPhoto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
+  list-style: none;
+  margin: var(--mantine-spacing-xs) 0 0;
+  padding: 0;
+  font-size: var(--mantine-font-size-sm);
+  color: var(--bd-color-text-subtle);
+}
+
+.fact {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}
+
+.factIcon {
+  flex-shrink: 0;
+  color: var(--bd-color-accent-text);
+}
+
+/* Menu search and filters: one row each that scrolls sideways on phones, wrapping from tablet size up. */
+.search {
+  max-width: 24rem;
+}
+
+.chipRow {
+  display: flex;
+  gap: var(--mantine-spacing-xs);
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-inline: calc(var(--mantine-spacing-md) * -1);
+  padding-inline: var(--mantine-spacing-md);
+  padding-block: 2px;
+}
+
+.chipRow::-webkit-scrollbar {
+  display: none;
+}
+
+.chipRow > * {
+  flex-shrink: 0;
+}
+
+.chipCount {
+  margin-inline-start: 0.15em;
+  opacity: 0.75;
+}
+
+/* About: the photo beside the words from tablet size up. */
+.about {
   display: grid;
   gap: var(--mantine-spacing-xl);
 }
 
+/* FAQ: a plain list with dividers, questions in the heading font. */
+.faqControl {
+  padding-inline: 0;
+}
+
+.faqQuestion {
+  font-family: var(--mantine-font-family-headings);
+  font-size: var(--mantine-h4-font-size);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* The accent call-to-action panel before the FAQ and contact details. */
+.ctaPanel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  padding: clamp(2.5rem, 6vw, 4.5rem) clamp(1.25rem, 5vw, 4rem);
+  border-radius: var(--mantine-radius-xl);
+  background-color: var(--bd-color-accent);
+  color: var(--bd-color-text-on-accent);
+  text-align: center;
+}
+
+.ctaTitle {
+  font-size: clamp(1.875rem, 4.4vw, 3.25rem);
+  line-height: 1.1;
+  color: inherit;
+}
+
+.ctaText {
+  max-width: 36rem;
+}
+
+.ctaButton {
+  margin-top: var(--mantine-spacing-xs);
+  background-color: var(--bd-color-text-on-accent);
+  color: var(--bd-color-accent);
+}
+
 @media (min-width: $mantine-breakpoint-sm) {
-  .band {
-    padding-block: calc(var(--mantine-spacing-xl) * 1.5);
+  .heroGrid[data-photo] {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  }
+
+  .heroPhoto {
+    order: 0;
+    max-height: none;
+  }
+
+  .chipRow {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+
+  .about {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
   }
 
   .navBar {
@@ -233,10 +502,6 @@
     display: none;
   }
 
-  .shopName {
-    font-size: var(--mantine-h2-font-size);
-  }
-
   .headerInner,
   .inner {
     padding-left: max(var(--mantine-spacing-xl), env(safe-area-inset-left));
@@ -245,17 +510,8 @@
 }
 
 @media (min-width: $mantine-breakpoint-md) {
-  .band {
-    padding-block: calc(var(--mantine-spacing-xl) * 2.5);
-  }
-
   .sections {
     gap: calc(var(--mantine-spacing-xl) * 3);
-  }
-
-  .info {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    gap: calc(var(--mantine-spacing-xl) * 2);
   }
 }
 

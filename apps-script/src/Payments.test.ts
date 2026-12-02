@@ -264,3 +264,36 @@ describe('emailing the customer (P5-T04)', () => {
     expect(env.mailbox[0]?.htmlBody).toContain(`${SITE}#/i/${'T'.repeat(32)}`);
   });
 });
+
+describe('orders.paymentNotReceived (OR-03)', () => {
+  const SITE = 'https://baker.github.io/Bakedesk/';
+  const withEmail = { customer_email: 'ada@example.com', invoice_token: 'T'.repeat(32) };
+
+  it('clears “the customer says they sent payment” and emails what is still due', async () => {
+    const { env, call } = await shop('Pending Deposit', withEmail);
+    const reply = data(call('orders.paymentNotReceived', { orderId: 'o1', email: true, siteUrl: SITE }), orderStatusDataSchema);
+    expect(reply).toEqual({ status: 'Pending Deposit', email: 'sent' });
+    expect(orderCells(env).customer_marked_paid_at).toBe('');
+    expect(env.mailbox[0]?.to).toBe('ada@example.com');
+    expect(env.mailbox[0]?.subject).toMatch(/Payment not received yet 2026-0001$/);
+    expect(env.mailbox[0]?.body).toContain('Still due: $15.00');
+    expect(env.mailbox[0]?.htmlBody).toContain(`${SITE}#/i/${'T'.repeat(32)}`);
+  });
+
+  it('sends nothing when the box is off, and refuses when the customer never said they paid', async () => {
+    const { env, call } = await shop('Pending Deposit', withEmail);
+    expect(data(call('orders.paymentNotReceived', { orderId: 'o1' }), orderStatusDataSchema).email).toBe('off');
+    expect(env.mailbox).toHaveLength(0);
+    expect(errorOf(call('orders.paymentNotReceived', { orderId: 'o1' }))?.code).toBe('BAD_REQUEST');
+    expect(errorOf(call('orders.paymentNotReceived', { orderId: 'nope' }))?.code).toBe('NOT_FOUND');
+    expect(errorOf(call('orders.paymentNotReceived', { orderId: 'o1', email: true }))?.code).toBe('BAD_REQUEST');
+  });
+
+  it('refuses callers who aren’t signed in', async () => {
+    const { env } = await shop('Pending Deposit', withEmail);
+    const { handleRequest } = await import('./Main');
+    const reply = handleRequest(JSON.stringify({ action: 'orders.paymentNotReceived', payload: { orderId: 'o1' } }), env);
+    expect(errorOf(reply)?.code).toBe('UNAUTHORIZED');
+    expect(orderCells(env).customer_marked_paid_at).not.toBe('');
+  });
+});

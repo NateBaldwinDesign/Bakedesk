@@ -8,7 +8,7 @@ import { fail, ok, sentRequests, stubShop } from '../../tests/fakeShop';
 import { buildShopTheme, DEFAULT_ACCENT } from '../logic/theme';
 import type { PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
 import { Storefront } from './Storefront';
-import { GoodPage } from './GoodScreen';
+import { heroFacts } from './StoreHero';
 import { CartSheet } from './RequestSheets';
 import { writeSessionJson } from '../storage';
 
@@ -44,6 +44,13 @@ const emptyShop = (): StorefrontData => ({
   shop: {
     name: 'Crumb & Co',
     tagline: '',
+    heroText: '',
+    showLeadTime: true,
+    showHandoff: true,
+    ctaOn: true,
+    ctaTitle: '',
+    ctaText: '',
+    ctaButton: '',
     announcement: '',
     paused: false,
     currency: 'USD',
@@ -109,7 +116,6 @@ const show = (
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/" element={<Storefront shopId={SHOP} fallbackName="BakeDesk" />} />
-        <Route path="/good/:goodId" element={<GoodPage shopId={SHOP} />} />
       </Routes>
     </MemoryRouter>,
     options,
@@ -127,6 +133,25 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('heroFacts (SF-R01)', () => {
+  it('says how far ahead to order, singular for one day, and nothing for same-day', () => {
+    const ordering = emptyShop().ordering;
+    const texts = (leadTimeDays: number) =>
+      heroFacts(emptyShop().shop, { ...ordering, rules: { ...ordering.rules, leadTimeDays } }).map((fact) => fact.text);
+    expect(texts(1)).toEqual(['Order 1 day ahead', 'Pickup only']);
+    expect(texts(0)).toEqual(['Pickup only']);
+  });
+
+  it('leaves out the facts the baker turned off (SF-R06)', () => {
+    const { shop, ordering } = emptyShop();
+    const days = { ...ordering, rules: { ...ordering.rules, leadTimeDays: 3 } };
+    const texts = (flags: Partial<StorefrontData['shop']>) => heroFacts({ ...shop, ...flags }, days).map((fact) => fact.text);
+    expect(texts({ showLeadTime: false })).toEqual(['Pickup only']);
+    expect(texts({ showHandoff: false })).toEqual(['Order 3 days ahead']);
+    expect(texts({ showLeadTime: false, showHandoff: false })).toEqual([]);
+  });
+});
+
 describe('Storefront (P5-T01)', () => {
   it.each([
     ['light', undefined],
@@ -134,17 +159,21 @@ describe('Storefront (P5-T01)', () => {
     ['light', '#2255AA'],
   ] as const)('shows every section in order (%s mode, accent %s)', async (colorScheme, accent) => {
     show(fullShop(), { colorScheme, accent });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Crumb & Co' })).toBeInTheDocument();
-    expect(screen.getByText('Small-batch bakes')).toBeInTheDocument();
-    expect(screen.getByText('Closed Thanksgiving week')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Small-batch bakes' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('status', { name: 'News' })).toHaveTextContent('Closed Thanksgiving week');
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       'Featured items',
       'Menu',
       'About',
       'Policies',
       'FAQ',
+      'Have something special in mind?',
       'Contact',
     ]);
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getByRole('region', { name: 'Contact' })).toBeInTheDocument();
+    expect(within(footer).getByRole('link', { name: 'hello@crumb.example' })).toBeInTheDocument();
     const featured = screen.getByRole('region', { name: 'Featured items' });
     expect(within(featured).getByText('$18.00 / dozen')).toBeInTheDocument();
 
@@ -170,14 +199,21 @@ describe('Storefront (P5-T01)', () => {
     ]);
   });
 
-  it('runs the cover photo across the full page width, above the shop name (D-076)', async () => {
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('shows the cover photo in the hero beside the words (SF-R01, %s mode)', async (colorScheme, accent) => {
     const data = fullShop();
-    const { container } = show({ ...data, shop: { ...data.shop, coverUrl: 'https://example.com/cover.jpg', aboutImageUrl: 'https://example.com/about.jpg' } });
-    const title = await screen.findByRole('heading', { level: 1, name: 'Crumb & Co' });
+    const { container } = show(
+      { ...data, shop: { ...data.shop, coverUrl: 'https://example.com/cover.jpg', aboutImageUrl: 'https://example.com/about.jpg' } },
+      { colorScheme, accent },
+    );
+    const title = await screen.findByRole('heading', { level: 1, name: 'Small-batch bakes' });
+    const hero = title.closest('section');
     const cover = container.querySelector('img[src="https://example.com/cover.jpg"]');
     expect(cover).not.toBeNull();
     expect(cover?.closest('header')).toBeNull();
-    expect(cover?.compareDocumentPosition(title)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(cover?.closest('section')).toBe(hero);
     expect(within(screen.getByRole('region', { name: 'About' })).getByText(/Baking since 2019/)).toBeInTheDocument();
     expect(container.querySelector('img[src="https://example.com/about.jpg"]')?.closest('section')).toBe(screen.getByRole('region', { name: 'About' }));
   });
@@ -185,7 +221,9 @@ describe('Storefront (P5-T01)', () => {
   it('filters the menu by category chip', async () => {
     show(fullShop());
     const menu = await screen.findByRole('region', { name: 'Menu' });
-    await userEvent.click(within(menu).getByRole('radio', { name: 'Pies' }));
+    expect(within(menu).getByRole('radio', { name: 'All 3' })).toBeChecked();
+    await userEvent.click(within(menu).getByRole('radio', { name: 'Pies 2' }));
+    expect(within(menu).getByRole('status')).toHaveTextContent('2 goods');
     expect(within(menu).queryByRole('heading', { name: 'Cookies' })).not.toBeInTheDocument();
     expect(within(menu).getByRole('heading', { name: 'Pies' })).toBeInTheDocument();
   });
@@ -215,7 +253,8 @@ describe('Storefront (P5-T01)', () => {
 
     await userEvent.click(within(tags).getByRole('checkbox', { name: 'Vegan' }));
     expect(within(menu).queryByRole('link', { name: /Apple Pie/ })).not.toBeInTheDocument();
-    await userEvent.click(within(menu).getByRole('radio', { name: 'Pies' }));
+    expect(within(menu).getByRole('radio', { name: 'Pies 0' })).toBeInTheDocument();
+    await userEvent.click(within(menu).getByRole('radio', { name: 'Pies 0' }));
     expect(within(menu).getByText('No goods match these filters.')).toBeInTheDocument();
 
     await userEvent.click(within(menu).getByRole('button', { name: 'Clear filters' }));
@@ -223,12 +262,55 @@ describe('Storefront (P5-T01)', () => {
     expect(within(menu).queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
   });
 
-  it('keeps the filters after looking at a good and going back (BK-08)', async () => {
+  it('searches the menu by name, description or ingredient, and clears the search (SF-R01)', async () => {
+    const data = fullShop();
+    data.goods[0] = { ...data.goods[0]!, description: 'Brown butter and sea salt' };
+    data.goods[1] = { ...data.goods[1]!, ingredients: ['Cinnamon'] };
+    show(data);
+    const menu = await screen.findByRole('region', { name: 'Menu' });
+    const search = within(menu).getByRole('searchbox', { name: 'Search the menu' });
+
+    await userEvent.type(search, 'cinnamon');
+    expect(within(menu).getAllByRole('link')).toHaveLength(1);
+    expect(within(menu).getByRole('link', { name: /Apple Pie/ })).toBeInTheDocument();
+    expect(within(menu).getByRole('status')).toHaveTextContent('1 good');
+    expect(within(menu).getByRole('radio', { name: 'Cookies 0' })).toBeInTheDocument();
+
+    await userEvent.clear(search);
+    await userEvent.type(search, 'sea salt');
+    expect(within(menu).getByRole('link', { name: /Chocolate Chip/ })).toBeInTheDocument();
+    expect(within(menu).getByText('Brown butter and sea salt')).toBeInTheDocument();
+
+    await userEvent.clear(search);
+    await userEvent.type(search, 'lemon');
+    expect(within(menu).getByText('No goods match “lemon”.')).toBeInTheDocument();
+    await userEvent.click(within(menu).getByRole('button', { name: 'Clear filters' }));
+    expect(search).toHaveValue('');
+    expect(within(menu).getAllByRole('link')).toHaveLength(3);
+  });
+
+  it('keeps the search after looking at a good and closing it (SF-R01, SF-R09)', async () => {
+    show(fullShop());
+    const menu = await screen.findByRole('region', { name: 'Menu' });
+    await userEvent.type(within(menu).getByRole('searchbox', { name: 'Search the menu' }), 'apple');
+    await userEvent.click(within(menu).getByRole('link', { name: /Apple Pie/ }));
+    const panel = await screen.findByRole('dialog', { name: 'Apple Pie' });
+    await userEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Apple Pie' })).not.toBeInTheDocument());
+    const again = await screen.findByRole('region', { name: 'Menu' });
+    expect(within(again).getByRole('searchbox', { name: 'Search the menu' })).toHaveValue('apple');
+    expect(within(again).getAllByRole('link')).toHaveLength(1);
+    await userEvent.click(within(again).getByRole('button', { name: 'Clear search' }));
+    expect(within(again).getAllByRole('link')).toHaveLength(3);
+  });
+
+  it('keeps the filters after looking at a good and closing it (BK-08)', async () => {
     show(taggedShop());
     const menu = await screen.findByRole('region', { name: 'Menu' });
     await userEvent.click(within(menu).getByRole('checkbox', { name: 'Vegan' }));
     await userEvent.click(within(menu).getByRole('link', { name: /Chocolate Chip/ }));
-    await userEvent.click(await screen.findByRole('link', { name: '← Back to the menu' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Chocolate Chip' })).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     const again = await screen.findByRole('region', { name: 'Menu' });
     expect(within(again).getByRole('checkbox', { name: 'Vegan' })).toBeChecked();
     expect(within(again).queryByRole('link', { name: /Apple Pie/ })).not.toBeInTheDocument();
@@ -262,8 +344,11 @@ describe('Storefront (P5-T01)', () => {
   ] as const)('puts the logo, shop name and section links in one sticky header bar (SF-01, %s mode)', async (colorScheme, accent) => {
     const data = fullShop();
     const { container } = show({ ...data, shop: { ...data.shop, logoUrl: 'https://example.com/logo.png' } }, { colorScheme, accent });
-    const header = (await screen.findByRole('heading', { level: 1, name: 'Crumb & Co' })).closest('header');
+    await screen.findByRole('heading', { level: 1, name: 'Small-batch bakes' });
+    const header = container.querySelector('header');
     expect(header).not.toBeNull();
+    expect(within(header!).getByText('Crumb & Co')).toBeInTheDocument();
+    expect(within(header!).queryByRole('heading')).not.toBeInTheDocument();
     expect(header?.querySelector('img[src="https://example.com/logo.png"]')).not.toBeNull();
     expect(within(header!).getByRole('navigation', { name: 'On this page' })).toBeInTheDocument();
     expect(within(header!).getByRole('button', { name: 'Open menu' })).toBeInTheDocument();
@@ -286,6 +371,7 @@ describe('Storefront (P5-T01)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Open menu' }));
     const drawer = await screen.findByRole('dialog', { name: 'Crumb & Co' });
     expect(within(drawer).getAllByRole('button').map((b) => b.textContent)).toContain('Contact');
+    expect(drawer.getAttribute('style')).toMatch(/--paper-radius: 0(rem)?;/);
     await userEvent.click(within(drawer).getByRole('button', { name: 'Contact' }));
     expect(scrollIntoView.mock.contexts.at(-1)).toBe(screen.getByRole('region', { name: 'Contact' }));
     expect(screen.getByRole('button', { name: 'Open menu' })).toHaveAttribute('aria-expanded', 'false');
@@ -303,9 +389,74 @@ describe('Storefront (P5-T01)', () => {
     document.head.insertAdjacentHTML('beforeend', '<link rel="icon" href="icons/icon-192.png" data-test-icon />');
     const data = fullShop();
     show({ ...data, shop: { ...data.shop, logoUrl: 'https://example.com/logo.png' } });
-    await screen.findByRole('heading', { level: 1, name: 'Crumb & Co' });
+    await screen.findByRole('heading', { level: 1, name: 'Small-batch bakes' });
     expect(document.head.querySelector('[data-test-icon]')).toHaveAttribute('href', 'https://example.com/logo.png');
     document.head.querySelector('[data-test-icon]')?.remove();
+  });
+
+  it('leads with the tagline under the shop name, with quick facts and buttons (SF-R01)', async () => {
+    const data = fullShop();
+    data.ordering = { ...data.ordering, rules: { ...data.ordering.rules, leadTimeDays: 3 }, deliveryOn: true };
+    show(data);
+    const hero = (await screen.findByRole('heading', { level: 1, name: 'Small-batch bakes' })).closest('section')!;
+    expect(within(hero).getByText('Crumb & Co')).toBeInTheDocument();
+    expect(within(within(hero).getByRole('list', { name: 'Good to know' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Order 3 days ahead',
+      'Pickup or delivery',
+    ]);
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+    await userEvent.click(within(hero).getByRole('button', { name: 'See the menu' }));
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(screen.getByRole('region', { name: 'Menu' }));
+    await userEvent.click(within(hero).getByRole('button', { name: 'Our story' }));
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(screen.getByRole('region', { name: 'About' }));
+  });
+
+  it('uses the shop name as the heading when there is no tagline, and hides what is missing (SF-R01)', async () => {
+    const data = fullShop();
+    data.shop = { ...data.shop, tagline: '', announcement: '', aboutText: '', contactEmail: '', contactPhone: '', socialLinks: [] };
+    show(data);
+    const hero = (await screen.findByRole('heading', { level: 1, name: 'Crumb & Co' })).closest('section')!;
+    expect(within(hero).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Pickup only']);
+    expect(within(hero).queryByRole('button', { name: 'Our story' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'News' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Have something special in mind?' })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('contentinfo')).queryByRole('region', { name: 'Contact' })).not.toBeInTheDocument();
+  });
+
+  it('shows the baker’s hero description and their own special request wording (SF-R06)', async () => {
+    const data = fullShop();
+    data.shop = {
+      ...data.shop,
+      heroText: 'Pies and cookies from my kitchen.',
+      showLeadTime: false,
+      showHandoff: false,
+      ctaTitle: 'Planning a party?',
+      ctaText: 'Ask about trays.',
+      ctaButton: 'Ask me',
+    };
+    show(data);
+    const hero = (await screen.findByRole('heading', { level: 1, name: 'Small-batch bakes' })).closest('section')!;
+    expect(within(hero).getByText('Pies and cookies from my kitchen.')).toBeInTheDocument();
+    expect(within(hero).queryByRole('list', { name: 'Good to know' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Planning a party?' })).toBeInTheDocument();
+    expect(screen.getByText('Ask about trays.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ask me' })).toBeInTheDocument();
+  });
+
+  it('hides the special request panel when the baker turns it off, keeping the contact details (SF-R06)', async () => {
+    const data = fullShop();
+    data.shop = { ...data.shop, ctaOn: false };
+    show(data);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('heading', { name: 'Have something special in mind?' })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('contentinfo')).getByRole('region', { name: 'Contact' })).toBeInTheDocument();
+  });
+
+  it('sends customers from the call-to-action panel to the contact details (SF-R01)', async () => {
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+    show(fullShop());
+    await userEvent.click(await screen.findByRole('button', { name: 'Get in touch' }));
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(screen.getByRole('region', { name: 'Contact' }));
   });
 
   it('says when the baker has paused requests', async () => {
@@ -347,8 +498,7 @@ const cookieShop = (): StorefrontData => {
 const openGood = async (name: string) => {
   const menu = await screen.findByRole('region', { name: 'Menu' });
   await userEvent.click(within(menu).getByRole('link', { name: new RegExp(name) }));
-  await screen.findByRole('heading', { level: 1, name });
-  return document.body;
+  return screen.findByRole('dialog', { name });
 };
 
 describe('Good page and request (P5-T01 part 2, BK-08)', () => {
@@ -370,6 +520,16 @@ describe('Good page and request (P5-T01 part 2, BK-08)', () => {
 
     const bar = await screen.findByRole('group', { name: 'Your cart' });
     expect(within(bar).getByText('2 items · about $36.00')).toBeInTheDocument();
+    expect(await screen.findByText('Added Chocolate Chip to your cart.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Chocolate Chip' })).not.toBeInTheDocument());
+  });
+
+  it('keeps the Add button outside the scrolling details (SF-R09)', async () => {
+    show(cookieShop());
+    const sheet = await openGood('Chocolate Chip');
+    const scroller = sheet.querySelector('.mantine-ScrollArea-viewport')!;
+    expect(scroller).toContainElement(within(sheet).getByText('Brown butter and sea salt.'));
+    expect(scroller).not.toContainElement(within(sheet).getByRole('button', { name: /Add to order/ }));
   });
 
   it('lists the cart with an estimated total, and keeps it after a reload', async () => {
@@ -426,7 +586,7 @@ describe('Good page and request (P5-T01 part 2, BK-08)', () => {
 });
 
 describe('Request bar (BK-09)', () => {
-  it.each(['light', 'dark'] as const)('shows each good as one row, with a small photo when it has one (%s mode)', (colorScheme) => {
+  it.each(['light', 'dark'] as const)('shows each good as one row, with a small photo when it has one (%s mode)', async (colorScheme) => {
     const goods = [
       good({ goodId: 'p', name: 'Pecan pie', imageUrl: 'https://lh3.googleusercontent.com/d/pie' }),
       good({ goodId: 'b', name: 'Bread' }),
@@ -438,6 +598,7 @@ describe('Request bar (BK-09)', () => {
       </MemoryRouter>,
       { colorScheme, accent: '#2255AA' },
     );
+    await screen.findByRole('dialog', { name: 'Your cart' });
     const rows = screen.getAllByRole('listitem');
     expect(rows.map((row) => row.querySelector('img')?.getAttribute('src') ?? null)).toEqual([
       'https://lh3.googleusercontent.com/d/pie',
@@ -482,11 +643,12 @@ describe('Request bar (BK-09)', () => {
     expect(saved.join()).not.toContain('g1');
   });
 
-  it('shows on the good page too, and offers no Submit while the shop is paused', async () => {
+  it('shows while a good is open too, and offers no Submit while the shop is paused', async () => {
     writeSessionJson(`cart:${SHOP}`, [{ goodId: 'g1', qty: 1, itemNote: '' }]);
     const data = cookieShop();
     data.shop.paused = true;
-    show(data, {}, {}, '/good/g1');
+    show(data, {}, {}, '/?good=g1');
+    await screen.findByRole('dialog', { name: 'Chocolate Chip' });
     const bar = await screen.findByRole('group', { name: 'Your cart' });
     expect(within(bar).getByRole('button', { name: 'View cart' })).toBeInTheDocument();
     expect(within(bar).queryByRole('link', { name: 'Submit order' })).not.toBeInTheDocument();
@@ -512,42 +674,41 @@ describe('Good page details (BK-08)', () => {
     ['light', undefined],
     ['dark', '#2255AA'],
   ] as const)('shows tags, when it is offered, how many, allergens and ingredients (%s mode)', async (colorScheme, accent) => {
-    show(detailShop(), { colorScheme, accent }, {}, '/good/g1');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Chocolate Chip' })).toBeInTheDocument();
+    show(detailShop(), { colorScheme, accent }, {}, '/?good=g1');
+    expect(await screen.findByRole('dialog', { name: 'Chocolate Chip' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Chocolate Chip' })).toBeInTheDocument();
     expect(within(screen.getByLabelText('Tags')).getByText('Gluten free')).toBeInTheDocument();
     expect(screen.getByText(/Every Friday/)).toBeInTheDocument();
     expect(screen.getByText('Up to 6 a day')).toBeInTheDocument();
     expect(screen.getByText('Wheat, eggs, milk')).toBeInTheDocument();
-    expect(screen.getByText('Flour, Butter, Chocolate')).toBeInTheDocument();
+    const ingredients = screen.getByRole('button', { name: 'Ingredients' });
+    expect(ingredients).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(ingredients);
+    expect(ingredients).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(screen.getByText('Flour, Butter, Chocolate')).toBeVisible());
   });
 
   it('leaves out ingredients and tags the baker did not share', async () => {
-    show(cookieShop(), {}, {}, '/good/g1');
-    await screen.findByRole('heading', { level: 1, name: 'Chocolate Chip' });
-    expect(screen.queryByText(/Ingredients:/)).not.toBeInTheDocument();
+    show(cookieShop(), {}, {}, '/?good=g1');
+    await screen.findByRole('dialog', { name: 'Chocolate Chip' });
+    expect(screen.queryByRole('button', { name: 'Ingredients' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Tags')).not.toBeInTheDocument();
   });
 
-  it('says so when the good is not on the menu, with a way back', async () => {
-    show(cookieShop(), {}, {}, '/good/gone');
-    expect(await screen.findByRole('heading', { level: 1, name: 'We couldn’t find that good' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('link', { name: '← Back to the menu' }));
-    expect(await screen.findByRole('region', { name: 'Menu' })).toBeInTheDocument();
+  it('says None when the baker left allergens empty', async () => {
+    const data = cookieShop();
+    data.goods[0] = { ...data.goods[0]!, allergens: '  ' };
+    show(data, {}, {}, '/?good=g1');
+    const panel = await screen.findByRole('dialog', { name: 'Chocolate Chip' });
+    expect(within(panel).getByText(/Allergens:/).parentElement).toHaveTextContent('Allergens: None');
   });
 
-  it('opens and leaves cleanly when the browser’s scrollTo returns a Promise', async () => {
-    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation((() => Promise.resolve()) as never);
-    show(cookieShop(), {}, {}, '/good/g1');
-    await screen.findByRole('heading', { level: 1, name: 'Chocolate Chip' });
-    await userEvent.click(screen.getByRole('link', { name: '← Back to the menu' }));
-    expect(await screen.findByRole('region', { name: 'Menu' })).toBeInTheDocument();
-    scrollTo.mockRestore();
-  });
-
-  it('offers to try again when the good page cannot load', async () => {
-    show(fail('SERVER', 'Boom'), {}, {}, '/good/g1');
-    expect(await screen.findByRole('heading', { level: 1, name: 'We couldn’t load this good' }, { timeout: 4000 })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  it('says so when the good is not on the menu, and closes back to the menu', async () => {
+    show(cookieShop(), {}, {}, '/?good=gone');
+    const panel = await screen.findByRole('dialog', { name: 'We couldn’t find that good' });
+    await userEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('region', { name: 'Menu' })).toBeInTheDocument();
   });
 });
 
@@ -616,16 +777,23 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
     dropId: 'd1', name: 'Holiday pies', message: 'Pies for the holidays!', state: 'open', opensOn: '2026-11-28', closesOn: '2026-12-05',
     pickupDate: '2026-12-07', goods: [good({ goodId: 'p1', name: 'Pecan pie', price: 2600 })], photoUrl: '', featured: [], ...changes,
   });
+  /** The cookie shop without its own News, so the automatic drop line shows. */
+  const noNews = (): StorefrontData => {
+    const data = cookieShop();
+    return { ...data, shop: { ...data.shop, announcement: '' } };
+  };
 
   it.each(['light', 'dark'] as const)('orders from an open drop in its own order, apart from the request (%s mode)', async (colorScheme) => {
-    show({ ...cookieShop(), drops: [drop({})] }, { colorScheme, accent: '#2255AA' });
+    show({ ...noNews(), drops: [drop({})] }, { colorScheme, accent: '#2255AA' });
     const hero = await screen.findByRole('region', { name: 'Holiday pies' });
-    expect(within(hero).getByText('Order by Saturday, December 5 · Pickup Monday, December 7')).toBeInTheDocument();
+    expect(within(hero).getByText('Order by Saturday, December 5')).toBeInTheDocument();
+    expect(within(hero).getByText('Pickup Monday, December 7')).toBeInTheDocument();
     expect(within(hero).getByText('Pies for the holidays!')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'News' })).toHaveTextContent('Holiday pies is open · Order by Saturday, December 5');
     const menu = screen.getByRole('region', { name: 'Menu' });
-    expect(within(menu).getByRole('link', { name: /Pecan pie/ })).toHaveAttribute('href', '/good/p1?drop=d1');
+    expect(within(menu).getByRole('link', { name: /Pecan pie/ })).toHaveAttribute('href', '/?good=p1&drop=d1');
     await userEvent.click(within(menu).getByRole('link', { name: /Pecan pie/ }));
-    await screen.findByRole('heading', { level: 1, name: 'Pecan pie' });
+    await screen.findByRole('dialog', { name: 'Pecan pie' });
     expect(screen.getByText('Pickup Monday, December 7. Order by Saturday, December 5.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Add to order · $26.00' }));
 
@@ -655,16 +823,43 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
     expect(screen.getByRole('group', { name: 'Your cart' })).toBeInTheDocument();
   });
 
-  it('shows an upcoming drop as a teaser above the usual menu, without letting its goods be ordered', async () => {
-    show({ ...cookieShop(), drops: [drop({ state: 'upcoming', opensOn: '2026-12-02' })] });
-    const hero = await screen.findByRole('region', { name: 'Holiday pies' });
-    expect(within(hero).getByText('Coming soon')).toBeInTheDocument();
-    expect(within(hero).getByText('Orders open Wednesday, December 2 · Pickup Monday, December 7')).toBeInTheDocument();
-    expect(within(hero).getByRole('button', { name: 'See what’s coming' })).toBeInTheDocument();
-    const preview = screen.getByRole('region', { name: 'Coming in this drop' });
-    expect(within(preview).getByText('Pecan pie')).toBeInTheDocument();
-    expect(within(preview).queryByRole('link')).not.toBeInTheDocument();
+  it('shows an upcoming drop as a Coming soon section under the usual hero, without letting its goods be ordered', async () => {
+    show({ ...noNews(), drops: [drop({ state: 'upcoming', opensOn: '2026-12-02' })] });
+    const teaser = await screen.findByRole('region', { name: 'Holiday pies' });
+    expect(within(teaser).getByText('Coming soon')).toBeInTheDocument();
+    expect(within(teaser).getByRole('heading', { level: 2, name: 'Holiday pies' })).toBeInTheDocument();
+    expect(within(teaser).getByText('Orders open Wednesday, December 2 · Pickup Monday, December 7')).toBeInTheDocument();
+    expect(within(teaser).getByText('Pies for the holidays!')).toBeInTheDocument();
+    expect(within(teaser).getByText('Pecan pie')).toBeInTheDocument();
+    expect(within(teaser).queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'See what’s coming' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('status', { name: 'News' })).toHaveTextContent('Holiday pies · Orders open Wednesday, December 2');
     expect(within(screen.getByRole('region', { name: 'Menu' })).getByRole('link', { name: /Apple Pie/ })).toBeInTheDocument();
+  });
+
+  it('keeps the baker’s own News banner over the automatic drop line', async () => {
+    const data = cookieShop();
+    show({ ...data, shop: { ...data.shop, announcement: 'Closed Thanksgiving week' }, drops: [drop({})] });
+    expect(await screen.findByRole('status', { name: 'News' })).toHaveTextContent('Closed Thanksgiving week');
+  });
+
+  it('lets a customer close the News banner, and keeps it closed for that message in this tab', async () => {
+    show(cookieShop());
+    await screen.findByRole('status', { name: 'News' });
+    await userEvent.click(screen.getByRole('button', { name: 'Close news' }));
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'News' })).not.toBeInTheDocument());
+    expect(window.sessionStorage.getItem('bakedesk:newsClosed')).toContain('Closed Thanksgiving week');
+  });
+
+  it('searches and filters an open drop’s menu like the usual menu', async () => {
+    const goods = [good({ goodId: 'p1', name: 'Pecan pie', price: 2600 }), good({ goodId: 'p2', name: 'Pumpkin pie', price: 2200 })];
+    show({ ...cookieShop(), drops: [drop({ goods })] });
+    const menu = await screen.findByRole('region', { name: 'Menu' });
+    expect(within(menu).getByText('In this drop')).toBeInTheDocument();
+    await userEvent.type(within(menu).getByRole('searchbox', { name: 'Search the menu' }), 'pump');
+    await waitFor(() => expect(within(menu).getAllByRole('link')).toHaveLength(1));
+    expect(within(menu).getByRole('link', { name: /Pumpkin pie/ })).toHaveAttribute('href', '/?q=pump&good=p2&drop=d1');
   });
 
   it.each([
@@ -676,10 +871,12 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
     show({ ...data, shop: { ...data.shop, coverUrl: 'https://example.com/cover.jpg' }, drops: [drop({ goods, featured: ['p2'], photoUrl: 'https://example.com/pies.jpg' })] }, { colorScheme, accent });
     const hero = await screen.findByRole('region', { name: 'Holiday pies' });
     expect(within(hero).getByText('Now taking orders')).toBeInTheDocument();
+    expect(within(hero).getByRole('heading', { level: 1, name: 'Holiday pies' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(within(hero).getByRole('button', { name: 'Shop the drop' })).toBeInTheDocument();
     expect(document.querySelector('img[src="https://example.com/cover.jpg"]')).toBeNull();
     const featured = screen.getByRole('region', { name: 'Featured items' });
-    expect(within(featured).getByRole('link', { name: /Pumpkin pie/ })).toHaveAttribute('href', '/good/p2?drop=d1');
+    expect(within(featured).getByRole('link', { name: /Pumpkin pie/ })).toHaveAttribute('href', '/?good=p2&drop=d1');
     expect(within(featured).queryByText('Pecan pie')).not.toBeInTheDocument();
     const menu = screen.getByRole('region', { name: 'Menu' });
     expect(within(menu).getAllByRole('link')).toHaveLength(2);

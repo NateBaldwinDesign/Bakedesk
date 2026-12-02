@@ -1,12 +1,11 @@
 /**
- * The request list (plan Section 10.1). Loaded only when a customer opens it,
- * so the Drawer, Modal and NumberInput stay out of the storefront's first load. Goods open on their own page (BK-08).
+ * The request list (plan Section 10.1), in the same side panel as a good (SF-R09). Loaded only when a customer opens
+ * it, so the Drawer, Modal and NumberInput stay out of the storefront's first load.
  */
 import {
   ActionIcon,
   Button,
   Divider,
-  Drawer,
   Group,
   Image,
   Modal,
@@ -16,6 +15,7 @@ import {
 } from '@mantine/core';
 import { IconTrash } from '@tabler/icons-react';
 import { Link } from 'react-router';
+import { SidePanel } from '../components/SidePanel';
 import { formatCents } from '../components/formatMoney';
 import { longDate } from '../components/dates/formatDate';
 import type { PublicDrop, PublicGood } from '../logic/storefrontContracts';
@@ -74,97 +74,90 @@ export function CartSheet({
 }) {
   const lines = cartLines(cart, goods);
   const estimate = cartEstimate(lines);
+  const footer = lines.length > 0 && (
+    <Stack gap="sm">
+      <Stack gap={4}>
+        <Group justify="space-between">
+          <Text fw={700}>{drop ? 'Total' : 'Estimated total'}</Text>
+          <Text fw={700}>{formatCents(estimate.total)}</Text>
+        </Group>
+        <Text size="sm" c="dimmed">
+          {drop
+            ? `Pickup ${longDate(drop.pickupDate)}. You pay when you place the order.`
+            : `${estimate.needsBaker ? 'Some items are priced by the baker. ' : ''}This is an estimate. The baker confirms the final price when they send your invoice.`}
+        </Text>
+      </Stack>
+      {paused ? (
+        <Text c="dimmed">The shop isn’t taking orders right now. Check back soon.</Text>
+      ) : (
+        <Button component={Link} to={drop ? `/request?drop=${encodeURIComponent(drop.dropId)}` : '/request'} size="lg" fullWidth>
+          {drop ? 'Continue' : 'Submit order'}
+        </Button>
+      )}
+      {onCancel && (
+        <Button variant="subtle" color={STATUS_COLOR.error} fullWidth onClick={onCancel}>
+          Cancel order
+        </Button>
+      )}
+    </Stack>
+  );
   return (
-    <Drawer
-      opened={opened}
-      onClose={onClose}
-      position="bottom"
-      size="90%"
-      padding="xl"
-      title={drop ? `Your ${drop.name} order` : 'Your cart'}
-      classNames={{ title: classes.sheetTitle }}
-    >
+    <SidePanel opened={opened} onClose={onClose} title={drop ? `Your ${drop.name} order` : 'Your cart'} footer={footer}>
       {lines.length === 0 ? (
         <Text c="dimmed">Nothing here yet. Tap a good on the menu to add it.</Text>
       ) : (
-        <Stack gap="lg">
-          <Stack gap={0} component="ul" className={classes.cartList}>
-            {lines.map((line, position) => {
-              const rules = qtyRules(line.good);
-              return (
-                <li key={line.index} aria-label={line.name}>
-                  {position > 0 && <Divider />}
-                  <Group gap="sm" wrap="nowrap" align="center" py="sm">
-                    {line.good.imageUrl && (
-                      <Image src={line.good.imageUrl} alt="" w={56} h={56} fit="cover" radius="sm" flex="none" loading="lazy" />
+        <Stack gap={0} component="ul" className={classes.cartList}>
+          {lines.map((line, position) => {
+            const rules = qtyRules(line.good);
+            return (
+              <li key={line.index} aria-label={line.name}>
+                {position > 0 && <Divider />}
+                <Group gap="sm" wrap="nowrap" align="center" py="sm">
+                  {line.good.imageUrl && (
+                    <Image src={line.good.imageUrl} alt="" w={56} h={56} fit="cover" radius="sm" flex="none" loading="lazy" />
+                  )}
+                  <Stack gap={2} miw={0} flex={1}>
+                    <Text fw={600} className={classes.wrap}>
+                      {line.name}
+                    </Text>
+                    {line.itemNote && (
+                      <Text size="sm" c="dimmed" className={classes.prose}>
+                        Note: {line.itemNote}
+                      </Text>
                     )}
-                    <Stack gap={2} miw={0} flex={1}>
-                      <Text fw={600} className={classes.wrap}>
-                        {line.name}
-                      </Text>
-                      {line.itemNote && (
-                        <Text size="sm" c="dimmed" className={classes.prose}>
-                          Note: {line.itemNote}
-                        </Text>
-                      )}
-                      <Text size="sm" fw={600}>
-                        {line.lineTotal === null ? 'Price set by the baker' : formatCents(line.lineTotal)}
-                      </Text>
-                    </Stack>
-                    <NumberInput
-                      label="Qty"
-                      size="xs"
-                      w={84}
-                      flex="none"
-                      min={rules.min}
-                      max={rules.max ?? undefined}
-                      step={rules.step}
-                      allowDecimal={false}
-                      allowNegative={false}
-                      value={line.qty}
-                      onChange={(value) => {
-                        if (typeof value === 'number' && value >= rules.min) onChange(changeQty(cart, line.index, snapQty(value, rules)));
-                      }}
-                    />
-                    <ActionIcon
-                      variant="subtle"
-                      flex="none"
-                      aria-label={`Remove ${line.name}`}
-                      onClick={() => onChange(removeFromCart(cart, line.index))}
-                    >
-                      <IconTrash size={20} />
-                    </ActionIcon>
-                  </Group>
-                </li>
-              );
-            })}
-          </Stack>
-          <Divider />
-          <Stack gap={4}>
-            <Group justify="space-between">
-              <Text fw={700}>{drop ? 'Total' : 'Estimated total'}</Text>
-              <Text fw={700}>{formatCents(estimate.total)}</Text>
-            </Group>
-            <Text size="sm" c="dimmed">
-              {drop
-                ? `Pickup ${longDate(drop.pickupDate)}. You pay when you place the order.`
-                : `${estimate.needsBaker ? 'Some items are priced by the baker. ' : ''}This is an estimate. The baker confirms the final price when they send your invoice.`}
-            </Text>
-          </Stack>
-          {paused ? (
-            <Text c="dimmed">The shop isn’t taking orders right now. Check back soon.</Text>
-          ) : (
-            <Button component={Link} to={drop ? `/request?drop=${encodeURIComponent(drop.dropId)}` : '/request'} size="lg" fullWidth>
-              {drop ? 'Continue' : 'Submit order'}
-            </Button>
-          )}
-          {onCancel && (
-            <Button variant="subtle" color={STATUS_COLOR.error} size="lg" fullWidth onClick={onCancel}>
-              Cancel order
-            </Button>
-          )}
+                    <Text size="sm" fw={600}>
+                      {line.lineTotal === null ? 'Price set by the baker' : formatCents(line.lineTotal)}
+                    </Text>
+                  </Stack>
+                  <NumberInput
+                    label="Qty"
+                    size="xs"
+                    w={84}
+                    flex="none"
+                    min={rules.min}
+                    max={rules.max ?? undefined}
+                    step={rules.step}
+                    allowDecimal={false}
+                    allowNegative={false}
+                    value={line.qty}
+                    onChange={(value) => {
+                      if (typeof value === 'number' && value >= rules.min) onChange(changeQty(cart, line.index, snapQty(value, rules)));
+                    }}
+                  />
+                  <ActionIcon
+                    variant="subtle"
+                    flex="none"
+                    aria-label={`Remove ${line.name}`}
+                    onClick={() => onChange(removeFromCart(cart, line.index))}
+                  >
+                    <IconTrash size={20} />
+                  </ActionIcon>
+                </Group>
+              </li>
+            );
+          })}
         </Stack>
       )}
-    </Drawer>
+    </SidePanel>
   );
 }

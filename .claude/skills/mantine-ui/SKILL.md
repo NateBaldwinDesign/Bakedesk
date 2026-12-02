@@ -25,6 +25,7 @@ description: Use when building or changing any UI component or screen. Covers wh
 - While saving or uploading, show `ContentBusy` from `src/components/` (it covers the whole content area), not `LoadingOverlay` (D-072).
 - Use `Drawer position="bottom"` for sheets; the theme turns them into centered 36rem dialogs from tablet size up (D-076). Check every screen at desktop width too: grids gain columns (`cols={{ base, sm, lg }}`), forms and text keep a readable width.
 - Put an admin page's Save in `EditPage` and a sheet's Save in `SheetSave` (D-080; see the `admin-screen` skill).
+- Space major sections apart with the section gap: `gap="section"` on a `Stack`, `Group` or `SimpleGrid`, or `var(--mantine-spacing-section)` in CSS (D-109). It is 48 px from tablet width up and shrinks to 32 px on phones. A major section is a block with its own heading or its own job (a card, a form group, a list, the footer), in a card or not, stacked or side by side. Inside a section keep `xs` to `lg`. Keep blocks that belong together (items and their total, a title and its help text) in one inner `Stack` so the big gap falls only between sections.
 - Give a new admin list a shared `queryOptions` helper in its `*Api.ts` and add it to `usePrefetchAdminData` if it's a main screen's list (D-073).
 
 ## Don't

@@ -15,7 +15,7 @@ import chromagenticPackage from '../../vendor/chromagentic/package.json';
 import { FEEDBACK_NAMES, type FeedbackName, type ModeRoles, type ShopTheme } from './contracts';
 
 /** Bump whenever any setting below changes, so cached themes are rebuilt. */
-export const THEME_GENERATOR_VERSION = 4;
+export const THEME_GENERATOR_VERSION = 6;
 
 /** Rust red: the default accent for every new shop (D-071). */
 export const DEFAULT_ACCENT = '#A4462A';
@@ -35,8 +35,36 @@ export const ACCENT_PRESETS: readonly { name: string; hex: string }[] = [
   { name: 'Slate blue', hex: '#4A5D7E' },
 ];
 
-/** Neutral key colors: light, middle and dark ends. Pure grays with no hue, whatever the accent (D-081). */
-const NEUTRAL_KEYS = [0.96, 0.55, 0.2] as const;
+/** The tint value for pure grays. */
+export const TINT_NONE = 'none';
+/** Warm earth (hue 70): the default tint, the earthy look from before D-081 (D-097). */
+export const DEFAULT_TINT = '#A37640';
+
+/**
+ * Tints offered on Appearance, chosen apart from the accent (D-097). Only each color's hue is used,
+ * at a barely visible strength. These are engine inputs, not UI colors.
+ */
+export const TINT_PRESETS: readonly { name: string; hex: string }[] = [
+  { name: 'None', hex: TINT_NONE },
+  { name: 'Warm', hex: DEFAULT_TINT },
+  { name: 'Sand', hex: '#957E3C' },
+  { name: 'Sage', hex: '#638E59' },
+  { name: 'Rose', hex: '#B06A6A' },
+  { name: 'Slate', hex: '#5584B4' },
+  { name: 'Lavender', hex: '#8874AE' },
+];
+
+/**
+ * Neutral key colors: light, middle and dark ends. The chroma caps are the guardrail that keeps any tint
+ * barely visible, so text, borders and status colors read the same as on pure gray (D-097).
+ */
+const NEUTRAL_KEYS = [
+  { l: 0.96, c: 0.012 },
+  { l: 0.55, c: 0.02 },
+  { l: 0.2, c: 0.012 },
+] as const;
+/** Below this OKLCH chroma a tint color counts as gray, so the neutrals stay pure gray. */
+const GRAY_CHROMA = 0.02;
 /**
  * Ten of Chromagentic's own WCAG contrast steps (its default ladder has 16), because Mantine needs
  * ten shades per color. Evenly spread from the faintest tint to near-black text.
@@ -53,15 +81,32 @@ const STEPS = {
   '8': 10,
   '9': 14.8,
 };
+/**
+ * How much further from 1:1 every contrast target moves in increased contrast. The owner asked for twice the
+ * earlier 2.3's increase (3.6); 3 is Chromagentic's maximum, and it passes the color-blind check (D-104).
+ */
+const HIGH_CONTRAST_MULTIPLIER = 3;
 /** OKLCH page lightness, chosen by the owner: 0.99 light, 0.15 dark. */
 const MODES = {
   light: { backgroundLightness: 0.99 },
   dark: { backgroundLightness: 0.15 },
+  // Increased contrast (`prefers-contrast: more`, or the storefront's switch).
+  'light-high-contrast': { backgroundLightness: 0.99, contrastMultiplier: HIGH_CONTRAST_MULTIPLIER },
+  'dark-high-contrast': { backgroundLightness: 0.15, contrastMultiplier: HIGH_CONTRAST_MULTIPLIER },
 };
+/** Cards (raised) and dialogs, sheets and menus (floating), each measured against the layer below. Owner's test values. */
+const SURFACES = {
+  raised: { contrast: 1.05, reference: 'parent' },
+  floating: { contrast: 1.05, reference: 'parent' },
+} as const;
+/** WCAG contrast of heading text against the page background. */
+const HEADING_CONTRAST = 12;
 // Still needed in 1.0: without it, status colors drop below 4.5:1 on their own tinted background.
 const FEEDBACK_CONTRAST = 5.4;
 const ROLES: NonNullable<ThemeConfig['roles']> = {
   text: {},
+  // Headings stand out more than body text (owner's test value).
+  'text-heading': { kind: 'text', contrast: HEADING_CONTRAST },
   // Chromagentic 1.0 keeps text tiers apart and holds 4.5:1 on cards and menus too.
   'text-subtle': {},
   'text-disabled': { kind: 'tint', contrast: 2 },
@@ -102,12 +147,44 @@ export function normalizeAccent(input: unknown): string | null {
   return long ? `#${long[1]}`.toUpperCase() : null;
 }
 
-/** Three neutral key colors: pure grays, the same for every accent. */
-export function neutralKeys(): string[] {
-  return NEUTRAL_KEYS.map((lightness) => `oklch(${lightness} 0 0)`);
+/** `#RRGGBB` or `none`, or null when the input is neither. */
+export function normalizeTint(input: unknown): string | null {
+  if (typeof input === 'string' && input.trim().toLowerCase() === TINT_NONE) return TINT_NONE;
+  return normalizeAccent(input);
 }
 
-function engineSettings(accent: string, withSteps: boolean): ThemeConfig {
+/** The tint to theme with from the Sheet's `tint_color`: blank or unreadable means the warm default. */
+export function resolveTint(raw: string | undefined): { tint: string; invalid: boolean } {
+  if ((raw ?? '').trim() === '') return { tint: DEFAULT_TINT, invalid: false };
+  const tint = normalizeTint(raw);
+  return tint ? { tint, invalid: false } : { tint: DEFAULT_TINT, invalid: true };
+}
+
+/** Light and dark modes in which buttons use the baker's exact accent instead of the adjusted one. */
+export interface ExactButtons {
+  light: boolean;
+  dark: boolean;
+}
+
+export const ADJUSTED_BUTTONS: ExactButtons = { light: false, dark: false };
+
+/** Reads `exact_buttons_light` and `exact_buttons_dark` (TRUE or FALSE) from Settings; anything else means adjusted. */
+export function resolveExactButtons(settings: Record<string, string | undefined>): ExactButtons {
+  const yes = (value: string | undefined) => (value ?? '').trim().toUpperCase() === 'TRUE';
+  return { light: yes(settings.exact_buttons_light), dark: yes(settings.exact_buttons_dark) };
+}
+
+/** Three neutral key colors in the tint's hue, capped at a barely visible strength; pure gray for `none`. */
+export function neutralKeys(tint: string): string[] {
+  let hue: number | null = null;
+  if (tint !== TINT_NONE) {
+    const [, chroma, rawHue] = new Color(tint).to('oklch').coords.map((v) => Number(v));
+    if (Number.isFinite(rawHue) && (chroma as number) >= GRAY_CHROMA) hue = Math.round((rawHue as number) * 10) / 10;
+  }
+  return NEUTRAL_KEYS.map(({ l, c }) => (hue === null ? `oklch(${l} 0 0)` : `oklch(${l} ${c} ${hue})`));
+}
+
+function engineSettings(accent: string, tint: string, withSteps: boolean): ThemeConfig {
   // Status colors matched to the accent, passed in by name so both runs share them
   // and the status border roles can draw from them.
   const feedback = harmonizeFeedback(accent, [...FEEDBACK_NAMES]);
@@ -118,13 +195,14 @@ function engineSettings(accent: string, withSteps: boolean): ThemeConfig {
   return {
     colors: {
       brand: accent,
-      neutral: neutralKeys(),
+      neutral: neutralKeys(tint),
       red: key('error'),
       green: key('success'),
       orange: key('warning'),
       blue: key('info'),
     },
     background: { color: 'neutral' },
+    surfaces: SURFACES,
     status: STATUS,
     modes: MODES,
     output: { gamut: 'srgb', format: 'hex' },
@@ -152,6 +230,7 @@ function modeRoles(mode: ThemeMode): EngineRoles {
   };
   for (const name of [
     'text',
+    'text-heading',
     'text-subtle',
     'text-disabled',
     'border',
@@ -229,16 +308,98 @@ function darkenOklch(hex: string, amount: number): string {
   return color.to('srgb').toGamut().toString({ format: 'hex', collapse: false });
 }
 
-function build(accent: string): ShopTheme {
-  const roleTheme = generateTheme(engineSettings(accent, false));
-  const scaleTheme = generateTheme(engineSettings(accent, true));
+type ButtonRoles = Pick<EngineRoles, 'accent' | 'accentHover' | 'accentActive' | 'textOnAccent'>;
+
+/**
+ * Buttons keep the colors they have on pure gray, so a tint never changes them (D-097). On a tinted page the
+ * engine can tip from dark to white button text and darken the button to suit. Button text still matches the
+ * tinted page when it was the page color and stays readable.
+ */
+function untintedButtons(roles: EngineRoles, gray: EngineRoles, grayBackground: string): EngineRoles {
+  const buttons: ButtonRoles = {
+    accent: gray.accent,
+    accentHover: gray.accentHover,
+    accentActive: gray.accentActive,
+    textOnAccent: gray.textOnAccent,
+  };
+  const pageText =
+    gray.textOnAccent === grayBackground &&
+    [buttons.accent, buttons.accentHover, buttons.accentActive].every((hex) => contrast(roles.background, hex) >= TEXT_CONTRAST);
+  return { ...roles, ...buttons, textOnAccent: pageText ? roles.background : gray.textOnAccent };
+}
+
+/** OKLCH lightness between an exact button color and its hover, and between hover and pressed. */
+const EXACT_STATE_STEP = 0.05;
+
+function shiftOklch(hex: string, amount: number): string {
+  const color = new Color(hex).to('oklch');
+  color.coords[0] = Math.min(1, Math.max(0, Number(color.coords[0]) + amount));
+  return color.to('srgb').toGamut().toString({ format: 'hex', collapse: false }).toUpperCase();
+}
+
+/**
+ * Buttons in the baker's exact accent, for a mode where they chose it over the adjusted one. Hover and pressed
+ * step away from the page (toward it when that reads better); button text is whichever of the page's own
+ * colors, white or black reads best on all three. Null when nothing reaches 4.5:1, so the adjusted color stays.
+ */
+function exactButtonRoles(roles: EngineRoles, accent: string, darkMode: boolean): EngineRoles | null {
+  const away = darkMode ? 1 : -1;
+  const texts = [roles.textOnAccent, roles.background, roles.text, '#FFFFFF', '#000000'];
+  for (const direction of [away, -away]) {
+    const states = [accent, shiftOklch(accent, direction * EXACT_STATE_STEP), shiftOklch(accent, direction * 2 * EXACT_STATE_STEP)];
+    const weakest = (text: string) => Math.min(...states.map((state) => contrast(text, state)));
+    const best = texts.reduce((a, b) => (weakest(b) > weakest(a) ? b : a));
+    if (weakest(best) >= TEXT_CONTRAST) {
+      const [, accentHover, accentActive] = states as [string, string, string];
+      return { ...roles, accent, accentHover, accentActive, textOnAccent: best };
+    }
+  }
+  return null;
+}
+
+type EngineModes = Record<SchemeMode, EngineRoles>;
+/** Chromagentic's mode name for each scheme the shop theme stores. */
+const ENGINE_MODE = {
+  light: 'light',
+  dark: 'dark',
+  lightHighContrast: 'light-high-contrast',
+  darkHighContrast: 'dark-high-contrast',
+} as const;
+type SchemeMode = keyof typeof ENGINE_MODE;
+const SCHEME_MODES = Object.keys(ENGINE_MODE) as SchemeMode[];
+
+function engineRoles(accent: string, tint: string): { modes: EngineModes; warnings: string[] } {
+  const theme = generateTheme(engineSettings(accent, tint, false));
+  const modes = Object.fromEntries(
+    SCHEME_MODES.map((mode) => [mode, modeRoles(theme.modes[ENGINE_MODE[mode]] as ThemeMode)]),
+  ) as EngineModes;
+  if (tint === TINT_NONE) return { modes, warnings: theme.warnings };
+  const gray = engineRoles(accent, TINT_NONE).modes;
+  return {
+    modes: Object.fromEntries(
+      SCHEME_MODES.map((mode) => [mode, untintedButtons(modes[mode], gray[mode], gray[mode].background)]),
+    ) as EngineModes,
+    warnings: theme.warnings,
+  };
+}
+
+function build(accent: string, tint: string, exact: ExactButtons): ShopTheme {
+  const roleTheme = engineRoles(accent, tint);
+  for (const mode of ['light', 'dark'] as const) {
+    if (exact[mode]) roleTheme.modes[mode] = exactButtonRoles(roleTheme.modes[mode], accent, mode === 'dark') ?? roleTheme.modes[mode];
+  }
+  const scaleTheme = generateTheme(engineSettings(accent, tint, true));
   const accentLight = scale(scaleTheme, 'light', 'brand');
   // Dark-mode scales run dark to light (background outward); Mantine wants lightest first.
   const accentDarkOutward = scale(scaleTheme, 'dark', 'brand');
   const accentDark = [...accentDarkOutward].reverse();
 
-  const light = withAccentTints(modeRoles(roleTheme.modes.light as ThemeMode), accentLight);
-  const dark = withAccentTints(modeRoles(roleTheme.modes.dark as ThemeMode), accentDarkOutward);
+  const light = withAccentTints(roleTheme.modes.light, accentLight);
+  const dark = withAccentTints(roleTheme.modes.dark, accentDarkOutward);
+  const highContrast = {
+    light: withAccentTints(roleTheme.modes.lightHighContrast, scale(scaleTheme, ENGINE_MODE.lightHighContrast, 'brand')),
+    dark: withAccentTints(roleTheme.modes.darkHighContrast, scale(scaleTheme, ENGINE_MODE.darkHighContrast, 'brand')),
+  };
   const darkNeutral = scale(scaleTheme, 'dark', 'neutral');
   const darkPalette = [
     dark.text,
@@ -276,6 +437,7 @@ function build(accent: string): ShopTheme {
       blue: scale(scaleTheme, 'light', 'blue'),
     },
     roles: { light, dark },
+    highContrast,
     primaryShade: {
       light: closestShade(accentLight, light.accent, light.background),
       dark: closestShade(accentDark, dark.accent, dark.background),
@@ -284,20 +446,26 @@ function build(accent: string): ShopTheme {
 }
 
 /**
- * The shop's color system for one accent color. Invalid input, or a color the engine
- * cannot use, returns the default olive theme with `fallback: true`.
+ * The shop's color system for one accent color and a background tint (D-097). Invalid accent input, or a
+ * color the engine cannot use, returns the default theme with `fallback: true`. An unreadable tint quietly
+ * uses the warm default. `exact` keeps the baker's own accent for buttons in light or dark mode.
  */
-export function buildShopTheme(accentInput: unknown): ShopTheme {
+export function buildShopTheme(
+  accentInput: unknown,
+  tintInput: unknown = DEFAULT_TINT,
+  exact: ExactButtons = ADJUSTED_BUTTONS,
+): ShopTheme {
   const accent = normalizeAccent(accentInput);
+  const tint = normalizeTint(tintInput) ?? DEFAULT_TINT;
   if (accent !== null) {
     try {
-      return build(accent);
+      return build(accent, tint, exact);
     } catch {
       // Fall through to the default theme.
     }
   }
   return {
-    ...build(DEFAULT_ACCENT),
+    ...build(DEFAULT_ACCENT, tint, ADJUSTED_BUTTONS),
     fallback: true,
     warnings: ["We couldn't read that color, so the default olive green is used."],
   };

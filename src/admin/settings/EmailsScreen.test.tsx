@@ -1,0 +1,151 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
+import { notifications } from '@mantine/notifications';
+import { renderWithProviders } from '../../../tests/renderWithProviders';
+import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/fakeShop';
+import type { SettingsData } from '../../logic/contracts';
+import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
+import { saveSessionToken } from '../auth/session';
+import { EmailsScreen } from './EmailsScreen';
+
+const SHOP = `AKfycb${'a'.repeat(60)}`;
+const theme = buildShopTheme(DEFAULT_ACCENT);
+
+const settings = (values: Record<string, string> = {}): SettingsData => ({
+  settings: { business_name: 'Annathan Farms', email_header_style: 'band', email_header_color: 'soft', email_button_color: 'accent', email_signoff: 'Thank you', ...values },
+  accentColor: DEFAULT_ACCENT,
+  accentInvalid: false,
+  theme,
+});
+
+const renderScreen = (options: Parameters<typeof renderWithProviders>[1] = {}) =>
+  renderWithProviders(
+    <MemoryRouter initialEntries={['/admin/more/emails']}>
+      <Routes>
+        <Route element={<Outlet context={{ shopId: SHOP }} />}>
+          <Route path="/admin/more/emails" element={<EmailsScreen />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+    options,
+  );
+
+const previewHtml = () => screen.getByTitle('Email preview').getAttribute('srcdoc') ?? '';
+const payloadOf = (shop: ReturnType<typeof stubShop>, action: string) => sentRequests(shop).find((r) => r.action === action)?.payload;
+
+beforeEach(() => {
+  notifications.clean();
+  saveSessionToken(SHOP, SESSION_TOKEN);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('EmailsScreen (EM-01)', () => {
+  it.each(['light', 'dark'] as const)('shows the saved choices and a preview with the shop name, in %s mode', async (colorScheme) => {
+    stubShop({ 'settings.get': ok(settings()) });
+    renderScreen({ colorScheme, accent: '#2255aa' });
+    const headerColors = await screen.findByRole('radiogroup', { name: /Header color/ });
+    expect(headerColors.querySelector('input[value="soft"]')).toBeChecked();
+    expect(screen.getByRole('link', { name: 'Back to Settings' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Sign-off/ })).toHaveValue('Thank you');
+    expect(previewHtml()).toContain('Annathan Farms');
+    expect(previewHtml()).toContain(theme.roles.light.accentTint);
+  });
+
+  it('updates the preview as the baker picks, and shows the dark colors when asked', async () => {
+    stubShop({ 'settings.get': ok(settings()) });
+    renderScreen();
+    const headerColors = await screen.findByRole('radiogroup', { name: /Header color/ });
+    await userEvent.click(headerColors.querySelector('input[value="contrast"]') as HTMLElement);
+    expect(previewHtml()).toContain(theme.roles.light.text);
+    await userEvent.click(screen.getByText('Dark'));
+    expect(previewHtml()).toContain(theme.roles.dark.background);
+    await userEvent.click(screen.getByText('Plain'));
+    expect(screen.queryByRole('radiogroup', { name: /Header color/ })).not.toBeInTheDocument();
+  });
+
+  it('saves the choices and then lets the baker send a test email', async () => {
+    const shop = stubShop({
+      'settings.get': ok(settings()),
+      'settings.save': ok(settings({ email_button_color: 'contrast', email_signoff: 'Warmly, Anna' })),
+      'emails.test': ok({ email: 'sent' }),
+    });
+    renderScreen();
+    const signoff = await screen.findByRole('textbox', { name: /Sign-off/ });
+    await userEvent.clear(signoff);
+    await userEvent.type(signoff, 'Warmly, Anna');
+    const buttonColors = screen.getByRole('radiogroup', { name: /Button color/ });
+    await userEvent.click(buttonColors.querySelector('input[value="contrast"]') as HTMLElement);
+    expect(screen.getByRole('button', { name: 'Send me a test email' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Save emails' }));
+    expect(await screen.findByText('Emails saved')).toBeInTheDocument();
+    expect(payloadOf(shop, 'settings.save')).toEqual({
+      values: { email_header_style: 'band', email_header_color: 'soft', email_button_color: 'contrast', email_signoff: 'Warmly, Anna', email_background: 'page' },
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Send me a test email' }));
+    expect(await screen.findByText('Test email sent. Check your inbox.')).toBeInTheDocument();
+  });
+
+  it('lets the baker pick a theme background or type a custom one, and saves it', async () => {
+    const shop = stubShop({ 'settings.get': ok(settings()), 'settings.save': ok(settings({ email_background: '#C8E0F0' })) });
+    renderScreen();
+    const backgrounds = await screen.findByRole('radiogroup', { name: /Background/ });
+    expect(backgrounds.querySelector('input[value="page"]')).toBeChecked();
+    await userEvent.click(backgrounds.querySelector('input[value="accent"]') as HTMLElement);
+    expect(previewHtml()).toContain(`<body class="bd-page" style="margin:0;padding:0;background-color:${theme.roles.light.accent}">`);
+    await userEvent.click(backgrounds.querySelector('input[value="custom"]') as HTMLElement);
+    const code = screen.getByRole('textbox', { name: /Background color/ });
+    expect(code).toHaveValue(theme.roles.light.background);
+    await userEvent.clear(code);
+    await userEvent.type(code, 'blue');
+    await userEvent.click(screen.getByRole('button', { name: 'Save emails' }));
+    expect(await screen.findByText('Use # and six letters or numbers.')).toBeInTheDocument();
+    await userEvent.clear(code);
+    await userEvent.type(code, '#c8e0f0');
+    expect(previewHtml()).toContain('background-color:#C8E0F0');
+    await userEvent.click(screen.getByRole('button', { name: 'Save emails' }));
+    expect(await screen.findByText('Emails saved')).toBeInTheDocument();
+    expect(payloadOf(shop, 'settings.save')).toMatchObject({ values: { email_background: '#C8E0F0' } });
+  });
+
+  it('opens a saved custom background on Custom color', async () => {
+    stubShop({ 'settings.get': ok(settings({ email_background: '#C8E0F0' })) });
+    renderScreen();
+    const backgrounds = await screen.findByRole('radiogroup', { name: /Background/ });
+    expect(backgrounds.querySelector('input[value="custom"]')).toBeChecked();
+    expect(screen.getByRole('textbox', { name: /Background color/ })).toHaveValue('#C8E0F0');
+  });
+
+  it('explains when Gmail’s daily limit stops the test', async () => {
+    stubShop({ 'settings.get': ok(settings()), 'emails.test': ok({ email: 'limit' }) });
+    renderScreen();
+    await userEvent.click(await screen.findByRole('button', { name: 'Send me a test email' }));
+    expect(await screen.findByText(/daily email limit is reached/)).toBeInTheDocument();
+  });
+
+  it('asks for a script update when the shop script is too old for test emails', async () => {
+    stubShop({ 'settings.get': ok(settings()), 'emails.test': fail('NOT_FOUND', 'Unknown action') });
+    renderScreen();
+    await userEvent.click(await screen.findByRole('button', { name: 'Send me a test email' }));
+    expect(await screen.findByText(/Update your shop script/)).toBeInTheDocument();
+  });
+
+  it('shows an error with Try again when settings don’t load', async () => {
+    stubShop({ 'settings.get': fail('NOT_FOUND', 'Unknown action') });
+    renderScreen();
+    expect(await screen.findByText('Couldn’t load your email settings')).toBeInTheDocument();
+    expect(screen.getByText(/Update your shop script/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('keeps a very long shop name inside the preview', async () => {
+    stubShop({ 'settings.get': ok(settings({ business_name: 'Annathan '.repeat(20).trim() })) });
+    renderScreen();
+    await screen.findByTitle('Email preview');
+    expect(previewHtml()).toContain('word-break');
+  });
+});

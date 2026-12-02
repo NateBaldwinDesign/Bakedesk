@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { ActionIcon, Alert, Button, Card, Group, NativeSelect, SimpleGrid, Skeleton, Stack, Switch, Text, TextInput, Textarea } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { modals } from '@mantine/modals';
-import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconChevronLeft, IconTrash } from '@tabler/icons-react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -15,16 +14,17 @@ import type { GoodRecord } from '../../logic/goodsContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useGoods } from '../goods/goodsApi';
 import { useAdminContext } from '../shell/AdminShell';
-import { dropFormProblem, dropFormValues, dropPayload, newDropValues, type DropFormValues } from './dropForm';
+import { dropFormProblem, dropFormValues, dropPayload, newDropValues, staysEnded, type DropFormValues } from './dropForm';
 import { dropsKey, saveDrop, useDrops } from './dropsApi';
 import { DropPhoto } from './DropPhoto';
 import { dropsErrorText } from './DropsScreen';
+import { showSaved } from '../../components/savedToast';
 
 const wrap = { overflowWrap: 'anywhere' } as const;
 
 function BackToDrops() {
   return (
-    <Button component={Link} to="/admin/more/drops" variant="subtle" leftSection={<IconChevronLeft aria-hidden size={20} />} mih={44} px="xs" style={{ alignSelf: 'flex-start' }}>
+    <Button component={Link} to="/admin/schedule/drops" variant="subtle" leftSection={<IconChevronLeft aria-hidden size={20} />} mih={44} px="xs" style={{ alignSelf: 'flex-start' }}>
       Back to Drops
     </Button>
   );
@@ -44,10 +44,11 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
   const save = useMutation({
     mutationFn: (ended: boolean) => saveDrop(shopId, dropPayload(dropId, form.values, ended)),
     onSuccess: (list, ended) => {
+      const message = ended && !saved?.ended ? 'Drop ended' : !ended && saved?.ended && !form.isDirty() ? 'Drop reopened' : 'Drop saved';
       queryClient.setQueryData(dropsKey(shopId), list);
       form.resetDirty();
-      notifications.show({ color: STATUS_COLOR.success, message: ended ? 'Drop ended' : 'Drop saved' });
-      void navigate('/admin/more/drops');
+      showSaved(message);
+      void navigate('/admin/schedule/drops');
     },
   });
   const submit = (ended: boolean) => {
@@ -73,7 +74,7 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
         label: 'Save drop',
         onSubmit: (event) => {
           event.preventDefault();
-          submit(saved?.ended ?? false);
+          submit(staysEnded(saved, form.values));
         },
         dirty: form.isDirty(),
         saving: save.isPending,
@@ -91,25 +92,39 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
         </>
       }
     >
-      <Stack gap="lg">
-        <TextInput label="Name" description="Customers see it, like “Holiday pie drop”." maxLength={DROP_LIMITS.name} {...form.getInputProps('name')} />
-        <Textarea
-          label="Message to customers"
-          description="Shown with the drop while it’s open. The pickup day and closing day are added for you."
-          autosize
-          minRows={2}
-          maxLength={DROP_LIMITS.message}
-          {...form.getInputProps('message')}
-        />
-        <DropPhoto shopId={shopId} dropId={saved?.dropId ?? ''} name={form.values.name} photoUrl={saved?.photoUrl ?? ''} />
-        <SimpleGrid cols={{ base: 1, sm: 3 }}>
-          <TextInput label="Orders open" type="date" {...form.getInputProps('opensOn')} />
-          <TextInput label="Orders close" type="date" min={form.values.opensOn || undefined} {...form.getInputProps('closesOn')} />
-          <TextInput label="Pickup day" type="date" min={form.values.closesOn || undefined} {...form.getInputProps('pickupDate')} />
-        </SimpleGrid>
-        <Text size="sm" c="dimmed">
-          Orders open at the start of the first day and close at the end of the last. Run one drop at a time: dates can’t overlap another drop. Leave a limit blank to use the good’s own.
-        </Text>
+      <Stack gap="section">
+        {saved?.ended && (
+          <Alert title="You ended this drop early">
+            <Stack gap="sm" align="flex-start">
+              <Text size="sm">Customers can’t order from it. Change when orders open or close and save to let its dates decide again, or reopen it now.</Text>
+              <Button variant="default" size="compact-sm" onClick={() => submit(false)} disabled={!online || save.isPending}>
+                Reopen drop
+              </Button>
+            </Stack>
+          </Alert>
+        )}
+        <Stack gap="lg">
+          <TextInput label="Name" description="Customers see it, like “Holiday pie drop”." maxLength={DROP_LIMITS.name} {...form.getInputProps('name')} />
+          <Textarea
+            label="Message to customers"
+            description="Shown with the drop while it’s open. The pickup day and closing day are added for you."
+            autosize
+            minRows={2}
+            maxLength={DROP_LIMITS.message}
+            {...form.getInputProps('message')}
+          />
+          <DropPhoto shopId={shopId} dropId={saved?.dropId ?? ''} name={form.values.name} photoUrl={saved?.photoUrl ?? ''} />
+        </Stack>
+        <Stack gap="sm">
+          <SimpleGrid cols={{ base: 1, sm: 3 }}>
+            <TextInput label="Orders open" type="date" {...form.getInputProps('opensOn')} />
+            <TextInput label="Orders close" type="date" min={form.values.opensOn || undefined} {...form.getInputProps('closesOn')} />
+            <TextInput label="Pickup day" type="date" min={form.values.closesOn || undefined} {...form.getInputProps('pickupDate')} />
+          </SimpleGrid>
+          <Text size="sm" c="dimmed">
+            Orders open at the start of the first day and close at the end of the last. Run one drop at a time: dates can’t overlap another drop. Leave a limit blank to use the good’s own.
+          </Text>
+        </Stack>
         <Stack gap="sm">
           {form.values.items.map((item, index) => (
             <Card key={item.goodId}>

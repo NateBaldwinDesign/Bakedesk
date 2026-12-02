@@ -20,7 +20,6 @@ import {
   Title,
 } from '@mantine/core';
 import { useForm, type UseFormReturnType } from '@mantine/form';
-import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconChevronLeft, IconPlus, IconTrash } from '@tabler/icons-react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -44,9 +43,10 @@ import {
   toPayload,
   type OrderFormValues,
 } from './orderForm';
-import { ordersKey, saveOrder, useEditorData, useOrder } from './ordersApi';
+import { emailNote, ordersKey, saveOrder, siteUrl, useEditorData, useOrder } from './ordersApi';
 import { ContentBusy } from '../../components/ContentBusy';
 import { EditPage } from '../../components/EditPage';
+import { showSaved } from '../../components/savedToast';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const CUSTOMER_LIST_ID = 'bd-customer-names';
@@ -219,6 +219,9 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
   const online = useOnline();
   const [warnings, setWarnings] = useState<string[]>([]);
   const [goodToAdd, setGoodToAdd] = useState<string | null>(null);
+  // Only orders whose invoice already went out get the updated one (OR-04).
+  const canEmailUpdate = order !== undefined && order.invoiceSentAt !== '' && order.status !== 'Canceled';
+  const [emailUpdate, setEmailUpdate] = useState(true);
   const form = useForm<OrderFormValues>({
     initialValues: order ? orderValues(order, editor) : blankOrder(editor),
     validate: {
@@ -237,7 +240,11 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
 
   const save = useMutation({
     mutationFn: ({ values, override }: { values: OrderFormValues; override: boolean }) =>
-      saveOrder(shopId, toPayload(values, editor, order?.orderId, override)),
+      saveOrder(shopId, {
+        ...toPayload(values, editor, order?.orderId, override),
+        email: canEmailUpdate && emailUpdate && values.email.trim() !== '',
+        siteUrl: siteUrl(),
+      }),
     onSuccess: (result) => {
       if (!result.saved) {
         setWarnings(result.warnings);
@@ -245,10 +252,8 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
       }
       form.resetDirty();
       void queryClient.invalidateQueries({ queryKey: ordersKey(shopId) });
-      notifications.show({
-        color: STATUS_COLOR.success,
-        message: `Order ${result.orderNumber} saved`,
-      });
+      const note = emailNote(result.email, 'the updated invoice');
+      showSaved(note ? `Order ${result.orderNumber} saved.${note}` : `Order ${result.orderNumber} saved`);
       void navigate(`/admin/orders/${encodeURIComponent(result.orderId)}`);
     },
   });
@@ -316,7 +321,7 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
           </>
         }
       >
-        <Stack gap="md">
+        <Stack gap="section">
           {editor.problems.length > 0 && (
             <Alert color={STATUS_COLOR.warning} title="Some rows in your Sheet couldn’t be read">
               <Stack gap={4}>
@@ -450,6 +455,22 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
               {...form.getInputProps('internalNotes')}
             />
           </Section>
+
+          {canEmailUpdate && (
+            <Section title="Tell the customer">
+              <Switch
+                label="Email the customer the updated invoice"
+                description={
+                  form.values.email.trim() === ''
+                    ? 'Add the customer’s email to send it.'
+                    : 'Lists what changed. Sent only if something they see changed, like the date, items or total.'
+                }
+                checked={emailUpdate && form.values.email.trim() !== ''}
+                disabled={form.values.email.trim() === ''}
+                onChange={(event) => setEmailUpdate(event.currentTarget.checked)}
+              />
+            </Section>
+          )}
 
           {!order && (
             <Section title="Payment">

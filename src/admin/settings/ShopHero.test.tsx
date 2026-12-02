@@ -7,7 +7,7 @@ import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/
 import type { SettingsData } from '../../logic/contracts';
 import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
 import { saveSessionToken } from '../auth/session';
-import { ShopHero } from './ShopHero';
+import { ShopAboutPhoto, ShopHero } from './ShopHero';
 
 const JPEG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDA==';
 vi.mock('../../components/photo', async (original) => ({
@@ -51,5 +51,28 @@ describe('ShopHero (SF-02)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove hero image' }));
     expect(await screen.findByText('Drive is busy. Try again.')).toBeInTheDocument();
     expect(sentRequests(shop).map((r) => r.action)).toContain('settings.removeHero');
+  });
+});
+
+describe('ShopAboutPhoto (SF-R06)', () => {
+  it.each(['light', 'dark'] as const)('uploads and removes the Our story photo in %s mode', async (colorScheme) => {
+    const withPhoto: SettingsData = { ...data(), settings: { about_image_file_id: HERO_ID } };
+    const shop = stubShop({ 'settings.uploadAboutPhoto': ok(withPhoto), 'settings.removeAboutPhoto': ok(data()) });
+    renderWithProviders(<ShopAboutPhoto shopId={SHOP} data={data()} />, { colorScheme });
+    expect(screen.getByText('No Our story photo yet.')).toBeInTheDocument();
+
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await userEvent.upload(input, new File(['jpeg'], 'me.jpg', { type: 'image/jpeg' }));
+    expect(await screen.findByText('Our story photo saved')).toBeInTheDocument();
+    expect(sentRequests(shop).find((r) => r.action === 'settings.uploadAboutPhoto')?.payload).toEqual({ image: JPEG });
+  });
+
+  it('shows the saved photo and removes it', async () => {
+    const shop = stubShop({ 'settings.removeAboutPhoto': ok(data()) });
+    renderWithProviders(<ShopAboutPhoto shopId={SHOP} data={{ ...data(), settings: { about_image_file_id: HERO_ID } }} />);
+    expect(screen.getByRole('img', { name: 'Your Our story photo' })).toHaveAttribute('src', expect.stringContaining(HERO_ID));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Our story photo' }));
+    expect(await screen.findByText('Our story photo removed')).toBeInTheDocument();
+    expect(sentRequests(shop).map((r) => r.action)).toContain('settings.removeAboutPhoto');
   });
 });

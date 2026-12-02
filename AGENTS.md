@@ -76,6 +76,7 @@ docs/             BUILD_PLAN.md, spec/, DECISIONS.md, BACKLOG.md, GLOSSARY.md, S
 - Style with component props → `theme.components` in `mantineTheme.ts` (plain objects, not `Component.extend()`) → CSS Modules using only `--mantine-*` and `--bd-color-*` variables.
 - Mobile first at 390 px wide. Tap targets at least 44 px, input text at least 16 px, safe areas respected (the theme and shell already do this; don't undo it).
 - Light and dark mode both work; text stays legible at larger iOS text sizes.
+- Section gap: major sections of related content (in a card or not, stacked or side by side) are spaced with `gap="section"` / `var(--mantine-spacing-section)`, about 3 times the default (48 px, 32 px on phones). Gaps inside a section stay `xs` to `lg` (D-109).
 - Size follows importance: a control's size and fill match how much its content matters (main Save filled and full size; helpers like Replace photo or Add new tag `compact-sm`, never filled). See the `mantine-ui` skill.
 - Every input has a visible label; every icon-only control has an `aria-label`; status uses text plus color, never color alone.
 - Every admin screen has an in-app back control and handles loading, empty, error, offline, success and very long text.

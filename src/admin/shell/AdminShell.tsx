@@ -18,6 +18,7 @@ import { InstallBanner } from './InstallBanner';
 import { useIsWideScreen } from './useIsWideScreen';
 import { usePrefetchAdminData } from './usePrefetchAdminData';
 import classes from './AdminShell.module.css';
+import { LiveUpdates } from './LiveUpdates';
 
 // Signed-in bakers never see it, so it loads only when needed (admin bundle budget, plan Section 11).
 const SignInScreen = lazy(() => import('../auth/SignInScreen').then((module) => ({ default: module.SignInScreen })));
@@ -75,6 +76,7 @@ function AdminGate({ shopId }: { shopId: string }) {
   }
   return (
     <ModalsProvider>
+      <LiveUpdates shopId={shopId} />
       <AdminFrame shopId={shopId} token={token} />
     </ModalsProvider>
   );

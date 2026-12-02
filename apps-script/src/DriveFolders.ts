@@ -19,7 +19,7 @@ export function shopFolder(env: ShopEnv, settingKey: string, path: readonly stri
   if (saved && env.drive.folderUsable(saved)) return saved;
   let folder = readSetting(env, 'drive_root_id');
   if (!folder || !env.drive.folderUsable(folder)) {
-    folder = env.drive.createFolder(`BakeDesk - ${env.shopName()}`, null);
+    folder = env.drive.createFolder(`BakeDesk - ${readSetting(env, 'business_name') || 'Your shop'}`, null);
     writeSetting(env, 'drive_root_id', folder);
   }
   for (const name of path) folder = env.drive.createFolder(name, folder);

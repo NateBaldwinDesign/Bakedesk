@@ -35,7 +35,7 @@ export function runSetup(env: ShopEnv, scriptVersion: string): SetupReport {
     }
 
     const haveKeys = new Set(env.tabs.readRows('Settings').map((row) => (row.key ?? '').trim()));
-    const newRows = defaultSettings({ businessName: env.shopName(), timezone: env.timezone(), scriptVersion })
+    const newRows = defaultSettings({ businessName: '', timezone: env.timezone(), scriptVersion })
       .filter((setting) => !haveKeys.has(setting.key))
       .map((setting) => ({ key: setting.key, value: sheetSafe(setting.value), public: setting.public ? 'TRUE' : 'FALSE' }));
     if (newRows.length > 0) env.tabs.appendRows('Settings', newRows);
@@ -50,7 +50,8 @@ export function runSetup(env: ShopEnv, scriptVersion: string): SetupReport {
 
 /**
  * Brings an older Sheet's Settings up to SCHEMA_VERSION. Version 2 (D-069): ntfy gave way to Telegram, so its rows
- * go (the owner agreed) and an "ntfy" phone alert choice becomes "none". Returns the keys it took out.
+ * went (the owner agreed). Version 7 (D-113): Telegram phone alerts were removed at the owner's request, so the bot's
+ * rows go too. Returns the keys it took out.
  */
 function migrateSettings(env: ShopEnv): string[] {
   const removed: string[] = [];
@@ -65,7 +66,6 @@ function migrateSettings(env: ShopEnv): string[] {
   const after = env.tabs.readRows('Settings');
   after.forEach((row, index) => {
     const key = (row.key ?? '').trim();
-    if (key === 'push_provider' && (row.value ?? '').trim() === 'ntfy') env.tabs.updateCells('Settings', index, { value: 'none' });
     if (key === 'schema_version' && Number(row.value) < SCHEMA_VERSION) env.tabs.updateCells('Settings', index, { value: String(SCHEMA_VERSION) });
   });
   return removed;

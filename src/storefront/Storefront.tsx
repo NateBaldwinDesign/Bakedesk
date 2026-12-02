@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import {
   Accordion,
   Divider,
@@ -6,36 +6,53 @@ import {
   Anchor,
   Button,
   Chip,
+  CloseButton,
+  Collapse,
   Group,
   Image,
   SimpleGrid,
   Skeleton,
   Stack,
   Text,
+  TextInput,
   Title,
 } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
-import { Link, useNavigationType, useSearchParams } from 'react-router';
+import { z } from 'zod';
+import { IconSearch } from '@tabler/icons-react';
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
+import { readSessionJson, writeSessionJson } from '../storage';
 import type { PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
-import { DropHero } from './DropHero';
+import { DropHero, dropDates, dropNews } from './DropHero';
 import { RequestBar } from './RequestBar';
 import { useCart } from './useCart';
-import { GoodCard, goodPath } from './GoodCard';
+import { addToCart, addToDropCart } from './cart';
+import { GoodCard, useGoodLink } from './GoodCard';
+import type { GoodChoice } from './GoodSheet';
 import { bookedOrders, goodAction, type GoodAction } from './goodAction';
-import { filterMenu, menuSections, type MenuFilter } from './menu';
+import { countMatches, filterMenu, menuSections, type MenuFilter } from './menu';
 import { useStorefront } from './storefrontApi';
-import { NAV_TARGET, StoreHeader } from './StoreHeader';
+import { jumpTo, NAV_TARGET, StoreHeader } from './StoreHeader';
+import { StoreHero } from './StoreHero';
 import { useShopIcon } from '../components/useShopIcon';
 import classes from './Storefront.module.css';
 
+const GoodSheet = lazy(() => import('./GoodSheet').then((module) => ({ default: module.GoodSheet })));
+
 const SECTION_IDS = { drop: 'drop', featured: 'featured', menu: 'menu', about: 'about', faq: 'faq', contact: 'contact' } as const;
 
-function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
+/** A section of the page: a small label over a large heading (SF-R01). The heading's words also name the section's link. */
+function Section({ id, title, eyebrow, children }: { id?: string; title: string; eyebrow?: string; children: ReactNode }) {
   return (
     <Stack component="section" id={id} gap="md" className={classes.section} aria-label={title} {...(id ? { [NAV_TARGET]: '' } : {})}>
-      <Title order={2}>{title}</Title>
+      <div className={classes.sectionHead}>
+        {eyebrow && <Text className={classes.eyebrow}>{eyebrow}</Text>}
+        <Title order={2} className={`${classes.display} ${classes.sectionTitle}`}>
+          {title}
+        </Title>
+      </div>
       {children}
     </Stack>
   );
@@ -54,28 +71,38 @@ export function Band({ children, raised = false, component = 'div' }: { children
   );
 }
 
-const GOOD_COLS = { base: 2, sm: 3, lg: 4 };
-const GOOD_SPACING = { base: 'sm', sm: 'md', lg: 'xl' };
+const GOOD_COLS = { base: 2, sm: 3 };
+const GOOD_SPACING = { base: 'sm', sm: 'lg', lg: 'xl' };
 
-function Prose({ children }: { children: string }) {
-  return <Text className={classes.prose}>{children}</Text>;
+function Prose({ children, lead = false }: { children: string; lead?: boolean }) {
+  return <Text className={lead ? `${classes.prose} ${classes.lead}` : classes.prose}>{children}</Text>;
 }
 
-/** The hero image (SF-02, saved as the cover) runs edge to edge across the top of the page. An open drop shows its own hero instead. */
-function Cover({ url }: { url: string }) {
-  return (
-    <div className={classes.cover}>
-      <Image src={url} alt="" w="100%" h="100%" fit="cover" />
-    </div>
-  );
-}
+const NEWS_CLOSED_KEY = 'newsClosed';
 
-/** The tagline sits just under the sticky bar, so the bar itself stays short. */
-function Tagline({ text }: { text: string }) {
+/**
+ * The News banner (K4): a thin accent strip across the very top of the page that scrolls away with it (D-098).
+ * Customers can close it; it slides shut so the page doesn't jump, and stays closed for that text in this tab (SF-07).
+ */
+function AnnouncementStrip({ text }: { text: string }) {
+  const [closed, setClosed] = useState(() => readSessionJson(NEWS_CLOSED_KEY, z.string()) === text);
+  const [gone, setGone] = useState(closed);
+  if (gone) return null;
+  const close = () => {
+    setClosed(true);
+    writeSessionJson(NEWS_CLOSED_KEY, text);
+  };
   return (
-    <Text c="dimmed" size="lg" className={classes.wrap}>
-      {text}
-    </Text>
+    <Collapse expanded={!closed} transitionDuration={250} onTransitionEnd={() => closed && setGone(true)}>
+      <div className={classes.strip} role="status" aria-label="News">
+        <Group className={classes.inner} gap="sm" wrap="nowrap" justify="space-between">
+          <Text size="sm" className={classes.stripText}>
+            {text}
+          </Text>
+          <CloseButton variant="transparent" aria-label="Close news" className={classes.stripClose} onClick={close} />
+        </Group>
+      </div>
+    </Collapse>
   );
 }
 
@@ -83,28 +110,52 @@ function Tagline({ text }: { text: string }) {
  * A drop's goods (DR-01). An open drop's goods open their page, which adds them to the drop's order;
  * an upcoming drop's goods can be looked at but not ordered yet.
  */
-function DropGoods({ drop, goods, id, title }: { drop: PublicDrop; goods: readonly PublicGood[]; id: string; title: string }) {
+function DropGoods({ drop, goods, id, title, eyebrow }: { drop: PublicDrop; goods: readonly PublicGood[]; id: string; title: string; eyebrow?: string }) {
   const open = drop.state === 'open';
+  const goodLink = useGoodLink();
   return (
-    <Section id={id} title={title}>
+    <Section id={id} title={title} eyebrow={eyebrow}>
       <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
         {goods.map((good) => (
-          <GoodCard key={good.goodId} good={good} to={open ? goodPath(good.goodId, drop.dropId) : undefined} />
+          <GoodCard key={good.goodId} good={good} to={open ? goodLink(good.goodId, drop.dropId) : undefined} />
         ))}
       </SimpleGrid>
     </Section>
   );
 }
 
-/** The menu's filters live in the page address (`?category=…&tag=…`), so they are still set after visiting a good and coming back. */
+/** An upcoming drop (DR-01): what's coming and when, under the shop's own hero. Its goods can't be ordered yet. */
+function UpcomingDrop({ drop }: { drop: PublicDrop }) {
+  return (
+    <Section id={SECTION_IDS.drop} title={drop.name} eyebrow="Coming soon">
+      <Text fw={600} className={classes.wrap}>
+        {dropDates(drop)}
+      </Text>
+      {drop.message && <Prose lead>{drop.message}</Prose>}
+      {drop.goods.length > 0 && (
+        <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
+          {drop.goods.map((good) => (
+            <GoodCard key={good.goodId} good={good} />
+          ))}
+        </SimpleGrid>
+      )}
+    </Section>
+  );
+}
+
+/**
+ * The menu's filters live in the page address (`?category=…&tag=…&q=…`), so they are still set after visiting a good
+ * and coming back.
+ */
 function useMenuFilter(): [MenuFilter, (filter: MenuFilter) => void] {
   const [params, setParams] = useSearchParams();
-  const filter: MenuFilter = { categoryId: params.get('category'), tagIds: params.getAll('tag') };
+  const filter: MenuFilter = { categoryId: params.get('category'), tagIds: params.getAll('tag'), query: params.get('q') ?? '' };
   const setFilter = (next: MenuFilter) =>
     setParams(
       [
         ...(next.categoryId === null ? [] : [['category', next.categoryId] as [string, string]]),
         ...next.tagIds.map((tagId): [string, string] => ['tag', tagId]),
+        ...(next.query ? [['q', next.query] as [string, string]] : []),
       ],
       { replace: true, preventScrollReset: true },
     );
@@ -113,7 +164,7 @@ function useMenuFilter(): [MenuFilter, (filter: MenuFilter) => void] {
 
 let savedScroll = 0;
 
-/** Coming back from a good's page puts the customer where they were on the menu (BK-08). */
+/** Coming back to the storefront (from the request form, say) puts the customer where they were on the menu (BK-08). */
 function useMenuScroll(ready: boolean) {
   const navigationType = useNavigationType();
   useEffect(() => {
@@ -130,66 +181,102 @@ function useMenuScroll(ready: boolean) {
 }
 
 /**
- * The menu, one part per category (BK-08). Customers can show one category and pick tags such as “Gluten free”;
- * a good must have every picked tag.
+ * The menu, one part per category (BK-08). Customers can search, show one category and pick tags such as
+ * “Gluten free”; a good must have every picked tag and every search word (SF-R01).
  */
-function Menu({ data, actions }: { data: StorefrontData; actions: ReadonlyMap<string, GoodAction> }) {
-  const sections = menuSections(data.categories, data.goods);
+function Menu({
+  data,
+  actions,
+  drop,
+}: {
+  data: StorefrontData;
+  actions: ReadonlyMap<string, GoodAction>;
+  /** An open drop's menu lists only its goods, each opening the drop's own order (DR-01). */
+  drop?: PublicDrop;
+}) {
+  const sections = menuSections(data.categories, drop ? drop.goods : data.goods);
   const [filter, setFilter] = useMenuFilter();
+  const goodLink = useGoodLink();
   const tags = data.tags ?? [];
   const known = new Set(tags.map((tag) => tag.tagId));
   const active: MenuFilter = {
     categoryId: sections.some((section) => section.categoryId === filter.categoryId) ? filter.categoryId : null,
     tagIds: filter.tagIds.filter((tagId) => known.has(tagId)),
+    query: filter.query ?? '',
   };
   const shown = filterMenu(sections, active);
-  const filtering = active.categoryId !== null || active.tagIds.length > 0;
-  const clear = () => setFilter({ categoryId: null, tagIds: [] });
+  const counts = countMatches(sections, active);
+  const total = [...counts.values()].reduce((sum, n) => sum + n, 0);
+  const shownCount = shown.reduce((sum, section) => sum + section.goods.length, 0);
+  const searching = (active.query ?? '').trim() !== '';
+  const filtering = active.categoryId !== null || active.tagIds.length > 0 || searching;
+  const clear = () => setFilter({ categoryId: null, tagIds: [], query: '' });
   return (
-    <Section id={SECTION_IDS.menu} title="Menu">
-      {(sections.length > 1 || tags.length > 0) && (
-        <Stack gap="xs">
-          {sections.length > 1 && (
-            <Chip.Group
-              value={active.categoryId ?? 'all'}
-              onChange={(value) => setFilter({ ...active, categoryId: value === 'all' ? null : value })}
-            >
-              <Group gap="xs" role="group" aria-label="Show category">
-                <Chip value="all">All</Chip>
-                {sections.map((section) => (
-                  <Chip key={section.categoryId || 'more'} value={section.categoryId}>
-                    {section.name}
-                  </Chip>
-                ))}
-              </Group>
-            </Chip.Group>
-          )}
-          {tags.length > 0 && (
-            <Chip.Group multiple value={[...active.tagIds]} onChange={(tagIds) => setFilter({ ...active, tagIds })}>
-              <Group gap="xs" role="group" aria-label="Only show goods that are">
-                {tags.map((tag) => (
-                  <Chip key={tag.tagId} value={tag.tagId} variant="outline">
-                    {tag.name}
-                  </Chip>
-                ))}
-              </Group>
-            </Chip.Group>
-          )}
+    <Section id={SECTION_IDS.menu} title="Menu" eyebrow={drop ? 'In this drop' : 'Everything we bake'}>
+      <Stack gap="sm">
+        <TextInput
+          type="search"
+          label="Search the menu"
+          placeholder="Name, flavor or ingredient"
+          value={active.query}
+          onChange={(event) => setFilter({ ...active, query: event.currentTarget.value })}
+          leftSection={<IconSearch size={18} aria-hidden="true" />}
+          rightSection={searching ? <CloseButton aria-label="Clear search" onClick={() => setFilter({ ...active, query: '' })} /> : null}
+          className={classes.search}
+        />
+        {sections.length > 1 && (
+          <Chip.Group value={active.categoryId ?? 'all'} onChange={(value) => setFilter({ ...active, categoryId: value === 'all' ? null : value })}>
+            <div className={classes.chipRow} role="group" aria-label="Show category">
+              <Chip value="all">
+                All <span className={classes.chipCount}>{total}</span>
+              </Chip>
+              {sections.map((section) => (
+                <Chip key={section.categoryId || 'more'} value={section.categoryId}>
+                  {section.name} <span className={classes.chipCount}>{counts.get(section.categoryId) ?? 0}</span>
+                </Chip>
+              ))}
+            </div>
+          </Chip.Group>
+        )}
+        {tags.length > 0 && (
+          <Chip.Group multiple value={[...active.tagIds]} onChange={(tagIds) => setFilter({ ...active, tagIds })}>
+            <div className={classes.chipRow} role="group" aria-label="Only show goods that are">
+              {tags.map((tag) => (
+                <Chip key={tag.tagId} value={tag.tagId} variant="outline">
+                  {tag.name}
+                </Chip>
+              ))}
+            </div>
+          </Chip.Group>
+        )}
+        <Group gap="sm" justify="space-between" mih={44}>
+          <Text size="sm" c="dimmed" role="status">
+            {shownCount === 1 ? '1 good' : `${shownCount} goods`}
+          </Text>
           {filtering && (
-            <Button variant="subtle" onClick={clear} w="fit-content">
+            <Button variant="subtle" onClick={clear}>
               Clear filters
             </Button>
           )}
-        </Stack>
+        </Group>
+      </Stack>
+      {shown.length === 0 && (
+        <Text c="dimmed" className={classes.wrap}>
+          {searching ? `No goods match “${(active.query ?? '').trim()}”.` : 'No goods match these filters.'}
+        </Text>
       )}
-      {shown.length === 0 && <Text c="dimmed">No goods match these filters.</Text>}
       {shown.map((section) => (
-        <Stack key={section.categoryId || 'more'} gap="xs">
+        <Stack key={section.categoryId || 'more'} gap="xs" mt="md">
           {sections.length > 1 && <Title order={3}>{section.name}</Title>}
           {section.description && <Prose>{section.description}</Prose>}
-          <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
+          <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING} mt="xs">
             {section.goods.map((good) => (
-              <GoodCard key={good.goodId} good={good} action={actions.get(good.goodId)} to={goodPath(good.goodId)} />
+              <GoodCard
+                key={good.goodId}
+                good={good}
+                action={drop ? undefined : actions.get(good.goodId)}
+                to={goodLink(good.goodId, drop?.dropId)}
+              />
             ))}
           </SimpleGrid>
         </Stack>
@@ -200,7 +287,7 @@ function Menu({ data, actions }: { data: StorefrontData; actions: ReadonlyMap<st
 
 function Contact({ shop }: { shop: StorefrontData['shop'] }) {
   return (
-    <Section id={SECTION_IDS.contact} title="Contact">
+    <Section id={SECTION_IDS.contact} title="Contact" eyebrow="Say hello">
       <Stack gap="xs">
         {shop.contactEmail && <Anchor href={`mailto:${shop.contactEmail}`}>{shop.contactEmail}</Anchor>}
         {shop.contactPhone && <Anchor href={`tel:${shop.contactPhone.replace(/[^\d+]/g, '')}`}>{shop.contactPhone}</Anchor>}
@@ -227,18 +314,35 @@ function FooterLine({ name, component }: { name: string; component?: 'footer' })
   );
 }
 
-/** Shop name and a small Baker sign-in link (plan Section 10.1). `band` fills the screen width on the storefront page. */
-export function StorefrontFooter({ name, band = false }: { name: string; band?: boolean }) {
+/**
+ * Shop name and a small Baker sign-in link (plan Section 10.1). `band` fills the screen width on the storefront page,
+ * where the footer also holds the shop's contact details (`contact`).
+ */
+export function StorefrontFooter({
+  name,
+  band = false,
+  contact,
+}: {
+  name: string;
+  band?: boolean;
+  contact?: StorefrontData['shop'];
+}) {
   if (band) {
     return (
       <Band raised component="footer">
+        {contact && (
+          <>
+            <Contact shop={contact} />
+            <Divider my="section" />
+          </>
+        )}
         <FooterLine name={name} />
       </Band>
     );
   }
   return (
     <>
-      <Divider my="xl" />
+      <Divider my="section" />
       <FooterLine name={name} component="footer" />
     </>
   );
@@ -246,16 +350,80 @@ export function StorefrontFooter({ name, band = false }: { name: string; band?: 
 
 function Loading() {
   return (
-    <Stack gap="md" aria-busy="true" aria-label="Loading the menu">
-      <Skeleton h={32} w="60%" />
-      <Skeleton h={16} w="40%" />
+    <Stack gap="xl" aria-busy="true" aria-label="Loading the menu">
+      <div className={classes.heroGrid} data-photo="">
+        <Stack gap="md" className={classes.heroWords}>
+          <Skeleton h={12} w="30%" />
+          <Skeleton h={48} w="90%" />
+          <Skeleton h={48} w="60%" />
+          <Skeleton h={44} w="12rem" />
+        </Stack>
+        <Skeleton className={classes.heroPhoto} />
+      </div>
       <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
-        {[0, 1, 2, 3].map((n) => (
-          <Skeleton key={n} h={140} />
+        {[0, 1, 2].map((n) => (
+          <Skeleton key={n} h={200} />
         ))}
       </SimpleGrid>
     </Stack>
   );
+}
+
+/**
+ * A rounded accent panel with one clear ask (SF-R01): it sends customers with something special in mind to the
+ * shop's contact details.
+ */
+/** The special request panel. The baker can reword it or turn it off (SF-R06); blank fields keep these words. */
+function ContactPanel({ shop }: { shop: StorefrontData['shop'] }) {
+  return (
+    <section className={classes.ctaPanel} aria-labelledby="cta-title">
+      <Title order={2} id="cta-title" className={`${classes.display} ${classes.ctaTitle}`}>
+        {shop.ctaTitle.trim() || 'Have something special in mind?'}
+      </Title>
+      <Text size="lg" className={classes.ctaText}>
+        {shop.ctaText.trim() || 'Tell us about your celebration and we’ll see what we can bake.'}
+      </Text>
+      <Button size="lg" className={classes.ctaButton} onClick={() => jumpTo(SECTION_IDS.contact)}>
+        {shop.ctaButton.trim() || 'Get in touch'}
+      </Button>
+    </section>
+  );
+}
+
+/**
+ * The good side panel's place in the address (`?good=ID&drop=ID`, SF-R09), so a good can be linked to and the phone's
+ * back gesture closes it. The last good stays chosen while the panel slides away.
+ */
+function useGoodSheet() {
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const goodId = params.get('good');
+  const dropId = params.get('drop');
+  const [shown, setShown] = useState<{ goodId: string; dropId: string | null } | null>(null);
+  if (goodId !== null && (shown?.goodId !== goodId || shown.dropId !== dropId)) setShown({ goodId, dropId });
+  const openedHere = typeof location.state === 'object' && location.state !== null && 'sheet' in location.state;
+  const close = () => {
+    if (openedHere) void navigate(-1);
+    else
+      setParams(
+        (current) => {
+          current.delete('good');
+          current.delete('drop');
+          return current;
+        },
+        { replace: true, preventScrollReset: true },
+      );
+  };
+  return { opened: goodId !== null, shown, close };
+}
+
+/** The good the address names, from the menu or (with `drop`) from that drop; null when it isn't there. */
+function chooseGood(data: StorefrontData, shown: { goodId: string; dropId: string | null }): GoodChoice | null {
+  const drop = shown.dropId === null ? null : (data.drops?.find((candidate) => candidate.dropId === shown.dropId) ?? null);
+  if (shown.dropId !== null && !drop) return null;
+  const good = (drop ? drop.goods : data.goods).find((candidate) => candidate.goodId === shown.goodId);
+  return good ? { good, drop } : null;
 }
 
 /** The storefront's content (plan Section 10.1). Sections with nothing to show are hidden. */
@@ -266,6 +434,8 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const [dropCart, setDropCart] = useCart(shopId, 'drop');
   useShopIcon(data?.shop.logoUrl ?? '');
   useMenuScroll(data !== undefined);
+  const goodLink = useGoodLink();
+  const sheet = useGoodSheet();
 
   if (isPending) {
     return (
@@ -308,7 +478,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const actions = new Map(data.goods.map((good) => [good.goodId, goodAction(good, data.ordering, booked)]));
   const hasContact = shop.contactEmail !== '' || shop.contactPhone !== '' || shop.socialLinks.length > 0;
   const jumps = [
-    { id: SECTION_IDS.drop, label: 'Coming soon', show: upcomingDrop !== undefined && upcomingDrop.goods.length > 0 },
+    { id: SECTION_IDS.drop, label: 'Coming soon', show: upcomingDrop !== undefined },
     { id: SECTION_IDS.featured, label: 'Featured items', show: featured.length > 0 },
     { id: SECTION_IDS.menu, label: 'Menu', show: menuCount > 0 },
     { id: SECTION_IDS.about, label: 'About', show: shop.aboutText.trim() !== '' },
@@ -319,114 +489,136 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const hasAbout = shop.aboutText.trim() !== '';
   const hasPolicies = shop.policiesText.trim() !== '';
   const hasFaq = data.faq.length > 0;
+  const news = shop.announcement || (drop ? dropNews(drop) : '');
+  const hasNotices = !online || shop.paused;
+  const featuredGoods =
+    featured.length > 0 &&
+    (openDrop ? (
+      <DropGoods drop={openDrop} goods={featured} id={SECTION_IDS.featured} title="Featured items" eyebrow="Baker’s picks" />
+    ) : (
+      <Section id={SECTION_IDS.featured} title="Featured items" eyebrow="Baker’s picks">
+        <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
+          {featured.map((good) => (
+            <GoodCard key={good.goodId} good={good} action={actions.get(good.goodId)} to={goodLink(good.goodId)} />
+          ))}
+        </SimpleGrid>
+      </Section>
+    ));
+  const goodSheet = sheet.shown && (
+    <Suspense fallback={null}>
+      <GoodSheet
+        shopId={shopId}
+        data={data}
+        choice={chooseGood(data, sheet.shown)}
+        opened={sheet.opened}
+        onClose={sheet.close}
+        onAdd={(item, { drop: itsDrop }) => {
+          if (itsDrop) setDropCart((current) => addToDropCart(data.drops ?? [], current, item));
+          else setCart((current) => addToCart(current, item));
+          sheet.close();
+        }}
+      />
+    </Suspense>
+  );
+  const emptyMenu = (text: string) => (
+    <Section id={SECTION_IDS.menu} title="Menu" eyebrow="Everything we bake">
+      <Text c="dimmed">{text}</Text>
+    </Section>
+  );
 
   return (
     <>
-      {shop.coverUrl && !openDrop && <Cover url={shop.coverUrl} />}
+      {news && <AnnouncementStrip text={news} />}
       <StoreHeader name={shop.name} logoUrl={shop.logoUrl} links={jumps} />
-      {drop && <DropHero drop={drop} target={openDrop ? SECTION_IDS.menu : SECTION_IDS.drop} />}
-      <Band>
-      <div className={classes.sections}>
-        {shop.tagline && <Tagline text={shop.tagline} />}
-        {!online && (
-          <Alert color={STATUS_COLOR.warning} title="You’re offline" role="status">
-            This is the menu from your last visit. It may have changed.
-          </Alert>
-        )}
-        {shop.announcement && (
-          <Alert title="News" role="status">
-            <Text className={classes.prose}>{shop.announcement}</Text>
-          </Alert>
-        )}
-        {shop.paused && (
-          <Alert color={STATUS_COLOR.info} title="Not taking orders right now" role="status">
-            You can still look at the menu and message the baker about any good.
-          </Alert>
-        )}
-        {upcomingDrop && upcomingDrop.goods.length > 0 && (
-          <DropGoods drop={upcomingDrop} goods={upcomingDrop.goods} id={SECTION_IDS.drop} title="Coming in this drop" />
-        )}
-        {openDrop ? (
-          <>
-            {featured.length > 0 && (
-              <DropGoods drop={openDrop} goods={featured} id={SECTION_IDS.featured} title="Featured items" />
-            )}
-            {openDrop.goods.length > 0 ? (
-              <DropGoods drop={openDrop} goods={openDrop.goods} id={SECTION_IDS.menu} title="Menu" />
-            ) : (
-              <Section id={SECTION_IDS.menu} title="Menu">
-                <Text c="dimmed">The drop’s menu is being baked. Check back soon.</Text>
-              </Section>
-            )}
-          </>
-        ) : (
-          <>
-            {featured.length > 0 && (
-              <Section id={SECTION_IDS.featured} title="Featured items">
-                <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
-                  {featured.map((good) => (
-                    <GoodCard key={good.goodId} good={good} action={actions.get(good.goodId)} to={goodPath(good.goodId)} />
-                  ))}
-                </SimpleGrid>
-              </Section>
-            )}
-            {data.goods.length > 0 ? (
-              <Menu data={data} actions={actions} />
-            ) : (
-              <Section id={SECTION_IDS.menu} title="Menu">
-                <Text c="dimmed">The menu is being baked. Check back soon.</Text>
-              </Section>
-            )}
-          </>
-        )}
-      </div>
-      </Band>
-      {hasAbout && (
-        <Band raised>
-          <Section id={SECTION_IDS.about} title="About">
-            <SimpleGrid cols={{ base: 1, sm: shop.aboutImageUrl ? 2 : 1 }} spacing="xl">
-              {shop.aboutImageUrl && <Image src={shop.aboutImageUrl} alt="" radius="lg" loading="lazy" />}
-              <div className={classes.readable}>
-                <Prose>{shop.aboutText}</Prose>
-              </div>
-            </SimpleGrid>
-          </Section>
-        </Band>
+      {openDrop ? (
+        <DropHero
+          drop={openDrop}
+          coverUrl={shop.coverUrl}
+          menuId={SECTION_IDS.menu}
+          aboutId={hasAbout ? SECTION_IDS.about : undefined}
+        />
+      ) : (
+        <StoreHero
+          shop={shop}
+          ordering={data.ordering}
+          menuId={menuCount > 0 ? SECTION_IDS.menu : undefined}
+          aboutId={hasAbout ? SECTION_IDS.about : undefined}
+        />
       )}
-      {(hasPolicies || hasFaq || hasContact) && (
-        <Band>
-          <div className={classes.info}>
-            {(hasPolicies || hasFaq) && (
-              <Stack gap="xl">
-                {hasPolicies && (
-                  <Section title="Policies">
-                    <Prose>{shop.policiesText}</Prose>
-                  </Section>
-                )}
-                {hasFaq && (
-                  <Section id={SECTION_IDS.faq} title="FAQ">
-                    <Accordion variant="separated">
-                      {data.faq.map((item) => (
-                        <Accordion.Item key={item.faqId} value={item.faqId}>
-                          <Accordion.Control>
-                            <span className={classes.wrap}>{item.question}</span>
-                          </Accordion.Control>
-                          <Accordion.Panel>
-                            <Prose>{item.answer}</Prose>
-                          </Accordion.Panel>
-                        </Accordion.Item>
-                      ))}
-                    </Accordion>
-                  </Section>
-                )}
-              </Stack>
+      {(hasNotices || upcomingDrop || featuredGoods) && (
+        <Band raised>
+          <div className={classes.sections}>
+            {!online && (
+              <Alert color={STATUS_COLOR.warning} title="You’re offline" role="status">
+                This is the menu from your last visit. It may have changed.
+              </Alert>
             )}
-            {hasContact && <Contact shop={shop} />}
+            {shop.paused && (
+              <Alert color={STATUS_COLOR.info} title="Not taking orders right now" role="status">
+                You can still look at the menu and message the baker about any good.
+              </Alert>
+            )}
+            {upcomingDrop && <UpcomingDrop drop={upcomingDrop} />}
+            {featuredGoods}
           </div>
         </Band>
       )}
+      <Band>
+        {openDrop
+          ? openDrop.goods.length > 0
+            ? <Menu data={data} actions={actions} drop={openDrop} />
+            : emptyMenu('The drop’s menu is being baked. Check back soon.')
+          : data.goods.length > 0
+            ? <Menu data={data} actions={actions} />
+            : emptyMenu('The menu is being baked. Check back soon.')}
+      </Band>
+      {hasAbout && (
+        <Band raised>
+          <Section id={SECTION_IDS.about} title="About" eyebrow="Our story">
+            <div className={shop.aboutImageUrl ? classes.about : undefined}>
+              {shop.aboutImageUrl && <Image src={shop.aboutImageUrl} alt="" radius="lg" loading="lazy" />}
+              <div className={classes.readable}>
+                <Prose lead>{shop.aboutText}</Prose>
+              </div>
+            </div>
+          </Section>
+        </Band>
+      )}
+      {hasPolicies && (
+        <Band>
+          <Section title="Policies">
+            <div className={classes.readable}>
+              <Prose>{shop.policiesText}</Prose>
+            </div>
+          </Section>
+        </Band>
+      )}
+      {hasFaq && (
+        <Band raised={hasPolicies}>
+          <Section id={SECTION_IDS.faq} title="FAQ" eyebrow="Good to know">
+            <Accordion classNames={{ control: classes.faqControl }}>
+              {data.faq.map((item) => (
+                <Accordion.Item key={item.faqId} value={item.faqId}>
+                  <Accordion.Control>
+                    <span className={`${classes.wrap} ${classes.faqQuestion}`}>{item.question}</span>
+                  </Accordion.Control>
+                  <Accordion.Panel>
+                    <Prose>{item.answer}</Prose>
+                  </Accordion.Panel>
+                </Accordion.Item>
+              ))}
+            </Accordion>
+          </Section>
+        </Band>
+      )}
+      {hasContact && shop.ctaOn && (
+        <Band>
+          <ContactPanel shop={shop} />
+        </Band>
+      )}
       <RequestBar data={data} cart={cart} onCartChange={setCart} dropCart={dropCart} onDropCartChange={setDropCart} />
-      <StorefrontFooter name={shop.name} band />
+      {goodSheet}
+      <StorefrontFooter name={shop.name} band contact={hasContact ? shop : undefined} />
     </>
   );
 }

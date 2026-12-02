@@ -78,6 +78,14 @@ export const storefrontDataSchema = z.object({
   shop: z.object({
     name: z.string(),
     tagline: z.string(),
+    /** SF-R06 hero and special request panel words. Defaults keep older shop scripts and cached pages working. */
+    heroText: z.string().default(''),
+    showLeadTime: z.boolean().default(true),
+    showHandoff: z.boolean().default(true),
+    ctaOn: z.boolean().default(true),
+    ctaTitle: z.string().default(''),
+    ctaText: z.string().default(''),
+    ctaButton: z.string().default(''),
     /** Blank when the announcement is off. */
     announcement: z.string(),
     paused: z.boolean(),

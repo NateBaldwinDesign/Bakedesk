@@ -21,9 +21,8 @@ import { readGoods, readIngredients } from './Goods';
 import { droppedQty, readDrops } from './Drops';
 import { bookedOrders, readQuestions } from './OrderEditor';
 import { readRules, shopToday } from './Schedule';
-import { readSettings, shopAccent, STOREFRONT_CACHE_KEY } from './Settings';
+import { readSettings, shopDisplayName, shopTheme, STOREFRONT_CACHE_KEY } from './Settings';
 import { listCategories, listFaq, listTags } from './SetupData';
-import { shopTheme } from './Theme';
 
 /** The owner chose one minute, so edits typed straight into the Sheet show up soon (P5-T01). */
 export const STOREFRONT_CACHE_SECONDS = 60;
@@ -31,6 +30,8 @@ export const STOREFRONT_CACHE_SECONDS = 60;
 const MAX_CACHED_CHARS = 90_000;
 
 const yes = (text: string | undefined) => boolCell.safeParse(text ?? '').data ?? false;
+/** On unless the baker turned it off; rows missing from older Sheets count as on. */
+const notOff = (text: string | undefined) => (text ?? '').trim() === '' || (boolCell.safeParse(text).data ?? true);
 const httpsOnly = (url: string) => (/^https:\/\/\S+$/.test(url.trim()) ? url.trim() : '');
 
 function socialLinks(text: string | undefined) {
@@ -154,7 +155,6 @@ function ordering(env: ShopEnv, settings: Record<string, string>): Ordering {
 
 function buildStorefront(env: ShopEnv): StorefrontData {
   const settings = readSettings(env);
-  const { accentColor } = shopAccent(env, settings);
   const today = shopToday(env, settings);
   const drops = readDrops(env, 'storefront.get');
   const locked = lockedGoodIds(drops, today);
@@ -178,8 +178,15 @@ function buildStorefront(env: ShopEnv): StorefrontData {
   );
   return {
     shop: {
-      name: (settings.business_name ?? '').trim() || env.shopName(),
+      name: shopDisplayName(settings),
       tagline: settings.tagline ?? '',
+      heroText: settings.hero_text ?? '',
+      showLeadTime: notOff(settings.hero_show_lead_time),
+      showHandoff: notOff(settings.hero_show_handoff),
+      ctaOn: notOff(settings.cta_on),
+      ctaTitle: settings.cta_title ?? '',
+      ctaText: settings.cta_text ?? '',
+      ctaButton: settings.cta_button ?? '',
       announcement,
       paused: yes(settings.paused),
       currency: settings.currency || 'USD',
@@ -192,7 +199,7 @@ function buildStorefront(env: ShopEnv): StorefrontData {
       contactPhone: settings.contact_phone ?? '',
       socialLinks: socialLinks(settings.social_links_json),
     },
-    theme: shopTheme(env, accentColor),
+    theme: shopTheme(env, settings),
     categories: listCategories(env)
       .categories.filter((category) => category.active)
       .map(({ categoryId, name, description }) => ({ categoryId, name, description })),

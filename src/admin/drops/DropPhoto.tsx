@@ -1,7 +1,6 @@
 /** The drop photo: the picture behind the drop's hero at the top of the storefront, saved in the baker's Drive (DR-01). */
 import { useRef } from 'react';
 import { Alert, Box, Button, FileButton, Group, Image, Stack, Text } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconPhoto, IconTrash } from '@tabler/icons-react';
 import { ApiError, friendlyError } from '../../api/client';
@@ -11,6 +10,7 @@ import { PhotoError, shrinkPhoto } from '../../components/photo';
 import type { DropsListData } from '../../logic/dropContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { dropsKey, removeDropPhoto, uploadDropPhoto } from './dropsApi';
+import { showSaved } from '../../components/savedToast';
 
 const errorText = (error: unknown) =>
   error instanceof ApiError || error instanceof PhotoError ? error.message : friendlyError(error);
@@ -21,7 +21,7 @@ export function DropPhoto({ shopId, dropId, name, photoUrl }: { shopId: string; 
   const reset = useRef<() => void>(null);
   const done = (list: DropsListData, message: string) => {
     queryClient.setQueryData(dropsKey(shopId), list);
-    notifications.show({ color: STATUS_COLOR.success, message });
+    showSaved(message);
   };
   const upload = useMutation({
     mutationFn: async (file: File) => uploadDropPhoto(shopId, { dropId, image: await shrinkPhoto(file) }),

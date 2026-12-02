@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../tests/renderWithProviders';
 import type { PublicDrop } from '../logic/storefrontContracts';
@@ -19,21 +19,26 @@ const drop = (changes: Partial<PublicDrop> = {}): PublicDrop => ({
   ...changes,
 });
 
-describe('drop hero (DR-01)', () => {
-  it.each(['light', 'dark'] as const)('shows an open drop’s name, dates, message and a button to its goods, in %s mode', async (colorScheme) => {
+describe('drop hero (DR-01, SF-R08)', () => {
+  it.each(['light', 'dark'] as const)('leads with an open drop’s name, message, dates and a button to its goods, in %s mode', async (colorScheme) => {
     const { container } = renderWithProviders(
       <>
-        <DropHero drop={drop()} target="menu" />
+        <DropHero drop={drop()} coverUrl="" menuId="menu" />
         <section id="menu" />
       </>,
       { colorScheme, accent: '#2255aa' },
     );
     const hero = screen.getByRole('region', { name: 'Holiday pies' });
-    expect(screen.getByRole('heading', { level: 2, name: 'Holiday pies' })).toBeInTheDocument();
+    expect(within(hero).getByRole('heading', { level: 1, name: 'Holiday pies' })).toBeInTheDocument();
     expect(hero).toHaveTextContent('Now taking orders');
-    expect(hero).toHaveTextContent(/Order by .*Dec.* 5 · Pickup .*Dec.* 7/);
     expect(hero).toHaveTextContent('Order early!');
+    const facts = within(hero).getByRole('list', { name: 'Good to know' });
+    expect(within(facts).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Order by Saturday, December 5',
+      'Pickup Monday, December 7',
+    ]);
     expect(container.querySelector('img')).toBeNull();
+    expect(within(hero).queryByRole('button', { name: 'Our story' })).not.toBeInTheDocument();
     const menu = container.querySelector('#menu') as HTMLElement;
     let scrolled = false;
     menu.scrollIntoView = () => {
@@ -43,16 +48,20 @@ describe('drop hero (DR-01)', () => {
     expect(scrolled).toBe(true);
   });
 
-  it('teases an upcoming drop over its photo', () => {
-    const { container } = renderWithProviders(<DropHero drop={drop({ state: 'upcoming', photoUrl: 'https://lh3.googleusercontent.com/d/abc' })} target="drop" />);
-    expect(screen.getByText('Coming soon')).toBeInTheDocument();
-    expect(screen.getByText(/Orders open .*Nov.* 28 · Pickup/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'See what’s coming' })).toBeInTheDocument();
-    expect(container.querySelector('img')).toHaveAttribute('src', 'https://lh3.googleusercontent.com/d/abc');
+  it('shows the drop photo in the cover’s place, or the shop cover when the drop has none, and links to Our story', () => {
+    const first = renderWithProviders(
+      <DropHero drop={drop({ photoUrl: 'https://lh3.googleusercontent.com/d/pies' })} coverUrl="https://example.com/cover.jpg" menuId="menu" aboutId="about" />,
+    );
+    expect(first.container.querySelectorAll('img')).toHaveLength(1);
+    expect(first.container.querySelector('img')).toHaveAttribute('src', 'https://lh3.googleusercontent.com/d/pies');
+    expect(screen.getByRole('button', { name: 'Our story' })).toBeInTheDocument();
+    first.unmount();
+    const second = renderWithProviders(<DropHero drop={drop()} coverUrl="https://example.com/cover.jpg" menuId="menu" />);
+    expect(second.container.querySelector('img')).toHaveAttribute('src', 'https://example.com/cover.jpg');
   });
 
   it('keeps a very long name and message inside the hero', () => {
-    renderWithProviders(<DropHero drop={drop({ name: 'Pie'.repeat(60), message: 'Crust'.repeat(200) })} target="menu" />);
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Pie'.repeat(60));
+    renderWithProviders(<DropHero drop={drop({ name: 'Pie'.repeat(60), message: 'Crust'.repeat(200) })} coverUrl="" menuId="menu" />);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Pie'.repeat(60));
   });
 });

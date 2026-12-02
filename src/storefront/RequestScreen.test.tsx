@@ -43,6 +43,13 @@ const shop = (changes: Partial<StorefrontData['ordering']> = {}, paused = false)
   shop: {
     name: 'Crumb & Co',
     tagline: '',
+    heroText: '',
+    showLeadTime: true,
+    showHandoff: true,
+    ctaOn: true,
+    ctaTitle: '',
+    ctaText: '',
+    ctaButton: '',
     announcement: '',
     paused,
     currency: 'USD',

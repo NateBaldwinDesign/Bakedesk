@@ -252,7 +252,7 @@ function RequestForm({
   const estimate = cartEstimate(lines);
 
   return (
-    <Stack gap="lg">
+    <Stack gap="section">
       <Stack gap={4}>
         <Title order={1}>{STEP_TITLES[step]}</Title>
         <Text size="sm" c="dimmed">
@@ -424,43 +424,45 @@ function RequestForm({
         </Stack>
       )}
 
-      {problem && (
-        <Alert color={STATUS_COLOR.error} title="Please check this" role="alert">
-          {problem}
-        </Alert>
-      )}
-      {!online && step === 'review' && (
-        <Alert color={STATUS_COLOR.warning} title="You’re offline" role="status">
-          Connect to the internet to send your request. Everything you typed is kept.
-        </Alert>
-      )}
+      <Stack gap="md">
+        {problem && (
+          <Alert color={STATUS_COLOR.error} title="Please check this" role="alert">
+            {problem}
+          </Alert>
+        )}
+        {!online && step === 'review' && (
+          <Alert color={STATUS_COLOR.warning} title="You’re offline" role="status">
+            Connect to the internet to send your request. Everything you typed is kept.
+          </Alert>
+        )}
 
-      <Group justify="space-between">
-        {stepIndex > 0 ? (
-          <Button variant="default" onClick={back} disabled={submit.isPending}>
-            Back
-          </Button>
-        ) : (
-          <span />
-        )}
-        {step === 'review' ? (
-          <Button
-            onClick={() => {
-              setProblem(null);
-              submit.mutate();
-            }}
-            loading={submit.isPending}
-            disabled={!online}
-          >
-            {drop ? 'Place order' : 'Submit order'}
-          </Button>
-        ) : (
-          <Button onClick={next}>Next</Button>
-        )}
-      </Group>
-      <Text size="xs" c="dimmed">
-        We collect only what’s on this form, to make and hand over your order. It’s kept in the baker’s own Google account.
-      </Text>
+        <Group justify="space-between">
+          {stepIndex > 0 ? (
+            <Button variant="default" onClick={back} disabled={submit.isPending}>
+              Back
+            </Button>
+          ) : (
+            <span />
+          )}
+          {step === 'review' ? (
+            <Button
+              onClick={() => {
+                setProblem(null);
+                submit.mutate();
+              }}
+              loading={submit.isPending}
+              disabled={!online}
+            >
+              {drop ? 'Place order' : 'Submit order'}
+            </Button>
+          ) : (
+            <Button onClick={next}>Next</Button>
+          )}
+        </Group>
+        <Text size="xs" c="dimmed">
+          We collect only what’s on this form, to make and hand over your order. It’s kept in the baker’s own Google account.
+        </Text>
+      </Stack>
     </Stack>
   );
 }

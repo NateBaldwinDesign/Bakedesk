@@ -518,7 +518,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - Script 0.27.0. After pasting, run `setup` once: it adds the two Orders columns and the 8 am trigger. Until then the Orders list asks for setup (as in D-060).
 - Next: phone alerts move from ntfy to Telegram (P6-T03). The owner chose: paste the bot token, send the bot a message, tap Connect (the script finds the chat with `getUpdates`); phone alerts leave out customer names. The Telegram Bot API is free and its limits are per bot, not per server address.
 
-## D-069 Phone alerts by Telegram (P6-T03)
+## D-069 Phone alerts by Telegram (P6-T03) — superseded by D-113
 - Replaces ntfy (D-065), which isn't free when sending from Google's shared servers. Checked first, as the owner asked: Telegram's Bot FAQ (https://core.telegram.org/bots/faq, "My bot is hitting limits") says bots message people at no cost, and its limits are per bot and per chat (about 1 message a second in one chat), not per server address. BakeDesk sends a few alerts a day. Its Bot API page (https://core.telegram.org/bots/api#getting-updates) says messages to a bot wait at most 24 hours, so the owner taps Connect within a day of tapping Start.
 - The owner makes their own bot with @BotFather and pastes its token on More > Alerts. The script checks it with Telegram (`getMe`) before saving and stores the bot's name. The token is in the private `telegram_token` Settings key: the app only ever sees `saved`, `settings.save` can't change it, and it's taken out of any error text.
 - **Connect** (new admin action `alerts.connectTelegram`) reads the bot's waiting messages (`getUpdates`), saves the newest private chat (`telegram_chat_id`, `telegram_chat_name`) and says hello there. The screen shows "Connected to NAME" so the owner can tell if a stranger messaged the bot first, and Connect again fixes it. A new token starts unconnected.
@@ -711,7 +711,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 
 ## D-090 The request bar (BK-09)
 - **Context:** The owner wants the floating request button replaced by a full-width Mantine Action Bar with large buttons that shows the item count and total, with **View request**, **Submit request** and **Cancel**.
-- **Decision:** `RequestBar.tsx` uses Mantine's `ActionBar`, stretched across the bottom of the screen (safe area included) and kept below dialogs (`app` z-index). Each cart has a row: the drop order's (**View order**, **Place order**) above the request's (**View request**, **Submit request**). **Cancel** asks first in a dialog, then empties only that cart. While the shop is paused there is no Submit or Place order (K1, K6). The bar shows on the menu and on good pages, and a spacer its height keeps it from covering the end of the page. The Cancel dialog is a plain `Modal` in the lazy `RequestSheets.tsx`, not `@mantine/modals`, so customer pages don't download it until it's needed (D-027). No script change.
+- **Decision:** `RequestBar.tsx` uses Mantine's `Affix` with a `Transition` (`slide-up`, as in Mantine's Affix demo; it used `ActionBar` until 2026-12-02), stretched across the bottom of the screen (safe area included) and kept below dialogs (`app` z-index). Each cart has a row: the drop order's (**View order**, **Place order**) above the request's (**View request**, **Submit request**). **Cancel** asks first in a dialog, then empties only that cart. While the shop is paused there is no Submit or Place order (K1, K6). The bar shows on the menu and on good pages, and a spacer its height keeps it from covering the end of the page. The Cancel dialog is a plain `Modal` in the lazy `RequestSheets.tsx`, not `@mantine/modals`, so customer pages don't download it until it's needed (D-027). No script change.
 - **Consequences:** The storefront's first load grows about 2 KB (211.7 of 225 KB).
 - **Date:** 2026-12-04
 
@@ -767,6 +767,70 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** Page titles are bigger on every admin page. Because section titles use H4 size, they grow a little on larger screens too. Prints and the storefront keep their heading levels. Tests check the Orders page has exactly one H1 and that Save pages use an H1 title.
 - **Date:** 2026-12-02
 
+## D-097 A barely visible background tint, picked apart from the accent (UI-T01)
+- **Context:** Fully neutral grays (D-081) felt flat. The owner wanted the barely visible tint back, with guardrails so it never looks bad, and chosen separately from the accent so the baker has more control.
+- **Decision:**
+  - New public Settings key `tint_color`: `#RRGGBB` or `none`. Blank means the default **Warm** tint `#A37640` (the old earthy look). Appearance gets a **Background tint** section with ready-made tints (None, Warm, Sand, Sage, Rose, Slate, Lavender) and a color input for any other color. One fixed strength; no slider.
+  - Guardrails in `src/logic/theme.ts`: only the tint's hue is used; chroma is capped at 0.012 / 0.02 / 0.012 for the light, middle and dark neutral keys; `none` or a grayish tint gives pure gray; the accent button colors (and text on them) always come from a second, pure-gray engine pass, so a tint never changes the buttons. Tests check contrast for every ready-made tint and for loud colors like magenta and green.
+  - `THEME_GENERATOR_VERSION` goes to 5; the cache key includes the tint. Script 0.40.0 (paste and deploy, no setup: saving adds the row). The `ShopTheme` contract is unchanged, so older cached themes still load.
+- **Consequences:** Existing shops turn warm-tinted after updating the script, until the baker picks None or another tint. Revises D-081.
+- **Date:** 2026-12-04
+
+## D-098 Storefront revamp: split hero, News strip, display headings and menu search (SF-R01)
+- **Context:** The owner compared the storefront with two other bakery sites and wanted a calmer, more inviting page: a clear hero, bigger section headings with more space, richer good cards, and a way to search the menu. The aim was to borrow what works, not copy.
+- **Decision:**
+  - **News banner (K4)** moves to a thin accent strip across the very top of the page, above the sticky header. It scrolls away with the page. What it says and when it shows are unchanged.
+  - **Split hero:** words on the left and the cover photo (4:5) on the right; on phones the photo sits on top. The baker's **tagline is the H1**, with the shop name as a small accent label above it; with no tagline, the shop name is the H1. Under it: "See the menu" and "Our story" buttons (each only when that section exists) and quick facts (how many days ahead to order, Pickup only or Pickup or delivery). The pickup address is not shown here. An open drop's hero still replaces it, and the drop name becomes the H1.
+  - The sticky header shows the shop name as plain text (not a heading), a step smaller.
+  - **Display headings:** the storefront hero and section headings use the regular Caladea weight with a small spaced-out capital label ("Baker’s picks", "Our story", "Good to know", ...) above each. This revises D-071 for the storefront only; the admin keeps bold headings. The Caladea 400 font file is added from the existing `@fontsource/caladea` package; it downloads only on pages that use it.
+  - More space between sections (`clamp(3.5rem, 8vw, 7rem)`), good cards with a square photo, the stock note on the photo, a two-line description and the price on a divider line. The grid is 2 across on phones and **3 on tablets and up** (revises D-076's 4 across on large screens).
+  - **Menu search:** a search box matches every word against the name, description and ingredients (ignoring case and accents). It is kept in the link (`?q=`) like the filters, so it survives opening a good. Category chips show how many goods match; chips scroll sideways on phones. A live count says how many goods show; Clear filters also clears the search.
+  - Policies and FAQ each get their own full-width band; the FAQ is a plain list with questions in the heading font. Policies hides when its field is blank (the admin field says so); no separate switch.
+  - Contact moves into the footer, above the shop name and Baker sign-in. An accent panel "Have something special in mind?" just before the footer jumps to it (both only when the shop has contact details).
+- **Consequences:** No new packages, no Sheet or script changes. Storefront JS stays under budget (D-027). Subscribing for drop emails is a separate card (SF-R02).
+- **Date:** 2026-12-05
+
+## D-099 The baker edits everything the new storefront shows (SF-R06)
+- **Context:** After SF-R01 the hero headline, quick facts, notice period, special request panel and Our story photo could only be changed in the Sheet, or not at all.
+- **Decision:**
+  - **Settings > Storefront content** gets a **Top of your storefront** section: **Headline** (`tagline`, 140 characters; blank uses the shop name), **Description** (new `hero_text`, 400 characters, shown under the headline) and two switches for the quick facts (new `hero_show_lead_time`, `hero_show_handoff`, default on). The switch labels show the exact words customers see, and follow the days and delivery choices on the same page.
+  - **Ordering** gets **Days ahead to order** (`lead_time_days`, 0 to 365). It was only editable in the Sheet before. Saving refreshes the Schedule screen.
+  - A **Special request panel** section: a switch (new `cta_on`, default on) and optional heading, text and button words (new `cta_title` 80, `cta_text` 280, `cta_button` 30). Blank fields keep the default wording, shown as greyed hints. The panel still needs contact details to show.
+  - **Our story photo:** new `settings.uploadAboutPhoto` and `settings.removeAboutPhoto`, the same rules as the hero image (JPEG, shrunk by the app, link-shared, old file trashed), saved as `about_image_file_id`. The admin photo pickers share one component.
+  - New keys are public. Missing rows count as on (or blank), so shops work before setup runs; saving adds the row. The storefront contract gives each new field a default, so cached pages and older scripts still load. Script 0.41.0.
+  - The small section labels ("Baker’s picks", "Our story", ...) and the hero button words stay fixed for now.
+- **Consequences:** Paste and deploy the new script; no setup needed. No new packages; storefront JS stays under budget.
+- **Date:** 2026-12-05
+
+## D-100 The baker names the shop; the spreadsheet's file name is only a fallback (SF-R07)
+- **Context:** The admin header and printouts showed the Google Sheet's file name (from `ping`), and no screen could change `business_name`, so a test file name like "BakeDesk test inventory" appeared everywhere.
+- **Decision:**
+  - **Settings > Storefront content** gets a required **Shop name** field (`business_name`, 80 characters) at the top of **Top of your storefront**.
+  - One script helper, `shopDisplayName`, gives `business_name`, or the file name only when it is blank. `ping`, `storefront.get`, the invoice page and emails all use it. Before setup, `ping` still uses the file name, because there is no Settings tab yet.
+  - Saving refreshes the admin's `ping` data, so the header changes straight away. The Drive folder keeps its original name. Script 0.42.0.
+- **Consequences:** Paste and deploy the new script; no setup needed.
+- **Date:** 2026-12-02
+- **Superseded in part by D-111:** the file name is no longer a fallback anywhere.
+
+## D-103 Softer surfaces and stronger headings (owner test values)
+- **Context:** The owner found the steps between the page, cards (raised) and dialogs (floating) too strong in light and dark mode, and wanted headings to stand out more than body text.
+- **Decision:** `src/logic/theme.ts` sets Chromagentic `surfaces`: raised 1.05:1 against the page and floating 1.05:1 against raised (Chromagentic's defaults were 1.1 and 1.15). A new `text-heading` role at 12:1 against the page colors every `Title` through `--bd-color-text-heading` (body text stays about 8:1). The role is optional in the contract, so themes saved by older scripts fall back to body text.
+- **Consequences:** Chromagentic makes a surface lighter when there's room to reach its contrast that way. In light mode, floating at 1.05 from raised goes lighter and matches the page background (1.00:1), so dialogs rely on their shadow. Values are for the owner to try; change `SURFACES` and `HEADING_CONTRAST`, then run `npm run theme:default`. Script 0.43.0.
+- **Date:** 2026-12-02
+
+## D-104 Dark mode and High contrast switches on the storefront (SF-04)
+- The storefront header has two on/off buttons: **Dark mode** and **High contrast**. Each choice is saved on the device only (the dark mode choice is the same one Settings > Appearance sets).
+- The high-contrast colors are Chromagentic's own `light-high-contrast` and `dark-high-contrast` schemes, built by the shop script with the rest of the theme and stored as an optional `highContrast` part of the shop theme. Older scripts' themes lack it, so the switch always shows and, until script 0.44.0, keeps the shop's own colors with the default theme's high-contrast text and borders (near-black or near-white, readable on any shop background).
+- Multiplier 3, Chromagentic's maximum. It started at 2.3 because the default 2.5 failed the color-blind check, but at 2.3 the change from regular was too small. The owner asked for twice as much increase (3.6), which the engine doesn't accept. At 3, the color-blind check passes for every test accent.
+- It is switched by `<html data-contrast="more">`, Chromagentic's own attribute (`src/theme/contrast.ts`). With no saved choice it follows the device's Increase Contrast setting (`prefers-contrast: more`), which also applies in the admin.
+- Only the role colors (`--bd-color-*` and Mantine's color variables) change; Mantine's ten-shade palettes stay the regular ones.
+- The theme generator version went to 6, so the script's cached themes are rebuilt.
+
+## D-105 A clearer segmented control
+- Mantine's selected segment was nearly invisible in light mode: its "white" is our raised card color, barely different from the gray track.
+- Now the track is the raised surface with a `border` outline; the selected segment is the floating surface outlined in `border-strong`, with bold full-strength text; unselected labels use subtle text (`src/theme/components.module.css`, `mantineTheme.ts`).
+- `theme.test.ts` checks, for every test accent, regular and high contrast: outline at least 3:1 on the track and on the selected fill, unselected text at least 4.5:1 on the track.
+
 ## Packages
 
 | Package | Why |
@@ -791,3 +855,113 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 | `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `globals` | Linting and the architecture rules |
 | `esbuild` | Bundles `src/logic` and the shop script into one Apps Script file |
 | `tsx` | Runs the TypeScript tools in `tools/` |
+
+## D-106 A drop ended early reopens when its dates change (BUG-D01)
+- **Context:** After **End drop now**, moving the close day later did nothing: the drop stayed closed because saving kept its "ended" mark. The baker expects a new close day to open it again.
+- **Decision:** In the drop editor, saving with a different open or close day clears the mark, so the dates decide again (`staysEnded` in `src/admin/drops/dropForm.ts`). An ended drop also shows "You ended this drop early" with a **Reopen drop** button. A drop closed only because its close day passed already reopens when the day moves (`dropState`). A separate Draft or manual Open/Closed status was not added.
+- **Consequences:** No Sheet or script change; the script already checks overlaps when a drop is saved as not ended.
+- **Date:** 2026-12-02
+
+## D-101 Drops fit the new storefront design (SF-R08)
+- **Context:** After the storefront revamp (SF-R01), the old full-width colored drop hero clashed with the new split hero. An upcoming drop added a second heavy hero, and a drop's menu had no search or filters.
+- **Decision:** An open drop takes over the normal split hero. It shows a "Now taking orders" label, the drop name as the page title, its message, and "Shop the drop" and "Our story" buttons. The order-by and pickup dates appear as quick facts. The drop photo shows, or the shop's cover photo when the drop has none. An upcoming drop gets a slim "Coming soon" section under the usual hero; its goods are shown but can't be ordered. The News strip shows an automatic drop line ("Holiday pies is open · Order by …") unless the baker has written her own News. A drop's menu uses the same search and filters as the usual menu. `DropHero.module.css` is removed.
+- **Why:** This keeps K14 (the drop leads the storefront with its own hero) while matching the new look. It also adds no new setting for the baker to manage. The owner was away, so this option was chosen in autopilot and can be revisited.
+- **Consequences:** No Sheet or script change. Storefront first load stays at 218.7 KB of 225 KB.
+- **Date:** 2026-12-02
+
+## D-102 Goods and the cart open in a side panel (SF-R09)
+- **Context:** Tapping a good opened a full page, which lost the customer's place on the storefront. The cart already opened in a bottom sheet.
+- **Decision:** A shared `SidePanel` (`src/components/`) is a Mantine Drawer from the right, 16 px from the screen edges, with a 4 px blurred backdrop. Its middle scrolls (`ScrollArea`) while the title and the footer buttons stay put. The good panel and the cart both use it. The open good is kept in the address (`#/?good=ID`, plus `&drop=ID` for a drop's good), so a shared link opens the panel, the phone's back gesture closes it, and the menu's search and filters stay as they were. Old `#/good/ID` links redirect to the new address. The panel closes after Add to order and a short "Added …" note appears. The Message for availability form stays in the scrolling part, with its own Send button. The panel opens one frame after it appears, so it always slides in, even though the good panel and the cart are added to the page already open. The panel is Mantine's large size (620 px wide; full width on phones). Its inside padding is doubled from tablet size up; phones keep the normal padding so text has room (owner request; the phone part is our assumption).
+- **Why:** The customer never leaves the menu, and one panel style serves both goods and the cart.
+- **Consequences:** The theme's rounded "sheet" look for drawers now applies only to drawers that come up from the bottom. The admin's right-side menu drawer (NavDrawer) now stays a side panel on tablets instead of turning into a centered box. No Sheet or script change.
+- **Date:** 2026-12-02
+
+## D-105 Settings links grouped into sections (UI-S01)
+- **Context:** The Settings page was one long grid of links, which got harder to scan as areas were added.
+- **Decision:** Group the links under H2 headings: **Selling** (Drops, Categories and tags), **Messaging** (Messages, Alerts), **Storefront** (Storefront content, Appearance, Payment methods) and **Admin** (Backups, Devices, app version and updates). Backups sits under Admin, not Storefront, because it copies the Sheet and customers never see it. The Devices heading becomes an H3 inside Admin.
+- **Consequence:** New settings areas must be added to one of these groups in `src/admin/settings/MoreScreen.tsx`. Drops later moved to Schedule (D-107), so Selling now holds Categories and tags.
+
+## D-107 Schedule gets Calendar and Drops pages, and a List view (SC-01)
+- **Context:** The Schedule was only a month of order counts, and Drops lived in Settings even though a drop is about dates. Bakesy lets the baker switch between a calendar and a list of upcoming orders.
+- **Decision:** Schedule has two pages, **Calendar** (`/admin/schedule`) and **Drops** (`/admin/schedule/drops`). On phones a switch under the title picks the page; on wider screens they are links under Schedule in the side navigation. The Calendar page has a Calendar/List switch kept in the link (`?view=list`). The **List view** shows unfinished orders (Requests, Pending Deposit, Confirmed, Paid) grouped by due date, nearest first, with overdue orders on top, orders with no due date last, and each upcoming drop's pickup under its day. The calendar marks a drop's pickup day with a dot, colors full and blocked days, and the day sheet lists that day's orders and drop. Drops left Settings; old `more/drops` links redirect. No script change: the screen reuses the Orders lists (`orders.list`, which polls every minute) and `drops.list`.
+- **Consequence:** A list holds at most `ORDER_LIST_LIMIT` orders per view; the List view says so and points to the Orders tab. Finished orders are counted on the calendar but not listed in the day sheet. Order rows are shared from `src/admin/orders/OrderRow.tsx`.
+
+## D-108 Buttons can keep the baker's exact color in light or dark mode (UI-T02)
+- **Context:** Chromagentic moves the accent until buttons stand out from the page (3:1). A yellow accent looks right in dark mode but turns a dark olive in light mode, which the owner found unattractive.
+- **Decision:** Settings > Appearance > **Button color** has a **Light mode buttons** and a **Dark mode buttons** switch: **Adjusted** (the default) or **My color**. They are saved as `exact_buttons_light` and `exact_buttons_dark` (`TRUE` or `FALSE`). With My color, `buildShopTheme` puts the exact accent on buttons and other accent fills in that mode. Hover and pressed step 0.05 OKLCH lightness each away from the page, or toward it if that reads better. Button text is the engine's own choice, the page color, the main text color, white or black, whichever reads best on all three; it must reach 4.5:1, or the adjusted color stays. Links (accent text), tints and high-contrast modes keep the adjusted colors. The theme cache key gains an `exact-…` part only when a switch is on, so existing keys don't change.
+- **Why:** The baker gets the look they chose, and button text stays readable. Button text is worked out when the theme is built rather than with CSS `contrast-color()`, which not every browser the shop needs supports yet, and the result is the same: dark or light text, whichever reads better.
+- **Consequences:** With My color, a pale button can sit close to the page color, so it stands out less (its text still identifies it). Order emails use the light-mode choice. Script 0.45.0; no setup step, since saving adds the rows.
+- **Date:** 2026-12-02
+
+## D-109 Major sections get the section gap (UI-SP01)
+- **Context:** The owner kept asking, one screen at a time, for more space between sections (most recently the order details). Sections were 12 to 24 px apart, about the same as the space inside them, so screens read as one long block.
+- **Decision:** The theme has a spacing step called `section`: `clamp(2rem, 1rem + 4vw, 3rem)`, which is 48 px (3 times the default 16 px) from tablet width up and shrinks to 32 px on phones. Major sections of related content (a block with its own heading or its own job, in a card or not) are spaced with it, both stacked and side by side: `gap="section"` in components, `var(--mantine-spacing-section)` in CSS. Space inside a section stays `xs` to `lg`; blocks that belong together are wrapped in an inner `Stack` so they stay close. Applied to `EditPage` and every admin edit page, the order details (both columns and the gap between them), order editor, Orders tab, good editor, drop editor, Schedule and its day sheet, Print, the Settings pages, Appearance, the invoice, the storefront (first band's sections, footer dividers), the request form, the good sheet and the list pages.
+- **List pages:** the title, search and filters are one section and the list is the next, so the list sits a section gap below them (Orders, Goods, Drops, Photo check; Messages through `EditPage`). Cards inside a list keep their small gap.
+- **Left alone:** small single-task sheets and dialogs, Backup and sign-in, tab content under its tabs, the storefront's bands (already larger), and prints. No lint rule; the rule lives in AGENTS.md and the `mantine-ui` skill.
+- **Date:** 2026-12-03
+
+## D-110 A Brand page under Settings > Storefront (UI-T03)
+- **Context:** Storefront content had grown long. The owner asked to move the details about who the shop is onto their own page.
+- **Decision:** New **Brand** page (`#/admin/more/brand`, first card under Storefront) holds the logo, shop name, **Our story** (the field was "About your shop") with its photo, contact email and phone, and social links. It saves only those Settings keys (`business_name`, `about_text`, `contact_email`, `contact_phone`, `social_links_json`) with its own **Save brand** button; the logo and photo still save as soon as they're picked. Storefront content keeps the top of the storefront, hero image, banner, Policies, ordering, the special request panel and FAQ.
+- **Why:** Shorter pages, grouped the way the baker thinks about them. No Sheet or script change: the same keys are saved through `settings.save`.
+- **Consequences:** None for customers. Old `#/admin/more/storefront` links still work.
+- **Date:** 2026-12-02
+
+## D-111 The spreadsheet's file name never shows anywhere (SF-06)
+- **Context:** The owner saw the Sheet's file name in the admin header and on printouts. D-100 still used it as a fallback: before setup, when **Shop name** was blank, for the Drive folder, and first-time setup copied it into **Shop name**.
+- **Decision:**
+  - The shop script can no longer read the file name: `shopName()` is gone from `ShopEnv` and `Google.ts`.
+  - `shopDisplayName` gives **Shop name** (`business_name`) or "Your shop" when it is blank. `ping`, the storefront, invoices, emails and the new Drive folder name all use it.
+  - Setup leaves **Shop name** blank instead of copying the file name. Existing values are not changed.
+  - Script 0.46.0.
+- **Consequences:** Paste and deploy the new script. If **Settings > Brand > Shop name** still holds the old file name (copied by an earlier setup), the baker types the real name once.
+- **Date:** 2026-12-04
+
+## D-112 Emails in the shop's own design (EM-01)
+- **Context:** The owner asked for every email to name the shop in its subject, follow the storefront's colors, spacing and fonts, show the shop name on top and the logo at the bottom, and go dark in dark mode where possible, with some choices left to the baker.
+- **Decision:**
+  - One email builder in `src/logic/email.ts`, shared by the shop script and the admin preview, so the preview is exactly what is sent. `apps-script/src/Notify.ts` keeps only the sending.
+  - Every subject is "Shop name: …", for example "Annathan Farms: Invoice 2026-0006". Owner alerts were reworded so they don't get a second colon ("Sam opened the invoice for order 2026-0006", "Cookies sold out").
+  - Table-based HTML with inline light colors and a `prefers-color-scheme: dark` style block for mail apps that support it. 560 px card, 32 px section gaps, 10 px button corners, Caladea headings and Source Sans 3 text, with system font fallbacks.
+  - Colors are picked from the theme, not typed: header **Soft accent** (default), **Accent**, **Neutral** or **High contrast**; buttons **Accent** (default, follows the Appearance button setting) or **High contrast**. Every pair is one the theme already makes readable in both modes. Header style **Color band** (default) or **Plain**. Sign-off defaults to "Thank you"; blank means none. Owner alerts have no sign-off.
+  - Footer: logo, shop name, contact email and phone, social links, and "Questions? Just reply to this email."
+  - **Background** (the color around the email card): **Page** (default, the storefront page color), **Soft accent**, **Accent**, or a **Custom color** typed as #RRGGBB or picked. Only the page behind the card changes; the card, its text and the footer stay on the card color, so a custom color can never make the email hard to read. In dark mode a custom color shows as a dark blend (one fifth of it over the theme’s dark page color), so it keeps its hue without turning the whole screen bright. Added at the owner’s request after the first version.
+  - New Settings rows `email_header_style`, `email_header_color`, `email_button_color`, `email_signoff`, `email_background`, checked by `settings.save`. Missing rows use the defaults, so no setup run is needed.
+  - New admin action `emails.test` sends a sample invoice to the owner. Script 0.47.0.
+- **Fonts:** linked from Google Fonts, which is free with no account or key (https://developers.google.com/fonts/faq). The recipient's mail app fetches the font; no customer data is sent.
+- **Limits (best effort, owner agreed):** Gmail and Outlook ignore web fonts and often ignore the dark-mode styles, so they show system fonts and light colors. A logo with a transparent background may look poor on a dark page.
+- **K10:** the sign-off is one fixed line chosen by the baker, with no order details, so reminders are still filled only from each order's own row.
+- **Date:** 2026-12-05
+
+## D-113 Telegram removed; Text a reminder on orders (AL-02, OR-02)
+- **Context:** The owner expected Telegram to send real text messages to their phone and to customers. It only sends Telegram app messages, no different from the alert emails. Real automatic texting needs a paid service (for example Twilio), which the $0 rule rules out.
+- **Decision:**
+  - Telegram phone alerts are removed completely (supersedes D-069). Owner alerts go by email only. The `alerts.connectTelegram` action is gone; `alerts.save` no longer takes `push` or `telegramToken` (old fields are ignored, so an older app still saves).
+  - Schema version 7: `setup` takes out the `push_provider` and `telegram_*` Settings rows, as it did for ntfy. They held only the bot's settings, never customer data. "Completely get rid of" was taken as the owner's OK to remove these rows.
+  - New **Text a reminder** button on an order's page. It opens the baker's own Messages app with a reminder filled in (an `sms:` link; nothing is sent by BakeDesk and nothing is written to the Sheet). It shows when the order has a phone number and at least one reason: **Deposit not paid** (Pending Deposit), **Money still owed** (balance due, including Complete orders), **Due soon** (open order due today to 2 days from now) or **Date has passed** (open order whose date is before today). Requests and Canceled orders never show it. When the order already shows **Needs reminder**, that takes its place. Rules live in `textReminderReasons` in `src/logic/reminders.ts`.
+  - Folded into script 0.47.0 (unreleased).
+- **Date:** 2026-12-05
+
+## D-114 Saves show up right away, and the saved message says when (UI-SY01)
+- **Context:** After a save, the admin, other tabs and other devices kept showing old data for about 40 seconds. The script already clears its storefront copy on every save; the delay was the app reusing data it fetched up to 30 seconds earlier, with nothing telling other tabs or devices to look again. The owner kept redoing work, thinking the save had failed.
+- **Decision:**
+  - `src/logic/actionKinds.ts` lists every admin action as `read`, `none`, `change` or `storefront` (changes what customers see). A shop script test fails if an action is missing, so new actions must be listed.
+  - `callShop` tells listeners (`onShopAnswer`) about every successful signed-in call, before the screen gets the answer; `LiveUpdates` uses the list above to pick out the saves.
+  - `LiveUpdates` (`src/admin/shell/`, mounted by the admin shell) reloads every screen's data after a save and writes a `shop-changed` stamp in local storage. `OtherTabSaves` (tiny, mounted in `AppProviders` on every page) reloads a tab's data when that stamp changes, so the shop's other open tabs, admin or storefront, update too.
+  - One saved toast (`src/components/savedToast.ts`, `showSaved`) that changes in place. Screens name what they saved (use `showSaved`, not `notifications.show`, for save messages). For storefront saves it says **Updating your storefront…**, then asks the script for the storefront again and says **Your storefront is up to date.** That proof is honest because the script clears its copy before it answers the save, and each check is a new request. If it can't check (offline or an error) it says **Your storefront will show it the next time it loads.** A second save restarts the check; only the newest result counts. Admin-only saves show just the screen's message.
+  - Size: the admin's first download grows 0.8 KB, the storefront and invoice 0.1 KB. Loading the storefront code for the check, or loading `LiveUpdates` later, made every page about 3 KB bigger, because the build splits shared code into more files.
+  - The storefront always checks for new data when it opens and every 30 seconds while it is open (`staleTime: 0`, `refetchInterval`), which covers other devices. Free: Apps Script web apps have no daily call limit, only 30 runs at once per user, and the script answers most of these from its 1-minute copy (https://developers.google.com/apps-script/guides/services/quotas).
+  - No script change. Known gap: saving a good's ingredients doesn't clear the script's storefront copy, so ingredient changes reach the storefront within a minute; it is marked `change`, not `storefront`, so the toast doesn't claim otherwise.
+- **Date:** 2026-12-05
+
+## D-115 Telling the customer when the baker changes their order or their payment hasn't arrived (OR-03, OR-04)
+- **Context:** A customer could tap **I sent payment** on their invoice without paying. The baker saw the flag but had no way to clear it; changing the deposit by hand didn't touch it, so the customer's invoice kept saying "waiting to confirm". And when the baker edited an order for a customer, the customer heard nothing.
+- **Decision:**
+  - New admin action `orders.paymentNotReceived` (script 0.47.0). It clears `customer_marked_paid_at`, so the invoice page asks for payment again, and logs it. It refuses when the customer never said they paid. The order page shows a small **Payment hasn't arrived** button inside the "The customer says they sent payment" box; its confirm box has **Email … that it hasn't arrived**, on by default. The email says thanks, it hasn't arrived yet, please check or reply, with what's still due and **View and pay**.
+  - `orders.save` takes `email` and `siteUrl`. When editing an order whose invoice was already sent (not Canceled, and priced), the editor shows **Email the customer the updated invoice**, on by default. The script compares the order before and after (`orderChanges` in `src/logic/orderChanges.ts`) and emails only if something the customer sees changed: date, time, pickup or delivery, address, items, total or deposit. Notes for the baker never count. The email lists what changed (old → new), the new total, what's due now, and a link to their invoice.
+  - Orders whose invoice hasn't been sent get no email; the baker sends the invoice as usual. Removing a payment sends no email.
+  - The update email uses the order's existing invoice link, so the customer's link never changes.
+  - Admin only; no new public action. Emails go only to that order's customer, through the existing `emailCustomer` (Gmail's daily limit applies).
+- **Assumptions (owner was away; recommended answers taken):** both emails are on by default with a way to skip; the update email lists changes rather than resending the full invoice; no email when a payment is removed.
+- **Date:** 2026-12-05
+

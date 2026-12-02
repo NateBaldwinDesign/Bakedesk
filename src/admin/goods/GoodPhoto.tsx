@@ -1,7 +1,7 @@
 /** A good's photo at the top of the good editor: add or replace it, saved in the baker's Drive (plan Section 7, P3-T01 part 2). */
 import { useRef } from 'react';
-import { Alert, Box, Button, FileButton, Group, Image, Stack, Text } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
+import { Alert, Box, Button, FileButton, Group, Stack, Text } from '@mantine/core';
+import { DrivePhoto } from '../../components/DrivePhoto';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconPhoto } from '@tabler/icons-react';
 import { Link } from 'react-router';
@@ -13,6 +13,7 @@ import type { GoodRecord } from '../../logic/goodsContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { storeGoods, uploadGoodPhoto } from './goodsApi';
 import { ContentBusy } from '../../components/ContentBusy';
+import { showSaved } from '../../components/savedToast';
 
 const errorText = (error: unknown) =>
   error instanceof ApiError || error instanceof PhotoError ? error.message : friendlyError(error);
@@ -26,7 +27,7 @@ export function GoodPhoto({ shopId, good }: { shopId: string; good: GoodRecord |
       uploadGoodPhoto(shopId, { goodId, image: await shrinkPhoto(file) }),
     onSuccess: (result) => {
       storeGoods(queryClient, shopId, result);
-      notifications.show({ color: STATUS_COLOR.success, message: 'Photo saved' });
+      showSaved('Photo saved');
     },
     onSettled: () => reset.current?.(),
   });
@@ -48,7 +49,7 @@ export function GoodPhoto({ shopId, good }: { shopId: string; good: GoodRecord |
       <Box pos="relative">
         <ContentBusy visible={upload.isPending} label="Uploading the photo" />
         {good.imageUrl ? (
-          <Image src={good.imageUrl} alt={`Photo of ${good.name}`} radius="sm" h={200} fit="cover" />
+          <DrivePhoto src={good.imageUrl} alt={`Photo of ${good.name}`} radius="sm" h={200} fit="cover" />
         ) : (
           <Text size="sm" c="dimmed">
             No photo yet.

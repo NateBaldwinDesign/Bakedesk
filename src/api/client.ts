@@ -49,6 +49,21 @@ export interface CallOptions<T> {
   fetchImpl?: typeof fetch;
 }
 
+/** A successful signed-in call. The admin's `LiveUpdates` decides whether it was a save (D-114). */
+export interface ShopAnswer {
+  shopId: string;
+  action: string;
+}
+
+type AnswerListener = (answer: ShopAnswer) => void;
+const answerListeners = new Set<AnswerListener>();
+
+/** Hears every successful signed-in call, before the caller gets its answer. Returns the stop function. */
+export function onShopAnswer(listener: AnswerListener): () => void {
+  answerListeners.add(listener);
+  return () => void answerListeners.delete(listener);
+}
+
 export async function callShop<T>(shopId: string, action: string, options: CallOptions<T>): Promise<ShopResult<T>> {
   const { schema, payload, token, signal, fetchImpl = fetch } = options;
   let response: Response;
@@ -79,6 +94,7 @@ export async function callShop<T>(shopId: string, action: string, options: CallO
 
   const data = schema.safeParse(envelope.data.data);
   if (!data.success) throw new ApiError('BAD_RESPONSE');
+  if (token) for (const listener of [...answerListeners]) listener({ shopId, action });
   return { data: data.data, version: envelope.data.version, serverTime: envelope.data.serverTime };
 }
 

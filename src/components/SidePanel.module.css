@@ -1,0 +1,56 @@
+/* A column: fixed header, scrolling middle, fixed footer. It also stays clear of the notch and the home bar. */
+.content {
+  --panel-top: calc(var(--drawer-offset) + env(safe-area-inset-top));
+  --panel-bottom: calc(var(--drawer-offset) + env(safe-area-inset-bottom));
+  /* Padding for the header, middle and footer; doubled from tablet size up. */
+  --panel-pad: var(--mantine-spacing-lg);
+  --panel-header-pad: var(--mantine-spacing-md);
+
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin-top: var(--panel-top);
+  margin-bottom: var(--panel-bottom);
+  height: calc(100% - var(--panel-top) - var(--panel-bottom));
+  max-height: calc(100% - var(--panel-top) - var(--panel-bottom));
+}
+
+.header {
+  padding: var(--panel-header-pad);
+}
+
+.title {
+  font-family: var(--mantine-font-family-headings);
+  font-size: var(--mantine-h3-font-size);
+  font-weight: var(--mantine-h3-font-weight);
+  line-height: var(--mantine-h3-line-height);
+  overflow-wrap: anywhere;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.inner {
+  padding: 0 var(--panel-pad) var(--panel-pad);
+}
+
+.footer {
+  padding: var(--panel-header-pad) var(--panel-pad);
+}
+
+@media (min-width: $mantine-breakpoint-sm) {
+  .content {
+    --panel-pad: calc(var(--mantine-spacing-lg) * 2);
+    --panel-header-pad: calc(var(--mantine-spacing-md) * 2);
+  }
+}

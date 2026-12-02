@@ -79,7 +79,7 @@ export function DevicesSection({ shopId }: { shopId: string }) {
 
   return (
     <Stack gap="sm" component="section" aria-labelledby="devices-title">
-      <Title order={2} size="h4" id="devices-title">
+      <Title order={3} size="h4" id="devices-title">
         Devices
       </Title>
       <Text size="sm" c="dimmed">

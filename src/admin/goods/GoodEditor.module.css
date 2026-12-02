@@ -1,18 +1,10 @@
 /* Good editor layout (photo beside the main fields, roomy section cards). No color values here except roles. */
 
-/* Sale settings and Recipe cards: space grows with the screen, up to 40 px. */
+/* Sale settings and Recipe cards: the section gap (D-109). */
 .sections {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-lg);
-
-  @media (min-width: $mantine-breakpoint-sm) {
-    gap: var(--mantine-spacing-xl);
-  }
-
-  @media (min-width: $mantine-breakpoint-md) {
-    gap: 2.5rem;
-  }
+  gap: var(--mantine-spacing-section);
 }
 
 /* The Recipe tab: the good's own storefront fields, then the recipe, which saves on its own (outside the form). */
@@ -21,15 +13,7 @@
 }
 
 .recipeAfter {
-  padding-top: var(--mantine-spacing-lg);
-
-  @media (min-width: $mantine-breakpoint-sm) {
-    padding-top: var(--mantine-spacing-xl);
-  }
-
-  @media (min-width: $mantine-breakpoint-md) {
-    padding-top: 2.5rem;
-  }
+  padding-top: var(--mantine-spacing-section);
 }
 
 .sectionTitle {

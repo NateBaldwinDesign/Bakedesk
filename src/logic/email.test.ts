@@ -1,0 +1,203 @@
+import { describe, expect, it } from 'vitest';
+import type { ModeRoles } from './contracts';
+import {
+  DEFAULT_EMAIL_SIGNOFF,
+  build,
+  emailChoices,
+  emailLookFrom,
+  invoiceEmail,
+  paymentEmail,
+  paymentNotReceivedEmail,
+  updatedInvoiceEmail,
+  previewEmail,
+  reminderEmail,
+  type EmailLook,
+} from './email';
+
+/** Every role a distinct, recognizable color: light roles start #1…, dark roles #2…. */
+function roles(prefix: '1' | '2'): ModeRoles {
+  const names = [
+    'background', 'raised', 'floating', 'text', 'textSubtle', 'textHeading', 'textDisabled', 'border', 'borderStrong',
+    'accent', 'accentHover', 'accentActive', 'textOnAccent', 'accentTint', 'accentTintHover', 'accentText',
+    'error', 'errorBackground', 'errorBorder', 'textOnError', 'success', 'successBackground', 'successBorder', 'textOnSuccess',
+    'warning', 'warningBackground', 'warningBorder', 'textOnWarning', 'info', 'infoBackground', 'infoBorder', 'textOnInfo',
+  ] as const;
+  return Object.fromEntries(names.map((name, i) => [name, `#${prefix}${String(i).padStart(5, '0')}`])) as unknown as ModeRoles;
+}
+const light = roles('1');
+const dark = roles('2');
+const theme = { light, dark };
+const LOGO_ID = 'a'.repeat(30);
+
+const settings = {
+  business_name: 'Crumb & Co',
+  contact_email: 'hello@crumb.example',
+  contact_phone: '555 0100',
+  social_links_json: JSON.stringify([{ label: 'Instagram', url: 'https://instagram.com/crumb' }, { label: 'Bad', url: 'javascript:alert(1)' }]),
+  logo_file_id: LOGO_ID,
+};
+const look: EmailLook = emailLookFrom(theme, settings);
+const LINK = `https://baker.github.io/Bakedesk/#/i/${'T'.repeat(32)}`;
+
+describe('emailChoices', () => {
+  it('defaults to a soft band, accent buttons and “Thank you”', () => {
+    expect(emailChoices({})).toEqual({ headerColor: 'soft', buttonColor: 'accent', headerStyle: 'band', signoff: DEFAULT_EMAIL_SIGNOFF, background: 'page' });
+    expect(DEFAULT_EMAIL_SIGNOFF).toBe('Thank you');
+  });
+
+  it('keeps a blank sign-off blank and ignores unknown choices', () => {
+    const choices = emailChoices({ email_signoff: '  ', email_header_color: 'purple', email_button_color: 'contrast', email_header_style: 'plain' });
+    expect(choices).toEqual({ headerColor: 'soft', buttonColor: 'contrast', headerStyle: 'plain', signoff: '', background: 'page' });
+  });
+});
+
+describe('emailLookFrom', () => {
+  it('paints the page behind the card in the chosen background', () => {
+    expect(look.light.page).toBe(light.background);
+    expect(look.dark.page).toBe(dark.background);
+    const soft = emailLookFrom(theme, { email_background: 'soft' });
+    expect([soft.light.page, soft.dark.page]).toEqual([light.accentTint, dark.accentTint]);
+    const accent = emailLookFrom(theme, { email_background: 'accent' });
+    expect([accent.light.page, accent.dark.page]).toEqual([light.accent, dark.accent]);
+  });
+
+  it('uses a custom background as typed in light mode and a dark blend of it in dark mode', () => {
+    const custom = emailLookFrom({ light, dark: { ...dark, background: '#000000' } }, { email_background: '#C8E0F0' });
+    expect(custom.light.page).toBe('#C8E0F0');
+    // A fifth of the custom color over the dark page color.
+    expect(custom.dark.page).toBe('#282d30');
+    expect(emailChoices({ email_background: '#C8E0F0' }).background).toBe('#C8E0F0');
+    expect(emailChoices({ email_background: 'red' }).background).toBe('page');
+    expect(emailChoices({ email_background: '#abc' }).background).toBe('page');
+  });
+
+  it('takes both modes’ colors from the shop theme for each swatch', () => {
+    expect(look.light.headerBg).toBe(light.accentTint);
+    expect(look.light.headerText).toBe(light.accentText);
+    expect(look.dark.headerBg).toBe(dark.accentTint);
+    expect(look.light.buttonBg).toBe(light.accent);
+    expect(look.dark.buttonText).toBe(dark.textOnAccent);
+    const strong = emailLookFrom(theme, { email_header_color: 'accent', email_button_color: 'contrast' });
+    expect(strong.light.headerBg).toBe(light.accent);
+    expect(strong.light.buttonBg).toBe(light.text);
+    expect(strong.dark.buttonText).toBe(dark.background);
+  });
+
+  it('keeps only safe contact details and https social links', () => {
+    expect(look.logoUrl).toContain(LOGO_ID);
+    expect(look.contactEmail).toBe('hello@crumb.example');
+    expect(look.socialLinks).toEqual([{ label: 'Instagram', url: 'https://instagram.com/crumb' }]);
+    expect(emailLookFrom(theme, { contact_email: 'not an email', social_links_json: '{oops' })).toMatchObject({ contactEmail: '', replyTo: '', socialLinks: [] });
+  });
+
+  it('falls back to “Your shop” when there is no shop name', () => {
+    expect(emailLookFrom(theme, {}).shopName).toBe('Your shop');
+  });
+});
+
+describe('build', () => {
+  const email = invoiceEmail(look, { customerName: 'Ada <b>Lovelace</b>', orderNumber: '2026-0006', total: 3000, amountDue: 1500, dueDate: '2026-12-19', link: LINK });
+
+  it('starts every subject with the shop name', () => {
+    expect(email.subject).toBe('Crumb & Co: Invoice 2026-0006');
+    expect(build(look, 'Hello\r\nBcc: x@y.z', { greeting: '', intro: 'x', rows: [], button: '', link: '' }).subject).toBe('Crumb & Co: Hello Bcc: x@y.z');
+  });
+
+  it('puts the shop name at the top and the logo, contact details and social links in the footer', () => {
+    const html = email.htmlBody;
+    const name = html.indexOf('Crumb &amp; Co');
+    const logo = html.indexOf(`<img src="https://`);
+    expect(name).toBeGreaterThan(-1);
+    expect(logo).toBeGreaterThan(name);
+    expect(html).toContain('alt="Crumb &amp; Co"');
+    expect(html).toContain('href="mailto:hello@crumb.example"');
+    expect(html).toContain('href="tel:5550100"');
+    expect(html).toContain('href="https://instagram.com/crumb"');
+    expect(html).toContain('Questions? Just reply to this email.');
+    expect(html).toContain('Thank you');
+  });
+
+  it('uses the app’s fonts and a dark version for email apps that support it', () => {
+    const html = email.htmlBody;
+    expect(html).toContain('<meta name="color-scheme" content="light dark">');
+    expect(html).toContain('Caladea');
+    expect(html).toContain('Source Sans 3');
+    expect(html).toContain('@media (prefers-color-scheme: dark)');
+    expect(html).toContain(`background-color:${dark.background} !important`);
+    expect(html).toContain(`background-color:${light.accentTint}`);
+  });
+
+  it('escapes everything the baker or customer typed', () => {
+    const html = email.htmlBody;
+    expect(html).toContain('Ada &lt;b&gt;Lovelace&lt;/b&gt;');
+    expect(html).not.toContain('<b>Lovelace');
+    const sneaky = emailLookFrom(theme, { business_name: '<script>x</script>', email_signoff: '"><img src=x>' });
+    const out = build(sneaky, 'Hi', { greeting: '', intro: 'x', rows: [], button: '', link: '', signoff: sneaky.signoff }).htmlBody;
+    expect(out).not.toContain('<script>x');
+    expect(out).not.toContain('"><img src=x>');
+  });
+
+  it('leaves out the footer pieces that are blank', () => {
+    const bare = emailLookFrom(theme, { business_name: 'Crumb', email_signoff: '' });
+    const html = invoiceEmail(bare, { customerName: 'Ada', orderNumber: '1', total: 100, amountDue: 0, dueDate: null, link: LINK }).htmlBody;
+    expect(html).not.toContain('<img');
+    expect(html).not.toContain('mailto:');
+    expect(html).not.toContain('Thank you');
+  });
+
+  it('shows the name in color without a band in the plain header style', () => {
+    const plain = emailLookFrom(theme, { business_name: 'Crumb', email_header_style: 'plain' });
+    const html = build(plain, 'Hi', { greeting: '', intro: 'x', rows: [], button: '', link: '' }).htmlBody;
+    expect(html).not.toContain(`background-color:${light.accentTint}`);
+    expect(html).toContain(`color:${light.accentText}`);
+  });
+
+  it('writes a plain-text version with the same facts', () => {
+    expect(email.body).toContain('Total: $30.00');
+    expect(email.body).toContain('Due now: $15.00');
+    expect(email.body).toContain(`View and pay: ${LINK}`);
+    expect(email.body).toContain('Thank you');
+    expect(email.body).toContain('hello@crumb.example');
+  });
+});
+
+describe('customer email templates', () => {
+  it('names the payment and reminder emails after the shop', () => {
+    expect(paymentEmail(look, { customerName: 'A', orderNumber: '7', amount: 1, paid: 1, balance: 0, link: LINK }).subject).toBe('Crumb & Co: Payment received 7');
+    const facts = { customerName: 'A', orderNumber: '7', dueDate: '2026-12-19', delivery: false, balance: 500, link: LINK };
+    expect(reminderEmail(look, { ...facts, pickup: true }).subject).toBe('Crumb & Co: Your order 7 is tomorrow');
+    expect(reminderEmail(look, { ...facts, pickup: false }).subject).toBe('Crumb & Co: Balance due 7');
+  });
+
+  it('lists what changed in the updated invoice, then the new total and what is due (OR-04)', () => {
+    const changes: [string, string][] = [['Date', 'Saturday, December 5 → Sunday, December 6'], ['Added', '6 × Bagel']];
+    const email = updatedInvoiceEmail(look, { customerName: 'Ada', orderNumber: '7', changes, total: 5200, amountDue: 2600, link: LINK });
+    expect(email.subject).toBe('Crumb & Co: Updated invoice 7');
+    expect(email.body).toContain('We updated your order 7. Here’s what changed:');
+    expect(email.body).toContain('Date: Saturday, December 5 → Sunday, December 6');
+    expect(email.body).toContain('Added: 6 × Bagel');
+    expect(email.body).toContain('New total: $52.00');
+    expect(email.body).toContain('Due now: $26.00');
+    expect(email.htmlBody).toContain('View and pay');
+    const paid = updatedInvoiceEmail(look, { customerName: 'Ada', orderNumber: '7', changes, total: 5200, amountDue: 0, link: LINK });
+    expect(paid.body).not.toContain('Due now');
+    expect(paid.htmlBody).toContain('View your order');
+  });
+
+  it('tells the customer a payment they reported hasn’t arrived, and what is still due', () => {
+    const email = paymentNotReceivedEmail(look, { customerName: 'Ada', orderNumber: '7', amountDue: 1500, link: LINK });
+    expect(email.subject).toBe('Crumb & Co: Payment not received yet 7');
+    expect(email.body).toContain('Thanks for letting us know you sent a payment for order 7. It hasn’t arrived yet.');
+    expect(email.body).toContain('Still due: $15.00');
+    expect(email.htmlBody).toContain('View and pay');
+    expect(paymentNotReceivedEmail(look, { customerName: 'Ada', orderNumber: '7', amountDue: null, link: LINK }).body).not.toContain('Still due');
+  });
+});
+
+describe('previewEmail', () => {
+  it('builds sample emails for the Emails page', () => {
+    expect(previewEmail(look, 'invoice').htmlBody).toContain('View and pay');
+    expect(previewEmail(look, 'alert').htmlBody).toContain('Open the order');
+    expect(previewEmail(look, 'alert').htmlBody).not.toContain('Thank you');
+  });
+});

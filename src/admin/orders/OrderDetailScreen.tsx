@@ -4,10 +4,12 @@ import { IconChevronLeft } from '@tabler/icons-react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError, ping } from '../../api/client';
-import { clockTime, longDate } from '../../components/dates/formatDate';
+import { clockTime, longDate, todayDate } from '../../components/dates/formatDate';
 import { formatCents } from '../../components/formatMoney';
 import { PrintReceipt } from '../../components/Receipt';
+import { addDays } from '../../logic/availability';
 import { balanceOwed } from '../../logic/autoComplete';
+import { textReminderReasons, type TextReminderReason } from '../../logic/reminders';
 import { paymentMethodLabel, type OrderDetail } from '../../logic/orderContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
@@ -197,6 +199,49 @@ function ReminderNeeded({ shopId, order }: { shopId: string; order: OrderDetail 
   );
 }
 
+const REASON_TEXT: Record<TextReminderReason, string> = {
+  unpaid: 'Deposit not paid',
+  owes: 'Money still owed',
+  soon: 'Due soon',
+  past: 'Date has passed',
+};
+
+/** A friendly text for a reminder the baker sends by hand (OR-02). */
+export function manualReminderText(order: OrderDetail, today: string): string {
+  const due = order.dueDate;
+  const kind = order.fulfillment === 'delivery' ? 'delivery' : 'pickup';
+  let when = '';
+  if (due !== null) {
+    if (due < today) when = ` Your ${kind} date was ${longDate(due)}. Let me know when works for you.`;
+    else if (due === today) when = ` Your ${kind} is today.`;
+    else if (due === addDays(today, 1)) when = ` Your ${kind} is tomorrow, ${longDate(due)}.`;
+    else when = ` Your ${kind} is on ${longDate(due)}.`;
+  }
+  const depositLeft = Math.max(0, (order.depositRequired ?? 0) - order.amountPaid);
+  let owed = '';
+  if (order.status === 'Pending Deposit' && depositLeft > 0) owed = ` Deposit due: ${formatCents(depositLeft)}.`;
+  else if ((order.balanceDue ?? 0) > 0) owed = ` Balance due: ${formatCents(order.balanceDue ?? 0)}.`;
+  const link = order.invoiceToken ? ` Your order: ${customerLink(order.invoiceToken)}` : '';
+  return `Hi ${order.customerName}, a reminder about your order ${order.orderNumber}.${when}${owed}${link}`;
+}
+
+/** Opens the baker's own Messages app with a reminder ready to send. Nothing is saved or sent by BakeDesk. */
+function TextAReminder({ order }: { order: OrderDetail }) {
+  const today = todayDate();
+  const reasons = textReminderReasons(order, today);
+  if (reasons.length === 0 || !/\d/.test(order.customerPhone)) return null;
+  return (
+    <Group gap="sm">
+      <Button component="a" variant="light" href={smsLink(order.customerPhone, manualReminderText(order, today))}>
+        Text a reminder
+      </Button>
+      <Text size="sm" c="dimmed">
+        {reasons.map((reason) => REASON_TEXT[reason]).join(' · ')}
+      </Text>
+    </Group>
+  );
+}
+
 function OrderReceipt({ shopId, order }: { shopId: string; order: OrderDetail }) {
   const shop = useQuery({ queryKey: ['ping', shopId], queryFn: ({ signal }) => ping(shopId, { signal }), staleTime: 5 * 60_000 });
   return (
@@ -223,9 +268,9 @@ function summaryLine(order: OrderDetail): string {
  * Wide screens put the details in two columns: contact and due on the right, items and money on the left.
  */
 function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
-  const { actionBar, removePaymentButton } = useOrderActions(shopId, order);
+  const { actionBar, removePaymentButton, notReceivedButton } = useOrderActions(shopId, order);
   return (
-    <Stack gap="xl">
+    <Stack gap="section">
       <Stack gap="md" component="header">
         <Group justify="space-between" wrap="nowrap" align="flex-start" gap="md">
           <Stack gap={4} style={{ minWidth: 0 }}>
@@ -254,15 +299,18 @@ function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
         )}
         {order.customerMarkedPaidAt && (
           <Alert color={STATUS_COLOR.warning} title="The customer says they sent payment">
-            Check that it arrived, then record the payment.
+            <Stack gap="xs" align="flex-start">
+              <Text size="sm">Check that it arrived, then record the payment. If it didn’t, let the customer know.</Text>
+              {notReceivedButton}
+            </Stack>
           </Alert>
         )}
-        {order.needsReminder.length > 0 && <ReminderNeeded shopId={shopId} order={order} />}
+        {order.needsReminder.length > 0 ? <ReminderNeeded shopId={shopId} order={order} /> : <TextAReminder order={order} />}
         {actionBar}
       </Stack>
 
       <div className={classes.columns}>
-        <Stack gap="xl" className={classes.side}>
+        <Stack gap="section" className={classes.side}>
             <ContactSection order={order} />
             <Section title="Due">
               <Text size="sm">{dueLine(order)}</Text>
@@ -294,34 +342,36 @@ function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
               </Section>
             )}
           </Stack>
-        <Stack gap="xl" className={classes.main}>
-            <Section title="Items">
-              {order.lines.length === 0 ? (
-                <Text size="sm" c="dimmed">
-                  No items yet.
-                </Text>
-              ) : (
-                <Stack gap="sm">
-                  {order.lines.map((line) => (
-                    <Stack key={line.lineNo} gap={2}>
-                      <Group justify="space-between" wrap="nowrap" align="flex-start" gap="sm">
-                        <Text style={wrap}>
-                          {line.qty} × {line.goodName}
-                          {line.variant ? ` (${line.variant})` : ''}
-                        </Text>
-                        <Text style={{ flexShrink: 0 }}>{money(line.lineTotal)}</Text>
-                      </Group>
-                      {line.itemNote && (
-                        <Text size="sm" c="dimmed" style={wrap}>
-                          {line.itemNote}
-                        </Text>
-                      )}
-                    </Stack>
-                  ))}
-                </Stack>
-              )}
-            </Section>
-            <TotalsSection order={order} />
+        <Stack gap="section" className={classes.main}>
+            <Stack gap="lg">
+              <Section title="Items">
+                {order.lines.length === 0 ? (
+                  <Text size="sm" c="dimmed">
+                    No items yet.
+                  </Text>
+                ) : (
+                  <Stack gap="sm">
+                    {order.lines.map((line) => (
+                      <Stack key={line.lineNo} gap={2}>
+                        <Group justify="space-between" wrap="nowrap" align="flex-start" gap="sm">
+                          <Text style={wrap}>
+                            {line.qty} × {line.goodName}
+                            {line.variant ? ` (${line.variant})` : ''}
+                          </Text>
+                          <Text style={{ flexShrink: 0 }}>{money(line.lineTotal)}</Text>
+                        </Group>
+                        {line.itemNote && (
+                          <Text size="sm" c="dimmed" style={wrap}>
+                            {line.itemNote}
+                          </Text>
+                        )}
+                      </Stack>
+                    ))}
+                  </Stack>
+                )}
+              </Section>
+              <TotalsSection order={order} />
+            </Stack>
             <Section title="Payments">
               {order.payments.length === 0 ? (
                 <Text size="sm" c="dimmed">

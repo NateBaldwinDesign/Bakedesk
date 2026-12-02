@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router';
-import { RouteError } from './routes';
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
+import { OldDropLink, OldGoodLink, RouteError } from './routes';
 import { renderWithProviders } from '../tests/renderWithProviders';
 
 function Broken(): never {
@@ -41,5 +41,47 @@ describe('RouteError', () => {
   it('sends customers back to the shop', async () => {
     renderBrokenAt('/request');
     expect(await screen.findByRole('link', { name: 'Go to the shop' })).toHaveAttribute('href', '/');
+  });
+});
+
+function Where() {
+  const { pathname, search } = useLocation();
+  return <p>{pathname + search}</p>;
+}
+
+describe('OldGoodLink (SF-R09)', () => {
+  it.each([
+    ['/good/g1', '/?good=g1'],
+    ['/good/p1?drop=d1', '/?good=p1&drop=d1'],
+  ])('opens %s as the good’s panel on the storefront', async (path, expected) => {
+    const router = createMemoryRouter(
+      [
+        { path: '/', Component: Where },
+        { path: '/good/:goodId', Component: OldGoodLink },
+      ],
+      { initialEntries: [path] },
+    );
+    renderWithProviders(<RouterProvider router={router} />);
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+  });
+});
+
+describe('OldDropLink (SC-01)', () => {
+  it.each([
+    ['/admin/more/drops', '/admin/schedule/drops'],
+    ['/admin/more/drops/d1', '/admin/schedule/drops/d1'],
+    ['/admin/more/drops/new', '/admin/schedule/drops/new'],
+  ])('sends %s to the drop under Schedule', async (path, expected) => {
+    const router = createMemoryRouter(
+      [
+        { path: '/admin/schedule/drops', Component: Where },
+        { path: '/admin/schedule/drops/:dropId', Component: Where },
+        { path: '/admin/more/drops', Component: OldDropLink },
+        { path: '/admin/more/drops/:dropId', Component: OldDropLink },
+      ],
+      { initialEntries: [path] },
+    );
+    renderWithProviders(<RouterProvider router={router} />);
+    expect(await screen.findByText(expected)).toBeInTheDocument();
   });
 });

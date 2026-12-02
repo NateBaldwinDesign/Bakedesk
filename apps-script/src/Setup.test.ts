@@ -20,7 +20,7 @@ describe('runSetup', () => {
     for (const tab of TAB_NAMES) expect(env.sheet.get(tab)?.headers).toEqual(TABS[tab]);
     const settings = settingsByKey(env);
     expect(settings.get('accent_color')).toEqual({ key: 'accent_color', value: '#A4462A', public: 'TRUE' });
-    expect(settings.get('business_name')?.value).toBe('Crumb & Co');
+    expect(settings.get('business_name')?.value).toBe('');
     expect(settings.get('timezone')?.value).toBe('America/Denver');
     expect(settings.get('order_counter')?.public).toBe('FALSE');
     expect(env.setupComplete()).toBe(true);
@@ -61,7 +61,7 @@ describe('runSetup', () => {
     expect(env.sheet.get('Report: Bake List')).toEqual({ headers: ['My own version'], rows: [] });
   });
 
-  it('takes out the old ntfy rows, turns ntfy phone alerts off and marks the Sheet as the new version (D-069)', () => {
+  it('takes out the old ntfy and Telegram rows and marks the Sheet as the new version (D-069, D-113)', () => {
     const env = makeTestEnv();
     runSetup(env, '0.3.0');
     const rows = env.sheet.get('Settings')?.rows ?? [];
@@ -74,25 +74,21 @@ describe('runSetup', () => {
     };
     set('ntfy_topic', 'bakedesk-abc');
     set('ntfy_token', 'tk_secret');
-    set('push_provider', 'ntfy');
+    set('push_provider', 'telegram');
+    set('telegram_token', '123456789:AAHsecret');
+    set('telegram_chat_id', '7001');
     set('schema_version', '1');
 
     const report = runSetup(env, '0.3.0');
 
-    expect(report.removedSettings).toEqual(['ntfy_topic', 'ntfy_token']);
+    expect(report.removedSettings).toEqual(['ntfy_topic', 'ntfy_token', 'push_provider', 'telegram_token', 'telegram_chat_id']);
     const settings = settingsByKey(env);
     expect(settings.has('ntfy_topic')).toBe(false);
     expect(settings.has('ntfy_token')).toBe(false);
-    expect(settings.get('push_provider')?.value).toBe('none');
+    expect(settings.has('push_provider')).toBe(false);
+    expect(settings.has('telegram_token')).toBe(false);
     expect(settings.get('schema_version')?.value).toBe(String(SCHEMA_VERSION));
-    expect(settings.has('telegram_token')).toBe(true);
-    expect(describeSetup(report)).toContain('Took out 2 old settings.');
-  });
-
-  it('blocks a Sheet name that would become a formula', () => {
-    const env = makeTestEnv({ shopName: () => '=IMPORTXML("x")' });
-    runSetup(env, '0.3.0');
-    expect(settingsByKey(env).get('business_name')?.value).toBe(`'=IMPORTXML("x")`);
+    expect(describeSetup(report)).toContain('Took out 5 old settings.');
   });
 
   it('describes what it did in plain words', () => {

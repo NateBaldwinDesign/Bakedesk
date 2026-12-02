@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../../tests/renderWithProviders';
@@ -18,7 +18,7 @@ describe('Settings screen', () => {
     );
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
     const links: Array<[string, string]> = [
-      ['Drops', '/admin/more/drops'],
+      ['Brand', '/admin/more/brand'],
       ['Storefront content', '/admin/more/storefront'],
       ['Categories and tags', '/admin/more/categories'],
       ['Payment methods', '/admin/more/payments'],
@@ -30,5 +30,29 @@ describe('Settings screen', () => {
       expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
     }
     expect(screen.getByRole('link', { name: 'Payment methods' })).toHaveAccessibleDescription('How customers pay you');
+    // Drops moved to Schedule (SC-01).
+    expect(screen.queryByRole('link', { name: 'Drops' })).not.toBeInTheDocument();
+  });
+
+  it('groups the links under Selling, Messaging, Storefront and Admin', () => {
+    renderWithProviders(
+      <MemoryRouter>
+        <MoreScreen />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
+    const groups: Record<string, string[]> = {
+      Selling: ['Categories and tags'],
+      Messaging: ['Messages', 'Alerts', 'Emails'],
+      Storefront: ['Brand', 'Storefront content', 'Appearance', 'Payment methods'],
+      Admin: ['Backups'],
+    };
+    for (const [heading, names] of Object.entries(groups)) {
+      expect(screen.getByRole('heading', { level: 2, name: heading })).toBeInTheDocument();
+      const section = screen.getByRole('region', { name: heading });
+      expect(within(section).getAllByRole('link')).toHaveLength(names.length);
+      for (const name of names) expect(within(section).getByRole('link', { name })).toBeInTheDocument();
+    }
+    expect(within(screen.getByRole('region', { name: 'Admin' })).getByText('Devices')).toBeInTheDocument();
   });
 });

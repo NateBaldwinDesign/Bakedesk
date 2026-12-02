@@ -84,23 +84,25 @@ export function PhotoCheckScreen() {
   }
 
   return (
-    <Stack gap="md">
-      <Button
-        component={Link}
-        to="/admin/goods"
-        variant="subtle"
-        leftSection={<IconChevronLeft aria-hidden size={20} />}
-        mih={44}
-        px="xs"
-        style={{ alignSelf: 'flex-start' }}
-      >
-        Back to Goods
-      </Button>
-      <Title order={1}>Test photo links</Title>
-      <Text size="sm">
-        Open this page in the BakeDesk app on your Home Screen. Wait a few seconds, then tell us which style shows the photos:
-        Style A, Style B, both or neither.
-      </Text>
+    <Stack gap="section">
+      <Stack gap="md">
+        <Button
+          component={Link}
+          to="/admin/goods"
+          variant="subtle"
+          leftSection={<IconChevronLeft aria-hidden size={20} />}
+          mih={44}
+          px="xs"
+          style={{ alignSelf: 'flex-start' }}
+        >
+          Back to Goods
+        </Button>
+        <Title order={1}>Test photo links</Title>
+        <Text size="sm">
+          Open this page in the BakeDesk app on your Home Screen. Wait a few seconds, then tell us which style shows the photos:
+          Style A, Style B, both or neither.
+        </Text>
+      </Stack>
       {body}
     </Stack>
   );

@@ -1,14 +1,13 @@
-/** Settings > Drops: the baker's drops, open and upcoming first (BK-02). */
+/** Schedule > Drops: the baker's drops, open and upcoming first (BK-02, SC-01). */
 import { Alert, Badge, Button, Card, Group, Skeleton, Stack, Text } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
-import { EditPage } from '../../components/EditPage';
 import { shortDate } from '../../components/dates/formatDate';
 import type { DropsListData } from '../../logic/dropContracts';
 import { dropState, type DropState } from '../../logic/drops';
 import { STATUS_COLOR } from '../../theme/shopTheme';
-import { BackToMore } from '../settings/BackToMore';
+import { ScheduleHeader } from '../schedule/ScheduleHeader';
 import { useAdminContext } from '../shell/AdminShell';
 import { needsScriptUpdate, useDrops } from './dropsApi';
 
@@ -35,7 +34,7 @@ function DropCard({ drop, today }: { drop: ListedDrop; today: string }) {
   const badge = STATE_BADGE[state];
   const ordered = Object.values(drop.ordered).reduce((sum, qty) => sum + qty, 0);
   return (
-    <Card component={Link} to={`/admin/more/drops/${encodeURIComponent(drop.dropId)}`} aria-label={drop.name}>
+    <Card component={Link} to={`/admin/schedule/drops/${encodeURIComponent(drop.dropId)}`} aria-label={drop.name}>
       <Stack gap={4}>
         <Group justify="space-between" wrap="nowrap" align="flex-start">
           <Text fw={600} style={wrap}>
@@ -90,11 +89,21 @@ export function DropsScreen() {
     );
   }
   return (
-    <EditPage back={<BackToMore />} title="Drops" description="Sell chosen goods for one pickup day. Drop orders skip review and go straight to payment.">
-      <Button component={Link} to="/admin/more/drops/new" leftSection={<IconPlus aria-hidden size={18} />} style={{ alignSelf: 'flex-start' }}>
-        New drop
-      </Button>
+    <Stack gap="section">
+      <Stack gap="md">
+        <ScheduleHeader
+          page="drops"
+          actions={
+            <Button component={Link} to="/admin/schedule/drops/new" leftSection={<IconPlus aria-hidden size={18} />}>
+              New drop
+            </Button>
+          }
+        />
+        <Text size="sm" c="dimmed">
+          Sell chosen goods for one pickup day. Drop orders skip review and go straight to payment.
+        </Text>
+      </Stack>
       {body}
-    </EditPage>
+    </Stack>
   );
 }

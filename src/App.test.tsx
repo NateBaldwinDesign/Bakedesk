@@ -165,13 +165,15 @@ describe('admin', () => {
       renderAt('/admin/schedule');
       const nav = await screen.findByRole('navigation', { name: 'Main' });
       expect(nav.closest('footer')).toBeNull();
-      expect(await within(nav).findByRole('link', { name: 'Schedule' })).toHaveAttribute('aria-current', 'page');
+      expect(await within(nav).findByRole('link', { name: 'Calendar' })).toHaveAttribute('aria-current', 'page');
+      expect(within(nav).getByRole('button', { name: 'Schedule' })).toBeInTheDocument();
       expect(within(nav).getAllByRole('link').map((t) => t.textContent)).toEqual([
         'Requests',
         'Open',
         'Complete',
         'All',
-        'Schedule',
+        'Calendar',
+        'Drops',
         'All',
         'Active',
         'Hidden',
@@ -179,6 +181,13 @@ describe('admin', () => {
         'Print',
         'Settings',
       ]);
+
+      // Drops lives under Schedule (SC-01).
+      await userEvent.click(within(nav).getByRole('link', { name: 'Drops' }));
+      expect(await screen.findByRole('heading', { level: 1, name: 'Drops' })).toBeInTheDocument();
+      expect(within(nav).getByRole('link', { name: 'Drops' })).toHaveAttribute('aria-current', 'page');
+      expect(within(nav).getByRole('link', { name: 'Calendar' })).not.toHaveAttribute('aria-current');
+      expect(screen.queryByRole('radiogroup', { name: 'Schedule pages' })).not.toBeInTheDocument();
 
       await userEvent.click(within(nav).getByRole('link', { name: 'Settings' }));
       expect(await screen.findByText(/app version/i)).toBeInTheDocument();

@@ -1,0 +1,50 @@
+.swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 1.75rem;
+  border: 1px solid var(--bd-color-border);
+  border-radius: var(--mantine-radius-sm);
+  font-weight: 700;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.soft {
+  background: var(--bd-color-accent-tint);
+  color: var(--bd-color-accent-text);
+}
+
+.accent {
+  background: var(--bd-color-accent);
+  color: var(--bd-color-text-on-accent);
+}
+
+.neutral {
+  background: var(--bd-color-surface-raised);
+  color: var(--bd-color-text-heading);
+}
+
+.contrast {
+  background: var(--bd-color-text);
+  color: var(--bd-color-surface-background);
+}
+
+.preview {
+  display: block;
+  width: 100%;
+  height: 44rem;
+  border: 1px solid var(--bd-color-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--bd-color-surface-background);
+}
+
+.page {
+  background: var(--bd-color-surface-background);
+  color: var(--bd-color-text-heading);
+}
+
+.custom {
+  border-style: dashed;
+  color: var(--bd-color-text-subtle);
+}

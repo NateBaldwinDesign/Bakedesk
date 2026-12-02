@@ -32,7 +32,7 @@ import {
   type PaymentMethod,
 } from '../../logic/orderContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
-import { addPayment, deletePayment, ordersKey, sendInvoice, setOrderStatus, siteUrl } from './ordersApi';
+import { addPayment, deletePayment, emailNote, ordersKey, paymentNotReceived, sendInvoice, setOrderStatus, siteUrl } from './ordersApi';
 import { SheetSave } from '../../components/SheetSave';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
@@ -42,23 +42,8 @@ type PaymentKind = 'Record deposit' | 'Mark as paid';
 interface Change {
   run: () => Promise<OrderStatusData>;
   done: (status: OrderStatus) => string;
-}
-
-/** What to add to the notice about the customer email. Older shop scripts don't say, which reads as 'off'. */
-export function emailNote(result: EmailResult | undefined, what: string): string {
-  switch (result) {
-    case undefined:
-    case 'off':
-      return '';
-    case 'sent':
-      return ` Emailed ${what} to the customer.`;
-    case 'noAddress':
-      return ' No email on file, so nothing was emailed.';
-    case 'limit':
-      return ' Gmail’s daily email limit is reached, so nothing was emailed. Try Text the link instead.';
-    case 'failed':
-      return ' The email didn’t go out. Try Text the link instead.';
-  }
+  /** What the customer email holds, for the notice. Defaults to the invoice. */
+  emailed?: string;
 }
 
 /** Runs one change to the order, then reloads it and says what happened. */
@@ -69,8 +54,8 @@ function useOrderChange(shopId: string) {
   const change = useMutation({
     mutationFn: ({ run }: Change) => run(),
     onMutate: () => setNotice(''),
-    onSuccess: ({ status, email }, { done }) => {
-      setNotice(done(status) + emailNote(email, 'the invoice'));
+    onSuccess: ({ status, email }, { done, emailed = 'the invoice' }) => {
+      setNotice(done(status) + emailNote(email, emailed));
       refresh();
     },
   });
@@ -263,6 +248,43 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
     });
   };
 
+  const confirmNotReceived = () => {
+    const canEmail = order.customerEmail !== '';
+    let email = canEmail;
+    modals.openConfirmModal({
+      title: 'Payment hasn’t arrived?',
+      children: (
+        <Stack gap="sm">
+          <Text size="sm">The customer’s invoice will ask for payment again.</Text>
+          {canEmail ? (
+            <Checkbox
+              label={`Email ${order.customerEmail} that it hasn’t arrived`}
+              defaultChecked
+              onChange={(event) => {
+                email = event.currentTarget.checked;
+              }}
+            />
+          ) : (
+            <Text size="sm">No email on file. Let the customer know another way.</Text>
+          )}
+        </Stack>
+      ),
+      labels: { confirm: 'Mark as not received', cancel: 'Not yet' },
+      onConfirm: () =>
+        change.mutate({
+          run: () => paymentNotReceived(shopId, { orderId: order.orderId, email, siteUrl: siteUrl() }),
+          done: () => 'Marked the payment as not received.',
+          emailed: 'a note',
+        }),
+    });
+  };
+
+  const notReceivedButton = (
+    <Button size="compact-sm" variant="default" onClick={confirmNotReceived} disabled={!online || busy}>
+      Payment hasn’t arrived
+    </Button>
+  );
+
   const setStatus = (status: OrderStatus) =>
     change.mutate({ run: () => setOrderStatus(shopId, order.orderId, status), done: nowStatus });
 
@@ -423,5 +445,5 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
     </ActionIcon>
   );
 
-  return { actionBar, removePaymentButton };
+  return { actionBar, removePaymentButton, notReceivedButton };
 }

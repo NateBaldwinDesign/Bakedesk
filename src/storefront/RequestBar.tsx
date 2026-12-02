@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, type Dispatch, type SetStateAction } from 'react';
-import { ActionBar, Box, Button, getDefaultZIndex, Group, Stack, Text } from '@mantine/core';
+import { Affix, Box, Button, getDefaultZIndex, Group, Stack, Text, Transition } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
 import { Link } from 'react-router';
 import type { StorefrontData } from '../logic/storefrontContracts';
@@ -57,9 +57,9 @@ function BarRow({ row, onView, onCancel }: { row: Row; onView: () => void; onCan
 }
 
 /**
- * The request bar (BK-09): a full-width bar at the bottom of the menu and good pages while the request or a
- * drop order has items. The drop order's row sits above the request's. A spacer the bar's height keeps it
- * from covering the end of the page.
+ * The request bar (BK-09): a full-width bar fixed to the bottom of the storefront while the request or a
+ * drop order has items. It slides up into view (Mantine Affix with the slide-up Transition). The drop order's row
+ * sits above the request's. A spacer the bar's height keeps it from covering the end of the page.
  */
 export function RequestBar({
   data,
@@ -107,26 +107,29 @@ export function RequestBar({
       : []),
   ];
 
+  // Keep the last rows while the bar slides away, so it doesn't go blank on the way out.
+  const rowsKey = JSON.stringify(rows);
+  const [shown, setShown] = useState({ key: rowsKey, rows });
+  if (rows.length > 0 && rowsKey !== shown.key) setShown({ key: rowsKey, rows });
+
   const empty = (kind: Row['kind']) => (kind === 'drop' ? onDropCartChange([]) : onCartChange([]));
 
   return (
     <>
       {rows.length > 0 && <Box h={height} className={classes.requestSpace} aria-hidden />}
-      <ActionBar
-        opened={rows.length > 0}
-        aria-label="Your cart and orders"
-        position={{ bottom: 0, left: 0, right: 0 }}
-        radius={0}
-        shadow="md"
-        zIndex={getDefaultZIndex('app')}
-        className={classes.requestBar}
-      >
-        <Stack ref={ref} gap={0} w="100%">
-          {rows.map((row) => (
-            <BarRow key={row.kind} row={row} onView={() => setOpen(row.kind)} onCancel={() => setCancelling(row)} />
-          ))}
-        </Stack>
-      </ActionBar>
+      <Affix position={{ bottom: 0, left: 0, right: 0 }} zIndex={getDefaultZIndex('app')}>
+        <Transition transition="slide-up" mounted={rows.length > 0}>
+          {(transitionStyles) => (
+            <Box component="section" aria-label="Your cart and orders" className={classes.requestBar} style={transitionStyles}>
+              <Stack ref={ref} gap={0} w="100%">
+                {shown.rows.map((row) => (
+                  <BarRow key={row.kind} row={row} onView={() => setOpen(row.kind)} onCancel={() => setCancelling(row)} />
+                ))}
+              </Stack>
+            </Box>
+          )}
+        </Transition>
+      </Affix>
       <Suspense fallback={null}>
         {cancelling && (
           <CancelConfirm

@@ -1,11 +1,12 @@
 /**
  * Payments and status changes on one order (plan Sections 4 and 6, P3-T03): `orders.addPayment`,
- * `orders.deletePayment`, `orders.setStatus` and `orders.sendInvoice`. The script works out the amount paid,
+ * `orders.deletePayment`, `orders.setStatus`, `orders.sendInvoice` and `orders.paymentNotReceived`. The script works out the amount paid,
  * the balance and the automatic status itself; it never takes them from the app.
  */
 import {
   ordersAddPaymentPayload,
   ordersDeletePaymentPayload,
+  ordersPaymentNotReceivedPayload,
   ordersSendInvoicePayload,
   ordersSetStatusPayload,
   type OrdersAddPaymentData,
@@ -16,7 +17,7 @@ import { amountDueNow } from '../../src/logic/invoice';
 import { statusAfterInvoice, statusAfterPayments } from '../../src/logic/payments';
 import { centsToDollars, type CellValue } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
-import { emailCustomer, emailLook, invoiceEmail, orderLink, paymentEmail } from './Notify';
+import { emailCustomer, emailLook, invoiceEmail, orderLink, paymentEmail, paymentNotReceivedEmail } from './Notify';
 import { findOrder, paymentRow, type OrderRow } from './Orders';
 import { shopToday } from './Schedule';
 import { changeTotalStock, heldQty } from './Stock';
@@ -170,5 +171,31 @@ export function sendInvoice(payload: unknown, env: ShopEnv): OrderStatusData {
       link: orderLink(input.siteUrl, token),
     });
     return { status, email: emailCustomer(env, order.customer_email, look, content, `the invoice for order ${order.order_number}`) };
+  });
+}
+
+/**
+ * The customer tapped "I sent payment" but it never arrived (OR-03): clear the flag so their invoice asks for payment
+ * again, and email them if the baker asked.
+ */
+export function paymentNotReceived(payload: unknown, env: ShopEnv): OrderStatusData {
+  const input = parsePayload(ordersPaymentNotReceivedPayload, payload);
+  return env.withLock((): OrderStatusData => {
+    const order = findOrder(env, input.orderId);
+    if (order.customer_marked_paid_at === '') throw new ShopError('BAD_REQUEST', 'The customer hasn’t said they sent payment.');
+    const token = order.invoice_token || (input.email ? newInvoiceToken(env) : '');
+    writeOrder(env, order, order.status, { customer_marked_paid_at: '', ...(token ? { invoice_token: token } : {}) });
+    logLine(env, 'info', 'orders.paymentNotReceived', `Marked the payment for order ${order.order_number} as not received.`);
+    if (!input.email) return { status: order.status, email: 'off' };
+    const look = emailLook(env, readSettings(env));
+    const amountDue = order.total === null ? null : amountDueNow({ total: order.total, deposit: order.deposit_required, paid: paidSoFar(env, order.order_id) });
+    const content = paymentNotReceivedEmail(look, {
+      customerName: order.customer_name,
+      orderNumber: order.order_number,
+      amountDue,
+      link: orderLink(input.siteUrl, token),
+    });
+    const email = emailCustomer(env, order.customer_email, look, content, `a payment-not-received note for order ${order.order_number}`);
+    return { status: order.status, email };
   });
 }

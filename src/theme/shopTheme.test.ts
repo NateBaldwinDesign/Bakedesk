@@ -4,7 +4,15 @@ import { FEEDBACK_NAMES } from '../logic/contracts';
 import { buildShopTheme } from '../logic/theme';
 import { DEFAULT_SHOP_THEME } from './generated/defaultTheme';
 import { BODY_FONT, HEADING_FONT, PILL, mantineTheme } from './mantineTheme';
-import { STATUS_COLOR, UNUSED_MANTINE_HUES, toMantine, variantColorResolver } from './shopTheme';
+import {
+  STATUS_COLOR,
+  UNUSED_MANTINE_HUES,
+  bakedeskVariables,
+  highContrastCss,
+  highContrastRoles,
+  toMantine,
+  variantColorResolver,
+} from './shopTheme';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const shop = buildShopTheme('#B5552F');
@@ -121,5 +129,33 @@ describe('the restyled look (D-071)', () => {
   it('keeps the shop accent and uses soft badges', () => {
     expect(theme.primaryColor).toBe('accent');
     expect(theme.components.Badge?.defaultProps?.variant).toBe('light');
+  });
+});
+
+describe('heading color', () => {
+  it('uses the heading role, or body text for themes saved before it existed', () => {
+    const { light } = shop.roles;
+    expect(bakedeskVariables(light)['--bd-color-text-heading']).toBe(light.textHeading);
+    expect(bakedeskVariables({ ...light, textHeading: undefined })['--bd-color-text-heading']).toBe(light.text);
+  });
+});
+
+describe('increased contrast', () => {
+  it('swaps in the high-contrast colors only while data-contrast is "more"', () => {
+    const css = highContrastCss(highContrastRoles(shop, DEFAULT_SHOP_THEME));
+    expect(css).toContain(':root[data-contrast="more"][data-mantine-color-scheme="light"]');
+    expect(css).toContain(`--mantine-color-text: ${shop.highContrast?.light.text};`);
+    expect(css).toContain(':root[data-contrast="more"][data-mantine-color-scheme="dark"]');
+    expect(css).toContain(`--bd-color-border: ${shop.highContrast?.dark.border};`);
+  });
+
+  it("keeps an older theme's own colors but borrows strong text and borders until the script makes its own", () => {
+    const high = highContrastRoles({ ...shop, highContrast: undefined }, DEFAULT_SHOP_THEME);
+    for (const scheme of ['light', 'dark'] as const) {
+      expect(high[scheme].accent).toBe(shop.roles[scheme].accent);
+      expect(high[scheme].background).toBe(shop.roles[scheme].background);
+      expect(high[scheme].text).toBe(DEFAULT_SHOP_THEME.highContrast?.[scheme].text);
+      expect(high[scheme].borderStrong).toBe(DEFAULT_SHOP_THEME.highContrast?.[scheme].borderStrong);
+    }
   });
 });

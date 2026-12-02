@@ -2,13 +2,22 @@
  * The shop Sheet's tabs, columns and default Settings (plan Section 4). The only place tab and column
  * names are written down; the shop script's `setup` and every reader use these.
  */
-import { DEFAULT_ACCENT } from './theme';
+import { DEFAULT_ACCENT, DEFAULT_TINT } from './theme';
+import { DEFAULT_EMAIL_SIGNOFF } from './email';
 
 /** Bump when a tab or column is added, so `setup` can record which layout the Sheet has. */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
-/** Settings rows an older version made and setup now removes: ntfy gave way to Telegram (D-069). */
-export const RETIRED_SETTINGS = ['ntfy_topic', 'ntfy_token'] as const;
+/** Settings rows an older version made and setup now removes: ntfy (D-069), then Telegram phone alerts (D-113). */
+export const RETIRED_SETTINGS = [
+  'ntfy_topic',
+  'ntfy_token',
+  'push_provider',
+  'telegram_token',
+  'telegram_bot',
+  'telegram_chat_id',
+  'telegram_chat_name',
+] as const;
 
 const STAMPS = ['created_at', 'updated_at'] as const;
 
@@ -77,9 +86,16 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
   return [
     pub('business_name', businessName),
     pub('tagline'),
+    pub('hero_text'),
+    pub('hero_show_lead_time', 'TRUE'),
+    pub('hero_show_handoff', 'TRUE'),
     pub('about_text'),
     pub('about_image_file_id'),
     pub('policies_text'),
+    pub('cta_on', 'TRUE'),
+    pub('cta_title'),
+    pub('cta_text'),
+    pub('cta_button'),
     pub('contact_email'),
     pub('contact_phone'),
     pub('social_links_json', '[]'),
@@ -88,6 +104,11 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     pub('logo_file_id'),
     pub('cover_file_id'),
     pub('accent_color', DEFAULT_ACCENT),
+    /** A barely visible hue for the grays, chosen apart from the accent, or `none` (D-097). */
+    pub('tint_color', DEFAULT_TINT),
+    /** TRUE: buttons use the exact accent in that mode instead of the one adjusted for contrast (D-108). */
+    pub('exact_buttons_light', 'FALSE'),
+    pub('exact_buttons_dark', 'FALSE'),
     pub('announcement_text'),
     pub('announcement_on', 'FALSE'),
     pub('announcement_from'),
@@ -111,15 +132,16 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('payment_notes'),
     own('order_counter', '0'),
     own('notify_email_on', 'TRUE'),
-    own('push_provider', 'none'),
-    own('telegram_token'),
-    own('telegram_bot'),
-    own('telegram_chat_id'),
-    own('telegram_chat_name'),
     own('site_url'),
     own('reminder_balance_on', 'TRUE'),
     own('reminder_pickup_on', 'TRUE'),
     own('notify_sold_out_on', 'TRUE'),
+    /** Branded emails (EM-01): theme swatches for the header and button, the header style and a closing line. */
+    own('email_header_color', 'soft'),
+    own('email_button_color', 'accent'),
+    own('email_header_style', 'band'),
+    own('email_signoff', DEFAULT_EMAIL_SIGNOFF),
+    own('email_background', 'page'),
     own('drive_root_id'),
     own('drive_goods_photos_id'),
     own('drive_drop_photos_id'),

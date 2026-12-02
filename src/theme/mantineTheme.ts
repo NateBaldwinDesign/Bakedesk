@@ -47,7 +47,8 @@ export const mantineTheme = createTheme({
   fontSizes: { xs: '0.8125rem', sm: '0.9375rem', md: '1.0625rem', lg: '1.1875rem', xl: '1.375rem' },
   lineHeights: { xs: '1.4', sm: '1.45', md: '1.5', lg: '1.5', xl: '1.4' },
   // A 4 px grid, tighter than Mantine's default so screens feel composed rather than loose.
-  spacing: { xs: '0.25rem', sm: '0.5rem', md: '0.75rem', lg: '1rem', xl: '1.5rem' },
+  // `section` is the gap between major sections (D-109): 32 px on phones, 48 px from tablet width up.
+  spacing: { xs: '0.25rem', sm: '0.5rem', md: '0.75rem', lg: '1rem', xl: '1.5rem', section: 'clamp(2rem, 1rem + 4vw, 3rem)' },
   shadows: {
     xs: shadow(['0 1px 2px', 6]),
     sm: shadow(['0 1px 2px', 5], ['0 2px 8px', 6]),
@@ -117,7 +118,15 @@ export const mantineTheme = createTheme({
         },
       })),
     },
-    SegmentedControl: { defaultProps: { radius: PILL }, classNames: { label: classes.touchControl } },
+    SegmentedControl: {
+      defaultProps: { radius: PILL },
+      // An outlined, bolder selected segment on a lighter track: Mantine's own selection was nearly invisible in light mode.
+      classNames: {
+        root: classes.segmentRoot,
+        label: `${classes.touchControl} ${classes.segmentLabel}`,
+        indicator: classes.segmentIndicator,
+      },
+    },
     Tabs: { classNames: { tab: classes.touchControl } },
     Checkbox: {
       defaultProps: { iconColor: 'var(--bd-color-text-on-accent)' },
@@ -140,7 +149,11 @@ export const mantineTheme = createTheme({
     Popover: { defaultProps: { shadow: 'lg', radius: 'lg' }, classNames: { dropdown: surfaces.floating } },
     Drawer: {
       defaultProps: { shadow: 'xl', radius: 'xl' },
-      classNames: { inner: surfaces.sheetInner, content: `${surfaces.floating} ${surfaces.sheet}`, header: surfaces.floating },
+      // Only bottom sheets become a centered dialog on wider screens; side panels stay at their side (SF-R09).
+      classNames: (_theme: unknown, props: { position?: string }) =>
+        props.position === 'bottom'
+          ? { inner: surfaces.sheetInner, content: `${surfaces.floating} ${surfaces.sheet}`, header: surfaces.floating }
+          : { content: surfaces.floating, header: surfaces.floating },
     },
     Modal: { defaultProps: { shadow: 'xl', radius: 'xl' }, classNames: { content: surfaces.floating, header: surfaces.floating } },
     Notification: { defaultProps: { radius: 'lg' }, classNames: { root: surfaces.notification } },

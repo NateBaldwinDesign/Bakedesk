@@ -138,3 +138,35 @@ describe('settings.uploadHero and settings.removeHero (SF-02)', () => {
     expect([...env.files.values()].some((item) => !item.folder)).toBe(false);
   });
 });
+
+describe('settings.uploadAboutPhoto and settings.removeAboutPhoto (SF-R06)', () => {
+  it('saves the About photo as a public link-shared JPEG, replaces and removes it, and clears the storefront cache', async () => {
+    const { env, call, setting } = await shop();
+    call('settings.uploadHero', { image: JPEG });
+    env.cache.put(STOREFRONT_CACHE_KEY, 'old', 60);
+
+    expect(errorText(call('settings.uploadAboutPhoto', { image: JPEG }))).toBe('');
+    const first = setting('about_image_file_id');
+    expect(env.files.get(first)).toMatchObject({ name: 'about.jpg', parentId: setting('drive_root_id'), linkShared: true });
+    expect(env.cache.get(STOREFRONT_CACHE_KEY)).toBeNull();
+    expect(env.tabs.readRows('Settings').find((row) => row.key === 'about_image_file_id')?.public).toMatch(/TRUE/i);
+
+    call('settings.uploadAboutPhoto', { image: JPEG });
+    expect(env.files.get(first)?.trashed).toBe(true);
+    const second = setting('about_image_file_id');
+    expect(errorText(call('settings.removeAboutPhoto', {}))).toBe('');
+    expect(setting('about_image_file_id')).toBe('');
+    expect(env.files.get(second)?.trashed).toBe(true);
+    expect(setting('cover_file_id')).not.toBe('');
+  });
+
+  it('refuses PNGs and anonymous callers', async () => {
+    const { env, call } = await shop();
+    expect(errorText(call('settings.uploadAboutPhoto', { image: PNG }))).toMatch(/^BAD_REQUEST: .*JPEG/);
+    const { handleRequest } = await import('./Main');
+    for (const action of ['settings.uploadAboutPhoto', 'settings.removeAboutPhoto']) {
+      const anonymous = handleRequest(JSON.stringify({ action, payload: { image: JPEG } }), env);
+      expect(errorText(anonymous)).toMatch(/^UNAUTHORIZED/);
+    }
+  });
+});

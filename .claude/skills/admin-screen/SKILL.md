@@ -9,7 +9,7 @@ description: Use when building an admin screen under src/admin/. Covers routes, 
 1. Read `docs/spec/08-admin-app-screens-and-behaviors.md` and `14-ui-layer-mantine.md`, and load the `mantine-ui` skill.
 2. Add the route under the admin shell in `src/routes.tsx`; lazy-load the screen if it is large.
 3. Fetch data with a TanStack Query hook in the screen's folder (`useOrders.ts`) that calls `callShop()` from `src/api/client.ts` with the response schema. Mutations invalidate the queries they change.
-4. Lay out with `Stack` and `Group`; bottom sheets with `Drawer position="bottom"`; confirmations with `@mantine/modals`; results with `@mantine/notifications`.
+4. Lay out with `Stack` and `Group`; bottom sheets with `Drawer position="bottom"`; confirmations with `@mantine/modals`; results with `@mantine/notifications`. After a save, say what was saved with `showSaved('Brand saved')` from `src/components/savedToast.ts`, not `notifications.show`: it shares one toast with the storefront check (D-114).
 5. Handle every state in the matrix below.
 6. Write a component test with `renderWithProviders`; mock `callShop` or pass a fake `fetchImpl`, never a real network call.
 7. `npm run verify`.

@@ -1,7 +1,7 @@
 import { Drawer } from '@mantine/core';
 import { NavLinks, type NavLink } from './StoreHeader';
 
-/** The phone menu: the same section links as the header bar, in a panel from the side (SF-01). Loaded only when opened. */
+/** The phone menu: the same section links as the header bar, in a square-cornered panel from the side (SF-01, SF-08). Loaded only when opened. */
 export default function NavDrawer({
   name,
   links,
@@ -16,7 +16,7 @@ export default function NavDrawer({
   onPick: (id: string) => void;
 }) {
   return (
-    <Drawer opened onClose={onClose} position="right" size="75%" title={name}>
+    <Drawer opened onClose={onClose} position="right" size="75%" radius={0} title={name}>
       <nav aria-label="Menu links">
         <NavLinks links={links} current={current} onPick={onPick} vertical />
       </nav>

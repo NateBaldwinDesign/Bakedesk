@@ -294,3 +294,40 @@ describe('orders.save holds “total” stock (P5-T02)', () => {
     expect(stock()).toBe('3');
   });
 });
+
+describe('orders.save emails the updated invoice (OR-04)', () => {
+  const SITE = 'https://baker.github.io/Bakedesk/';
+
+  async function sentOrder() {
+    const signedIn = await shop();
+    const saved = data(signedIn.call('orders.save', order()), ordersSaveDataSchema);
+    signedIn.env.tabs.updateCells('Orders', 0, { invoice_sent_at: '2026-11-30T10:00:00Z', invoice_token: 'T'.repeat(32), status: 'Pending Deposit' });
+    return { ...signedIn, orderId: saved.orderId };
+  }
+
+  it('lists what changed, with the new total and a link to the invoice', async () => {
+    const { env, call, orderId } = await sentOrder();
+    const edit = order({ orderId, dueDate: '2026-12-11', lines: [{ goodId: 'choc', qty: 3 }], email: true, siteUrl: SITE });
+    expect(data(call('orders.save', edit), ordersSaveDataSchema)).toMatchObject({ saved: true, email: 'sent' });
+    const [sent] = env.mailbox;
+    expect(sent?.to).toBe('ada@example.com');
+    expect(sent?.subject).toMatch(/Updated invoice 2026-0001$/);
+    expect(sent?.body).toContain('Date: Thursday, December 10 → Friday, December 11');
+    expect(sent?.body).toContain('Changed: Chocolate Chip: 2 → 3');
+    expect(sent?.body).toContain('Total: $36.00 → $54.00');
+    expect(sent?.htmlBody).toContain(`${SITE}#/i/${'T'.repeat(32)}`);
+  });
+
+  it('sends nothing when the box is off, nothing the customer sees changed, or the invoice was never sent', async () => {
+    const { env, call, orderId } = await sentOrder();
+    expect(data(call('orders.save', order({ orderId, lines: [{ goodId: 'choc', qty: 3 }] })), ordersSaveDataSchema).email).toBe('off');
+    expect(data(call('orders.save', order({ orderId, lines: [{ goodId: 'choc', qty: 3 }], internalNotes: 'Use the blue box', email: true, siteUrl: SITE })), ordersSaveDataSchema).email).toBe('off');
+    expect(env.mailbox).toHaveLength(0);
+
+    const fresh = await shop();
+    const saved = data(fresh.call('orders.save', order()), ordersSaveDataSchema);
+    const edit = order({ orderId: saved.orderId, dueDate: '2026-12-11', email: true, siteUrl: SITE });
+    expect(data(fresh.call('orders.save', edit), ordersSaveDataSchema).email).toBe('off');
+    expect(fresh.env.mailbox).toHaveLength(0);
+  });
+});

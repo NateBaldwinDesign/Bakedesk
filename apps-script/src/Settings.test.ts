@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sessionDataSchema, settingsDataSchema, type ApiResponse } from '../../src/logic/contracts';
-import { DEFAULT_ACCENT } from '../../src/logic/theme';
+import { DEFAULT_ACCENT, DEFAULT_TINT } from '../../src/logic/theme';
 import { handleRequest } from './Main';
 import { runSetup } from './Setup';
 import { updateRow } from './Table';
@@ -27,7 +27,7 @@ describe('settings.get', () => {
     const { env, token } = signedIn();
     updateRow(env, 'Settings', 'key', 'accent_color', { value: '#b5462f' });
     const result = data(getSettings(env, token));
-    expect(result.settings).toMatchObject({ business_name: 'Crumb & Co', lead_time_days: '3', accent_color: '#b5462f' });
+    expect(result.settings).toMatchObject({ business_name: '', lead_time_days: '3', accent_color: '#b5462f' });
     expect(result).toMatchObject({ accentColor: '#B5462F', accentInvalid: false });
     expect(result.theme.accent).toBe('#B5462F');
   });
@@ -80,6 +80,9 @@ describe('settings.save', () => {
     expect(refusal({ contact_email: 'not-an-email' })).toContain('email');
     expect(refusal({ timezone: 'Mars/Olympus' })).toContain('time zone');
     expect(refusal({ social_links_json: '[{"label":"Insta","url":"http://x.com"}]' })).toContain('https://');
+    expect(refusal({ hero_text: 'x'.repeat(401) })).toContain('400 characters');
+    expect(refusal({ cta_on: 'maybe' })).toContain('yes or no');
+    expect(refusal({ about_image_file_id: 'x' })).toContain('set by BakeDesk itself');
     const nine = Array.from({ length: 9 }, (_, i) => ({ label: `Link ${i}`, url: 'https://example.com' }));
     expect(refusal({ social_links_json: JSON.stringify(nine) })).toContain('up to 8 links');
     expect(JSON.stringify(env.tabs.readRows('Settings'))).toBe(before);
@@ -89,13 +92,43 @@ describe('settings.save', () => {
     const { env, call } = await signedInShop();
     call('settings.get');
     env.store.set(STOREFRONT_CACHE_KEY, '{}');
-    env.store.set(themeCacheKey('#B5462F'), 'stale');
+    env.store.set(themeCacheKey('#B5462F', DEFAULT_TINT), 'stale');
     const reply = call('settings.save', { values: { accent_color: '#b5462f' } });
     const result = settingsDataSchema.parse(reply.ok && reply.data);
     expect(result.theme.accent).toBe('#B5462F');
     expect(result.settings.accent_color).toBe('#B5462F');
-    expect(env.store.has(themeCacheKey(DEFAULT_ACCENT))).toBe(false);
+    expect(env.store.has(themeCacheKey(DEFAULT_ACCENT, DEFAULT_TINT))).toBe(false);
     expect(env.store.has(STOREFRONT_CACHE_KEY)).toBe(false);
+  });
+
+  it('saves a tint apart from the accent and rebuilds the theme with it', async () => {
+    const { env, call } = await signedInShop();
+    const got = call('settings.get');
+    const before = settingsDataSchema.parse(got.ok && got.data);
+    expect(before.settings.tint_color).toBe(DEFAULT_TINT);
+    env.store.set(themeCacheKey(DEFAULT_ACCENT, DEFAULT_TINT), JSON.stringify(before.theme));
+
+    const reply = call('settings.save', { values: { tint_color: 'None' } });
+    const result = settingsDataSchema.parse(reply.ok && reply.data);
+    expect(result.settings.tint_color).toBe('none');
+    expect(result.theme.accent).toBe(before.theme.accent);
+    expect(result.theme.roles.light.background).not.toBe(before.theme.roles.light.background);
+    expect(env.store.has(themeCacheKey(DEFAULT_ACCENT, DEFAULT_TINT))).toBe(false);
+    const refused = call('settings.save', { values: { tint_color: 'beige' } });
+    expect(refused.ok ? 'saved' : refused.error.message).toBe('tint_color: use a color like #A37640, or none.');
+  });
+
+  it('keeps the exact accent on light-mode buttons when the baker turns it on', async () => {
+    const { env, call } = await signedInShop();
+    call('settings.save', { values: { accent_color: '#F4C430' } });
+    env.store.set(themeCacheKey('#F4C430', DEFAULT_TINT, { light: true, dark: false }), 'stale');
+    const reply = call('settings.save', { values: { exact_buttons_light: 'true' } });
+    const result = settingsDataSchema.parse(reply.ok && reply.data);
+    expect(result.settings.exact_buttons_light).toBe('TRUE');
+    expect(result.theme.roles.light.accent).toBe('#F4C430');
+    expect(result.theme.roles.dark.accent).not.toBe('#F4C430');
+    const refused = call('settings.save', { values: { exact_buttons_dark: 'maybe' } });
+    expect(refused.ok ? 'saved' : refused.error.message).toBe('exact_buttons_dark: use yes or no.');
   });
 
   it('adds a setting row back when the baker deleted it', async () => {

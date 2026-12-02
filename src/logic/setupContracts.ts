@@ -151,6 +151,9 @@ export const settingsUploadHeroPayload = z.object({
 });
 export type SettingsUploadHeroInput = z.infer<typeof settingsUploadHeroPayload>;
 
+/** The photo beside Our story (SF-R06), saved as `about_image_file_id`. Same rules as the hero image. */
+export const settingsUploadAboutPhotoPayload = settingsUploadHeroPayload;
+
 export const checkUpdateDataSchema = z.object({
   scriptVersion: z.string(),
   /** The Sheet layout this script expects, and the one the Sheet's Settings says it has. */

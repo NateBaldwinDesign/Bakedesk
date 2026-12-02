@@ -13,9 +13,8 @@ import { ShopError, type ShopEnv } from './Env';
 import { adjustmentsJson, itemsByOrder, lenientJson, orderRow, paymentRow, type OrderRow } from './Orders';
 import { paidSoFar, writeOrder } from './Payments';
 import { changeTotalStock, heldQty } from './Stock';
-import { readSettings, shopAccent } from './Settings';
+import { readSettings, shopDisplayName, shopTheme } from './Settings';
 import { checkTab, logLine, parsePayload, readTable, updateRow } from './Table';
-import { shopTheme } from './Theme';
 
 const NOT_FOUND = 'We couldn’t find that order. Please check the link, or contact the shop.';
 /** One "I sent payment" a minute per order, so the Log can't be flooded. */
@@ -47,12 +46,12 @@ function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
   const delivery = order.fulfillment.toLowerCase() === 'delivery';
   return {
     shop: {
-      name: (settings.business_name ?? '').trim() || env.shopName(),
+      name: shopDisplayName(settings),
       logoUrl: DRIVE_FILE_ID.test(logo) ? drivePhotoUrl(logo) : '',
       contactEmail: settings.contact_email ?? '',
       contactPhone: settings.contact_phone ?? '',
     },
-    theme: shopTheme(env, shopAccent(env, settings).accentColor),
+    theme: shopTheme(env, settings),
     order: {
       orderNumber: order.order_number,
       status: order.status,

@@ -1,6 +1,5 @@
 import { Alert, Button, Radio, Skeleton, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError } from '../../api/client';
 import { EditPage } from '../../components/EditPage';
@@ -11,6 +10,7 @@ import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
 import { BackToMore } from './BackToMore';
 import { saveSettings, settingsKey, useShopSettings } from './settingsApi';
+import { showSaved } from '../../components/savedToast';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 
@@ -68,7 +68,7 @@ function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
     onSuccess: (saved, entered) => {
       form.resetDirty(entered);
       queryClient.setQueryData(settingsKey(shopId), saved);
-      notifications.show({ color: STATUS_COLOR.success, message: 'Payment settings saved' });
+      showSaved('Payment settings saved');
     },
   });
   const mode = form.values.depositMode;
@@ -93,7 +93,7 @@ function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         </>
       }
     >
-      <Stack gap="lg">
+      <Stack gap="section">
         <Stack gap="sm">
           <Title order={2} size="h4">
             Deposit

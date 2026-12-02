@@ -21,6 +21,47 @@ const setSetting = (env: Awaited<ReturnType<typeof shop>>['env'], key: string, v
 };
 
 describe('storefront.get (P5-T01)', () => {
+  it('sends the hero words, quick-fact switches and special request panel the baker saved (SF-R06)', async () => {
+    const { env, call, visit } = await shop();
+    expect(visit().shop).toMatchObject({
+      heroText: '',
+      showLeadTime: true,
+      showHandoff: true,
+      ctaOn: true,
+      ctaTitle: '',
+      ctaText: '',
+      ctaButton: '',
+    });
+    const rowIndex = env.tabs.readRows('Settings').findIndex((row) => row.key === 'cta_on');
+    env.tabs.updateCells('Settings', rowIndex, { value: '' });
+    env.cache.remove(STOREFRONT_CACHE_KEY);
+    expect(visit().shop.ctaOn).toBe(true);
+    const reply = call('settings.save', {
+      values: {
+        hero_text: 'Pies and cookies from my kitchen.',
+        hero_show_lead_time: false,
+        hero_show_handoff: false,
+        cta_on: false,
+        cta_title: 'Planning a party?',
+        cta_text: 'Ask about trays.',
+        cta_button: 'Ask me',
+      },
+    });
+    expect(reply.ok).toBe(true);
+    expect(visit().shop).toMatchObject({
+      heroText: 'Pies and cookies from my kitchen.',
+      showLeadTime: false,
+      showHandoff: false,
+      ctaOn: false,
+      ctaTitle: 'Planning a party?',
+      ctaText: 'Ask about trays.',
+      ctaButton: 'Ask me',
+    });
+    const rows = env.tabs.readRows('Settings');
+    expect(rows.find((row) => row.key === 'hero_text')?.public).toMatch(/TRUE/i);
+    expect(rows.find((row) => row.key === 'cta_on')?.public).toMatch(/TRUE/i);
+  });
+
   it('needs no sign-in and shows only what customers may see', async () => {
     const { env, visit } = await shop();
     setSetting(env, 'tagline', 'Small-batch bakes');

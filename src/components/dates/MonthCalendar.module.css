@@ -1,10 +1,64 @@
 .day {
   height: auto;
-  min-height: 52px;
+  min-height: 60px;
   padding-block: 4px;
 }
 
 .note {
   font-size: var(--mantine-font-size-xs);
-  line-height: 1.1;
+  line-height: 1.3;
+}
+
+.count,
+.full {
+  min-width: 22px;
+  padding-inline: 6px;
+  border-radius: var(--mantine-radius-xl);
+  font-weight: 600;
+  text-align: center;
+}
+
+.count {
+  background: var(--mantine-primary-color-light);
+  color: var(--mantine-primary-color-light-color);
+}
+
+.full {
+  background: var(--bd-color-warning-background);
+  box-shadow: inset 0 0 0 1px var(--bd-color-warning-border);
+  color: var(--bd-color-text);
+}
+
+.blocked {
+  color: var(--bd-color-error);
+  font-weight: 600;
+}
+
+.today {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.marker {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--bd-color-accent);
+}
+
+/* The selected day is filled with the accent, so its pills and dot turn around to stay readable. */
+.day[data-selected] .count,
+.day[data-selected] .full {
+  background: var(--bd-color-text-on-accent);
+  box-shadow: none;
+  color: var(--bd-color-accent);
+}
+
+.day[data-selected] .blocked {
+  color: inherit;
+}
+
+.day[data-selected] .marker {
+  background: var(--bd-color-text-on-accent);
 }

@@ -2,7 +2,7 @@
  * The shop script's request handling, with no Google services (those live in Google.ts).
  * Every reply is an API envelope (plan Section 6), because Apps Script cannot set HTTP status codes.
  */
-import { connectTelegram, saveAlerts, testAlert } from './Alerts';
+import { saveAlerts, testAlert } from './Alerts';
 import { apiRequestSchema, type ApiResponse, type ErrorCode, type PingData } from '../../src/logic/contracts';
 import { createPairCode, login, logout, redeemPairCode, requireSession, type SessionRecord } from './Auth';
 import { ShopError, type ShopEnv } from './Env';
@@ -11,14 +11,15 @@ import { listGoods, reorderGoods, saveGood, setGoodFeatured } from './Goods';
 import { createRecipeDoc, recipePreview, saveIngredients } from './Recipes';
 import { getEditorData, saveOrder } from './OrderEditor';
 import { getOrder, listOrders } from './Orders';
-import { addPayment, deletePayment, sendInvoice, setStatus } from './Payments';
+import { addPayment, deletePayment, paymentNotReceived, sendInvoice, setStatus } from './Payments';
 import { reportOrders } from './Reports';
 import { getSchedule } from './Schedule';
 import { listDrops, removeDropPhoto, saveDrop, uploadDropPhoto } from './Drops';
 import { answerMessage, listMessages, sendMessage } from './Messages';
+import { testEmail } from './Notify';
 import { runSetup } from './Setup';
-import { getSettings, saveSettings } from './Settings';
-import { removeHero, removeLogo, uploadHero, uploadLogo } from './ShopPhotos';
+import { getSettings, pingShopName, saveSettings } from './Settings';
+import { removeAboutPhoto, removeHero, removeLogo, uploadAboutPhoto, uploadHero, uploadLogo } from './ShopPhotos';
 import {
   checkUpdate,
   listAdjustments,
@@ -44,7 +45,7 @@ import { markReminded } from './Reminders';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.39.0';
+export const SCRIPT_VERSION = '0.47.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -56,7 +57,7 @@ type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => 
 const PUBLIC_ACTIONS: Record<string, Handler> = {
   ping: (_payload, env): PingData => ({
     scriptVersion: SCRIPT_VERSION,
-    shopName: env.shopName(),
+    shopName: pingShopName(env),
     setupComplete: env.setupComplete(),
   }),
   'auth.login': login,
@@ -81,9 +82,11 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'settings.removeLogo': (payload, env) => removeLogo(payload, env),
   'settings.uploadHero': (payload, env) => uploadHero(payload, env),
   'settings.removeHero': (payload, env) => removeHero(payload, env),
+  'settings.uploadAboutPhoto': (payload, env) => uploadAboutPhoto(payload, env),
+  'settings.removeAboutPhoto': (payload, env) => removeAboutPhoto(payload, env),
   'alerts.save': (payload, env) => saveAlerts(payload, env),
   'alerts.test': (payload, env) => testAlert(payload, env),
-  'alerts.connectTelegram': (payload, env) => connectTelegram(payload, env),
+  'emails.test': (_payload, env) => testEmail(env),
   'backup.run': (_payload, env) => runBackup(env),
   'categories.list': (_payload, env) => listCategories(env),
   'categories.save': (payload, env) => saveCategory(payload, env),
@@ -121,6 +124,7 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'orders.deletePayment': (payload, env) => deletePayment(payload, env),
   'orders.setStatus': (payload, env) => setStatus(payload, env),
   'orders.sendInvoice': (payload, env) => sendInvoice(payload, env),
+  'orders.paymentNotReceived': (payload, env) => paymentNotReceived(payload, env),
   'orders.markReminded': (payload, env) => markReminded(payload, env),
   'reports.orders': (payload, env) => reportOrders(payload, env),
   'system.checkUpdate': (_payload, env) => checkUpdate(env, SCRIPT_VERSION),

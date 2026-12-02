@@ -1,5 +1,5 @@
 import { Button, Center, Group, Loader, Text } from '@mantine/core';
-import { createHashRouter, Link, Navigate, Outlet, useLocation, useRouteError, type RouteObject } from 'react-router';
+import { createHashRouter, Link, Navigate, Outlet, useLocation, useParams, useRouteError, useSearchParams, type RouteObject } from 'react-router';
 import { ScreenPlaceholder } from './components/ScreenPlaceholder';
 import { StandalonePage } from './components/StandalonePage';
 
@@ -53,6 +53,22 @@ function NotFound() {
   );
 }
 
+/** Goods used to have their own page; old links now open the good's side panel on the storefront (SF-R09). */
+export function OldGoodLink() {
+  const { goodId = '' } = useParams();
+  const [params] = useSearchParams();
+  const next = new URLSearchParams({ good: goodId });
+  const drop = params.get('drop');
+  if (drop) next.set('drop', drop);
+  return <Navigate to={{ pathname: '/', search: `?${next.toString()}` }} replace />;
+}
+
+/** Drops moved from Settings to Schedule (SC-01); old links and bookmarks still land on the same drop. */
+export function OldDropLink() {
+  const { dropId } = useParams();
+  return <Navigate to={dropId ? `/admin/schedule/drops/${encodeURIComponent(dropId)}` : '/admin/schedule/drops'} replace />;
+}
+
 /** The storefront is the home page; admin and invoice load as separate chunks (plan Sections 2 and 3). */
 export const routes: RouteObject[] = [
   {
@@ -64,7 +80,7 @@ export const routes: RouteObject[] = [
         index: true,
         lazy: async () => ({ Component: (await import('./storefront/StorefrontScreen')).StorefrontScreen }),
       },
-      { path: 'good/:goodId', lazy: async () => ({ Component: (await import('./storefront/GoodScreen')).GoodScreen }) },
+      { path: 'good/:goodId', Component: OldGoodLink },
       { path: 'request', lazy: async () => ({ Component: (await import('./storefront/RequestScreen')).RequestScreen }) },
       {
         path: 'admin',
@@ -82,6 +98,11 @@ export const routes: RouteObject[] = [
             lazy: async () => ({ Component: (await import('./admin/orders/OrderDetailScreen')).OrderDetailScreen }),
           },
           { path: 'schedule', lazy: async () => ({ Component: (await import('./admin/schedule/ScheduleScreen')).ScheduleScreen }) },
+          { path: 'schedule/drops', lazy: async () => ({ Component: (await import('./admin/drops/DropsScreen')).DropsScreen }) },
+          {
+            path: 'schedule/drops/:dropId',
+            lazy: async () => ({ Component: (await import('./admin/drops/DropEditorScreen')).DropEditorScreen }),
+          },
           { path: 'goods', lazy: async () => ({ Component: (await import('./admin/goods/GoodsScreen')).GoodsScreen }) },
           {
             path: 'goods/photo-check',
@@ -95,14 +116,15 @@ export const routes: RouteObject[] = [
           { path: 'print', lazy: async () => ({ Component: (await import('./admin/print/PrintScreen')).PrintScreen }) },
           { path: 'more', lazy: async () => ({ Component: (await import('./admin/settings/MoreScreen')).MoreScreen }) },
           { path: 'more/messages', lazy: async () => ({ Component: (await import('./admin/messages/MessagesScreen')).MessagesScreen }) },
-          { path: 'more/drops', lazy: async () => ({ Component: (await import('./admin/drops/DropsScreen')).DropsScreen }) },
-          {
-            path: 'more/drops/:dropId',
-            lazy: async () => ({ Component: (await import('./admin/drops/DropEditorScreen')).DropEditorScreen }),
-          },
+          { path: 'more/drops', Component: OldDropLink },
+          { path: 'more/drops/:dropId', Component: OldDropLink },
           {
             path: 'more/storefront',
             lazy: async () => ({ Component: (await import('./admin/settings/StorefrontContentScreen')).StorefrontContentScreen }),
+          },
+          {
+            path: 'more/brand',
+            lazy: async () => ({ Component: (await import('./admin/settings/BrandScreen')).BrandScreen }),
           },
           {
             path: 'more/categories',
@@ -115,6 +137,10 @@ export const routes: RouteObject[] = [
           {
             path: 'more/alerts',
             lazy: async () => ({ Component: (await import('./admin/settings/AlertsScreen')).AlertsScreen }),
+          },
+          {
+            path: 'more/emails',
+            lazy: async () => ({ Component: (await import('./admin/settings/EmailsScreen')).EmailsScreen }),
           },
           {
             path: 'more/backups',

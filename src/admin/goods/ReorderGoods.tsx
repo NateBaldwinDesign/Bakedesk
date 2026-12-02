@@ -1,7 +1,6 @@
 /** Reorder mode on the Goods screen: Move up and Move down set the storefront order (plan Section 7, P3-T07). */
 import { useState } from 'react';
 import { ActionIcon, Alert, Button, Card, Group, Stack, Text } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconArrowDown, IconArrowUp } from '@tabler/icons-react';
 import { ApiError, friendlyError } from '../../api/client';
@@ -10,6 +9,7 @@ import type { GoodRecord } from '../../logic/goodsContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { moveItem, onStorefront } from './goodForm';
 import { reorderGoods, storeGoods } from './goodsApi';
+import { showSaved } from '../../components/savedToast';
 
 const wrap = { overflowWrap: 'anywhere' } as const;
 
@@ -21,7 +21,7 @@ export function ReorderGoods({ shopId, goods, onDone }: { shopId: string; goods:
     mutationFn: () => reorderGoods(shopId, order.map((good) => good.goodId)),
     onSuccess: (result) => {
       storeGoods(queryClient, shopId, result);
-      notifications.show({ color: STATUS_COLOR.success, message: 'Storefront order saved' });
+      showSaved('Storefront order saved');
       onDone();
     },
   });

@@ -2,11 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { ApiResponse } from '../../src/logic/contracts';
 import { messageSendDataSchema, messagesListDataSchema, type MessageSendInput } from '../../src/logic/messageContracts';
 import { handleRequest } from './Main';
-import { BOT_TOKEN, signedInShop } from './testEnv';
+import { signedInShop } from './testEnv';
 
 const SITE = 'https://baker.example/Bakedesk/';
 const errorOf = (reply: ApiResponse) => (reply.ok ? null : reply.error);
-const sentText = (sent: Record<string, unknown> | undefined) => String(sent?.text ?? '');
 
 async function shop() {
   const { env, call } = await signedInShop();
@@ -14,11 +13,8 @@ async function shop() {
     { good_id: 'g1', name: 'Sourdough', price: '8', sort: '1' },
     { good_id: 'g2', name: 'Old Pie', price: '8', sort: '2', status: 'Archived' },
   ]);
-  const saved = call('alerts.save', { emailOn: true, push: 'telegram', siteUrl: SITE, telegramToken: BOT_TOKEN });
+  const saved = call('alerts.save', { emailOn: true, siteUrl: SITE });
   if (!saved.ok) throw new Error(saved.error.message);
-  env.bot.updates.push({ update_id: 1, message: { message_id: 1, date: 1, text: '/start', chat: { id: 7001, type: 'private', first_name: 'Nate' }, from: { id: 7001, first_name: 'Nate' } } });
-  call('alerts.connectTelegram');
-  env.bot.sent.length = 0;
   env.mailbox.length = 0;
   const send = (changes: Partial<MessageSendInput> = {}) =>
     handleRequest(
@@ -33,7 +29,7 @@ async function shop() {
 }
 
 describe('message.send (BK-03)', () => {
-  it('saves the message with the good’s name and alerts the baker without the name on the phone', async () => {
+  it('saves the message with the good’s name and emails the baker', async () => {
     const { env, send, list } = await shop();
     const reply = send();
     if (!reply.ok) throw new Error(reply.error.message);
@@ -41,11 +37,7 @@ describe('message.send (BK-03)', () => {
     expect(list()).toEqual([
       expect.objectContaining({ goodId: 'g1', goodName: 'Sourdough', name: 'Ada Baker', email: 'ada@example.com', message: 'Can I get two loaves Friday?', answered: false }),
     ]);
-    const push = env.bot.sent.at(-1);
-    expect(sentText(push)).toBe('New message about Sourdough\nOpen Messages in BakeDesk to read it.');
-    expect(JSON.stringify(push)).not.toContain('Ada');
-    expect(JSON.stringify(push?.reply_markup)).toContain(`${SITE}#/admin/more/messages`);
-    expect(env.mailbox.at(-1)?.subject).toBe('New message about Sourdough from Ada Baker');
+    expect(env.mailbox.at(-1)?.subject).toBe('Your shop: New message about Sourdough from Ada Baker');
   });
 
   it('keeps no good name for an unknown or archived good, and escapes formulas', async () => {

@@ -1,0 +1,95 @@
+/**
+ * The storefront's opening (SF-R01, D-098): the shop name as a small label over the tagline as the page's big H1,
+ * the baker's short description, buttons to the menu and the shop's story, a few quick facts (each can be turned off,
+ * SF-R06), and the cover photo beside the words.
+ * An open drop shows its own hero instead (DR-01).
+ */
+import { Button, Group, Text, Title } from '@mantine/core';
+import { IconClock, IconShoppingBag, IconTruckDelivery } from '@tabler/icons-react';
+import type { StorefrontData } from '../logic/storefrontContracts';
+import { jumpTo } from './StoreHeader';
+import classes from './Storefront.module.css';
+
+interface Fact {
+  key: string;
+  icon: typeof IconClock;
+  text: string;
+}
+
+/** What a customer most wants to know before scrolling. The pickup address stays off the hero: it is often the baker's home. */
+export function heroFacts(shop: StorefrontData['shop'], ordering: StorefrontData['ordering']): Fact[] {
+  const days = ordering.rules.leadTimeDays;
+  const facts: Fact[] = [];
+  if (shop.showLeadTime && days > 0) facts.push({ key: 'lead', icon: IconClock, text: `Order ${days} ${days === 1 ? 'day' : 'days'} ahead` });
+  if (shop.showHandoff) {
+    facts.push(
+      ordering.deliveryOn
+        ? { key: 'handoff', icon: IconTruckDelivery, text: 'Pickup or delivery' }
+        : { key: 'handoff', icon: IconShoppingBag, text: 'Pickup only' },
+    );
+  }
+  return facts;
+}
+
+export function StoreHero({
+  shop,
+  ordering,
+  menuId,
+  aboutId,
+}: {
+  shop: StorefrontData['shop'];
+  ordering: StorefrontData['ordering'];
+  /** Section ids the buttons jump to; left out when that section is hidden. */
+  menuId?: string;
+  aboutId?: string;
+}) {
+  const tagline = shop.tagline.trim();
+  const heroText = shop.heroText.trim();
+  const facts = heroFacts(shop, ordering);
+  return (
+    <section className={classes.hero} aria-labelledby="store-hero-title">
+      <div className={classes.inner}>
+        <div className={classes.heroGrid} data-photo={shop.coverUrl ? '' : undefined}>
+          <div className={classes.heroWords}>
+            {tagline && <Text className={`${classes.eyebrow} ${classes.eyebrowAccent}`}>{shop.name}</Text>}
+            <Title order={1} id="store-hero-title" className={`${classes.display} ${classes.heroTitle}`}>
+              {tagline || shop.name}
+            </Title>
+            {heroText && (
+              <Text className={`${classes.lead} ${classes.heroText}`}>{heroText}</Text>
+            )}
+            {(menuId || aboutId) && (
+              <Group gap="sm" mt="xs">
+                {menuId && (
+                  <Button size="lg" onClick={() => jumpTo(menuId)}>
+                    See the menu
+                  </Button>
+                )}
+                {aboutId && (
+                  <Button size="lg" variant="outline" onClick={() => jumpTo(aboutId)}>
+                    Our story
+                  </Button>
+                )}
+              </Group>
+            )}
+            {facts.length > 0 && (
+              <ul className={classes.facts} aria-label="Good to know">
+                {facts.map(({ key, icon: Icon, text }) => (
+                  <li key={key} className={classes.fact}>
+                    <Icon size={18} stroke={1.75} aria-hidden="true" className={classes.factIcon} />
+                    {text}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          {shop.coverUrl && (
+            <div className={classes.heroPhoto}>
+              <img src={shop.coverUrl} alt="" />
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

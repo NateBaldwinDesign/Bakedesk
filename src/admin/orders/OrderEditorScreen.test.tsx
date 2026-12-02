@@ -226,3 +226,47 @@ describe('OrderEditorScreen', () => {
     expect(screen.getByLabelText('Add a good')).toBeDisabled();
   });
 });
+
+describe('OrderEditorScreen updated invoice email (OR-04)', () => {
+  const sent = { ...savedOrder, customerEmail: 'grace@example.com', invoiceSentAt: '2026-12-01T10:00:00Z' };
+
+  it.each(['light', 'dark'] as const)('emails the updated invoice after editing a sent order, unless switched off (%s)', async (colorScheme) => {
+    const shop = stubShop({
+      'orders.editorData': ok(editorData()),
+      'orders.get': ok(sent),
+      'orders.save': ok({ saved: true, orderId: 'o1', orderNumber: '2026-0007', warnings: [], email: 'sent' }),
+    });
+    renderScreen('/admin/orders/o1/edit', { colorScheme, accent: '#2255aa' });
+    const user = userEvent.setup();
+    const toggle = await screen.findByRole('switch', { name: /^Email the customer the updated invoice/ });
+    expect(toggle).toBeChecked();
+    await user.type(screen.getByLabelText(/^Name/, { selector: 'input' }), ' Jr');
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
+    expect(await screen.findByText('Order 2026-0007 saved. Emailed the updated invoice to the customer.')).toBeInTheDocument();
+    expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).toMatchObject({
+      email: true,
+      siteUrl: `${window.location.origin}${window.location.pathname}`,
+    });
+  });
+
+  it('sends no email when switched off, and has no switch before the invoice is sent', async () => {
+    const shop = stubShop({
+      'orders.editorData': ok(editorData()),
+      'orders.get': ok(sent),
+      'orders.save': ok({ saved: true, orderId: 'o1', orderNumber: '2026-0007', warnings: [], email: 'off' }),
+    });
+    const view = renderScreen('/admin/orders/o1/edit');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('switch', { name: /^Email the customer the updated invoice/ }));
+    await user.type(screen.getByLabelText(/^Name/, { selector: 'input' }), ' Jr');
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
+    expect(await screen.findByText('Order page')).toBeInTheDocument();
+    expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).toMatchObject({ email: false });
+    view.unmount();
+
+    stubShop({ 'orders.editorData': ok(editorData()), 'orders.get': ok(savedOrder) });
+    renderScreen('/admin/orders/o1/edit');
+    expect(await screen.findByRole('heading', { name: 'Edit order 2026-0007' })).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /^Email the customer the updated invoice/ })).not.toBeInTheDocument();
+  });
+});

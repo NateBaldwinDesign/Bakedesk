@@ -2,7 +2,7 @@
 
 ### 15.1 Goal
 
-Each baker picks **one accent color**. It is saved in their Google Sheet (`accent_color`, Section 4). Chromagentic turns it into a complete, accessible color system for light and dark mode: an accent scale, accent states, matching neutrals for backgrounds, surfaces, text and borders, and error, success, warning and info colors that suit the accent and stay distinguishable for color-blind people. That system becomes the Mantine theme, so every component, the storefront, the invoice page and emails use the baker's colors. The default is rust red (`#A4462A`); the neutrals are gray with a barely-there warm hint, whatever the accent (D-071).
+Each baker picks **one accent color**. It is saved in their Google Sheet (`accent_color`, Section 4). Chromagentic turns it into a complete, accessible color system for light and dark mode: an accent scale, accent states, matching neutrals for backgrounds, surfaces, text and borders, and error, success, warning and info colors that suit the accent and stay distinguishable for color-blind people. That system becomes the Mantine theme, so every component, the storefront, the invoice page and emails use the baker's colors. The default is rust red (`#A4462A`). The neutrals are gray with a barely visible **background tint** that the baker picks separately (`tint_color`, default warm; D-097).
 
 ### 15.2 Pipeline
 
@@ -29,7 +29,7 @@ flowchart LR
 | Setting | Value | Why |
 | --- | --- | --- |
 | `colors.brand` | The accent | The one chosen color |
-| `colors.neutral` | Three fixed key colors in OKLCH, the same for every accent: hue 70 (a warm earth hue), chroma 0.004, 0.006 and 0.004, lightness 0.96, 0.55 and 0.20 (D-071; before, the hue followed the accent). | The app chrome is gray with a barely-there warm hint, so the accent is the only color |
+| `colors.neutral` | Three key colors in OKLCH: the hue of the baker's `tint_color` (not the accent), chroma capped at 0.012, 0.02 and 0.012, lightness 0.96, 0.55 and 0.20. `none` or a grayish tint gives pure gray (D-097). Button colors always come from the pure-gray build, so the tint never changes them. The baker may instead keep their exact accent on buttons in light or dark mode (`exact_buttons_light`, `exact_buttons_dark`, D-108). | The app chrome has a barely visible tint, so the accent stays the only strong color |
 | `background` | `{ color: 'neutral' }` | Backgrounds and surfaces are tinted by the neutral |
 | `roles` | `text`, `text-subtle`, `text-disabled`, `border`, `border-strong`, `accent` with states `hover` and `active`, `text-on-accent` | The roles Mantine needs (15.5) |
 | `status` | `true` | Error, success, warning and info harmonized with the accent and checked for color blindness, each with `-background` and `-border` |

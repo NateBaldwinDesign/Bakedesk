@@ -8,7 +8,6 @@ import {
   Button,
   Card,
   Group,
-  Image,
   NativeSelect,
   SegmentedControl,
   SimpleGrid,
@@ -16,6 +15,7 @@ import {
   Stack,
   Switch,
   Text,
+  Tooltip,
   TextInput,
   Title,
 } from '@mantine/core';
@@ -24,6 +24,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconArrowsSort, IconPlus, IconRefresh, IconSearch, IconStar, IconStarFilled } from '@tabler/icons-react';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
+import { DrivePhoto } from '../../components/DrivePhoto';
 import { useOnline } from '../../components/OfflineBanner';
 import { formatCents } from '../../components/formatMoney';
 import type { GoodRecord, GoodStatus } from '../../logic/goodsContracts';
@@ -53,21 +54,24 @@ function FeatureStar({ shopId, good }: { shopId: string; good: GoodRecord }) {
     onError: (error) =>
       notifications.show({ color: STATUS_COLOR.error, message: error instanceof ApiError ? error.message : friendlyError(error) }),
   });
+  const hint = good.featured ? 'In Featured items on your storefront. Tap to take it out.' : 'Add to Featured items on your storefront';
   return (
-    <ActionIcon
-      variant="default"
-      size={44}
-      aria-label={`Feature ${good.name}`}
-      aria-pressed={good.featured}
-      loading={feature.isPending}
-      disabled={!online}
-      onClick={() => feature.mutate()}
-      pos="absolute"
-      bottom={8}
-      right={8}
-    >
-      {good.featured ? <IconStarFilled aria-hidden size={20} /> : <IconStar aria-hidden size={20} />}
-    </ActionIcon>
+    <Tooltip label={hint} position="left" multiline w={220}>
+      <ActionIcon
+        variant="default"
+        size={44}
+        aria-label={`Feature ${good.name}`}
+        aria-pressed={good.featured}
+        loading={feature.isPending}
+        disabled={!online}
+        onClick={() => feature.mutate()}
+        pos="absolute"
+        bottom={8}
+        right={8}
+      >
+        {good.featured ? <IconStarFilled aria-hidden size={20} /> : <IconStar aria-hidden size={20} />}
+      </ActionIcon>
+    </Tooltip>
   );
 }
 
@@ -86,7 +90,7 @@ function GoodLink({ good, category }: { good: GoodRecord; category: string }) {
     <Card withBorder h="100%" pb={60} component={Link} to={`/admin/goods/${encodeURIComponent(good.goodId)}`} aria-label={good.name}>
       {good.imageUrl && (
         <Card.Section>
-          <Image src={good.imageUrl} alt="" h={140} fit="cover" loading="lazy" />
+          <DrivePhoto src={good.imageUrl} alt="" h={140} fit="cover" loading="lazy" />
         </Card.Section>
       )}
       <Stack gap={4} mt={good.imageUrl ? 'sm' : 0}>
@@ -186,54 +190,56 @@ export function GoodsScreen() {
 
   const categories = goods.data?.categories ?? [];
   return (
-    <Stack gap="md">
-      <Group justify="space-between">
-        <Title order={1}>{isWide ? GOODS_STATUS_TITLES[status] : 'Goods'}</Title>
-        <Group gap="xs">
-          {goods.data && goods.data.goods.length > 1 && (
-            <Button variant="light" leftSection={<IconArrowsSort aria-hidden size={18} />} onClick={() => setReordering(true)}>
-              Reorder
+    <Stack gap="section">
+      <Stack gap="md">
+        <Group justify="space-between">
+          <Title order={1}>{isWide ? GOODS_STATUS_TITLES[status] : 'Goods'}</Title>
+          <Group gap="xs">
+            {goods.data && goods.data.goods.length > 1 && (
+              <Button variant="light" leftSection={<IconArrowsSort aria-hidden size={18} />} onClick={() => setReordering(true)}>
+                Reorder
+              </Button>
+            )}
+            <Button component={Link} to="/admin/goods/new" leftSection={<IconPlus aria-hidden size={18} />}>
+              Add a good
             </Button>
-          )}
-          <Button component={Link} to="/admin/goods/new" leftSection={<IconPlus aria-hidden size={18} />}>
-            Add a good
-          </Button>
-          <ActionIcon variant="subtle" size={44} aria-label="Refresh goods" loading={goods.isFetching} onClick={() => void goods.refetch()}>
-            <IconRefresh aria-hidden size={22} />
-          </ActionIcon>
+            <ActionIcon variant="subtle" size={44} aria-label="Refresh goods" loading={goods.isFetching} onClick={() => void goods.refetch()}>
+              <IconRefresh aria-hidden size={22} />
+            </ActionIcon>
+          </Group>
         </Group>
-      </Group>
-      <TextInput
-        type="search"
-        label="Search goods"
-        placeholder="Name, description or allergen"
-        leftSection={<IconSearch aria-hidden size={18} />}
-        value={filter.search}
-        maxLength={100}
-        onChange={(event) => change({ search: event.currentTarget.value })}
-      />
-      {!isWide && (
-        <SegmentedControl
-          fullWidth
-          aria-label="Status"
-          data={GOODS_STATUS_VIEWS.map((view) => ({ value: view, label: GOODS_STATUS_LABELS[view] }))}
-          value={status}
-          onChange={(value) => setStatus(value as GoodsStatusView)}
+        <TextInput
+          type="search"
+          label="Search goods"
+          placeholder="Name, description or allergen"
+          leftSection={<IconSearch aria-hidden size={18} />}
+          value={filter.search}
+          maxLength={100}
+          onChange={(event) => change({ search: event.currentTarget.value })}
         />
-      )}
-      {categories.length > 0 && (
-        <NativeSelect
-          label="Category"
-          data={[{ value: '', label: 'All categories' }, ...categories.map((category) => ({ value: category.categoryId, label: category.name }))]}
-          value={filter.categoryId}
-          onChange={(event) => change({ categoryId: event.currentTarget.value })}
+        {!isWide && (
+          <SegmentedControl
+            fullWidth
+            aria-label="Status"
+            data={GOODS_STATUS_VIEWS.map((view) => ({ value: view, label: GOODS_STATUS_LABELS[view] }))}
+            value={status}
+            onChange={(value) => setStatus(value as GoodsStatusView)}
+          />
+        )}
+        {categories.length > 0 && (
+          <NativeSelect
+            label="Category"
+            data={[{ value: '', label: 'All categories' }, ...categories.map((category) => ({ value: category.categoryId, label: category.name }))]}
+            value={filter.categoryId}
+            onChange={(event) => change({ categoryId: event.currentTarget.value })}
+          />
+        )}
+        <Switch
+          label="Only goods for sale"
+          checked={filter.sellableOnly}
+          onChange={(event) => change({ sellableOnly: event.currentTarget.checked })}
         />
-      )}
-      <Switch
-        label="Only goods for sale"
-        checked={filter.sellableOnly}
-        onChange={(event) => change({ sellableOnly: event.currentTarget.checked })}
-      />
+      </Stack>
       {body}
     </Stack>
   );

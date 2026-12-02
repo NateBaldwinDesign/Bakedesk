@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { apiResponseSchema, pingDataSchema } from '../../src/logic/contracts';
 import { SCRIPT_VERSION, ShopError, handleGet, handleRequest, type ShopEnv } from './Main';
-import { makeTestEnv } from './testEnv';
+import { makeTestEnv, signedInShop } from './testEnv';
 
 const env: ShopEnv = makeTestEnv({ now: () => new Date('2026-11-24T12:00:00Z') });
 
@@ -10,12 +10,25 @@ describe('handleRequest', () => {
     const reply = handleRequest(JSON.stringify({ action: 'ping' }), env);
     expect(reply).toEqual({
       ok: true,
-      data: { scriptVersion: SCRIPT_VERSION, shopName: 'Crumb & Co', setupComplete: false },
+      data: { scriptVersion: SCRIPT_VERSION, shopName: 'Your shop', setupComplete: false },
       version: SCRIPT_VERSION,
       serverTime: '2026-11-24T12:00:00.000Z',
     });
     expect(apiResponseSchema.parse(reply)).toBeTruthy();
     expect(pingDataSchema.parse(reply.ok && reply.data)).toBeTruthy();
+  });
+
+  it('answers ping with the shop name the baker saved, not the spreadsheet file name', async () => {
+    const { env: shopEnv, call } = await signedInShop();
+    const shopName = () => {
+      const reply = handleRequest(JSON.stringify({ action: 'ping' }), shopEnv);
+      return reply.ok ? pingDataSchema.parse(reply.data).shopName : reply.error.message;
+    };
+    expect(call('settings.save', { values: { business_name: 'Sunday Crumb' } }).ok).toBe(true);
+    expect(shopName()).toBe('Sunday Crumb');
+    const index = shopEnv.tabs.readRows('Settings').findIndex((row) => row.key === 'business_name');
+    shopEnv.tabs.updateCells('Settings', index, { value: '  ' });
+    expect(shopName()).toBe('Your shop');
   });
 
   it.each([
@@ -30,7 +43,7 @@ describe('handleRequest', () => {
   });
 
   it('turns failures into envelopes without leaking details', () => {
-    const broken = (error: Error): ShopEnv => ({ ...env, shopName: () => { throw error; } });
+    const broken = (error: Error): ShopEnv => ({ ...env, setupComplete: () => { throw error; } });
     const ping = JSON.stringify({ action: 'ping' });
     expect(handleRequest(ping, broken(new ShopError('FORBIDDEN', 'Not yours')))).toMatchObject({
       error: { code: 'FORBIDDEN', message: 'Not yours' },
@@ -43,7 +56,7 @@ describe('handleRequest', () => {
   it('logs an unexpected error under a reference the owner can look up', () => {
     const logged: string[] = [];
     const broken = makeTestEnv({
-      shopName: () => {
+      setupComplete: () => {
         throw new Error('Lock timeout');
       },
       logError: (line) => void logged.push(line),
@@ -58,7 +71,7 @@ describe('handleRequest', () => {
 
   it('still answers when logging itself fails', () => {
     const broken = makeTestEnv({
-      shopName: () => {
+      setupComplete: () => {
         throw new Error('boom');
       },
       logError: () => {

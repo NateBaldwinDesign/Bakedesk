@@ -4,10 +4,11 @@ import type { SettingsData } from '../../src/logic/contracts';
 import { defaultSettings } from '../../src/logic/schema';
 import { settingsSavePayload } from '../../src/logic/setupContracts';
 import { centsToDollars, textCell, toCell } from '../../src/logic/sheetCells';
-import { DEFAULT_ACCENT } from '../../src/logic/theme';
+import { DEFAULT_ACCENT, resolveExactButtons, resolveTint } from '../../src/logic/theme';
+import { EMAIL_BUTTON_COLORS, EMAIL_HEADER_COLORS, EMAIL_HEADER_STYLES, EMAIL_SIGNOFF_MAX, isEmailBackground, oneLine } from '../../src/logic/email';
 import { ShopError, type ShopEnv } from './Env';
 import { appendRow, readTable, logLine, logSkipped, parsePayload } from './Table';
-import { normalizeAccent, shopTheme, themeCacheKey, THEME_CACHE_SECONDS } from './Theme';
+import { normalizeAccent, normalizeTint, shopTheme as themeFor, themeCacheKey, THEME_CACHE_SECONDS } from './Theme';
 
 /** The cache key for the public storefront reply; every setup-data write removes it. */
 export const STOREFRONT_CACHE_KEY = 'storefront';
@@ -22,6 +23,16 @@ export function readSettings(env: ShopEnv): Record<string, string> {
   logSkipped(env, 'settings.get', read);
   return Object.fromEntries(read.rows.filter((row) => row.key !== '').map((row) => [row.key, row.value]));
 }
+
+/** Shown until the baker types a shop name. Never the spreadsheet's file name (D-111). */
+export const FALLBACK_SHOP_NAME = 'Your shop';
+
+/** The shop name the baker typed in Settings > Brand. */
+export const shopDisplayName = (settings: Record<string, string>): string =>
+  (settings.business_name ?? '').trim() || FALLBACK_SHOP_NAME;
+
+/** The shop name for `ping`, which also answers before the Settings tab exists. */
+export const pingShopName = (env: ShopEnv): string => (env.setupComplete() ? shopDisplayName(readSettings(env)) : FALLBACK_SHOP_NAME);
 
 /** The accent to theme with. A value that isn't a color falls back to the default, with one Log row per cache period. */
 export function shopAccent(env: ShopEnv, settings: Record<string, string>): { accentColor: string; accentInvalid: boolean } {
@@ -39,20 +50,25 @@ export function shopAccent(env: ShopEnv, settings: Record<string, string>): { ac
   return { accentColor: DEFAULT_ACCENT, accentInvalid: true };
 }
 
-/** What the app sees instead of a saved Telegram bot token, which never leaves the script. */
-export const SECRET_SAVED = 'saved';
+/** The shop's theme from its Settings: the accent plus the background tint (blank or unreadable means warm, D-097). */
+export function shopTheme(env: ShopEnv, settings: Record<string, string>) {
+  return themeFor(env, shopAccent(env, settings).accentColor, resolveTint(settings.tint_color).tint, resolveExactButtons(settings));
+}
 
 export function getSettings(env: ShopEnv): SettingsData {
   const settings = readSettings(env);
-  if ((settings.telegram_token ?? '').trim() !== '') settings.telegram_token = SECRET_SAVED;
   const accent = shopAccent(env, settings);
-  return { settings, ...accent, theme: shopTheme(env, accent.accentColor) };
+  return {
+    settings,
+    ...accent,
+    theme: themeFor(env, accent.accentColor, resolveTint(settings.tint_color).tint, resolveExactButtons(settings)),
+  };
 }
 
 /* ---------- settings.save (D-033) ---------- */
 
 /** Keys only the script writes: counters, versions, Drive folders and picked files. */
-const MANAGED = /^(order_counter|script_version|schema_version|telegram_.*|site_url|backup_last_at|drive_.*|logo_file_id|cover_file_id|about_image_file_id)$/;
+const MANAGED = /^(order_counter|script_version|schema_version|site_url|backup_last_at|drive_.*|logo_file_id|cover_file_id|about_image_file_id)$/;
 
 type Rule = (value: string) => string;
 const refuse = (message: string): never => {
@@ -110,6 +126,10 @@ const socialLinks: Rule = (value) => {
 const RULES: Record<string, Rule> = {
   business_name: text(80, true),
   tagline: text(140),
+  hero_text: text(400),
+  cta_title: text(80),
+  cta_text: text(280),
+  cta_button: text(30),
   about_text: text(5000),
   policies_text: text(5000),
   terms_text: text(5000),
@@ -135,20 +155,34 @@ const RULES: Record<string, Rule> = {
   },
   currency: (value) => (/^[A-Z]{3}$/.test(value.trim().toUpperCase()) ? value.trim().toUpperCase() : refuse('use a 3-letter code like USD.')),
   accent_color: (value) => normalizeAccent(value) ?? refuse('use a color like #4F5D2F.'),
+  tint_color: (value) => normalizeTint(value) ?? refuse('use a color like #A37640, or none.'),
+  exact_buttons_light: yesNo,
+  exact_buttons_dark: yesNo,
   announcement_on: yesNo,
   announcement_from: dateOrBlank,
   announcement_until: dateOrBlank,
   paused: yesNo,
   terms_required: yesNo,
   delivery_on: yesNo,
+  hero_show_lead_time: yesNo,
+  hero_show_handoff: yesNo,
+  cta_on: yesNo,
   notify_email_on: yesNo,
   lead_time_days: wholeNumber(0, 365),
   booking_horizon_months: wholeNumber(1, 24),
   max_orders_per_day: wholeNumber(1, 1000, true),
   deposit_mode: oneOf('percent', 'flat', 'none'),
   deposit_value: (value) => value.trim(),
-  push_provider: oneOf('none', 'telegram'),
   social_links_json: socialLinks,
+  email_header_color: oneOf(...EMAIL_HEADER_COLORS),
+  email_button_color: oneOf(...EMAIL_BUTTON_COLORS),
+  email_header_style: oneOf(...EMAIL_HEADER_STYLES),
+  email_signoff: (value) => oneLine(text(EMAIL_SIGNOFF_MAX)(value)),
+  email_background: (value) => {
+    const trimmed = value.trim();
+    const clean = trimmed.startsWith('#') ? trimmed.toUpperCase() : trimmed;
+    return isEmailBackground(clean) ? clean : refuse('use page, soft, accent or a color like #F4EDE4.');
+  },
 };
 
 /** Deposit value depends on the mode, so it's checked after the save is merged with the current settings. */
@@ -212,18 +246,20 @@ export function saveSettings(payload: unknown, env: ShopEnv): SettingsData {
   const publicKeys = new Set(
     defaultSettings({ businessName: '', timezone: '', scriptVersion: '' }).filter((row) => row.public).map((row) => row.key),
   );
-  let oldAccent = '';
-  let newAccent = '';
+  let oldKey = '';
+  let newKey = '';
   env.withLock(() => {
     const current = readSettings(env);
     const clean = checkValues(values, current);
-    oldAccent = shopAccent(env, current).accentColor;
+    const oldAccent = shopAccent(env, current).accentColor;
+    const oldTint = resolveTint(current.tint_color).tint;
     putSettings(env, clean, publicKeys);
-    newAccent = clean.accent_color ?? oldAccent;
+    oldKey = themeCacheKey(oldAccent, oldTint, resolveExactButtons(current));
+    newKey = themeCacheKey(clean.accent_color ?? oldAccent, clean.tint_color ?? oldTint, resolveExactButtons({ ...current, ...clean }));
   });
-  if (newAccent !== oldAccent) {
-    env.cache.remove(themeCacheKey(oldAccent));
-    env.cache.remove(themeCacheKey(newAccent));
+  if (newKey !== oldKey) {
+    env.cache.remove(oldKey);
+    env.cache.remove(newKey);
   }
   clearStorefrontCache(env);
   return getSettings(env);

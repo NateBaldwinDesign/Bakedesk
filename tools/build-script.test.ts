@@ -52,7 +52,7 @@ describe('build:script', () => {
 
     const script = loadInFakeAppsScript(code);
     const posted = JSON.parse(script.doPost({ postData: { contents: '{"action":"ping"}', type: 'text/plain' } }).content);
-    expect(posted).toMatchObject({ ok: true, data: { shopName: 'Crumb & Co', scriptVersion: SCRIPT_VERSION } });
+    expect(posted).toMatchObject({ ok: true, data: { shopName: 'Your shop', scriptVersion: SCRIPT_VERSION } });
 
     const got = JSON.parse(script.doGet({ parameter: { action: 'ping' } }).content);
     expect(got).toMatchObject({ ok: true });

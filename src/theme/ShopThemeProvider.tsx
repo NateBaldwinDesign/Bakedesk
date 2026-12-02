@@ -3,9 +3,10 @@ import { MantineProvider, mergeThemeOverrides, useComputedColorScheme, type Mant
 import { shopThemeSchema, type ShopTheme } from '../logic/contracts';
 import { readJson, writeJson } from '../storage';
 import { createColorSchemeManager } from './colorScheme';
+import { ContrastAttribute } from './contrast';
 import { DEFAULT_SHOP_THEME } from './generated/defaultTheme';
 import { mantineTheme } from './mantineTheme';
-import { themeColor, toMantine } from './shopTheme';
+import { highContrastCss, highContrastRoles, themeColor, toMantine } from './shopTheme';
 
 const cacheKey = (shopId: string) => `shop-theme:${shopId}`;
 const colorSchemeManager = createColorSchemeManager();
@@ -72,6 +73,7 @@ export function ShopThemeProvider({ children, shopTheme, shopId, forceColorSchem
     const mapped = toMantine(active);
     return { theme: mergeThemeOverrides(mantineTheme, mapped.theme), cssVariablesResolver: mapped.cssVariablesResolver };
   }, [active]);
+  const contrastCss = useMemo(() => highContrastCss(highContrastRoles(active, DEFAULT_SHOP_THEME)), [active]);
 
   return (
     <MantineProvider
@@ -82,6 +84,8 @@ export function ShopThemeProvider({ children, shopTheme, shopId, forceColorSchem
       forceColorScheme={forceColorScheme}
     >
       <ThemeColorMeta shopTheme={active} />
+      <ContrastAttribute />
+      <style data-bd-high-contrast="">{contrastCss}</style>
       {children}
     </MantineProvider>
   );

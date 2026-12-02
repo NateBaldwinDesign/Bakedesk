@@ -9,6 +9,10 @@ export interface CalendarDay {
   /** Read aloud by screen readers after the date. */
   description: string;
   dimmed: boolean;
+  /** How the note looks: a count pill, a warning pill for a full day, or a 'Blocked' label. Plain text when left out. */
+  tone?: 'count' | 'full' | 'blocked';
+  /** A small dot under the day, explained in words nearby and in `description` (for example a drop's pickup day). */
+  marker?: boolean;
 }
 
 interface MonthCalendarProps {
@@ -18,10 +22,12 @@ interface MonthCalendarProps {
   selected: string | null;
   onSelect: (date: string) => void;
   describeDay: (date: string) => CalendarDay;
+  /** Underlines today's number. */
+  today?: string;
 }
 
 /** One month of tappable days, each with a short note under its number (plan Section 14: Calendar). */
-export function MonthCalendar({ month, onMonthChange, selected, onSelect, describeDay }: MonthCalendarProps) {
+export function MonthCalendar({ month, onMonthChange, selected, onSelect, describeDay, today }: MonthCalendarProps) {
   return (
     <Calendar
       date={`${month}-01`}
@@ -43,11 +49,16 @@ export function MonthCalendar({ month, onMonthChange, selected, onSelect, descri
       renderDay={(date) => {
         const day = describeDay(date);
         return (
-          <Stack gap={0} align="center">
-            <span>{Number(date.slice(8))}</span>
-            <Text component="span" className={classes.note} c={day.dimmed ? 'dimmed' : undefined}>
+          <Stack gap={2} align="center">
+            <span className={date === today ? classes.today : undefined}>{Number(date.slice(8))}</span>
+            <Text
+              component="span"
+              className={day.tone && day.note ? `${classes.note} ${classes[day.tone]}` : classes.note}
+              c={day.dimmed && !day.tone ? 'dimmed' : undefined}
+            >
               {day.note ?? '\u00a0'}
             </Text>
+            {day.marker && <span className={classes.marker} aria-hidden />}
           </Stack>
         );
       }}

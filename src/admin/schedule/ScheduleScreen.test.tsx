@@ -5,6 +5,8 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { renderWithProviders } from '../../../tests/renderWithProviders';
 import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/fakeShop';
 import type { SettingsData } from '../../logic/contracts';
+import type { DropsListData } from '../../logic/dropContracts';
+import type { OrderSummary, OrdersListData } from '../../logic/orderContracts';
 import type { ScheduleData } from '../../logic/scheduleContracts';
 import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
 import { saveSessionToken } from '../auth/session';
@@ -30,9 +32,35 @@ const settings: SettingsData = {
   theme: buildShopTheme(DEFAULT_ACCENT),
 };
 
-const renderScreen = (options: Parameters<typeof renderWithProviders>[1] = {}) =>
+const summary = (changes: Partial<OrderSummary> = {}): OrderSummary => ({
+  orderId: 'o1',
+  orderNumber: '1001',
+  status: 'Confirmed',
+  customerName: 'Ada Baker',
+  dueDate: '2026-12-18',
+  dueTime: '14:30',
+  itemSummary: '2 × Chocolate Chip',
+  total: 4500,
+  balanceDue: 2000,
+  customerMarkedPaid: false,
+  canceledByCustomer: false,
+  needsReminder: [],
+  ...changes,
+});
+
+const ordersList = (orders: OrderSummary[], truncated = false): OrdersListData => ({ orders, requestCount: 0, truncated, problems: [] });
+
+const dropsList: DropsListData = {
+  today: '2026-12-10',
+  drops: [
+    { dropId: 'd1', name: 'Holiday cookie box', message: '', pickupDate: '2026-12-18', opensOn: '2026-12-01', closesOn: '2026-12-15', goods: [], ended: false, photoUrl: '', ordered: {} },
+    { dropId: 'd0', name: 'Fall pies', message: '', pickupDate: '2026-11-20', opensOn: '2026-11-01', closesOn: '2026-11-15', goods: [], ended: true, photoUrl: '', ordered: {} },
+  ],
+};
+
+const renderScreen = (options: Parameters<typeof renderWithProviders>[1] = {}, path = '/admin/schedule') =>
   renderWithProviders(
-    <MemoryRouter initialEntries={['/admin/schedule']}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<Outlet context={{ shopId: SHOP }} />}>
           <Route path="/admin/schedule" element={<ScheduleScreen />} />
@@ -118,7 +146,7 @@ describe('ScheduleScreen', () => {
     await day('Friday, December 18');
     await userEvent.click(screen.getByRole('button', { name: 'Next month' }));
     expect(await day('Friday, January 1,')).toBeInTheDocument();
-    expect(sentRequests(shop).at(-1)).toMatchObject({ action: 'schedule.get', payload: { month: '2027-01' } });
+    expect(sentRequests(shop).filter((request) => request.action === 'schedule.get').at(-1)).toMatchObject({ payload: { month: '2027-01' } });
   });
 
   it('pauses orders from the switch', async () => {
@@ -173,5 +201,79 @@ describe('ScheduleScreen', () => {
     const sheet = await screen.findByRole('dialog');
     expect(within(sheet).getByRole('button', { name: 'Block this day' })).toBeDisabled();
     expect(within(sheet).getByText('You’re offline. Connect to the internet to block or unblock days.')).toBeInTheDocument();
+  });
+
+  it("marks a drop's pickup day and lists that day's orders and drop in its sheet", async () => {
+    stubShop({
+      'schedule.get': ok(schedule()),
+      'orders.list': ok(ordersList([summary(), summary({ orderId: 'o2', orderNumber: '1002', customerName: 'Grace Hopper', dueDate: '2026-12-19' })])),
+      'drops.list': ok(dropsList),
+    });
+    renderScreen();
+    await userEvent.click(await day('Friday, December 18, 2 orders, drop pickup: Holiday cookie box'));
+    const sheet = await screen.findByRole('dialog', { name: 'Friday, December 18' });
+    expect(await within(sheet).findByRole('link', { name: 'Drop pickup: Holiday cookie box' })).toHaveAttribute('href', '/admin/schedule/drops/d1');
+    expect(await within(sheet).findByText('Ada Baker')).toBeInTheDocument();
+    expect(within(sheet).queryByText('Grace Hopper')).not.toBeInTheDocument();
+    expect(within(sheet).getByText('Finished orders aren’t listed here.')).toBeInTheDocument();
+  });
+
+  it("still opens a day when the orders can't load", async () => {
+    stubShop({ 'schedule.get': ok(schedule()), 'orders.list': fail('SERVER', 'The shop script hit a problem.') });
+    renderScreen();
+    await userEvent.click(await day('Friday, December 18'));
+    const sheet = await screen.findByRole('dialog', { name: 'Friday, December 18' });
+    expect(await within(sheet).findByText(/Couldn’t load this day’s orders/)).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'Block this day' })).toBeInTheDocument();
+  });
+
+  it.each(['light', 'dark'] as const)('switches to a list of orders by due date in %s mode', async (colorScheme) => {
+    stubShop({
+      'schedule.get': ok(schedule()),
+      'orders.list': ok(
+        ordersList([
+          summary({ orderId: 'o3', orderNumber: '1003', customerName: 'Late Lou', dueDate: '2026-12-08' }),
+          summary({ orderId: 'o2', orderNumber: '1002', customerName: 'Grace Hopper', dueDate: '2026-12-11', status: 'Request', total: null, balanceDue: null }),
+          summary(),
+          summary({ orderId: 'o4', orderNumber: '1004', customerName: 'Done Dee', status: 'Complete' }),
+        ]),
+      ),
+      'drops.list': ok(dropsList),
+    });
+    renderScreen({ colorScheme, accent: '#2255aa' });
+    await day('Friday, December 18');
+    await userEvent.click(screen.getByRole('radio', { name: 'List view' }));
+    const headings = (await screen.findAllByRole('heading', { level: 2 })).map((heading) => heading.textContent);
+    expect(headings).toEqual(['Overdue', 'Tomorrow · Friday, December 11', 'Friday, December 18']);
+    expect(screen.getByText('Late Lou')).toBeInTheDocument();
+    expect(screen.getByText('Grace Hopper')).toBeInTheDocument();
+    expect(screen.queryByText('Done Dee')).not.toBeInTheDocument();
+    expect(screen.queryByText('Fall pies')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Drop pickup: Holiday cookie box' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Friday, December 18/ })).not.toBeInTheDocument();
+  });
+
+  it('opens straight to the list from the link, says when nothing is coming up, and switches back', async () => {
+    stubShop({ 'schedule.get': ok(schedule()), 'orders.list': ok(ordersList([])) });
+    renderScreen({}, '/admin/schedule?view=list');
+    expect(await screen.findByText(/Nothing coming up/)).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'List view' })).toBeChecked();
+    await userEvent.click(screen.getByRole('radio', { name: 'Calendar view' }));
+    expect(await day('Friday, December 18')).toBeInTheDocument();
+  });
+
+  it('says when the list is cut short', async () => {
+    stubShop({ 'schedule.get': ok(schedule()), 'orders.list': ok(ordersList([summary()], true)) });
+    renderScreen({}, '/admin/schedule?view=list');
+    expect(await screen.findByText(/The Orders tab can search for the rest/)).toBeInTheDocument();
+  });
+
+  it("offers Try again when the list can't load", async () => {
+    const shop = stubShop({ 'schedule.get': ok(schedule()), 'orders.list': fail('SERVER', 'The shop script hit a problem.') });
+    renderScreen({}, '/admin/schedule?view=list');
+    expect(await screen.findByText('Couldn’t load your orders', {}, { timeout: 4000 })).toBeInTheDocument();
+    const before = sentRequests(shop).filter((request) => request.action === 'orders.list').length;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(sentRequests(shop).filter((request) => request.action === 'orders.list').length).toBeGreaterThan(before));
   });
 });

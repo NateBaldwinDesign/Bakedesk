@@ -1,9 +1,10 @@
 /**
  * The shop's own pictures in the baker's Drive: the logo (`settings.uploadLogo`, `settings.removeLogo`, SF-01) and the
- * storefront hero image (`settings.uploadHero`, `settings.removeHero`, SF-02), saved as `cover_file_id`.
+ * storefront hero image (`settings.uploadHero`, `settings.removeHero`, SF-02), saved as `cover_file_id`, and the
+ * Our story photo (`settings.uploadAboutPhoto`, `settings.removeAboutPhoto`, SF-R06), saved as `about_image_file_id`.
  */
 import type { SettingsData } from '../../src/logic/contracts';
-import { settingsUploadHeroPayload, settingsUploadLogoPayload } from '../../src/logic/setupContracts';
+import { settingsUploadAboutPhotoPayload, settingsUploadHeroPayload, settingsUploadLogoPayload } from '../../src/logic/setupContracts';
 import { PNG_BASE64 } from '../../src/logic/drive';
 import type { ShopEnv } from './Env';
 import { readSetting, shopFolder } from './DriveFolders';
@@ -11,7 +12,7 @@ import { clearStorefrontCache, getSettings } from './Settings';
 import { appendRow, logLine, parsePayload, updateRow } from './Table';
 
 interface ShopPhoto {
-  key: 'logo_file_id' | 'cover_file_id';
+  key: 'logo_file_id' | 'cover_file_id' | 'about_image_file_id';
   /** The file name without its extension, and the words for it in the Log tab. */
   file: string;
   label: string;
@@ -19,8 +20,9 @@ interface ShopPhoto {
 
 const LOGO: ShopPhoto = { key: 'logo_file_id', file: 'logo', label: 'logo' };
 const HERO: ShopPhoto = { key: 'cover_file_id', file: 'hero', label: 'hero image' };
+const ABOUT: ShopPhoto = { key: 'about_image_file_id', file: 'about', label: 'Our story photo' };
 
-/** Both pictures are public: the storefront (and the invoice, for the logo) show them. */
+/** All three pictures are public: the storefront (and the invoice, for the logo) show them. */
 function setPhoto(env: ShopEnv, photo: ShopPhoto, fileId: string): void {
   if (!updateRow(env, 'Settings', 'key', photo.key, { value: fileId })) {
     appendRow(env, 'Settings', { key: photo.key, value: fileId, public: 'TRUE' });
@@ -81,3 +83,10 @@ export function uploadHero(payload: unknown, env: ShopEnv): SettingsData {
 }
 
 export const removeHero = (_payload: unknown, env: ShopEnv): SettingsData => removePhoto(env, HERO, 'settings.removeHero');
+
+export function uploadAboutPhoto(payload: unknown, env: ShopEnv): SettingsData {
+  const { image } = parsePayload(settingsUploadAboutPhotoPayload, payload);
+  return uploadPhoto(env, ABOUT, 'settings.uploadAboutPhoto', image);
+}
+
+export const removeAboutPhoto = (_payload: unknown, env: ShopEnv): SettingsData => removePhoto(env, ABOUT, 'settings.removeAboutPhoto');

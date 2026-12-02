@@ -210,6 +210,28 @@ export const paymentMethodLabel = (method: string): string =>
 export const PAID_SO_FAR = ['none', 'deposit', 'full'] as const;
 export type PaidSoFar = (typeof PAID_SO_FAR)[number];
 
+/**
+ * Emailing the customer (P5-T04). `siteUrl` is where this site lives (like https://you.github.io/Bakedesk/), so the
+ * email can link to the customer's order page. Only https, or localhost while developing, and no `#` part.
+ */
+export const siteUrlField = z
+  .string()
+  .trim()
+  .max(300)
+  .regex(/^(https:\/\/[^\s#"'<>]+|http:\/\/localhost(:\d+)?\/[^\s#"'<>]*)$/, 'The site address isn’t valid. Reload the app and try again.')
+  .or(z.literal(''));
+
+const emailFields = {
+  email: z.boolean().default(false),
+  siteUrl: siteUrlField.default(''),
+};
+const needsSiteUrl = (input: { email: boolean; siteUrl: string }) => !input.email || input.siteUrl !== '';
+const SITE_URL_MISSING = { message: 'The site address is missing. Reload the app and try again.', path: ['siteUrl'] };
+
+/** What happened to the customer email: not asked for, sent, no email on file, Gmail's daily limit, or an error. */
+export const EMAIL_RESULTS = ['off', 'sent', 'noAddress', 'limit', 'failed'] as const;
+export type EmailResult = (typeof EMAIL_RESULTS)[number];
+
 export const ordersSavePayload = z.object({
   /** Leave out to add a new order. */
   orderId: z.string().trim().min(1).max(64).optional(),
@@ -234,7 +256,9 @@ export const ordersSavePayload = z.object({
   paidMethod: z.enum(PAYMENT_METHODS).default('venmo'),
   /** Save even though the date or an item breaks the shop's rules. */
   override: z.boolean().default(false),
-});
+  /** Editing only: email the customer the updated invoice if anything they see changed (OR-04). */
+  ...emailFields,
+}).refine(needsSiteUrl, SITE_URL_MISSING);
 export type OrdersSavePayload = z.input<typeof ordersSavePayload>;
 
 export const ordersSaveDataSchema = z.object({
@@ -244,6 +268,8 @@ export const ordersSaveDataSchema = z.object({
   orderNumber: z.string(),
   /** Plain-English reasons the order breaks the shop's rules. */
   warnings: z.array(z.string()),
+  /** The updated invoice email (OR-04); scripts before 0.47.0 leave it out. */
+  email: z.enum(EMAIL_RESULTS).optional(),
 });
 export type OrdersSaveData = z.infer<typeof ordersSaveDataSchema>;
 
@@ -289,27 +315,6 @@ export function goodProblemText(problem: GoodProblem, good: { name: string; minQ
 
 const orderIdField = z.string().trim().min(1, 'Choose an order.').max(64);
 
-/**
- * Emailing the customer (P5-T04). `siteUrl` is where this site lives (like https://you.github.io/Bakedesk/), so the
- * email can link to the customer's order page. Only https, or localhost while developing, and no `#` part.
- */
-export const siteUrlField = z
-  .string()
-  .trim()
-  .max(300)
-  .regex(/^(https:\/\/[^\s#"'<>]+|http:\/\/localhost(:\d+)?\/[^\s#"'<>]*)$/, 'The site address isn’t valid. Reload the app and try again.')
-  .or(z.literal(''));
-
-const emailFields = {
-  email: z.boolean().default(false),
-  siteUrl: siteUrlField.default(''),
-};
-const needsSiteUrl = (input: { email: boolean; siteUrl: string }) => !input.email || input.siteUrl !== '';
-const SITE_URL_MISSING = { message: 'The site address is missing. Reload the app and try again.', path: ['siteUrl'] };
-
-/** What happened to the customer email: not asked for, sent, no email on file, Gmail's daily limit, or an error. */
-export const EMAIL_RESULTS = ['off', 'sent', 'noAddress', 'limit', 'failed'] as const;
-export type EmailResult = (typeof EMAIL_RESULTS)[number];
 
 export const ordersAddPaymentPayload = z.object({
   orderId: orderIdField,
@@ -354,3 +359,7 @@ export const orderStatusDataSchema = z.object({
   email: z.enum(EMAIL_RESULTS).optional(),
 });
 export type OrderStatusData = z.infer<typeof orderStatusDataSchema>;
+
+/** The customer tapped "I sent payment" but it never arrived (OR-03). Replies with `orderStatusDataSchema`. */
+export const ordersPaymentNotReceivedPayload = z.object({ orderId: orderIdField, ...emailFields }).refine(needsSiteUrl, SITE_URL_MISSING);
+export type OrdersPaymentNotReceivedPayload = z.input<typeof ordersPaymentNotReceivedPayload>;

@@ -21,11 +21,7 @@ export interface TestEnv extends ShopEnv {
   /** Emails sent, oldest first. */
   mailbox: OutgoingEmail[];
   mailQuota: number;
-  /** The fake Telegram bot: the token it answers to, what people sent it, and what it sent (oldest first). */
-  bot: { token: string; username: string; updates: unknown[]; sent: Record<string, unknown>[] };
 }
-
-export const BOT_TOKEN = `123456789:AAH${'x1Y_'.repeat(8)}`;
 
 export interface DriveItem {
   name: string;
@@ -53,7 +49,6 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
     files: new Map(),
     mailbox: [],
     mailQuota: 100,
-    bot: { token: BOT_TOKEN, username: 'crumb_alerts_bot', updates: [], sent: [] },
     tokenInfo: {
       aud: CLIENT_ID,
       iss: 'https://accounts.google.com',
@@ -61,7 +56,6 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
       email: OWNER,
       email_verified: 'true',
     },
-    shopName: () => 'Crumb & Co',
     setupComplete: () => env.setupDone,
     timezone: () => 'America/Denver',
     markSetupComplete: () => {
@@ -180,18 +174,6 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
         env.mailbox.push(email);
         env.mailQuota -= 1;
       },
-    },
-    telegram: (botToken, method, params) => {
-      if (botToken !== env.bot.token) throw new Error('Telegram answered 401: Unauthorized.');
-      switch (method) {
-        case 'getMe':
-          return { id: 99, is_bot: true, first_name: 'Crumb alerts', username: env.bot.username };
-        case 'getUpdates':
-          return env.bot.updates;
-        case 'sendMessage':
-          env.bot.sent.push({ ...params });
-          return { message_id: env.bot.sent.length };
-      }
     },
     logError: () => undefined,
     ...overrides,

@@ -53,6 +53,14 @@ export function dropPayload(dropId: string, values: DropFormValues, ended: boole
   };
 }
 
+/**
+ * A drop ended early with End drop now stays ended until the baker changes when orders open or close;
+ * then the dates decide again, so moving the close day later reopens it.
+ */
+export function staysEnded(saved: Drop | undefined, values: DropFormValues): boolean {
+  return saved !== undefined && saved.ended && values.opensOn === saved.opensOn && values.closesOn === saved.closesOn;
+}
+
 /** The first thing to fix, in plain words, or null when the drop can be saved. */
 export function dropFormProblem(values: DropFormValues): string | null {
   if (values.name.trim() === '') return 'Give the drop a name.';

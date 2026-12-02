@@ -27,7 +27,7 @@ describe('goods.uploadImage (P3-T01 part 2)', () => {
 
     const root = env.files.get(setting('drive_root_id'));
     const goodsFolder = env.files.get(setting('drive_goods_photos_id'));
-    expect(root).toMatchObject({ name: 'BakeDesk - Crumb & Co', parentId: null, folder: true, linkShared: false });
+    expect(root).toMatchObject({ name: 'BakeDesk - Your shop', parentId: null, folder: true, linkShared: false });
     expect(goodsFolder).toMatchObject({ name: 'Goods', folder: true });
     expect(env.files.get(goodsFolder?.parentId ?? '')).toMatchObject({ name: 'Photos', parentId: setting('drive_root_id') });
 

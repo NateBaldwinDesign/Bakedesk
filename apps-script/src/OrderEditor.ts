@@ -9,6 +9,7 @@ import {
   ordersSavePayload,
   QUESTION_TYPES,
   type EditorData,
+  type EmailResult,
   type OrdersSaveData,
   type PaidSoFar,
   type FormQuestion,
@@ -16,8 +17,11 @@ import {
 import { boolCell, centsToDollars, intCell, moneyCell, textCell } from '../../src/logic/sheetCells';
 import { statusAfterPayments } from '../../src/logic/payments';
 import { orderTotals, unitPrice } from '../../src/logic/totals';
+import { amountDueNow } from '../../src/logic/invoice';
+import { orderChanges } from '../../src/logic/orderChanges';
 import { ShopError, type ShopEnv } from './Env';
 import { readGoods as readGoodRecords } from './Goods';
+import { emailCustomer, emailLook, orderLink, updatedInvoiceEmail } from './Notify';
 import { findOrder, itemsByOrder, orderRow, type OrderRow } from './Orders';
 import { newInvoiceToken } from './Payments';
 import { readRules, shopToday } from './Schedule';
@@ -272,8 +276,9 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
     const warnings: string[] = [];
     // Choices saved before options were removed (D-093) stay on the order's own lines; nothing else can add one.
     // Its saved price stays too, since a choice could cost extra.
+    const oldItems = existing ? (itemsByOrder(env).get(existing.order_id) ?? []) : [];
     const savedVariants = new Map(
-      (existing ? (itemsByOrder(env).get(existing.order_id) ?? []) : [])
+      oldItems
         .filter((item) => item.variant !== '')
         .map((item) => [`${item.good_id}\n${item.variant}`, item.unit_price]),
     );
@@ -382,6 +387,57 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
     }
     replaceItems(env, orderId, lines, input.dueDate, status);
     logLine(env, 'info', 'orders.save', `${existing ? 'Changed' : 'Added'} order ${orderNumber} for ${input.customer.name}.`);
-    return { saved: true, orderId, orderNumber, warnings };
+    const email = existing ? emailUpdatedInvoice(env, settings, input, existing, oldItems, lines, totals?.total ?? null, deposit) : 'off';
+    return { saved: true, orderId, orderNumber, warnings, email };
   });
+}
+
+const itemName = (name: string, variant: string) => (variant ? `${name} (${variant})` : name);
+
+/**
+ * Emails the customer what changed (OR-04, D-115), only when the baker asked, the invoice was already sent, the order
+ * isn't canceled or unpriced, and something the customer sees changed.
+ */
+function emailUpdatedInvoice(
+  env: ShopEnv,
+  settings: ReturnType<typeof readSettings>,
+  input: z.output<typeof ordersSavePayload>,
+  was: OrderRow,
+  oldItems: { good_name: string; variant: string; qty: number | null }[],
+  lines: OrderLine[],
+  total: number | null,
+  deposit: number | null,
+): EmailResult {
+  if (!input.email || was.invoice_sent_at === '' || was.status === 'Canceled' || total === null) return 'off';
+  const changes = orderChanges(
+    {
+      dueDate: was.due_date,
+      dueTime: was.due_time,
+      fulfillment: was.fulfillment,
+      address: was.address,
+      items: oldItems.map((item) => ({ name: itemName(item.good_name, item.variant), qty: item.qty ?? 0 })),
+      total: was.total,
+      deposit: was.deposit_required,
+    },
+    {
+      dueDate: input.dueDate,
+      dueTime: input.dueTime,
+      fulfillment: input.fulfillment,
+      address: input.address,
+      items: lines.map((line) => ({ name: itemName(line.goodName, line.variant), qty: line.qty })),
+      total,
+      deposit,
+    },
+  );
+  if (changes.length === 0) return 'off';
+  const look = emailLook(env, settings);
+  const content = updatedInvoiceEmail(look, {
+    customerName: input.customer.name,
+    orderNumber: was.order_number,
+    changes,
+    total,
+    amountDue: amountDueNow({ total, deposit, paid: was.amount_paid ?? 0 }),
+    link: orderLink(input.siteUrl, was.invoice_token),
+  });
+  return emailCustomer(env, input.customer.email, look, content, `the updated invoice for order ${was.order_number}`);
 }

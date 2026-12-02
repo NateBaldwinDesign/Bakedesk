@@ -15,6 +15,7 @@ const SHOP = `AKfycb${'f'.repeat(60)}`;
 
 const settings = (values: Record<string, string> = {}): SettingsData => ({
   settings: {
+    business_name: 'Crumb & Co',
     about_text: 'Small-batch sourdough from my home kitchen.',
     policies_text: 'Orders need 3 days notice.',
     contact_email: 'hello@crumb.example',
@@ -61,20 +62,17 @@ afterEach(() => {
 });
 
 describe('StorefrontContentScreen', () => {
-  it.each(['light', 'dark'] as const)('shows the saved words and links, and saves changes, in %s mode', async (colorScheme) => {
+  it.each(['light', 'dark'] as const)('shows the saved words and saves changes, leaving brand details to Brand, in %s mode', async (colorScheme) => {
     const shop = stubShop({ 'settings.get': ok(settings()), 'faq.list': ok({ faq: [] }), 'settings.save': ok(settings()) });
     renderScreen({ colorScheme, accent: '#2255aa' });
-    const about = await screen.findByRole('textbox', { name: 'About your shop' });
-    expect(about).toHaveValue('Small-batch sourdough from my home kitchen.');
-    expect(screen.getByRole('textbox', { name: 'Policies' })).toHaveValue('Orders need 3 days notice.');
-    expect(screen.getByRole('textbox', { name: 'Email to show customers' })).toHaveValue('hello@crumb.example');
-    expect(screen.getByRole('textbox', { name: 'Link 1 name' })).toHaveValue('Instagram');
+    expect(await screen.findByRole('textbox', { name: 'Policies' })).toHaveValue('Orders need 3 days notice.');
     expect(screen.getByRole('link', { name: 'Back to Settings' })).toBeInTheDocument();
+    for (const moved of ['Shop name', 'Our story', 'About your shop', 'Email to show customers', 'Link 1 name']) {
+      expect(screen.queryByRole('textbox', { name: moved })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole('heading', { name: 'Logo' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Our story photo' })).not.toBeInTheDocument();
 
-    await userEvent.type(screen.getByRole('textbox', { name: 'Phone to show customers' }), '555-0100');
-    await userEvent.click(screen.getByRole('button', { name: 'Add a link' }));
-    await userEvent.type(screen.getByRole('textbox', { name: 'Link 2 name' }), 'Facebook');
-    await userEvent.type(screen.getByRole('textbox', { name: 'Link 2 web address' }), 'facebook.com/crumb');
     await userEvent.type(screen.getByRole('textbox', { name: 'Pickup address' }), '12 Oak St');
     await userEvent.click(screen.getByRole('switch', { name: /Offer delivery/ }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Terms' }), 'No refunds after baking.');
@@ -87,19 +85,80 @@ describe('StorefrontContentScreen', () => {
       delivery_on: 'TRUE',
       terms_text: 'No refunds after baking.',
       terms_required: 'TRUE',
-      about_text: 'Small-batch sourdough from my home kitchen.',
       policies_text: 'Orders need 3 days notice.',
-      contact_email: 'hello@crumb.example',
-      contact_phone: '555-0100',
-      social_links_json: JSON.stringify([
-        { label: 'Instagram', url: 'https://instagram.com/crumb' },
-        { label: 'Facebook', url: 'https://facebook.com/crumb' },
-      ]),
       announcement_text: '',
       announcement_on: 'FALSE',
       announcement_from: '',
       announcement_until: '',
+      tagline: '',
+      hero_text: '',
+      hero_show_lead_time: 'TRUE',
+      hero_show_handoff: 'TRUE',
+      lead_time_days: '3',
+      cta_on: 'TRUE',
+      cta_title: '',
+      cta_text: '',
+      cta_button: '',
     });
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'edits the top of the storefront, the days ahead and the special request panel in %s mode (SF-R06)',
+    async (colorScheme) => {
+      const shop = stubShop({
+        'settings.get': ok(settings({ tagline: 'Small-batch bakes', lead_time_days: '3', delivery_on: 'FALSE', cta_on: 'TRUE' })),
+        'faq.list': ok({ faq: [] }),
+        'settings.save': ok(settings()),
+      });
+      renderScreen({ colorScheme, accent: '#2255aa' });
+      const headline = await screen.findByRole('textbox', { name: 'Headline' });
+      expect(headline).toHaveValue('Small-batch bakes');
+      expect(screen.getByRole('switch', { name: /Show “Order 3 days ahead”/ })).toBeChecked();
+      expect(screen.getByRole('switch', { name: /Show “Pickup only”/ })).toBeChecked();
+
+      await userEvent.click(screen.getByRole('switch', { name: /Offer delivery/ }));
+      expect(screen.getByRole('switch', { name: /Show “Pickup or delivery”/ })).toBeInTheDocument();
+      const days = screen.getByRole('textbox', { name: 'Days ahead to order' });
+      await userEvent.clear(days);
+      await userEvent.type(days, '1');
+      expect(screen.getByRole('switch', { name: /Show “Order 1 day ahead”/ })).toBeInTheDocument();
+
+      await userEvent.clear(headline);
+      await userEvent.type(headline, 'Pies worth the wait');
+      await userEvent.type(screen.getByRole('textbox', { name: 'Description' }), 'Baked to order in Maple Grove.');
+      await userEvent.click(screen.getByRole('switch', { name: /Show “Order 1 day ahead”/ }));
+      await userEvent.type(screen.getByRole('textbox', { name: 'Panel heading' }), 'Planning a party?');
+      await userEvent.type(screen.getByRole('textbox', { name: 'Panel text' }), 'Ask about trays.');
+      await userEvent.type(screen.getByRole('textbox', { name: 'Button words' }), 'Ask me');
+      await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
+
+      expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
+      expect(savedValues(shop)).toMatchObject({
+        tagline: 'Pies worth the wait',
+        hero_text: 'Baked to order in Maple Grove.',
+        hero_show_lead_time: 'FALSE',
+        hero_show_handoff: 'TRUE',
+        lead_time_days: '1',
+        delivery_on: 'TRUE',
+        cta_on: 'TRUE',
+        cta_title: 'Planning a party?',
+        cta_text: 'Ask about trays.',
+        cta_button: 'Ask me',
+      });
+    },
+  );
+
+  it('hides the panel words when the special request panel is off, and needs a whole number of days', async () => {
+    const shop = stubShop({ 'settings.get': ok(settings({ cta_on: 'FALSE' })), 'faq.list': ok({ faq: [] }), 'settings.save': ok(settings()) });
+    renderScreen();
+    const panel = await screen.findByRole('switch', { name: /Show the special request panel/ });
+    expect(panel).not.toBeChecked();
+    expect(screen.queryByRole('textbox', { name: 'Panel heading' })).not.toBeInTheDocument();
+
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Days ahead to order' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
+    expect(await screen.findByText('Add a number of days, 0 or more')).toBeInTheDocument();
+    expect(sentRequests(shop).some((r) => r.action === 'settings.save')).toBe(false);
   });
 
   it.each(['light', 'dark'] as const)('edits the news banner in %s mode', async (colorScheme) => {
@@ -147,30 +206,6 @@ describe('StorefrontContentScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
     expect(await screen.findByText('Add the banner text, or turn the banner off')).toBeInTheDocument();
     expect(sentRequests(shop).some((r) => r.action === 'settings.save')).toBe(false);
-  });
-
-  it('asks for https:// links and a real email before saving', async () => {
-    const shop = stubShop({ 'settings.get': ok(settings()), 'faq.list': ok({ faq: [] }) });
-    renderScreen();
-    const url = await screen.findByRole('textbox', { name: 'Link 1 web address' });
-    await userEvent.clear(url);
-    await userEvent.type(url, 'instagram.com/crumb');
-    const email = screen.getByRole('textbox', { name: 'Email to show customers' });
-    await userEvent.clear(email);
-    await userEvent.type(email, 'hello');
-    await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
-    expect(await screen.findByText('Start the web address with https://')).toBeInTheDocument();
-    expect(screen.getByText('Use an email address like you@example.com')).toBeInTheDocument();
-    expect(sentRequests(shop).some((r) => r.action === 'settings.save')).toBe(false);
-  });
-
-  it('allows up to 8 links and removes one', async () => {
-    const eight = Array.from({ length: 8 }, (_, i) => ({ label: `Site ${i + 1}`, url: `https://example.com/${i}` }));
-    stubShop({ 'settings.get': ok(settings({ social_links_json: JSON.stringify(eight) })), 'faq.list': ok({ faq: [] }) });
-    renderScreen();
-    expect(await screen.findByRole('button', { name: 'Add a link' })).toBeDisabled();
-    await userEvent.click(screen.getByRole('button', { name: 'Remove link 8' }));
-    expect(screen.getByRole('button', { name: 'Add a link' })).toBeEnabled();
   });
 
   it('adds a question from the FAQ sheet', async () => {

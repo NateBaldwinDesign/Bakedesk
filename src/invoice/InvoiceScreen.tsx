@@ -270,39 +270,44 @@ function OrderPage({ shopId, token, invoice }: { shopId: string; token: string; 
     ? `${longDate(order.dueDate)}${order.dueTime ? `, ${clockTime(order.dueTime)}` : ''}`
     : 'Day to be set';
   return (
-    <Stack gap="lg">
-      <Group gap="sm" wrap="nowrap">
-        {shop.logoUrl && <Image src={shop.logoUrl} alt="" w={48} h={48} radius="md" />}
-        <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
-          {shop.name}
-        </Text>
-      </Group>
-      <Stack gap="xs">
-        <Title order={1}>Order {order.orderNumber}</Title>
-        <Group gap="xs">
-          <Badge color={status.color}>{status.label}</Badge>
-        </Group>
-        <Text style={{ overflowWrap: 'anywhere' }}>For {order.customerName}</Text>
+    <Stack gap="section">
+      <Stack gap="lg">
+        {/* The logo and name lead back to the storefront (SF-09). */}
+        <Anchor component={Link} to="/" c="inherit" underline="hover" style={{ alignSelf: 'flex-start' }}>
+          <Group gap="sm" wrap="nowrap" mih={44}>
+            {shop.logoUrl && <Image src={shop.logoUrl} alt="" w={48} h={48} radius="md" />}
+            <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
+              {shop.name}
+            </Text>
+          </Group>
+        </Anchor>
+        <Stack gap="xs">
+          <Title order={1}>Order {order.orderNumber}</Title>
+          <Group gap="xs">
+            <Badge color={status.color}>{status.label}</Badge>
+          </Group>
+          <Text style={{ overflowWrap: 'anywhere' }}>For {order.customerName}</Text>
+        </Stack>
+        {!online && (
+          <Alert color={STATUS_COLOR.warning} title="You’re offline" role="status">
+            This page may be out of date until you’re back online.
+          </Alert>
+        )}
+        {order.status === 'Canceled' && (
+          <Alert
+            color={STATUS_COLOR.error}
+            title={order.canceledByCustomer ? 'You canceled this order' : 'This order was canceled'}
+            role="status"
+          >
+            Contact {shop.name} if you have questions.
+          </Alert>
+        )}
+        {order.status === 'Request' && !order.invoiceSent && (
+          <Alert title="We got your order" role="status">
+            {shop.name} will check it and send your invoice. Prices here are an estimate until then.
+          </Alert>
+        )}
       </Stack>
-      {!online && (
-        <Alert color={STATUS_COLOR.warning} title="You’re offline" role="status">
-          This page may be out of date until you’re back online.
-        </Alert>
-      )}
-      {order.status === 'Canceled' && (
-        <Alert
-          color={STATUS_COLOR.error}
-          title={order.canceledByCustomer ? 'You canceled this order' : 'This order was canceled'}
-          role="status"
-        >
-          Contact {shop.name} if you have questions.
-        </Alert>
-      )}
-      {order.status === 'Request' && !order.invoiceSent && (
-        <Alert title="We got your order" role="status">
-          {shop.name} will check it and send your invoice. Prices here are an estimate until then.
-        </Alert>
-      )}
       <Stack gap={4} component="section" aria-label="When and where">
         <Title order={2}>{order.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}</Title>
         <Text>{when}</Text>
@@ -322,10 +327,12 @@ function OrderPage({ shopId, token, invoice }: { shopId: string; token: string; 
           />
         </Stack>
       )}
-      <Text size="sm" c="dimmed">
-        Save this page’s link to check your order any time.
-      </Text>
-      {invoice.canCancel && <CancelOrder shopId={shopId} token={token} />}
+      <Stack gap="md">
+        <Text size="sm" c="dimmed">
+          Save this page’s link to check your order any time.
+        </Text>
+        {invoice.canCancel && <CancelOrder shopId={shopId} token={token} />}
+      </Stack>
       {(shop.contactEmail || shop.contactPhone) && (
         <Stack gap={4} component="section" aria-label="Contact">
           <Title order={2}>Questions?</Title>

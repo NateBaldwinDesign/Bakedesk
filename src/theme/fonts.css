@@ -1,11 +1,19 @@
-/* Fonts (D-071). Only the Latin files are loaded, so the app precaches two small fonts. */
-/* Caladea, the heading font. Headings are always bold, so only the 700 weight is loaded. */
+/* Fonts (D-071). Only the Latin files are loaded, so the app precaches small fonts. */
+/* Caladea, the heading font. Headings are bold; the storefront's big display headings use the regular weight (D-098). */
 @font-face {
   font-family: 'Caladea';
   font-style: normal;
   font-display: swap;
   font-weight: 700;
   src: url('@fontsource/caladea/files/caladea-latin-700-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Caladea';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('@fontsource/caladea/files/caladea-latin-400-normal.woff2') format('woff2');
 }
 
 /* Source Sans 3, the body font. One variable file covers every weight. */

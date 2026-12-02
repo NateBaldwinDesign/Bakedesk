@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { AppProviders } from '../../AppProviders';
 import { renderWithProviders } from '../../../tests/renderWithProviders';
 import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/fakeShop';
 import type { SettingsData } from '../../logic/contracts';
-import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
+import { buildShopTheme, DEFAULT_ACCENT, DEFAULT_TINT } from '../../logic/theme';
 import { resolveShopTheme } from '../../theme/ShopThemeProvider';
 import { saveSessionToken } from '../auth/session';
 import { AppearanceScreen } from './AppearanceScreen';
@@ -15,11 +15,13 @@ const SHOP = `AKfycb${'b'.repeat(60)}`;
 const TERRACOTTA = '#B5552F';
 const WHEAT = '#C9A66B';
 
-const settingsFor = (accent: string, accentInvalid = false): SettingsData => ({
-  settings: { accent_color: accent },
+const SAGE = '#638E59';
+
+const settingsFor = (accent: string, accentInvalid = false, tint = ''): SettingsData => ({
+  settings: { accent_color: accent, tint_color: tint },
   accentColor: accent,
   accentInvalid,
-  theme: buildShopTheme(accent),
+  theme: buildShopTheme(accent, tint || DEFAULT_TINT),
 });
 
 const screenAtRoute = (
@@ -64,6 +66,72 @@ describe('AppearanceScreen', () => {
       payload: { values: { accent_color: WHEAT } },
     });
     expect(resolveShopTheme(undefined, SHOP).accent).toBe(WHEAT);
+  });
+
+  it.each(['light', 'dark'] as const)('picks a background tint apart from the accent and saves both in %s mode', async (colorScheme) => {
+    const shop = stubShop({
+      'settings.get': ok(settingsFor(TERRACOTTA)),
+      'settings.save': ok(settingsFor(TERRACOTTA, false, SAGE)),
+    });
+    renderScreen({ colorScheme, accent: TERRACOTTA });
+    expect(await screen.findByLabelText('Tint color')).toHaveValue(DEFAULT_TINT);
+    expect(screen.getByRole('button', { name: 'Use the Warm tint' })).toHaveAttribute('aria-pressed', 'true');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Use the Sage tint' }));
+    expect(screen.getByLabelText('Tint color')).toHaveValue(SAGE);
+    expect(screen.getByLabelText('Accent color')).toHaveValue(TERRACOTTA);
+    await userEvent.click(screen.getByRole('button', { name: 'Save colors' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).at(-1)).toMatchObject({ payload: { values: { accent_color: TERRACOTTA, tint_color: SAGE } } }),
+    );
+  });
+
+  it.each(['light', 'dark'] as const)('keeps the exact color on light-mode buttons when asked, in %s mode', async (colorScheme) => {
+    const shop = stubShop({ 'settings.get': ok(settingsFor(WHEAT)), 'settings.save': ok(settingsFor(WHEAT)) });
+    renderScreen({ colorScheme, accent: WHEAT });
+    const light = await screen.findByRole('radiogroup', { name: 'Light mode buttons' });
+    const dark = screen.getByRole('radiogroup', { name: 'Dark mode buttons' });
+    expect(within(light).getByRole('radio', { name: 'Adjusted' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Save colors' })).toBeDisabled();
+
+    await userEvent.click(within(light).getByRole('radio', { name: 'My color' }));
+    expect(within(dark).getByRole('radio', { name: 'Adjusted' })).toBeChecked();
+    // Light-mode buttons now use Wheat itself, so there is nothing left to explain.
+    expect(screen.queryByText('We adjusted your color slightly so text and buttons stay easy to read.')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save colors' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).at(-1)).toMatchObject({
+        payload: { values: { accent_color: WHEAT, exact_buttons_light: 'TRUE', exact_buttons_dark: 'FALSE' } },
+      }),
+    );
+  });
+
+  it('turns the tint off with None', async () => {
+    const shop = stubShop({ 'settings.get': ok(settingsFor(DEFAULT_ACCENT)), 'settings.save': ok(settingsFor(DEFAULT_ACCENT, false, 'none')) });
+    renderScreen();
+    await userEvent.click(await screen.findByRole('button', { name: 'Use the None tint' }));
+    expect(screen.getByLabelText('Tint color')).toHaveValue('');
+    await userEvent.click(screen.getByRole('button', { name: 'Save colors' }));
+    await waitFor(() => expect(sentRequests(shop).at(-1)).toMatchObject({ payload: { values: { tint_color: 'none' } } }));
+  });
+
+  it('shows a color picker for any tint only when asked', async () => {
+    stubShop({ 'settings.get': ok(settingsFor(DEFAULT_ACCENT)) });
+    renderScreen();
+    await userEvent.click(await screen.findByRole('button', { name: 'Pick any color' }));
+    expect(screen.getByRole('button', { name: 'Hide color picker' })).toHaveAttribute('aria-expanded', 'true');
+    const input = screen.getByLabelText('Tint color');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'beige');
+    expect(screen.getByText(`Use a color like ${DEFAULT_TINT}.`)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save colors' })).toBeDisabled();
+  });
+
+  it("explains when the Sheet's tint couldn't be read", async () => {
+    stubShop({ 'settings.get': ok(settingsFor(DEFAULT_ACCENT, false, 'beige')) });
+    renderScreen();
+    expect(await screen.findByText("Your Sheet's tint couldn't be read")).toBeInTheDocument();
+    expect(screen.getByLabelText('Tint color')).toHaveValue(DEFAULT_TINT);
   });
 
   it('resets to the default rust red', async () => {

@@ -20,7 +20,6 @@ import {
   useMatches,
 } from '@mantine/core';
 import { useForm, type UseFormReturnType } from '@mantine/form';
-import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconChevronLeft, IconPlus } from '@tabler/icons-react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -41,6 +40,7 @@ import { EditPage } from '../../components/EditPage';
 import { findByName, saveCategory, saveTag, storeCategories, storeTags } from '../settings/categoriesApi';
 import { NameSheet, type NameValues } from '../settings/NameSheet';
 import classes from './GoodEditor.module.css';
+import { showSaved } from '../../components/savedToast';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
@@ -76,7 +76,7 @@ function useAddNew(shopId: string, noun: 'category' | 'tag', onAdded: (id: strin
     },
     onSuccess: (id, { name }) => {
       if (id) onAdded(id);
-      notifications.show({ color: STATUS_COLOR.success, message: `${name} added` });
+      showSaved(`${name} added`);
       setOpened(false);
     },
   });
@@ -380,7 +380,7 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
       storeGoods(queryClient, shopId, result);
       // The order form lists goods too.
       void queryClient.invalidateQueries({ queryKey: ordersKey(shopId) });
-      notifications.show({ color: STATUS_COLOR.success, message: `${values.name.trim()} saved` });
+      showSaved(`${values.name.trim()} saved`);
       void navigate('/admin/goods');
     },
   });
@@ -438,7 +438,7 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
             )
           }
         >
-          <Stack gap="xl">
+          <Stack gap="section">
             <GoodHeader
               shopId={shopId}
               form={form}

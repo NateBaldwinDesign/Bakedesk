@@ -19,6 +19,32 @@
   min-height: 2.75rem;
 }
 
+/* The selected segment stands out from the track: an outline of at least 3:1 and stronger, bolder text.
+   The track is the raised surface (Mantine's gray-1 left unselected text below 4.5:1 in light mode). */
+.segmentRoot {
+  border: 1px solid var(--bd-color-border);
+  background-color: var(--bd-color-surface-raised);
+}
+
+.segmentIndicator,
+.segmentLabel[data-active]::before {
+  border: 1px solid var(--bd-color-border-strong);
+  background-color: var(--bd-color-surface-floating);
+}
+
+.segmentLabel {
+  color: var(--bd-color-text-subtle);
+}
+
+.segmentLabel:not([data-active], [data-disabled], [data-read-only]):hover {
+  color: var(--bd-color-text);
+}
+
+.segmentLabel[data-active] {
+  color: var(--bd-color-text);
+  font-weight: 700;
+}
+
 /* Toasts sit above the bottom tab bar when there is one (plan Section 14.1).
    Mantine renders a root for every position, so only bottom roots get this;
    on a top root it would stretch an invisible box over the page and block taps. */
@@ -41,5 +67,6 @@
 
 /* Large Caladea headings sit a little tighter. */
 .title {
+  color: var(--bd-color-text-heading);
   letter-spacing: -0.01em;
 }

@@ -1,62 +1,66 @@
 import { describe, expect, it } from 'vitest';
-import { invoiceEmail, orderLink, paymentEmail, type EmailLook } from './Notify';
+import { emailsTestDataSchema } from '../../src/logic/alertContracts';
+import type { ApiResponse } from '../../src/logic/contracts';
+import { emailLook } from './Notify';
+import { readSettings } from './Settings';
+import { OWNER, signedInShop } from './testEnv';
 
-const look: EmailLook = {
-  shopName: 'Crumb & Co',
-  accent: '#4f5d2f',
-  textOnAccent: '#fafaf5',
-  text: '#1c1d18',
-  border: '#c9cabd',
-  replyTo: 'hello@crumb.example',
-};
-const LINK = `https://baker.github.io/Bakedesk/#/i/${'T'.repeat(32)}`;
+const errorOf = (reply: ApiResponse) => (reply.ok ? null : reply.error);
 
-describe('customer emails (P5-T04)', () => {
-  it('builds the invoice email in the shop’s colors, with the amount due and a pay button', () => {
-    const email = invoiceEmail(look, {
-      customerName: 'Ada <b>Lovelace</b>',
-      orderNumber: '2026-0001',
-      total: 3000,
-      amountDue: 1500,
-      dueDate: '2026-12-19',
-      link: LINK,
+describe('email settings (EM-01)', () => {
+  it('starts new shops with a soft band, accent buttons and “Thank you”', async () => {
+    const { env } = await signedInShop();
+    const settings = readSettings(env);
+    expect(settings).toMatchObject({ email_header_color: 'soft', email_button_color: 'accent', email_header_style: 'band', email_signoff: 'Thank you', email_background: 'page' });
+  });
+
+  it('saves the baker’s choices and uses them in emails', async () => {
+    const { env, call } = await signedInShop();
+    const saved = call('settings.save', {
+      values: { business_name: 'Crumb', email_header_color: 'accent', email_button_color: 'contrast', email_header_style: 'plain', email_signoff: 'Warmly,\nAnna', email_background: ' #c8e0f0 ' },
     });
-    expect(email.subject).toBe('Your invoice for order 2026-0001 from Crumb & Co');
-    expect(email.htmlBody).toContain('background:#4f5d2f;color:#fafaf5');
-    expect(email.htmlBody).toContain('Crumb &amp; Co');
-    expect(email.htmlBody).toContain('Ada &lt;b&gt;Lovelace&lt;/b&gt;');
-    expect(email.htmlBody).not.toContain('<b>Lovelace');
-    expect(email.htmlBody).toContain(`href="${LINK}"`);
-    expect(email.htmlBody).toContain('View and pay');
-    expect(email.htmlBody).toContain('Saturday, December 19');
-    expect(email.body).toContain('Total: $30.00');
-    expect(email.body).toContain('Due now: $15.00');
-    expect(email.body).toContain(LINK);
+    expect(saved.ok).toBe(true);
+    const settings = readSettings(env);
+    expect(settings.email_signoff).toBe('Warmly, Anna');
+    expect(settings.email_background).toBe('#C8E0F0');
+    const look = emailLook(env, settings);
+    expect(look).toMatchObject({ shopName: 'Crumb', headerStyle: 'plain', signoff: 'Warmly, Anna' });
+    expect(look.light.page).toBe('#C8E0F0');
   });
 
-  it('leaves out the amount due and day when there are none', () => {
-    const email = invoiceEmail(look, { customerName: 'Ada', orderNumber: '7', total: 3000, amountDue: 0, dueDate: null, link: LINK });
-    expect(email.body).not.toContain('Due now');
-    expect(email.body).not.toContain('For ');
-    expect(email.htmlBody).toContain('View your order');
+  it('refuses choices that aren’t on the list and sign-offs that are too long', async () => {
+    const { call } = await signedInShop();
+    expect(errorOf(call('settings.save', { values: { email_header_color: 'purple' } }))?.code).toBe('BAD_REQUEST');
+    expect(errorOf(call('settings.save', { values: { email_signoff: 'x'.repeat(81) } }))?.code).toBe('BAD_REQUEST');
+    expect(errorOf(call('settings.save', { values: { email_background: 'blue' } }))?.code).toBe('BAD_REQUEST');
+  });
+});
+
+describe('emails.test (EM-01)', () => {
+  it('sends the owner a sample invoice in the shop’s email design', async () => {
+    const { env, call } = await signedInShop();
+    call('settings.save', { values: { business_name: 'Crumb & Co' } });
+    const reply = call('emails.test');
+    expect(reply.ok && emailsTestDataSchema.parse(reply.data)).toEqual({ email: 'sent' });
+    const email = env.mailbox.at(-1);
+    expect(email?.to).toBe(OWNER);
+    expect(email?.subject).toBe('Crumb & Co: Invoice 2026-0006 (test)');
+    expect(email?.htmlBody).toContain('prefers-color-scheme: dark');
+    expect(email?.htmlBody).toContain('Thank you');
   });
 
-  it('builds the payment email with the balance, or Paid in full', () => {
-    const part = paymentEmail(look, { customerName: 'Ada', orderNumber: '7', amount: 1500, paid: 1500, balance: 1500, link: LINK });
-    expect(part.subject).toBe('Payment received for order 7 from Crumb & Co');
-    expect(part.body).toContain('We got your payment of $15.00');
-    expect(part.body).toContain('Balance due: $15.00');
-    expect(part.htmlBody).toContain('View your order and receipt');
-    const full = paymentEmail(look, { customerName: 'Ada', orderNumber: '7', amount: 1500, paid: 3000, balance: 0, link: LINK });
-    expect(full.body).toContain('Paid in full');
+  it('says when Gmail’s daily limit is reached', async () => {
+    const { env, call } = await signedInShop();
+    env.mailQuota = 0;
+    const reply = call('emails.test');
+    expect(reply.ok && reply.data).toEqual({ email: 'limit' });
+    expect(env.mailbox).toHaveLength(0);
   });
 
-  it('keeps line breaks out of the subject', () => {
-    const email = paymentEmail({ ...look, shopName: 'Crumb\r\nBcc: x@y.z' }, { customerName: 'A', orderNumber: '7', amount: 1, paid: 1, balance: 0, link: LINK });
-    expect(email.subject).not.toMatch(/[\r\n]/);
-  });
-
-  it('builds the order link from the site address', () => {
-    expect(orderLink('https://baker.github.io/Bakedesk/', 'abc')).toBe('https://baker.github.io/Bakedesk/#/i/abc');
+  it('needs the owner to be signed in', async () => {
+    const { env } = await signedInShop();
+    const { handleRequest } = await import('./Main');
+    expect(errorOf(handleRequest(JSON.stringify({ action: 'emails.test' }), env))?.code).toBe('UNAUTHORIZED');
+    expect(env.mailbox).toHaveLength(0);
   });
 });

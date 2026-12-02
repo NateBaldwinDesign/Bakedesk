@@ -10,6 +10,7 @@ import { ORDER_VIEWS } from '../../logic/orderContracts';
 import { GOODS_STATUS_LABELS, GOODS_STATUS_VIEWS, goodsStatusPath, readGoodsStatus } from '../goods/goodsViewParam';
 import { useLatestRequestCount } from '../orders/ordersApi';
 import { ORDER_VIEW_LABELS, orderViewPath, readOrderView } from '../orders/orderViewParam';
+import { SCHEDULE_PAGES } from '../schedule/ScheduleHeader';
 import { ADMIN_TABS } from './AdminShell';
 import classes from './SideNav.module.css';
 
@@ -63,7 +64,15 @@ function useSectionLinks(shopId: string): Partial<Record<(typeof ADMIN_TABS)[num
     to: goodsStatusPath(status),
     active: goodsStatus === status,
   }));
-  return { '/admin/orders': orders, '/admin/goods': goods };
+
+  const onDrops = pathname.startsWith('/admin/schedule/drops');
+  const schedule: SubLink[] = SCHEDULE_PAGES.map((page) => ({
+    key: page.value,
+    label: page.label,
+    to: page.to,
+    active: page.value === 'drops' ? onDrops : pathname === '/admin/schedule',
+  }));
+  return { '/admin/orders': orders, '/admin/schedule': schedule, '/admin/goods': goods };
 }
 
 export function SideNav({ shopId }: { shopId: string }) {

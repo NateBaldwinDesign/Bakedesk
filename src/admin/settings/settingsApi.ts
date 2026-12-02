@@ -1,7 +1,7 @@
 /** The shop's settings, read and saved through the shop script (plan Section 15.6). */
 import { useQuery } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
-import { alertsConnectDataSchema, alertsTestDataSchema, type AlertsSaveInput } from '../../logic/alertContracts';
+import { alertsTestDataSchema, emailsTestDataSchema, type AlertsSaveInput } from '../../logic/alertContracts';
 import { backupRunDataSchema } from '../../logic/backupContracts';
 import { settingsDataSchema } from '../../logic/contracts';
 import { DRIVE_FILE_ID, drivePhotoUrl } from '../../logic/drive';
@@ -38,6 +38,15 @@ export const uploadHero = async (shopId: string, payload: SettingsUploadHeroInpu
 export const removeHero = async (shopId: string) =>
   (await adminCall(shopId, 'settings.removeHero', { schema: settingsDataSchema, payload: {} })).data;
 
+/** The Our story photo's link, or '' when Settings has none (SF-R06). */
+export const aboutPhotoUrl = (settings: Record<string, string>): string => photoUrl(settings.about_image_file_id);
+
+export const uploadAboutPhoto = async (shopId: string, payload: SettingsUploadHeroInput) =>
+  (await adminCall(shopId, 'settings.uploadAboutPhoto', { schema: settingsDataSchema, payload })).data;
+
+export const removeAboutPhoto = async (shopId: string) =>
+  (await adminCall(shopId, 'settings.removeAboutPhoto', { schema: settingsDataSchema, payload: {} })).data;
+
 /** No point retrying a refusal: an out-of-date shop script answers NOT_FOUND, a signed-out device UNAUTHORIZED. */
 const worthRetrying = (failures: number, error: unknown) =>
   !(error instanceof ApiError && (error.code === 'NOT_FOUND' || error.code === 'UNAUTHORIZED')) && failures < 1;
@@ -57,8 +66,9 @@ export const saveAlerts = async (shopId: string, input: AlertsSaveInput) =>
 export const sendTestAlert = async (shopId: string) =>
   (await adminCall(shopId, 'alerts.test', { schema: alertsTestDataSchema, payload: {} })).data;
 
-export const connectTelegram = async (shopId: string) =>
-  (await adminCall(shopId, 'alerts.connectTelegram', { schema: alertsConnectDataSchema, payload: {} })).data;
 
 export const runBackup = async (shopId: string) =>
   (await adminCall(shopId, 'backup.run', { schema: backupRunDataSchema, payload: {} })).data;
+
+export const sendTestEmail = async (shopId: string) =>
+  (await adminCall(shopId, 'emails.test', { schema: emailsTestDataSchema, payload: {} })).data;

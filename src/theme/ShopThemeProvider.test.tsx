@@ -10,6 +10,7 @@ import {
   Radio,
   SegmentedControl,
   Select,
+  Stack,
   Stepper,
   Switch,
   Tabs,
@@ -129,7 +130,8 @@ describe('iPhone size rules', () => {
         <Switch label="Open for orders" />
       </>,
     );
-    expect(screen.getByText('Requests').closest('label')?.className).toMatch(/_touchControl_/);
+    expect(screen.getByText('Requests').closest('label')?.className).toMatch(/_touchControl_.*_segmentLabel_/);
+    expect(screen.getByText('Requests').closest('.mantine-SegmentedControl-root')?.className).toMatch(/_segmentRoot_/);
     expect(screen.getByRole('tab', { name: 'Photos' }).className).toMatch(/_touchControl_/);
     for (const label of ['Gluten free', 'Pickup', 'Open for orders']) {
       expect(screen.getByText(label).className, label).toMatch(/_touchLabel_/);
@@ -149,6 +151,15 @@ describe('iPhone size rules', () => {
     expect(root.getAttribute('data-size') ?? root.querySelector('[data-size]')?.getAttribute('data-size')).toBe('sm');
     expect(container.querySelector('[data-with-thumb-indicator]')).toBeNull();
     expect((container.querySelector('.mantine-Switch-track') as HTMLElement).className).toMatch(/_switchTrack_/);
+  });
+});
+
+describe('section gap', () => {
+  it('spaces major sections 32 px apart on phones and 48 px from tablet width up', () => {
+    const { container } = renderWithProviders(<Stack gap="section" />);
+    const stack = container.querySelector('.mantine-Stack-root') as HTMLElement;
+    expect(styleOf(stack).getPropertyValue('--stack-gap')).toBe('var(--mantine-spacing-section)');
+    expect(injectedCss()).toContain('--mantine-spacing-section: clamp(2rem, 1rem + 4vw, 3rem)');
   });
 });
 

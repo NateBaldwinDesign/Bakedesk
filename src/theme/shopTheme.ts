@@ -37,6 +37,7 @@ export function bakedeskVariables(r: ModeRoles): Vars {
     '--bd-color-surface-raised': r.raised,
     '--bd-color-surface-floating': r.floating,
     '--bd-color-text': r.text,
+    '--bd-color-text-heading': r.textHeading ?? r.text,
     '--bd-color-text-subtle': r.textSubtle,
     '--bd-color-text-disabled': r.textDisabled,
     '--bd-color-border': r.border,
@@ -183,6 +184,40 @@ export function toMantine(shop: ShopTheme): MantineShopTheme {
       dark: modeVariables(roles.dark),
     }),
   };
+}
+
+const declarations = (vars: Vars) =>
+  Object.entries(vars)
+    .map(([name, value]) => `${name}: ${value};`)
+    .join(' ');
+
+/** The `<html>` attribute that turns on the increased-contrast colors (Chromagentic's own switch). */
+export const CONTRAST_ATTRIBUTE = 'data-contrast';
+
+/** Text and border roles that stay readable on any shop background, so they can stand in for a missing high-contrast theme. */
+const NEUTRAL_CONTRAST_ROLES = ['text', 'textHeading', 'textSubtle', 'textDisabled', 'border', 'borderStrong'] as const;
+
+/**
+ * The shop's own increased-contrast colors. Themes saved by scripts before 0.44.0 have none, so until the script
+ * is updated they keep the shop's colors with `fallback`'s high-contrast text and borders (near-black or near-white).
+ */
+export function highContrastRoles(shop: ShopTheme, fallback: ShopTheme): ShopTheme['roles'] {
+  if (shop.highContrast) return shop.highContrast;
+  const borrow = (scheme: ColorSchemeName): ModeRoles => {
+    const strong = fallback.highContrast?.[scheme] ?? fallback.roles[scheme];
+    return { ...shop.roles[scheme], ...Object.fromEntries(NEUTRAL_CONTRAST_ROLES.map((role) => [role, strong[role]])) };
+  };
+  return { light: borrow('light'), dark: borrow('dark') };
+}
+
+/** CSS that swaps in the increased-contrast colors while `<html data-contrast="more">` is set. Outranks Mantine's own variables. */
+export function highContrastCss(high: ShopTheme['roles']): string {
+  return (['light', 'dark'] as const)
+    .map(
+      (scheme) =>
+        `:root[${CONTRAST_ATTRIBUTE}="more"][data-mantine-color-scheme="${scheme}"] { ${declarations(modeVariables(high[scheme]))} }`,
+    )
+    .join('\n');
 }
 
 /** The browser toolbar color for a color scheme. */

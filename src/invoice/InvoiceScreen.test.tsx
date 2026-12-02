@@ -74,6 +74,7 @@ describe('Customer order page (P5-T03)', () => {
   ] as const)('shows the order, totals and how to pay (%s mode, accent %s)', async (colorScheme, accent) => {
     show(ok(invoice()), {}, { colorScheme, accent });
     expect(await screen.findByRole('heading', { level: 1, name: 'Order BD-1042' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Crumb & Co' })).toHaveAttribute('href', '/');
     expect(screen.getByText('Waiting for payment')).toBeInTheDocument();
     expect(screen.getByText('Thursday, December 24, 2:30 PM')).toBeInTheDocument();
     const items = screen.getByRole('region', { name: 'Your items' });

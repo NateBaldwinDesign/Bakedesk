@@ -459,6 +459,15 @@ describe('GoodPhoto', () => {
     expect(sentRequests(shop).find((request) => request.action === 'goods.uploadImage')?.payload).toEqual({ goodId: 'g1', image: '/9j/AAAA' });
   });
 
+  it('waits for a just-uploaded photo instead of showing a broken image', async () => {
+    const withPhoto = data([good({ imageUrl: `https://drive.google.com/thumbnail?id=${FILE_ID}&sz=w1000`, imageFileId: FILE_ID })]);
+    stubShop({ 'goods.list': ok(withPhoto) });
+    renderAt('/admin/goods/g1');
+
+    fireEvent.error(await screen.findByRole('img', { name: 'Photo of Sourdough' }));
+    expect(await screen.findByText('Getting your photo ready…')).toBeInTheDocument();
+  });
+
   it('shows the shop’s refusal when the photo can’t be saved', async () => {
     stubShop({ 'goods.list': ok(twoGoods), 'goods.uploadImage': fail('BAD_REQUEST', 'That photo is too big. Try a smaller one.') });
     const { container } = renderAt('/admin/goods/g1');

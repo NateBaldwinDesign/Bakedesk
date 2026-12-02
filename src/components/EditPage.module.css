@@ -7,8 +7,7 @@
 .page.page {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-lg);
-  /* The page and its content span the panel, so Save lines up with the content's right edge. */
+  gap: var(--mantine-spacing-section);
   max-width: none;
 }
 

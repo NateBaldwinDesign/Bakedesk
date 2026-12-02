@@ -202,10 +202,6 @@ const driveFiles: ShopEnv['drive'] = {
 const toHex = (bytes: number[]) => bytes.map((byte) => (byte & 0xff).toString(16).padStart(2, '0')).join('');
 
 const googleEnv: ShopEnv = {
-  shopName: () =>
-    PropertiesService.getScriptProperties().getProperty('shop_name') ??
-    SpreadsheetApp.getActiveSpreadsheet()?.getName() ??
-    'My shop',
   setupComplete: () => PropertiesService.getScriptProperties().getProperty('setup_complete') === 'true',
   timezone: () => shopBook().getSpreadsheetTimeZone(),
   markSetupComplete: () => PropertiesService.getScriptProperties().setProperty('setup_complete', 'true'),
@@ -278,33 +274,6 @@ const googleEnv: ShopEnv = {
     remainingQuota: () => MailApp.getRemainingDailyQuota(),
     send: ({ to, subject, htmlBody, body, name, replyTo }) =>
       MailApp.sendEmail({ to, subject, htmlBody, body, name, ...(replyTo ? { replyTo } : {}) }),
-  },
-  telegram: (botToken, method, params) => {
-    const hide = (text: string) => text.split(botToken).join('…').slice(0, 200);
-    let response: ReturnType<typeof UrlFetchApp.fetch>;
-    try {
-      response = UrlFetchApp.fetch(`https://api.telegram.org/bot${botToken}/${method}`, {
-        method: 'post',
-        contentType: 'application/json',
-        payload: JSON.stringify(params),
-        muteHttpExceptions: true,
-      });
-    } catch (error) {
-      // Google's own errors repeat the address, and the address holds the token, so the original isn't kept as a cause.
-      // eslint-disable-next-line preserve-caught-error
-      throw new Error(`Couldn’t reach Telegram: ${hide(error instanceof Error ? error.message : String(error))}`);
-    }
-    let body: { ok?: unknown; result?: unknown; description?: unknown } = {};
-    try {
-      body = JSON.parse(response.getContentText()) as typeof body;
-    } catch {
-      body = {};
-    }
-    if (body.ok !== true) {
-      const reason = hide(String(body.description ?? ''));
-      throw new Error(`Telegram answered ${response.getResponseCode()}${reason ? `: ${reason}` : ''}.`);
-    }
-    return body.result;
   },
   logError: (line) => {
     saveProblem(line);

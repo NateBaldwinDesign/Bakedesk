@@ -1,16 +1,17 @@
-/** The shop logo on Storefront content: add, replace or remove it, saved in the baker's Drive (SF-01). */
+/** The shop logo on Brand: add, replace or remove it, saved in the baker's Drive (SF-01). */
 import { useRef } from 'react';
-import { Alert, Box, Button, FileButton, Group, Image, Stack, Text, Title } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
+import { Alert, Box, Button, FileButton, Group, Stack, Text, Title } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconPhoto } from '@tabler/icons-react';
 import { ApiError, friendlyError } from '../../api/client';
 import { ContentBusy } from '../../components/ContentBusy';
+import { DrivePhoto } from '../../components/DrivePhoto';
 import { useOnline } from '../../components/OfflineBanner';
 import { LOGO_ACCEPT, PhotoError, prepareLogo } from '../../components/photo';
 import type { SettingsData } from '../../logic/contracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { logoUrl, removeLogo, settingsKey, uploadLogo } from './settingsApi';
+import { showSaved } from '../../components/savedToast';
 
 const errorText = (error: unknown) =>
   error instanceof ApiError || error instanceof PhotoError ? error.message : friendlyError(error);
@@ -21,7 +22,7 @@ export function ShopLogo({ shopId, data }: { shopId: string; data: SettingsData 
   const reset = useRef<() => void>(null);
   const onSuccess = (saved: SettingsData, message: string) => {
     queryClient.setQueryData(settingsKey(shopId), saved);
-    notifications.show({ color: STATUS_COLOR.success, message });
+    showSaved(message);
   };
   const upload = useMutation({
     mutationFn: async (file: File) => uploadLogo(shopId, { image: await prepareLogo(file) }),
@@ -48,7 +49,7 @@ export function ShopLogo({ shopId, data }: { shopId: string; data: SettingsData 
       <Box pos="relative" w="fit-content">
         <ContentBusy visible={busy} label={remove.isPending ? 'Removing the logo' : 'Uploading the logo'} />
         {url ? (
-          <Image src={url} alt="Your logo" w={96} h={96} fit="contain" radius="md" />
+          <DrivePhoto src={url} alt="Your logo" w={96} h={96} fit="contain" radius="md" />
         ) : (
           <Text size="sm" c="dimmed">
             No logo yet.

@@ -16,7 +16,6 @@ import {
   TextInput,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconExternalLink, IconPlus, IconTrash } from '@tabler/icons-react';
 import { ApiError, friendlyError } from '../../api/client';
@@ -30,6 +29,7 @@ import { newIngredient, recipeRules, recipeValues, toIngredientsPayload, type Re
 import { ContentBusy } from '../../components/ContentBusy';
 import { GoodSection as Section } from './GoodSection';
 import classes from './GoodEditor.module.css';
+import { showSaved } from '../../components/savedToast';
 
 const RecipePreview = lazy(() => import('./RecipePreview'));
 
@@ -113,7 +113,7 @@ function IngredientEditor({ shopId, good, lines, onDone }: { shopId: string; goo
     mutationFn: (values: RecipeFormValues) => saveIngredients(shopId, toIngredientsPayload(values, good.goodId)),
     onSuccess: (result) => {
       storeGoods(queryClient, shopId, result);
-      notifications.show({ color: STATUS_COLOR.success, message: 'Ingredients saved' });
+      showSaved('Ingredients saved');
       onDone();
     },
   });
@@ -190,7 +190,7 @@ function RecipeDoc({ shopId, good, writeBlocked }: { shopId: string; good: GoodR
     mutationFn: () => createRecipeDoc(shopId, good.goodId),
     onSuccess: (result) => {
       storeGoods(queryClient, shopId, result);
-      notifications.show({ color: STATUS_COLOR.success, message: 'Recipe Doc made in your Drive' });
+      showSaved('Recipe Doc made in your Drive');
     },
   });
 
