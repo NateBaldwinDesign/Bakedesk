@@ -11,6 +11,8 @@ const setSetting = (env: TestEnv, key: string, value: string) => {
 
 async function shop() {
   const { env } = await signedInShop();
+  // Storefront requests are off by default since DR-01; these tests cover them for when they're on.
+  setSetting(env, 'storefront_requests', 'TRUE');
   env.tabs.appendRows('Goods', [
     {
       good_id: 'g1',
@@ -223,6 +225,7 @@ describe('storefront.get ordering details (P5-T01 part 3)', () => {
       questions: [{ questionId: 'q1', label: 'Pickup time', type: 'choice', options: ['Morning', 'Noon'], required: true, scope: 'all', scopeIds: [] }],
       pickupAddress: '12 Oak Lane',
       deliveryOn: false,
+      requestsOn: true,
       termsText: 'No refunds.',
       termsRequired: false,
     });

@@ -27,3 +27,7 @@ export function drivePhotoUrl(fileId: string, style: PhotoLinkStyle = PHOTO_LINK
 }
 
 export const driveFileUrl = (fileId: string): string => `https://drive.google.com/file/d/${fileId}/view`;
+
+/** A photo link for a Drive file ID from the Sheet, or '' when the cell is blank or isn't a file ID. */
+export const photoUrlFor = (fileId: string | undefined): string =>
+  fileId && DRIVE_FILE_ID.test(fileId.trim()) ? drivePhotoUrl(fileId.trim()) : '';

@@ -3,15 +3,25 @@
  * `order.submit` use. A drop sells chosen goods for one pickup day while it's open; its orders are paid straight away.
  */
 import { z } from 'zod';
-import { dropsListDataSchema, dropItemSchema, dropsSavePayload, type Drop, type DropsListData } from '../../src/logic/dropContracts';
-import { dropDatesProblem, dropState } from '../../src/logic/drops';
+import {
+  dropsListDataSchema,
+  dropItemSchema,
+  dropsRemovePhotoPayload,
+  dropsSavePayload,
+  dropsUploadPhotoPayload,
+  type Drop,
+  type DropsListData,
+} from '../../src/logic/dropContracts';
+import { dropDatesProblem, dropsOverlap, dropState } from '../../src/logic/drops';
+import { photoUrlFor } from '../../src/logic/drive';
 import { boolCell, dateCell, textCell } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
 import { readGoods } from './Goods';
 import { itemsByOrder, orderRow } from './Orders';
 import { shopToday } from './Schedule';
 import { clearStorefrontCache, readSettings } from './Settings';
-import { appendRow, logSkipped, newId, parsePayload, readTable, updateRow } from './Table';
+import { shopFolder } from './DriveFolders';
+import { appendRow, logLine, logSkipped, newId, parsePayload, readTable, updateRow } from './Table';
 
 const goodsCell = textCell.transform((text, ctx) => {
   try {
@@ -33,6 +43,7 @@ const dropRow = z.object({
   closes_on: dateCell.pipe(z.string({ message: 'needs a closing date' })),
   goods_json: goodsCell,
   ended: boolCell,
+  photo_file_id: textCell,
 });
 
 /** Every drop the Sheet holds, newest pickup first. Rows BakeDesk can't read are noted in the Log. */
@@ -49,6 +60,7 @@ export function readDrops(env: ShopEnv, action: string): Drop[] {
       closesOn: row.closes_on,
       goods: row.goods_json,
       ended: row.ended,
+      photoUrl: photoUrlFor(row.photo_file_id),
     }))
     .sort((a, b) => b.pickupDate.localeCompare(a.pickupDate));
 }
@@ -107,6 +119,11 @@ export function saveDrop(payload: unknown, env: ShopEnv): DropsListData {
           throw new ShopError('CONFLICT', `${goods.get(shared.goodId)?.name ?? 'A good'} is already in the drop “${other.name}”. A good can be in one drop at a time.`);
         }
       }
+      // One drop at a time (DR-01): the storefront shows a single drop.
+      const clash = drops.find((other) => other.dropId !== input.dropId && dropState(other, today) !== 'closed' && dropsOverlap(input, other));
+      if (clash) {
+        throw new ShopError('CONFLICT', `These dates overlap “${clash.name}”. Run one drop at a time: open this one after that drop’s pickup day.`);
+      }
     }
     const now = env.now().toISOString();
     const values = {
@@ -123,5 +140,61 @@ export function saveDrop(payload: unknown, env: ShopEnv): DropsListData {
     else appendRow(env, 'Drops', { drop_id: newId(env, 'drop'), ...values, created_at: now });
     clearStorefrontCache(env);
   });
+  return listDrops(env);
+}
+
+function sheetDrop(env: ShopEnv, dropId: string): { name: string; photoFileId: string } {
+  const row = env.tabs.readRows('Drops').find((candidate) => candidate.drop_id?.trim() === dropId);
+  if (!row) throw new ShopError('NOT_FOUND', 'That drop isn’t in your Sheet anymore. Refresh and try again.');
+  return { name: row.name?.trim() ?? '', photoFileId: row.photo_file_id?.trim() ?? '' };
+}
+
+function trashOldPhoto(env: ShopEnv, action: string, fileId: string): void {
+  if (!fileId) return;
+  try {
+    env.drive.trash(fileId);
+  } catch {
+    // BakeDesk can only trash files it made; a photo added by hand stays where it is.
+    logLine(env, 'warn', action, `The old drop photo (${fileId}) couldn't be moved to the trash. Remove it in Drive if you don't need it.`);
+  }
+}
+
+const photoName = (name: string, dropId: string) => {
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+  return `${slug || 'drop'}-${dropId}.jpg`;
+};
+
+/** Saves the photo behind the drop's storefront hero and trashes the one it replaces (DR-01). */
+export function uploadDropPhoto(payload: unknown, env: ShopEnv): DropsListData {
+  const { dropId, image } = parsePayload(dropsUploadPhotoPayload, payload);
+  const { folderId, name } = env.withLock(() => ({
+    name: photoName(sheetDrop(env, dropId).name, dropId),
+    folderId: shopFolder(env, 'drive_drop_photos_id', ['Photos', 'Drops']),
+  }));
+  const fileId = env.drive.saveImage(folderId, name, image);
+  let oldFileId = '';
+  try {
+    env.withLock(() => {
+      oldFileId = sheetDrop(env, dropId).photoFileId;
+      updateRow(env, 'Drops', 'drop_id', dropId, { photo_file_id: fileId, updated_at: env.now().toISOString() });
+    });
+  } catch (error) {
+    env.drive.trash(fileId);
+    throw error;
+  }
+  if (oldFileId !== fileId) trashOldPhoto(env, 'drops.uploadPhoto', oldFileId);
+  clearStorefrontCache(env);
+  return listDrops(env);
+}
+
+export function removeDropPhoto(payload: unknown, env: ShopEnv): DropsListData {
+  const { dropId } = parsePayload(dropsRemovePhotoPayload, payload);
+  let oldFileId = '';
+  env.withLock(() => {
+    oldFileId = sheetDrop(env, dropId).photoFileId;
+    updateRow(env, 'Drops', 'drop_id', dropId, { photo_file_id: '', updated_at: env.now().toISOString() });
+  });
+  trashOldPhoto(env, 'drops.removePhoto', oldFileId);
+  clearStorefrontCache(env);
   return listDrops(env);
 }

@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { base64Length, JPEG_BASE64, PNG_BASE64 } from './drive';
+import { MAX_PHOTO_BYTES } from './goodsContracts';
 
 const name = z.string().trim().min(1, 'Add a name.').max(80, 'Keep the name under 80 characters.');
 const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-24.');
@@ -140,6 +141,15 @@ export const settingsUploadLogoPayload = z.object({
     .refine((image) => JPEG_BASE64.test(image) || PNG_BASE64.test(image), 'The logo must be a JPEG, PNG or SVG image.'),
 });
 export type SettingsUploadLogoInput = z.infer<typeof settingsUploadLogoPayload>;
+
+/** The storefront hero image (SF-02), saved as `cover_file_id`. The app shrinks it to a JPEG before sending. */
+export const settingsUploadHeroPayload = z.object({
+  image: z
+    .string()
+    .max(base64Length(MAX_PHOTO_BYTES), 'That photo is too big. Try a smaller one.')
+    .regex(JPEG_BASE64, 'The photo must be a JPEG image.'),
+});
+export type SettingsUploadHeroInput = z.infer<typeof settingsUploadHeroPayload>;
 
 export const checkUpdateDataSchema = z.object({
   scriptVersion: z.string(),

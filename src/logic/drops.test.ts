@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { seed } from '../../tests/seed';
 import type { Good } from './model';
 import type { Drop } from './dropContracts';
-import { dropDatesProblem, dropGood, dropState, lockedGoodIds } from './drops';
+import { dropDatesProblem, dropGood, dropsOverlap, dropState, lockedGoodIds, showingDrop } from './drops';
 
 const drop = (over: Partial<Drop> = {}): Drop => ({
   dropId: 'd1',
@@ -11,8 +11,9 @@ const drop = (over: Partial<Drop> = {}): Drop => ({
   pickupDate: '2026-12-19',
   opensOn: '2026-12-05',
   closesOn: '2026-12-15',
-  goods: [{ goodId: 'choc', minQty: null, maxQty: null, qty: null }],
+  goods: [{ goodId: 'choc', minQty: null, maxQty: null, qty: null, featured: false }],
   ended: false,
+  photoUrl: '',
   ...over,
 });
 
@@ -43,20 +44,52 @@ describe('dropGood', () => {
   const limited: Good = { ...choc, minQty: 2, maxQty: 12, availableDates: ['2026-12-01'], availableWeekdays: [1] };
 
   it('uses the drop’s min and max over the good’s, and sells on the pickup day whatever its own days', () => {
-    const inDrop = dropGood(limited, { goodId: 'choc', minQty: 6, maxQty: null, qty: 40 });
+    const inDrop = dropGood(limited, { goodId: 'choc', minQty: 6, maxQty: null, qty: 40, featured: false });
     expect(inDrop).toMatchObject({ minQty: 6, maxQty: 12, availableDates: [], availableWeekdays: [] });
   });
 
   it('keeps the good’s own limits when the drop sets none', () => {
-    expect(dropGood(limited, { goodId: 'choc', minQty: null, maxQty: null, qty: null })).toMatchObject({ minQty: 2, maxQty: 12 });
+    expect(dropGood(limited, { goodId: 'choc', minQty: null, maxQty: null, qty: null, featured: false })).toMatchObject({ minQty: 2, maxQty: 12 });
   });
 });
 
 describe('lockedGoodIds', () => {
   it('holds goods in upcoming and open drops for the drop, and frees them once it closes', () => {
-    const drops = [drop(), drop({ dropId: 'd2', goods: [{ goodId: 'lemon', minQty: null, maxQty: null, qty: null }], ended: true })];
+    const drops = [drop(), drop({ dropId: 'd2', goods: [{ goodId: 'lemon', minQty: null, maxQty: null, qty: null, featured: false }], ended: true })];
     expect([...lockedGoodIds(drops, '2026-12-01')]).toEqual(['choc']);
     expect([...lockedGoodIds(drops, '2026-12-10')]).toEqual(['choc']);
     expect([...lockedGoodIds(drops, '2026-12-16')]).toEqual([]);
+  });
+});
+
+describe('dropsOverlap (DR-01: one drop at a time)', () => {
+  it('overlaps when one drop opens before the other’s pickup day', () => {
+    expect(dropsOverlap(drop(), drop({ opensOn: '2026-12-19', closesOn: '2026-12-20', pickupDate: '2026-12-21' }))).toBe(true);
+    expect(dropsOverlap(drop(), drop({ opensOn: '2026-11-20', closesOn: '2026-11-30', pickupDate: '2026-12-05' }))).toBe(true);
+  });
+
+  it('doesn’t overlap when one is picked up before the other opens', () => {
+    expect(dropsOverlap(drop(), drop({ opensOn: '2026-12-20', closesOn: '2026-12-22', pickupDate: '2026-12-23' }))).toBe(false);
+    expect(dropsOverlap(drop(), drop({ opensOn: '2026-11-01', closesOn: '2026-11-02', pickupDate: '2026-12-04' }))).toBe(false);
+  });
+});
+
+describe('showingDrop (DR-01)', () => {
+  const later = drop({ dropId: 'd2', opensOn: '2026-12-20', closesOn: '2026-12-22', pickupDate: '2026-12-23' });
+
+  it('shows the open drop first, else the soonest upcoming one, else none', () => {
+    expect(showingDrop([later, drop()], '2026-12-01')).toEqual({ drop: drop(), state: 'upcoming' });
+    expect(showingDrop([later, drop()], '2026-12-10')).toEqual({ drop: drop(), state: 'open' });
+    expect(showingDrop([later, drop()], '2026-12-16')).toEqual({ drop: later, state: 'upcoming' });
+    expect(showingDrop([later, drop()], '2026-12-24')).toBeNull();
+  });
+
+  it('prefers an open drop over an upcoming one with a sooner pickup', () => {
+    const open = drop({ dropId: 'd3', opensOn: '2026-11-01', closesOn: '2026-12-25', pickupDate: '2026-12-26' });
+    expect(showingDrop([drop(), open], '2026-12-01')).toEqual({ drop: open, state: 'open' });
+  });
+
+  it('skips ended drops', () => {
+    expect(showingDrop([drop({ ended: true })], '2026-12-10')).toBeNull();
   });
 });

@@ -5,7 +5,7 @@
 import { DEFAULT_ACCENT } from './theme';
 
 /** Bump when a tab or column is added, so `setup` can record which layout the Sheet has. */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 /** Settings rows an older version made and setup now removes: ntfy gave way to Telegram (D-069). */
 export const RETIRED_SETTINGS = ['ntfy_topic', 'ntfy_token'] as const;
@@ -34,7 +34,7 @@ export const TABS = {
     'adj_id', 'name', 'kind', 'mode', 'amount', 'taxable', 'coupon_code', 'active', 'auto_apply', ...STAMPS,
   ],
   Messages: ['message_id', 'good_id', 'good_name', 'name', 'email', 'phone', 'message', 'answered', ...STAMPS],
-  Drops: ['drop_id', 'name', 'message', 'pickup_date', 'opens_on', 'closes_on', 'goods_json', 'ended', ...STAMPS],
+  Drops: ['drop_id', 'name', 'message', 'pickup_date', 'opens_on', 'closes_on', 'goods_json', 'ended', 'photo_file_id', ...STAMPS],
   Customers: ['customer_id', 'name', 'email', 'phone', 'notes_internal', 'first_order_date', ...STAMPS],
   Orders: [
     'order_id', 'order_number', 'status', 'source', 'customer_id', 'customer_name', 'customer_email', 'customer_phone',
@@ -92,6 +92,8 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     pub('announcement_from'),
     pub('announcement_until'),
     pub('paused', 'FALSE'),
+    /** Off: outside a drop, customers send a Message to order instead of a request (DR-01, D-088). */
+    pub('storefront_requests', 'FALSE'),
     pub('lead_time_days', '3'),
     pub('max_orders_per_day', '5'),
     pub('booking_horizon_months', '3'),
@@ -119,6 +121,7 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('notify_sold_out_on', 'TRUE'),
     own('drive_root_id'),
     own('drive_goods_photos_id'),
+    own('drive_drop_photos_id'),
     own('drive_inspiration_id'),
     own('drive_recipes_id'),
     own('drive_receipts_id'),

@@ -11,6 +11,11 @@ describe('OrderStatusBadge (D-082)', () => {
     expect(looks.map((look) => look.color)).not.toContain('accent');
   });
 
+  it('never fills a badge with gray, which has no readable text color in dark mode', () => {
+    const looks = ORDER_STATUSES.map((status) => statusStyle(status));
+    expect(looks.filter((look) => look.color === 'neutral' && look.variant === 'filled')).toEqual([]);
+  });
+
   it.each(['light', 'dark'] as const)('shows the status in words in %s mode', (colorScheme) => {
     renderWithProviders(<OrderStatusBadge status="Pending Deposit" />, { colorScheme, accent: '#2255aa' });
     expect(screen.getByText('Pending Deposit')).toBeInTheDocument();

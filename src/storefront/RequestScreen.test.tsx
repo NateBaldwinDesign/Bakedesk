@@ -68,6 +68,7 @@ const shop = (changes: Partial<StorefrontData['ordering']> = {}, paused = false)
     questions: [{ questionId: 'q1', label: 'Pickup time', type: 'choice', options: ['Morning', 'Afternoon'], required: true, scope: 'all', scopeIds: [] }],
     pickupAddress: '12 Oak St',
     deliveryOn: true,
+    requestsOn: true,
     termsText: 'No refunds after baking.',
     termsRequired: true,
     ...changes,
@@ -149,8 +150,8 @@ describe('RequestPage (P5-T01 part 3)', () => {
     expect(screen.getByText('2 × Apple Pie')).toBeInTheDocument();
     expect(screen.getAllByText('$60.00')).toHaveLength(2);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Request sent' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Submit order' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Order sent' })).toBeInTheDocument();
     expect(screen.getByText('1042')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add to calendar' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View your order' })).toHaveAttribute('href', `/i/${'K'.repeat(32)}`);
@@ -173,7 +174,7 @@ describe('RequestPage (P5-T01 part 3)', () => {
   it('keeps everything typed when the day fills up, and goes back to the calendar', async () => {
     const mock = open(shop(), fail('UNAVAILABLE_DATE', FULL));
     await fillIn();
-    await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Submit order' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(FULL);
     expect(screen.getByRole('heading', { level: 1, name: 'Choose a day' })).toBeInTheDocument();
     expect(sentRequests(mock).filter((request) => request.action === 'storefront.get').length).toBeGreaterThan(1);
@@ -187,7 +188,7 @@ describe('RequestPage (P5-T01 part 3)', () => {
   it('shows the shop’s message when a good sold out', async () => {
     open(shop(), fail('CONFLICT', 'Apple Pie is sold out that day.'));
     await fillIn();
-    await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Submit order' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Apple Pie is sold out that day.');
     expect(screen.getByRole('heading', { level: 1, name: 'Check and send' })).toBeInTheDocument();
   });
@@ -204,13 +205,13 @@ describe('RequestPage (P5-T01 part 3)', () => {
   it('sends customers back to the menu when the request is empty', async () => {
     writeSessionJson(`cart:${SHOP}`, []);
     open(shop(), ok({ orderNumber: '1', total: null }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Your request is empty' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your cart is empty' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '← Back to the menu' })).toHaveAttribute('href', '/');
   });
 
   it('says so when the shop is paused', async () => {
     open(shop({}, true), ok({ orderNumber: '1', total: null }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Not taking requests right now' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Not taking orders right now' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
   });
 
@@ -226,7 +227,7 @@ describe('RequestPage (P5-T01 part 3)', () => {
     await userEvent.type(screen.getByLabelText('Phone'), '555 123 4567');
     await next();
     expect(screen.getByText(/Connect to the internet/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Send request' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Submit order' })).toBeDisabled();
   });
 
   it('shows a retry when the form can’t load', async () => {
@@ -236,7 +237,7 @@ describe('RequestPage (P5-T01 part 3)', () => {
         <RequestPage shopId={SHOP} />
       </MemoryRouter>,
     );
-    expect(await screen.findByRole('heading', { level: 1, name: 'We couldn’t load the request form' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'We couldn’t load the order form' })).toBeInTheDocument();
   });
 });
 
@@ -257,8 +258,8 @@ describe('RequestPage inspiration photos (P5-T01 part 4)', () => {
       expect(screen.getAllByRole('img', { name: /Your photo/ })).toHaveLength(2);
     });
     expect(screen.getByText('2 photos')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
-    await screen.findByRole('heading', { level: 1, name: 'Request sent' });
+    await userEvent.click(screen.getByRole('button', { name: 'Submit order' }));
+    await screen.findByRole('heading', { level: 1, name: 'Order sent' });
     expect(sentRequests(mock).find((request) => request.action === 'order.submit')?.payload).toMatchObject({ photos: ['/9j/a', '/9j/c'] });
   });
 
@@ -282,7 +283,7 @@ describe('RequestPage inspiration photos (P5-T01 part 4)', () => {
 
 
 describe('RequestPage for a drop (BK-02)', () => {
-  const drop = { dropId: 'd1', name: 'Holiday pies', message: '', state: 'open' as const, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07', goods: [pie] };
+  const drop = { dropId: 'd1', name: 'Holiday pies', message: '', state: 'open' as const, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07', goods: [pie], photoUrl: '', featured: [] };
   const openDrop = (data: StorefrontData, submit: FakeReply = ok({ orderNumber: '1043', total: 6000, orderToken: 'D'.repeat(32) })) => {
     writeSessionJson(`cart:${SHOP}:drop`, [{ goodId: 'pie', choices: {}, qty: 2, itemNote: '' }]);
     const mock = stubShop({ 'storefront.get': ok(data), 'order.submit': submit });

@@ -8,6 +8,19 @@
   overflow-wrap: anywhere;
 }
 
+/* The request list: one row per good, with dividers between them. */
+.sheetTitle {
+  font-size: var(--mantine-h2-font-size);
+  font-weight: var(--mantine-h2-font-weight);
+  line-height: var(--mantine-h2-line-height);
+}
+
+.cartList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
 /* Section jumps land below the sticky header bar (and the notch). */
 .section {
   scroll-margin-top: calc(5.5rem + env(safe-area-inset-top));

@@ -1,10 +1,10 @@
 /** The public storefront (plan Section 10.1, P5-T01): everything customers see, kept in the script cache for a minute. */
 import { z } from 'zod';
 import { bannerShowing } from '../../src/logic/banner';
-import { DRIVE_FILE_ID, drivePhotoUrl } from '../../src/logic/drive';
+import { photoUrlFor as photoUrl } from '../../src/logic/drive';
 import { stockLeft } from '../../src/logic/availability';
 import type { Drop } from '../../src/logic/dropContracts';
-import { dropGood, dropState, lockedGoodIds } from '../../src/logic/drops';
+import { dropGood, lockedGoodIds, showingDrop } from '../../src/logic/drops';
 import type { Order } from '../../src/logic/model';
 import { boolCell } from '../../src/logic/sheetCells';
 import {
@@ -31,7 +31,6 @@ export const STOREFRONT_CACHE_SECONDS = 60;
 const MAX_CACHED_CHARS = 90_000;
 
 const yes = (text: string | undefined) => boolCell.safeParse(text ?? '').data ?? false;
-const photoUrl = (fileId: string | undefined) => (fileId && DRIVE_FILE_ID.test(fileId.trim()) ? drivePhotoUrl(fileId.trim()) : '');
 const httpsOnly = (url: string) => (/^https:\/\/\S+$/.test(url.trim()) ? url.trim() : '');
 
 function socialLinks(text: string | undefined) {
@@ -105,24 +104,27 @@ function dropGoods(
   });
 }
 
-/** Upcoming and open drops, soonest pickup first. */
+/** The one drop the storefront is about (DR-01): the open drop, else the next to open, else none. */
 function publicDrops(env: ShopEnv, drops: readonly Drop[], goods: ReadonlyMap<string, GoodRecord>, today: string, extras: GoodExtras): PublicDrop[] {
-  const showing = drops.filter((drop) => dropState(drop, today) !== 'closed');
-  if (showing.length === 0) return [];
-  const booked = bookedOrders(env, '');
-  const ordered = droppedQty(env);
-  return showing
-    .map((drop) => ({
+  const showing = showingDrop(drops, today);
+  if (!showing) return [];
+  const { drop, state } = showing;
+  const sold = dropGoods(drop, goods, bookedOrders(env, ''), droppedQty(env).get(drop.dropId) ?? {}, extras);
+  const selling = new Set(sold.map((good) => good.goodId));
+  return [
+    {
       dropId: drop.dropId,
       name: drop.name,
       message: drop.message,
-      state: dropState(drop, today) === 'open' ? ('open' as const) : ('upcoming' as const),
+      state,
       opensOn: drop.opensOn,
       closesOn: drop.closesOn,
       pickupDate: drop.pickupDate,
-      goods: dropGoods(drop, goods, booked, ordered.get(drop.dropId) ?? {}, extras),
-    }))
-    .sort((a, b) => a.pickupDate.localeCompare(b.pickupDate));
+      goods: sold,
+      photoUrl: drop.photoUrl,
+      featured: drop.goods.filter((item) => item.featured && selling.has(item.goodId)).map((item) => item.goodId),
+    },
+  ];
 }
 
 /** What the request form needs to offer only open days. Counts only, never who ordered. */
@@ -145,6 +147,7 @@ function ordering(env: ShopEnv, settings: Record<string, string>): Ordering {
     questions: readQuestions(env).rows,
     pickupAddress: settings.default_pickup_address ?? '',
     deliveryOn: yes(settings.delivery_on),
+    requestsOn: yes(settings.storefront_requests),
     termsText: settings.terms_text ?? '',
     termsRequired: yes(settings.terms_required),
   };

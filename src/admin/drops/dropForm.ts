@@ -9,6 +9,8 @@ export interface DropItemValues {
   minQty: string;
   maxQty: string;
   qty: string;
+  /** Shown in the drop's Featured items while it's open (DR-01). */
+  featured: boolean;
 }
 
 export interface DropFormValues {
@@ -34,7 +36,7 @@ export function dropFormValues(drop: Drop): DropFormValues {
     pickupDate: drop.pickupDate,
     opensOn: drop.opensOn,
     closesOn: drop.closesOn,
-    items: drop.goods.map((item) => ({ goodId: item.goodId, minQty: limitText(item.minQty), maxQty: limitText(item.maxQty), qty: limitText(item.qty) })),
+    items: drop.goods.map((item) => ({ goodId: item.goodId, minQty: limitText(item.minQty), maxQty: limitText(item.maxQty), qty: limitText(item.qty), featured: item.featured })),
   };
 }
 
@@ -46,7 +48,7 @@ export function dropPayload(dropId: string, values: DropFormValues, ended: boole
     pickupDate: values.pickupDate,
     opensOn: values.opensOn,
     closesOn: values.closesOn,
-    goods: values.items.map((item) => ({ goodId: item.goodId, minQty: limit(item.minQty), maxQty: limit(item.maxQty), qty: limit(item.qty) })),
+    goods: values.items.map((item) => ({ goodId: item.goodId, minQty: limit(item.minQty), maxQty: limit(item.maxQty), qty: limit(item.qty), featured: item.featured })),
     ended,
   };
 }

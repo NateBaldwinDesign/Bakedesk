@@ -2,7 +2,7 @@
 import { Alert, Badge, Button, Card, Group, Skeleton, Stack, Text } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { Link } from 'react-router';
-import { friendlyError } from '../../api/client';
+import { ApiError, friendlyError } from '../../api/client';
 import { EditPage } from '../../components/EditPage';
 import { shortDate } from '../../components/dates/formatDate';
 import type { DropsListData } from '../../logic/dropContracts';
@@ -22,9 +22,10 @@ const STATE_BADGE: Record<DropState, { label: string; color?: string; variant: '
 const ORDER: Record<DropState, number> = { open: 0, upcoming: 1, closed: 2 };
 
 export function dropsErrorText(error: unknown): string {
-  return needsScriptUpdate(error)
-    ? 'Update your shop script to the newest version to use drops. The setup guide shows how.'
-    : friendlyError(error);
+  if (needsScriptUpdate(error)) return 'Update your shop script to the newest version to use drops. The setup guide shows how.';
+  // The script explains which drop clashes or which good is taken (DR-01).
+  if (error instanceof ApiError && error.code === 'CONFLICT') return error.message;
+  return friendlyError(error);
 }
 
 type ListedDrop = DropsListData['drops'][number];

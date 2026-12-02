@@ -4,16 +4,18 @@ import { STATUS_COLOR } from '../../theme/shopTheme';
 
 /**
  * One color per stage (D-082). Open stages are filled so they stand out; finished ones (Complete, Canceled) are outlined.
- * Confirmed is neutral gray, not the accent: a warning orange can sit close to the accent, and the accent is kept for buttons.
+ * Confirmed is neutral, not the accent: a warning orange can sit close to the accent, and the accent is kept for buttons.
+ * It uses Mantine's `default` look (raised surface, body text, border): a filled gray has no matching text color and
+ * turned white-on-light-gray in dark mode.
  */
-export function statusStyle(status: OrderStatus): { color: string; variant: 'filled' | 'outline' } {
+export function statusStyle(status: OrderStatus): { color: string; variant: 'filled' | 'outline' | 'default' } {
   switch (status) {
     case 'Request':
       return { color: STATUS_COLOR.info, variant: 'filled' };
     case 'Pending Deposit':
       return { color: STATUS_COLOR.warning, variant: 'filled' };
     case 'Confirmed':
-      return { color: 'neutral', variant: 'filled' };
+      return { color: 'neutral', variant: 'default' };
     case 'Paid':
       return { color: STATUS_COLOR.success, variant: 'filled' };
     case 'Complete':

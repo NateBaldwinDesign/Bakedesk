@@ -45,6 +45,8 @@ export const orderingSchema = z.object({
   questions: z.array(formQuestionSchema),
   pickupAddress: z.string(),
   deliveryOn: z.boolean(),
+  /** Off: outside a drop, goods offer only Message to order (DR-01). Older scripts always took requests. */
+  requestsOn: z.boolean().default(true),
   termsText: z.string(),
   termsRequired: z.boolean(),
 });
@@ -63,6 +65,10 @@ export const publicDropSchema = z.object({
   closesOn: z.string(),
   pickupDate: z.string(),
   goods: z.array(publicGoodSchema),
+  /** The photo behind the drop's hero, or '' (DR-01). */
+  photoUrl: z.string().default(''),
+  /** The goods the drop features while it's open, in the drop's order (DR-01). */
+  featured: z.array(z.string()).default([]),
 });
 export type PublicDrop = z.infer<typeof publicDropSchema>;
 
@@ -92,7 +98,7 @@ export const storefrontDataSchema = z.object({
   tags: z.array(z.object({ tagId: z.string(), name: z.string() })).default([]),
   faq: z.array(z.object({ faqId: z.string(), question: z.string(), answer: z.string() })),
   ordering: orderingSchema,
-  /** Missing from older shop scripts. */
+  /** The drop the storefront is about: at most one since DR-01 (open first, else the next). Missing from older shop scripts. */
   drops: z.array(publicDropSchema).optional(),
 });
 export type StorefrontData = z.infer<typeof storefrontDataSchema>;
@@ -103,13 +109,13 @@ export type StorefrontData = z.infer<typeof storefrontDataSchema>;
 export function requestDateText(problem: DateProblem): string {
   switch (problem) {
     case 'paused':
-      return 'We’re not taking new requests right now. Please check back soon.';
+      return 'We’re not taking new orders right now. Please check back soon.';
     case 'full':
       return 'That day just filled up. Please choose another day.';
     case 'blocked':
     case 'too_soon':
     case 'too_far':
-      return 'We can’t take requests for that day. Please choose another day.';
+      return 'We can’t take orders for that day. Please choose another day.';
   }
 }
 
@@ -147,7 +153,7 @@ export const orderSubmitPayload = z.object({
         note: z.string().trim().max(SUBMIT_LIMITS.itemNote),
       }),
     )
-    .min(1, 'Your request is empty.')
+    .min(1, 'Your cart is empty.')
     .max(SUBMIT_LIMITS.lines),
   answers: z.array(z.object({ questionId: z.string().max(64), value: z.string().trim().max(SUBMIT_LIMITS.answer) })).max(50),
   notes: z.string().trim().max(SUBMIT_LIMITS.notes),

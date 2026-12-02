@@ -22,6 +22,8 @@ async function shop() {
   const { handleRequest } = await import('./Main');
   const visit = (action: string, payload?: unknown) => handleRequest(JSON.stringify({ action, payload }), env);
   env.tabs.appendRows('Goods', [{ good_id: 'g1', name: 'Cookies', price: '3', sort: '1' }]);
+  // These alerts are for storefront requests, which the baker can turn back on (DR-01).
+  env.tabs.updateCells('Settings', env.tabs.readRows('Settings').findIndex((row) => row.key === 'storefront_requests'), { value: 'TRUE' });
   env.tabs.appendRows('Orders', [
     {
       order_id: 'o1',

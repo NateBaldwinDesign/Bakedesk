@@ -1,6 +1,6 @@
-/** Create or change a drop: name, message, dates and goods with their limits (BK-02). */
+/** Create or change a drop: name, message, photo, dates and goods with their limits and featured flag (BK-02, DR-01). */
 import { useState } from 'react';
-import { ActionIcon, Alert, Button, Card, Group, NativeSelect, SimpleGrid, Skeleton, Stack, Text, TextInput, Textarea } from '@mantine/core';
+import { ActionIcon, Alert, Button, Card, Group, NativeSelect, SimpleGrid, Skeleton, Stack, Switch, Text, TextInput, Textarea } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
@@ -17,6 +17,7 @@ import { useGoods } from '../goods/goodsApi';
 import { useAdminContext } from '../shell/AdminShell';
 import { dropFormProblem, dropFormValues, dropPayload, newDropValues, type DropFormValues } from './dropForm';
 import { dropsKey, saveDrop, useDrops } from './dropsApi';
+import { DropPhoto } from './DropPhoto';
 import { dropsErrorText } from './DropsScreen';
 
 const wrap = { overflowWrap: 'anywhere' } as const;
@@ -100,13 +101,14 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
           maxLength={DROP_LIMITS.message}
           {...form.getInputProps('message')}
         />
+        <DropPhoto shopId={shopId} dropId={saved?.dropId ?? ''} name={form.values.name} photoUrl={saved?.photoUrl ?? ''} />
         <SimpleGrid cols={{ base: 1, sm: 3 }}>
           <TextInput label="Orders open" type="date" {...form.getInputProps('opensOn')} />
           <TextInput label="Orders close" type="date" min={form.values.opensOn || undefined} {...form.getInputProps('closesOn')} />
           <TextInput label="Pickup day" type="date" min={form.values.closesOn || undefined} {...form.getInputProps('pickupDate')} />
         </SimpleGrid>
         <Text size="sm" c="dimmed">
-          Orders open at the start of the first day and close at the end of the last. Leave a limit blank to use the good’s own.
+          Orders open at the start of the first day and close at the end of the last. Run one drop at a time: dates can’t overlap another drop. Leave a limit blank to use the good’s own.
         </Text>
         <Stack gap="sm">
           {form.values.items.map((item, index) => (
@@ -130,6 +132,11 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
                   <TextInput label="Most" inputMode="numeric" {...form.getInputProps(`items.${index}.maxQty`)} />
                   <TextInput label="In all" inputMode="numeric" {...form.getInputProps(`items.${index}.qty`)} />
                 </SimpleGrid>
+                <Switch
+                  label="Feature it"
+                  description="Shown in Featured items while the drop is open."
+                  {...form.getInputProps(`items.${index}.featured`, { type: 'checkbox' })}
+                />
               </Stack>
             </Card>
           ))}
@@ -141,7 +148,7 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
             disabled={addable.length === 0}
             onChange={(event) => {
               const goodId = event.currentTarget.value;
-              if (goodId) form.insertListItem('items', { goodId, minQty: '', maxQty: '', qty: '' });
+              if (goodId) form.insertListItem('items', { goodId, minQty: '', maxQty: '', qty: '', featured: false });
             }}
           />
         </Stack>

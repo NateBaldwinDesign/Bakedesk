@@ -50,14 +50,14 @@ function contactKeys(env: ShopEnv, customer: OrderSubmitInput['customer']): stri
 
 function checkRateLimits(env: ShopEnv, keys: readonly string[]): void {
   if (keys.some((key) => env.cache.get(key) !== null)) {
-    throw new ShopError('RATE_LIMITED', 'We just got a request from you. Please wait a minute before sending another.');
+    throw new ShopError('RATE_LIMITED', 'We just got an order from you. Please wait a minute before sending another.');
   }
   const since = env.now().getTime() - DAY_MS;
   const today = env.tabs
     .readRows('Orders')
     .filter((row) => (row.source ?? '').trim() === 'storefront' && Date.parse(row.created_at ?? '') >= since).length;
   if (today >= PER_DAY) {
-    throw new ShopError('RATE_LIMITED', 'We’ve had a lot of requests today. Please try again tomorrow, or contact us directly.');
+    throw new ShopError('RATE_LIMITED', 'We’ve had a lot of orders today. Please try again tomorrow, or contact us directly.');
   }
 }
 
@@ -105,7 +105,7 @@ function priceLines(
   const used = new Map<Good, number>();
   const lines = input.lines.map((line): OrderLine => {
     const good = goods.get(line.goodId);
-    if (!good) throw new ShopError('CONFLICT', 'Something in your request isn’t on the menu anymore. Please check your request.');
+    if (!good) throw new ShopError('CONFLICT', 'Something in your cart isn’t on the menu anymore. Please check your cart.');
     if (sale.drop && !sale.drop.goods.some((item) => item.goodId === good.goodId)) {
       throw new ShopError('BAD_REQUEST', `${good.name} isn’t part of this drop. Please order it on its own.`);
     }
@@ -182,6 +182,9 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
     const others = bookedOrders(env, '');
     const drops = readDrops(env, 'order.submit');
     const drop = dropFor(input, drops, today);
+    if (!drop && !yes(settings.storefront_requests)) {
+      throw new ShopError('BAD_REQUEST', 'We’re taking orders by message right now. Tap Message to order on any item.');
+    }
     const rules = readRules(env, settings);
     // A drop has its own day, so only a pause stops it; lead time, full days and blocked dates are for requests.
     const dateProblem = drop ? (rules.paused ? 'paused' : null) : checkDate(input.dueDate, today, rules, others);

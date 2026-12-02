@@ -11,6 +11,11 @@ import { saveSessionToken } from '../auth/session';
 import { DropEditorScreen } from './DropEditorScreen';
 import { DropsScreen } from './DropsScreen';
 
+vi.mock('../../components/photo', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../components/photo')>()),
+  shrinkPhoto: vi.fn(async () => '/9j/AAAA'),
+}));
+
 const SHOP = `AKfycb${'d'.repeat(60)}`;
 
 const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
@@ -25,7 +30,7 @@ const goods: GoodsData = {
   categories: [],
   tags: [],
 };
-const drop = { dropId: 'd1', name: 'Holiday pies', message: '', pickupDate: '2026-12-07', opensOn: '2026-11-28', closesOn: '2026-12-05', goods: [{ goodId: 'g1', minQty: null, maxQty: 2, qty: 30 }], ended: false, ordered: { g1: 4 } };
+const drop = { dropId: 'd1', name: 'Holiday pies', message: '', pickupDate: '2026-12-07', opensOn: '2026-11-28', closesOn: '2026-12-05', goods: [{ goodId: 'g1', minQty: null, maxQty: 2, qty: 30, featured: false }], ended: false, photoUrl: '', ordered: { g1: 4 } };
 const list = (drops: DropsListData['drops'] = [drop]): DropsListData => ({ drops, today: '2026-11-30' });
 
 const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[1] = {}) =>
@@ -82,6 +87,8 @@ describe('Drops (BK-02)', () => {
     expect(within(picker).queryByRole('option', { name: 'Custom cake' })).not.toBeInTheDocument();
     await userEvent.selectOptions(picker, 'g1');
     await userEvent.type(screen.getByRole('textbox', { name: 'Most' }), '2');
+    await userEvent.click(screen.getByRole('switch', { name: /Feature it/ }));
+    expect(screen.getByText('Save the drop first, then you can add a photo.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save drop' }));
     expect(await screen.findByText('Drop saved')).toBeInTheDocument();
     expect(sentRequests(shop).find((r) => r.action === 'drops.save')?.payload).toMatchObject({
@@ -90,7 +97,7 @@ describe('Drops (BK-02)', () => {
       opensOn: '2026-11-30',
       closesOn: '2026-12-06',
       pickupDate: '2026-12-07',
-      goods: [{ goodId: 'g1', minQty: null, maxQty: 2, qty: null }],
+      goods: [{ goodId: 'g1', minQty: null, maxQty: 2, qty: null, featured: true }],
       ended: false,
     });
   });
@@ -102,5 +109,28 @@ describe('Drops (BK-02)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'End drop' }));
     expect(await screen.findByText('Drop ended')).toBeInTheDocument();
     expect(sentRequests(shop).find((r) => r.action === 'drops.save')?.payload).toMatchObject({ dropId: 'd1', ended: true });
+  });
+
+  it('adds, replaces and removes a saved drop’s photo (DR-01)', async () => {
+    const withPhoto = list([{ ...drop, photoUrl: 'https://lh3.googleusercontent.com/d/abc' }]);
+    const shop = stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods), 'drops.uploadPhoto': ok(withPhoto), 'drops.removePhoto': ok(list()) });
+    const user = userEvent.setup();
+    const { container } = renderAt('/admin/more/drops/d1');
+    expect(await screen.findByRole('button', { name: 'Add photo' })).toBeInTheDocument();
+    await user.upload(container.ownerDocument.querySelector('input[type=file]') as HTMLInputElement, new File(['x'], 'pie.jpg', { type: 'image/jpeg' }));
+    expect(await screen.findByRole('img', { name: 'Photo for Holiday pies' })).toBeInTheDocument();
+    expect(sentRequests(shop).find((r) => r.action === 'drops.uploadPhoto')?.payload).toEqual({ dropId: 'd1', image: '/9j/AAAA' });
+    await user.click(screen.getByRole('button', { name: 'Remove photo' }));
+    expect(await screen.findByText('Photo removed')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add photo' })).toBeInTheDocument();
+  });
+
+  it('explains when the dates overlap another drop (DR-01)', async () => {
+    const message = 'These dates overlap “Fall bread”. Run one drop at a time: open this one after that drop’s pickup day.';
+    stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods), 'drops.save': fail('CONFLICT', message) });
+    renderAt('/admin/more/drops/d1');
+    await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), '!');
+    await userEvent.click(screen.getByRole('button', { name: 'Save drop' }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
   });
 });

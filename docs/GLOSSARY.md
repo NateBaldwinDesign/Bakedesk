@@ -6,7 +6,7 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | --- | --- | --- |
 | **Shop** | The baker's business: one Google Sheet, one Drive folder tree and one Apps Script web app, all in the baker's Google account. v1 serves one shop, set by the `SHOP_URL` repository variable. | `SHOP_ID` in `src/config.ts` |
 | **Shop ID** | The deployment ID from the shop's web app URL `https://script.google.com/macros/s/ID/exec`. Checked against a strict pattern before any call. | `shopId` |
-| **Storefront** | The customer-facing home page (`#/`): menu, About, Policies and FAQ, contact, and the order request form. Its footer has the 'Baker sign-in' link. | `src/storefront/` |
+| **Storefront** | The customer-facing home page (`#/`): menu, About, Policies and FAQ, contact, and the order form. Its footer has the 'Baker sign-in' link. | `src/storefront/` |
 | **Admin** | The baker's private app at `#/admin`, locked behind Google sign-in. | `src/admin/` |
 | **Session** | One signed-in device. The device keeps a random session token; the shop keeps only its hash in the Sessions tab. Lasts 30 days from last use; at most 3. | `src/admin/auth/session.ts`, `apps-script/src/Auth.ts` |
 | **Pairing code** | An 8-character, one-time code (5 minutes) made under Settings on a signed-in device, used to sign in another device such as the Home Screen app. | `auth.pairCreate`, `auth.pairRedeem` |
@@ -14,11 +14,12 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Shop script** | The Apps Script code running in a shop's Google account. It alone reads and writes the Sheet, Drive and email. | `apps-script/` |
 | **Good** | Something the shop sells, such as "Chocolate Chip Cookies". One row in the Goods tab, with an optional Drive photo and recipe Doc. | `Good`, `goodId` |
 | **Category** | A group of goods on the storefront menu, such as "Sourdough bread" or "Pies". Each good is in at most one. Managed under Settings > Categories and tags. | `categoryId`, Categories tab |
-| **Good page** | A good's own storefront page, opened by tapping it: photo, details, allergens, ingredients and Add to request (BK-08). | `#/good/GOOD_ID`, `GoodScreen.tsx` |
+| **Good page** | A good's own storefront page, opened by tapping it: photo, details, allergens, ingredients and Add to order (BK-08). | `#/good/GOOD_ID`, `GoodScreen.tsx` |
 | **Tag** | A feature customers can filter the menu by, such as "Gluten free" or "Non-sourdough". A good can have several. Not the same as the status labels on goods. | `tagIds`, Tags tab |
 | **Option** | A choice group on a good, such as Flavor or Size, with choices that may change the price. | `options_json`, `OptionGroup` |
 | **Variant** | The chosen option labels saved on an order line, such as `Flavor: Chocolate Chip`. The Bake List totals by good plus variant. | `variant` |
-| **Request bar** | The full-width bar at the bottom of the storefront while the request or a drop order has items: count, total, View, Submit or Place order, and Cancel (BK-09). | `RequestBar.tsx` |
+| **Request bar** | The full-width bar at the bottom of the storefront while the cart or a drop order has items: count, total, View cart or View order, Submit order or Place order, and Cancel (BK-09). | `RequestBar.tsx` |
+| **Cart** | What customers call the goods they are about to order on the storefront ("Your cart", "View cart", "Submit order"). Customers only see "cart" and "order"; the baker sees a submitted order as a **Request** until approved (SF-03). | `useCart`, `RequestSheets.tsx` |
 | **Request** | An order a customer submitted that the baker has not yet approved. Status `Request`. | `'Request'` |
 | **Open order** | An order with status `Pending Deposit`, `Confirmed` or `Paid`. Requests count only when the baker turns that toggle on. | `isOpenOrder()` |
 | **Invoice token** | A random string of 24 or more characters that lets one customer see one order's invoice. Never derived from the order number. | `invoiceToken` |
@@ -30,5 +31,8 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Palette** | A ten-shade scale (index 0 lightest to 9 darkest) that Mantine needs for each color name, such as `accent` or `gray`. | `palettes.accent` |
 | **Color scheme** | Light or dark. Follows the phone's setting unless the person picks one on that device. | `ColorSchemeName` |
 | **Drop** | A planned bake the baker opens for ordering: chosen goods, a pickup date and an order window. Drop orders skip review and are paid straight away. | `Drop`, `dropId` |
+| **Drop photo** | The optional picture behind a drop's name at the top of the storefront while the drop is showing. Saved in Drive under Photos/Drops. | `photoUrl`, `photo_file_id` |
+| **Hero image** | The optional wide photo across the top of the storefront. It shows whenever no drop is open; an open drop's **Drop hero** takes its place. Set on Settings > Storefront content and saved in the shop's Drive folder (SF-02). | `heroUrl`, `coverUrl`, `cover_file_id` |
+| **Drop hero** | The top of the storefront while a drop is open or coming up: the drop's name, dates, message and photo, with **Shop the drop**. | `DropHero` |
 | **Order window** | When a drop takes orders: from its open day to its close day. | `opensOn`, `closesOn` |
 | **Message to order** | A short storefront form a customer sends to ask the baker about a good that isn't open for ordering. Saved on the Messages tab and listed on Settings > Messages (BK-03). | — |

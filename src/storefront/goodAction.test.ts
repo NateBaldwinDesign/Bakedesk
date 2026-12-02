@@ -9,6 +9,7 @@ const ordering = (changes: Partial<Ordering['rules']> = {}, booked: Ordering['bo
   questions: [],
   pickupAddress: '',
   deliveryOn: false,
+  requestsOn: true,
   termsText: '',
   termsRequired: false,
 });
@@ -62,5 +63,9 @@ describe('goodAction (BK-03)', () => {
     const bread = good({ goodId: 'bread', stockMode: 'per_date', dailyStock: 2, availableDates: ['2026-12-05'] });
     expect(goodAction(bread, ordering({}, [{ date: '2026-12-05', orders: 1, goods: { bread: 2 } }]))).toBe('sold_out');
     expect(goodAction(bread, ordering({}, [{ date: '2026-12-05', orders: 1, goods: { bread: 1 } }]))).toBe('order');
+  });
+
+  it('offers only Message to order when the baker takes orders by message outside a drop (DR-01)', () => {
+    expect(goodAction(good(), { ...ordering(), requestsOn: false })).toBe('message');
   });
 });

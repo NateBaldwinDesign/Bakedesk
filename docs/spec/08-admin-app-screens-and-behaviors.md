@@ -11,7 +11,7 @@ A bottom tab bar holds five tabs: **Orders**, **Schedule**, **Goods**, **Print**
 | **Schedule** | Month calendar with order counts per day. Tapping a day opens a sheet with that day's orders, capacity used, remaining stock, a block or unblock control with a reason, and a 'Print this day' shortcut. A 'Pause orders' switch sits at the top. |
 | **Goods** | The catalog grid and good editor from Section 7. |
 | **Print** | The Print Center from Section 9. |
-| **Storefront content** (under More) | Edit what customers see besides goods: About (text and one photo), Policies (long text), FAQ (add, edit, hide, reorder questions), contact email and phone to show, and social links (label and `https://` URL). A 'View storefront' button opens `#/` in the browser. |
+| **Storefront content** (under More) | Edit what customers see besides goods: the logo and **hero image** (SF-02), About (text and one photo), Policies (long text), FAQ (add, edit, hide, reorder questions), contact email and phone to show, and social links (label and `https://` URL). A 'View storefront' button opens `#/` in the browser. |
 | **More** | Shop profile; **Appearance** (logo, cover, accent color with live preview and reset to default, and this device's light, dark or automatic choice; Section 15.6); **Storefront content** (above); storefront link, copy button and a QR code to save; availability rules; deposit and payment methods with an invoice preview; order-form questions; adjustments and coupon codes; notifications (email toggle, push provider, test button); devices (pairing code, active sessions, sign out); data (open the Sheet, open the Drive folder, run a backup, export CSV); about (versions and update check). |
 
 **Cross-cutting behavior:**

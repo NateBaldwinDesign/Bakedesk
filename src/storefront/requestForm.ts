@@ -152,7 +152,7 @@ export function calendarFile(event: { shopName: string; orderNumber: string; dat
     `DTSTAMP:${stamp}`,
     `DTSTART;VALUE=DATE:${icsDate(event.date)}`,
     `DTEND;VALUE=DATE:${icsDate(addDays(event.date, 1))}`,
-    `SUMMARY:${icsText(`${event.shopName} request ${event.orderNumber}`.trim())}`,
+    `SUMMARY:${icsText(`${event.shopName} order ${event.orderNumber}`.trim())}`,
     ...(event.place.trim() ? [`LOCATION:${icsText(event.place.trim())}`] : []),
     'DESCRIPTION:Waiting for the baker to confirm.',
     'END:VEVENT',

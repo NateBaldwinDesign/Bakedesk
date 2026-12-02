@@ -17,9 +17,9 @@ import {
 import { useNetwork } from '@mantine/hooks';
 import { Link, useNavigationType, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
-import type { PublicDrop, StorefrontData } from '../logic/storefrontContracts';
+import type { PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
-import { longDate } from '../components/dates/formatDate';
+import { DropHero } from './DropHero';
 import { RequestBar } from './RequestBar';
 import { useCart } from './useCart';
 import { GoodCard, goodPath } from './GoodCard';
@@ -30,7 +30,7 @@ import { NAV_TARGET, StoreHeader } from './StoreHeader';
 import { useShopIcon } from '../components/useShopIcon';
 import classes from './Storefront.module.css';
 
-const SECTION_IDS = { featured: 'featured', menu: 'menu', about: 'about', faq: 'faq', contact: 'contact' } as const;
+const SECTION_IDS = { drop: 'drop', featured: 'featured', menu: 'menu', about: 'about', faq: 'faq', contact: 'contact' } as const;
 
 function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
@@ -61,7 +61,7 @@ function Prose({ children }: { children: string }) {
   return <Text className={classes.prose}>{children}</Text>;
 }
 
-/** The cover photo runs edge to edge across the top of the page. */
+/** The hero image (SF-02, saved as the cover) runs edge to edge across the top of the page. An open drop shows its own hero instead. */
 function Cover({ url }: { url: string }) {
   return (
     <div className={classes.cover}>
@@ -80,21 +80,15 @@ function Tagline({ text }: { text: string }) {
 }
 
 /**
- * A drop on the storefront (BK-02). Its dates line is built from the drop itself, so it is always right (K10);
+ * A drop's goods (DR-01). An open drop's goods open their page, which adds them to the drop's order;
  * an upcoming drop's goods can be looked at but not ordered yet.
  */
-function DropSection({ drop }: { drop: PublicDrop }) {
+function DropGoods({ drop, goods, id, title }: { drop: PublicDrop; goods: readonly PublicGood[]; id: string; title: string }) {
   const open = drop.state === 'open';
   return (
-    <Section title={drop.name}>
-      <Text fw={600} className={classes.wrap}>
-        {open
-          ? `Order by ${longDate(drop.closesOn)} · Pickup ${longDate(drop.pickupDate)}`
-          : `Orders open ${longDate(drop.opensOn)} · Pickup ${longDate(drop.pickupDate)}`}
-      </Text>
-      {drop.message && <Prose>{drop.message}</Prose>}
+    <Section id={id} title={title}>
       <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
-        {drop.goods.map((good) => (
+        {goods.map((good) => (
           <GoodCard key={good.goodId} good={good} to={open ? goodPath(good.goodId, drop.dropId) : undefined} />
         ))}
       </SimpleGrid>
@@ -302,14 +296,21 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   }
 
   const { shop } = data;
-  const drops = data.drops ?? [];
-  const featured = data.goods.filter((good) => good.featured);
+  // One drop at a time (DR-01). While it is open, it takes over the page's Featured items and Menu.
+  const drop = data.drops?.[0];
+  const openDrop = drop?.state === 'open' ? drop : undefined;
+  const upcomingDrop = drop?.state === 'upcoming' ? drop : undefined;
+  const featured = openDrop
+    ? openDrop.goods.filter((good) => openDrop.featured.includes(good.goodId))
+    : data.goods.filter((good) => good.featured);
+  const menuCount = openDrop ? openDrop.goods.length : data.goods.length;
   const booked = bookedOrders(data.ordering);
   const actions = new Map(data.goods.map((good) => [good.goodId, goodAction(good, data.ordering, booked)]));
   const hasContact = shop.contactEmail !== '' || shop.contactPhone !== '' || shop.socialLinks.length > 0;
   const jumps = [
+    { id: SECTION_IDS.drop, label: 'Coming soon', show: upcomingDrop !== undefined && upcomingDrop.goods.length > 0 },
     { id: SECTION_IDS.featured, label: 'Featured items', show: featured.length > 0 },
-    { id: SECTION_IDS.menu, label: 'Menu', show: data.goods.length > 0 },
+    { id: SECTION_IDS.menu, label: 'Menu', show: menuCount > 0 },
     { id: SECTION_IDS.about, label: 'About', show: shop.aboutText.trim() !== '' },
     { id: SECTION_IDS.faq, label: 'FAQ', show: data.faq.length > 0 },
     { id: SECTION_IDS.contact, label: 'Contact', show: hasContact },
@@ -321,8 +322,9 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
 
   return (
     <>
-      {shop.coverUrl && <Cover url={shop.coverUrl} />}
+      {shop.coverUrl && !openDrop && <Cover url={shop.coverUrl} />}
       <StoreHeader name={shop.name} logoUrl={shop.logoUrl} links={jumps} />
+      {drop && <DropHero drop={drop} target={openDrop ? SECTION_IDS.menu : SECTION_IDS.drop} />}
       <Band>
       <div className={classes.sections}>
         {shop.tagline && <Tagline text={shop.tagline} />}
@@ -337,28 +339,45 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
           </Alert>
         )}
         {shop.paused && (
-          <Alert color={STATUS_COLOR.info} title="Not taking requests right now" role="status">
+          <Alert color={STATUS_COLOR.info} title="Not taking orders right now" role="status">
             You can still look at the menu and message the baker about any good.
           </Alert>
         )}
-        {drops.map((drop) => (
-          <DropSection key={drop.dropId} drop={drop} />
-        ))}
-        {featured.length > 0 && (
-          <Section id={SECTION_IDS.featured} title="Featured items">
-            <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
-              {featured.map((good) => (
-                <GoodCard key={good.goodId} good={good} action={actions.get(good.goodId)} to={goodPath(good.goodId)} />
-              ))}
-            </SimpleGrid>
-          </Section>
+        {upcomingDrop && upcomingDrop.goods.length > 0 && (
+          <DropGoods drop={upcomingDrop} goods={upcomingDrop.goods} id={SECTION_IDS.drop} title="Coming in this drop" />
         )}
-        {data.goods.length > 0 ? (
-          <Menu data={data} actions={actions} />
+        {openDrop ? (
+          <>
+            {featured.length > 0 && (
+              <DropGoods drop={openDrop} goods={featured} id={SECTION_IDS.featured} title="Featured items" />
+            )}
+            {openDrop.goods.length > 0 ? (
+              <DropGoods drop={openDrop} goods={openDrop.goods} id={SECTION_IDS.menu} title="Menu" />
+            ) : (
+              <Section id={SECTION_IDS.menu} title="Menu">
+                <Text c="dimmed">The drop’s menu is being baked. Check back soon.</Text>
+              </Section>
+            )}
+          </>
         ) : (
-          <Section id={SECTION_IDS.menu} title="Menu">
-            <Text c="dimmed">The menu is being baked. Check back soon.</Text>
-          </Section>
+          <>
+            {featured.length > 0 && (
+              <Section id={SECTION_IDS.featured} title="Featured items">
+                <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
+                  {featured.map((good) => (
+                    <GoodCard key={good.goodId} good={good} action={actions.get(good.goodId)} to={goodPath(good.goodId)} />
+                  ))}
+                </SimpleGrid>
+              </Section>
+            )}
+            {data.goods.length > 0 ? (
+              <Menu data={data} actions={actions} />
+            ) : (
+              <Section id={SECTION_IDS.menu} title="Menu">
+                <Text c="dimmed">The menu is being baked. Check back soon.</Text>
+              </Section>
+            )}
+          </>
         )}
       </div>
       </Band>

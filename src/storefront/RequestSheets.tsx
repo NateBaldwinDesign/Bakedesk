@@ -5,8 +5,10 @@
 import {
   ActionIcon,
   Button,
+  Divider,
   Drawer,
   Group,
+  Image,
   Modal,
   NumberInput,
   Stack,
@@ -29,10 +31,10 @@ import {
 import { STATUS_COLOR } from '../theme/shopTheme';
 import classes from './Storefront.module.css';
 
-/** Asks before the request bar's Cancel empties a cart (BK-09). */
-export function CancelConfirm({ noun, onKeep, onCancel }: { noun: 'request' | 'order'; onKeep: () => void; onCancel: () => void }) {
+/** Asks before Cancel order (on the request bar or in the cart) empties a cart (BK-09). */
+export function CancelConfirm({ noun, onKeep, onCancel }: { noun: 'cart' | 'order'; onKeep: () => void; onCancel: () => void }) {
   return (
-    <Modal opened onClose={onKeep} title={`Cancel your ${noun}?`} centered>
+    <Modal opened onClose={onKeep} title="Cancel your order?" centered>
       <Stack gap="md">
         <Text>This removes everything from your {noun}. You can’t undo this.</Text>
         <Group justify="flex-end" gap="sm">
@@ -57,6 +59,7 @@ export function CartSheet({
   drop = null,
   onClose,
   onChange,
+  onCancel,
 }: {
   opened: boolean;
   cart: CartItem[];
@@ -66,62 +69,82 @@ export function CartSheet({
   drop?: PublicDrop | null;
   onClose: () => void;
   onChange: (cart: CartItem[]) => void;
+  /** Cancel order: the caller asks first, then empties the cart. */
+  onCancel?: () => void;
 }) {
   const lines = cartLines(cart, goods);
   const estimate = cartEstimate(lines);
   return (
-    <Drawer opened={opened} onClose={onClose} position="bottom" size="90%" title={drop ? `Your ${drop.name} order` : 'Your request'}>
+    <Drawer
+      opened={opened}
+      onClose={onClose}
+      position="bottom"
+      size="90%"
+      padding="xl"
+      title={drop ? `Your ${drop.name} order` : 'Your cart'}
+      classNames={{ title: classes.sheetTitle }}
+    >
       {lines.length === 0 ? (
         <Text c="dimmed">Nothing here yet. Tap a good on the menu to add it.</Text>
       ) : (
         <Stack gap="lg">
-          {lines.map((line) => {
-            const rules = qtyRules(line.good);
-            return (
-              <Stack key={line.index} gap="xs" component="section" aria-label={line.name}>
-                <Group justify="space-between" wrap="nowrap" align="flex-start">
-                  <Stack gap={2}>
-                    <Text fw={600} className={classes.wrap}>
-                      {line.name}
-                    </Text>
-                    {line.variant && (
-                      <Text size="sm" c="dimmed" className={classes.wrap}>
-                        {line.variant}
-                      </Text>
+          <Stack gap={0} component="ul" className={classes.cartList}>
+            {lines.map((line, position) => {
+              const rules = qtyRules(line.good);
+              return (
+                <li key={line.index} aria-label={line.name}>
+                  {position > 0 && <Divider />}
+                  <Group gap="sm" wrap="nowrap" align="center" py="sm">
+                    {line.good.imageUrl && (
+                      <Image src={line.good.imageUrl} alt="" w={56} h={56} fit="cover" radius="sm" flex="none" loading="lazy" />
                     )}
-                    {line.itemNote && (
-                      <Text size="sm" className={classes.prose}>
-                        Note: {line.itemNote}
+                    <Stack gap={2} miw={0} flex={1}>
+                      <Text fw={600} className={classes.wrap}>
+                        {line.name}
                       </Text>
-                    )}
-                  </Stack>
-                  <ActionIcon
-                    variant="subtle"
-                    aria-label={`Remove ${line.name}`}
-                    onClick={() => onChange(removeFromCart(cart, line.index))}
-                  >
-                    <IconTrash size={20} />
-                  </ActionIcon>
-                </Group>
-                <Group justify="space-between" wrap="nowrap">
-                  <NumberInput
-                    label="How many"
-                    w={140}
-                    min={rules.min}
-                    max={rules.max ?? undefined}
-                    step={rules.step}
-                    allowDecimal={false}
-                    allowNegative={false}
-                    value={line.qty}
-                    onChange={(value) => {
-                      if (typeof value === 'number' && value >= rules.min) onChange(changeQty(cart, line.index, snapQty(value, rules)));
-                    }}
-                  />
-                  <Text fw={600}>{line.lineTotal === null ? 'Price set by the baker' : formatCents(line.lineTotal)}</Text>
-                </Group>
-              </Stack>
-            );
-          })}
+                      {line.variant && (
+                        <Text size="sm" c="dimmed" className={classes.wrap}>
+                          {line.variant}
+                        </Text>
+                      )}
+                      {line.itemNote && (
+                        <Text size="sm" c="dimmed" className={classes.prose}>
+                          Note: {line.itemNote}
+                        </Text>
+                      )}
+                      <Text size="sm" fw={600}>
+                        {line.lineTotal === null ? 'Price set by the baker' : formatCents(line.lineTotal)}
+                      </Text>
+                    </Stack>
+                    <NumberInput
+                      label="Qty"
+                      size="xs"
+                      w={84}
+                      flex="none"
+                      min={rules.min}
+                      max={rules.max ?? undefined}
+                      step={rules.step}
+                      allowDecimal={false}
+                      allowNegative={false}
+                      value={line.qty}
+                      onChange={(value) => {
+                        if (typeof value === 'number' && value >= rules.min) onChange(changeQty(cart, line.index, snapQty(value, rules)));
+                      }}
+                    />
+                    <ActionIcon
+                      variant="subtle"
+                      flex="none"
+                      aria-label={`Remove ${line.name}`}
+                      onClick={() => onChange(removeFromCart(cart, line.index))}
+                    >
+                      <IconTrash size={20} />
+                    </ActionIcon>
+                  </Group>
+                </li>
+              );
+            })}
+          </Stack>
+          <Divider />
           <Stack gap={4}>
             <Group justify="space-between">
               <Text fw={700}>{drop ? 'Total' : 'Estimated total'}</Text>
@@ -134,10 +157,15 @@ export function CartSheet({
             </Text>
           </Stack>
           {paused ? (
-            <Text c="dimmed">The shop isn’t taking requests right now. Check back soon.</Text>
+            <Text c="dimmed">The shop isn’t taking orders right now. Check back soon.</Text>
           ) : (
             <Button component={Link} to={drop ? `/request?drop=${encodeURIComponent(drop.dropId)}` : '/request'} size="lg" fullWidth>
-              {drop ? 'Continue' : 'Send request'}
+              {drop ? 'Continue' : 'Submit order'}
+            </Button>
+          )}
+          {onCancel && (
+            <Button variant="subtle" color={STATUS_COLOR.error} size="lg" fullWidth onClick={onCancel}>
+              Cancel order
             </Button>
           )}
         </Stack>

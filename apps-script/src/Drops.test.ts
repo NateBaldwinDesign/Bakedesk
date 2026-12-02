@@ -3,6 +3,7 @@ import { dropsListDataSchema, type DropsSaveInput } from '../../src/logic/dropCo
 import { invoiceDataSchema } from '../../src/logic/invoiceContracts';
 import { orderSubmitDataSchema, storefrontDataSchema, type OrderSubmitInput } from '../../src/logic/storefrontContracts';
 import { handleRequest } from './Main';
+import { STOREFRONT_CACHE_KEY } from './Settings';
 import { signedInShop, type TestEnv } from './testEnv';
 
 const setSetting = (env: TestEnv, key: string, value: string) => {
@@ -34,6 +35,7 @@ async function shop() {
     { good_id: 'g3', name: 'Wedding Cake', price_type: 'variable', sort: '3' },
     { good_id: 'g4', name: 'Bread', price: '5', sort: '4' },
   ]);
+  setSetting(env, 'storefront_requests', 'TRUE');
   const save = (changes: Partial<DropsSaveInput> = {}) => call('drops.save', holiday(changes));
   const saved = (changes: Partial<DropsSaveInput> = {}) => {
     const reply = save(changes);
@@ -94,6 +96,59 @@ describe('drops.save and drops.list (BK-02)', () => {
     saved();
     expect(save({ name: 'Second' })).toMatchObject({ ok: false, error: { code: 'CONFLICT', message: expect.stringMatching(/Cookies is already in the drop/) } });
   });
+
+  it('allows one drop at a time: refuses one that overlaps another drop that isn’t closed (DR-01)', async () => {
+    const { save, saved } = await shop();
+    const first = saved().drops[0]?.dropId ?? '';
+    const bread = [{ goodId: 'g4', minQty: null, maxQty: null, qty: null }];
+    expect(save({ name: 'Bread drop', goods: bread, opensOn: '2026-12-01', closesOn: '2026-12-02', pickupDate: '2026-12-03' })).toMatchObject({
+      ok: false,
+      error: { code: 'CONFLICT', message: expect.stringMatching(/overlap “Holiday drop”/) },
+    });
+    expect(saved({ name: 'Bread drop', goods: bread, opensOn: '2026-12-02', closesOn: '2026-12-03', pickupDate: '2026-12-04' }).drops).toHaveLength(2);
+    // Saving the first drop again doesn't clash with itself, and an ended drop never clashes.
+    expect(saved({ dropId: first }).drops).toHaveLength(2);
+    expect(saved({ name: 'Old', goods: bread, ended: true, opensOn: '2026-12-02', closesOn: '2026-12-03', pickupDate: '2026-12-04' }).drops).toHaveLength(3);
+  });
+
+  it('saves which goods the drop features', async () => {
+    const { saved } = await shop();
+    const list = saved({ goods: [{ goodId: 'g1', minQty: null, maxQty: null, qty: null, featured: true }, { goodId: 'g2', minQty: null, maxQty: null, qty: null }] });
+    expect(list.drops[0]?.goods.map((item) => item.featured)).toEqual([true, false]);
+  });
+});
+
+describe('drops.uploadPhoto and drops.removePhoto (DR-01)', () => {
+  const JPEG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDA==';
+
+  it('saves the photo in Drive, lists its link, replaces and removes it, and clears the storefront cache', async () => {
+    const { env, call, saved } = await shop();
+    const dropId = saved().drops[0]?.dropId ?? '';
+    env.cache.put(STOREFRONT_CACHE_KEY, 'old', 60);
+
+    const reply = call('drops.uploadPhoto', { dropId, image: JPEG });
+    if (!reply.ok) throw new Error(reply.error.message);
+    const fileId = env.tabs.readRows('Drops')[0]?.photo_file_id ?? '';
+    expect(env.files.get(fileId)).toMatchObject({ name: `holiday-drop-${dropId}.jpg`, linkShared: true });
+    expect(dropsListDataSchema.parse(reply.data).drops[0]?.photoUrl).toContain(fileId);
+    expect(env.cache.get(STOREFRONT_CACHE_KEY)).toBeNull();
+
+    call('drops.uploadPhoto', { dropId, image: JPEG });
+    expect(env.files.get(fileId)?.trashed).toBe(true);
+    const second = env.tabs.readRows('Drops')[0]?.photo_file_id ?? '';
+
+    const removed = call('drops.removePhoto', { dropId });
+    expect(removed.ok && dropsListDataSchema.parse(removed.data).drops[0]?.photoUrl).toBe('');
+    expect(env.files.get(second)?.trashed).toBe(true);
+  });
+
+  it('refuses a missing drop, a non-JPEG and anyone signed out', async () => {
+    const { env, call } = await shop();
+    expect(call('drops.uploadPhoto', { dropId: 'nope', image: JPEG })).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+    expect(call('drops.uploadPhoto', { dropId: 'nope', image: 'iVBORw0KGgo' })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    const reply = handleRequest(JSON.stringify({ action: 'drops.removePhoto', payload: { dropId: 'x' } }), env);
+    expect(reply.ok ? '' : reply.error.code).toBe('UNAUTHORIZED');
+  });
 });
 
 describe('order.submit for a drop (BK-02)', () => {
@@ -147,6 +202,15 @@ describe('order.submit for a drop (BK-02)', () => {
     saved({ dropId, ended: true });
     expect(order({ dueDate: '2026-12-05', lines: [{ goodId: 'g2', choices: {}, qty: 1, note: '' }] }).ok).toBe(true);
   });
+
+  it('takes only drop orders while storefront requests are off (DR-01)', async () => {
+    const { env, saved, order } = await shop();
+    setSetting(env, 'storefront_requests', 'FALSE');
+    const regular = order({ dueDate: '2026-12-05', lines: [{ goodId: 'g4', choices: {}, qty: 1, note: '' }] });
+    expect(regular).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST', message: expect.stringMatching(/Message to order/) } });
+    const dropId = saved().drops[0]?.dropId ?? '';
+    expect(order({ dropId }).ok).toBe(true);
+  });
 });
 
 describe('storefront.get with drops (BK-02)', () => {
@@ -177,5 +241,18 @@ describe('storefront.get with drops (BK-02)', () => {
     const reply = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);
     const data = reply.ok ? storefrontDataSchema.parse(reply.data) : null;
     expect(data?.drops?.[0]).toMatchObject({ state: 'upcoming', opensOn: '2026-12-01' });
+  });
+
+  it('shows only one drop, the open one first, with its photo and featured goods (DR-01)', async () => {
+    const { env, call, saved } = await shop();
+    saved({ name: 'Bread drop', goods: [{ goodId: 'g4', minQty: null, maxQty: null, qty: null }], opensOn: '2026-12-02', closesOn: '2026-12-03', pickupDate: '2026-12-04' });
+    const list = saved({ goods: [{ goodId: 'g1', minQty: null, maxQty: null, qty: null, featured: true }, { goodId: 'g2', minQty: null, maxQty: null, qty: null }] });
+    const dropId = list.drops.find((drop) => drop.name === 'Holiday drop')?.dropId ?? '';
+    call('drops.uploadPhoto', { dropId, image: '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDA==' });
+    const reply = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);
+    const data = reply.ok ? storefrontDataSchema.parse(reply.data) : null;
+    expect(data?.drops).toHaveLength(1);
+    expect(data?.drops?.[0]).toMatchObject({ dropId, state: 'open', featured: ['g1'], photoUrl: expect.stringContaining('http') });
+    expect(data?.ordering.requestsOn).toBe(true);
   });
 });

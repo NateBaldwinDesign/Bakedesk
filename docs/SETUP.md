@@ -90,11 +90,13 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 4. **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy.** The URL stays the same, so `SHOP_URL` does not change.
    Script 0.34.0 needs only steps 1 and 4: it adds logo upload (**Settings > Storefront content > Logo**).
    Script 0.36.0 needs only steps 1 and 4: the storefront gets each good's tags and, for goods with **Show ingredients** on, its ingredient names.
+   Script 0.38.0 needs only steps 1 and 4: it adds hero image upload (**Settings > Storefront content > Hero image**) and changes the customer messages to say "order" and "cart" instead of "request".
 5. Run `setup` once (or tap **Set up my Sheet** if the app shows it), so your Sheet gets any new tabs or columns.
    Script 0.27.0 needs this step: `setup` adds two Orders columns and turns on the daily customer reminders (8 am). Choose which reminders to send under **Settings > Alerts > Customer reminders**.
    Script 0.32.0 needs this step too: `setup` adds the **Drops** tab and a `drop_id` column on Orders. Until you run it, the script stops with a message about a missing tab.
    Script 0.33.0 needs this step too: `setup` adds the **Messages** tab for customers' messages (Settings > Messages).
    Script 0.35.0 needs this step too: `setup` adds the **Tags** tab and two Goods columns (`tag_ids`, `show_ingredients`) for **Settings > Categories and tags**. Until you run it, the script stops with a message about a missing tab or column.
+   Script 0.37.0 needs this step too: `setup` adds a `photo_file_id` column on **Drops** (for the drop photo) and the `storefront_requests` setting. From this version, one drop runs at a time and leads the storefront, and outside a drop customers order by message. Until you run it, the script stops with a message about a missing column.
 
 **Alerts (optional):** in the app, open **Settings > Alerts**. Turn on **Email me** and/or **Phone alerts with Telegram**, then tap **Save alerts** (this also stores the site address the alert links use; tap it again if the site moves). For phone alerts, install the free **Telegram** app and sign up. In Telegram, search for **@BotFather**, tap **Start**, send `/newbot` and pick any name. BotFather replies with a token (it looks like `123456789:AAH…`); keep it private. Paste it in **Bot token** on the Alerts screen and tap **Save alerts**. Then tap **Open @yourbot in Telegram**, tap **Start**, come back and tap **Connect** within a day. The screen says who it's connected to; it should be you. Then tap **Send a test alert**. Phone alerts never include customer names. Telegram bots are free ([Telegram's bot FAQ](https://core.telegram.org/bots/faq)).
 

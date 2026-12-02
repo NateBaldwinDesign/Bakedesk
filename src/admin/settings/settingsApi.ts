@@ -5,16 +5,20 @@ import { alertsConnectDataSchema, alertsTestDataSchema, type AlertsSaveInput } f
 import { backupRunDataSchema } from '../../logic/backupContracts';
 import { settingsDataSchema } from '../../logic/contracts';
 import { DRIVE_FILE_ID, drivePhotoUrl } from '../../logic/drive';
-import type { SettingsUploadLogoInput } from '../../logic/setupContracts';
+import type { SettingsUploadHeroInput, SettingsUploadLogoInput } from '../../logic/setupContracts';
 import { adminCall } from '../auth/authApi';
 
 export const settingsKey = (shopId: string) => ['settings', shopId] as const;
 
-/** The logo's picture link, or '' when Settings has none (SF-01). */
-export function logoUrl(settings: Record<string, string>): string {
-  const fileId = (settings.logo_file_id ?? '').trim();
-  return DRIVE_FILE_ID.test(fileId) ? drivePhotoUrl(fileId) : '';
+function photoUrl(fileId = ''): string {
+  return DRIVE_FILE_ID.test(fileId.trim()) ? drivePhotoUrl(fileId.trim()) : '';
 }
+
+/** The logo's picture link, or '' when Settings has none (SF-01). */
+export const logoUrl = (settings: Record<string, string>): string => photoUrl(settings.logo_file_id);
+
+/** The storefront hero image's link, or '' when Settings has none (SF-02). It is saved as `cover_file_id`. */
+export const heroUrl = (settings: Record<string, string>): string => photoUrl(settings.cover_file_id);
 
 export const getSettings = async (shopId: string, signal?: AbortSignal) =>
   (await adminCall(shopId, 'settings.get', { schema: settingsDataSchema, signal })).data;
@@ -27,6 +31,12 @@ export const uploadLogo = async (shopId: string, payload: SettingsUploadLogoInpu
 
 export const removeLogo = async (shopId: string) =>
   (await adminCall(shopId, 'settings.removeLogo', { schema: settingsDataSchema, payload: {} })).data;
+
+export const uploadHero = async (shopId: string, payload: SettingsUploadHeroInput) =>
+  (await adminCall(shopId, 'settings.uploadHero', { schema: settingsDataSchema, payload })).data;
+
+export const removeHero = async (shopId: string) =>
+  (await adminCall(shopId, 'settings.removeHero', { schema: settingsDataSchema, payload: {} })).data;
 
 /** No point retrying a refusal: an out-of-date shop script answers NOT_FOUND, a signed-out device UNAUTHORIZED. */
 const worthRetrying = (failures: number, error: unknown) =>

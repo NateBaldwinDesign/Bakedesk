@@ -93,7 +93,7 @@ describe('Customer order page (P5-T03)', () => {
 
   it('before the invoice is sent, shows an estimate and no payment', async () => {
     show(ok(invoice({ status: 'Request', invoiceSent: false, depositRequired: null }, { amountDue: null, paymentMethods: [] })));
-    expect(await screen.findByText('We got your request')).toBeInTheDocument();
+    expect(await screen.findByText('We got your order')).toBeInTheDocument();
     expect(screen.getByText('Estimated total')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Pay' })).not.toBeInTheDocument();
     expect(screen.queryByText('Deposit')).not.toBeInTheDocument();

@@ -44,11 +44,11 @@ export const asGood = (good: PublicGood): Good => ({
 
 /**
  * `order` when some open day in the booking window offers the good with enough stock; `sold_out` when it is offered
- * but none is left; `message` when the shop is paused or no open day offers it. Pass `orders` to reuse them across goods.
+ * but none is left; `message` when the shop is paused, takes orders by message outside drops (DR-01), or no open day offers it. Pass `orders` to reuse them across goods.
  */
 export function goodAction(good: PublicGood, ordering: Ordering, orders: readonly Order[] = bookedOrders(ordering)): GoodAction {
   const { today, rules } = ordering;
-  if (rules.paused) return 'message';
+  if (rules.paused || !ordering.requestsOn) return 'message';
   const qty = qtyRules(good);
   if (qty.max !== null && qty.max < qty.min) return 'sold_out';
   // Options and steps don't change whether a day works, so leave them out of the check.

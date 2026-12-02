@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiResponse } from '../../src/logic/contracts';
 import { settingsDataSchema } from '../../src/logic/contracts';
+import { MAX_PHOTO_BYTES } from '../../src/logic/goodsContracts';
 import { MAX_LOGO_BYTES } from '../../src/logic/setupContracts';
 import { STOREFRONT_CACHE_KEY } from './Settings';
 import { signedInShop } from './testEnv';
@@ -74,6 +75,64 @@ describe('settings.uploadLogo and settings.removeLogo (SF-01)', () => {
     const { handleRequest } = await import('./Main');
     for (const action of ['settings.uploadLogo', 'settings.removeLogo']) {
       const anonymous = handleRequest(JSON.stringify({ action, payload: { image: PNG } }), env);
+      expect(errorText(anonymous)).toMatch(/^UNAUTHORIZED/);
+    }
+    expect([...env.files.values()].some((item) => !item.folder)).toBe(false);
+  });
+});
+
+describe('settings.uploadHero and settings.removeHero (SF-02)', () => {
+  it('saves a link-shared JPEG hero image in the shop folder as the public cover and clears the storefront cache', async () => {
+    const { env, call, setting } = await shop();
+    env.cache.put(STOREFRONT_CACHE_KEY, 'old', 60);
+
+    const reply = call('settings.uploadHero', { image: JPEG });
+    expect(errorText(reply)).toBe('');
+    const data = settingsDataSchema.parse((reply as { data: unknown }).data);
+
+    const fileId = setting('cover_file_id');
+    expect(env.files.get(fileId)).toMatchObject({ name: 'hero.jpg', parentId: setting('drive_root_id'), linkShared: true });
+    expect(data.settings.cover_file_id).toBe(fileId);
+    expect(env.cache.get(STOREFRONT_CACHE_KEY)).toBeNull();
+    expect(env.tabs.readRows('Settings').find((row) => row.key === 'cover_file_id')?.public).toMatch(/TRUE/i);
+  });
+
+  it('trashes the hero image it replaces, and removes it without touching the logo', async () => {
+    const { env, call, setting } = await shop();
+    call('settings.uploadLogo', { image: PNG });
+    call('settings.uploadHero', { image: JPEG });
+    const first = setting('cover_file_id');
+    call('settings.uploadHero', { image: JPEG });
+    const second = setting('cover_file_id');
+    expect(second).not.toBe(first);
+    expect(env.files.get(first)?.trashed).toBe(true);
+
+    expect(errorText(call('settings.removeHero', {}))).toBe('');
+    expect(setting('cover_file_id')).toBe('');
+    expect(env.files.get(second)?.trashed).toBe(true);
+    expect(setting('logo_file_id')).not.toBe('');
+  });
+
+  it('keeps going when the old hero image can’t be trashed, and notes it in the Log tab', async () => {
+    const { env, call, setting } = await shop();
+    call('settings.uploadHero', { image: JPEG });
+    env.tabs.updateCells('Settings', env.tabs.readRows('Settings').findIndex((row) => row.key === 'cover_file_id'), {
+      value: 'pasted_by_the_baker_000000',
+    });
+
+    expect(errorText(call('settings.removeHero', {}))).toBe('');
+    expect(setting('cover_file_id')).toBe('');
+    expect(env.tabs.readRows('Log').map((row) => row.message).join(' ')).toMatch(/old hero image/);
+  });
+
+  it('refuses PNGs, photos that are too big, and anonymous callers', async () => {
+    const { env, call } = await shop();
+    expect(errorText(call('settings.uploadHero', { image: PNG }))).toMatch(/^BAD_REQUEST: .*JPEG/);
+    const huge = `/9j/${'A'.repeat(Math.ceil(MAX_PHOTO_BYTES / 3) * 4)}`;
+    expect(errorText(call('settings.uploadHero', { image: huge }))).toMatch(/^BAD_REQUEST: .*too big/);
+    const { handleRequest } = await import('./Main');
+    for (const action of ['settings.uploadHero', 'settings.removeHero']) {
+      const anonymous = handleRequest(JSON.stringify({ action, payload: { image: JPEG } }), env);
       expect(errorText(anonymous)).toMatch(/^UNAUTHORIZED/);
     }
     expect([...env.files.values()].some((item) => !item.folder)).toBe(false);

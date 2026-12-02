@@ -24,7 +24,7 @@ import { STATUS_COLOR } from '../theme/shopTheme';
 const invoiceKey = (shopId: string, token: string) => ['invoice', shopId, token];
 
 const STATUS_WORDS: Record<OrderStatus, { label: string; color: string }> = {
-  Request: { label: 'Request received', color: 'accent' },
+  Request: { label: 'Order received', color: 'accent' },
   'Pending Deposit': { label: 'Waiting for payment', color: STATUS_COLOR.warning },
   Confirmed: { label: 'Confirmed', color: STATUS_COLOR.success },
   Paid: { label: 'Paid', color: STATUS_COLOR.success },
@@ -243,7 +243,7 @@ function CancelOrder({ shopId, token }: { shopId: string; token: string }) {
   return (
     <Alert color={STATUS_COLOR.warning} title="Cancel this order?">
       <Stack gap="sm">
-        <Text>You can’t undo this. To order again, send a new request.</Text>
+        <Text>You can’t undo this. To order again, place a new order.</Text>
         {cancel.error && (
           <Text c={STATUS_COLOR.error} role="alert">
             {problemText(cancel.error)}
@@ -299,7 +299,7 @@ function OrderPage({ shopId, token, invoice }: { shopId: string; token: string; 
         </Alert>
       )}
       {order.status === 'Request' && !order.invoiceSent && (
-        <Alert title="We got your request" role="status">
+        <Alert title="We got your order" role="status">
           {shop.name} will check it and send your invoice. Prices here are an estimate until then.
         </Alert>
       )}

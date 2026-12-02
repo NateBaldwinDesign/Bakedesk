@@ -3,16 +3,22 @@
  * paid straight away instead of being reviewed as a request.
  */
 import { z } from 'zod';
+import { base64Length, JPEG_BASE64 } from './drive';
+import { MAX_PHOTO_BYTES } from './goodsContracts';
 
 const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-19.');
 const limit = z.number().int().positive().max(10_000).nullable();
 
-/** A good in a drop. Blank limits fall back to the good's own; `qty` is how many the drop has in all. */
+/**
+ * A good in a drop. Blank limits fall back to the good's own; `qty` is how many the drop has in all. `featured` puts it
+ * in the drop's own Featured items while the drop is open (DR-01).
+ */
 export const dropItemSchema = z.object({
   goodId: z.string().trim().min(1).max(64),
   minQty: limit,
   maxQty: limit,
   qty: limit,
+  featured: z.boolean().default(false),
 });
 export type DropItem = z.infer<typeof dropItemSchema>;
 
@@ -28,6 +34,8 @@ export const dropSchema = z.object({
   closesOn: dateText,
   goods: z.array(dropItemSchema),
   ended: z.boolean(),
+  /** The drop photo behind its hero on the storefront (DR-01), or ''. */
+  photoUrl: z.string().default(''),
 });
 export type Drop = z.infer<typeof dropSchema>;
 
@@ -49,4 +57,16 @@ export const dropsSavePayload = z.object({
   goods: z.array(dropItemSchema).min(1, 'Add at least one good.').max(DROP_LIMITS.goods),
   ended: z.boolean(),
 });
-export type DropsSaveInput = z.infer<typeof dropsSavePayload>;
+export type DropsSaveInput = z.input<typeof dropsSavePayload>;
+
+/** drops.uploadPhoto: a JPEG for the drop's hero, as base64 without the `data:` prefix (DR-01). */
+export const dropsUploadPhotoPayload = z.object({
+  dropId: z.string().trim().min(1),
+  image: z
+    .string()
+    .max(base64Length(MAX_PHOTO_BYTES), 'That photo is too big. Try a smaller one.')
+    .regex(JPEG_BASE64, 'The photo must be a JPEG image.'),
+});
+export type DropsUploadPhotoInput = z.infer<typeof dropsUploadPhotoPayload>;
+
+export const dropsRemovePhotoPayload = z.object({ dropId: z.string().trim().min(1) });

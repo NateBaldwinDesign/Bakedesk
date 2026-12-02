@@ -32,6 +32,7 @@ import { faqKey, reorderFaq, saveFaq, useFaq, type FaqChange } from './faqApi';
 import { saveSettings, settingsKey, useShopSettings } from './settingsApi';
 import { ContentBusy } from '../../components/ContentBusy';
 import { SheetSave } from '../../components/SheetSave';
+import { ShopHero } from './ShopHero';
 import { ShopLogo } from './ShopLogo';
 
 /** The shop's own message when it explains the problem, otherwise a friendly one. */
@@ -139,6 +140,7 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
     >
       <Stack gap="lg">
         <ShopLogo shopId={shopId} data={data} />
+        <ShopHero shopId={shopId} data={data} />
         <Stack gap="sm">
           <Title order={3} size="h4">
             News banner

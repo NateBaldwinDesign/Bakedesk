@@ -14,11 +14,11 @@ import { getOrder, listOrders } from './Orders';
 import { addPayment, deletePayment, sendInvoice, setStatus } from './Payments';
 import { reportOrders } from './Reports';
 import { getSchedule } from './Schedule';
-import { listDrops, saveDrop } from './Drops';
+import { listDrops, removeDropPhoto, saveDrop, uploadDropPhoto } from './Drops';
 import { answerMessage, listMessages, sendMessage } from './Messages';
 import { runSetup } from './Setup';
 import { getSettings, saveSettings } from './Settings';
-import { removeLogo, uploadLogo } from './ShopPhotos';
+import { removeHero, removeLogo, uploadHero, uploadLogo } from './ShopPhotos';
 import {
   checkUpdate,
   listAdjustments,
@@ -44,7 +44,7 @@ import { markReminded } from './Reminders';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.36.0';
+export const SCRIPT_VERSION = '0.38.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -79,6 +79,8 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'settings.save': (payload, env) => saveSettings(payload, env),
   'settings.uploadLogo': (payload, env) => uploadLogo(payload, env),
   'settings.removeLogo': (payload, env) => removeLogo(payload, env),
+  'settings.uploadHero': (payload, env) => uploadHero(payload, env),
+  'settings.removeHero': (payload, env) => removeHero(payload, env),
   'alerts.save': (payload, env) => saveAlerts(payload, env),
   'alerts.test': (payload, env) => testAlert(payload, env),
   'alerts.connectTelegram': (payload, env) => connectTelegram(payload, env),
@@ -93,6 +95,8 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'faq.save': (payload, env) => saveFaq(payload, env),
   'drops.list': (_payload, env) => listDrops(env),
   'drops.save': (payload, env) => saveDrop(payload, env),
+  'drops.uploadPhoto': (payload, env) => uploadDropPhoto(payload, env),
+  'drops.removePhoto': (payload, env) => removeDropPhoto(payload, env),
   'messages.list': (_payload, env) => listMessages(env),
   'messages.answer': (payload, env) => answerMessage(payload, env),
   'faq.reorder': (payload, env) => reorderFaq(payload, env),

@@ -104,7 +104,7 @@ export function RequestPage({ shopId }: { shopId: string }) {
   } else if (!data) {
     body = (
       <Stack gap="md">
-        <Title order={1}>We couldn’t load the request form</Title>
+        <Title order={1}>We couldn’t load the order form</Title>
         <Text>{error instanceof ApiError ? error.friendly : 'Something went wrong.'}</Text>
         <Button onClick={() => void refetch()} loading={isFetching} w="fit-content">
           Try again
@@ -116,7 +116,7 @@ export function RequestPage({ shopId }: { shopId: string }) {
   } else if (data.shop.paused) {
     body = (
       <Stack gap="md">
-        <Title order={1}>Not taking requests right now</Title>
+        <Title order={1}>Not taking orders right now</Title>
         <Text>Please check back soon.</Text>
       </Stack>
     );
@@ -130,7 +130,7 @@ export function RequestPage({ shopId }: { shopId: string }) {
   } else if (cart.length === 0) {
     body = (
       <Stack gap="md">
-        <Title order={1}>Your request is empty</Title>
+        <Title order={1}>Your cart is empty</Title>
         <Text>Add something from the menu first.</Text>
       </Stack>
     );
@@ -417,7 +417,7 @@ function RequestForm({
           <Text size="sm" c="dimmed">
             {drop
               ? `This is your ${drop.name} order. Next you’ll see how to pay for it.`
-              : 'This is a request, not an order yet. The baker checks it and sends you an invoice with the final price.'}
+              : 'The baker reviews your order, then sends you an invoice with the final price.'}
           </Text>
           <Text size="sm" c="dimmed" className={classes.wrap}>
             {values.name.trim()} · {[values.email.trim(), values.phone.trim()].filter(Boolean).join(' · ')}
@@ -453,7 +453,7 @@ function RequestForm({
             loading={submit.isPending}
             disabled={!online}
           >
-            {drop ? 'Place order' : 'Send request'}
+            {drop ? 'Place order' : 'Submit order'}
           </Button>
         ) : (
           <Button onClick={next}>Next</Button>
@@ -470,7 +470,7 @@ function downloadCalendar(text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'request.ics';
+  link.download = 'order.ics';
   link.click();
   URL.revokeObjectURL(url);
 }
@@ -499,14 +499,14 @@ function Sent({ data, sent, values, drop }: { data: StorefrontData; sent: OrderS
   }
   return (
     <Stack gap="md">
-      <Title order={1}>Request sent</Title>
+      <Title order={1}>Order sent</Title>
       <Text>
-        Thank you! {data.shop.name} will look at your request and get back to you
+        Thank you! {data.shop.name} will review your order and get back to you
         {values.email.trim() ? ' by email' : values.phone.trim() ? ' by phone' : ''}.
       </Text>
       {sent.orderNumber && (
         <Text>
-          Your request number is <strong>{sent.orderNumber}</strong>.
+          Your order number is <strong>{sent.orderNumber}</strong>.
         </Text>
       )}
       {sent.orderToken && (

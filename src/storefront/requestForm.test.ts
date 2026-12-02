@@ -12,6 +12,7 @@ const ordering: Ordering = {
   questions: [],
   pickupAddress: '',
   deliveryOn: false,
+  requestsOn: true,
   termsText: '',
   termsRequired: false,
 };
@@ -128,7 +129,7 @@ describe('calendarFile', () => {
     });
     expect(text).toContain('DTSTART;VALUE=DATE:20261231\r\n');
     expect(text).toContain('DTEND;VALUE=DATE:20270101\r\n');
-    expect(text).toContain('SUMMARY:Crumb\\, Co\\; Bakes request 2026-0001\r\n');
+    expect(text).toContain('SUMMARY:Crumb\\, Co\\; Bakes order 2026-0001\r\n');
     expect(text).toContain('LOCATION:12 Oak Lane\r\n');
     expect(text).toContain('DTSTAMP:20261130T120000Z\r\n');
     expect(text.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true);
@@ -190,7 +191,7 @@ describe('stepProblem', () => {
 });
 
 describe('drop orders (BK-02)', () => {
-  const drop = { dropId: 'd1', name: 'Pies', message: '', state: 'open' as const, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07', goods: [] };
+  const drop = { dropId: 'd1', name: 'Pies', message: '', state: 'open' as const, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07', goods: [], photoUrl: '', featured: [] };
 
   it('skips the day and pickup steps, since the drop sets them', () => {
     expect(stepsFor(drop)).toEqual(['details', 'contact', 'review']);

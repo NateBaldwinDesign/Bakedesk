@@ -24,7 +24,7 @@ interface Row {
   kind: 'request' | 'drop';
   title: string;
   summary: string;
-  noun: 'request' | 'order';
+  noun: 'cart' | 'order';
   submit: { label: string; to: string } | null;
 }
 
@@ -38,7 +38,7 @@ function BarRow({ row, onView, onCancel }: { row: Row; onView: () => void; onCan
             {row.summary}
           </Text>
         </div>
-        <Button variant="subtle" color={STATUS_COLOR.error} size="lg" onClick={onCancel} aria-label={`Cancel your ${row.noun}`}>
+        <Button variant="subtle" color={STATUS_COLOR.error} size="lg" onClick={onCancel} aria-label="Cancel your order">
           Cancel
         </Button>
       </Group>
@@ -98,10 +98,10 @@ export function RequestBar({
       ? [
           {
             kind: 'request' as const,
-            title: 'Your request',
+            title: 'Your cart',
             summary: barSummary(estimate.count, estimate.total, true),
-            noun: 'request' as const,
-            submit: paused ? null : { label: 'Submit request', to: '/request' },
+            noun: 'cart' as const,
+            submit: paused ? null : { label: 'Submit order', to: '/request' },
           },
         ]
       : []),
@@ -114,7 +114,7 @@ export function RequestBar({
       {rows.length > 0 && <Box h={height} className={classes.requestSpace} aria-hidden />}
       <ActionBar
         opened={rows.length > 0}
-        aria-label="Your request and orders"
+        aria-label="Your cart and orders"
         position={{ bottom: 0, left: 0, right: 0 }}
         radius={0}
         shadow="md"
@@ -135,11 +135,20 @@ export function RequestBar({
             onCancel={() => {
               empty(cancelling.kind);
               setCancelling(null);
+              setOpen(null);
             }}
           />
         )}
         {open === 'request' && (
-          <CartSheet opened cart={cart} goods={data.goods} paused={paused} onClose={() => setOpen(null)} onChange={onCartChange} />
+          <CartSheet
+            opened
+            cart={cart}
+            goods={data.goods}
+            paused={paused}
+            onClose={() => setOpen(null)}
+            onChange={onCartChange}
+            onCancel={() => setCancelling(rows.find((row) => row.kind === 'request') ?? null)}
+          />
         )}
         {open === 'drop' && orderDrop && (
           <CartSheet
@@ -150,6 +159,7 @@ export function RequestBar({
             drop={orderDrop}
             onClose={() => setOpen(null)}
             onChange={onDropCartChange}
+            onCancel={() => setCancelling(rows.find((row) => row.kind === 'drop') ?? null)}
           />
         )}
       </Suspense>

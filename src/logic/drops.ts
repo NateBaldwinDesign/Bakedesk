@@ -37,3 +37,22 @@ export function lockedGoodIds(drops: readonly Drop[], today: string): Set<string
   }
   return locked;
 }
+
+/** One drop at a time (DR-01): two drops overlap when either opens on or before the other's pickup day. */
+export function dropsOverlap(a: Pick<Drop, 'opensOn' | 'pickupDate'>, b: Pick<Drop, 'opensOn' | 'pickupDate'>): boolean {
+  return a.opensOn <= b.pickupDate && b.opensOn <= a.pickupDate;
+}
+
+export interface ShowingDrop {
+  drop: Drop;
+  state: 'upcoming' | 'open';
+}
+
+/** The drop the storefront is about (DR-01): an open one first, else the next to open, else none. */
+export function showingDrop(drops: readonly Drop[], today: string): ShowingDrop | null {
+  const bySoonest = [...drops].sort((a, b) => a.opensOn.localeCompare(b.opensOn) || a.pickupDate.localeCompare(b.pickupDate));
+  const open = bySoonest.find((drop) => dropState(drop, today) === 'open');
+  if (open) return { drop: open, state: 'open' };
+  const upcoming = bySoonest.find((drop) => dropState(drop, today) === 'upcoming');
+  return upcoming ? { drop: upcoming, state: 'upcoming' } : null;
+}
