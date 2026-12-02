@@ -74,8 +74,11 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       deliveryOn: values.delivery_on === 'TRUE',
       terms: values.terms_text ?? '',
       termsRequired: values.terms_required === 'TRUE',
+      bannerText: values.announcement_text ?? '',
+      bannerOn: values.announcement_on === 'TRUE',
     },
     validate: {
+      bannerText: (value, all) => (all.bannerOn && value.trim() === '' ? 'Add the banner text, or turn the banner off' : null),
       email: (value) => (value.trim() === '' || looksLikeEmail(value.trim()) ? null : 'Use an email address like you@example.com'),
       links: {
         label: (value) => (value.trim() === '' ? 'Add a name, like Instagram' : null),
@@ -96,6 +99,8 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         delivery_on: details.deliveryOn ? 'TRUE' : 'FALSE',
         terms_text: details.terms,
         terms_required: details.termsRequired ? 'TRUE' : 'FALSE',
+        announcement_text: details.bannerText.trim(),
+        announcement_on: details.bannerOn ? 'TRUE' : 'FALSE',
       }),
     onSuccess: (saved) => {
       queryClient.setQueryData(settingsKey(shopId), saved);
@@ -107,6 +112,21 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   return (
     <form onSubmit={form.onSubmit((submitted) => save.mutate(submitted))} noValidate>
       <Stack gap="lg">
+        <Stack gap="sm">
+          <Title order={3} size="h4">
+            News banner
+          </Title>
+          <Textarea
+            label="Banner text"
+            description="A short note across the top of your shop, like holiday hours or a new menu."
+            autosize
+            minRows={2}
+            maxLength={280}
+            {...form.getInputProps('bannerText')}
+          />
+          <Switch label="Show the banner on your shop" {...form.getInputProps('bannerOn', { type: 'checkbox' })} />
+        </Stack>
+
         <Stack gap="sm">
           <Title order={3} size="h4">
             About and policies

@@ -95,7 +95,36 @@ describe('StorefrontContentScreen', () => {
         { label: 'Instagram', url: 'https://instagram.com/crumb' },
         { label: 'Facebook', url: 'https://facebook.com/crumb' },
       ]),
+      announcement_text: '',
+      announcement_on: 'FALSE',
     });
+  });
+
+  it.each(['light', 'dark'] as const)('edits the news banner in %s mode', async (colorScheme) => {
+    const shop = stubShop({
+      'settings.get': ok(settings({ announcement_text: 'Closed for Easter.', announcement_on: 'TRUE' })),
+      'faq.list': ok({ faq: [] }),
+      'settings.save': ok(settings()),
+    });
+    renderScreen({ colorScheme, accent: '#2255aa' });
+    const text = await screen.findByRole('textbox', { name: 'Banner text' });
+    expect(text).toHaveValue('Closed for Easter.');
+    expect(screen.getByRole('switch', { name: /Show the banner/ })).toBeChecked();
+
+    await userEvent.clear(text);
+    await userEvent.type(text, 'Pie preorders open now!');
+    await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
+    expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
+    expect(savedValues(shop)).toMatchObject({ announcement_text: 'Pie preorders open now!', announcement_on: 'TRUE' });
+  });
+
+  it('asks for banner text before showing the banner', async () => {
+    const shop = stubShop({ 'settings.get': ok(settings()), 'faq.list': ok({ faq: [] }) });
+    renderScreen();
+    await userEvent.click(await screen.findByRole('switch', { name: /Show the banner/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
+    expect(await screen.findByText('Add the banner text, or turn the banner off')).toBeInTheDocument();
+    expect(sentRequests(shop).some((r) => r.action === 'settings.save')).toBe(false);
   });
 
   it('asks for https:// links and a real email before saving', async () => {
