@@ -1,5 +1,5 @@
 /** A good's recipe: the ingredient list (scaled by batch), and its Google Doc with an in-app preview (P3-T01 part 3). */
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   ActionIcon,
   Alert,
@@ -14,7 +14,6 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
@@ -29,6 +28,8 @@ import { STATUS_COLOR } from '../../theme/shopTheme';
 import { createRecipeDoc, saveIngredients, storeGoods, useRecipePreview } from './goodsApi';
 import { newIngredient, recipeRules, recipeValues, toIngredientsPayload, type RecipeFormValues } from './recipeForm';
 import { ContentBusy } from '../../components/ContentBusy';
+import { GoodSection as Section } from './GoodSection';
+import classes from './GoodEditor.module.css';
 
 const RecipePreview = lazy(() => import('./RecipePreview'));
 
@@ -40,19 +41,6 @@ const BATCHES = [
   { value: '2', label: '×2' },
   { value: 'custom', label: 'Custom' },
 ];
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Card withBorder component="section" aria-label={title}>
-      <Stack gap="sm">
-        <Title order={3} size="h4">
-          {title}
-        </Title>
-        {children}
-      </Stack>
-    </Card>
-  );
-}
 
 function yieldText(good: GoodRecord, multiplier: number) {
   if (good.yieldQty === null) return null;
@@ -135,14 +123,14 @@ function IngredientEditor({ shopId, good, lines, onDone }: { shopId: string; goo
     <Box pos="relative">
       <ContentBusy visible={save.isPending} label="Saving the recipe" />
       <form onSubmit={form.onSubmit((values) => save.mutate(values))} noValidate>
-        <Stack gap="sm">
+        <Stack gap="lg">
           <Group grow align="flex-start" gap="xs">
             <NumberInput label="One batch makes" min={0} decimalScale={2} allowNegative={false} {...form.getInputProps('yieldQty')} />
             <TextInput label="Yield unit" placeholder="loaves" maxLength={30} {...form.getInputProps('yieldUnit')} />
           </Group>
           {form.values.ingredients.map((line, index) => (
-            <Card key={line.key} withBorder p="sm" component="fieldset" aria-label={line.ingredient || `Ingredient ${index + 1}`}>
-              <Stack gap="xs">
+            <Card key={line.key} withBorder p={{ base: 'md', sm: 'lg' }} component="fieldset" aria-label={line.ingredient || `Ingredient ${index + 1}`}>
+              <Stack gap="sm">
                 <Group align="flex-end" wrap="nowrap" gap="xs">
                   <TextInput label="Ingredient" style={{ flex: 1, minWidth: 0 }} maxLength={80} {...form.getInputProps(`ingredients.${index}.ingredient`)} />
                   <ActionIcon
@@ -230,7 +218,14 @@ function RecipeDoc({ shopId, good, writeBlocked }: { shopId: string; good: GoodR
   return (
     <Stack gap="sm">
       <Group gap="xs">
-        <Button component="a" href={good.recipeUrl} target="_blank" rel="noopener noreferrer" rightSection={<IconExternalLink aria-hidden size={18} />}>
+        <Button
+          component="a"
+          href={good.recipeUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          variant="default"
+          rightSection={<IconExternalLink aria-hidden size={18} />}
+        >
           Open in Google Docs
         </Button>
         {good.recipeDocId !== '' && (
@@ -271,9 +266,24 @@ function RecipeDoc({ shopId, good, writeBlocked }: { shopId: string; good: GoodR
   );
 }
 
-export function RecipeTab({ shopId, good, ingredients }: { shopId: string; good: GoodRecord | undefined; ingredients: Ingredient[] }) {
+export function RecipeTab({
+  shopId,
+  good,
+  ingredients,
+  onEditingChange,
+}: {
+  shopId: string;
+  good: GoodRecord | undefined;
+  ingredients: Ingredient[];
+  /** Tells the page when the ingredients are open for editing, so it can hold back Save good. */
+  onEditingChange?: (editing: boolean) => void;
+}) {
   const online = useOnline();
   const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    onEditingChange?.(editing);
+    return () => onEditingChange?.(false);
+  }, [editing, onEditingChange]);
 
   if (!good) {
     return (
@@ -286,7 +296,7 @@ export function RecipeTab({ shopId, good, ingredients }: { shopId: string; good:
   const writeBlocked = !online;
 
   return (
-    <Stack gap="md">
+    <div className={classes.sections}>
       <Section title="Ingredients">
         {editing ? (
           <IngredientEditor shopId={shopId} good={good} lines={lines} onDone={() => setEditing(false)} />
@@ -302,6 +312,6 @@ export function RecipeTab({ shopId, good, ingredients }: { shopId: string; good:
           You’re offline. Saving works again when you’re back online.
         </Text>
       )}
-    </Stack>
+    </div>
   );
 }

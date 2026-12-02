@@ -142,7 +142,7 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         <ShopLogo shopId={shopId} data={data} />
         <ShopHero shopId={shopId} data={data} />
         <Stack gap="sm">
-          <Title order={3} size="h4">
+          <Title order={2} size="h4">
             News banner
           </Title>
           <Textarea
@@ -164,7 +164,7 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         </Stack>
 
         <Stack gap="sm">
-          <Title order={3} size="h4">
+          <Title order={2} size="h4">
             About and policies
           </Title>
           <Textarea
@@ -189,7 +189,7 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         </Stack>
 
         <Stack gap="sm">
-          <Title order={3} size="h4">
+          <Title order={2} size="h4">
             Ordering
           </Title>
           <TextInput
@@ -219,7 +219,7 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         </Stack>
 
         <Stack gap="sm">
-          <Title order={3} size="h4">
+          <Title order={2} size="h4">
             Contact
           </Title>
           <Text size="sm" c="dimmed">
@@ -230,7 +230,7 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         </Stack>
 
         <Stack gap="sm">
-          <Title order={3} size="h4">
+          <Title order={2} size="h4">
             Social links
           </Title>
           {form.values.links.length === 0 && (
@@ -347,7 +347,6 @@ function FaqForm({ shopId, item, onDone }: { shopId: string; item: FaqRecord | n
         <TextInput label="Question" maxLength={200} {...form.getInputProps('question')} />
         <Textarea label="Answer" autosize minRows={3} maxLength={2000} {...form.getInputProps('answer')} />
         <Switch
-          size="lg"
           label="Show on storefront"
           description="Turn off to hide this question without deleting it."
           {...form.getInputProps('active', { type: 'checkbox' })}
@@ -388,7 +387,7 @@ function FaqSection({ shopId }: { shopId: string }) {
 
   return (
     <Stack gap="sm">
-      <Title order={3} size="h4">
+      <Title order={2} size="h4">
         Questions and answers (FAQ)
       </Title>
       {faq.isPending && (

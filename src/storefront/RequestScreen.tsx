@@ -401,7 +401,6 @@ function RequestForm({
               <Group key={line.index} component="li" justify="space-between" wrap="nowrap" align="flex-start">
                 <Text className={classes.wrap}>
                   {line.qty} × {line.name}
-                  {line.variant ? ` (${line.variant})` : ''}
                 </Text>
                 <Text>{line.lineTotal === null ? 'Price set by the baker' : formatCents(line.lineTotal)}</Text>
               </Group>

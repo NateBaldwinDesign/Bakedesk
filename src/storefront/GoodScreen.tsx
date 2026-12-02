@@ -1,10 +1,10 @@
 /**
  * One good on its own page (BK-08, D-088): photo, price, tags, description, when it's offered, how many are left,
- * allergens and ingredient names, then its options, quantity and note with “Add to order”. Loaded only when a
+ * allergens and ingredient names, then its quantity and note with “Add to order”. Loaded only when a
  * customer opens a good, so the form parts stay out of the storefront's first load.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { Anchor, AspectRatio, Badge, Button, Divider, Group, Image, NumberInput, Radio, Stack, Text, Textarea, Title } from '@mantine/core';
+import { Anchor, AspectRatio, Badge, Button, Divider, Group, Image, NumberInput, Stack, Text, Textarea, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
@@ -29,10 +29,7 @@ import classes from './Storefront.module.css';
 
 const NOTE_MAX = 500;
 
-const choiceLabel = (label: string, priceChange: number) =>
-  priceChange === 0 ? label : `${label} (${priceChange > 0 ? '+' : '−'}${formatCents(Math.abs(priceChange))})`;
-
-/** Options, quantity and note, with the Add button, or the reason it can't be ordered (K5, K15). */
+/** Quantity and note, with the Add button, or the reason it can't be ordered (K5, K15). */
 export function GoodForm({
   shopId,
   good,
@@ -54,44 +51,22 @@ export function GoodForm({
   const rules = qtyRules(good);
   const soldOut = action === 'sold_out' || (rules.max !== null && rules.max < rules.min);
   const [messaging, setMessaging] = useState(false);
-  const [choices, setChoices] = useState<Record<string, string>>({});
   const [qty, setQty] = useState<number>(rules.min);
   const [note, setNote] = useState('');
-  const [tried, setTried] = useState(false);
 
-  const missing = good.options.filter((group) => group.required && !choices[group.name]);
-  const price = unitPrice(good, choices);
+  const price = unitPrice(good);
   const canMessage = action === 'message' && !soldOut && closedReason === null;
   const reason = paused
     ? 'Not taking orders right now'
     : (closedReason ?? (soldOut ? 'Sold out' : canMessage ? 'Not open for ordering right now' : null));
 
   const add = () => {
-    setTried(true);
-    if (missing.length > 0 || reason) return;
-    const chosen = Object.fromEntries(Object.entries(choices).filter(([, value]) => value !== ''));
-    onAdd({ goodId: good.goodId, choices: chosen, qty: snapQty(qty, rules), itemNote: note.trim() });
+    if (reason) return;
+    onAdd({ goodId: good.goodId, qty: snapQty(qty, rules), itemNote: note.trim() });
   };
 
   return (
     <Stack gap="md">
-      {good.options.map((group) => (
-          <Radio.Group
-            key={group.name}
-            label={group.name}
-            withAsterisk={group.required}
-            value={choices[group.name] ?? ''}
-            onChange={(value) => setChoices((current) => ({ ...current, [group.name]: value }))}
-            error={tried && group.required && !choices[group.name] ? 'Please choose one' : undefined}
-          >
-            <Stack gap="xs" mt="xs">
-              {!group.required && <Radio value="" label="None" />}
-              {group.choices.map((choice) => (
-                <Radio key={choice.label} value={choice.label} label={choiceLabel(choice.label, choice.priceChange)} />
-              ))}
-            </Stack>
-          </Radio.Group>
-      ))}
       {!reason && (
         <NumberInput
           label={good.unitLabel.trim() ? `How many (${good.unitLabel.trim()})` : 'How many'}

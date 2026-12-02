@@ -41,7 +41,7 @@ function BackToOrders() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Stack gap="xs" component="section" aria-label={title}>
-      <Title order={3} size="h4">
+      <Title order={2} size="h4">
         {title}
       </Title>
       {children}
@@ -229,7 +229,7 @@ function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
       <Stack gap="md" component="header">
         <Group justify="space-between" wrap="nowrap" align="flex-start" gap="md">
           <Stack gap={4} style={{ minWidth: 0 }}>
-            <Title order={2} size="h1" style={wrap}>
+            <Title order={1} style={wrap}>
               {order.customerName || 'No name'}
             </Title>
             <Text c="dimmed" style={wrap}>

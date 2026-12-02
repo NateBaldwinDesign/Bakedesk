@@ -82,7 +82,7 @@ export function SetupChecklist({ shopId }: { shopId: string }) {
 
   return (
     <Paper withBorder p="md" component="section" aria-labelledby="setup-checklist-title">
-      <Title order={3} size="h4" id="setup-checklist-title" mb="sm">
+      <Title order={2} size="h4" id="setup-checklist-title" mb="sm">
         Getting your shop ready
       </Title>
       <Stack gap="sm" component="ul" m={0} p={0} style={{ listStyle: 'none' }}>

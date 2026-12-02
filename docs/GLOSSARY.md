@@ -16,8 +16,7 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Category** | A group of goods on the storefront menu, such as "Sourdough bread" or "Pies". Each good is in at most one. Managed under Settings > Categories and tags. | `categoryId`, Categories tab |
 | **Good page** | A good's own storefront page, opened by tapping it: photo, details, allergens, ingredients and Add to order (BK-08). | `#/good/GOOD_ID`, `GoodScreen.tsx` |
 | **Tag** | A feature customers can filter the menu by, such as "Gluten free" or "Non-sourdough". A good can have several. Not the same as the status labels on goods. | `tagIds`, Tags tab |
-| **Option** | A choice group on a good, such as Flavor or Size, with choices that may change the price. | `options_json`, `OptionGroup` |
-| **Variant** | The chosen option labels saved on an order line, such as `Flavor: Chocolate Chip`. The Bake List totals by good plus variant. | `variant` |
+| **Variant** | The choice saved on an older order line, such as `Flavor: Chocolate Chip`, from before goods had no options (D-093). New lines have none; a different flavor or size is its own good. The Bake List totals by good plus variant. | `variant` |
 | **Request bar** | The full-width bar at the bottom of the storefront while the cart or a drop order has items: count, total, View cart or View order, Submit order or Place order, and Cancel (BK-09). | `RequestBar.tsx` |
 | **Cart** | What customers call the goods they are about to order on the storefront ("Your cart", "View cart", "Submit order"). Customers only see "cart" and "order"; the baker sees a submitted order as a **Request** until approved (SF-03). | `useCart`, `RequestSheets.tsx` |
 | **Request** | An order a customer submitted that the baker has not yet approved. Status `Request`. | `'Request'` |

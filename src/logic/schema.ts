@@ -17,6 +17,7 @@ export const TABS = {
   Settings: ['key', 'value', 'public'],
   Categories: ['category_id', 'name', 'description', 'sort', 'active', ...STAMPS],
   Tags: ['tag_id', 'name', 'sort', 'active', ...STAMPS],
+  // options_json is no longer read or written (D-093); it stays so old data and setup() are untouched.
   Goods: [
     'good_id', 'name', 'description', 'category_id', 'image_file_id', 'image_url', 'recipe_doc_id', 'recipe_url',
     'yield_qty', 'yield_unit', 'allergens', 'internal_notes', 'sellable', 'status', 'price_type', 'price',

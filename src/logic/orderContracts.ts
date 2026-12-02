@@ -181,8 +181,8 @@ const saveLine = z
     /** Custom lines only; goods keep their name from the Goods tab. */
     name: z.string().trim().max(120).default(''),
     qty: z.number().int().min(1, 'Use a quantity of 1 or more.').max(10_000, 'Use a quantity under 10,000.'),
-    /** Chosen label per option group name. */
-    choices: z.record(z.string(), z.string().max(120)).default({}),
+    /** A choice saved before options were removed (D-093); the script keeps it only if the order already had it. */
+    variant: z.string().max(500).default(''),
     /** Used only for custom lines and goods the baker prices by hand; fixed prices come from the Goods tab. */
     unitPrice: cents.nonnegative().max(10_000_000).nullable().default(null),
     itemNote: z.string().trim().max(500, 'Keep each item note under 500 characters.').default(''),
@@ -247,17 +247,6 @@ export const ordersSaveDataSchema = z.object({
 });
 export type OrdersSaveData = z.infer<typeof ordersSaveDataSchema>;
 
-/** "Flavor: Chocolate, Size: Large" from the chosen options, in the good's own group order. */
-export function variantText(
-  groups: readonly { name: string }[],
-  choices: Readonly<Record<string, string>>,
-): string {
-  return groups
-    .filter((group) => (choices[group.name] ?? '') !== '')
-    .map((group) => `${group.name}: ${choices[group.name] ?? ''}`)
-    .join(', ');
-}
-
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 /** Why the due date breaks the shop's rules, in plain words. */
@@ -291,10 +280,6 @@ export function goodProblemText(problem: GoodProblem, good: { name: string; minQ
       return `${good.name} has a maximum of ${good.maxQty ?? 0}.`;
     case 'wrong_step':
       return `${good.name} is sold in steps of ${good.qtyStep ?? 1}.`;
-    case 'missing_option':
-      return `${good.name} needs a choice for every required option.`;
-    case 'unknown_option':
-      return `${good.name} has a choice that isn’t in its options.`;
     case 'out_of_stock':
       return `${good.name} doesn’t have that many left.`;
   }

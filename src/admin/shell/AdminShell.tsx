@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { AppShell, Button, Center, Loader, Title, UnstyledButton } from '@mantine/core';
+import { AppShell, Button, Center, Loader, Text, UnstyledButton } from '@mantine/core';
 import { ModalsProvider } from '@mantine/modals';
 import { useQuery } from '@tanstack/react-query';
 import { IconBread, IconCalendar, IconPrinter, IconReceipt, IconSettings } from '@tabler/icons-react';
@@ -114,9 +114,10 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
       className={classes.shell}
     >
       <AppShell.Header className={classes.header}>
-        <Title order={1} size="h4" className={classes.title}>
+        {/* The shop name labels the frame; each page's own title is its H1. */}
+        <Text ff="heading" fw={700} fz="var(--mantine-h4-font-size)" className={classes.title}>
           {shopName}
-        </Title>
+        </Text>
         <Button component={Link} to="/" variant="subtle" size="compact-md" mih={44}>
           View storefront
         </Button>

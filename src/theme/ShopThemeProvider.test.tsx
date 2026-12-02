@@ -84,7 +84,9 @@ describe('iPhone size rules', () => {
   it('keeps tap targets at least 44 px and input text at least 16 px', () => {
     renderWithProviders(
       <>
+        <Button>Save</Button>
         <Button size="xs">Small</Button>
+        <Button size="compact-sm">Replace photo</Button>
         <ActionIcon aria-label="More">+</ActionIcon>
         <Chip>Vegan</Chip>
         <TextInput label="Name" />
@@ -92,8 +94,15 @@ describe('iPhone size rules', () => {
         <Textarea label="Notes" />
       </>,
     );
-    const button = screen.getByRole('button', { name: 'Small' });
-    expect(styleOf(button).getPropertyValue('--button-height')).toBe('max(2.75rem, var(--button-height-xs))');
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(styleOf(save).getPropertyValue('--button-height')).toBe('max(2.75rem, var(--button-height-md))');
+    // Low-importance buttons draw small; an invisible hit area in controls.module.css keeps 44 px to tap.
+    expect(styleOf(screen.getByRole('button', { name: 'Small' })).getPropertyValue('--button-height')).toBe(
+      'var(--button-height-xs)',
+    );
+    expect(styleOf(screen.getByRole('button', { name: 'Replace photo' })).getPropertyValue('--button-height')).toBe(
+      'var(--button-height-compact-sm)',
+    );
     const icon = screen.getByRole('button', { name: 'More' });
     expect(styleOf(icon).getPropertyValue('--ai-size')).toBe('max(2.75rem, var(--ai-size-md))');
     const chip = screen.getByText('Vegan').closest('.mantine-Chip-root') as HTMLElement;
@@ -125,6 +134,21 @@ describe('iPhone size rules', () => {
     for (const label of ['Gluten free', 'Pickup', 'Open for orders']) {
       expect(screen.getByText(label).className, label).toMatch(/_touchLabel_/);
     }
+  });
+
+  it('puts help text under the field, so fields in a row line up', () => {
+    renderWithProviders(<NumberInput label="Pieces in each" description="Like 12 cookies in a dozen." />);
+    const field = screen.getByRole('textbox', { name: 'Pieces in each' });
+    const help = screen.getByText('Like 12 cookies in a dozen.');
+    expect(field.compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each(['light', 'dark'] as const)('draws a small, outlined switch without a thumb dot (%s)', (scheme) => {
+    const { container } = renderWithProviders(<Switch label="Open for orders" />, { colorScheme: scheme });
+    const root = container.querySelector('.mantine-Switch-root') as HTMLElement;
+    expect(root.getAttribute('data-size') ?? root.querySelector('[data-size]')?.getAttribute('data-size')).toBe('sm');
+    expect(container.querySelector('[data-with-thumb-indicator]')).toBeNull();
+    expect((container.querySelector('.mantine-Switch-track') as HTMLElement).className).toMatch(/_switchTrack_/);
   });
 });
 

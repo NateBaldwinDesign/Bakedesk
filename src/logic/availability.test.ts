@@ -55,11 +55,9 @@ describe('checkDate', () => {
 });
 
 describe('checkGood', () => {
-  const ask = (over: Partial<{ date: string; qty: number; choices: Record<string, string> }> = {}) => ({
-    date: '2026-12-19', qty: 1, choices: { Flavor: 'Plain' }, ...over,
-  });
+  const ask = (over: Partial<{ date: string; qty: number }> = {}) => ({ date: '2026-12-19', qty: 1, ...over });
 
-  it('accepts a sellable good with a valid choice', () => {
+  it('accepts a sellable good', () => {
     expect(checkGood(good('sour'), ask(), seed.orders)).toBeNull();
   });
 
@@ -74,29 +72,24 @@ describe('checkGood', () => {
 
   it('checks the minimum, maximum and step', () => {
     const boxed = { ...good('choc'), minQty: 2, maxQty: 6, qtyStep: 2 };
-    expect(checkGood(boxed, ask({ qty: 1, choices: {} }), [])).toBe('too_few');
-    expect(checkGood(boxed, ask({ qty: 8, choices: {} }), [])).toBe('too_many');
-    expect(checkGood(boxed, ask({ qty: 3, choices: {} }), [])).toBe('wrong_step');
-    expect(checkGood(boxed, ask({ qty: 4, choices: {} }), [])).toBeNull();
-  });
-
-  it('needs every required option, and only real choices', () => {
-    expect(checkGood(good('sour'), ask({ choices: {} }), [])).toBe('missing_option');
-    expect(checkGood(good('sour'), ask({ choices: { Flavor: 'Garlic' } }), [])).toBe('unknown_option');
+    expect(checkGood(boxed, ask({ qty: 1}), [])).toBe('too_few');
+    expect(checkGood(boxed, ask({ qty: 8}), [])).toBe('too_many');
+    expect(checkGood(boxed, ask({ qty: 3}), [])).toBe('wrong_step');
+    expect(checkGood(boxed, ask({ qty: 4}), [])).toBeNull();
   });
 
   it('keeps stock per day, with requests reserving it and canceled orders releasing it', () => {
     const perDay: Good = { ...good('choc'), stockMode: 'per_date', stock: 4 };
     // Dec 19: A has 2, B has 1, canceled E's 3 don't count.
     expect(stockLeft(perDay, '2026-12-19', seed.orders)).toBe(1);
-    expect(checkGood(perDay, ask({ qty: 2, choices: {} }), seed.orders)).toBe('out_of_stock');
-    expect(checkGood(perDay, ask({ qty: 1, choices: {} }), seed.orders)).toBeNull();
+    expect(checkGood(perDay, ask({ qty: 2}), seed.orders)).toBe('out_of_stock');
+    expect(checkGood(perDay, ask({ qty: 1}), seed.orders)).toBeNull();
   });
 
   it('reads total stock as what is left, and ignores stock when it is off', () => {
     expect(stockLeft({ ...good('choc'), stockMode: 'total', stock: 5 }, '2026-12-19', seed.orders)).toBe(5);
     expect(stockLeft(good('choc'), '2026-12-19', seed.orders)).toBeNull();
     const none: Order[] = [];
-    expect(checkGood({ ...good('choc'), stockMode: 'total', stock: 0 }, ask({ choices: {} }), none)).toBe('out_of_stock');
+    expect(checkGood({ ...good('choc'), stockMode: 'total', stock: 0 }, ask(), none)).toBe('out_of_stock');
   });
 });

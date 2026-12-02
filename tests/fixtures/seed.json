@@ -7,17 +7,16 @@
     {
       "goodId": "choc", "name": "Chocolate Chip Cookies", "categoryId": "cookies", "status": "Active", "sellable": true,
       "priceType": "fixed", "price": 1800, "unitLabel": "dozen", "piecesPerUnit": 12, "minQty": null, "maxQty": null, "qtyStep": null,
-      "options": [], "availableDates": [], "availableWeekdays": [], "stockMode": "none", "stock": null
+      "availableDates": [], "availableWeekdays": [], "stockMode": "none", "stock": null
     },
     {
       "goodId": "snick", "name": "Snickerdoodle Cookies", "categoryId": "cookies", "status": "Active", "sellable": true,
       "priceType": "fixed", "price": 1800, "unitLabel": "dozen", "piecesPerUnit": 12, "minQty": null, "maxQty": null, "qtyStep": null,
-      "options": [], "availableDates": [], "availableWeekdays": [], "stockMode": "none", "stock": null
+      "availableDates": [], "availableWeekdays": [], "stockMode": "none", "stock": null
     },
     {
       "goodId": "sour", "name": "Sourdough Loaf", "categoryId": "bread", "status": "Active", "sellable": true,
       "priceType": "fixed", "price": 900, "unitLabel": "loaf", "piecesPerUnit": null, "minQty": null, "maxQty": null, "qtyStep": null,
-      "options": [{ "name": "Flavor", "required": true, "choices": [{ "label": "Plain", "priceChange": 0 }, { "label": "Rosemary", "priceChange": 100 }] }],
       "availableDates": [], "availableWeekdays": [], "stockMode": "none", "stock": null
     }
   ],

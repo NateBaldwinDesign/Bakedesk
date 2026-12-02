@@ -19,6 +19,7 @@ async function shop() {
       name: 'Cookies',
       price: '3',
       sort: '1',
+      // Saved before options were removed (D-093); the script ignores it.
       options_json: JSON.stringify([{ name: 'Flavor', required: true, choices: [{ label: 'Plain', priceChange: 0 }, { label: 'Fancy', priceChange: 100 }] }]),
     },
     { good_id: 'g2', name: 'Fudge', price: '10', stock_mode: 'total', stock: '3', sort: '2' },
@@ -43,7 +44,7 @@ function base(): OrderSubmitInput {
     dueDate: '2026-12-05',
     fulfillment: 'pickup',
     address: '',
-    lines: [{ goodId: 'g1', choices: { Flavor: 'Fancy' }, qty: 2, note: 'Extra crispy' }],
+    lines: [{ goodId: 'g1', qty: 2, note: 'Extra crispy' }],
     answers: [],
     notes: 'Thank you',
     termsAccepted: false,
@@ -58,7 +59,7 @@ describe('order.submit (P5-T01 part 3)', () => {
     const { env, ok, orders } = await shop();
     env.store.set(STOREFRONT_CACHE_KEY, 'old');
     const reply = ok();
-    expect(reply).toEqual({ orderNumber: '2026-0001', total: 800, orderToken: expect.stringMatching(/^[A-Za-z0-9]{32}$/) });
+    expect(reply).toEqual({ orderNumber: '2026-0001', total: 600, orderToken: expect.stringMatching(/^[A-Za-z0-9]{32}$/) });
     expect(env.tabs.readRows('Orders')[0]?.invoice_token).toBe(reply.orderToken);
     expect(orders()[0]).toMatchObject({
       status: 'Request',
@@ -68,19 +69,26 @@ describe('order.submit (P5-T01 part 3)', () => {
       due_date: '2026-12-05',
       fulfillment: 'pickup',
       customer_notes: 'Thank you',
-      subtotal: '8.00',
-      total: '8.00',
-      deposit_required: '4.00',
+      subtotal: '6.00',
+      total: '6.00',
+      deposit_required: '3.00',
       amount_paid: '0.00',
     });
-    expect(env.tabs.readRows('OrderItems')[0]).toMatchObject({ good_name: 'Cookies', variant: 'Flavor: Fancy', unit_price: '4.00', item_note: 'Extra crispy' });
+    expect(env.tabs.readRows('OrderItems')[0]).toMatchObject({ good_name: 'Cookies', variant: '', unit_price: '3.00', item_note: 'Extra crispy' });
     expect(env.tabs.readRows('Customers')[0]).toMatchObject({ name: 'Ada', email: 'ada@example.com' });
     expect(env.store.has(STOREFRONT_CACHE_KEY)).toBe(false);
   });
 
+  it('accepts a cart from an older page that still sends choices, saving no choice (D-093)', async () => {
+    const { env, ok } = await shop();
+    const oldLine = { goodId: 'g1', choices: { Flavor: 'Fancy' }, qty: 1, note: '' };
+    expect(ok({ lines: [oldLine] as OrderSubmitInput['lines'] }).total).toBe(300);
+    expect(env.tabs.readRows('OrderItems')[0]).toMatchObject({ variant: '', unit_price: '3.00' });
+  });
+
   it('leaves the total blank when the baker sets a price', async () => {
     const { ok, orders } = await shop();
-    expect(ok({ lines: [{ goodId: 'g3', choices: {}, qty: 1, note: '' }] }).total).toBeNull();
+    expect(ok({ lines: [{ goodId: 'g3', qty: 1, note: '' }] }).total).toBeNull();
     expect(orders()[0]).toMatchObject({ status: 'Request', total: '' });
   });
 
@@ -139,22 +147,20 @@ describe('order.submit (P5-T01 part 3)', () => {
 
   it('holds stock: lowers “total” stock and counts each day’s stock, across lines of the same good', async () => {
     const { env, ok, submit } = await shop();
-    const fudge = (qty: number) => ({ goodId: 'g2', choices: {}, qty, note: '' });
+    const fudge = (qty: number) => ({ goodId: 'g2', qty, note: '' });
     expect(submit({ lines: [fudge(2), fudge(2)] })).toMatchObject({ ok: false, error: { code: 'CONFLICT', message: expect.stringContaining('Fudge') } });
     ok({ lines: [fudge(2)] });
     expect(env.tabs.readRows('Goods').find((row) => row.good_id === 'g2')?.stock).toBe('1');
 
-    const bread = { goodId: 'g4', choices: {}, qty: 2, note: '' };
+    const bread = { goodId: 'g4', qty: 2, note: '' };
     ok({ customer: { name: 'Bo', email: 'bo@example.com', phone: '' }, lines: [bread] });
     expect(submit({ customer: { name: 'Cy', email: 'cy@example.com', phone: '' }, lines: [bread] })).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
     ok({ customer: { name: 'Cy', email: 'cy@example.com', phone: '' }, dueDate: '2026-12-06', lines: [bread] });
   });
 
-  it('refuses goods that are gone and bad choices', async () => {
+  it('refuses goods that are gone', async () => {
     const { submit } = await shop();
-    expect(submit({ lines: [{ goodId: 'nope', choices: {}, qty: 1, note: '' }] })).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
-    expect(submit({ lines: [{ goodId: 'g1', choices: {}, qty: 1, note: '' }] })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
-    expect(submit({ lines: [{ goodId: 'g1', choices: { Flavor: 'Gold' }, qty: 1, note: '' }] })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    expect(submit({ lines: [{ goodId: 'nope', qty: 1, note: '' }] })).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
   });
 
   it('checks delivery, terms and the order-form questions', async () => {
@@ -191,7 +197,7 @@ describe('order.submit (P5-T01 part 3)', () => {
       { question_id: 'q1', label: 'Cookie tin?', type: 'text', required: 'TRUE', scope: 'good', scope_ids: 'Cookies', sort: '1', active: 'TRUE' },
       { question_id: 'q2', label: 'Cake message', type: 'text', required: 'TRUE', scope: 'category', scope_ids: 'cat-cakes', sort: '2', active: 'TRUE' },
     ]);
-    const cake = { goodId: 'g3', choices: {}, qty: 1, note: '' };
+    const cake = { goodId: 'g3', qty: 1, note: '' };
     expect(submit()).toMatchObject({ ok: false, error: { message: expect.stringContaining('Cookie tin?') } });
     expect(submit({ lines: [cake] })).toMatchObject({ ok: false, error: { message: expect.stringContaining('Cake message') } });
 
@@ -213,7 +219,7 @@ describe('storefront.get ordering details (P5-T01 part 3)', () => {
     setSetting(env, 'terms_text', 'No refunds.');
     env.tabs.appendRows('FormQuestions', [{ question_id: 'q1', label: 'Pickup time', type: 'choice', options: 'Morning|Noon +5', required: 'TRUE', sort: '1', active: 'TRUE' }]);
     env.tabs.appendRows('Orders', [{ order_id: 'old', status: 'Confirmed', due_date: '2026-11-01' }]);
-    ok({ lines: [{ goodId: 'g4', choices: {}, qty: 1, note: '' }], answers: [{ questionId: 'q1', value: 'Noon' }] });
+    ok({ lines: [{ goodId: 'g4', qty: 1, note: '' }], answers: [{ questionId: 'q1', value: 'Noon' }] });
 
     const reply = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);
     if (!reply.ok) throw new Error(reply.error.message);
@@ -236,7 +242,7 @@ describe('storefront.get ordering details (P5-T01 part 3)', () => {
 
 describe('order.submit inspiration photos (P5-T01 part 4)', () => {
   const PHOTO = '/9j/AAAA';
-  const cake = [{ goodId: 'g5', choices: {}, qty: 1, note: '' }];
+  const cake = [{ goodId: 'g5', qty: 1, note: '' }];
   const savedPhotos = (env: TestEnv) => [...env.files.entries()].filter(([, item]) => !item.folder);
 
   it('saves up to 3 photos in Drive under Photos/Inspiration, link-shared, and lists them on the order', async () => {

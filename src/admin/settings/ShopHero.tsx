@@ -41,7 +41,7 @@ export function ShopHero({ shopId, data }: { shopId: string; data: SettingsData 
 
   return (
     <Stack gap="sm" component="section" aria-label="Hero image">
-      <Title order={3} size="h4">
+      <Title order={2} size="h4">
         Hero image
       </Title>
       <Text size="sm" c="dimmed">

@@ -77,7 +77,7 @@ function ListSection({ noun, title, intro, empty, query, items, withDescription 
 
   return (
     <Stack gap="sm" component="section" aria-label={title}>
-      <Title order={3} size="h4">
+      <Title order={2} size="h4">
         {title}
       </Title>
       <Text size="sm" c="dimmed">

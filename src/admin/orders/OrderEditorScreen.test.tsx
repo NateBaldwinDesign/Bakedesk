@@ -27,7 +27,6 @@ const editorData = (changes: Partial<EditorData> = {}): EditorData => ({
       minQty: null,
       maxQty: null,
       qtyStep: null,
-      options: [],
       availableDates: [],
       availableWeekdays: [],
       stockMode: 'none',

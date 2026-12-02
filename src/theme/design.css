@@ -20,3 +20,28 @@
   --bd-shadow-color: var(--bd-color-surface-background);
   --bd-divider: color-mix(in srgb, var(--bd-color-border) 30%, transparent);
 }
+
+/*
+ * Headings grow with the screen (D-096). Phones use the sizes in mantineTheme.ts; larger phones (420 px, like
+ * iPhone Pro Max) and small tablets step up; desktops (1200 px and up) step up again. `:root:root` outranks the
+ * `:root` rule Mantine writes from the theme.
+ */
+@media (min-width: 26.25em) {
+  :root:root {
+    --mantine-h1-font-size: 2.44rem;
+    --mantine-h2-font-size: 1.95rem;
+    --mantine-h3-font-size: 1.5625rem;
+    --mantine-h4-font-size: 1.2rem;
+    --mantine-h5-font-size: 1rem;
+  }
+}
+
+@media (min-width: $mantine-breakpoint-lg) {
+  :root:root {
+    --mantine-h1-font-size: 3rem;
+    --mantine-h2-font-size: 2.26rem;
+    --mantine-h3-font-size: 1.723rem;
+    --mantine-h4-font-size: 1.3125rem;
+    --mantine-h5-font-size: 1rem;
+  }
+}

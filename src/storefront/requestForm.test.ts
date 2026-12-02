@@ -27,7 +27,6 @@ const good = (changes: Partial<PublicGood>): PublicGood => ({
   minQty: null,
   maxQty: null,
   qtyStep: null,
-  options: [],
   availableDates: [],
   availableWeekdays: [],
   stockMode: 'none',
@@ -49,7 +48,7 @@ const goods = [
   good({ goodId: 'fudge', name: 'Fudge', stockMode: 'total', stockLeft: 2 }),
   good({ goodId: 'friday', name: 'Friday Rolls', availableWeekdays: [5] }),
 ];
-const item = (goodId: string, qty = 1) => ({ goodId, choices: {}, qty, itemNote: '' });
+const item = (goodId: string, qty = 1) => ({ goodId, qty, itemNote: '' });
 
 describe('dayProblem', () => {
   it('follows the shop’s lead time, horizon, blocked days and daily limit', () => {
@@ -88,12 +87,12 @@ const values: RequestValues = {
 
 describe('requestPayload', () => {
   it('sends only what the shop script needs, and no address for pickup', () => {
-    expect(requestPayload(values, [{ goodId: 'pie', choices: { Size: 'Large' }, qty: 2, itemNote: 'Hi' }], 12_345, false)).toEqual({
+    expect(requestPayload(values, [{ goodId: 'pie', qty: 2, itemNote: 'Hi' }], 12_345, false)).toEqual({
       customer: { name: 'Ada', email: 'ada@example.com', phone: '' },
       dueDate: '2026-12-05',
       fulfillment: 'pickup',
       address: '',
-      lines: [{ goodId: 'pie', choices: { Size: 'Large' }, qty: 2, note: 'Hi' }],
+      lines: [{ goodId: 'pie', qty: 2, note: 'Hi' }],
       answers: [{ questionId: 'q1', value: 'Morning' }],
       notes: 'Thanks',
       termsAccepted: true,

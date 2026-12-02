@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PublicGood } from '../logic/storefrontContracts';
-import { addToCart, addToDropCart, cartDrop, cartEstimate, cartLines, changeQty, qtyRules, removeFromCart, snapQty, type CartItem } from './cart';
+import { addToCart, addToDropCart, cartDrop, cartEstimate, cartLines, cartSchema, changeQty, qtyRules, removeFromCart, snapQty, type CartItem } from './cart';
 
 const good = (overrides: Partial<PublicGood>): PublicGood => ({
   goodId: 'g',
@@ -12,7 +12,6 @@ const good = (overrides: Partial<PublicGood>): PublicGood => ({
   minQty: null,
   maxQty: null,
   qtyStep: null,
-  options: [],
   availableDates: [],
   availableWeekdays: [],
   stockMode: 'none',
@@ -28,14 +27,9 @@ const good = (overrides: Partial<PublicGood>): PublicGood => ({
   ...overrides,
 });
 
-const cookie = good({
-  goodId: 'cookie',
-  name: 'Cookies',
-  price: 1800,
-  options: [{ name: 'Flavor', required: true, choices: [{ label: 'Plain', priceChange: 0 }, { label: 'Fancy', priceChange: 200 }] }],
-});
+const cookie = good({ goodId: 'cookie', name: 'Cookies', price: 1800 });
 const cake = good({ goodId: 'cake', name: 'Cake', priceType: 'variable', price: 4000 });
-const item = (overrides: Partial<CartItem>): CartItem => ({ goodId: 'cookie', choices: { Flavor: 'Plain' }, qty: 1, itemNote: '', ...overrides });
+const item = (overrides: Partial<CartItem>): CartItem => ({ goodId: 'cookie', qty: 1, itemNote: '', ...overrides });
 
 describe('qtyRules', () => {
   it('starts at the minimum and steps by the step', () => {
@@ -65,14 +59,14 @@ describe('snapQty', () => {
 });
 
 describe('addToCart', () => {
-  it('adds to the quantity when the same good and options are already in the request', () => {
+  it('adds to the quantity when the same good is already in the request', () => {
     const cart = addToCart([item({ qty: 2, itemNote: 'Box them' })], item({ qty: 1, itemNote: 'Thanks' }));
     expect(cart).toEqual([item({ qty: 3, itemNote: 'Box them; Thanks' })]);
   });
 
-  it('keeps a different option as its own line', () => {
-    const cart = addToCart([item({})], item({ choices: { Flavor: 'Fancy' } }));
-    expect(cart).toHaveLength(2);
+  it('reads a saved request from before options were removed, dropping its choices (D-093)', () => {
+    const saved = cartSchema.parse([{ goodId: 'cookie', choices: { Flavor: 'Fancy' }, qty: 1, itemNote: '' }]);
+    expect(addToCart(saved, item({}))).toEqual([item({ qty: 2 })]);
   });
 
   it('does not repeat a note that is already there', () => {
@@ -82,22 +76,22 @@ describe('addToCart', () => {
 
 describe('changeQty and removeFromCart', () => {
   it('changes or removes one line by its place in the list', () => {
-    const cart = [item({}), item({ goodId: 'cake', choices: {} })];
+    const cart = [item({}), item({ goodId: 'cake' })];
     expect(changeQty(cart, 1, 4)[1]!.qty).toBe(4);
     expect(removeFromCart(cart, 0)).toEqual([cart[1]]);
   });
 });
 
 describe('cartLines and cartEstimate', () => {
-  it('prices each line with its options and drops goods no longer on the menu', () => {
-    const cart = [item({ choices: { Flavor: 'Fancy' }, qty: 2 }), item({ goodId: 'gone' })];
+  it('prices each line and drops goods no longer on the menu', () => {
+    const cart = [item({ qty: 2 }), item({ goodId: 'gone' })];
     const lines = cartLines(cart, [cookie]);
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatchObject({ index: 0, name: 'Cookies', variant: 'Flavor: Fancy', unitPrice: 2000, lineTotal: 4000 });
+    expect(lines[0]).toMatchObject({ index: 0, name: 'Cookies', unitPrice: 1800, lineTotal: 3600 });
   });
 
   it('adds up the priced lines and says when the baker must price some', () => {
-    const lines = cartLines([item({ qty: 2 }), item({ goodId: 'cake', choices: {} })], [cookie, cake]);
+    const lines = cartLines([item({ qty: 2 }), item({ goodId: 'cake' })], [cookie, cake]);
     expect(cartEstimate(lines)).toEqual({ count: 3, total: 3600, needsBaker: true });
     expect(cartEstimate(lines.slice(0, 1))).toEqual({ count: 2, total: 3600, needsBaker: false });
   });
@@ -109,7 +103,7 @@ describe('the drop order (BK-02)', () => {
     goods: goodIds.map((goodId) => good({ goodId })),
   });
   const drops = [drop('d1', ['g1', 'g2']), drop('d2', ['g3'])];
-  const item = (goodId: string): CartItem => ({ goodId, choices: {}, qty: 1, itemNote: '' });
+  const item = (goodId: string): CartItem => ({ goodId, qty: 1, itemNote: '' });
 
   it('belongs to the drop of the goods in it', () => {
     expect(cartDrop(drops, [item('g2')])?.dropId).toBe('d1');

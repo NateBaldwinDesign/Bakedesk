@@ -24,7 +24,6 @@ const good = (changes: Partial<PublicGood> = {}): PublicGood => ({
   minQty: null,
   maxQty: null,
   qtyStep: null,
-  options: [{ name: 'Flavor', required: true, choices: [{ label: 'Plain', priceChange: 0 }] }],
   availableDates: [],
   availableWeekdays: [],
   stockMode: 'none',

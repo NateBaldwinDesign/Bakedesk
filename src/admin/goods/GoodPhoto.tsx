@@ -1,4 +1,4 @@
-/** A good's photo on the Overview tab: add or replace it, saved in the baker's Drive (plan Section 7, P3-T01 part 2). */
+/** A good's photo at the top of the good editor: add or replace it, saved in the baker's Drive (plan Section 7, P3-T01 part 2). */
 import { useRef } from 'react';
 import { Alert, Box, Button, FileButton, Group, Image, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -63,18 +63,18 @@ export function GoodPhoto({ shopId, good }: { shopId: string; good: GoodRecord |
           onChange={(file) => file && upload.mutate({ goodId: good.goodId, file })}
         >
           {(props) => (
-            <Button variant="default" leftSection={<IconPhoto aria-hidden size={20} />} {...props}>
+            <Button variant="default" size="compact-sm" leftSection={<IconPhoto aria-hidden size={16} />} {...props}>
               {good.imageUrl ? 'Replace photo' : 'Add photo'}
             </Button>
           )}
         </FileButton>
         {fileId && (
-          <Button component="a" href={driveFileUrl(fileId)} target="_blank" rel="noreferrer" variant="subtle">
+          <Button component="a" href={driveFileUrl(fileId)} target="_blank" rel="noreferrer" variant="subtle" size="compact-sm">
             Open in Drive
           </Button>
         )}
         {fileId && (
-          <Button component={Link} to="/admin/goods/photo-check" variant="subtle">
+          <Button component={Link} to="/admin/goods/photo-check" variant="subtle" size="compact-sm">
             Test photo links
           </Button>
         )}

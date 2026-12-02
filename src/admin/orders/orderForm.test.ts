@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EditorData, OrderDetail } from '../../logic/orderContracts';
 import type { Good } from '../../logic/model';
-import { blankOrder, dateHint, liveTotals, newCustomLine, newGoodLine, orderValues, parseVariant, toPayload } from './orderForm';
+import { blankOrder, dateHint, liveTotals, newCustomLine, newGoodLine, orderValues, toPayload } from './orderForm';
 
 const good = (changes: Partial<Good>): Good => ({
   goodId: 'choc',
@@ -16,7 +16,6 @@ const good = (changes: Partial<Good>): Good => ({
   minQty: null,
   maxQty: null,
   qtyStep: null,
-  options: [],
   availableDates: [],
   availableWeekdays: [],
   stockMode: 'none',
@@ -28,10 +27,6 @@ const CAKE = good({
   goodId: 'cake',
   name: 'Layer Cake',
   price: 4000,
-  options: [
-    { name: 'Size', required: true, choices: [{ label: '6 inch', priceChange: 0 }, { label: '8 inch', priceChange: 1500 }] },
-    { name: 'Flavor', required: false, choices: [{ label: 'Lemon, extra', priceChange: 0 }] },
-  ],
 });
 
 const EDITOR: EditorData = {
@@ -50,11 +45,6 @@ const EDITOR: EditorData = {
 };
 
 describe('order form helpers', () => {
-  it('reads a saved variant back into choices, even with commas in a label', () => {
-    expect(parseVariant('Size: 8 inch, Flavor: Lemon, extra', CAKE)).toEqual({ Size: '8 inch', Flavor: 'Lemon, extra' });
-    expect(parseVariant('Dozen', good({}))).toEqual({});
-  });
-
   it('warns about the due date the same way the shop script does', () => {
     expect(dateHint('2026-12-01', EDITOR)).toBe('That day is sooner than your lead time of 3 days.');
     expect(dateHint('2026-12-25', EDITOR)).toBe('That day is blocked on your Schedule.');
@@ -66,7 +56,8 @@ describe('order form helpers', () => {
   it('totals the order live, and only once every line has a price', () => {
     const values = blankOrder(EDITOR);
     expect(values.adjustmentIds).toEqual(['tax']);
-    values.lines = [{ ...newGoodLine(CAKE), choices: { Size: '8 inch' } }, { ...newCustomLine(), name: 'Candles', price: 3 }];
+    // A choice saved before options were removed (D-093) keeps its saved price.
+    values.lines = [{ ...newGoodLine(CAKE), variant: 'Size: 8 inch', variantPrice: 5500 }, { ...newCustomLine(), name: 'Candles', price: 3 }];
     expect(liveTotals(values, EDITOR)).toMatchObject({ subtotal: 5800, total: 6380, depositRequired: 3190 });
 
     values.depositOn = true;
@@ -114,7 +105,7 @@ describe('order form helpers', () => {
       customerNotes: '',
       internalNotes: '',
       lines: [
-        { lineNo: 1, goodId: 'cake', goodName: 'Layer Cake', variant: 'Size: 6 inch', qty: 1, unitPrice: 4000, lineTotal: 4000, itemNote: '' },
+        { lineNo: 1, goodId: 'cake', goodName: 'Layer Cake', variant: 'Size: 8 inch', qty: 1, unitPrice: 5500, lineTotal: 5500, itemNote: '' },
         { lineNo: 2, goodId: null, goodName: 'Candles', variant: '', qty: 2, unitPrice: 250, lineTotal: 500, itemNote: 'Gold' },
       ],
     } as unknown as OrderDetail;
@@ -127,10 +118,11 @@ describe('order form helpers', () => {
       depositOn: true,
       deposit: 10,
     });
-    expect(values.lines.map(({ goodId, name, choices, price }) => ({ goodId, name, choices, price }))).toEqual([
-      { goodId: 'cake', name: '', choices: { Size: '6 inch' }, price: '' },
-      { goodId: null, name: 'Candles', choices: {}, price: 2.5 },
+    expect(values.lines.map(({ goodId, name, variant, variantPrice, price }) => ({ goodId, name, variant, variantPrice, price }))).toEqual([
+      { goodId: 'cake', name: '', variant: 'Size: 8 inch', variantPrice: 5500, price: '' },
+      { goodId: null, name: 'Candles', variant: '', variantPrice: null, price: 2.5 },
     ]);
-    expect(orderValues({ ...order, depositRequired: 2000 }, EDITOR).depositOn).toBe(false);
+    expect(toPayload(values, EDITOR, 'o1', false).lines.map((line) => line.variant)).toEqual(['Size: 8 inch', '']);
+    expect(orderValues({ ...order, depositRequired: 2750 }, EDITOR).depositOn).toBe(false);
   });
 });

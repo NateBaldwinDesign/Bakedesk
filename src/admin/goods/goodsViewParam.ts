@@ -28,13 +28,13 @@ export function readGoodsStatus(params: URLSearchParams): GoodsStatusView {
 export const goodsStatusPath = (status: GoodsStatusView) =>
   status === 'all' ? '/admin/goods' : `/admin/goods?status=${status.toLowerCase()}`;
 
-export const GOOD_TABS = ['overview', 'sale', 'recipe'] as const;
+export const GOOD_TABS = ['sale', 'recipe'] as const;
 export type GoodTab = (typeof GOOD_TABS)[number];
 
-export const GOOD_TAB_LABELS: Record<GoodTab, string> = { overview: 'Overview', sale: 'Sale settings', recipe: 'Recipe' };
+export const GOOD_TAB_LABELS: Record<GoodTab, string> = { sale: 'Sale settings', recipe: 'Recipe' };
 
 export function readGoodTab(params: URLSearchParams): GoodTab {
-  return GOOD_TABS.find((tab) => tab === params.get('tab')) ?? 'overview';
+  return GOOD_TABS.find((tab) => tab === params.get('tab')) ?? 'sale';
 }
 
-export const goodTabPath = (pathname: string, tab: GoodTab) => (tab === 'overview' ? pathname : `${pathname}?tab=${tab}`);
+export const goodTabPath = (pathname: string, tab: GoodTab) => (tab === 'sale' ? pathname : `${pathname}?tab=${tab}`);

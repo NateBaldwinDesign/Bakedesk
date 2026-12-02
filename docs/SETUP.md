@@ -91,6 +91,7 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
    Script 0.34.0 needs only steps 1 and 4: it adds logo upload (**Settings > Storefront content > Logo**).
    Script 0.36.0 needs only steps 1 and 4: the storefront gets each good's tags and, for goods with **Show ingredients** on, its ingredient names.
    Script 0.38.0 needs only steps 1 and 4: it adds hero image upload (**Settings > Storefront content > Hero image**) and changes the customer messages to say "order" and "cart" instead of "request".
+   Script 0.39.0 needs only steps 1 and 4: goods no longer have options (D-093). Old orders keep the choices they were saved with.
 5. Run `setup` once (or tap **Set up my Sheet** if the app shows it), so your Sheet gets any new tabs or columns.
    Script 0.27.0 needs this step: `setup` adds two Orders columns and turns on the daily customer reminders (8 am). Choose which reminders to send under **Settings > Alerts > Customer reminders**.
    Script 0.32.0 needs this step too: `setup` adds the **Drops** tab and a `drop_id` column on Orders. Until you run it, the script stops with a message about a missing tab.

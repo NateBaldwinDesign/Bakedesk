@@ -10,8 +10,7 @@ import {
   type Ingredient,
   type GoodsSaveData,
 } from '../../src/logic/goodsContracts';
-import { optionGroupSchema } from '../../src/logic/model';
-import { boolCell, centsToDollars, dateCell, decimalCell, intCell, jsonCell, moneyCell, textCell } from '../../src/logic/sheetCells';
+import { boolCell, centsToDollars, dateCell, decimalCell, intCell, moneyCell, textCell } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
 import { clearStorefrontCache } from './Settings';
 import { listCategories, listTags } from './SetupData';
@@ -42,7 +41,6 @@ const goodRow = z
     min_qty: intCell,
     max_qty: intCell,
     qty_step: intCell,
-    options_json: jsonCell(z.array(optionGroupSchema), []),
     allow_inspiration_photos: textCell,
     featured: textCell,
     available_dates: textCell,
@@ -100,7 +98,6 @@ const goodRow = z
       minQty: row.min_qty,
       maxQty: row.max_qty,
       qtyStep: row.qty_step,
-      options: row.options_json,
       availableDates: dates.filter((date): date is string => date !== null),
       availableWeekdays: weekdays,
       stockMode: stockMode as GoodRecord['stockMode'],
@@ -179,15 +176,9 @@ function checkGood(good: GoodInput, others: { name: string }[], categoryIds: str
   if (good.stockMode !== 'none' && good.stock === null) refuse('Add how many you can make, or turn off the stock limit.');
   const badDate = good.availableDates.find((date) => !dateCell.safeParse(date).success);
   if (badDate) refuse(`${badDate} is not a real date.`);
-  const names = good.options.map((group) => group.name.toLowerCase());
-  if (new Set(names).size !== names.length) refuse('Two options have the same name. Give each one its own name.');
-  for (const group of good.options) {
-    const labels = group.choices.map((choice) => choice.label.toLowerCase());
-    if (new Set(labels).size !== labels.length) refuse(`${group.name} has the same choice twice.`);
-  }
 }
 
-/** Only the columns the Goods editor changes; photo, recipe, yield and sort columns stay as they are. */
+/** Only the columns the Goods editor changes; photo, recipe, yield, sort and the unused options_json columns stay as they are. */
 function goodCells(good: GoodInput, tagIds: string[]) {
   const unique = <T>(items: T[]) => [...new Set(items)];
   return {
@@ -205,7 +196,6 @@ function goodCells(good: GoodInput, tagIds: string[]) {
     min_qty: good.minQty ?? '',
     max_qty: good.maxQty ?? '',
     qty_step: good.qtyStep ?? '',
-    options_json: good.options.length > 0 ? JSON.stringify(good.options) : '',
     available_dates: unique(good.availableDates).sort().join(', '),
     available_weekdays: unique(good.availableWeekdays)
       .sort()

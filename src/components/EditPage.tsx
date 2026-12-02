@@ -39,7 +39,7 @@ export function EditPage({ back, title, description, save, feedback, children, a
     <>
       {back}
       <div className={classes.header}>
-        <Title order={2} size="h2" className={classes.title}>
+        <Title order={1} className={classes.title}>
           {title}
         </Title>
         {save && (

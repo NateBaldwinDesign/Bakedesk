@@ -11,11 +11,12 @@ describe('the Goods views in the address', () => {
     expect(goodsStatusPath('all')).toBe('/admin/goods');
   });
 
-  it('reads the editor tab and falls back to Overview', () => {
+  it('reads the editor tab and falls back to Sale settings (Overview is gone)', () => {
     expect(readGoodTab(new URLSearchParams('tab=sale'))).toBe('sale');
     expect(readGoodTab(new URLSearchParams('tab=recipe'))).toBe('recipe');
-    expect(readGoodTab(new URLSearchParams('tab=other'))).toBe('overview');
-    expect(goodTabPath('/admin/goods/g1', 'sale')).toBe('/admin/goods/g1?tab=sale');
-    expect(goodTabPath('/admin/goods/new', 'overview')).toBe('/admin/goods/new');
+    expect(readGoodTab(new URLSearchParams('tab=other'))).toBe('sale');
+    expect(readGoodTab(new URLSearchParams('tab=overview'))).toBe('sale');
+    expect(goodTabPath('/admin/goods/g1', 'recipe')).toBe('/admin/goods/g1?tab=recipe');
+    expect(goodTabPath('/admin/goods/new', 'sale')).toBe('/admin/goods/new');
   });
 });

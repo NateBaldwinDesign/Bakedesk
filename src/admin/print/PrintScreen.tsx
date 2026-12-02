@@ -96,7 +96,7 @@ export function PrintScreen() {
   return (
     <Stack gap="lg">
       <Stack gap="lg" className="bd-no-print">
-        <Title order={2} size="h2">
+        <Title order={1}>
           Print
         </Title>
 

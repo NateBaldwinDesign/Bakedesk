@@ -89,7 +89,7 @@ function TelegramSteps({ shopId, saved, token, tokenProblem, onToken }: {
   return (
     <Paper withBorder p="md">
       <Stack gap="sm">
-        <Title order={3} size="h4">
+        <Title order={2} size="h4">
           Set up your Telegram bot
         </Title>
         {!tokenSaved && (
@@ -215,7 +215,7 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         />
 
         <Stack gap="sm">
-          <Title order={3} size="h4">
+          <Title order={2} size="h4">
             Customer reminders
           </Title>
           <Text size="sm" c="dimmed">
@@ -236,7 +236,7 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         </Stack>
 
         <Stack gap="xs">
-          <Title order={3} size="h4">
+          <Title order={2} size="h4">
             Try it
           </Title>
           <Text size="sm" c="dimmed">

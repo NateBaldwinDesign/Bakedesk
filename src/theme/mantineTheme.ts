@@ -32,6 +32,9 @@ const shadow = (...layers: [string, number][]) =>
 /** A Mantine size variable, never smaller than the 44 px tap target. */
 const touch = (prefix: string, size: SizeProp) => `max(${TOUCH_TARGET}, ${getSize(size ?? 'md', prefix)})`;
 
+/** Low-importance buttons (`xs` and `compact-*`) look small; controls.module.css keeps their tap area at 44 px. */
+const isSmallButton = (size: SizeProp) => size === 'xs' || (typeof size === 'string' && size.startsWith('compact'));
+
 type SizeProp = MantineSize | (string & {}) | number | undefined;
 /** A `vars` resolver that only needs the component's `size` prop. */
 const sized = (resolve: (size: SizeProp) => Record<string, Record<string, string>>): MantineThemeComponent['vars'] =>
@@ -79,7 +82,11 @@ export const mantineTheme = createTheme({
     Button: {
       defaultProps: { variant: 'filled', radius: PILL },
       classNames: { root: controls.button },
-      vars: sized((size) => ({ root: { '--button-height': touch('button-height', size) } })),
+      vars: sized((size) => ({
+        root: {
+          '--button-height': (isSmallButton(size) && getSize(size, 'button-height')) || touch('button-height', size),
+        },
+      })),
     },
     ActionIcon: {
       defaultProps: { variant: 'filled', radius: PILL },
@@ -99,6 +106,8 @@ export const mantineTheme = createTheme({
     Autocomplete: { classNames: { option: classes.option } },
     TagsInput: { classNames: { option: classes.option } },
     Stepper: { vars: () => ({ root: { '--stepper-icon-color': 'var(--bd-color-text-on-accent)' } }) },
+    // Help text sits under the field, not between label and field, so fields in a row line up whether or not they have help (D-095).
+    InputWrapper: { defaultProps: { inputWrapperOrder: ['label', 'input', 'description', 'error'] } },
     // Every text-style input (TextInput, Textarea, NumberInput, Select, DatePickerInput and so on) is built on Input.
     Input: {
       vars: sized((size) => ({
@@ -118,7 +127,11 @@ export const mantineTheme = createTheme({
       defaultProps: { iconColor: 'var(--bd-color-text-on-accent)' },
       classNames: { body: classes.touchRow, label: classes.touchLabel },
     },
-    Switch: { classNames: { body: classes.touchRow, label: classes.touchLabel } },
+    // A small switch with a visible track outline, so it reads as a control and not a radio (the row stays the 44 px tap target).
+    Switch: {
+      defaultProps: { size: 'sm', withThumbIndicator: false },
+      classNames: { body: classes.touchRow, label: classes.touchLabel, track: controls.switchTrack },
+    },
     Paper: { defaultProps: { radius: 'lg' }, classNames: { root: surfaces.card } },
     Card: { defaultProps: { radius: 'lg' }, classNames: { root: surfaces.card } },
     Divider: { classNames: { root: surfaces.divider } },

@@ -4,12 +4,12 @@ import { Stack, Text, Title } from '@mantine/core';
 interface ScreenPlaceholderProps {
   title: string;
   children: ReactNode;
-  /** 1 on standalone pages, which have no other page heading; 2 inside the admin frame. */
+  /** Every page's title is its one H1; 2 only when the placeholder sits under another page title. */
   order?: 1 | 2;
 }
 
 /** A titled screen with a short note, used until the real screen is built. */
-export function ScreenPlaceholder({ title, children, order = 2 }: ScreenPlaceholderProps) {
+export function ScreenPlaceholder({ title, children, order = 1 }: ScreenPlaceholderProps) {
   return (
     <Stack gap="xs">
       <Title order={order} size={order === 1 ? 'h1' : 'h2'}>

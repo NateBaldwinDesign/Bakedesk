@@ -584,7 +584,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
   - The storefront page is built from full-width **bands**. A band's background can fill the screen; its content keeps to a 72rem inner column (about 1150 px), and text keeps to about 42rem for easy reading. The cover photo runs edge to edge (cropped to a banner, at most 28rem tall). About sits on a tinted band with its photo beside the text from tablet size up. Policies and FAQ sit beside Contact on desktop. The footer is its own tinted band.
   - Goods grids show 2 across on phones, 3 on tablets and 4 on large screens. With a mouse, a good card gets a deeper shadow on hover. The request bar's button stops spanning the page from tablet size up.
   - Bottom sheets stay bottom sheets on phones. From tablet size up every sheet becomes a centered dialog at most 36rem wide, sized to its content (theme default, so every sheet gets it). Dialogs keep Mantine's sizes. The inspiration photo viewer is full screen on phones and a large dialog on wider screens.
-  - Admin forms stop at 44rem wide; the goods list shows 3 across on large screens.
+  - Admin forms stop at 44rem wide (replaced by D-094: Save pages now use the full width); the goods list shows 3 across on large screens.
   - The request form and the customer's order page stay a narrow reading column: one task at a time reads best there.
 - **Assumptions (owner was away):** the widths above, centered dialogs for sheets, and narrow request and order pages. All are one-line CSS changes if the owner prefers otherwise.
 - **Date:** 2026-12-02
@@ -726,6 +726,46 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:** Customer-facing text on the storefront, good page, checkout page, invoice page and the script's customer error messages now says **Add to order**, **Your cart**, **View cart**, **Submit order**, "Order sent", "Order received" and "Your cart is empty". The cart sheet has a heading-size title, roomier padding and a **Cancel order** button under **Submit order**; Cancel (in the sheet or on the bar) asks "Cancel your order?" first. The checkout note still says the baker reviews the order and sends an invoice with the final price, so nothing reads as confirmed early (K1). "Request" stays the baker's word: the admin status, code names, the `#/request` link and the Sheet are unchanged.
 - **Consequences:** Wording only; behavior is the same. The script's customer messages ship in script 0.38.0. A storefront test checks the cart shows no "request" wording.
 - **Date:** 2026-12-04
+
+## D-093 Goods have no options; a variant is its own good (GD-01)
+- **Context:** Goods had options (such as Size or Flavor) whose choices could change the price. The owner: an option would give a different ingredient list, which contradicts how a good is classified. A variant would have its own ingredients, recipe, photos and price, so the baker makes it a new good instead.
+- **Decision:** Options are removed everywhere: the good editor, the storefront good page and cart, the admin order editor, the shared logic (`Good.options`, `unitPrice` choices, the option availability problems, `variantText`) and the shop script (goods, storefront, order submit and order save). A good's price is just its price.
+- **Consequences:** No data is deleted. The `options_json` column stays in the Goods tab but is no longer read or written; saving a good leaves that cell as it was. Old order lines keep their saved choice text in `variant`, so prints, the Bake List, reports and invoices still show it; when the baker re-saves an order, a line that still has its saved choice keeps that text and its saved price. New lines always have an empty `variant`. Older storefront pages that still send `choices` are accepted and the choices are ignored; a cart saved in the browser with choices loads without them. Ships in script 0.39.0 (paste and deploy, no setup).
+- **Date:** 2026-12-05
+
+## D-094 Good editor layout, small helper buttons and an outlined switch
+- **Context:** The owner found the good editor hard to read: tabs sat above the name, the Save button seemed to float outside a narrow 44rem column, helper buttons (Replace photo, Add new tag) were as big as Save, cards were cramped, and the switch had no outline when off, so it looked like a radio.
+- **Decision:**
+  - Photo, Name, Description and Category sit above the tabs, beside the photo from tablet size up and below it on phones. Tabs hug their labels.
+  - Every admin Save page (`EditPage`) uses the full content width.
+  - Sale settings cards are spaced up to 40px apart and have larger, full-contrast headings. Paired fields (Sold by / Pieces in each) sit side by side and the three quantity fields three in a row on wider screens.
+  - "When it's available" is a segmented control on wider screens and a picker on phones. Chosen dates no longer show as a list: tap a chosen day to take it off, or use **Clear all dates**.
+  - The Recipe tab keeps **Save good**; it's disabled while ingredients are being edited, with a line saying why. Open in Google Docs is no longer the filled style.
+  - Size follows importance (AGENTS.md, `mantine-ui` skill): helper buttons use `compact-sm`/`xs`. They draw small but keep a 44px tap area through an invisible hit area.
+  - App-wide switches are the `sm` size with no thumb dot, and the track has an outline when off.
+- **Consequences:** Theme change applies to every switch and small button. Tests cover the button heights, switch defaults, Clear all dates, tapping a day off and Save good being disabled while editing ingredients.
+- **Date:** 2026-12-05
+
+## D-095 Help text sits under fields; the good editor has no Overview tab
+- **Context:** On Sale settings, fields with help text (Pieces in each, Order in steps of) were pushed down below their neighbours, because Mantine puts help text between the label and the field. The Overview tab also held only a few fields that belong elsewhere.
+- **Decision:**
+  - App-wide, help text (`description`) shows under the field, above any error (theme default on `InputWrapper`). Fields in a row line up whether or not they have help.
+  - Good editor: Tags sit under Category, above the tabs. Allergens and Show ingredients on the storefront move to the top of the Recipe tab (still saved by **Save good**). The Overview tab is gone; Sale settings opens first, and old `?tab=overview` links open it.
+  - "Your notes" is no longer on screen. A good's existing notes stay in the Sheet and are kept when the good is saved.
+- **Consequences:** Every text input, select and number field changes look slightly. A theme test checks help text follows the field.
+- **Date:** 2026-12-02
+
+## D-096 One H1 per admin page; headings grow with the screen
+- **Context:** Admin page titles were H2 and section titles H3, so no admin page had an H1 (the shop name in the top bar was the H1 on every page). Headings were also the same size on a phone and a desktop.
+- **Decision:**
+  - Every admin page title is its one H1, shown at H1 size. Section and card titles are H2 but keep their earlier, smaller look (mostly H4 size) so cards don't get oversized headings.
+  - The shop name in the top bar is plain bold text, not a heading.
+  - Heading sizes (H1 to H5, in rem) step up with the screen, set in `src/theme/design.css`:
+    - Phones under 420 px wide: 2 / 1.75 / 1.25 / 1.0625 / 1 (the theme's own sizes).
+    - Larger phones (420 px, like iPhone Pro Max) and tablets: 2.44 / 1.95 / 1.5625 / 1.2 / 1.
+    - 1200 px wide and up: 3 / 2.26 / 1.723 / 1.3125 / 1.
+- **Consequences:** Page titles are bigger on every admin page. Because section titles use H4 size, they grow a little on larger screens too. Prints and the storefront keep their heading levels. Tests check the Orders page has exactly one H1 and that Save pages use an H1 title.
+- **Date:** 2026-12-02
 
 ## Packages
 

@@ -80,14 +80,11 @@ export function stockLeft(good: Good, date: string, orders: readonly Order[]): n
 }
 
 export type GoodProblem =
-  | 'not_sold' | 'not_on_date' | 'not_on_weekday' | 'too_few' | 'too_many' | 'wrong_step'
-  | 'missing_option' | 'unknown_option' | 'out_of_stock';
+  | 'not_sold' | 'not_on_date' | 'not_on_weekday' | 'too_few' | 'too_many' | 'wrong_step' | 'out_of_stock';
 
 export interface GoodRequest {
   date: string;
   qty: number;
-  /** Chosen label per option group name. */
-  choices: Readonly<Record<string, string>>;
 }
 
 /** Why this much of `good` can't be ordered for that date, or null when it can. */
@@ -98,14 +95,6 @@ export function checkGood(good: Good, request: GoodRequest, orders: readonly Ord
   if (request.qty < Math.max(1, good.minQty ?? 1)) return 'too_few';
   if (good.maxQty !== null && request.qty > good.maxQty) return 'too_many';
   if (good.qtyStep !== null && (request.qty - (good.minQty ?? 0)) % good.qtyStep !== 0) return 'wrong_step';
-  for (const group of good.options) {
-    const chosen = request.choices[group.name];
-    if (chosen === undefined || chosen === '') {
-      if (group.required) return 'missing_option';
-    } else if (!group.choices.some((choice) => choice.label === chosen)) {
-      return 'unknown_option';
-    }
-  }
   const left = stockLeft(good, request.date, orders);
   if (left !== null && request.qty > left) return 'out_of_stock';
   return null;

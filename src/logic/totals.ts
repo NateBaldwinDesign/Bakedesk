@@ -1,15 +1,9 @@
 /** Order money (plan Section 6, totals). Everything is integer cents; only the UI formats dollars. */
 import type { Adjustment, DepositRule, Good } from './model';
 
-/** The price of one unit with the chosen options, or null when the baker prices it by hand. */
-export function unitPrice(
-  good: Pick<Good, 'priceType' | 'price' | 'options'>,
-  choices: Readonly<Record<string, string>>): number | null {
-  if (good.priceType !== 'fixed' || good.price === null) return null;
-  return good.options.reduce((price, group) => {
-    const chosen = group.choices.find((choice) => choice.label === choices[group.name]);
-    return price + (chosen?.priceChange ?? 0);
-  }, good.price);
+/** The price of one unit, or null when the baker prices it by hand. */
+export function unitPrice(good: Pick<Good, 'priceType' | 'price'>): number | null {
+  return good.priceType === 'fixed' ? good.price : null;
 }
 
 /** `percent` of `amount` in cents, rounded half up. Works in hundredths of a percent to avoid float drift. */

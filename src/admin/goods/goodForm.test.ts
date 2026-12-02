@@ -27,7 +27,6 @@ const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   minQty: 1,
   maxQty: null,
   qtyStep: null,
-  options: [{ name: 'Seeds', required: false, choices: [{ label: 'Sesame', priceChange: 75 }] }],
   availableDates: ['2026-12-24'],
   availableWeekdays: [5, 1],
   stockMode: 'none',
@@ -124,14 +123,12 @@ describe('goodForm', () => {
   it('round-trips a good through the form in cents, dropping what the settings turn off', () => {
     const values = goodValues(good({ availableDates: [] }));
     expect(values.price).toBe(12.5);
-    expect(values.options[0]?.choices[0]?.priceChange).toBe(0.75);
     expect(toGoodPayload(values, 'g1')).toMatchObject({
       goodId: 'g1',
       price: 1250,
       minQty: 1,
       maxQty: null,
-      options: [{ name: 'Seeds', required: false, choices: [{ label: 'Sesame', priceChange: 75 }] }],
-      availableWeekdays: [1, 5],
+          availableWeekdays: [1, 5],
       // No limit, so the leftover stock number isn't sent.
       stock: null,
     });
@@ -146,8 +143,6 @@ describe('goodForm', () => {
     expect(goodRules.price('', { ...values, priceType: 'none' })).toBeNull();
     expect(goodRules.maxQty(2, values)).toMatch(/can’t be less/);
     expect(goodRules.stock('', values)).toMatch(/how many/);
-    const twoFlavors = { ...values, options: [{ key: 'a', name: 'Flavor', required: true, choices: [] }, { key: 'b', name: 'flavor ', required: true, choices: [] }] };
-    expect(goodRules.options.name('Flavor', twoFlavors)).toBe('Two options have this name.');
   });
 
   it('says the price in plain words', () => {

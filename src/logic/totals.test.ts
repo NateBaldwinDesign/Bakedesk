@@ -11,15 +11,14 @@ const good = (id: string): Good => {
 const adjustment = (over: Partial<Adjustment>): Adjustment => ({ name: 'x', kind: 'fee', mode: 'flat', amount: 0, taxable: false, ...over });
 
 describe('unitPrice', () => {
-  it('adds the chosen options to the base price', () => {
-    expect(unitPrice(good('sour'), { Flavor: 'Rosemary' })).toBe(1000);
-    expect(unitPrice(good('sour'), { Flavor: 'Plain' })).toBe(900);
-    expect(unitPrice(good('choc'), {})).toBe(1800);
+  it('is the good’s own price', () => {
+    expect(unitPrice(good('sour'))).toBe(900);
+    expect(unitPrice(good('choc'))).toBe(1800);
   });
 
   it('has no price for goods the baker prices by hand', () => {
-    expect(unitPrice({ ...good('choc'), priceType: 'variable' }, {})).toBeNull();
-    expect(unitPrice({ ...good('choc'), priceType: 'none' }, {})).toBeNull();
+    expect(unitPrice({ ...good('choc'), priceType: 'variable' })).toBeNull();
+    expect(unitPrice({ ...good('choc'), priceType: 'none' })).toBeNull();
   });
 });
 

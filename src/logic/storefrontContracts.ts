@@ -148,7 +148,6 @@ export const orderSubmitPayload = z.object({
     .array(
       z.object({
         goodId: z.string().trim().min(1).max(64),
-        choices: z.record(z.string().max(100), z.string().max(100)),
         qty: z.number().int().positive().max(10_000),
         note: z.string().trim().max(SUBMIT_LIMITS.itemNote),
       }),

@@ -48,6 +48,7 @@ describe('EditPage', () => {
   it.each(['light', 'dark'] as const)('keeps Save greyed out until something changes, then saves (%s)', async (scheme) => {
     const { onSave } = renderPage(vi.fn(), scheme);
     expect(screen.getAllByRole('button', { name: 'Save name' })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'Your name' })).toBeInTheDocument();
     expect(saveButton()).toBeDisabled();
     expect(screen.getByText('You’re offline.')).toBeInTheDocument();
 

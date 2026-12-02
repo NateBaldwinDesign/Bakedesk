@@ -114,7 +114,7 @@ describe('admin sign-in gate', () => {
   it('shows the saved shop name and the offline banner when there is no connection', async () => {
     saveSessionToken(SHOP, SESSION_TOKEN);
     const first = renderAt('/admin/orders');
-    expect(await screen.findByRole('heading', { name: 'Crumb & Co' }, { timeout: 8000 })).toBeInTheDocument();
+    expect(await screen.findByText('Crumb & Co', {}, { timeout: 8000 })).toBeInTheDocument();
     await waitFor(() => expect(window.localStorage.getItem('bakedesk:query-cache')).toContain('Crumb & Co'), {
       timeout: 2000,
     });
@@ -124,7 +124,7 @@ describe('admin sign-in gate', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
     renderAt('/admin/orders');
-    expect(await screen.findByRole('heading', { name: 'Crumb & Co' }, { timeout: 8000 })).toBeInTheDocument();
+    expect(await screen.findByText('Crumb & Co', {}, { timeout: 8000 })).toBeInTheDocument();
     expect(screen.getByText("You're offline")).toBeInTheDocument();
     vi.restoreAllMocks();
   }, 20_000);
@@ -135,8 +135,10 @@ describe('admin', () => {
 
   it('opens the Orders screen with five tabs and the shop name from the shop', async () => {
     renderAt('/admin');
-    expect(await screen.findByRole('heading', { name: 'Orders' })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Crumb & Co' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Orders' })).toBeInTheDocument();
+    expect(await screen.findByText('Crumb & Co')).toBeInTheDocument();
+    // The page title is the page's only H1; the shop name in the top bar is not a heading.
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
 
     const nav = screen.getByRole('navigation', { name: 'Main' });
     expect(within(nav).getAllByRole('link').map((t) => t.textContent)).toEqual(['Orders', 'Schedule', 'Goods', 'Print', 'Settings']);
@@ -229,7 +231,7 @@ describe('admin', () => {
 
       await userEvent.click(await screen.findByRole('link', { name: 'Sourdough' }));
       expect(await screen.findByRole('heading', { name: 'Edit Sourdough' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('tab', { name: 'Sale settings' })).toHaveAttribute('aria-selected', 'true');
       expect(screen.getByRole('tab', { name: 'Recipe' })).toBeInTheDocument();
       expect(within(nav).queryByText('Edit good')).not.toBeInTheDocument();
       expect(within(nav).queryByRole('link', { name: 'Sale settings' })).not.toBeInTheDocument();
@@ -243,7 +245,7 @@ describe('admin', () => {
   it('falls back to a plain title when the shop cannot be reached', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
     renderAt('/admin/orders');
-    expect(await screen.findByRole('heading', { name: 'Your shop' })).toBeInTheDocument();
+    expect(await screen.findByText('Your shop')).toBeInTheDocument();
   });
 
   it('moves between tabs and links back to the storefront from the header', async () => {

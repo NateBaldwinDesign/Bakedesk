@@ -38,7 +38,7 @@ export function ShopLogo({ shopId, data }: { shopId: string; data: SettingsData 
 
   return (
     <Stack gap="sm" component="section" aria-label="Logo">
-      <Title order={3} size="h4">
+      <Title order={2} size="h4">
         Logo
       </Title>
       <Text size="sm" c="dimmed">

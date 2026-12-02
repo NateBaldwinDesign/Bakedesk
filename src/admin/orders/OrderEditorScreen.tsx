@@ -58,7 +58,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Card withBorder component="section" aria-label={title}>
       <Stack gap="sm">
-        <Title order={3} size="h4">
+        <Title order={2} size="h4">
           {title}
         </Title>
         {children}
@@ -93,9 +93,16 @@ function ItemLines({ form, editor }: { form: Form; editor: EditorData }) {
           <Stack key={line.key} gap="xs">
             {index > 0 && <Divider />}
             <Group justify="space-between" wrap="nowrap" align="flex-start">
-              <Text fw={600} style={wrap}>
-                {label}
-              </Text>
+              <Stack gap={0} style={{ minWidth: 0 }}>
+                <Text fw={600} style={wrap}>
+                  {label}
+                </Text>
+                {line.variant !== '' && (
+                  <Text size="sm" c="dimmed" style={wrap}>
+                    {line.variant}
+                  </Text>
+                )}
+              </Stack>
               <ActionIcon
                 variant="subtle"
                 color={STATUS_COLOR.error}
@@ -117,21 +124,6 @@ function ItemLines({ form, editor }: { form: Form; editor: EditorData }) {
               allowNegative={false}
               {...form.getInputProps(`lines.${index}.qty`)}
             />
-            {good?.options.map((group) => (
-              <NativeSelect
-                key={group.name}
-                label={group.name}
-                data={[
-                  { value: '', label: group.required ? 'Choose one' : 'None' },
-                  ...group.choices.map((choice) => ({
-                    value: choice.label,
-                    label: choice.priceChange ? `${choice.label} (+${formatCents(choice.priceChange)})` : choice.label,
-                  })),
-                ]}
-                value={line.choices[group.name] ?? ''}
-                onChange={(event) => form.setFieldValue(`lines.${index}.choices.${group.name}`, event.currentTarget.value)}
-              />
-            ))}
             {pricedByHand(good) ? (
               <NumberInput
                 label="Price each"

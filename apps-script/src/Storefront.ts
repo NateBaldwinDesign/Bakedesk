@@ -70,7 +70,6 @@ function publicGood(good: GoodRecord, extras: GoodExtras): PublicGood {
     minQty: good.minQty,
     maxQty: good.maxQty,
     qtyStep: good.qtyStep,
-    options: good.options,
     availableDates: good.availableDates,
     availableWeekdays: good.availableWeekdays,
     stockMode: good.stockMode,

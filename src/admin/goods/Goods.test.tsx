@@ -32,7 +32,6 @@ const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   minQty: null,
   maxQty: null,
   qtyStep: null,
-  options: [],
   availableDates: [],
   availableWeekdays: [],
   stockMode: 'none',
@@ -149,7 +148,7 @@ describe('GoodsScreen', () => {
 });
 
 describe('GoodEditorScreen', () => {
-  it('adds a good with an option, going back to the tab with a missing field', async () => {
+  it('adds a good, showing a missing name above the tabs', async () => {
     const saved = data([good({ goodId: 'new1', name: 'Cookies' })]);
     let savedYet = false;
     const shop = stubShop({
@@ -166,16 +165,12 @@ describe('GoodEditorScreen', () => {
     expect(screen.getByRole('link', { name: 'Back to Goods' })).toHaveAttribute('href', '/admin/goods');
     await user.click(screen.getByRole('tab', { name: 'Sale settings' }));
     await user.type(screen.getByRole('textbox', { name: /^Price/ }), '18');
-    await user.click(screen.getByRole('button', { name: 'Add an option' }));
-    await user.type(screen.getByRole('textbox', { name: 'Option name' }), 'Flavor');
-    await user.type(screen.getByRole('textbox', { name: 'Choice' }), 'Chocolate');
-    await user.type(screen.getByRole('textbox', { name: 'Price change' }), '2');
-    await user.click(screen.getByRole('radio', { name: /Certain days of the week/ }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Offer it on' }), 'Certain days of the week');
     await user.click(screen.getByRole('checkbox', { name: 'Fri' }));
     await user.click(screen.getByRole('switch', { name: /Featured/ }));
 
     await user.click(screen.getByRole('button', { name: 'Save good' }));
-    expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Sale settings' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Add a name.')).toBeInTheDocument();
     expect(sentRequests(shop).some((request) => request.action === 'goods.save')).toBe(false);
 
@@ -187,7 +182,6 @@ describe('GoodEditorScreen', () => {
       good: expect.objectContaining({
         name: 'Cookies',
         price: 1800,
-        options: [{ name: 'Flavor', required: true, choices: [{ label: 'Chocolate', priceChange: 200 }] }],
         availableWeekdays: [5],
         featured: true,
       }),
@@ -257,6 +251,10 @@ describe('GoodEditorScreen', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Save tag' }));
     expect(await screen.findByRole('checkbox', { name: 'Vegan' })).toBeChecked();
 
+    expect(screen.queryByRole('textbox', { name: 'Your notes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Overview' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Recipe' }));
+    expect(screen.getByRole('textbox', { name: 'Allergens' })).toHaveValue('Wheat');
     await user.click(screen.getByRole('switch', { name: /Show ingredients on the storefront/ }));
     await user.click(screen.getByRole('button', { name: 'Save good' }));
     await waitFor(() =>
@@ -277,12 +275,13 @@ describe('GoodEditorScreen', () => {
     renderAt('/admin/goods/g1', { colorScheme: 'dark', accent: '#2255aa' });
     const user = userEvent.setup();
     await user.click(await screen.findByRole('tab', { name: 'Sale settings' }));
-    expect(screen.getByRole('radio', { name: /Certain dates/ })).toBeChecked();
+    expect(screen.getByRole('combobox', { name: 'Offer it on' })).toHaveValue('dates');
 
     await user.click(await screen.findByRole('button', { name: 'Monday, December 28, 2026' }));
     await user.click(screen.getByRole('button', { name: 'Wednesday, December 30, 2026' }));
-    expect(screen.getByText('4 dates')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Remove Thursday, December 24' }));
+    expect(screen.getByText('4 dates chosen')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Thursday, December 24, 2026' }));
+    expect(screen.getByText('3 dates chosen')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save good' }));
 
     await screen.findByText('Sourdough saved', {}, { timeout: 4000 });
@@ -300,7 +299,7 @@ describe('GoodEditorScreen', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('tab', { name: 'Sale settings' }));
     expect(screen.getByRole('checkbox', { name: 'Fri' })).toBeChecked();
-    await user.click(screen.getByRole('radio', { name: /Every open day/ }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Offer it on' }), 'Every open day');
     expect(screen.queryByRole('checkbox', { name: 'Fri' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save good' }));
 
@@ -315,10 +314,21 @@ describe('GoodEditorScreen', () => {
     renderAt('/admin/goods/g1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('tab', { name: 'Sale settings' }));
-    await user.click(screen.getByRole('radio', { name: /Certain days of the week/ }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Offer it on' }), 'Certain days of the week');
     await user.click(screen.getByRole('button', { name: 'Save good' }));
     expect(screen.getByText('Pick at least one day of the week.')).toBeInTheDocument();
     expect(sentRequests(shop).some((request) => request.action === 'goods.save')).toBe(false);
+  });
+
+  it('clears every chosen date at once', async () => {
+    stubShop({ 'goods.list': ok(data([good({ availableDates: ['2026-12-24', '2026-12-25'] })])) });
+    renderAt('/admin/goods/g1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'Sale settings' }));
+    expect(screen.getByText('2 dates chosen')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear all dates' }));
+    expect(screen.getByText('No dates yet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear all dates' })).not.toBeInTheDocument();
   });
 
   it('says when the good isn’t in the Sheet', async () => {
@@ -337,7 +347,7 @@ describe('RecipeTab', () => {
     stubShop({ 'goods.list': ok(data([])) });
     renderAt('/admin/goods/new?tab=recipe');
     expect(await screen.findByText('Save the good first, then you can add a recipe.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save good' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save good' })).toBeInTheDocument();
   });
 
   it.each(['light', 'dark'] as const)('scales the ingredients by batch (%s)', async (colorScheme) => {
@@ -362,7 +372,10 @@ describe('RecipeTab', () => {
     renderAt('/admin/goods/g1?tab=recipe');
     const user = userEvent.setup();
 
+    expect(await screen.findByRole('button', { name: 'Save good' })).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Add ingredients' }));
+    expect(screen.getByRole('button', { name: 'Save good' })).toBeDisabled();
+    expect(screen.getByText('Save or cancel your ingredients first, then you can save the good.')).toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: 'One batch makes' }), '2');
     await user.type(screen.getByRole('textbox', { name: 'Yield unit' }), 'loaves');
     await user.type(screen.getByRole('textbox', { name: 'Ingredient' }), 'Flour');
@@ -375,6 +388,7 @@ describe('RecipeTab', () => {
 
     expect(await screen.findByText('Ingredients saved', {}, { timeout: 4000 })).toBeInTheDocument();
     expect(await screen.findByRole('table', { name: 'Ingredients' })).toBeInTheDocument();
+    expect(screen.queryByText('Save or cancel your ingredients first, then you can save the good.')).not.toBeInTheDocument();
     expect(sentRequests(shop).find((request) => request.action === 'goods.saveIngredients')?.payload).toEqual({
       goodId: 'g1',
       yieldQty: 2,

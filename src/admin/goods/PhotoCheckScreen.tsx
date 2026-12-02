@@ -96,7 +96,7 @@ export function PhotoCheckScreen() {
       >
         Back to Goods
       </Button>
-      <Title order={2}>Test photo links</Title>
+      <Title order={1}>Test photo links</Title>
       <Text size="sm">
         Open this page in the BakeDesk app on your Home Screen. Wait a few seconds, then tell us which style shows the photos:
         Style A, Style B, both or neither.

@@ -25,7 +25,6 @@ const pie: PublicGood = {
   minQty: null,
   maxQty: null,
   qtyStep: null,
-  options: [],
   availableDates: [],
   availableWeekdays: [],
   stockMode: 'none',
@@ -130,7 +129,7 @@ async function fillIn(onDetails: () => unknown = () => undefined) {
 beforeEach(() => {
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
   window.sessionStorage.clear();
-  writeSessionJson(`cart:${SHOP}`, [{ goodId: 'pie', choices: {}, qty: 2, itemNote: '' }]);
+  writeSessionJson(`cart:${SHOP}`, [{ goodId: 'pie', qty: 2, itemNote: '' }]);
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -162,7 +161,7 @@ describe('RequestPage (P5-T01 part 3)', () => {
       dueDate: '2026-12-02',
       fulfillment: 'delivery',
       address: '9 Elm Rd',
-      lines: [{ goodId: 'pie', choices: {}, qty: 2, note: '' }],
+      lines: [{ goodId: 'pie', qty: 2, note: '' }],
       answers: [{ questionId: 'q1', value: 'Morning' }],
       notes: LONG,
       termsAccepted: true,
@@ -285,7 +284,7 @@ describe('RequestPage inspiration photos (P5-T01 part 4)', () => {
 describe('RequestPage for a drop (BK-02)', () => {
   const drop = { dropId: 'd1', name: 'Holiday pies', message: '', state: 'open' as const, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07', goods: [pie], photoUrl: '', featured: [] };
   const openDrop = (data: StorefrontData, submit: FakeReply = ok({ orderNumber: '1043', total: 6000, orderToken: 'D'.repeat(32) })) => {
-    writeSessionJson(`cart:${SHOP}:drop`, [{ goodId: 'pie', choices: {}, qty: 2, itemNote: '' }]);
+    writeSessionJson(`cart:${SHOP}:drop`, [{ goodId: 'pie', qty: 2, itemNote: '' }]);
     const mock = stubShop({ 'storefront.get': ok(data), 'order.submit': submit });
     renderWithProviders(
       <MemoryRouter initialEntries={['/request?drop=d1']}>

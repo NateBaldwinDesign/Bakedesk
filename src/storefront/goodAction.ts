@@ -52,12 +52,12 @@ export function goodAction(good: PublicGood, ordering: Ordering, orders: readonl
   const qty = qtyRules(good);
   if (qty.max !== null && qty.max < qty.min) return 'sold_out';
   // Options and steps don't change whether a day works, so leave them out of the check.
-  const plain = { ...asGood(good), options: [], qtyStep: null, maxQty: null };
+  const plain = { ...asGood(good), qtyStep: null, maxQty: null };
   const last = addMonths(today, rules.bookingHorizonMonths);
   let offered = false;
   for (let date = addDays(today, rules.leadTimeDays); date <= last; date = addDays(date, 1)) {
     if (checkDate(date, today, rules, orders) !== null) continue;
-    const problem = checkGood(plain, { date, qty: qty.min, choices: {} }, orders);
+    const problem = checkGood(plain, { date, qty: qty.min }, orders);
     if (problem === null) return 'order';
     if (problem === 'out_of_stock') offered = true;
   }

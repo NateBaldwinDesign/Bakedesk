@@ -18,7 +18,10 @@ export interface LineValues {
   goodId: string | null;
   name: string;
   qty: number | string;
-  choices: Record<string, string>;
+  /** A choice saved before options were removed (D-093), kept as it was; blank for new lines. */
+  variant: string;
+  /** Cents saved with that choice (it may have cost extra); the script keeps it while the choice stays. */
+  variantPrice: number | null;
   /** Dollars, for custom lines and goods priced by hand. */
   price: number | string;
   itemNote: string;
@@ -65,7 +68,8 @@ export function newGoodLine(good: Good): LineValues {
     goodId: good.goodId,
     name: '',
     qty: Math.max(1, good.minQty ?? 1),
-    choices: {},
+    variant: '',
+    variantPrice: null,
     price: '',
     itemNote: '',
   };
@@ -76,33 +80,17 @@ export const newCustomLine = (): LineValues => ({
   goodId: null,
   name: '',
   qty: 1,
-  choices: {},
+  variant: '',
+  variantPrice: null,
   price: '',
   itemNote: '',
 });
 
-/** Reads "Flavor: Chocolate, Size: Large" back into choices, keeping only the good's own groups. */
-export function parseVariant(variant: string, good: Good | undefined): Record<string, string> {
-  const choices: Record<string, string> = {};
-  if (!good || variant === '') return choices;
-  let current = '';
-  for (const part of variant.split(', ')) {
-    const group = good.options.find((option) => part.startsWith(`${option.name}: `));
-    if (group) {
-      current = group.name;
-      choices[current] = part.slice(group.name.length + 2);
-    } else if (current) {
-      // A comma inside a choice label, such as "Lemon, extra".
-      choices[current] += `, ${part}`;
-    }
-  }
-  return choices;
-}
-
 /** The price of one unit as it will be saved, or null when it isn't priced yet. */
 export function linePrice(line: LineValues, editor: EditorData): number | null {
   const good = findGood(editor, line.goodId);
-  return pricedByHand(good) ? toCents(line.price) : unitPrice(good as Good, line.choices);
+  if (pricedByHand(good)) return toCents(line.price);
+  return line.variant !== '' && line.variantPrice !== null ? line.variantPrice : unitPrice(good as Good);
 }
 
 const quantity = (qty: number | string) => (typeof qty === 'number' && Number.isInteger(qty) && qty > 0 ? qty : 0);
@@ -164,7 +152,8 @@ export function orderValues(order: OrderDetail, editor: EditorData): OrderFormVa
       goodId: good ? good.goodId : null,
       name: good ? '' : line.goodName,
       qty: line.qty,
-      choices: parseVariant(line.variant, good),
+      variant: good ? line.variant : '',
+      variantPrice: good && line.variant !== '' ? line.unitPrice : null,
       price: pricedByHand(good) ? toDollars(line.unitPrice) : '',
       itemNote: line.itemNote,
     };
@@ -212,7 +201,7 @@ export function toPayload(values: OrderFormValues, editor: EditorData, orderId: 
       goodId: line.goodId,
       name: line.goodId === null ? line.name.trim() : '',
       qty: quantity(line.qty),
-      choices: Object.fromEntries(Object.entries(line.choices).filter(([, label]) => label !== '')),
+      variant: line.goodId === null ? '' : line.variant,
       unitPrice: pricedByHand(findGood(editor, line.goodId)) ? toCents(line.price) : null,
       itemNote: line.itemNote,
     })),

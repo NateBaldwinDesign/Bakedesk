@@ -15,7 +15,6 @@ const cookie: GoodsSaveInput = {
   unitLabel: 'dozen',
   minQty: 1,
   maxQty: 10,
-  options: [{ name: 'Flavor', required: true, choices: [{ label: 'Classic', priceChange: 0 }, { label: 'Walnut', priceChange: 200 }] }],
   availableWeekdays: [5, 1, 5],
   availableDates: ['2026-12-24', '2026-12-20'],
 };
@@ -58,7 +57,7 @@ describe('goods.save (P3-T01)', () => {
       sort: '5',
       created_at: '2026-11-30T12:00:00.000Z',
     });
-    expect(JSON.parse(env.tabs.readRows('Goods')[1]!.options_json!)).toEqual(cookie.options);
+    expect(env.tabs.readRows('Goods')[1]!.options_json ?? '').toBe('');
     expect(env.store.has(STOREFRONT_CACHE_KEY)).toBe(false);
   });
 
@@ -70,6 +69,15 @@ describe('goods.save (P3-T01)', () => {
     const data = saved(call('goods.save', { good: { goodId: 'cake', name: 'Layer Cake', priceType: 'variable', price: 4000, status: 'Hidden' } }));
     expect(data.goods[0]).toMatchObject({ name: 'Layer Cake', priceType: 'variable', price: null, status: 'Hidden', featured: true, sort: 3 });
     expect(env.tabs.readRows('Goods')[0]).toMatchObject({ image_url: 'https://example.com/cake.jpg', recipe_doc_id: 'doc1', price: '' });
+  });
+
+  it('leaves options saved before they were removed in the Sheet, and ignores them (D-093)', async () => {
+    const { env, call } = await signedInShop();
+    const oldOptions = JSON.stringify([{ name: 'Size', required: true, choices: [{ label: 'Large', priceChange: 500 }] }]);
+    env.tabs.appendRows('Goods', [{ good_id: 'pie', name: 'Pie', price: '20', options_json: oldOptions }]);
+    const data = saved(call('goods.save', { good: { goodId: 'pie', name: 'Apple Pie', price: 2000, options: [{ name: 'X' }] } }));
+    expect(data.goods[0]).not.toHaveProperty('options');
+    expect(env.tabs.readRows('Goods')[0]).toMatchObject({ name: 'Apple Pie', options_json: oldOptions });
   });
 
   it('refuses what the shop can’t use, in plain words', async () => {
@@ -85,10 +93,6 @@ describe('goods.save (P3-T01)', () => {
     expect(save({ minQty: 5, maxQty: 2 })).toMatch(/smallest order/);
     expect(save({ stockMode: 'total' })).toMatch(/how many you can make/);
     expect(save({ availableDates: ['2026-02-30'] })).toMatch(/not a real date/);
-    expect(save({ options: [{ name: 'Size', required: true, choices: [] }] })).toMatch(/at least one choice/);
-    const twice = { name: 'Size', required: false, choices: [{ label: 'Big', priceChange: 0 }] };
-    expect(save({ options: [twice, twice] })).toMatch(/same name/);
-    expect(save({ options: [{ ...twice, choices: [...twice.choices, ...twice.choices] }] })).toMatch(/same choice twice/);
     expect(env.tabs.readRows('Goods')).toHaveLength(1);
   });
 

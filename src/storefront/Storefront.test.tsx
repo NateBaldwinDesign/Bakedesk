@@ -25,7 +25,6 @@ const good = (overrides: Partial<PublicGood>): PublicGood => ({
   minQty: null,
   maxQty: null,
   qtyStep: null,
-  options: [],
   availableDates: [],
   availableWeekdays: [],
   stockMode: 'none',
@@ -341,7 +340,6 @@ const cookieShop = (): StorefrontData => {
     unitLabel: 'dozen',
     description: 'Brown butter and sea salt.',
     allergens: 'Wheat, eggs, milk',
-    options: [{ name: 'Size', required: true, choices: [{ label: 'Regular', priceChange: 0 }, { label: 'Large', priceChange: 200 }] }],
   });
   return data;
 };
@@ -357,24 +355,21 @@ describe('Good page and request (P5-T01 part 2, BK-08)', () => {
   it.each([
     ['light', undefined],
     ['dark', '#2255AA'],
-  ] as const)('adds a good with its options, quantity and note (%s mode)', async (colorScheme, accent) => {
+  ] as const)('adds a good with its quantity and note (%s mode)', async (colorScheme, accent) => {
     show(cookieShop(), { colorScheme, accent });
     const sheet = await openGood('Chocolate Chip');
     expect(within(sheet).getByText('Brown butter and sea salt.')).toBeInTheDocument();
     expect(within(sheet).getByText('Wheat, eggs, milk')).toBeInTheDocument();
 
-    await userEvent.click(within(sheet).getByRole('button', { name: /Add to order/ }));
-    expect(within(sheet).getByText('Please choose one')).toBeInTheDocument();
-
-    await userEvent.click(within(sheet).getByRole('radio', { name: 'Large (+$2.00)' }));
+    expect(within(sheet).queryByRole('radio')).not.toBeInTheDocument();
     const qty = within(sheet).getByRole('textbox', { name: 'How many (dozen)' });
     await userEvent.clear(qty);
     await userEvent.type(qty, '2');
     await userEvent.type(within(sheet).getByRole('textbox', { name: 'Note for the baker (optional)' }), 'Box them');
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Add to order · $40.00' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add to order · $36.00' }));
 
     const bar = await screen.findByRole('group', { name: 'Your cart' });
-    expect(within(bar).getByText('2 items · about $40.00')).toBeInTheDocument();
+    expect(within(bar).getByText('2 items · about $36.00')).toBeInTheDocument();
   });
 
   it('lists the cart with an estimated total, and keeps it after a reload', async () => {
@@ -436,7 +431,7 @@ describe('Request bar (BK-09)', () => {
       good({ goodId: 'p', name: 'Pecan pie', imageUrl: 'https://lh3.googleusercontent.com/d/pie' }),
       good({ goodId: 'b', name: 'Bread' }),
     ];
-    const cart = goods.map((item) => ({ goodId: item.goodId, choices: {}, qty: 1, itemNote: '' }));
+    const cart = goods.map((item) => ({ goodId: item.goodId, qty: 1, itemNote: '' }));
     renderWithProviders(
       <MemoryRouter>
         <CartSheet opened cart={cart} goods={goods} paused={false} onClose={() => {}} onChange={() => {}} />
@@ -456,7 +451,6 @@ describe('Request bar (BK-09)', () => {
   });
   const addCookies = async () => {
     await openGood('Chocolate Chip');
-    await userEvent.click(screen.getByRole('radio', { name: 'Regular' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add to order · $18.00' }));
     return screen.findByRole('group', { name: 'Your cart' });
   };
@@ -489,7 +483,7 @@ describe('Request bar (BK-09)', () => {
   });
 
   it('shows on the good page too, and offers no Submit while the shop is paused', async () => {
-    writeSessionJson(`cart:${SHOP}`, [{ goodId: 'g1', choices: { Size: 'Regular' }, qty: 1, itemNote: '' }]);
+    writeSessionJson(`cart:${SHOP}`, [{ goodId: 'g1', qty: 1, itemNote: '' }]);
     const data = cookieShop();
     data.shop.paused = true;
     show(data, {}, {}, '/good/g1');
@@ -645,8 +639,8 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
   });
 
   it('stacks the drop order’s bar above the request’s, each with its own actions (BK-09)', async () => {
-    writeSessionJson(`cart:${SHOP}`, [{ goodId: 'g1', choices: { Size: 'Regular' }, qty: 1, itemNote: '' }]);
-    writeSessionJson(`cart:${SHOP}:drop`, [{ goodId: 'p1', choices: {}, qty: 2, itemNote: '' }]);
+    writeSessionJson(`cart:${SHOP}`, [{ goodId: 'g1', qty: 1, itemNote: '' }]);
+    writeSessionJson(`cart:${SHOP}:drop`, [{ goodId: 'p1', qty: 2, itemNote: '' }]);
     show({ ...cookieShop(), drops: [drop({})] });
     const dropBar = await screen.findByRole('group', { name: 'Your Holiday pies order' });
     const requestBar = screen.getByRole('group', { name: 'Your cart' });

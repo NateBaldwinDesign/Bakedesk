@@ -8,7 +8,6 @@ import {
   ordersEditorDataPayload,
   ordersSavePayload,
   QUESTION_TYPES,
-  variantText,
   type EditorData,
   type OrdersSaveData,
   type PaidSoFar,
@@ -271,6 +270,13 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
     const goods = withHeldBack(new Map(readOrderGoods(env, 'orders.save').rows.map((good) => [good.goodId, good])), held);
     const others = bookedOrders(env, input.orderId ?? '');
     const warnings: string[] = [];
+    // Choices saved before options were removed (D-093) stay on the order's own lines; nothing else can add one.
+    // Its saved price stays too, since a choice could cost extra.
+    const savedVariants = new Map(
+      (existing ? (itemsByOrder(env).get(existing.order_id) ?? []) : [])
+        .filter((item) => item.variant !== '')
+        .map((item) => [`${item.good_id}\n${item.variant}`, item.unit_price]),
+    );
 
     if (existing === null || existing.due_date !== input.dueDate) {
       const rules = readRules(env, settings);
@@ -286,16 +292,15 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
       if (!good) {
         throw new ShopError('BAD_REQUEST', `Item ${index + 1} isn’t in your Goods tab anymore. Remove it and add it again.`);
       }
-      const choices = Object.fromEntries(Object.entries(line.choices).filter(([, label]) => label !== ''));
-      const problem = checkGood(good, { date: input.dueDate, qty: line.qty, choices }, others);
-      if (problem === 'unknown_option') throw new ShopError('BAD_REQUEST', goodProblemText(problem, good));
+      const problem = checkGood(good, { date: input.dueDate, qty: line.qty }, others);
       if (problem) warnings.push(goodProblemText(problem, good));
+      const saved = savedVariants.get(`${good.goodId}\n${line.variant}`);
       return {
         goodId: good.goodId,
         goodName: good.name,
-        variant: variantText(good.options, choices),
+        variant: saved === undefined ? '' : line.variant,
         qty: line.qty,
-        unitPrice: good.priceType === 'fixed' ? unitPrice(good, choices) : line.unitPrice,
+        unitPrice: good.priceType === 'fixed' ? (saved ?? unitPrice(good)) : line.unitPrice,
         itemNote: line.itemNote,
       };
     });

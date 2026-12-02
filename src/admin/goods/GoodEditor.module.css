@@ -1,0 +1,69 @@
+/* Good editor layout (photo beside the main fields, roomy section cards). No color values here except roles. */
+
+/* Sale settings and Recipe cards: space grows with the screen, up to 40 px. */
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-lg);
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    gap: var(--mantine-spacing-xl);
+  }
+
+  @media (min-width: $mantine-breakpoint-md) {
+    gap: 2.5rem;
+  }
+}
+
+/* The Recipe tab: the good's own storefront fields, then the recipe, which saves on its own (outside the form). */
+.recipeFields {
+  padding-top: var(--mantine-spacing-lg);
+}
+
+.recipeAfter {
+  padding-top: var(--mantine-spacing-lg);
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    padding-top: var(--mantine-spacing-xl);
+  }
+
+  @media (min-width: $mantine-breakpoint-md) {
+    padding-top: 2.5rem;
+  }
+}
+
+.sectionTitle {
+  color: var(--bd-color-text);
+}
+
+/* Photo on the left, Name, Description and Category on the right; stacked on phones. */
+.header {
+  display: grid;
+  gap: var(--mantine-spacing-lg);
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    grid-template-columns: minmax(14rem, 2fr) 3fr;
+    align-items: start;
+  }
+}
+
+/* Short fields that sit side by side on larger screens, without stretching across the page. */
+.pair {
+  display: grid;
+  gap: var(--mantine-spacing-md);
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    grid-template-columns: repeat(2, minmax(0, 14rem));
+  }
+}
+
+.trio {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mantine-spacing-md);
+  align-items: start;
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    grid-template-columns: repeat(3, minmax(0, 14rem));
+  }
+}

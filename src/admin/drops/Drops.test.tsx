@@ -20,7 +20,7 @@ const SHOP = `AKfycb${'d'.repeat(60)}`;
 
 const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   goodId: 'g1', name: 'Apple pie', categoryId: '', status: 'Active', sellable: true, priceType: 'fixed', price: 2600, unitLabel: 'pie',
-  piecesPerUnit: null, minQty: null, maxQty: null, qtyStep: null, options: [], availableDates: [], availableWeekdays: [], stockMode: 'none',
+  piecesPerUnit: null, minQty: null, maxQty: null, qtyStep: null, availableDates: [], availableWeekdays: [], stockMode: 'none',
   stock: null, description: '', allergens: '', internalNotes: '', instantInvoice: false, allowInspirationPhotos: false, featured: false,
   sort: 1, imageUrl: '', imageFileId: '', recipeDocId: '', recipeUrl: '', yieldQty: null, yieldUnit: '', tagIds: [], showIngredients: false, ...changes,
 });

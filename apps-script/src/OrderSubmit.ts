@@ -13,7 +13,7 @@ import { checkDate, checkGood, stockLeft } from '../../src/logic/availability';
 import type { Drop } from '../../src/logic/dropContracts';
 import { dropGood, dropState, lockedGoodIds } from '../../src/logic/drops';
 import type { Good, OrderLine } from '../../src/logic/model';
-import { goodProblemText, variantText } from '../../src/logic/orderContracts';
+import { goodProblemText } from '../../src/logic/orderContracts';
 import { questionsFor } from '../../src/logic/questions';
 import { boolCell, centsToDollars } from '../../src/logic/sheetCells';
 import { orderSubmitPayload, phoneDigits, requestDateText, MIN_FILL_MS, type OrderSubmitData, type OrderSubmitInput } from '../../src/logic/storefrontContracts';
@@ -112,16 +112,15 @@ function priceLines(
     if (!sale.drop && sale.locked.has(good.goodId)) {
       throw new ShopError('CONFLICT', `${good.name} is only sold in the drop right now. Please order it there.`);
     }
-    const choices = Object.fromEntries(Object.entries(line.choices).filter(([, label]) => label !== ''));
-    const problem = checkGood(good, { date: input.dueDate, qty: line.qty, choices }, others);
+    const problem = checkGood(good, { date: input.dueDate, qty: line.qty }, others);
     if (problem) throw new ShopError(STOCK_PROBLEMS.has(problem) ? 'CONFLICT' : 'BAD_REQUEST', goodProblemText(problem, good));
     used.set(good, (used.get(good) ?? 0) + line.qty);
     return {
       goodId: good.goodId,
       goodName: good.name,
-      variant: variantText(good.options, choices),
+      variant: '',
       qty: line.qty,
-      unitPrice: good.priceType === 'fixed' ? unitPrice(good, choices) : null,
+      unitPrice: unitPrice(good),
       itemNote: line.note,
     };
   });

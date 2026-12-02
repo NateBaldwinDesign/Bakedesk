@@ -68,7 +68,7 @@ export function BackupScreen() {
   return (
     <Stack gap="lg">
       <BackToMore />
-      <Title order={2} size="h2">
+      <Title order={1}>
         Backups
       </Title>
       <Text c="dimmed">

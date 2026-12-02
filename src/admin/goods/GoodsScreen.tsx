@@ -178,7 +178,7 @@ export function GoodsScreen() {
   if (reordering && goods.data) {
     return (
       <Stack gap="md">
-        <Title order={2}>Storefront order</Title>
+        <Title order={1}>Storefront order</Title>
         <ReorderGoods shopId={shopId} goods={goods.data.goods} onDone={() => setReordering(false)} />
       </Stack>
     );
@@ -188,7 +188,7 @@ export function GoodsScreen() {
   return (
     <Stack gap="md">
       <Group justify="space-between">
-        <Title order={2}>{isWide ? GOODS_STATUS_TITLES[status] : 'Goods'}</Title>
+        <Title order={1}>{isWide ? GOODS_STATUS_TITLES[status] : 'Goods'}</Title>
         <Group gap="xs">
           {goods.data && goods.data.goods.length > 1 && (
             <Button variant="light" leftSection={<IconArrowsSort aria-hidden size={18} />} onClick={() => setReordering(true)}>

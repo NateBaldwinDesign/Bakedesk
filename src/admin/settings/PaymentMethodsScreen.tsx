@@ -95,7 +95,7 @@ function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
     >
       <Stack gap="lg">
         <Stack gap="sm">
-          <Title order={3} size="h4">
+          <Title order={2} size="h4">
             Deposit
           </Title>
           <Radio.Group
@@ -123,7 +123,7 @@ function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         </Stack>
 
         <Stack gap="sm">
-          <Title order={3} size="h4">
+          <Title order={2} size="h4">
             Payment methods
           </Title>
           <Text size="sm" c="dimmed">

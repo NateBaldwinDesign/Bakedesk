@@ -3,20 +3,6 @@ import type { GoodRecord, GoodsSaveInput, GoodStatus } from '../../logic/goodsCo
 
 type Amount = number | '';
 
-export interface ChoiceValues {
-  key: string;
-  label: string;
-  /** Dollars, as typed; blank means no change. */
-  priceChange: Amount;
-}
-
-export interface OptionValues {
-  key: string;
-  name: string;
-  required: boolean;
-  choices: ChoiceValues[];
-}
-
 export interface GoodFormValues {
   name: string;
   description: string;
@@ -35,7 +21,6 @@ export interface GoodFormValues {
   minQty: Amount;
   maxQty: Amount;
   qtyStep: Amount;
-  options: OptionValues[];
   /** Which list applies (BK-05); the other lists are cleared on save. "any" means every open day. */
   availableWhen: AvailableWhen;
   availableDates: string[];
@@ -54,16 +39,10 @@ export type AvailableWhen = 'any' | 'weekdays' | 'dates';
 /** The most dates one good can list; the shop script refuses more. */
 export const MAX_AVAILABLE_DATES = 60;
 
-let nextKey = 0;
-const newKey = () => `item-${(nextKey += 1)}`;
-
 const toDollars = (cents: number | null): Amount => (cents === null ? '' : cents / 100);
 const toCents = (dollars: Amount): number | null => (dollars === '' ? null : Math.round(dollars * 100));
 const orBlank = (value: number | null): Amount => value ?? '';
 const orNull = (value: Amount): number | null => (value === '' ? null : value);
-
-export const newChoice = (): ChoiceValues => ({ key: newKey(), label: '', priceChange: '' });
-export const newOption = (): OptionValues => ({ key: newKey(), name: '', required: true, choices: [newChoice()] });
 
 export const blankGood = (): GoodFormValues => ({
   name: '',
@@ -81,7 +60,6 @@ export const blankGood = (): GoodFormValues => ({
   minQty: '',
   maxQty: '',
   qtyStep: '',
-  options: [],
   availableWhen: 'any',
   availableDates: [],
   availableWeekdays: [],
@@ -149,12 +127,6 @@ export function goodValues(good: GoodRecord): GoodFormValues {
     minQty: orBlank(good.minQty),
     maxQty: orBlank(good.maxQty),
     qtyStep: orBlank(good.qtyStep),
-    options: good.options.map((group) => ({
-      key: newKey(),
-      name: group.name,
-      required: group.required,
-      choices: group.choices.map((choice) => ({ key: newKey(), label: choice.label, priceChange: toDollars(choice.priceChange) })),
-    })),
     ...availability(good),
     stockMode: good.stockMode,
     stock: orBlank(good.stock),
@@ -183,11 +155,6 @@ export function toGoodPayload(values: GoodFormValues, goodId: string | undefined
     minQty: orNull(values.minQty),
     maxQty: orNull(values.maxQty),
     qtyStep: orNull(values.qtyStep),
-    options: values.options.map((group) => ({
-      name: group.name.trim(),
-      required: group.required,
-      choices: group.choices.map((choice) => ({ label: choice.label.trim(), priceChange: toCents(choice.priceChange) ?? 0 })),
-    })),
     availableDates: values.availableWhen === 'dates' ? [...values.availableDates].sort() : [],
     availableWeekdays: values.availableWhen === 'weekdays' ? values.availableWeekdays.map(Number).sort((a, b) => a - b) : [],
     stockMode: values.stockMode,
@@ -198,9 +165,6 @@ export function toGoodPayload(values: GoodFormValues, goodId: string | undefined
     showIngredients: values.showIngredients,
   };
 }
-
-const repeats = (texts: string[], text: string) =>
-  texts.filter((other) => other.trim().toLowerCase() === text.trim().toLowerCase()).length > 1;
 
 /** The same checks the shop script makes, shown next to the field (the script still checks on save). */
 export const goodRules = {
@@ -215,20 +179,6 @@ export const goodRules = {
     values.availableWhen === 'weekdays' && value.length === 0 ? 'Pick at least one day of the week.' : null,
   availableDates: (value: string[], values: GoodFormValues) =>
     values.availableWhen === 'dates' && value.length === 0 ? 'Add at least one date.' : null,
-  options: {
-    name: (value: string, values: GoodFormValues) => {
-      if (value.trim() === '') return 'Give the option a name, like Flavor.';
-      return repeats(
-        values.options.map((group) => group.name),
-        value,
-      )
-        ? 'Two options have this name.'
-        : null;
-    },
-    choices: {
-      label: (value: string) => (value.trim() === '' ? 'Give the choice a name.' : null),
-    },
-  },
 };
 
 /** The price in plain words for the Goods list. */

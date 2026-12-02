@@ -63,7 +63,6 @@ function NameForm({ noun, item, withDescription = false, saving, error, onSave }
         )}
         {item && (
           <Switch
-            size="lg"
             label="Show on storefront"
             description={`Turn off to hide this ${noun} without deleting it. Goods keep it.`}
             {...form.getInputProps('active', { type: 'checkbox' })}

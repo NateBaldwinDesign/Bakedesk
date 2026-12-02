@@ -91,7 +91,6 @@ function PauseSwitch({ shopId, paused }: { shopId: string; paused: boolean }) {
       <Box pos="relative">
         <ContentBusy visible={save.isPending} label="Saving the pause switch" />
         <Switch
-          size="lg"
           label="Pause orders"
           description={shown ? 'Customers can’t send new requests until you turn this off.' : 'Turn on to stop new requests for a while.'}
           checked={shown}
@@ -183,7 +182,7 @@ export function ScheduleScreen() {
 
   return (
     <Stack gap="lg">
-      <Title order={2} size="h2">
+      <Title order={1}>
         Schedule
       </Title>
 

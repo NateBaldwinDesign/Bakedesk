@@ -11,6 +11,27 @@
   }
 }
 
+/* Small, low-importance buttons (size xs or compact-*) look small, but an invisible margin keeps a 44 px tap area. */
+.button.button:where([data-size='xs'], [data-size^='compact']) {
+  overflow: visible;
+  padding-inline: var(--button-padding-x);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: min(0rem, calc((var(--button-height) - 2.75rem) / 2)) 0;
+  }
+}
+
+/* Switch track: an outline in the off state so it reads as a control; it fills with the accent when on. */
+.switchTrack {
+  border: 1px solid var(--bd-color-border-strong);
+
+  input:checked + & {
+    border-color: transparent;
+  }
+}
+
 .actionIcon {
   transition: transform 150ms ease-out;
 

@@ -102,11 +102,6 @@ export function CartSheet({
                       <Text fw={600} className={classes.wrap}>
                         {line.name}
                       </Text>
-                      {line.variant && (
-                        <Text size="sm" c="dimmed" className={classes.wrap}>
-                          {line.variant}
-                        </Text>
-                      )}
                       {line.itemNote && (
                         <Text size="sm" c="dimmed" className={classes.prose}>
                           Note: {line.itemNote}

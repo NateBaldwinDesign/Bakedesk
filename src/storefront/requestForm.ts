@@ -37,8 +37,8 @@ export function dayProblem(date: string, ordering: Ordering, goods: readonly Pub
   for (const [goodId, qty] of wanted) {
     const good = goods.find((candidate) => candidate.goodId === goodId);
     if (!good) continue;
-    // Only date and stock problems matter here; the good sheet already checked quantities and options.
-    const found = checkGood(asGood(good), { date, qty, choices: {} }, orders);
+    // Only date and stock problems matter here; the good sheet already checked quantities.
+    const found = checkGood(asGood(good), { date, qty }, orders);
     if (found === 'not_on_date' || found === 'not_on_weekday') return `${good.name} isn’t offered that day.`;
     if (found === 'out_of_stock') return `${good.name} is sold out that day.`;
   }
@@ -125,7 +125,7 @@ export function requestPayload(
     dueDate: values.dueDate ?? '',
     fulfillment: values.fulfillment,
     address: values.fulfillment === 'delivery' ? values.address.trim() : '',
-    lines: cart.map((item) => ({ goodId: item.goodId, choices: item.choices, qty: item.qty, note: item.itemNote })),
+    lines: cart.map((item) => ({ goodId: item.goodId, qty: item.qty, note: item.itemNote })),
     answers: Object.entries(values.answers)
       .filter(([, value]) => value.trim() !== '')
       .map(([questionId, value]) => ({ questionId, value: value.trim() })),

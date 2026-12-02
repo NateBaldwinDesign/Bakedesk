@@ -51,7 +51,7 @@ async function shop() {
           dueDate: '2026-12-01',
           fulfillment: 'pickup',
           address: '',
-          lines: [{ goodId: 'g2', choices: {}, qty: 1, note: '' }],
+          lines: [{ goodId: 'g2', qty: 1, note: '' }],
           answers: [],
           notes: '',
           termsAccepted: false,
@@ -155,7 +155,7 @@ describe('order.submit for a drop (BK-02)', () => {
   it('saves a paid-up-front order, invoice sent, for the pickup day whatever the lead time', async () => {
     const { env, saved, order } = await shop();
     const dropId = saved().drops[0]?.dropId ?? '';
-    const reply = order({ dropId, lines: [{ goodId: 'g1', choices: {}, qty: 2, note: '' }, { goodId: 'g2', choices: {}, qty: 1, note: '' }] });
+    const reply = order({ dropId, lines: [{ goodId: 'g1', qty: 2, note: '' }, { goodId: 'g2', qty: 1, note: '' }] });
     if (!reply.ok) throw new Error(reply.error.message);
     const data = orderSubmitDataSchema.parse(reply.data);
     expect(data.total).toBe(2600);
@@ -175,10 +175,10 @@ describe('order.submit for a drop (BK-02)', () => {
   it('holds to the drop’s limits and its count', async () => {
     const { saved, order } = await shop();
     const dropId = saved().drops[0]?.dropId ?? '';
-    expect(order({ dropId, lines: [{ goodId: 'g1', choices: {}, qty: 1, note: '' }] })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
-    expect(order({ dropId, lines: [{ goodId: 'g1', choices: {}, qty: 7, note: '' }] })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
-    expect(order({ dropId, lines: [{ goodId: 'g2', choices: {}, qty: 4, note: '' }] }).ok).toBe(true);
-    const tooMany = order({ dropId, customer: { name: 'Bo', email: 'bo@example.com', phone: '' }, lines: [{ goodId: 'g2', choices: {}, qty: 2, note: '' }] });
+    expect(order({ dropId, lines: [{ goodId: 'g1', qty: 1, note: '' }] })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    expect(order({ dropId, lines: [{ goodId: 'g1', qty: 7, note: '' }] })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    expect(order({ dropId, lines: [{ goodId: 'g2', qty: 4, note: '' }] }).ok).toBe(true);
+    const tooMany = order({ dropId, customer: { name: 'Bo', email: 'bo@example.com', phone: '' }, lines: [{ goodId: 'g2', qty: 2, note: '' }] });
     expect(tooMany).toMatchObject({ ok: false, error: { code: 'CONFLICT', message: expect.stringMatching(/Only 1 Pie left/) } });
   });
 
@@ -188,7 +188,7 @@ describe('order.submit for a drop (BK-02)', () => {
     expect(order({ dropId })).toMatchObject({ ok: false, error: { code: 'CONFLICT', message: expect.stringMatching(/isn’t open/) } });
     saved({ dropId });
     expect(order({ dropId, dueDate: '2026-12-02' })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
-    expect(order({ dropId, lines: [{ goodId: 'g4', choices: {}, qty: 1, note: '' }] })).toMatchObject({ ok: false, error: { message: expect.stringMatching(/Bread isn’t part of this drop/) } });
+    expect(order({ dropId, lines: [{ goodId: 'g4', qty: 1, note: '' }] })).toMatchObject({ ok: false, error: { message: expect.stringMatching(/Bread isn’t part of this drop/) } });
     expect(order({ dropId, fulfillment: 'delivery', address: '1 Main St' })).toMatchObject({ ok: false, error: { message: expect.stringMatching(/pickup/) } });
     setSetting(env, 'paused', 'TRUE');
     expect(order({ dropId })).toMatchObject({ ok: false, error: { code: 'UNAVAILABLE_DATE' } });
@@ -197,16 +197,16 @@ describe('order.submit for a drop (BK-02)', () => {
   it('keeps a drop’s goods out of regular requests until the drop closes', async () => {
     const { saved, order } = await shop();
     const dropId = saved().drops[0]?.dropId ?? '';
-    const regular = order({ dueDate: '2026-12-05', lines: [{ goodId: 'g2', choices: {}, qty: 1, note: '' }] });
+    const regular = order({ dueDate: '2026-12-05', lines: [{ goodId: 'g2', qty: 1, note: '' }] });
     expect(regular).toMatchObject({ ok: false, error: { code: 'CONFLICT', message: expect.stringMatching(/Pie is only sold in the drop/) } });
     saved({ dropId, ended: true });
-    expect(order({ dueDate: '2026-12-05', lines: [{ goodId: 'g2', choices: {}, qty: 1, note: '' }] }).ok).toBe(true);
+    expect(order({ dueDate: '2026-12-05', lines: [{ goodId: 'g2', qty: 1, note: '' }] }).ok).toBe(true);
   });
 
   it('takes only drop orders while storefront requests are off (DR-01)', async () => {
     const { env, saved, order } = await shop();
     setSetting(env, 'storefront_requests', 'FALSE');
-    const regular = order({ dueDate: '2026-12-05', lines: [{ goodId: 'g4', choices: {}, qty: 1, note: '' }] });
+    const regular = order({ dueDate: '2026-12-05', lines: [{ goodId: 'g4', qty: 1, note: '' }] });
     expect(regular).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST', message: expect.stringMatching(/Message to order/) } });
     const dropId = saved().drops[0]?.dropId ?? '';
     expect(order({ dropId }).ok).toBe(true);
@@ -217,7 +217,7 @@ describe('storefront.get with drops (BK-02)', () => {
   it('shows an open drop with its limits and what’s left, and leaves its goods off the menu', async () => {
     const { env, saved, order } = await shop();
     const dropId = saved().drops[0]?.dropId ?? '';
-    order({ dropId, lines: [{ goodId: 'g2', choices: {}, qty: 2, note: '' }] });
+    order({ dropId, lines: [{ goodId: 'g2', qty: 2, note: '' }] });
     const reply = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);
     const data = reply.ok ? storefrontDataSchema.parse(reply.data) : null;
     expect(data?.goods.map((good) => good.goodId)).toEqual(['g3', 'g4']);

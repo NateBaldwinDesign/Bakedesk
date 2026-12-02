@@ -30,8 +30,24 @@ description: Use when building or changing any UI component or screen. Covers wh
 ## Don't
 - Write any color value: no hex, `rgb()`, named colors, or `color="red"` (lint and `check:colors` fail).
 - Target Mantine's internal class names.
-- Shrink tap targets below 44 px or input text below 16 px (the theme sets both).
+- Shrink tap targets below 44 px or input text below 16 px. The theme sets both; small buttons (`xs`, `compact-*`) look small but keep a 44 px tap area through an invisible hit area in `controls.module.css`.
+- Move help text above a field with `inputWrapperOrder`; the theme puts it under the field so rows line up (D-095).
+- Headings: each page's title is its one `Title order={1}`; section and card titles are `order={2}` (set `size="h4"` for a modest look). Never another H1 on the page. Heading sizes grow with the screen in `src/theme/design.css`; don't hard-code font sizes on titles (D-096).
+- Use `size="lg"` on a Switch, or turn its thumb dot back on; the theme's small outlined switch is the standard.
 - Render `MantineProvider` yourself; `ShopThemeProvider` does it.
+
+## Size follows importance
+A control's size and weight follow how much its content matters on the screen. Ask "is this the main thing the baker came here to do?" before picking a size.
+
+| Importance | Examples | Button |
+| --- | --- | --- |
+| Main action | Save good, Send invoice | default size, `variant="filled"` (one per screen area) |
+| Secondary | Cancel, Add ingredients, Print | default size, `variant="default"` or `light` |
+| Low (helper on a field or item) | Replace photo, Test photo, Add new tag…, Clear all dates, Open in Google Docs | `size="compact-sm"` (or `xs`), `variant="subtle"` or `default`; never `filled` |
+
+- Links out (Open in Google Docs, Open in Drive) are never the filled style.
+- Switches and checkboxes use the theme default size (`sm`); don't enlarge them.
+- Don't add `mih` to make a low-importance button tall again.
 
 ## Template
 ```tsx

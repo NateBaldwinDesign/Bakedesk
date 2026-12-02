@@ -3,7 +3,7 @@
  * `goods.uploadImage`, the recipe actions, `goods.reorder` and `goods.setFeatured`.
  */
 import { z } from 'zod';
-import { goodSchema, optionGroupSchema } from './model';
+import { goodSchema } from './model';
 import { base64Length, JPEG_BASE64 } from './drive';
 
 export const GOOD_STATUSES = ['Active', 'Hidden', 'Archived'] as const;
@@ -62,20 +62,6 @@ const quantity = z.number().int().min(0).max(10_000).nullable().default(null);
 const longText = (limit: number) =>
   z.string().trim().max(limit, `Keep it under ${limit.toLocaleString('en-US')} characters.`).default('');
 
-const optionGroupInput = z.object({
-  name: z.string().trim().min(1, 'Give each option a name, like Flavor.').max(40, 'Keep option names under 40 characters.'),
-  required: z.boolean(),
-  choices: z
-    .array(
-      z.object({
-        label: z.string().trim().min(1, 'Give each choice a name.').max(60, 'Keep choice names under 60 characters.'),
-        priceChange: z.number().int().min(-MAX_CENTS).max(MAX_CENTS),
-      }),
-    )
-    .min(1, 'Each option needs at least one choice.')
-    .max(20, 'An option can have up to 20 choices.'),
-}) satisfies z.ZodType<z.infer<typeof optionGroupSchema>>;
-
 /** Leave out `goodId` to add a good; include it to change one. New goods go to the end of the storefront. */
 export const goodsSavePayload = z.object({
   good: z.object({
@@ -96,7 +82,6 @@ export const goodsSavePayload = z.object({
     minQty: quantity,
     maxQty: quantity,
     qtyStep: z.number().int().min(1).max(1000).nullable().default(null),
-    options: z.array(optionGroupInput).max(10, 'A good can have up to 10 options.').default([]),
     availableDates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-24.')).max(60).default([]),
     availableWeekdays: z.array(z.number().int().min(0).max(6)).max(7).default([]),
     stockMode: z.enum(['none', 'total', 'per_date']).default('none'),

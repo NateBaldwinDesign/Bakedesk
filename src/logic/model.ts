@@ -15,13 +15,6 @@ const count = z.number().int().nonnegative();
 const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const timeText = z.string().regex(/^\d{2}:\d{2}$/);
 
-export const optionGroupSchema = z.object({
-  name: z.string(),
-  required: z.boolean(),
-  choices: z.array(z.object({ label: z.string(), priceChange: cents })),
-});
-export type OptionGroup = z.infer<typeof optionGroupSchema>;
-
 export const categorySchema = z.object({ categoryId: z.string(), name: z.string(), sort: z.number() });
 export type Category = z.infer<typeof categorySchema>;
 
@@ -38,7 +31,6 @@ export const goodSchema = z.object({
   minQty: count.nullable(),
   maxQty: count.nullable(),
   qtyStep: z.number().int().positive().nullable(),
-  options: z.array(optionGroupSchema),
   /** Only these dates when not empty. */
   availableDates: z.array(dateText),
   /** Only these weekdays when not empty; 0 is Sunday. */

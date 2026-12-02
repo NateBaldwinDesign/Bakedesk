@@ -148,7 +148,7 @@ export function OrdersList() {
   return (
     <Stack gap="md">
       <Group justify="space-between">
-        <Title order={2}>{isWide ? ORDER_VIEW_TITLES[view] : 'Orders'}</Title>
+        <Title order={1}>{isWide ? ORDER_VIEW_TITLES[view] : 'Orders'}</Title>
         <Group gap="xs">
           <Button component={Link} to="/admin/orders/new" leftSection={<IconPlus aria-hidden size={18} />}>
             New order
