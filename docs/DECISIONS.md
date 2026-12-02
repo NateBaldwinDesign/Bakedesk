@@ -998,3 +998,9 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
   - **Settings > Storefront content > Top of your storefront** gets **Show your location**; turning it on shows a **Location** box, which can't be left blank. The help text says to type only the town: the pickup address stays private, because it is often the baker's home.
 - **Assumptions (owner away; autopilot):** off by default; town text typed by the baker rather than taken from the pickup address; shown on the drop hero too, since the owner's screenshot was a drop.
 - **Date:** 2026-12-05
+
+## D-119 Admin and storefront first-load budgets raised to 240 KB
+- **Context:** After EM-01, PERF-01 and SF-12 the deploy failed its size check: admin 231.5 of 220 KB, storefront 226.6 of 225 KB (gzipped JS). Most of the admin growth is popup-positioning code (`@floating-ui`) that Mantine's dialogs and scroll areas share, which the build now groups into the first download.
+- **Decision:** The owner raised both limits to 240 KB ("Just up the budget perhaps? it's not that much more"). The invoice limit stays at 210 KB. New screens still load lazily.
+- **Tried:** moving `@floating-ui` into its own file made every page download it earlier, so it was dropped.
+- **Date:** 2026-12-05

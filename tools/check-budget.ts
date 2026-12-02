@@ -22,14 +22,15 @@ export const BUDGETS: Budget[] = [
   {
     name: 'Admin first load',
     routes: ['src/admin/shell/AdminShell.tsx', 'src/admin/orders/OrdersScreen.tsx'],
-    maxKb: 220, // D-047 allowed over 200 KB; D-086: the owner raised it to 220 KB
+    maxKb: 240, // D-047 allowed over 200 KB; D-086 raised it to 220 KB; D-119: the owner raised it to 240 KB
     enforced: true,
   },
   {
     name: 'Storefront first load',
     routes: ['src/storefront/StorefrontScreen.tsx'],
-    // D-027 set 185 KB; D-052: the owner raised it to 225 KB for the full storefront and request form.
-    maxKb: 225,
+    // D-027 set 185 KB; D-052: the owner raised it to 225 KB for the full storefront and request form;
+    // D-119: the owner raised it to 240 KB.
+    maxKb: 240,
     enforced: true,
   },
   {
