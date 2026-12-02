@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { notifications } from '@mantine/notifications';
@@ -9,6 +9,7 @@ import { buildShopTheme, DEFAULT_ACCENT } from '../logic/theme';
 import type { PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
 import { Storefront } from './Storefront';
 import { GoodPage } from './GoodScreen';
+import { writeSessionJson } from '../storage';
 
 const SHOP = `AKfycb${'s'.repeat(60)}`;
 const LONG = 'Extraordinarily '.repeat(12).trim();
@@ -370,7 +371,8 @@ describe('Good page and request (P5-T01 part 2, BK-08)', () => {
     await userEvent.type(within(sheet).getByRole('textbox', { name: 'Note for the baker (optional)' }), 'Box them');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add to request · $40.00' }));
 
-    expect(await screen.findByRole('button', { name: 'Your request · 2 items · about $40.00' })).toBeInTheDocument();
+    const bar = await screen.findByRole('group', { name: 'Your request' });
+    expect(within(bar).getByText('2 items · about $40.00')).toBeInTheDocument();
   });
 
   it('lists the request with an estimated total, and keeps it after a reload', async () => {
@@ -380,7 +382,9 @@ describe('Good page and request (P5-T01 part 2, BK-08)', () => {
     view.unmount();
 
     show(cookieShop());
-    await userEvent.click(await screen.findByRole('button', { name: 'Your request · 1 item' }));
+    const bar = await screen.findByRole('group', { name: 'Your request' });
+    expect(within(bar).getByText('1 item')).toBeInTheDocument();
+    await userEvent.click(within(bar).getByRole('button', { name: 'View request' }));
     const list = await screen.findByRole('dialog', { name: 'Your request' });
     expect(within(list).getByText('Price set by the baker')).toBeInTheDocument();
     expect(within(list).getByText('Estimated total')).toBeInTheDocument();
@@ -389,7 +393,7 @@ describe('Good page and request (P5-T01 part 2, BK-08)', () => {
 
     await userEvent.click(within(list).getByRole('button', { name: 'Remove Apple Pie' }));
     expect(within(list).getByText(/Nothing here yet/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Your request ·/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Your request' })).not.toBeInTheDocument());
   });
 
   it('shows details but no Add button for a sold-out good or a paused shop', async () => {
@@ -406,6 +410,52 @@ describe('Good page and request (P5-T01 part 2, BK-08)', () => {
     const sheet = await openGood('Chocolate Chip');
     expect(within(sheet).getByRole('status')).toHaveTextContent('Not taking requests right now');
     expect(within(sheet).queryByRole('button', { name: /Add to request/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Request bar (BK-09)', () => {
+  const addCookies = async () => {
+    await openGood('Chocolate Chip');
+    await userEvent.click(screen.getByRole('radio', { name: 'Regular' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to request · $18.00' }));
+    return screen.findByRole('group', { name: 'Your request' });
+  };
+
+  it.each(['light', 'dark'] as const)('shows the count, total and actions once something is added (%s mode)', async (colorScheme) => {
+    show(cookieShop(), { colorScheme, accent: '#2255AA' });
+    await screen.findByRole('region', { name: 'Menu' });
+    expect(screen.queryByRole('group', { name: 'Your request' })).not.toBeInTheDocument();
+
+    const bar = await addCookies();
+    expect(within(bar).getByText('1 item · about $18.00')).toBeInTheDocument();
+    expect(within(bar).getByRole('link', { name: 'Submit request' })).toHaveAttribute('href', '/request');
+    await userEvent.click(within(bar).getByRole('button', { name: 'View request' }));
+    expect(await screen.findByRole('dialog', { name: 'Your request' })).toBeInTheDocument();
+  });
+
+  it('asks before Cancel empties the request', async () => {
+    show(cookieShop());
+    const bar = await addCookies();
+    await userEvent.click(within(bar).getByRole('button', { name: 'Cancel your request' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Cancel your request?' });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Keep it' }));
+    expect(screen.getByRole('group', { name: 'Your request' })).toBeInTheDocument();
+
+    await userEvent.click(within(bar).getByRole('button', { name: 'Cancel your request' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Cancel your request?' })).getByRole('button', { name: 'Yes, cancel it' }));
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Your request' })).not.toBeInTheDocument());
+    const saved = Array.from({ length: window.sessionStorage.length }, (_, index) => window.sessionStorage.getItem(window.sessionStorage.key(index) ?? ''));
+    expect(saved.join()).not.toContain('g1');
+  });
+
+  it('shows on the good page too, and offers no Submit while the shop is paused', async () => {
+    writeSessionJson(`cart:${SHOP}`, [{ goodId: 'g1', choices: { Size: 'Regular' }, qty: 1, itemNote: '' }]);
+    const data = cookieShop();
+    data.shop.paused = true;
+    show(data, {}, {}, '/good/g1');
+    const bar = await screen.findByRole('group', { name: 'Your request' });
+    expect(within(bar).getByRole('button', { name: 'View request' })).toBeInTheDocument();
+    expect(within(bar).queryByRole('link', { name: 'Submit request' })).not.toBeInTheDocument();
   });
 });
 
@@ -535,11 +585,30 @@ describe('Drops on the storefront (BK-02)', () => {
     expect(screen.getByText('Pickup Monday, December 7. Order by Saturday, December 5.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Add to order · $26.00' }));
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Your Holiday pies order · 1 item · $26.00' }));
-    expect(screen.queryByRole('button', { name: /Your request ·/ })).not.toBeInTheDocument();
+    const bar = await screen.findByRole('group', { name: 'Your Holiday pies order' });
+    expect(within(bar).getByText('1 item · $26.00')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Your request' })).not.toBeInTheDocument();
+    await userEvent.click(within(bar).getByRole('button', { name: 'View order' }));
     const list = await screen.findByRole('dialog', { name: 'Your Holiday pies order' });
     expect(within(list).getByText(/You pay when you place the order/)).toBeInTheDocument();
     expect(within(list).getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/request?drop=d1');
+  });
+
+  it('stacks the drop order’s bar above the request’s, each with its own actions (BK-09)', async () => {
+    writeSessionJson(`cart:${SHOP}`, [{ goodId: 'g1', choices: { Size: 'Regular' }, qty: 1, itemNote: '' }]);
+    writeSessionJson(`cart:${SHOP}:drop`, [{ goodId: 'p1', choices: {}, qty: 2, itemNote: '' }]);
+    show({ ...cookieShop(), drops: [drop({})] });
+    const dropBar = await screen.findByRole('group', { name: 'Your Holiday pies order' });
+    const requestBar = screen.getByRole('group', { name: 'Your request' });
+    expect(dropBar.compareDocumentPosition(requestBar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(dropBar).getByText('2 items · $52.00')).toBeInTheDocument();
+    expect(within(dropBar).getByRole('link', { name: 'Place order' })).toHaveAttribute('href', '/request?drop=d1');
+    expect(within(requestBar).getByRole('link', { name: 'Submit request' })).toHaveAttribute('href', '/request');
+
+    await userEvent.click(within(dropBar).getByRole('button', { name: 'Cancel your order' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Cancel your order?' })).getByRole('button', { name: 'Yes, cancel it' }));
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Your Holiday pies order' })).not.toBeInTheDocument());
+    expect(screen.getByRole('group', { name: 'Your request' })).toBeInTheDocument();
   });
 
   it('shows an upcoming drop’s goods and when orders open, without letting them be ordered', async () => {

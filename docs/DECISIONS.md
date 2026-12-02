@@ -698,6 +698,12 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** Script 0.36.0 (paste and deploy; no `setup`). The good sheet is gone; K5, K8 and K15 now live on the good page.
 - **Date:** 2026-12-04
 
+## D-090 The request bar (BK-09)
+- **Context:** The owner wants the floating request button replaced by a full-width Mantine Action Bar with large buttons that shows the item count and total, with **View request**, **Submit request** and **Cancel**.
+- **Decision:** `RequestBar.tsx` uses Mantine's `ActionBar`, stretched across the bottom of the screen (safe area included) and kept below dialogs (`app` z-index). Each cart has a row: the drop order's (**View order**, **Place order**) above the request's (**View request**, **Submit request**). **Cancel** asks first in a dialog, then empties only that cart. While the shop is paused there is no Submit or Place order (K1, K6). The bar shows on the menu and on good pages, and a spacer its height keeps it from covering the end of the page. The Cancel dialog is a plain `Modal` in the lazy `RequestSheets.tsx`, not `@mantine/modals`, so customer pages don't download it until it's needed (D-027). No script change.
+- **Consequences:** The storefront's first load grows about 2 KB (211.7 of 225 KB).
+- **Date:** 2026-12-04
+
 ## Packages
 
 | Package | Why |

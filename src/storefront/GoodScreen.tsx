@@ -21,6 +21,7 @@ import { addToCart, addToDropCart, qtyRules, snapQty, type CartItem } from './ca
 import { goodAction, type GoodAction } from './goodAction';
 import { amountLabel, offeredLabel, priceLabel, stockLabel } from './goodLabels';
 import { MessageForm } from './MessageForm';
+import { RequestBar } from './RequestBar';
 import { StorefrontFooter } from './Storefront';
 import { useStorefront } from './storefrontApi';
 import { useCart } from './useCart';
@@ -237,8 +238,8 @@ export function GoodPage({ shopId }: { shopId: string }) {
   const [params] = useSearchParams();
   const dropId = params.get('drop');
   const { data, error, isPending, refetch, isFetching } = useStorefront(shopId);
-  const [, setCart] = useCart(shopId);
-  const [, setDropCart] = useCart(shopId, 'drop');
+  const [cart, setCart] = useCart(shopId);
+  const [dropCart, setDropCart] = useCart(shopId, 'drop');
   const back = useBackToMenu();
   useShopIcon(data?.shop.logoUrl ?? '');
   useEffect(() => window.scrollTo(0, 0), [goodId]);
@@ -304,6 +305,7 @@ export function GoodPage({ shopId }: { shopId: string }) {
         </Anchor>
         {body}
       </Stack>
+      {data && <RequestBar data={data} cart={cart} onCartChange={setCart} dropCart={dropCart} onDropCartChange={setDropCart} />}
       <StorefrontFooter name={data?.shop.name ?? APP_NAME} />
     </>
   );

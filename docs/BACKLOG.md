@@ -67,6 +67,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | UI-L11 | Order detail redesign: filled status colors per stage (none use the accent), customer name as the title, one action row with ⋯ for less common steps, customer link buttons in Contact, sections grouped by space, two columns on wide screens | `src/admin/orders/OrderDetailScreen.tsx`, `OrderActions.tsx`, `OrderStatusBadge.tsx`, tests, docs. Details in D-085. **Owner check:** open an order in each status on iPhone and a computer, light and dark; Pending Deposit reads clearly; Mark as paid is under ⋯ before the deposit |
 | BK-07 | Categories and tags: Settings > **Categories and tags** adds, edits, hides and orders both; the good editor's Category list has **Add new category…**, and goods get tag chips with **Add new tag…** and a **Show ingredients on the storefront** switch | `apps-script/src/SetupData.ts`, `Goods.ts`, `src/logic/schema.ts` (Tags tab, `tag_ids`, `show_ingredients`; schema 5), `src/admin/settings/CategoriesScreen.tsx`, `NameSheet.tsx`, `categoriesApi.ts`, `src/admin/goods/GoodEditorScreen.tsx`, script 0.35.0 (paste, deploy, run setup). Details in D-087. **Owner check:** on iPhone, add a category from a good's Category list and a tag from its Tags, in light and dark |
 | BK-08 | Each good on its own page (`#/good/GOOD_ID`): photo, price, tags, description, when it's offered, quantity available, allergens, ingredient names (when **Show ingredients** is on), then options, quantity, note and Add; the Menu filters by category and by tags (all must match), with **Clear filters**, and keeps its filters and scroll spot when you come back | `src/storefront/GoodScreen.tsx`, `menu.ts` (`filterMenu`), `goodLabels.ts`, `GoodCard.tsx`, `Storefront.tsx`, `src/routes.tsx`, `apps-script/src/Storefront.ts` (tags and ingredient names), script 0.36.0 (paste, deploy). Details in D-089. **Owner check:** on iPhone, open a good from the menu, add it, and check you land back at the same spot; pick a category and a tag, open a good, go back and check the filters stayed; light and dark |
+| BK-09 | Request bar: the floating request button is now a full-width bar (Mantine `ActionBar`) at the bottom of the menu and good pages with the item count, total, **View request**, **Submit request** and **Cancel** (asks first); a drop order gets its own row above it (**View order**, **Place order**) | `src/storefront/RequestBar.tsx`, `RequestSheets.tsx` (Cancel dialog), `Storefront.tsx`, `GoodScreen.tsx`, `Storefront.module.css`. No script change. Details in D-090. **Owner check:** on iPhone (Home Screen app too), add a good and check the bar sits above the home bar and never hides the footer; tap View request, Submit request, and Cancel (both Keep it and Yes); with a drop order and a request, check both rows; light and dark |
 
 ## Next
 
@@ -180,9 +181,7 @@ BK-07 is done (see Done).
 BK-08 is done (see Done).
 
 ### BK-09 Request bar
-- **Goal:** replace the floating request button with a full-width bar (Mantine `ActionBar`) with large buttons: number of items, total, **View request**, **Submit request** and **Cancel** (asks first, then empties the request). A drop order shows its own bar (**View order**, **Place order**) above it. Shown on the menu and on good pages.
-- **Files:** `src/storefront/Storefront.tsx`, a new `RequestBar.tsx`, good page.
-- **Checks:** safe areas on iPhone; the page leaves room so the bar never covers content.
+BK-09 is done (see Done).
 
 ## Later phases (stubs)
 

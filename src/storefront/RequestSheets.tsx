@@ -1,12 +1,13 @@
 /**
  * The request list (plan Section 10.1). Loaded only when a customer opens it,
- * so the Drawer and NumberInput stay out of the storefront's first load. Goods open on their own page (BK-08).
+ * so the Drawer, Modal and NumberInput stay out of the storefront's first load. Goods open on their own page (BK-08).
  */
 import {
   ActionIcon,
   Button,
   Drawer,
   Group,
+  Modal,
   NumberInput,
   Stack,
   Text,
@@ -25,7 +26,27 @@ import {
   snapQty,
   type CartItem,
 } from './cart';
+import { STATUS_COLOR } from '../theme/shopTheme';
 import classes from './Storefront.module.css';
+
+/** Asks before the request bar's Cancel empties a cart (BK-09). */
+export function CancelConfirm({ noun, onKeep, onCancel }: { noun: 'request' | 'order'; onKeep: () => void; onCancel: () => void }) {
+  return (
+    <Modal opened onClose={onKeep} title={`Cancel your ${noun}?`} centered>
+      <Stack gap="md">
+        <Text>This removes everything from your {noun}. You can’t undo this.</Text>
+        <Group justify="flex-end" gap="sm">
+          <Button variant="default" onClick={onKeep}>
+            Keep it
+          </Button>
+          <Button color={STATUS_COLOR.error} onClick={onCancel}>
+            Yes, cancel it
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
 
 /** The customer's request (or drop order): each item with its quantity, and the estimated total. */
 export function CartSheet({

@@ -18,6 +18,7 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Tag** | A feature customers can filter the menu by, such as "Gluten free" or "Non-sourdough". A good can have several. Not the same as the status labels on goods. | `tagIds`, Tags tab |
 | **Option** | A choice group on a good, such as Flavor or Size, with choices that may change the price. | `options_json`, `OptionGroup` |
 | **Variant** | The chosen option labels saved on an order line, such as `Flavor: Chocolate Chip`. The Bake List totals by good plus variant. | `variant` |
+| **Request bar** | The full-width bar at the bottom of the storefront while the request or a drop order has items: count, total, View, Submit or Place order, and Cancel (BK-09). | `RequestBar.tsx` |
 | **Request** | An order a customer submitted that the baker has not yet approved. Status `Request`. | `'Request'` |
 | **Open order** | An order with status `Pending Deposit`, `Confirmed` or `Paid`. Requests count only when the baker turns that toggle on. | `isOpenOrder()` |
 | **Invoice token** | A random string of 24 or more characters that lets one customer see one order's invoice. Never derived from the order number. | `invoiceToken` |

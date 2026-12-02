@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import {
   Accordion,
   Divider,
@@ -19,9 +19,8 @@ import { Link, useNavigationType, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
 import type { PublicDrop, StorefrontData } from '../logic/storefrontContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
-import { formatCents } from '../components/formatMoney';
 import { longDate } from '../components/dates/formatDate';
-import { cartDrop, cartEstimate, cartLines } from './cart';
+import { RequestBar } from './RequestBar';
 import { useCart } from './useCart';
 import { GoodCard, goodPath } from './GoodCard';
 import { bookedOrders, goodAction, type GoodAction } from './goodAction';
@@ -77,30 +76,6 @@ function Tagline({ text }: { text: string }) {
     <Text c="dimmed" size="lg" className={classes.wrap}>
       {text}
     </Text>
-  );
-}
-
-const CartSheet = lazy(() => import('./RequestSheets').then((module) => ({ default: module.CartSheet })));
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
-
-/** “Your request · 3 items · about $36.00”, stuck to the bottom of the screen while the request has items. */
-function cartLabel(name: string, count: number, total: number, estimate: boolean) {
-  return [name, plural(count, 'item'), ...(total > 0 ? [`${estimate ? 'about ' : ''}${formatCents(total)}`] : [])].join(' · ');
-}
-
-/** The request and the drop order each get a button here while they have items. */
-function CartBar({ carts }: { carts: { label: string; onOpen: () => void }[] }) {
-  return (
-    <div className={`${classes.cartBar} ${classes.inner}`}>
-      <Stack gap="xs">
-        {carts.map((cart) => (
-          <Button key={cart.label} fullWidth size="lg" onClick={cart.onOpen} className={classes.cartButton}>
-            {cart.label}
-          </Button>
-        ))}
-      </Stack>
-    </div>
   );
 }
 
@@ -295,7 +270,6 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const { online } = useNetwork();
   const [cart, setCart] = useCart(shopId);
   const [dropCart, setDropCart] = useCart(shopId, 'drop');
-  const [cartOpen, setCartOpen] = useState<'request' | 'drop' | null>(null);
   useShopIcon(data?.shop.logoUrl ?? '');
   useMenuScroll(data !== undefined);
 
@@ -328,16 +302,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   }
 
   const { shop } = data;
-  const estimate = cartEstimate(cartLines(cart, data.goods));
   const drops = data.drops ?? [];
-  const orderDrop = cartDrop(drops, dropCart);
-  const dropEstimate = cartEstimate(orderDrop?.state === 'open' ? cartLines(dropCart, orderDrop.goods) : []);
-  const carts = [
-    ...(estimate.count > 0 ? [{ label: cartLabel('Your request', estimate.count, estimate.total, true), onOpen: () => setCartOpen('request') }] : []),
-    ...(orderDrop && dropEstimate.count > 0
-      ? [{ label: cartLabel(`Your ${orderDrop.name} order`, dropEstimate.count, dropEstimate.total, false), onOpen: () => setCartOpen('drop') }]
-      : []),
-  ];
   const featured = data.goods.filter((good) => good.featured);
   const booked = bookedOrders(data.ordering);
   const actions = new Map(data.goods.map((good) => [good.goodId, goodAction(good, data.ordering, booked)]));
@@ -441,24 +406,8 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
           </div>
         </Band>
       )}
-      {carts.length > 0 && <CartBar carts={carts} />}
+      <RequestBar data={data} cart={cart} onCartChange={setCart} dropCart={dropCart} onDropCartChange={setDropCart} />
       <StorefrontFooter name={shop.name} band />
-      <Suspense fallback={null}>
-        {cartOpen === 'request' && (
-          <CartSheet opened cart={cart} goods={data.goods} paused={shop.paused} onClose={() => setCartOpen(null)} onChange={setCart} />
-        )}
-        {cartOpen === 'drop' && orderDrop && (
-          <CartSheet
-            opened
-            cart={dropCart}
-            goods={orderDrop.goods}
-            paused={shop.paused}
-            drop={orderDrop}
-            onClose={() => setCartOpen(null)}
-            onChange={setDropCart}
-          />
-        )}
-      </Suspense>
     </>
   );
 }

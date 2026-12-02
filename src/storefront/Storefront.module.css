@@ -124,24 +124,49 @@
   }
 }
 
-/* The request bar stays at the bottom of the screen, clear of the home bar. */
-.cartBar {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  margin-top: var(--mantine-spacing-xl);
-  padding-top: var(--mantine-spacing-sm);
-  padding-bottom: max(var(--mantine-spacing-sm), env(safe-area-inset-bottom));
-  background: var(--mantine-color-body);
+/*
+ * The request bar (BK-09): Mantine's ActionBar stretched across the bottom of the screen, clear of the home bar.
+ * Each row keeps to the page's inner column; on phones the actions sit under the summary.
+ */
+.requestBar {
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  padding: 0 0 env(safe-area-inset-bottom);
+  border-inline: 0;
+  border-bottom: 0;
 }
 
-/* From tablet size up the request button sits at the end of the bar instead of spanning the whole page. */
+.requestRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  width: 100%;
+  padding-block: var(--mantine-spacing-sm);
+}
+
+.requestRow + .requestRow {
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.requestSpace {
+  margin-top: var(--mantine-spacing-xl);
+}
+
+/* From tablet size up the summary and the actions share one line. */
 @media (min-width: $mantine-breakpoint-sm) {
-  .cartButton {
-    display: flex;
-    width: auto;
-    min-width: 22rem;
-    margin-inline-start: auto;
+  .requestRow {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--mantine-spacing-md);
+  }
+
+  .requestSummary {
+    flex: 1;
+  }
+
+  .requestActions {
+    flex: 0 0 26rem;
   }
 }
 
