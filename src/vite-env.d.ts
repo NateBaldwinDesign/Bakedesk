@@ -4,6 +4,8 @@
 /** The app name and version from package.json, set by Vite's `define`. */
 declare const __APP_NAME__: string;
 declare const __APP_VERSION__: string;
+/** The deployed commit (first 7 characters), or `local`. */
+declare const __APP_BUILD__: string;
 
 interface ImportMetaEnv {
   /** The shop's Apps Script web app link (GitHub variable `SHOP_URL`). */

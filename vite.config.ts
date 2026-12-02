@@ -27,6 +27,8 @@ export default defineConfig({
   define: {
     __APP_NAME__: JSON.stringify(pkg.displayName),
     __APP_VERSION__: JSON.stringify(pkg.version),
+    // Changes with every deploy, so saved data from an older build is thrown away.
+    __APP_BUILD__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'local'),
   },
   resolve: {
     alias: { chromagentic },

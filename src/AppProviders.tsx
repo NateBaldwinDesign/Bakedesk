@@ -4,9 +4,8 @@ import { DatesProvider } from '@mantine/dates';
 import { Notifications } from '@mantine/notifications';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PersistQueryClientProvider, type Persister } from '@tanstack/react-query-persist-client';
-import { APP_VERSION } from './config';
 import type { ShopTheme } from './logic/contracts';
-import { CACHE_MAX_AGE, shouldSaveQuery } from './queryPersister';
+import { CACHE_BUSTER, CACHE_MAX_AGE, shouldSaveQuery } from './queryPersister';
 import { ShopThemeProvider } from './theme/ShopThemeProvider';
 import classes from './theme/components.module.css';
 
@@ -49,7 +48,7 @@ export function AppProviders({ children, shopTheme, shopId, forceColorScheme, qu
       persistOptions={{
         persister,
         maxAge: CACHE_MAX_AGE,
-        buster: APP_VERSION,
+        buster: CACHE_BUSTER,
         dehydrateOptions: { shouldDehydrateQuery: shouldSaveQuery },
       }}
     >

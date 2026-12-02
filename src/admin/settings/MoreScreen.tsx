@@ -1,7 +1,7 @@
 import { Button, Stack, Text } from '@mantine/core';
 import { IconArchive, IconBell, IconBuildingStore, IconCash, IconChevronRight, IconPalette } from '@tabler/icons-react';
 import { Link } from 'react-router';
-import { APP_VERSION } from '../../config';
+import { APP_BUILD, APP_VERSION } from '../../config';
 import { ScreenPlaceholder } from '../../components/ScreenPlaceholder';
 import { useAdminContext } from '../shell/AdminShell';
 import { CheckForUpdates } from './CheckForUpdates';
@@ -78,7 +78,7 @@ export function MoreScreen() {
       <DevicesSection shopId={shopId} />
       <Stack gap={0}>
         <Text size="sm" c="dimmed">
-          App version {APP_VERSION}
+          App version {APP_VERSION} (build {APP_BUILD})
         </Text>
         <CheckForUpdates />
       </Stack>

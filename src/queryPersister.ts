@@ -1,10 +1,13 @@
 /** Saves the TanStack Query cache through src/storage.ts so the admin can be read offline (plan Section 11, D-024). */
 import type { PersistedClient, Persister } from '@tanstack/react-query-persist-client';
 import type { Query } from '@tanstack/react-query';
+import { APP_BUILD, APP_VERSION } from './config';
 import { readString, removeItem, writeString } from './storage';
 
 const KEY = 'query-cache';
 export const CACHE_MAX_AGE = 7 * 24 * 60 * 60_000;
+/** Saved data from another deploy is dropped, since its shape may be out of date. */
+export const CACHE_BUSTER = `${APP_VERSION}+${APP_BUILD}`;
 
 /** Writes at most once per `delayMs`, so a burst of cache changes is one write. */
 export function createQueryPersister(delayMs = 1000): Persister {
