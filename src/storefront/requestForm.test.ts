@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Ordering, PublicGood } from '../logic/storefrontContracts';
-import { askedQuestions, calendarFile, dayProblem, photosAllowed, requestPayload, stepProblem, type RequestValues } from './requestForm';
+import { askedQuestions, calendarFile, dayProblem, dropStartValues, photosAllowed, REQUEST_STEPS, requestPayload, stepProblem, stepsFor, type RequestValues } from './requestForm';
 
 const ordering: Ordering = {
   today: '2026-11-30',
@@ -184,5 +184,24 @@ describe('stepProblem', () => {
     expect(stepProblem('contact', { ...blank, name: 'Ada', email: 'not-an-email' }, asked, goods, cart)).toBe('Check your email address.');
     expect(stepProblem('contact', { ...blank, name: 'Ada', phone: '555 123 4567' }, asked, goods, cart)).toBe('Please agree to the terms.');
     expect(stepProblem('contact', { ...blank, name: 'Ada', email: 'ada@example.com', termsAccepted: true }, asked, goods, cart)).toBeNull();
+  });
+});
+
+describe('drop orders (BK-02)', () => {
+  const drop = { dropId: 'd1', name: 'Pies', message: '', state: 'open' as const, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07', goods: [] };
+
+  it('skips the day and pickup steps, since the drop sets them', () => {
+    expect(stepsFor(drop)).toEqual(['details', 'contact', 'review']);
+    expect(stepsFor(null)).toEqual(REQUEST_STEPS);
+  });
+
+  it('starts on the drop’s pickup day, for pickup', () => {
+    expect(dropStartValues(drop)).toMatchObject({ dueDate: '2026-12-07', fulfillment: 'pickup' });
+  });
+
+  it('sends the drop with the order', () => {
+    const values = { ...dropStartValues(drop), name: 'Ada', email: 'ada@example.com' };
+    expect(requestPayload(values, [], 9000, false, 'd1')).toMatchObject({ dropId: 'd1', dueDate: '2026-12-07', fulfillment: 'pickup' });
+    expect(requestPayload(values, [], 9000, false)).not.toHaveProperty('dropId');
   });
 });

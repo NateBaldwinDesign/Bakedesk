@@ -135,7 +135,7 @@ export function GoodsScreen() {
   let body;
   if (goods.isPending) {
     body = (
-      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm" aria-label="Loading goods">
+      <SimpleGrid cols={{ base: 1, xs: 2, lg: 3 }} spacing="sm" aria-label="Loading goods">
         <Skeleton height={96} />
         <Skeleton height={96} />
         <Skeleton height={96} />
@@ -167,7 +167,7 @@ export function GoodsScreen() {
     body = shown.length === 0 ? (
       <Text c="dimmed">No goods match these filters.</Text>
     ) : (
-      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
+      <SimpleGrid cols={{ base: 1, xs: 2, lg: 3 }} spacing="sm">
         {shown.map((good) => (
           <GoodCard key={good.goodId} shopId={shopId} good={good} category={categoryName.get(good.categoryId) ?? ''} />
         ))}

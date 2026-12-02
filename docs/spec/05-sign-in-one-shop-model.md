@@ -4,7 +4,7 @@
 
 A **shop** = one Google Sheet + one Drive folder tree + one Apps Script web app deployment, all owned by one baker. The **shop ID** is the deployment ID taken from the web app URL `https://script.google.com/macros/s/ID/exec`. The app validates the ID against a strict pattern and only ever calls URLs of exactly that form, so a crafted link cannot point the app at an arbitrary server. v1 has one shop: its web app URL is the `SHOP_URL` repository variable, read at build time, and an empty or invalid value shows 'This shop isn't set up yet' instead of calling anything. Customers reach the shop at the site's home page. Every API call still takes the shop ID as a parameter, and session tokens are stored by shop ID, so more shops can be added later. v1 supports consumer Google accounts; Workspace domains that block public web apps are unsupported.
 
-**Endpoint classes:** *public* (no auth): `ping`, `storefront.get`, `order.submit`, `invoice.get`, `invoice.markSent`. *Admin* (session token required): everything else.
+**Endpoint classes:** *public* (no auth): `ping`, `storefront.get`, `order.submit`, `message.send` (D-083), `invoice.get`, `invoice.markSent`. *Admin* (session token required): everything else.
 
 ### 5.2 Google sign-in with a long-lived session
 

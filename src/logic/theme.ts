@@ -15,34 +15,28 @@ import chromagenticPackage from '../../vendor/chromagentic/package.json';
 import { FEEDBACK_NAMES, type FeedbackName, type ModeRoles, type ShopTheme } from './contracts';
 
 /** Bump whenever any setting below changes, so cached themes are rebuilt. */
-export const THEME_GENERATOR_VERSION = 2;
+export const THEME_GENERATOR_VERSION = 4;
 
-/** Deep olive green: the default accent for every shop. */
-export const DEFAULT_ACCENT = '#4F5D2F';
+/** Rust red: the default accent for every new shop (D-071). */
+export const DEFAULT_ACCENT = '#A4462A';
 
-/** Swatches offered by the accent picker. These are engine inputs, not UI colors. */
+/** Swatches offered by the accent picker, warm colors first. These are engine inputs, not UI colors. */
 export const ACCENT_PRESETS: readonly { name: string; hex: string }[] = [
-  { name: 'Olive', hex: '#4F5D2F' },
+  { name: 'Rust', hex: '#A4462A' },
   { name: 'Terracotta', hex: '#B5552F' },
   { name: 'Clay', hex: '#9C6B4E' },
-  { name: 'Sage', hex: '#7D8F69' },
-  { name: 'Wheat', hex: '#C9A66B' },
+  { name: 'Walnut', hex: '#7A4A2B' },
   { name: 'Cocoa', hex: '#5C4033' },
+  { name: 'Honey', hex: '#C08A2E' },
+  { name: 'Wheat', hex: '#C9A66B' },
+  { name: 'Olive', hex: '#4F5D2F' },
+  { name: 'Sage', hex: '#7D8F69' },
   { name: 'Plum', hex: '#6E3B5C' },
   { name: 'Slate blue', hex: '#4A5D7E' },
 ];
 
-/** Neutrals lean toward this warm earth hue (OKLCH degrees) so they read as earthy, not cold. */
-const EARTH_HUE = 70;
-const MAX_HUE_NUDGE = 25;
-/** Below this OKLCH chroma the accent counts as gray, and the earth hue is used for neutrals. */
-const GRAY_CHROMA = 0.02;
-/** Neutral key colors: light, middle and dark ends, each with a low chroma cap. */
-const NEUTRAL_KEYS = [
-  { l: 0.96, c: 0.012 },
-  { l: 0.55, c: 0.02 },
-  { l: 0.2, c: 0.012 },
-] as const;
+/** Neutral key colors: light, middle and dark ends. Pure grays with no hue, whatever the accent (D-081). */
+const NEUTRAL_KEYS = [0.96, 0.55, 0.2] as const;
 /**
  * Ten of Chromagentic's own WCAG contrast steps (its default ladder has 16), because Mantine needs
  * ten shades per color. Evenly spread from the faintest tint to near-black text.
@@ -59,7 +53,7 @@ const STEPS = {
   '8': 10,
   '9': 14.8,
 };
-/** OKLCH page lightness, chosen by the owner: 0.99 light (a hint of the warm tint), 0.15 dark. */
+/** OKLCH page lightness, chosen by the owner: 0.99 light, 0.15 dark. */
 const MODES = {
   light: { backgroundLightness: 0.99 },
   dark: { backgroundLightness: 0.15 },
@@ -108,17 +102,9 @@ export function normalizeAccent(input: unknown): string | null {
   return long ? `#${long[1]}`.toUpperCase() : null;
 }
 
-/** Three neutral key colors that follow the accent's hue, nudged toward a warm earth hue. */
-export function neutralKeys(accent: string): string[] {
-  const [, chroma, rawHue] = new Color(accent).to('oklch').coords.map((v) => Number(v));
-  let hue = EARTH_HUE;
-  if (Number.isFinite(rawHue) && Number.isFinite(chroma) && (chroma as number) >= GRAY_CHROMA) {
-    const from = rawHue as number;
-    const delta = ((((EARTH_HUE - from) % 360) + 540) % 360) - 180;
-    hue = (from + Math.max(-MAX_HUE_NUDGE, Math.min(MAX_HUE_NUDGE, delta)) + 360) % 360;
-  }
-  const h = Number(hue.toFixed(2));
-  return NEUTRAL_KEYS.map(({ l, c }) => `oklch(${l} ${c} ${h})`);
+/** Three neutral key colors: pure grays, the same for every accent. */
+export function neutralKeys(): string[] {
+  return NEUTRAL_KEYS.map((lightness) => `oklch(${lightness} 0 0)`);
 }
 
 function engineSettings(accent: string, withSteps: boolean): ThemeConfig {
@@ -132,7 +118,7 @@ function engineSettings(accent: string, withSteps: boolean): ThemeConfig {
   return {
     colors: {
       brand: accent,
-      neutral: neutralKeys(accent),
+      neutral: neutralKeys(),
       red: key('error'),
       green: key('success'),
       orange: key('warning'),

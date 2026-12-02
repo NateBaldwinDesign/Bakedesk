@@ -33,6 +33,7 @@ import {
 } from '../../logic/orderContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { addPayment, deletePayment, ordersKey, sendInvoice, setOrderStatus, siteUrl } from './ordersApi';
+import { SheetSave } from '../../components/SheetSave';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 
@@ -187,9 +188,7 @@ function PaymentForm({
             {errorText(save.error)}
           </Alert>
         )}
-        <Button type="submit" loading={save.isPending} disabled={!online}>
-          Save payment
-        </Button>
+        <SheetSave label="Save payment" saving={save.isPending} disabled={!online} />
       </Stack>
     </form>
   );
@@ -215,7 +214,10 @@ function StatusForm({ current, onSave }: { current: OrderStatus; onSave: (status
 
 const nowStatus = (status: OrderStatus) => `The order is now ${status}.`;
 
-/** The main next step, Edit, the ⋯ sheet, and payment removal for one order (plan Sections 4 and 8). */
+/**
+ * One row of order actions (D-082): the next step as the main button, Edit as a quiet one, and ⋯ for the rest
+ * (paying in full before the deposit, changing the status by hand, canceling). Also payment removal.
+ */
 export function useOrderActions(shopId: string, order: OrderDetail) {
   const online = useOnline();
   const { change, notice, report } = useOrderChange(shopId);
@@ -296,14 +298,9 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
         );
       case 'Pending Deposit':
         return (
-          <>
-            <Button onClick={() => setPaying('Record deposit')} disabled={!online}>
-              Record deposit
-            </Button>
-            <Button variant="light" onClick={() => setPaying('Mark as paid')} disabled={!online}>
-              Mark as paid
-            </Button>
-          </>
+          <Button onClick={() => setPaying('Record deposit')} disabled={!online}>
+            Record deposit
+          </Button>
         );
       case 'Confirmed':
         return (
@@ -330,7 +327,7 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
         <Button
           component={Link}
           to={`/admin/orders/${encodeURIComponent(order.orderId)}/edit`}
-          variant="light"
+          variant="default"
           leftSection={<IconPencil aria-hidden size={18} />}
         >
           Edit order
@@ -341,6 +338,18 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
       </Group>
       <Drawer opened={moreOpen} onClose={() => setMoreOpen(false)} position="bottom" title="More actions">
         <Stack gap="sm">
+          {order.status === 'Pending Deposit' && (
+            <Button
+              variant="default"
+              disabled={!online}
+              onClick={() => {
+                setMoreOpen(false);
+                setPaying('Mark as paid');
+              }}
+            >
+              Mark as paid
+            </Button>
+          )}
           <Button
             variant="default"
             disabled={!online}

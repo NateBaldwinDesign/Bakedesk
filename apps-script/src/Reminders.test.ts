@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiResponse } from '../../src/logic/contracts';
 import { ordersListDataSchema, orderDetailSchema } from '../../src/logic/orderContracts';
-import { runReminders } from './Reminders';
+import { runAutoComplete, runReminders } from './Reminders';
 import { OWNER, signedInShop } from './testEnv';
 
 const TOKEN = 'Abc123'.repeat(5) + 'xy';
@@ -91,6 +91,27 @@ describe('daily reminders (P6-T02)', () => {
     expect(marked).toMatchObject({ ok: true, data: { needsReminder: [] } });
     const detail = orderDetailSchema.parse((call('orders.get', { orderId: 'o3' }) as { data: unknown }).data);
     expect(detail.needsReminder).toEqual([]);
+  });
+
+  it('completes Paid and Confirmed orders the day after their due date (BK-01)', async () => {
+    const { env } = await shop();
+    env.tabs.appendRows('Orders', [
+      order('o6', { status: 'Paid', amount_paid: '30.00', balance_due: '0', due_date: '2026-11-29' }),
+      order('o7', { due_date: '2026-10-01' }),
+      order('o8', { status: 'Pending Deposit', due_date: '2026-11-29' }),
+      order('o9', { status: 'Paid', due_date: '2026-11-30' }),
+    ]);
+    env.tabs.appendRows('OrderItems', [{ order_id: 'o6', line_no: '1', order_status: 'Paid' }]);
+    expect(runAutoComplete(env)).toBe(2);
+    expect(cell(env, 'o6', 'status')).toBe('Complete');
+    expect(cell(env, 'o6', 'completed_at')).toBe('2026-11-30T12:00:00.000Z');
+    expect(env.tabs.readRows('OrderItems').find((row) => row.order_id === 'o6')?.order_status).toBe('Complete');
+    expect(cell(env, 'o7', 'status')).toBe('Complete');
+    expect(cell(env, 'o7', 'balance_due')).toBe('20.00');
+    expect(cell(env, 'o8', 'status')).toBe('Pending Deposit');
+    expect(cell(env, 'o9', 'status')).toBe('Paid');
+    expect(env.tabs.readRows('Log').some((row) => row.message === 'Marked 2 past orders complete: 2026-0006, 2026-0007.')).toBe(true);
+    expect(runAutoComplete(env)).toBe(0);
   });
 
   it('lets only the signed-in owner mark reminders', async () => {

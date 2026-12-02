@@ -1,0 +1,91 @@
+import { useState } from 'react';
+import { TextInput } from '@mantine/core';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { createMemoryRouter, Link, RouterProvider } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+import { renderWithProviders } from '../../tests/renderWithProviders';
+import { EditPage } from './EditPage';
+
+function NameForm({ onSave }: { onSave: (name: string) => void }) {
+  const [saved, setSaved] = useState('Ada');
+  const [name, setName] = useState(saved);
+  return (
+    <EditPage
+      back={<Link to="/other">Back</Link>}
+      title="Your name"
+      feedback={<p>You’re offline.</p>}
+      save={{
+        label: 'Save name',
+        dirty: name !== saved,
+        saving: false,
+        onSubmit: (event) => {
+          event.preventDefault();
+          setSaved(name);
+          onSave(name);
+        },
+      }}
+    >
+      <TextInput label="Name" value={name} onChange={(event) => setName(event.currentTarget.value)} />
+    </EditPage>
+  );
+}
+
+function renderPage(onSave = vi.fn(), colorScheme: 'light' | 'dark' = 'light') {
+  const router = createMemoryRouter(
+    [
+      { path: '/', element: <NameForm onSave={onSave} /> },
+      { path: '/other', element: <p>Other page</p> },
+    ],
+    { initialEntries: ['/'] },
+  );
+  renderWithProviders(<RouterProvider router={router} />, { colorScheme, accent: '#2255aa' });
+  return { onSave };
+}
+
+const saveButton = () => screen.getByRole('button', { name: 'Save name' });
+
+describe('EditPage', () => {
+  it.each(['light', 'dark'] as const)('keeps Save greyed out until something changes, then saves (%s)', async (scheme) => {
+    const { onSave } = renderPage(vi.fn(), scheme);
+    expect(screen.getAllByRole('button', { name: 'Save name' })).toHaveLength(1);
+    expect(saveButton()).toBeDisabled();
+    expect(screen.getByText('You’re offline.')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Grace' } });
+    expect(saveButton()).toBeEnabled();
+    fireEvent.click(saveButton());
+
+    expect(onSave).toHaveBeenCalledWith('Grace');
+    await waitFor(() => expect(saveButton()).toBeDisabled());
+  });
+
+  it('asks before leaving with unsaved changes', async () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Grace' } });
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+
+    expect(await screen.findByText('Leave without saving?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    await waitFor(() => expect(screen.queryByText('Leave without saving?')).not.toBeInTheDocument());
+    expect(screen.getByLabelText('Name')).toHaveValue('Grace');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave' }));
+    expect(await screen.findByText('Other page')).toBeInTheDocument();
+  });
+
+  it('leaves without asking when nothing changed', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+    expect(await screen.findByText('Other page')).toBeInTheDocument();
+  });
+
+  it('has no Save button while loading', () => {
+    renderWithProviders(
+      <EditPage back={null} title="Loading page">
+        <p>Loading</p>
+      </EditPage>,
+    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+});

@@ -10,6 +10,7 @@ import type { PaymentMethod } from '../../src/logic/orderContracts';
 import { paymentMethodLabel } from '../../src/logic/orderContracts';
 import { boolCell } from '../../src/logic/sheetCells';
 import type { SettingsData } from '../../src/logic/contracts';
+import type { SoldOut } from '../../src/logic/soldOut';
 import { ShopError, type PushMessage, type ShopEnv } from './Env';
 import { build, emailLook, longDay, money, type Layout } from './Notify';
 import { getSettings, putSettings, readSettings } from './Settings';
@@ -24,10 +25,15 @@ export type OwnerAlert =
       dueDate: string;
       items: readonly { qty: number; text: string }[];
       total: number | null;
+      /** Set for an order from a drop (BK-02): it's already invoiced, not waiting for review. */
+      dropName?: string;
     }
   | { kind: 'viewed'; orderId: string; orderNumber: string; customerName: string }
   | { kind: 'paymentSent'; orderId: string; orderNumber: string; customerName: string; method: PaymentMethod; note: string }
   | { kind: 'remindersWaiting'; count: number }
+  | { kind: 'soldOut'; goods: readonly SoldOut[] }
+  /** A customer's message to order (BK-03). */
+  | { kind: 'message'; customerName: string; goodName: string; message: string }
   | { kind: 'test' };
 
 const on = (text: string | undefined) => boolCell.safeParse(text ?? '').data ?? false;
@@ -44,11 +50,16 @@ function message(alert: OwnerAlert): Message {
     case 'request': {
       const count = alert.items.reduce((sum, item) => sum + item.qty, 0);
       const day = longDay(alert.dueDate);
+      const drop = alert.dropName ?? '';
+      const what = drop === '' ? 'order request' : 'drop order';
       return {
-        subject: `New order request ${alert.orderNumber} for ${day}`,
+        subject: `New ${what} ${alert.orderNumber} for ${day}`,
         layout: {
           greeting: '',
-          intro: `${alert.customerName} sent a new order request.`,
+          intro:
+            drop === ''
+              ? `${alert.customerName} sent a new order request.`
+              : `${alert.customerName} ordered from your drop “${drop}”. Their invoice is ready for them to pay.`,
           rows: [
             ['For', day],
             ...alert.items.map((item): [string, string] => ['Item', item.text]),
@@ -58,7 +69,7 @@ function message(alert: OwnerAlert): Message {
           link: '',
           footer,
         },
-        push: { title: `New order request ${alert.orderNumber}`, message: `For ${day}. ${count} ${count === 1 ? 'item' : 'items'}.`, priority: 4 },
+        push: { title: `New ${what} ${alert.orderNumber}`, message: `For ${day}. ${count} ${count === 1 ? 'item' : 'items'}.`, priority: 4 },
       };
     }
     case 'viewed':
@@ -97,6 +108,37 @@ function message(alert: OwnerAlert): Message {
         push: { title: `${reminders} waiting`, message: 'Gmail’s daily limit is almost reached. BakeDesk tries again tomorrow.', priority: 3 },
       };
     }
+    case 'soldOut': {
+      const names = alert.goods.map((good) => (good.date === null ? good.name : `${good.name} for ${longDay(good.date)}`)).join(', ');
+      const hint = 'Add more in Goods if you can make more.';
+      return {
+        subject: `Sold out: ${names}`,
+        layout: {
+          greeting: '',
+          intro: `A customer’s order took the last of ${names}. The storefront now shows it as sold out. ${hint}`,
+          rows: [],
+          button: 'Open Goods',
+          link: '',
+          footer,
+        },
+        push: { title: `Sold out: ${names}`, message: hint, priority: 3 },
+      };
+    }
+    case 'message': {
+      const about = alert.goodName === '' ? '' : ` about ${alert.goodName}`;
+      return {
+        subject: `New message${about} from ${alert.customerName}`,
+        layout: {
+          greeting: '',
+          intro: `${alert.customerName} sent you a message${about}. Reply to them by email or text.`,
+          rows: [['Message', alert.message]],
+          button: 'Open Messages',
+          link: '',
+          footer,
+        },
+        push: { title: `New message${about}`, message: 'Open Messages in BakeDesk to read it.', priority: 3 },
+      };
+    }
     case 'test':
       return {
         subject: 'Test alert from BakeDesk',
@@ -114,6 +156,10 @@ function linkFor(settings: Record<string, string>, alert: OwnerAlert): string {
       return `${site}#/admin/more/alerts`;
     case 'remindersWaiting':
       return `${site}#/admin/orders`;
+    case 'soldOut':
+      return `${site}#/admin/goods`;
+    case 'message':
+      return `${site}#/admin/more/messages`;
     case 'request':
     case 'viewed':
     case 'paymentSent':
@@ -143,6 +189,8 @@ export function alertOwner(env: ShopEnv, alert: OwnerAlert): AlertsTestData {
   const result: AlertsTestData = { email: 'off', push: 'off' };
   try {
     const settings = readSettings(env);
+    // The sold-out switch defaults to on: only a saved FALSE turns it off.
+    if (alert.kind === 'soldOut' && (boolCell.safeParse(settings.notify_sold_out_on ?? '').data ?? true) === false) return result;
     const content = message(alert);
     const link = linkFor(settings, alert);
     if (on(settings.notify_email_on)) {
@@ -199,6 +247,7 @@ export function saveAlerts(payload: unknown, env: ShopEnv): SettingsData {
       site_url: input.siteUrl,
       ...(input.reminderBalance === undefined ? {} : { reminder_balance_on: input.reminderBalance ? 'TRUE' : 'FALSE' }),
       ...(input.reminderPickup === undefined ? {} : { reminder_pickup_on: input.reminderPickup ? 'TRUE' : 'FALSE' }),
+      ...(input.soldOut === undefined ? {} : { notify_sold_out_on: input.soldOut ? 'TRUE' : 'FALSE' }),
     };
     // A new or removed bot starts unconnected: its chat is the one the owner opens next.
     if (input.telegramToken === '' || newToken) {

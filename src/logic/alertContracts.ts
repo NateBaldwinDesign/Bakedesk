@@ -22,6 +22,8 @@ export const alertsSavePayload = z.object({
   /** Customer reminders (P6-T02). Left out keeps the saved choice. */
   reminderBalance: z.boolean().optional(),
   reminderPickup: z.boolean().optional(),
+  /** Sold-out alerts (BK-06). Left out keeps the saved choice. */
+  soldOut: z.boolean().optional(),
 });
 export type AlertsSaveInput = z.infer<typeof alertsSavePayload>;
 

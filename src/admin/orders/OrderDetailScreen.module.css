@@ -1,0 +1,22 @@
+/* Details in one column on phones; side column (contact, due, notes) on the right from md up. */
+.columns {
+  display: grid;
+  gap: var(--mantine-spacing-xl);
+}
+
+@media (min-width: $mantine-breakpoint-md) {
+  .columns {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    column-gap: calc(var(--mantine-spacing-xl) * 1.5);
+  }
+
+  .main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .side {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}

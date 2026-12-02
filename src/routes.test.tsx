@@ -33,7 +33,7 @@ describe('RouteError', () => {
     expect(await screen.findByRole('link', { name: 'Go to More' })).toHaveAttribute('href', '/admin/more');
   });
 
-  it('offers Orders when More itself is the broken screen', async () => {
+  it('offers Orders when Settings itself is the broken screen', async () => {
     renderBrokenAt('/admin/more/alerts');
     expect(await screen.findByRole('link', { name: 'Go to Orders' })).toHaveAttribute('href', '/admin/orders');
   });

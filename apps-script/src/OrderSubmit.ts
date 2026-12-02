@@ -3,11 +3,15 @@
  * Anyone can call it, so the script trusts nothing it is sent: it re-reads the goods, recomputes every
  * price and checks the day, stock and abuse limits inside the lock.
  * Inspiration photos are saved after the request is written, so a refused request never fills the baker's Drive.
- * Questions can be for certain goods or categories (P5-T02). Instant invoices come with Phase 8.
+ * Questions can be for certain goods or categories (P5-T02).
+ * A drop order (BK-02, D-082) skips the review: it's for the drop's pickup day, owes the full amount and has its invoice sent at once.
  */
+import { newlySoldOut } from '../../src/logic/soldOut';
 import { itemText } from '../../src/logic/printCenter';
 import { alertOwner } from './Alerts';
 import { checkDate, checkGood, stockLeft } from '../../src/logic/availability';
+import type { Drop } from '../../src/logic/dropContracts';
+import { dropGood, dropState, lockedGoodIds } from '../../src/logic/drops';
 import type { Good, OrderLine } from '../../src/logic/model';
 import { goodProblemText, variantText } from '../../src/logic/orderContracts';
 import { questionsFor } from '../../src/logic/questions';
@@ -15,6 +19,7 @@ import { boolCell, centsToDollars } from '../../src/logic/sheetCells';
 import { orderSubmitPayload, phoneDigits, requestDateText, MIN_FILL_MS, type OrderSubmitData, type OrderSubmitInput } from '../../src/logic/storefrontContracts';
 import { orderTotals, unitPrice } from '../../src/logic/totals';
 import { shopFolder } from './DriveFolders';
+import { droppedQty, readDrops } from './Drops';
 import { ShopError, type ShopEnv } from './Env';
 import { readGoods } from './Goods';
 import { bookedOrders, depositRule, nextOrderNumber, readQuestions, replaceItems, upsertCustomer } from './OrderEditor';
@@ -87,13 +92,26 @@ function priceLines(
   env: ShopEnv,
   input: OrderSubmitInput,
   others: ReturnType<typeof bookedOrders>,
+  sale: { drop: Drop | null; locked: ReadonlySet<string> },
 ): { lines: OrderLine[]; used: Map<Good, number>; photosAllowed: boolean } {
   const records = new Map(readGoods(env, 'order.submit').rows.map((good) => [good.goodId, good]));
-  const goods: Map<string, Good> = records;
+  const goods = new Map<string, Good>(records);
+  if (sale.drop) {
+    for (const item of sale.drop.goods) {
+      const good = records.get(item.goodId);
+      if (good) goods.set(item.goodId, dropGood(good, item));
+    }
+  }
   const used = new Map<Good, number>();
   const lines = input.lines.map((line): OrderLine => {
     const good = goods.get(line.goodId);
     if (!good) throw new ShopError('CONFLICT', 'Something in your request isn’t on the menu anymore. Please check your request.');
+    if (sale.drop && !sale.drop.goods.some((item) => item.goodId === good.goodId)) {
+      throw new ShopError('BAD_REQUEST', `${good.name} isn’t part of this drop. Please order it on its own.`);
+    }
+    if (!sale.drop && sale.locked.has(good.goodId)) {
+      throw new ShopError('CONFLICT', `${good.name} is only sold in the drop right now. Please order it there.`);
+    }
     const choices = Object.fromEntries(Object.entries(line.choices).filter(([, label]) => label !== ''));
     const problem = checkGood(good, { date: input.dueDate, qty: line.qty, choices }, others);
     if (problem) throw new ShopError(STOCK_PROBLEMS.has(problem) ? 'CONFLICT' : 'BAD_REQUEST', goodProblemText(problem, good));
@@ -111,8 +129,32 @@ function priceLines(
     const left = stockLeft(good, input.dueDate, others);
     if (left !== null && qty > left) throw new ShopError('CONFLICT', goodProblemText('out_of_stock', good));
   }
+  if (sale.drop) checkDropCounts(env, sale.drop, used);
   const photosAllowed = input.lines.some((line) => records.get(line.goodId)?.allowInspirationPhotos === true);
   return { lines, used, photosAllowed };
+}
+
+/** Each good's count in the drop, across all its orders so far. */
+function checkDropCounts(env: ShopEnv, drop: Drop, used: ReadonlyMap<Good, number>): void {
+  const ordered = droppedQty(env).get(drop.dropId) ?? {};
+  for (const [good, qty] of used) {
+    const cap = drop.goods.find((item) => item.goodId === good.goodId)?.qty ?? null;
+    if (cap === null) continue;
+    const left = Math.max(0, cap - (ordered[good.goodId] ?? 0));
+    if (qty > left) {
+      throw new ShopError('CONFLICT', left === 0 ? `${good.name} is sold out in this drop.` : `Only ${left} ${good.name} left in this drop. Please lower the amount.`);
+    }
+  }
+}
+
+/** The open drop this order is for, checked against its day and pickup-only rule; null for a regular request. */
+function dropFor(input: OrderSubmitInput, drops: readonly Drop[], today: string): Drop | null {
+  if (!input.dropId) return null;
+  const drop = drops.find((candidate) => candidate.dropId === input.dropId);
+  if (!drop || dropState(drop, today) !== 'open') throw new ShopError('CONFLICT', 'This drop isn’t open for orders. Please check the shop page.');
+  if (input.dueDate !== drop.pickupDate) throw new ShopError('BAD_REQUEST', 'Drop orders are for the drop’s pickup day. Please refresh the page.');
+  if (input.fulfillment !== 'pickup') throw new ShopError('BAD_REQUEST', 'Drop orders are for pickup. Please choose pickup.');
+  return drop;
 }
 
 /** Saves each photo in Drive, skipping any that fail (noted in the Log) so the request itself is never lost. */
@@ -138,7 +180,11 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
     checkRateLimits(env, keys);
 
     const others = bookedOrders(env, '');
-    const dateProblem = checkDate(input.dueDate, today, readRules(env, settings), others);
+    const drops = readDrops(env, 'order.submit');
+    const drop = dropFor(input, drops, today);
+    const rules = readRules(env, settings);
+    // A drop has its own day, so only a pause stops it; lead time, full days and blocked dates are for requests.
+    const dateProblem = drop ? (rules.paused ? 'paused' : null) : checkDate(input.dueDate, today, rules, others);
     if (dateProblem) throw new ShopError('UNAVAILABLE_DATE', requestDateText(dateProblem));
 
     if (input.fulfillment === 'delivery') {
@@ -149,10 +195,12 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
       throw new ShopError('BAD_REQUEST', 'Please agree to the terms before sending your request.');
     }
     const answers = checkAnswers(env, input);
-    const { lines, used, photosAllowed } = priceLines(env, input, others);
+    const { lines, used, photosAllowed } = priceLines(env, input, others, { drop, locked: lockedGoodIds(drops, today) });
 
     const automatic = listAdjustments(env).adjustments.filter((adjustment) => adjustment.active && adjustment.autoApply);
-    const totals = orderTotals(lines, automatic, depositRule(settings));
+    const totals = orderTotals(lines, automatic, drop ? { mode: 'percent', value: 100 } : depositRule(settings));
+    if (drop && totals === null) throw new ShopError('CONFLICT', 'Something in this drop needs a price first. Please contact the shop.');
+    const status = drop ? 'Pending Deposit' : 'Request';
     const now = env.now().toISOString();
     const orderId = newId(env, 'ord');
     const orderNumber = nextOrderNumber(env, settings, today);
@@ -160,7 +208,7 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
     appendRow(env, 'Orders', {
       order_id: orderId,
       order_number: orderNumber,
-      status: 'Request',
+      status,
       source: 'storefront',
       customer_id: upsertCustomer(env, input.customer, today),
       customer_name: input.customer.name,
@@ -178,20 +226,25 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
       amount_paid: dollars(0),
       balance_due: dollars(totals?.total ?? null),
       invoice_token: orderToken,
+      // A drop order is invoiced as it's placed; the customer lands on that page, so it doesn't count as a "viewed" alert.
+      invoice_sent_at: drop ? now : '',
+      invoice_first_viewed_at: drop ? now : '',
+      drop_id: drop?.dropId ?? '',
       created_at: now,
       updated_at: now,
     });
-    replaceItems(env, orderId, lines, input.dueDate, 'Request');
+    replaceItems(env, orderId, lines, input.dueDate, status);
 
+    const soldOut = newlySoldOut(used, input.dueDate, others);
     changeTotalStock(env, new Map([...used].map(([good, qty]) => [good.goodId, qty])), 'order.submit', orderNumber);
     for (const key of keys) env.cache.put(key, '1', PER_CONTACT_SECONDS);
     clearStorefrontCache(env);
-    logLine(env, 'info', 'order.submit', `New request ${orderNumber} from ${input.customer.name} on the storefront.`);
+    logLine(env, 'info', 'order.submit', `New ${drop ? `drop order (${drop.name})` : 'request'} ${orderNumber} from ${input.customer.name} on the storefront.`);
     const photoFolder = photosAllowed && input.photos.length > 0 ? shopFolder(env, 'drive_inspiration_id', ['Photos', 'Inspiration']) : null;
-    return { orderId, orderNumber, orderToken, total: totals?.total ?? null, photoFolder, lines };
+    return { orderId, orderNumber, orderToken, total: totals?.total ?? null, photoFolder, lines, soldOut, dropName: drop?.name ?? '' };
   });
 
-  const { orderId, orderNumber, orderToken, total, photoFolder, lines } = written;
+  const { orderId, orderNumber, orderToken, total, photoFolder, lines, soldOut, dropName } = written;
   if (photoFolder) {
     const fileIds = savePhotos(env, photoFolder, orderNumber, input.photos);
     try {
@@ -209,6 +262,8 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
     dueDate: input.dueDate,
     items: lines.map((line) => ({ qty: line.qty, text: itemText(line) })),
     total,
+    dropName,
   });
+  if (soldOut.length > 0) alertOwner(env, { kind: 'soldOut', goods: soldOut });
   return { orderNumber, total, orderToken };
 }

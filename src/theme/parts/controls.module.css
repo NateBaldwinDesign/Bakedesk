@@ -1,0 +1,20 @@
+/* Buttons, icon buttons and chips (D-071): pill shaped, firm labels, a small press. No color values here. */
+.button {
+  font-weight: 600;
+  padding-inline: 1.125rem;
+  transition:
+    background-color 150ms ease-out,
+    transform 150ms ease-out;
+
+  &:active:not([data-disabled], :disabled) {
+    transform: scale(0.98);
+  }
+}
+
+.actionIcon {
+  transition: transform 150ms ease-out;
+
+  &:active:not([data-disabled], :disabled) {
+    transform: scale(0.94);
+  }
+}

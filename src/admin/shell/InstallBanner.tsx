@@ -35,7 +35,7 @@ export function InstallBanner() {
     >
       <Text fz="md">Tap Share, then Add to Home Screen.</Text>
       <Text fz="md" mt="xs">
-        To sign in there, open More here and tap Pair a device to get a code.
+        To sign in there, open Settings here and tap Pair a device to get a code.
       </Text>
       <Group justify="flex-end" mt="sm">
         <Button variant="subtle" onClick={dismiss}>

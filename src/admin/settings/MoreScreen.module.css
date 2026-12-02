@@ -1,0 +1,34 @@
+/* Settings link cards (D-081): no outline; a soft shadow lifts the card on hover so it reads as clickable. */
+.link {
+  min-height: 44px;
+  background: var(--bd-card);
+  color: inherit;
+  text-decoration: none;
+  transition: box-shadow 150ms ease;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .link:hover {
+    box-shadow: var(--mantine-shadow-md);
+  }
+}
+
+.chevron {
+  flex-shrink: 0;
+  color: var(--mantine-color-dimmed);
+}
+
+.section {
+  background: var(--bd-card);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link {
+    transition: none;
+  }
+}

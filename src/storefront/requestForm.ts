@@ -3,10 +3,10 @@
  * the shop script checks everything again when the request is sent.
  */
 import { addDays, checkDate, checkGood } from '../logic/availability';
-import type { Good, Order } from '../logic/model';
 import { questionsFor } from '../logic/questions';
-import { looksLikeEmail, phoneDigits, requestDateText, type FormQuestion, type OrderSubmitInput, type Ordering, type PublicGood } from '../logic/storefrontContracts';
+import { looksLikeEmail, phoneDigits, requestDateText, type FormQuestion, type OrderSubmitInput, type Ordering, type PublicDrop, type PublicGood } from '../logic/storefrontContracts';
 import type { CartItem } from './cart';
+import { asGood, bookedOrders } from './goodAction';
 
 export interface RequestValues {
   dueDate: string | null;
@@ -26,38 +26,6 @@ export interface RequestValues {
 }
 
 /** The booked counts as stand-in orders, so the shared availability rules can read them. */
-function bookedOrders(ordering: Ordering): Order[] {
-  return ordering.booked.flatMap((day) =>
-    Array.from({ length: Math.max(1, day.orders) }, (_, index) => ({
-      orderId: `${day.date}-${index}`,
-      orderNumber: '',
-      status: 'Request' as const,
-      customerName: '',
-      customerPhone: '',
-      dueDate: day.date,
-      dueTime: '',
-      fulfillment: 'pickup' as const,
-      address: '',
-      customerNotes: '',
-      internalNotes: '',
-      total: null,
-      amountPaid: 0,
-      lines:
-        index === 0
-          ? Object.entries(day.goods).map(([goodId, qty]) => ({ goodId, goodName: '', variant: '', qty, unitPrice: null, itemNote: '' }))
-          : [],
-    })),
-  );
-}
-
-const asGood = (good: PublicGood): Good => ({
-  ...good,
-  status: 'Active',
-  sellable: true,
-  piecesPerUnit: null,
-  stock: good.stockMode === 'total' ? good.stockLeft : good.dailyStock,
-});
-
 /** Why the cart can't be requested for `date`, in customer words, or null when it can. */
 export function dayProblem(date: string, ordering: Ordering, goods: readonly PublicGood[], cart: readonly CartItem[]): string | null {
   const orders = bookedOrders(ordering);
@@ -79,6 +47,26 @@ export function dayProblem(date: string, ordering: Ordering, goods: readonly Pub
 
 export const REQUEST_STEPS = ['day', 'handoff', 'details', 'contact', 'review'] as const;
 export type RequestStep = (typeof REQUEST_STEPS)[number];
+const DROP_STEPS: readonly RequestStep[] = ['details', 'contact', 'review'];
+
+/** A drop sets the day and pickup, so its order skips those steps (BK-02). */
+export const stepsFor = (drop: PublicDrop | null): readonly RequestStep[] => (drop ? DROP_STEPS : REQUEST_STEPS);
+
+export const EMPTY_VALUES: RequestValues = {
+  dueDate: null,
+  fulfillment: 'pickup',
+  address: '',
+  answers: {},
+  notes: '',
+  name: '',
+  email: '',
+  phone: '',
+  termsAccepted: false,
+  photos: [],
+  website: '',
+};
+
+export const dropStartValues = (drop: PublicDrop): RequestValues => ({ ...EMPTY_VALUES, dueDate: drop.pickupDate, fulfillment: 'pickup' });
 
 /** What still needs doing before the customer can leave `step`, or null. */
 export function stepProblem(
@@ -124,8 +112,15 @@ export function photosAllowed(goods: readonly PublicGood[], cart: readonly CartI
   return goods.some((good) => good.allowInspirationPhotos && ids.has(good.goodId));
 }
 
-export function requestPayload(values: RequestValues, cart: readonly CartItem[], elapsedMs: number, withPhotos: boolean): OrderSubmitInput {
+export function requestPayload(
+  values: RequestValues,
+  cart: readonly CartItem[],
+  elapsedMs: number,
+  withPhotos: boolean,
+  dropId?: string,
+): OrderSubmitInput {
   return {
+    ...(dropId ? { dropId } : {}),
     customer: { name: values.name.trim(), email: values.email.trim(), phone: values.phone.trim() },
     dueDate: values.dueDate ?? '',
     fulfillment: values.fulfillment,

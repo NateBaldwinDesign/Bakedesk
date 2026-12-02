@@ -29,11 +29,15 @@ description: Use when building an admin screen under src/admin/. Covers routes, 
 - Keep tap targets at least 44 px and content clear of the safe areas and the tab bar.
 - Check light, dark and one non-default accent.
 - Use the exact terms in `docs/GLOSSARY.md` in UI copy.
+- Build any page with a Save button from `EditPage` (`src/components/EditPage.tsx`, D-080): pass `back`, `title`, and `save={{ label, onSubmit, dirty, saving, disabled }}`, and put alerts and the offline note in `feedback`. It places Save top right (sticky header) on wide screens and floating above the tab pill on phones, greys it out until `dirty`, and asks **Leave without saving?** on the way out. Render the loading and error states through the same page without `save`.
+- Work out `dirty` from the form (`form.isDirty()`, then `form.resetDirty(values)` when the save succeeds), so the leave prompt doesn't fire after a save.
+- In a sheet, end the form with `SheetSave` (pinned to the sheet's bottom edge). A second save on the same page stays inline with its own fields, and needs an `eslint-disable-next-line no-restricted-syntax` comment with the reason.
 
 ## Don't
 - Call `fetch` or `localStorage` directly (lint blocks it).
 - Show a raw error code or stack trace to the baker.
 - Import admin code from `storefront/` or `invoice/`.
+- Write `<Button type="submit">` in an admin page (lint blocks it; use `EditPage` or `SheetSave`).
 
 ## Template
 ```ts

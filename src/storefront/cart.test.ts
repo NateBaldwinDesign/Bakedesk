@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PublicGood } from '../logic/storefrontContracts';
-import { addToCart, cartEstimate, cartLines, changeQty, qtyRules, removeFromCart, snapQty, type CartItem } from './cart';
+import { addToCart, addToDropCart, cartDrop, cartEstimate, cartLines, changeQty, qtyRules, removeFromCart, snapQty, type CartItem } from './cart';
 
 const good = (overrides: Partial<PublicGood>): PublicGood => ({
   goodId: 'g',
@@ -98,5 +98,25 @@ describe('cartLines and cartEstimate', () => {
     const lines = cartLines([item({ qty: 2 }), item({ goodId: 'cake', choices: {} })], [cookie, cake]);
     expect(cartEstimate(lines)).toEqual({ count: 3, total: 3600, needsBaker: true });
     expect(cartEstimate(lines.slice(0, 1))).toEqual({ count: 2, total: 3600, needsBaker: false });
+  });
+});
+
+describe('the drop order (BK-02)', () => {
+  const drop = (dropId: string, goodIds: string[]) => ({
+    dropId, name: dropId, message: '', state: 'open' as const, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07',
+    goods: goodIds.map((goodId) => good({ goodId })),
+  });
+  const drops = [drop('d1', ['g1', 'g2']), drop('d2', ['g3'])];
+  const item = (goodId: string): CartItem => ({ goodId, choices: {}, qty: 1, itemNote: '' });
+
+  it('belongs to the drop of the goods in it', () => {
+    expect(cartDrop(drops, [item('g2')])?.dropId).toBe('d1');
+    expect(cartDrop(drops, [])).toBeNull();
+    expect(cartDrop(drops, [item('gone')])).toBeNull();
+  });
+
+  it('starts over when a good from another drop is added, since one order fits one drop', () => {
+    expect(addToDropCart(drops, [item('g1')], item('g2'))).toHaveLength(2);
+    expect(addToDropCart(drops, [item('g1')], item('g3'))).toEqual([item('g3')]);
   });
 });

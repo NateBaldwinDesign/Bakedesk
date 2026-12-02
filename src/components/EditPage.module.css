@@ -1,0 +1,77 @@
+/*
+ * The shared layout for admin pages with a Save button (D-080).
+ * Phones: the header box dissolves (display: contents) so the Save bar can sit last in the form and stay
+ * sticky above the floating tab pill until its own place scrolls into view. No absolute positioning.
+ * Wide screens: Save sits top right in a header row that sticks under the app header.
+ */
+.page.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-lg);
+  /* The page itself spans the panel so Save lines up with its right edge; the fields stay readable. */
+  max-width: none;
+}
+
+.header {
+  display: contents;
+}
+
+.title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.body {
+  order: 1;
+  max-width: 44rem;
+  min-width: 0;
+}
+
+.feedback {
+  order: 2;
+}
+
+.save {
+  order: 3;
+  position: sticky;
+  bottom: calc(var(--app-shell-footer-offset, 0rem) + var(--mantine-spacing-xs));
+  z-index: 3;
+}
+
+.saveButton {
+  width: 100%;
+  box-shadow: var(--mantine-shadow-lg);
+}
+
+@media (min-width: $mantine-breakpoint-sm) {
+  .header {
+    position: sticky;
+    top: var(--app-shell-header-offset, 0rem);
+    z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+    padding-block: var(--mantine-spacing-xs);
+    background-color: var(--bd-surface);
+  }
+
+  .title {
+    flex: 1 1 16rem;
+  }
+
+  .feedback {
+    order: 0;
+    max-width: 44rem;
+  }
+
+  .save {
+    position: static;
+  }
+
+  .saveButton {
+    width: auto;
+    box-shadow: none;
+  }
+}

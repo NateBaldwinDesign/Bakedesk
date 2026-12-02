@@ -1,8 +1,9 @@
-import { Alert, Button, Group, Radio, Skeleton, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Radio, Skeleton, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError } from '../../api/client';
+import { EditPage } from '../../components/EditPage';
 import { useOnline } from '../../components/OfflineBanner';
 import type { SettingsData } from '../../logic/contracts';
 import { bareHandle } from '../../logic/invoice';
@@ -64,7 +65,8 @@ function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         zelle_contact: entered.zelle.trim(),
         payment_notes: entered.notes.trim(),
       }),
-    onSuccess: (saved) => {
+    onSuccess: (saved, entered) => {
+      form.resetDirty(entered);
       queryClient.setQueryData(settingsKey(shopId), saved);
       notifications.show({ color: STATUS_COLOR.success, message: 'Payment settings saved' });
     },
@@ -72,7 +74,25 @@ function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   const mode = form.values.depositMode;
 
   return (
-    <form onSubmit={form.onSubmit((submitted) => save.mutate(submitted))} noValidate>
+    <PaymentPage
+      save={{
+        label: 'Save payment settings',
+        onSubmit: form.onSubmit((submitted) => save.mutate(submitted)),
+        dirty: form.isDirty(),
+        saving: save.isPending,
+        disabled: !online,
+      }}
+      feedback={
+        <>
+          {save.isError && (
+            <Alert color={STATUS_COLOR.error} title="Couldn’t save your payment settings">
+              {errorText(save.error)}
+            </Alert>
+          )}
+          {!online && <Text size="sm">You’re offline. Connect to the internet to save changes.</Text>}
+        </>
+      }
+    >
       <Stack gap="lg">
         <Stack gap="sm">
           <Title order={3} size="h4">
@@ -140,20 +160,19 @@ function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
             {...form.getInputProps('notes')}
           />
         </Stack>
-
-        {save.isError && (
-          <Alert color={STATUS_COLOR.error} title="Couldn’t save your payment settings">
-            {errorText(save.error)}
-          </Alert>
-        )}
-        {!online && <Text size="sm">You’re offline. Connect to the internet to save changes.</Text>}
-        <Group>
-          <Button type="submit" loading={save.isPending} disabled={!online || save.isPending}>
-            Save payment settings
-          </Button>
-        </Group>
       </Stack>
-    </form>
+    </PaymentPage>
+  );
+}
+
+function PaymentPage(props: Pick<Parameters<typeof EditPage>[0], 'save' | 'feedback' | 'children'>) {
+  return (
+    <EditPage
+      back={<BackToMore />}
+      title="Payment methods"
+      description="The deposit you ask for, and how customers can pay you."
+      {...props}
+    />
   );
 }
 
@@ -162,13 +181,9 @@ export function PaymentMethodsScreen() {
   const { shopId } = useAdminContext();
   const settings = useShopSettings(shopId);
 
+  if (settings.data) return <PaymentForm shopId={shopId} data={settings.data} />;
   return (
-    <Stack gap="lg">
-      <BackToMore />
-      <Title order={2} size="h2">
-        Payment methods
-      </Title>
-      <Text c="dimmed">The deposit you ask for, and how customers can pay you.</Text>
+    <PaymentPage>
       {settings.isPending && (
         <Stack gap="sm" aria-label="Loading your payment settings">
           <Skeleton height={120} />
@@ -186,7 +201,6 @@ export function PaymentMethodsScreen() {
           </Stack>
         </Alert>
       )}
-      {settings.data && <PaymentForm shopId={shopId} data={settings.data} />}
-    </Stack>
+    </PaymentPage>
   );
 }

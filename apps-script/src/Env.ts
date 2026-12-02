@@ -86,8 +86,8 @@ export interface ShopEnv {
     folderUsable(folderId: string): boolean;
     /** Makes a folder inside `parentId`, or at the top of My Drive when it is null. Returns its ID. */
     createFolder(name: string, parentId: string | null): string;
-    /** Saves a JPEG (base64) in the folder, shared as "anyone with the link can view". Returns the file ID. */
-    saveImage(folderId: string, name: string, base64: string): string;
+    /** Saves a JPEG or PNG (base64) in the folder, shared as "anyone with the link can view". Returns the file ID. */
+    saveImage(folderId: string, name: string, base64: string, mimeType?: 'image/jpeg' | 'image/png'): string;
     /** True when the file exists, isn't in the trash and BakeDesk may use it. */
     fileUsable(fileId: string): boolean;
     /** Makes a private Google Doc in the folder from HTML (Drive converts it). Returns the Doc ID. */

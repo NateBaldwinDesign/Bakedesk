@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { IconPrinter } from '@tabler/icons-react';
 import { Link } from 'react-router';
-import { Alert, Box, Button, Drawer, LoadingOverlay, Skeleton, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Box, Button, Drawer, Skeleton, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError } from '../../api/client';
@@ -13,7 +13,8 @@ import type { ScheduleData } from '../../logic/scheduleContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { saveSettings, settingsKey } from '../settings/settingsApi';
 import { useAdminContext } from '../shell/AdminShell';
-import { saveBlockedDate, scheduleKey, useSchedule, type BlockChange } from './scheduleApi';
+import { saveBlockedDate, scheduleKey, thisMonthOnDevice, useSchedule, type BlockChange } from './scheduleApi';
+import { ContentBusy } from '../../components/ContentBusy';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const ordersText = (count: number) => (count === 1 ? '1 order' : `${count} orders`);
@@ -88,11 +89,7 @@ function PauseSwitch({ shopId, paused }: { shopId: string; paused: boolean }) {
   return (
     <Stack gap="xs">
       <Box pos="relative">
-        <LoadingOverlay
-          visible={save.isPending}
-          overlayProps={{ blur: 1 }}
-          loaderProps={{ size: 'sm', role: 'status', 'aria-label': 'Saving the pause switch' }}
-        />
+        <ContentBusy visible={save.isPending} label="Saving the pause switch" />
         <Switch
           size="lg"
           label="Pause orders"
@@ -239,10 +236,4 @@ export function ScheduleScreen() {
       </Drawer>
     </Stack>
   );
-}
-
-/** The month to open on. */
-function thisMonthOnDevice(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 }

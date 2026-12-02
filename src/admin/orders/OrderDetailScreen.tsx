@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Alert, Anchor, Badge, Button, Card, CopyButton, Divider, Group, Skeleton, Stack, Text, Title } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Card, CopyButton, Group, Skeleton, Stack, Text, Title } from '@mantine/core';
 import { IconChevronLeft } from '@tabler/icons-react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -7,6 +7,7 @@ import { ApiError, friendlyError, ping } from '../../api/client';
 import { clockTime, longDate } from '../../components/dates/formatDate';
 import { formatCents } from '../../components/formatMoney';
 import { PrintReceipt } from '../../components/Receipt';
+import { balanceOwed } from '../../logic/autoComplete';
 import { paymentMethodLabel, type OrderDetail } from '../../logic/orderContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
@@ -14,6 +15,7 @@ import { InspirationPhotos } from './InspirationPhotos';
 import { useOrderActions } from './OrderActions';
 import { OrderStatusBadge } from './OrderStatusBadge';
 import { markReminded, ordersKey, useOrder } from './ordersApi';
+import classes from './OrderDetailScreen.module.css';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
@@ -35,16 +37,15 @@ function BackToOrders() {
   );
 }
 
+/** A headed group, set apart by space rather than a box (D-082). */
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Card withBorder component="section" aria-label={title}>
-      <Stack gap="xs">
-        <Title order={3} size="h4">
-          {title}
-        </Title>
-        {children}
-      </Stack>
-    </Card>
+    <Stack gap="xs" component="section" aria-label={title}>
+      <Title order={3} size="h4">
+        {title}
+      </Title>
+      {children}
+    </Stack>
   );
 }
 
@@ -64,13 +65,10 @@ function Row({ label, value, strong = false }: { label: string; value: string; s
 
 const phoneDigits = (phone: string) => phone.replace(/[^\d+]/g, '');
 
-function CustomerSection({ order }: { order: OrderDetail }) {
+function ContactSection({ order }: { order: OrderDetail }) {
   const digits = phoneDigits(order.customerPhone);
   return (
-    <Section title="Customer">
-      <Text fw={600} style={wrap}>
-        {order.customerName || 'No name'}
-      </Text>
+    <Section title="Contact">
       {digits && (
         <Group gap="md">
           <Anchor href={`tel:${digits}`} mih={44} display="inline-flex" style={{ alignItems: 'center' }}>
@@ -86,6 +84,21 @@ function CustomerSection({ order }: { order: OrderDetail }) {
           {order.customerEmail}
         </Anchor>
       )}
+      {!digits && !order.customerEmail && (
+        <Text size="sm" c="dimmed">
+          No phone or email on file.
+        </Text>
+      )}
+      {order.invoiceToken && (
+        <Group gap="sm" mt="xs">
+          <CopyCustomerLink token={order.invoiceToken} />
+          {digits && (
+            <Button component="a" variant="light" href={textLink(order.customerPhone, order.customerName, order.orderNumber, order.invoiceToken)}>
+              Text the link
+            </Button>
+          )}
+        </Group>
+      )}
     </Section>
   );
 }
@@ -96,8 +109,10 @@ function dueLine(order: OrderDetail): string {
 }
 
 function TotalsSection({ order }: { order: OrderDetail }) {
+  // The one boxed group on the page: the money is what the baker checks most.
   return (
-    <Section title="Totals">
+    <Card component="section" aria-label="Totals" padding="lg" bg="var(--bd-card)">
+      <Stack gap="xs">
       <Row label="Subtotal" value={money(order.subtotal)} />
       {order.adjustments.map((adjustment, index) => (
         <Row
@@ -110,7 +125,8 @@ function TotalsSection({ order }: { order: OrderDetail }) {
       {order.depositRequired !== null && order.depositRequired > 0 && <Row label="Deposit needed" value={formatCents(order.depositRequired)} />}
       <Row label="Paid so far" value={formatCents(order.amountPaid)} />
       <Row label="Balance due" value={money(order.balanceDue)} strong />
-    </Section>
+      </Stack>
+    </Card>
   );
 }
 
@@ -122,7 +138,7 @@ function CopyCustomerLink({ token }: { token: string }) {
   return (
     <CopyButton value={customerLink(token)}>
       {({ copied, copy }) => (
-        <Button variant="light" onClick={copy} w="fit-content">
+        <Button variant="light" onClick={copy}>
           {copied ? 'Link copied' : 'Copy customer link'}
         </Button>
       )}
@@ -196,142 +212,164 @@ function OrderReceipt({ shopId, order }: { shopId: string; order: OrderDetail })
   );
 }
 
+/** The order number, due date and fulfillment in one plain sentence under the name. */
+function summaryLine(order: OrderDetail): string {
+  const due = order.dueDate ? `due ${dueLine(order)}` : 'no due date yet';
+  return `Order ${order.orderNumber}, ${due}, ${order.fulfillment === 'delivery' ? 'delivery' : 'pickup'}`;
+}
+
+/**
+ * Who, what state, and the next step lead the page; the details follow, grouped by space (D-082).
+ * Wide screens put the details in two columns: contact and due on the right, items and money on the left.
+ */
 function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
   const { actionBar, removePaymentButton } = useOrderActions(shopId, order);
   return (
-    <Stack gap="md">
-      <Group justify="space-between" wrap="nowrap" align="flex-start">
-        <Title order={2} style={wrap}>
-          Order {order.orderNumber}
-        </Title>
-        <OrderStatusBadge status={order.status} />
-      </Group>
-      {order.status === 'Canceled' && order.canceledByCustomerAt && (
-        <Badge color={STATUS_COLOR.error} variant="outline">
-          Canceled by customer
-        </Badge>
-      )}
-      {actionBar}
-      {order.invoiceToken && (
-        <Group gap="sm">
-          <CopyCustomerLink token={order.invoiceToken} />
-          {/\d/.test(order.customerPhone) && (
-            <Button component="a" variant="light" href={textLink(order.customerPhone, order.customerName, order.orderNumber, order.invoiceToken)}>
-              Text the link
-            </Button>
-          )}
+    <Stack gap="xl">
+      <Stack gap="md" component="header">
+        <Group justify="space-between" wrap="nowrap" align="flex-start" gap="md">
+          <Stack gap={4} style={{ minWidth: 0 }}>
+            <Title order={2} size="h1" style={wrap}>
+              {order.customerName || 'No name'}
+            </Title>
+            <Text c="dimmed" style={wrap}>
+              {summaryLine(order)}
+            </Text>
+          </Stack>
+          <OrderStatusBadge status={order.status} size="lg" />
         </Group>
-      )}
-      {order.needsReminder.length > 0 && <ReminderNeeded shopId={shopId} order={order} />}
-      {order.payments.length > 0 && <OrderReceipt shopId={shopId} order={order} />}
-      {order.customerMarkedPaidAt && (
-        <Alert color={STATUS_COLOR.warning} title="The customer says they sent payment">
-          Check that it arrived, then record the payment.
-        </Alert>
-      )}
-      <CustomerSection order={order} />
-      <Section title="Due">
-        <Text size="sm">{dueLine(order)}</Text>
-        <Text size="sm">{order.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}</Text>
-        {order.fulfillment === 'delivery' && order.address && (
-          <Text size="sm" style={wrap}>
-            {order.address}
-          </Text>
+        {((order.status === 'Canceled' && order.canceledByCustomerAt) || balanceOwed(order)) && (
+          <Group gap="xs">
+            {order.status === 'Canceled' && order.canceledByCustomerAt && (
+              <Badge color={STATUS_COLOR.error} variant="outline">
+                Canceled by customer
+              </Badge>
+            )}
+            {balanceOwed(order) && (
+              <Badge color={STATUS_COLOR.warning} variant="outline">
+                Balance owed
+              </Badge>
+            )}
+          </Group>
         )}
-      </Section>
-      <Section title="Items">
-        {order.lines.length === 0 ? (
-          <Text size="sm" c="dimmed">
-            No items yet.
-          </Text>
-        ) : (
-          order.lines.map((line, index) => (
-            <Stack key={line.lineNo} gap={2}>
-              {index > 0 && <Divider mb="xs" />}
-              <Group justify="space-between" wrap="nowrap" align="flex-start" gap="sm">
+        {order.customerMarkedPaidAt && (
+          <Alert color={STATUS_COLOR.warning} title="The customer says they sent payment">
+            Check that it arrived, then record the payment.
+          </Alert>
+        )}
+        {order.needsReminder.length > 0 && <ReminderNeeded shopId={shopId} order={order} />}
+        {actionBar}
+      </Stack>
+
+      <div className={classes.columns}>
+        <Stack gap="xl" className={classes.side}>
+            <ContactSection order={order} />
+            <Section title="Due">
+              <Text size="sm">{dueLine(order)}</Text>
+              <Text size="sm">{order.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}</Text>
+              {order.fulfillment === 'delivery' && order.address && (
                 <Text size="sm" style={wrap}>
-                  {line.qty} × {line.goodName}
-                  {line.variant ? ` (${line.variant})` : ''}
-                </Text>
-                <Text size="sm" style={{ flexShrink: 0 }}>
-                  {money(line.lineTotal)}
-                </Text>
-              </Group>
-              {line.itemNote && (
-                <Text size="sm" c="dimmed" style={wrap}>
-                  {line.itemNote}
+                  {order.address}
                 </Text>
               )}
-            </Stack>
-          ))
-        )}
-      </Section>
-      <TotalsSection order={order} />
-      {order.answers.length > 0 && (
-        <Section title="Order form answers">
-          {order.answers.map((answer, index) => (
-            <Stack key={`${answer.label}-${index}`} gap={0}>
-              <Text size="sm" fw={500} style={wrap}>
-                {answer.label}
-              </Text>
-              <Text size="sm" style={wrap}>
-                {answer.value || '—'}
-              </Text>
-            </Stack>
-          ))}
-        </Section>
-      )}
-      {(order.customerNotes || order.internalNotes) && (
-        <Section title="Notes">
-          {order.customerNotes && (
-            <Text size="sm" style={wrap}>
-              <Text span fw={500}>
-                From the customer:{' '}
-              </Text>
-              {order.customerNotes}
-            </Text>
-          )}
-          {order.internalNotes && (
-            <Text size="sm" style={wrap}>
-              <Text span fw={500}>
-                Your notes:{' '}
-              </Text>
-              {order.internalNotes}
-            </Text>
-          )}
-        </Section>
-      )}
-      {order.photoUrls.length > 0 && (
-        <Section title="Inspiration photos">
-          <InspirationPhotos urls={order.photoUrls} />
-        </Section>
-      )}
-      <Section title="Payments">
-        {order.payments.length === 0 ? (
-          <Text size="sm" c="dimmed">
-            No payments recorded yet.
-          </Text>
-        ) : (
-          order.payments.map((payment) => (
-            <Stack key={payment.paymentId} gap={0}>
-              <Group wrap="nowrap" gap="xs">
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <Row
-                    label={[payment.date ? longDate(payment.date) : 'No date', paymentMethodLabel(payment.method)].filter(Boolean).join(' · ')}
-                    value={formatCents(payment.amount)}
-                  />
-                </div>
-                {removePaymentButton(payment.paymentId, payment.amount)}
-              </Group>
-              {payment.note && (
-                <Text size="sm" c="dimmed" style={wrap}>
-                  {payment.note}
+            </Section>
+            {(order.customerNotes || order.internalNotes) && (
+              <Section title="Notes">
+                {order.customerNotes && (
+                  <Text size="sm" style={wrap}>
+                    <Text span fw={500}>
+                      From the customer:{' '}
+                    </Text>
+                    {order.customerNotes}
+                  </Text>
+                )}
+                {order.internalNotes && (
+                  <Text size="sm" style={wrap}>
+                    <Text span fw={500}>
+                      Your notes:{' '}
+                    </Text>
+                    {order.internalNotes}
+                  </Text>
+                )}
+              </Section>
+            )}
+          </Stack>
+        <Stack gap="xl" className={classes.main}>
+            <Section title="Items">
+              {order.lines.length === 0 ? (
+                <Text size="sm" c="dimmed">
+                  No items yet.
                 </Text>
+              ) : (
+                <Stack gap="sm">
+                  {order.lines.map((line) => (
+                    <Stack key={line.lineNo} gap={2}>
+                      <Group justify="space-between" wrap="nowrap" align="flex-start" gap="sm">
+                        <Text style={wrap}>
+                          {line.qty} × {line.goodName}
+                          {line.variant ? ` (${line.variant})` : ''}
+                        </Text>
+                        <Text style={{ flexShrink: 0 }}>{money(line.lineTotal)}</Text>
+                      </Group>
+                      {line.itemNote && (
+                        <Text size="sm" c="dimmed" style={wrap}>
+                          {line.itemNote}
+                        </Text>
+                      )}
+                    </Stack>
+                  ))}
+                </Stack>
               )}
-            </Stack>
-          ))
-        )}
-      </Section>
+            </Section>
+            <TotalsSection order={order} />
+            <Section title="Payments">
+              {order.payments.length === 0 ? (
+                <Text size="sm" c="dimmed">
+                  No payments recorded yet.
+                </Text>
+              ) : (
+                order.payments.map((payment) => (
+                  <Stack key={payment.paymentId} gap={0}>
+                    <Group wrap="nowrap" gap="xs">
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <Row
+                          label={[payment.date ? longDate(payment.date) : 'No date', paymentMethodLabel(payment.method)].filter(Boolean).join(' · ')}
+                          value={formatCents(payment.amount)}
+                        />
+                      </div>
+                      {removePaymentButton(payment.paymentId, payment.amount)}
+                    </Group>
+                    {payment.note && (
+                      <Text size="sm" c="dimmed" style={wrap}>
+                        {payment.note}
+                      </Text>
+                    )}
+                  </Stack>
+                ))
+              )}
+              {order.payments.length > 0 && <OrderReceipt shopId={shopId} order={order} />}
+            </Section>
+            {order.answers.length > 0 && (
+              <Section title="Order form answers">
+                {order.answers.map((answer, index) => (
+                  <Stack key={`${answer.label}-${index}`} gap={0}>
+                    <Text size="sm" fw={500} style={wrap}>
+                      {answer.label}
+                    </Text>
+                    <Text size="sm" style={wrap}>
+                      {answer.value || '—'}
+                    </Text>
+                  </Stack>
+                ))}
+              </Section>
+            )}
+            {order.photoUrls.length > 0 && (
+              <Section title="Inspiration photos">
+                <InspirationPhotos urls={order.photoUrls} />
+              </Section>
+            )}
+          </Stack>
+      </div>
     </Stack>
   );
 }

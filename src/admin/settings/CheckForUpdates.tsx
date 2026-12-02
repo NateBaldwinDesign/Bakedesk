@@ -1,4 +1,4 @@
-/** "Check for updates" under More: asks for a newer app version and says what it found. */
+/** "Check for updates" under Settings: asks for a newer app version and says what it found. */
 import { useState } from 'react';
 import { Button, Stack, Text } from '@mantine/core';
 import { checkForUpdate, type UpdateCheck } from '../../pwa/updateCheck';

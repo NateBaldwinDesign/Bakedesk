@@ -20,6 +20,7 @@ import { Link, useSearchParams } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
 import { clockTime, shortDate } from '../../components/dates/formatDate';
 import { formatCents } from '../../components/formatMoney';
+import { balanceOwed } from '../../logic/autoComplete';
 import { ORDER_LIST_LIMIT, type OrderSummary, type OrderView } from '../../logic/orderContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
@@ -91,6 +92,11 @@ function OrderRow({ order }: { order: OrderSummary }) {
             {order.canceledByCustomer && (
               <Badge color={STATUS_COLOR.error} variant="outline">
                 Canceled by customer
+              </Badge>
+            )}
+            {balanceOwed(order) && (
+              <Badge color={STATUS_COLOR.warning} variant="outline">
+                Balance owed
               </Badge>
             )}
             {order.needsReminder.length > 0 && (

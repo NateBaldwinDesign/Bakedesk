@@ -19,7 +19,8 @@ import {
 import { IconTrash } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { formatCents } from '../components/formatMoney';
-import type { PublicGood } from '../logic/storefrontContracts';
+import { longDate } from '../components/dates/formatDate';
+import type { PublicDrop, PublicGood } from '../logic/storefrontContracts';
 import { unitPrice } from '../logic/totals';
 import {
   cartEstimate,
@@ -30,7 +31,9 @@ import {
   snapQty,
   type CartItem,
 } from './cart';
+import type { GoodAction } from './goodAction';
 import { priceLabel } from './goodLabels';
+import { MessageForm } from './MessageForm';
 import classes from './Storefront.module.css';
 
 const NOTE_MAX = 500;
@@ -38,9 +41,24 @@ const NOTE_MAX = 500;
 const choiceLabel = (label: string, priceChange: number) =>
   priceChange === 0 ? label : `${label} (${priceChange > 0 ? '+' : '−'}${formatCents(Math.abs(priceChange))})`;
 
-function GoodForm({ good, paused, onAdd }: { good: PublicGood; paused: boolean; onAdd: (item: CartItem) => void }) {
+function GoodForm({
+  shopId,
+  good,
+  paused,
+  action,
+  addLabel,
+  onAdd,
+}: {
+  shopId: string;
+  good: PublicGood;
+  paused: boolean;
+  action: GoodAction;
+  addLabel: string;
+  onAdd: (item: CartItem) => void;
+}) {
   const rules = qtyRules(good);
-  const soldOut = rules.max !== null && rules.max < rules.min;
+  const soldOut = action === 'sold_out' || (rules.max !== null && rules.max < rules.min);
+  const [messaging, setMessaging] = useState(false);
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [qty, setQty] = useState<number>(rules.min);
   const [note, setNote] = useState('');
@@ -48,7 +66,8 @@ function GoodForm({ good, paused, onAdd }: { good: PublicGood; paused: boolean; 
 
   const missing = good.options.filter((group) => group.required && !choices[group.name]);
   const price = unitPrice(good, choices);
-  const reason = paused ? 'Not taking requests right now' : soldOut ? 'Sold out' : null;
+  const canMessage = action === 'message' && !soldOut;
+  const reason = paused ? 'Not taking requests right now' : soldOut ? 'Sold out' : canMessage ? 'Not open for ordering right now' : null;
 
   const add = () => {
     setTried(true);
@@ -117,12 +136,22 @@ function GoodForm({ good, paused, onAdd }: { good: PublicGood; paused: boolean; 
         />
       )}
       {reason ? (
-        <Text fw={600} role="status">
-          {reason}
-        </Text>
+        <>
+          <Text fw={600} role="status">
+            {reason}
+          </Text>
+          {canMessage &&
+            (messaging ? (
+              <MessageForm shopId={shopId} goodId={good.goodId} goodName={good.name} />
+            ) : (
+              <Button onClick={() => setMessaging(true)} fullWidth>
+                Message for availability
+              </Button>
+            ))}
+        </>
       ) : (
         <Button onClick={add} fullWidth>
-          {price === null ? 'Add to request' : `Add to request · ${formatCents(price * snapQty(qty, rules))}`}
+          {price === null ? addLabel : `${addLabel} · ${formatCents(price * snapQty(qty, rules))}`}
         </Button>
       )}
     </Stack>
@@ -131,29 +160,38 @@ function GoodForm({ good, paused, onAdd }: { good: PublicGood; paused: boolean; 
 
 /** A good's details, options, quantity and note, with “Add to request”. */
 export function GoodSheet({
+  shopId,
   good,
   paused,
+  action = 'order',
+  addLabel = 'Add to request',
   onClose,
   onAdd,
 }: {
+  shopId: string;
   good: PublicGood | null;
   paused: boolean;
+  /** Order, sold out, or message the baker (BK-03). Drop goods are always ordered. */
+  action?: GoodAction;
+  /** "Add to order" for a drop's goods (BK-02). */
+  addLabel?: string;
   onClose: () => void;
   onAdd: (item: CartItem) => void;
 }) {
   return (
     <Drawer opened={good !== null} onClose={onClose} position="bottom" size="90%" title={good?.name}>
-      {good && <GoodForm key={good.goodId} good={good} paused={paused} onAdd={onAdd} />}
+      {good && <GoodForm key={good.goodId} shopId={shopId} good={good} paused={paused} action={action} addLabel={addLabel} onAdd={onAdd} />}
     </Drawer>
   );
 }
 
-/** The customer's request: each item with its quantity, and the estimated total. */
+/** The customer's request (or drop order): each item with its quantity, and the estimated total. */
 export function CartSheet({
   opened,
   cart,
   goods,
   paused,
+  drop = null,
   onClose,
   onChange,
 }: {
@@ -161,13 +199,15 @@ export function CartSheet({
   cart: CartItem[];
   goods: PublicGood[];
   paused: boolean;
+  /** Set for a drop order: it's paid when placed, so the words and the next page differ (BK-02). */
+  drop?: PublicDrop | null;
   onClose: () => void;
   onChange: (cart: CartItem[]) => void;
 }) {
   const lines = cartLines(cart, goods);
   const estimate = cartEstimate(lines);
   return (
-    <Drawer opened={opened} onClose={onClose} position="bottom" size="90%" title="Your request">
+    <Drawer opened={opened} onClose={onClose} position="bottom" size="90%" title={drop ? `Your ${drop.name} order` : 'Your request'}>
       {lines.length === 0 ? (
         <Text c="dimmed">Nothing here yet. Tap a good on the menu to add it.</Text>
       ) : (
@@ -221,19 +261,20 @@ export function CartSheet({
           })}
           <Stack gap={4}>
             <Group justify="space-between">
-              <Text fw={700}>Estimated total</Text>
+              <Text fw={700}>{drop ? 'Total' : 'Estimated total'}</Text>
               <Text fw={700}>{formatCents(estimate.total)}</Text>
             </Group>
             <Text size="sm" c="dimmed">
-              {estimate.needsBaker ? 'Some items are priced by the baker. ' : ''}
-              This is an estimate. The baker confirms the final price when they send your invoice.
+              {drop
+                ? `Pickup ${longDate(drop.pickupDate)}. You pay when you place the order.`
+                : `${estimate.needsBaker ? 'Some items are priced by the baker. ' : ''}This is an estimate. The baker confirms the final price when they send your invoice.`}
             </Text>
           </Stack>
           {paused ? (
             <Text c="dimmed">The shop isn’t taking requests right now. Check back soon.</Text>
           ) : (
-            <Button component={Link} to="/request" size="lg" fullWidth>
-              Send request
+            <Button component={Link} to={drop ? `/request?drop=${encodeURIComponent(drop.dropId)}` : '/request'} size="lg" fullWidth>
+              {drop ? 'Continue' : 'Send request'}
             </Button>
           )}
         </Stack>

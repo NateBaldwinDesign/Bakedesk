@@ -45,7 +45,7 @@ describe('AppearanceScreen', () => {
     expect(await screen.findByLabelText('Accent color')).toHaveValue(TERRACOTTA);
     expect(screen.getByRole('region', { name: 'Light mode preview' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Dark mode preview' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to More' })).toHaveAttribute('href', '/admin/more');
+    expect(screen.getByRole('link', { name: 'Back to Settings' })).toHaveAttribute('href', '/admin/more');
     expect(screen.getByRole('button', { name: 'Save colors' })).toBeDisabled();
   });
 
@@ -66,12 +66,12 @@ describe('AppearanceScreen', () => {
     expect(resolveShopTheme(undefined, SHOP).accent).toBe(WHEAT);
   });
 
-  it('resets to the default olive green', async () => {
+  it('resets to the default rust red', async () => {
     const shop = stubShop({ 'settings.get': ok(settingsFor(TERRACOTTA)), 'settings.save': ok(settingsFor(DEFAULT_ACCENT)) });
     renderScreen();
-    await userEvent.click(await screen.findByRole('button', { name: 'Reset to olive green' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Reset to rust red' }));
     await waitFor(() => expect(sentRequests(shop).at(-1)).toMatchObject({ payload: { values: { accent_color: DEFAULT_ACCENT } } }));
-    expect(await screen.findByRole('button', { name: 'Reset to olive green' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Reset to rust red' })).toBeDisabled();
   });
 
   it('refuses to save something that is not a color', async () => {

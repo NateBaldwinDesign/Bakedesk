@@ -8,9 +8,103 @@
   overflow-wrap: anywhere;
 }
 
-/* Section jumps land below the notch. */
+/* Section jumps land below the sticky header bar (and the notch). */
 .section {
-  scroll-margin-top: max(var(--mantine-spacing-md), env(safe-area-inset-top));
+  scroll-margin-top: calc(5.5rem + env(safe-area-inset-top));
+}
+
+/* The header bar sticks to the top of the screen while the customer scrolls (SF-01). */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding-top: env(safe-area-inset-top);
+  background-color: var(--bd-chrome);
+  box-shadow: 0 1px 6px color-mix(in srgb, var(--bd-shadow-color) 12%, transparent);
+}
+
+.headerInner {
+  max-width: 72rem;
+  min-height: 4.5rem;
+  margin-inline: auto;
+  padding-block: var(--mantine-spacing-xs);
+  padding-left: max(var(--mantine-spacing-md), env(safe-area-inset-left));
+  padding-right: max(var(--mantine-spacing-md), env(safe-area-inset-right));
+}
+
+.logo,
+.menuButton {
+  flex-shrink: 0;
+}
+
+/* Long shop names shrink to one line in the bar rather than pushing the links off screen. */
+.shopName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--mantine-h3-font-size);
+}
+
+/* Phones use the menu button; the links show in the bar from tablet size up. */
+.navBar {
+  display: none;
+}
+
+.navList,
+.navListVertical {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.navList {
+  gap: var(--mantine-spacing-md);
+}
+
+.navListVertical {
+  flex-direction: column;
+}
+
+/* Tab-style links: plain text with an accent underline on the section in view. */
+.navLink {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: var(--mantine-spacing-xs);
+  border-bottom: 3px solid transparent;
+  color: var(--bd-color-text-subtle);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.navLink:hover {
+  color: var(--bd-color-text);
+}
+
+.navLink[aria-current] {
+  color: var(--bd-color-text);
+  border-bottom-color: var(--bd-color-accent);
+}
+
+.navListVertical .navLink {
+  width: 100%;
+  border-bottom: none;
+  border-inline-start: 3px solid transparent;
+  padding-inline: var(--mantine-spacing-md);
+  font-size: var(--mantine-font-size-lg);
+}
+
+.navListVertical .navLink[aria-current] {
+  border-inline-start-color: var(--bd-color-accent);
+}
+
+/* The first band's sections, spaced out more on bigger screens so each one stands on its own. */
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xl);
 }
 
 /* A good card is one big button that opens the good sheet. */
@@ -19,6 +113,13 @@
   text-align: start;
   font: inherit;
   cursor: pointer;
+}
+
+/* With a mouse, a good card lifts a little so it reads as something to click. */
+@media (hover: hover) {
+  .goodButton:hover {
+    box-shadow: var(--mantine-shadow-md);
+  }
 }
 
 /* The request bar stays at the bottom of the screen, clear of the home bar. */
@@ -30,6 +131,92 @@
   padding-top: var(--mantine-spacing-sm);
   padding-bottom: max(var(--mantine-spacing-sm), env(safe-area-inset-bottom));
   background: var(--mantine-color-body);
+}
+
+/* From tablet size up the request button sits at the end of the bar instead of spanning the whole page. */
+@media (min-width: $mantine-breakpoint-sm) {
+  .cartButton {
+    display: flex;
+    width: auto;
+    min-width: 22rem;
+    margin-inline-start: auto;
+  }
+}
+
+/*
+ * Page bands (D-076): the background can fill the screen, the content keeps to a wide inner column.
+ * Text-heavy parts keep a comfortable reading width inside it.
+ */
+.band {
+  padding-block: var(--mantine-spacing-xl);
+}
+
+.band[data-raised] {
+  background-color: var(--bd-color-surface-raised);
+}
+
+.inner {
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-left: max(var(--mantine-spacing-md), env(safe-area-inset-left));
+  padding-right: max(var(--mantine-spacing-md), env(safe-area-inset-right));
+}
+
+.readable {
+  max-width: 42rem;
+}
+
+/* The cover photo fills the screen width; on big screens it is cropped to a banner, not a wall. */
+.cover {
+  aspect-ratio: 16 / 9;
+  max-height: 28rem;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* Policies and questions on the left, contact details beside them on desktop. */
+.info {
+  display: grid;
+  gap: var(--mantine-spacing-xl);
+}
+
+@media (min-width: $mantine-breakpoint-sm) {
+  .band {
+    padding-block: calc(var(--mantine-spacing-xl) * 1.5);
+  }
+
+  .navBar {
+    display: block;
+  }
+
+  .menuButton {
+    display: none;
+  }
+
+  .shopName {
+    font-size: var(--mantine-h2-font-size);
+  }
+
+  .headerInner,
+  .inner {
+    padding-left: max(var(--mantine-spacing-xl), env(safe-area-inset-left));
+    padding-right: max(var(--mantine-spacing-xl), env(safe-area-inset-right));
+  }
+}
+
+@media (min-width: $mantine-breakpoint-md) {
+  .band {
+    padding-block: calc(var(--mantine-spacing-xl) * 2.5);
+  }
+
+  .sections {
+    gap: calc(var(--mantine-spacing-xl) * 3);
+  }
+
+  .info {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: calc(var(--mantine-spacing-xl) * 2);
+  }
 }
 
 /* The spam trap: off screen, so people never see it but simple bots fill it in. */

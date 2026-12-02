@@ -59,7 +59,7 @@ describe('PaymentMethodsScreen', () => {
     expect(await screen.findByRole('textbox', { name: 'Venmo username' })).toHaveValue('@crumbco');
     expect(screen.getByRole('radio', { name: 'Percent of the total' })).toBeChecked();
     expect(screen.getByRole('textbox', { name: 'Deposit percent' })).toHaveValue('50');
-    expect(screen.getByRole('link', { name: 'Back to More' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Settings' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('radio', { name: 'Flat amount' }));
     const amount = screen.getByRole('textbox', { name: 'Deposit amount' });
@@ -97,6 +97,7 @@ describe('PaymentMethodsScreen', () => {
     renderScreen();
     expect(await screen.findByText(/won’t get a PayPal button/)).toBeInTheDocument();
     expect(screen.queryByText(/won’t get a Venmo button/)).not.toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Payment notes' }), 'Thanks!');
     await userEvent.click(screen.getByRole('button', { name: 'Save payment settings' }));
     expect(await screen.findByText('Payment settings saved')).toBeInTheDocument();
     expect(savedValues(shop)).toMatchObject({ paypal_handle: 'my paypal' });
@@ -118,7 +119,8 @@ describe('PaymentMethodsScreen', () => {
       'settings.save': fail('BAD_REQUEST', 'deposit_value: use a number.'),
     });
     renderScreen();
-    await userEvent.click(await screen.findByRole('button', { name: 'Save payment settings' }));
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Payment notes' }), 'Thanks!');
+    await userEvent.click(screen.getByRole('button', { name: 'Save payment settings' }));
     expect(await screen.findByText('Couldn’t save your payment settings')).toBeInTheDocument();
     expect(screen.getByText('deposit_value: use a number.')).toBeInTheDocument();
   });
@@ -128,6 +130,14 @@ describe('PaymentMethodsScreen', () => {
     renderScreen();
     expect(await screen.findByText('Couldn’t load your payment settings', {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('keeps Save greyed out until something changes', async () => {
+    stubShop({ 'settings.get': ok(settings()) });
+    renderScreen();
+    expect(await screen.findByRole('button', { name: 'Save payment settings' })).toBeDisabled();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Payment notes' }), 'Thanks!');
+    expect(screen.getByRole('button', { name: 'Save payment settings' })).toBeEnabled();
   });
 
   it('turns off saving while offline', async () => {

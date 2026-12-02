@@ -1,5 +1,5 @@
 /** The storefront's FAQ, read and saved through the shop script (plan Section 8, Storefront content). */
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
 import { faqDataSchema } from '../../logic/setupContracts';
 import { adminCall } from '../auth/authApi';
@@ -22,10 +22,14 @@ export const reorderFaq = async (shopId: string, faqIds: string[]) =>
 const worthRetrying = (failures: number, error: unknown) =>
   !(error instanceof ApiError && (error.code === 'NOT_FOUND' || error.code === 'UNAUTHORIZED')) && failures < 1;
 
-export function useFaq(shopId: string) {
-  return useQuery({
+/** The FAQ; shared by Storefront content and background loading (D-073). */
+export const faqQuery = (shopId: string) =>
+  queryOptions({
     queryKey: faqKey(shopId),
     queryFn: async ({ signal }) => (await adminCall(shopId, 'faq.list', { schema: faqDataSchema, signal })).data,
     retry: worthRetrying,
   });
+
+export function useFaq(shopId: string) {
+  return useQuery(faqQuery(shopId));
 }

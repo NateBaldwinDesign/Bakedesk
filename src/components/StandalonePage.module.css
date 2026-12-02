@@ -13,3 +13,9 @@
     padding-bottom: max(var(--mantine-spacing-xl), env(safe-area-inset-bottom));
   }
 }
+
+/* Full-width page: each band sets its own inner width and side padding. */
+.wide {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}

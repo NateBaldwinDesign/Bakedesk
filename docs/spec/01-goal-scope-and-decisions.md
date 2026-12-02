@@ -13,7 +13,7 @@
 | UI layer | Mantine 9: core, hooks, form, dates, notifications, modals, store | ✅ |
 | Color engine | Chromagentic generates every color; installed from GitHub, pinned to a commit | ✅ |
 | Shop theme | Each baker picks one accent color, saved in their Sheet; the full palette is generated from it | ✅ |
-| Default look | Deep olive green accent (`#4F5D2F`) with muted, earthy neutrals | ✅ |
+| Default look | Rust red accent (`#A4462A`) with gray chrome that has a barely-there warm hint (D-071; was deep olive `#4F5D2F`) | ✅ |
 | Neutrals | Softly tinted by the baker's accent so the whole UI matches it | ✅ |
 | Color modes | Light and dark (system setting, or a per-device choice) | ✅ |
 | Where colors are built | In the shop's Apps Script, sent with storefront and invoice data | ✅ |

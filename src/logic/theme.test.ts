@@ -3,7 +3,7 @@ import { checkCvd, contrast } from 'chromagentic';
 import { shopThemeSchema, type ModeRoles, type ShopTheme } from './contracts';
 import { ACCENT_PRESETS, DEFAULT_ACCENT, buildShopTheme, neutralKeys, normalizeAccent } from './theme';
 
-const MATRIX = ['#4F5D2F', '#FFFF00', '#F5DEB3', '#FFFFFF', '#000000', '#808080', '#FF0000', '#0000FF', '#ABC'];
+const MATRIX = ['#A4462A', '#4F5D2F', '#FFFF00', '#F5DEB3', '#FFFFFF', '#000000', '#808080', '#FF0000', '#0000FF', '#ABC'];
 const BAD_INPUTS: unknown[] = ['olive', '', '#12', '#GGGGGG', null, 42];
 const FEEDBACK = ['error', 'success', 'warning', 'info'] as const;
 /** Hex rounding can move CIEDE2000 by a few hundredths below the engine's own (unrounded) result. */
@@ -26,23 +26,13 @@ describe('normalizeAccent', () => {
 });
 
 describe('neutralKeys', () => {
-  const hueOf = (key: string) => Number(key.split(' ')[2]?.replace(')', ''));
-
-  it('uses the warm earth hue for gray accents', () => {
-    expect(neutralKeys('#808080').map(hueOf)).toEqual([70, 70, 70]);
+  it('gives every accent the same pure grays', () => {
+    expect(neutralKeys()).toEqual(['oklch(0.96 0 0)', 'oklch(0.55 0 0)', 'oklch(0.2 0 0)']);
   });
 
-  it('follows the accent hue but moves at most 25 degrees toward the earth hue', () => {
-    // Pure blue sits near 264 degrees; the shortest way to 70 runs up through 360, so it lands near 289.
-    const hue = hueOf(neutralKeys('#0000FF')[0] as string);
-    expect(hue).toBeGreaterThan(285);
-    expect(hue).toBeLessThan(293);
-  });
-
-  it('keeps neutrals muted', () => {
-    for (const key of neutralKeys('#FF0000')) {
-      expect(Number(key.split(' ')[1])).toBeLessThanOrEqual(0.02);
-    }
+  it('keeps the app chrome gray whatever the accent', () => {
+    expect(theme('#0000FF').roles.light.background).toBe(theme('#A4462A').roles.light.background);
+    expect(theme('#0000FF').roles.dark.raised).toBe(theme('#A4462A').roles.dark.raised);
   });
 });
 
@@ -126,7 +116,7 @@ describe.each(MATRIX)('buildShopTheme(%s)', (accent) => {
 describe('buildShopTheme with bad input', () => {
   const fallbackFor = buildShopTheme(DEFAULT_ACCENT);
 
-  it.each(BAD_INPUTS)('returns the default olive theme with fallback: true for %j', (input) => {
+  it.each(BAD_INPUTS)('returns the default rust theme with fallback: true for %j', (input) => {
     const result = buildShopTheme(input);
     expect(result.fallback).toBe(true);
     expect(result.accent).toBe(DEFAULT_ACCENT);
@@ -136,15 +126,16 @@ describe('buildShopTheme with bad input', () => {
 });
 
 describe('the default theme', () => {
-  it('is deep olive with warm off-white and soft dark backgrounds and no warnings', () => {
+  it('is rust red on near-white and soft dark gray backgrounds, with no warnings', () => {
     const result = theme(DEFAULT_ACCENT);
     expect(result.adjusted).toBe(false);
     expect(result.warnings).toEqual([]);
     expect(result.roles).toMatchSnapshot();
   });
 
-  it('lists olive first among the picker presets, and every preset is valid', () => {
+  it('lists rust first and warm colors before the others, and every preset is valid', () => {
     expect(ACCENT_PRESETS[0]?.hex).toBe(DEFAULT_ACCENT);
+    expect(ACCENT_PRESETS.slice(0, 7).map((p) => p.name)).toEqual(['Rust', 'Terracotta', 'Clay', 'Walnut', 'Cocoa', 'Honey', 'Wheat']);
     for (const preset of ACCENT_PRESETS) expect(normalizeAccent(preset.hex)).toBe(preset.hex);
   });
 });

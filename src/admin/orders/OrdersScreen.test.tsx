@@ -93,6 +93,13 @@ describe('OrdersScreen', () => {
     expect(within(screen.getByRole('link', { name: 'Order 1002, Grace' })).queryByText('Needs reminder')).not.toBeInTheDocument();
   });
 
+  it('tags finished orders that still have money owed (BK-01)', async () => {
+    stubShop({ ping: PING, 'orders.list': ok(list({ orders: [summary({ status: 'Complete' }), summary({ orderId: 'o2', orderNumber: '1002', customerName: 'Grace', status: 'Complete', balanceDue: 0 })] })) });
+    renderScreen({}, '/admin/orders?view=complete');
+    expect(within(await screen.findByRole('link', { name: 'Order 1001, Ada Baker' })).getByText('Balance owed')).toBeInTheDocument();
+    expect(within(screen.getByRole('link', { name: 'Order 1002, Grace' })).queryByText('Balance owed')).not.toBeInTheDocument();
+  });
+
   it('starts on Open, switches segments, shows the request count and searches', async () => {
     const shop = stubShop({ ping: PING, 'orders.list': ok(list({ orders: [], requestCount: 3 })) });
     renderScreen();

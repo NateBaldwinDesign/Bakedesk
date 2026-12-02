@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+import { dropsListDataSchema, type DropsSaveInput } from '../../src/logic/dropContracts';
+import { invoiceDataSchema } from '../../src/logic/invoiceContracts';
+import { orderSubmitDataSchema, storefrontDataSchema, type OrderSubmitInput } from '../../src/logic/storefrontContracts';
+import { handleRequest } from './Main';
+import { signedInShop, type TestEnv } from './testEnv';
+
+const setSetting = (env: TestEnv, key: string, value: string) => {
+  const index = env.tabs.readRows('Settings').findIndex((row) => row.key === key);
+  env.tabs.updateCells('Settings', index, { value });
+};
+
+// The test clock reads 2026-11-30; lead time is 3 days, so a regular request can't be for December 1.
+const holiday = (changes: Partial<DropsSaveInput> = {}): DropsSaveInput => ({
+  dropId: '',
+  name: 'Holiday drop',
+  message: 'Pick up Tuesday at the farm stand.',
+  pickupDate: '2026-12-01',
+  opensOn: '2026-11-28',
+  closesOn: '2026-11-30',
+  goods: [
+    { goodId: 'g1', minQty: 2, maxQty: 6, qty: null },
+    { goodId: 'g2', minQty: null, maxQty: null, qty: 5 },
+  ],
+  ended: false,
+  ...changes,
+});
+
+async function shop() {
+  const { env, call } = await signedInShop();
+  env.tabs.appendRows('Goods', [
+    { good_id: 'g1', name: 'Cookies', price: '3', min_qty: '12', available_weekdays: '6', sort: '1' },
+    { good_id: 'g2', name: 'Pie', price: '20', sort: '2' },
+    { good_id: 'g3', name: 'Wedding Cake', price_type: 'variable', sort: '3' },
+    { good_id: 'g4', name: 'Bread', price: '5', sort: '4' },
+  ]);
+  const save = (changes: Partial<DropsSaveInput> = {}) => call('drops.save', holiday(changes));
+  const saved = (changes: Partial<DropsSaveInput> = {}) => {
+    const reply = save(changes);
+    if (!reply.ok) throw new Error(reply.error.message);
+    return dropsListDataSchema.parse(reply.data);
+  };
+  const order = (changes: Partial<OrderSubmitInput> = {}) =>
+    handleRequest(
+      JSON.stringify({
+        action: 'order.submit',
+        payload: {
+          customer: { name: 'Ada', email: 'ada@example.com', phone: '' },
+          dueDate: '2026-12-01',
+          fulfillment: 'pickup',
+          address: '',
+          lines: [{ goodId: 'g2', choices: {}, qty: 1, note: '' }],
+          answers: [],
+          notes: '',
+          termsAccepted: false,
+          photos: [],
+          website: '',
+          elapsedMs: 20_000,
+          ...changes,
+        },
+      }),
+      env,
+    );
+  return { env, call, save, saved, order };
+}
+
+describe('drops.save and drops.list (BK-02)', () => {
+  it('saves a drop and lists it with how much is ordered', async () => {
+    const { saved, call } = await shop();
+    const list = saved();
+    expect(list.today).toBe('2026-11-30');
+    expect(list.drops).toEqual([expect.objectContaining({ name: 'Holiday drop', dropId: expect.stringMatching(/^drop_/), ordered: {} })]);
+    const dropId = list.drops[0]?.dropId ?? '';
+    const again = saved({ dropId, name: 'Holiday pies' });
+    expect(again.drops.map((drop) => drop.name)).toEqual(['Holiday pies']);
+    const reply = call('drops.list');
+    expect(reply.ok && dropsListDataSchema.parse(reply.data).drops).toHaveLength(1);
+  });
+
+  it('is for the signed-in baker only', async () => {
+    const { env } = await shop();
+    const reply = handleRequest(JSON.stringify({ action: 'drops.list' }), env);
+    expect(reply.ok ? '' : reply.error.code).toBe('UNAUTHORIZED');
+  });
+
+  it('refuses dates out of order, goods without a set price, and a good already in another drop', async () => {
+    const { save, saved } = await shop();
+    expect(save({ closesOn: '2026-12-02' })).toMatchObject({ ok: false, error: { message: expect.stringMatching(/close by its pickup day/) } });
+    expect(save({ goods: [{ goodId: 'g3', minQty: null, maxQty: null, qty: null }] })).toMatchObject({
+      ok: false,
+      error: { message: expect.stringMatching(/Wedding Cake needs a set price/) },
+    });
+    expect(save({ goods: [{ goodId: 'g1', minQty: 6, maxQty: 2, qty: null }] })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    saved();
+    expect(save({ name: 'Second' })).toMatchObject({ ok: false, error: { code: 'CONFLICT', message: expect.stringMatching(/Cookies is already in the drop/) } });
+  });
+});
+
+describe('order.submit for a drop (BK-02)', () => {
+  it('saves a paid-up-front order, invoice sent, for the pickup day whatever the lead time', async () => {
+    const { env, saved, order } = await shop();
+    const dropId = saved().drops[0]?.dropId ?? '';
+    const reply = order({ dropId, lines: [{ goodId: 'g1', choices: {}, qty: 2, note: '' }, { goodId: 'g2', choices: {}, qty: 1, note: '' }] });
+    if (!reply.ok) throw new Error(reply.error.message);
+    const data = orderSubmitDataSchema.parse(reply.data);
+    expect(data.total).toBe(2600);
+    const row = env.tabs.readRows('Orders')[0];
+    expect(row).toMatchObject({ status: 'Pending Deposit', drop_id: dropId, due_date: '2026-12-01', deposit_required: '26.00', total: '26.00' });
+    expect(row?.invoice_sent_at).not.toBe('');
+    expect(row?.invoice_first_viewed_at).not.toBe('');
+    expect(env.mailbox.at(-1)?.subject).toMatch(/New drop order 2026-0001/);
+
+    const invoice = handleRequest(JSON.stringify({ action: 'invoice.get', payload: { token: data.orderToken } }), env);
+    const shown = invoice.ok ? invoiceDataSchema.parse(invoice.data) : null;
+    expect(shown).toMatchObject({ amountDue: 2600, canCancel: false });
+    const cancel = handleRequest(JSON.stringify({ action: 'invoice.cancel', payload: { token: data.orderToken } }), env);
+    expect(cancel.ok ? '' : cancel.error.code).toBe('BAD_REQUEST');
+  });
+
+  it('holds to the drop’s limits and its count', async () => {
+    const { saved, order } = await shop();
+    const dropId = saved().drops[0]?.dropId ?? '';
+    expect(order({ dropId, lines: [{ goodId: 'g1', choices: {}, qty: 1, note: '' }] })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    expect(order({ dropId, lines: [{ goodId: 'g1', choices: {}, qty: 7, note: '' }] })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    expect(order({ dropId, lines: [{ goodId: 'g2', choices: {}, qty: 4, note: '' }] }).ok).toBe(true);
+    const tooMany = order({ dropId, customer: { name: 'Bo', email: 'bo@example.com', phone: '' }, lines: [{ goodId: 'g2', choices: {}, qty: 2, note: '' }] });
+    expect(tooMany).toMatchObject({ ok: false, error: { code: 'CONFLICT', message: expect.stringMatching(/Only 1 Pie left/) } });
+  });
+
+  it('refuses a closed drop, another day, a good not in it, delivery and a paused shop', async () => {
+    const { env, saved, order } = await shop();
+    const dropId = saved({ opensOn: '2026-12-01', closesOn: '2026-12-01' }).drops[0]?.dropId ?? '';
+    expect(order({ dropId })).toMatchObject({ ok: false, error: { code: 'CONFLICT', message: expect.stringMatching(/isn’t open/) } });
+    saved({ dropId });
+    expect(order({ dropId, dueDate: '2026-12-02' })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    expect(order({ dropId, lines: [{ goodId: 'g4', choices: {}, qty: 1, note: '' }] })).toMatchObject({ ok: false, error: { message: expect.stringMatching(/Bread isn’t part of this drop/) } });
+    expect(order({ dropId, fulfillment: 'delivery', address: '1 Main St' })).toMatchObject({ ok: false, error: { message: expect.stringMatching(/pickup/) } });
+    setSetting(env, 'paused', 'TRUE');
+    expect(order({ dropId })).toMatchObject({ ok: false, error: { code: 'UNAVAILABLE_DATE' } });
+  });
+
+  it('keeps a drop’s goods out of regular requests until the drop closes', async () => {
+    const { saved, order } = await shop();
+    const dropId = saved().drops[0]?.dropId ?? '';
+    const regular = order({ dueDate: '2026-12-05', lines: [{ goodId: 'g2', choices: {}, qty: 1, note: '' }] });
+    expect(regular).toMatchObject({ ok: false, error: { code: 'CONFLICT', message: expect.stringMatching(/Pie is only sold in the drop/) } });
+    saved({ dropId, ended: true });
+    expect(order({ dueDate: '2026-12-05', lines: [{ goodId: 'g2', choices: {}, qty: 1, note: '' }] }).ok).toBe(true);
+  });
+});
+
+describe('storefront.get with drops (BK-02)', () => {
+  it('shows an open drop with its limits and what’s left, and leaves its goods off the menu', async () => {
+    const { env, saved, order } = await shop();
+    const dropId = saved().drops[0]?.dropId ?? '';
+    order({ dropId, lines: [{ goodId: 'g2', choices: {}, qty: 2, note: '' }] });
+    const reply = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);
+    const data = reply.ok ? storefrontDataSchema.parse(reply.data) : null;
+    expect(data?.goods.map((good) => good.goodId)).toEqual(['g3', 'g4']);
+    expect(data?.drops).toEqual([
+      expect.objectContaining({
+        dropId,
+        name: 'Holiday drop',
+        state: 'open',
+        pickupDate: '2026-12-01',
+        goods: [
+          expect.objectContaining({ goodId: 'g1', minQty: 2, maxQty: 6, stockLeft: null, availableWeekdays: [] }),
+          expect.objectContaining({ goodId: 'g2', stockLeft: 3 }),
+        ],
+      }),
+    ]);
+  });
+
+  it('shows an upcoming drop without letting anyone order yet', async () => {
+    const { env, saved } = await shop();
+    saved({ opensOn: '2026-12-01', closesOn: '2026-12-01', pickupDate: '2026-12-03' });
+    const reply = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);
+    const data = reply.ok ? storefrontDataSchema.parse(reply.data) : null;
+    expect(data?.drops?.[0]).toMatchObject({ state: 'upcoming', opensOn: '2026-12-01' });
+  });
+});

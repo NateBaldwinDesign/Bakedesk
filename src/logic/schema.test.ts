@@ -7,7 +7,7 @@ describe('schema', () => {
   it('lists every tab from plan Section 4, with no repeated column in any tab', () => {
     expect(TAB_NAMES).toEqual([
       'Settings', 'Categories', 'Goods', 'Faq', 'RecipeIngredients', 'FormQuestions', 'BlockedDates',
-      'Adjustments', 'Customers', 'Orders', 'OrderItems', 'Payments', 'Sessions', 'Log',
+      'Adjustments', 'Messages', 'Drops', 'Customers', 'Orders', 'OrderItems', 'Payments', 'Sessions', 'Log',
     ]);
     for (const tab of TAB_NAMES) expect(new Set(TABS[tab]).size).toBe(TABS[tab].length);
   });
@@ -16,9 +16,9 @@ describe('schema', () => {
     expect(TABS.Sessions).toEqual(['token_hash', 'device_label', 'created_at', 'last_used_at', 'expires_at']);
   });
 
-  it('defaults to the deep olive accent and fills the name and timezone from the Sheet', () => {
+  it('defaults to the rust red accent and fills the name and timezone from the Sheet', () => {
     const byKey = new Map(defaultSettings(context).map((s) => [s.key, s]));
-    expect(byKey.get('accent_color')).toEqual({ key: 'accent_color', value: '#4F5D2F', public: true });
+    expect(byKey.get('accent_color')).toEqual({ key: 'accent_color', value: '#A4462A', public: true });
     expect(byKey.get('business_name')?.value).toBe('Crumb & Co');
     expect(byKey.get('timezone')?.value).toBe('America/Denver');
     expect(byKey.get('script_version')?.value).toBe('0.3.0');

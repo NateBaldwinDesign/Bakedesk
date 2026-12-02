@@ -71,6 +71,28 @@ describe('storefront.get (P5-T01)', () => {
     expect(visit().shop).toMatchObject({ announcement: 'Closed Thanksgiving week', paused: true });
   });
 
+  it('shows the banner only between its show-from and show-until dates (BK-04)', async () => {
+    const { env, call, visit } = await shop();
+    const save = (values: Record<string, string | boolean>) => call('settings.save', { values });
+    // Today in the shop is November 30.
+    expect(save({ announcement_text: 'Pie week!', announcement_on: true, announcement_from: '2026-12-01', announcement_until: '2026-12-07' }).ok).toBe(true);
+    expect(visit().shop.announcement).toBe('');
+    env.clock.now = new Date('2026-12-07T20:00:00Z');
+    expect(save({ announcement_on: true }).ok).toBe(true);
+    expect(visit().shop.announcement).toBe('Pie week!');
+    env.clock.now = new Date('2026-12-08T20:00:00Z');
+    expect(save({ announcement_on: true }).ok).toBe(true);
+    expect(visit().shop.announcement).toBe('');
+  });
+
+  it('refuses banner dates that aren’t dates, or end before they start (BK-04)', async () => {
+    const { call } = await shop();
+    const save = (values: Record<string, string>) => call('settings.save', { values });
+    expect(save({ announcement_from: 'next week' }).ok).toBe(false);
+    expect(save({ announcement_from: '2026-12-08', announcement_until: '2026-12-07' }).ok).toBe(false);
+    expect(save({ announcement_from: '', announcement_until: '' }).ok).toBe(true);
+  });
+
   it('drops social links it cannot read instead of failing', async () => {
     const { env, visit } = await shop();
     setSetting(env, 'social_links_json', 'not json');

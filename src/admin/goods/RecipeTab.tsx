@@ -7,7 +7,6 @@ import {
   Button,
   Card,
   Group,
-  LoadingOverlay,
   NumberInput,
   SegmentedControl,
   Skeleton,
@@ -29,6 +28,7 @@ import { formatQty, scaleQty } from '../../logic/recipe';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { createRecipeDoc, saveIngredients, storeGoods, useRecipePreview } from './goodsApi';
 import { newIngredient, recipeRules, recipeValues, toIngredientsPayload, type RecipeFormValues } from './recipeForm';
+import { ContentBusy } from '../../components/ContentBusy';
 
 const RecipePreview = lazy(() => import('./RecipePreview'));
 
@@ -133,7 +133,7 @@ function IngredientEditor({ shopId, good, lines, onDone }: { shopId: string; goo
 
   return (
     <Box pos="relative">
-      <LoadingOverlay visible={save.isPending} zIndex={2} overlayProps={{ radius: 'sm', blur: 1 }} />
+      <ContentBusy visible={save.isPending} label="Saving the recipe" />
       <form onSubmit={form.onSubmit((values) => save.mutate(values))} noValidate>
         <Stack gap="sm">
           <Group grow align="flex-start" gap="xs">
@@ -180,6 +180,7 @@ function IngredientEditor({ shopId, good, lines, onDone }: { shopId: string; goo
             </Alert>
           )}
           <Group gap="xs">
+            {/* eslint-disable-next-line no-restricted-syntax -- a second save on the good's page, kept next to its fields (D-080) */}
             <Button type="submit" disabled={!online || save.isPending}>
               Save ingredients
             </Button>

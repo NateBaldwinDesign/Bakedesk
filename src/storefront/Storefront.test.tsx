@@ -3,9 +3,9 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { renderWithProviders } from '../../tests/renderWithProviders';
-import { fail, ok, stubShop } from '../../tests/fakeShop';
+import { fail, ok, sentRequests, stubShop } from '../../tests/fakeShop';
 import { buildShopTheme, DEFAULT_ACCENT } from '../logic/theme';
-import type { PublicGood, StorefrontData } from '../logic/storefrontContracts';
+import type { PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
 import { Storefront } from './Storefront';
 
 const SHOP = `AKfycb${'s'.repeat(60)}`;
@@ -91,14 +91,19 @@ const fullShop = (): StorefrontData => ({
   faq: [{ faqId: 'f1', question: 'Gluten free?', answer: 'Not yet, sorry.' }],
 });
 
-const show = (data: StorefrontData | ReturnType<typeof fail>, options: Parameters<typeof renderWithProviders>[1] = {}) => {
-  stubShop({ 'storefront.get': 'ok' in data ? data : ok(data) });
-  return renderWithProviders(
+const show = (
+  data: StorefrontData | ReturnType<typeof fail>,
+  options: Parameters<typeof renderWithProviders>[1] = {},
+  replies: Parameters<typeof stubShop>[0] = {},
+) => {
+  const mock = stubShop({ 'storefront.get': 'ok' in data ? data : ok(data), ...replies });
+  const view = renderWithProviders(
     <MemoryRouter>
       <Storefront shopId={SHOP} fallbackName="BakeDesk" />
     </MemoryRouter>,
     options,
   );
+  return Object.assign(view, { mock });
 };
 
 beforeEach(() => {
@@ -121,14 +126,14 @@ describe('Storefront (P5-T01)', () => {
     expect(screen.getByText('Small-batch bakes')).toBeInTheDocument();
     expect(screen.getByText('Closed Thanksgiving week')).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-      'Featured',
+      'Featured items',
       'Menu',
       'About',
       'Policies',
       'FAQ',
       'Contact',
     ]);
-    const featured = screen.getByRole('region', { name: 'Featured' });
+    const featured = screen.getByRole('region', { name: 'Featured items' });
     expect(within(featured).getByText('$18.00 / dozen')).toBeInTheDocument();
 
     const menu = screen.getByRole('region', { name: 'Menu' });
@@ -145,11 +150,24 @@ describe('Storefront (P5-T01)', () => {
     expect(screen.getByRole('link', { name: 'Instagram' })).toHaveAttribute('rel', 'noopener noreferrer');
     expect(within(screen.getByRole('contentinfo')).getByText('Crumb & Co')).toBeInTheDocument();
     expect(within(screen.getByRole('navigation', { name: 'On this page' })).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Featured items',
       'Menu',
       'About',
       'FAQ',
       'Contact',
     ]);
+  });
+
+  it('runs the cover photo across the full page width, above the shop name (D-076)', async () => {
+    const data = fullShop();
+    const { container } = show({ ...data, shop: { ...data.shop, coverUrl: 'https://example.com/cover.jpg', aboutImageUrl: 'https://example.com/about.jpg' } });
+    const title = await screen.findByRole('heading', { level: 1, name: 'Crumb & Co' });
+    const cover = container.querySelector('img[src="https://example.com/cover.jpg"]');
+    expect(cover).not.toBeNull();
+    expect(cover?.closest('header')).toBeNull();
+    expect(cover?.compareDocumentPosition(title)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(within(screen.getByRole('region', { name: 'About' })).getByText(/Baking since 2019/)).toBeInTheDocument();
+    expect(container.querySelector('img[src="https://example.com/about.jpg"]')?.closest('section')).toBe(screen.getByRole('region', { name: 'About' }));
   });
 
   it('filters the menu by category chip', async () => {
@@ -174,6 +192,58 @@ describe('Storefront (P5-T01)', () => {
     expect(await screen.findByText('The menu is being baked. Check back soon.')).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Menu']);
     expect(screen.queryByRole('navigation', { name: 'On this page' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('puts the logo, shop name and section links in one sticky header bar (SF-01, %s mode)', async (colorScheme, accent) => {
+    const data = fullShop();
+    const { container } = show({ ...data, shop: { ...data.shop, logoUrl: 'https://example.com/logo.png' } }, { colorScheme, accent });
+    const header = (await screen.findByRole('heading', { level: 1, name: 'Crumb & Co' })).closest('header');
+    expect(header).not.toBeNull();
+    expect(header?.querySelector('img[src="https://example.com/logo.png"]')).not.toBeNull();
+    expect(within(header!).getByRole('navigation', { name: 'On this page' })).toBeInTheDocument();
+    expect(within(header!).getByRole('button', { name: 'Open menu' })).toBeInTheDocument();
+    expect(header?.contains(screen.getByText('Small-batch bakes'))).toBe(false);
+    expect(container.querySelectorAll('header')).toHaveLength(1);
+  });
+
+  it('jumps to a section from a header link', async () => {
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+    show(fullShop());
+    const nav = await screen.findByRole('navigation', { name: 'On this page' });
+    await userEvent.click(within(nav).getByRole('button', { name: 'Featured items' }));
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole('region', { name: 'Featured items' }));
+  });
+
+  it('opens the section links from the phone menu button and closes after a pick', async () => {
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+    show(fullShop());
+    await userEvent.click(await screen.findByRole('button', { name: 'Open menu' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Crumb & Co' });
+    expect(within(drawer).getAllByRole('button').map((b) => b.textContent)).toContain('Contact');
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Contact' }));
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(screen.getByRole('region', { name: 'Contact' }));
+    expect(screen.getByRole('button', { name: 'Open menu' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('leaves Featured items out of the links when nothing is featured', async () => {
+    const data = fullShop();
+    show({ ...data, goods: data.goods.map((g) => ({ ...g, featured: false })) });
+    const nav = await screen.findByRole('navigation', { name: 'On this page' });
+    expect(within(nav).queryByRole('button', { name: 'Featured items' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Featured items' })).not.toBeInTheDocument();
+  });
+
+  it('uses the shop logo as the site icon', async () => {
+    document.head.insertAdjacentHTML('beforeend', '<link rel="icon" href="icons/icon-192.png" data-test-icon />');
+    const data = fullShop();
+    show({ ...data, shop: { ...data.shop, logoUrl: 'https://example.com/logo.png' } });
+    await screen.findByRole('heading', { level: 1, name: 'Crumb & Co' });
+    expect(document.head.querySelector('[data-test-icon]')).toHaveAttribute('href', 'https://example.com/logo.png');
+    document.head.querySelector('[data-test-icon]')?.remove();
   });
 
   it('says when the baker has paused requests', async () => {
@@ -275,5 +345,96 @@ describe('Good sheet and request (P5-T01 part 2)', () => {
     const sheet = await openGood('Chocolate Chip');
     expect(within(sheet).getByRole('status')).toHaveTextContent('Not taking requests right now');
     expect(within(sheet).queryByRole('button', { name: /Add to request/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Gallery and Message to order (BK-03)', () => {
+  const offDates = () => {
+    const data = cookieShop();
+    // Chocolate Chip is Featured but only offered on a day that has passed (K7: Featured isn't tied to dates).
+    data.goods[0] = { ...data.goods[0]!, featured: true, availableDates: ['2026-11-01'] };
+    return data;
+  };
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('keeps goods off their dates on show, Featured too, with Message for availability (%s mode)', async (colorScheme, accent) => {
+    show(offDates(), { colorScheme, accent });
+    const featured = await screen.findByRole('region', { name: 'Featured items' });
+    expect(within(featured).getByRole('button', { name: /Chocolate Chip/ })).toHaveTextContent('Message for availability');
+    const menu = screen.getByRole('region', { name: 'Menu' });
+    expect(within(menu).getByRole('button', { name: /Apple Pie/ })).not.toHaveTextContent('Message for availability');
+    expect(within(menu).getByRole('button', { name: new RegExp(LONG) })).toHaveTextContent('Sold out');
+  });
+
+  it('sends a message about a good from its sheet', async () => {
+    const { mock } = show(offDates(), {}, { 'message.send': ok({ sent: true }) });
+    const sheet = await openGood('Chocolate Chip');
+    expect(within(sheet).getByRole('status')).toHaveTextContent('Not open for ordering right now');
+    expect(within(sheet).queryByRole('button', { name: /Add to request/ })).not.toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Message for availability' }));
+
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Send message' }));
+    expect(within(sheet).getByRole('alert')).toHaveTextContent('Please add your name.');
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Your name' }), 'Ada');
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Email' }), 'ada@example.com');
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Message' }), 'Two dozen on Saturday?');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Send message' }));
+
+    expect(await within(sheet).findByText('Message sent')).toBeInTheDocument();
+    expect(sentRequests(mock).find((request) => request.action === 'message.send')?.payload).toMatchObject({
+      goodId: 'g1',
+      name: 'Ada',
+      email: 'ada@example.com',
+      message: 'Two dozen on Saturday?',
+      website: '',
+    });
+  });
+
+  it('offers a message while the shop is paused, and shows the shop’s own error when sending fails', async () => {
+    const data = cookieShop();
+    data.shop.paused = true;
+    data.ordering.rules.paused = true;
+    show(data, {}, { 'message.send': fail('RATE_LIMITED', 'Please wait a minute before sending another.') });
+    const sheet = await openGood('Chocolate Chip');
+    expect(within(sheet).getByRole('status')).toHaveTextContent('Not taking requests right now');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Message for availability' }));
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Your name' }), 'Ada');
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Phone' }), '555 123 4567');
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Message' }), 'Hi');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Send message' }));
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('Please wait a minute');
+  });
+});
+
+describe('Drops on the storefront (BK-02)', () => {
+  const drop = (changes: Partial<PublicDrop>): PublicDrop => ({
+    dropId: 'd1', name: 'Holiday pies', message: 'Pies for the holidays!', state: 'open', opensOn: '2026-11-28', closesOn: '2026-12-05',
+    pickupDate: '2026-12-07', goods: [good({ goodId: 'p1', name: 'Pecan pie', price: 2600 })], ...changes,
+  });
+
+  it.each(['light', 'dark'] as const)('orders from an open drop in its own order, apart from the request (%s mode)', async (colorScheme) => {
+    show({ ...cookieShop(), drops: [drop({})] }, { colorScheme, accent: '#2255AA' });
+    const section = await screen.findByRole('region', { name: 'Holiday pies' });
+    expect(within(section).getByText('Order by Saturday, December 5 · Pickup Monday, December 7')).toBeInTheDocument();
+    expect(within(section).getByText('Pies for the holidays!')).toBeInTheDocument();
+    await userEvent.click(within(section).getByRole('button', { name: /Pecan pie/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Pecan pie' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add to order · $26.00' }));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Your Holiday pies order · 1 item · $26.00' }));
+    expect(screen.queryByRole('button', { name: /Your request ·/ })).not.toBeInTheDocument();
+    const list = await screen.findByRole('dialog', { name: 'Your Holiday pies order' });
+    expect(within(list).getByText(/You pay when you place the order/)).toBeInTheDocument();
+    expect(within(list).getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/request?drop=d1');
+  });
+
+  it('shows an upcoming drop’s goods and when orders open, without letting them be ordered', async () => {
+    show({ ...cookieShop(), drops: [drop({ state: 'upcoming', opensOn: '2026-12-02' })] });
+    const section = await screen.findByRole('region', { name: 'Holiday pies' });
+    expect(within(section).getByText('Orders open Wednesday, December 2 · Pickup Monday, December 7')).toBeInTheDocument();
+    expect(within(section).getByText('Pecan pie')).toBeInTheDocument();
+    expect(within(section).queryByRole('button')).not.toBeInTheDocument();
   });
 });

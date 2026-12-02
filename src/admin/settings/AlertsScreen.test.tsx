@@ -49,7 +49,7 @@ describe('AlertsScreen', () => {
     const shop = stubShop({ 'settings.get': ok(settings()), 'alerts.save': ok(settings({ push_provider: 'telegram' })) });
     renderScreen({ colorScheme, accent: '#2255aa' });
     expect(await screen.findByRole('switch', { name: /^Email me/ })).toBeChecked();
-    expect(screen.getByRole('link', { name: 'Back to More' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Settings' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('switch', { name: /^Phone alerts with Telegram/ }));
     expect(screen.getByText(/send \/newbot/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save alerts' }));
@@ -60,7 +60,18 @@ describe('AlertsScreen', () => {
       siteUrl: `${window.location.origin}${window.location.pathname}`,
       reminderBalance: true,
       reminderPickup: true,
+      soldOut: true,
     });
+  });
+
+  it('shows the saved sold-out choice and saves a change (BK-06)', async () => {
+    const shop = stubShop({ 'settings.get': ok(settings({ notify_sold_out_on: 'FALSE' })), 'alerts.save': ok(settings()) });
+    renderScreen();
+    const soldOut = await screen.findByRole('switch', { name: /^Sold-out alerts/ });
+    expect(soldOut).not.toBeChecked();
+    await userEvent.click(soldOut);
+    await userEvent.click(screen.getByRole('button', { name: 'Save alerts' }));
+    await waitFor(() => expect(payloadOf(shop, 'alerts.save')).toMatchObject({ soldOut: true }));
   });
 
   it('shows the saved reminder choices and saves a change', async () => {
@@ -143,7 +154,9 @@ describe('AlertsScreen', () => {
   it('asks for a shop script update when the script doesn’t know alerts yet', async () => {
     stubShop({ 'settings.get': ok(settings()), 'alerts.save': fail('NOT_FOUND', 'Unknown action: alerts.save') });
     renderScreen();
-    await userEvent.click(await screen.findByRole('button', { name: 'Save alerts' }));
+    await userEvent.click(await screen.findByRole('switch', { name: /Sold-out alerts/ }));
+    expect(screen.getByRole('button', { name: 'Save alerts' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Save alerts' }));
     expect(await screen.findByText(/Update your shop script/)).toBeInTheDocument();
   });
 

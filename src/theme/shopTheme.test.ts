@@ -3,7 +3,7 @@ import { DEFAULT_THEME, isVirtualColor, mergeMantineTheme, mergeThemeOverrides }
 import { FEEDBACK_NAMES } from '../logic/contracts';
 import { buildShopTheme } from '../logic/theme';
 import { DEFAULT_SHOP_THEME } from './generated/defaultTheme';
-import { HEADING_FONT, mantineTheme } from './mantineTheme';
+import { BODY_FONT, HEADING_FONT, PILL, mantineTheme } from './mantineTheme';
 import { STATUS_COLOR, UNUSED_MANTINE_HUES, toMantine, variantColorResolver } from './shopTheme';
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -103,11 +103,19 @@ describe('variantColorResolver', () => {
   });
 });
 
-describe('the farmstand look (D-042)', () => {
-  it('sets headings in Bitter and keeps the system font for body text', () => {
+describe('the restyled look (D-071)', () => {
+  it('sets headings in bold Caladea and body text in Source Sans 3', () => {
     expect(theme.headings.fontFamily).toBe(HEADING_FONT);
-    expect(HEADING_FONT.startsWith("'Bitter Variable'")).toBe(true);
-    expect(theme.fontFamily).not.toContain('Bitter');
+    expect(HEADING_FONT.startsWith('Caladea')).toBe(true);
+    expect(theme.headings.fontWeight).toBe('700');
+    expect(theme.fontFamily).toBe(BODY_FONT);
+    expect(BODY_FONT.startsWith("'Source Sans 3 Variable'")).toBe(true);
+  });
+
+  it('makes buttons and chips pills', () => {
+    for (const name of ['Button', 'ActionIcon', 'Chip', 'SegmentedControl'] as const) {
+      expect(theme.components[name]?.defaultProps?.radius).toBe(PILL);
+    }
   });
 
   it('keeps the shop accent and uses soft badges', () => {

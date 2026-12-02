@@ -88,12 +88,13 @@ export function SignInScreen({ shopId, googleClientId }: SignInScreenProps) {
             <Stack gap="sm">
               <TextInput
                 label="Pairing code"
-                description="On a computer where you’re signed in, open More in the bottom menu, then Pair a device."
+                description="On a computer where you’re signed in, open Settings in the menu, then Pair a device."
                 autoComplete="one-time-code"
                 autoCapitalize="characters"
                 spellCheck={false}
                 {...form.getInputProps('code')}
               />
+              {/* eslint-disable-next-line no-restricted-syntax -- a one-field sign-in step, not a page that edits saved settings */}
               <Button type="submit" variant="light" loading={pair.isPending} disabled={!online}>
                 Use code
               </Button>

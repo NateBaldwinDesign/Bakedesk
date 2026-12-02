@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import { variantText } from '../logic/orderContracts';
-import type { PublicGood } from '../logic/storefrontContracts';
+import type { PublicDrop, PublicGood } from '../logic/storefrontContracts';
 import { unitPrice } from '../logic/totals';
 
 export const cartItemSchema = z.object({
@@ -107,4 +107,16 @@ export function cartEstimate(lines: readonly CartLine[]): { count: number; total
     total: lines.reduce((sum, line) => sum + (line.lineTotal ?? 0), 0),
     needsBaker: lines.some((line) => line.lineTotal === null),
   };
+}
+
+/** The drop a drop order is for: the one selling its first good (a good is in one open drop at a time). */
+export function cartDrop(drops: readonly PublicDrop[], cart: readonly CartItem[]): PublicDrop | null {
+  const first = cart[0];
+  return (first && drops.find((drop) => drop.goods.some((good) => good.goodId === first.goodId))) ?? null;
+}
+
+/** Adds to the drop order, or starts it over when the good is from a different (or ended) drop. */
+export function addToDropCart(drops: readonly PublicDrop[], cart: readonly CartItem[], added: CartItem): CartItem[] {
+  const current = cartDrop(drops, cart);
+  return current?.goods.some((good) => good.goodId === added.goodId) ? addToCart(cart, added) : [added];
 }

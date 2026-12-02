@@ -25,15 +25,49 @@ function loadImage(file: Blob): Promise<HTMLImageElement> {
   }).finally(() => URL.revokeObjectURL(url));
 }
 
-/** The photo as JPEG base64 without the `data:` prefix, ready to send to the shop script. */
-export async function shrinkPhoto(file: Blob, maxSide = PHOTO_MAX_SIDE): Promise<string> {
-  const image = await loadImage(file);
-  const size = fitWithin(image.naturalWidth, image.naturalHeight, maxSide);
+function drawAsBase64(image: HTMLImageElement, size: { width: number; height: number }, type: 'image/jpeg' | 'image/png'): string {
   const canvas = document.createElement('canvas');
   canvas.width = size.width;
   canvas.height = size.height;
   const context = canvas.getContext('2d');
   if (!context) throw new PhotoError('This phone couldn’t prepare the photo. Try again.');
   context.drawImage(image, 0, 0, size.width, size.height);
-  return canvas.toDataURL('image/jpeg', JPEG_QUALITY).replace(/^data:image\/jpeg;base64,/, '');
+  return canvas.toDataURL(type, JPEG_QUALITY).replace(/^data:image\/(jpeg|png);base64,/, '');
+}
+
+/** The photo as JPEG base64 without the `data:` prefix, ready to send to the shop script. */
+export async function shrinkPhoto(file: Blob, maxSide = PHOTO_MAX_SIDE): Promise<string> {
+  const image = await loadImage(file);
+  return drawAsBase64(image, fitWithin(image.naturalWidth, image.naturalHeight, maxSide), 'image/jpeg');
+}
+
+/** Big enough for the storefront header and an iPhone Home Screen icon. */
+export const LOGO_MAX_SIDE = 512;
+export const LOGO_ACCEPT = 'image/jpeg,image/png,image/svg+xml';
+
+/** How a logo file is sent: JPEG stays JPEG; PNG and SVG become PNG so see-through parts stay see-through. */
+export function logoOutputType(fileType: string): 'image/jpeg' | 'image/png' | null {
+  switch (fileType) {
+    case 'image/jpeg':
+      return 'image/jpeg';
+    case 'image/png':
+    case 'image/svg+xml':
+      return 'image/png';
+    default:
+      return null;
+  }
+}
+
+/** An SVG without its own width and height reports 0 × 0; draw it as a square. */
+export function logoSize(width: number, height: number): { width: number; height: number } {
+  if (width <= 0 || height <= 0) return { width: LOGO_MAX_SIDE, height: LOGO_MAX_SIDE };
+  return fitWithin(width, height, LOGO_MAX_SIDE);
+}
+
+/** The logo as JPEG or PNG base64 without the `data:` prefix. SVG logos are drawn into a PNG here. */
+export async function prepareLogo(file: Blob): Promise<string> {
+  const type = logoOutputType(file.type);
+  if (!type) throw new PhotoError('The logo must be a JPEG, PNG or SVG image.');
+  const image = await loadImage(file);
+  return drawAsBase64(image, logoSize(image.naturalWidth, image.naturalHeight), type);
 }

@@ -32,7 +32,7 @@ export function shopAccent(env: ShopEnv, settings: Record<string, string>): { ac
   const warnedKey = `accent-warned:${raw}`;
   if (env.cache.get(warnedKey) === null) {
     env.withLock(() =>
-      logLine(env, 'warn', 'settings.get', `accent_color "${raw}" in Settings is not a color like #4F5D2F, so the default olive green is used.`),
+      logLine(env, 'warn', 'settings.get', `accent_color "${raw}" in Settings is not a color like #4F5D2F, so the default rust red is used.`),
     );
     env.cache.put(warnedKey, '1', THEME_CACHE_SECONDS);
   }
@@ -86,6 +86,11 @@ const oneOf = (...choices: string[]): Rule => (value) => {
   return choices.includes(trimmed) ? trimmed : refuse(`use one of: ${choices.join(', ')}.`);
 };
 
+const dateOrBlank: Rule = (value) => {
+  const trimmed = value.trim();
+  return trimmed === '' || /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : refuse('use a date like 2026-12-24, or leave it blank.');
+};
+
 const socialLinks: Rule = (value) => {
   let parsed: unknown;
   try {
@@ -131,6 +136,8 @@ const RULES: Record<string, Rule> = {
   currency: (value) => (/^[A-Z]{3}$/.test(value.trim().toUpperCase()) ? value.trim().toUpperCase() : refuse('use a 3-letter code like USD.')),
   accent_color: (value) => normalizeAccent(value) ?? refuse('use a color like #4F5D2F.'),
   announcement_on: yesNo,
+  announcement_from: dateOrBlank,
+  announcement_until: dateOrBlank,
   paused: yesNo,
   terms_required: yesNo,
   delivery_on: yesNo,
@@ -180,6 +187,11 @@ function checkValues(raw: Record<string, string | number | boolean>, current: Re
     } catch (error) {
       problems.push(`deposit_value: ${(error as Error).message}`);
     }
+  }
+  if (problems.length === 0 && ('announcement_from' in clean || 'announcement_until' in clean)) {
+    const from = clean.announcement_from ?? current.announcement_from ?? '';
+    const until = clean.announcement_until ?? current.announcement_until ?? '';
+    if (from !== '' && until !== '' && until < from) problems.push('The banner’s last day is before its first day.');
   }
   if (problems.length > 0) throw new ShopError('BAD_REQUEST', problems.join(' '));
   return clean;

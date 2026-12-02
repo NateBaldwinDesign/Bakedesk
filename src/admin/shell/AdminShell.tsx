@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { AppShell, Button, Center, Loader, Title, UnstyledButton } from '@mantine/core';
 import { ModalsProvider } from '@mantine/modals';
 import { useQuery } from '@tanstack/react-query';
-import { IconBread, IconCalendar, IconDots, IconPrinter, IconReceipt } from '@tabler/icons-react';
+import { IconBread, IconCalendar, IconPrinter, IconReceipt, IconSettings } from '@tabler/icons-react';
 import { Link, NavLink, Outlet, useOutletContext } from 'react-router';
 import { ApiError, ping } from '../../api/client';
 import { GOOGLE_CLIENT_ID, SHOP_ID } from '../../config';
@@ -12,9 +12,11 @@ import { NotSetUp } from '../../components/NotSetUp';
 import { OfflineBanner } from '../../components/OfflineBanner';
 import { StandalonePage } from '../../components/StandalonePage';
 import { saveShopTheme } from '../../theme/ShopThemeProvider';
-import { useShopSettings } from '../settings/settingsApi';
+import { logoUrl, useShopSettings } from '../settings/settingsApi';
+import { useShopIcon } from '../../components/useShopIcon';
 import { InstallBanner } from './InstallBanner';
 import { useIsWideScreen } from './useIsWideScreen';
+import { usePrefetchAdminData } from './usePrefetchAdminData';
 import classes from './AdminShell.module.css';
 
 // Signed-in bakers never see it, so it loads only when needed (admin bundle budget, plan Section 11).
@@ -27,12 +29,13 @@ export const ADMIN_TABS = [
   { to: '/admin/schedule', label: 'Schedule', Icon: IconCalendar },
   { to: '/admin/goods', label: 'Goods', Icon: IconBread },
   { to: '/admin/print', label: 'Print', Icon: IconPrinter },
-  { to: '/admin/more', label: 'More', Icon: IconDots },
+  { to: '/admin/more', label: 'Settings', Icon: IconSettings },
 ] as const;
 
 /**
  * The admin frame: shop name on top and the five main pages (plan Section 8), clear of the iPhone notch and home bar.
- * Phones get tabs at the bottom; tablets and wider screens get a side navigation.
+ * Phones get a floating pill of tabs at the bottom; tablets and wider screens get a side navigation with no
+ * background of its own, and the page floats in a rounded panel beside it (D-072).
  */
 export function AdminShell() {
   if (!SHOP_ID) {
@@ -97,14 +100,18 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
   useEffect(() => {
     if (savedTheme) saveShopTheme(shopId, savedTheme);
   }, [shopId, savedTheme]);
+  usePrefetchAdminData(shopId, settings.isSuccess);
+  useShopIcon(settings.data ? logoUrl(settings.data.settings) : '');
   const isWide = useIsWideScreen();
 
   return (
     <AppShell
       header={{ height: 'calc(3.5rem + env(safe-area-inset-top))' }}
       navbar={isWide ? { width: '15rem', breakpoint: 'sm' } : undefined}
-      footer={isWide ? undefined : { height: 'calc(4rem + env(safe-area-inset-bottom))' }}
+      footer={isWide ? undefined : { height: 'calc(4rem + max(0.75rem, env(safe-area-inset-bottom)))' }}
       padding="md"
+      withBorder={false}
+      className={classes.shell}
     >
       <AppShell.Header className={classes.header}>
         <Title order={1} size="h4" className={classes.title}>
@@ -135,12 +142,14 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
       )}
 
       <AppShell.Main className={classes.main}>
-        <div className={classes.content}>
-          <div className="bd-no-print">
-            <OfflineBanner />
-            <InstallBanner />
+        <div className={classes.panel}>
+          <div className={classes.content}>
+            <div className="bd-no-print">
+              <OfflineBanner />
+              <InstallBanner />
+            </div>
+            <Outlet context={{ shopId } satisfies AdminContext} />
           </div>
-          <Outlet context={{ shopId } satisfies AdminContext} />
         </div>
       </AppShell.Main>
     </AppShell>

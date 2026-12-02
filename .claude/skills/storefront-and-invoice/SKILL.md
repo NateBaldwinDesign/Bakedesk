@@ -21,6 +21,7 @@ Anyone on the internet can open these pages. They must be fast, safe and clear f
 8. Unknown invoice tokens show a friendly not-found page in the default theme. Never hint whether a token is close to a real one.
 9. The request form carries the abuse fields (hidden honeypot, elapsed time) and a short privacy note saying what is collected and why.
 10. Copy is warm and short, written for customers, never for the baker or a developer.
+12. The storefront page is made of full-width `Band`s (`src/storefront/Storefront.tsx`): backgrounds may fill the screen, content stays in the 72rem inner column and text in `classes.readable` (D-076). The request form and invoice stay a narrow column.
 11. Each page has one h1 (`ScreenPlaceholder order={1}` or `Title order={1}`).
 
 ## Tests

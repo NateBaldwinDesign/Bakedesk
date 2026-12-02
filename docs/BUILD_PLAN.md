@@ -130,7 +130,7 @@ The agent must pause for the owner:
 | UI layer | Mantine 9: core, hooks, form, dates, notifications, modals, store | ✅ |
 | Color engine | Chromagentic generates every color; installed from GitHub, pinned to a commit | ✅ |
 | Shop theme | Each baker picks one accent color, saved in their Sheet; the full palette is generated from it | ✅ |
-| Default look | Deep olive green accent (`#4F5D2F`) with muted, earthy neutrals | ✅ |
+| Default look | Rust red accent (`#A4462A`) with gray chrome that has a barely-there warm hint (D-071; was deep olive `#4F5D2F`) | ✅ |
 | Neutrals | Softly tinted by the baker's accent so the whole UI matches it | ✅ |
 | Color modes | Light and dark (system setting, or a per-device choice) | ✅ |
 | Where colors are built | In the shop's Apps Script, sent with storefront and invoice data | ✅ |
@@ -247,9 +247,9 @@ Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level f
 
 `setup()` creates every tab with headers, default Settings, the Drive folders (Section 7) and the triggers, and is safe to run twice.
 
-**Settings** (`key, value, public`): `business_name, tagline, about_text, about_image_file_id, policies_text, contact_email, contact_phone, social_links_json, timezone, currency, logo_file_id, cover_file_id, accent_color, announcement_text, announcement_on, paused, lead_time_days, max_orders_per_day, booking_horizon_months, deposit_mode (percent|flat|none), deposit_value, terms_text, terms_required, default_pickup_address, delivery_on, venmo_handle, cashapp_cashtag, paypal_handle, zelle_contact, payment_notes, order_counter, notify_email_on, push_provider (none|ntfy|onesignal), ntfy_topic, drive_root_id, drive_goods_photos_id, drive_inspiration_id, drive_recipes_id, drive_receipts_id, drive_backups_id, script_version, schema_version`. Only rows with `public = TRUE` reach the storefront. `contact_email` and `contact_phone` are what the baker chooses to show customers; they are blank by default and never filled from the owner's Google account. `social_links_json` is an array of up to 8 `{label, url}` pairs; the script accepts only `https://` URLs.
+**Settings** (`key, value, public`): `business_name, tagline, about_text, about_image_file_id, policies_text, contact_email, contact_phone, social_links_json, timezone, currency, logo_file_id, cover_file_id, accent_color, announcement_text, announcement_on, announcement_from, announcement_until, paused, lead_time_days, max_orders_per_day, booking_horizon_months, deposit_mode (percent|flat|none), deposit_value, terms_text, terms_required, default_pickup_address, delivery_on, venmo_handle, cashapp_cashtag, paypal_handle, zelle_contact, payment_notes, order_counter, notify_email_on, notify_sold_out_on, push_provider (none|ntfy|onesignal), ntfy_topic, drive_root_id, drive_goods_photos_id, drive_inspiration_id, drive_recipes_id, drive_receipts_id, drive_backups_id, script_version, schema_version`. Only rows with `public = TRUE` reach the storefront. `contact_email` and `contact_phone` are what the baker chooses to show customers; they are blank by default and never filled from the owner's Google account. `social_links_json` is an array of up to 8 `{label, url}` pairs; the script accepts only `https://` URLs.
 
-**`accent_color`** (public): the shop's one chosen color as `#RRGGBB`, default `#4F5D2F` (deep olive). It is the only color stored anywhere; every other color is generated from it (Section 15). On read, the script accepts `#RGB` or `#RRGGBB` (any case) and normalizes to uppercase `#RRGGBB`; anything else falls back to the default, writes a Log row, and shows the baker a 'Your accent color in the Sheet isn't valid' notice under More. The v2 keys `brand_primary` and `brand_background` are removed; if a v2 sheet has `brand_primary`, the migration copies it into `accent_color`.
+**`accent_color`** (public): the shop's one chosen color as `#RRGGBB`, default `#A4462A` (rust red, D-071). It is the only color stored anywhere; every other color is generated from it (Section 15). On read, the script accepts `#RGB` or `#RRGGBB` (any case) and normalizes to uppercase `#RRGGBB`; anything else falls back to the default, writes a Log row, and shows the baker a 'Your accent color in the Sheet isn't valid' notice under More. The v2 keys `brand_primary` and `brand_background` are removed; if a v2 sheet has `brand_primary`, the migration copies it into `accent_color`.
 
 **Categories:** `category_id, name, description, sort, active`
 
@@ -265,11 +265,15 @@ Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level f
 
 **BlockedDates:** `date, reason`
 
+**Drops** (pre-orders, D-082): `drop_id, name, message, pickup_date, opens_on, closes_on, goods_json, ended`. `goods_json` lists each good with optional `minQty`, `maxQty` and `qty` (how many in all). An order from a drop stores its `drop_id`.
+
+**Messages** (Message to order, D-083): `message_id, good_id, good_name, name, email, phone, message, answered, created_at, updated_at`. Written by the public `message.send`; the baker reads them on Settings > Messages.
+
 **Adjustments:** `adj_id, name, kind (tax|fee|discount), mode (flat|percent), amount, taxable (fees only), coupon_code, active, auto_apply`
 
 **Customers:** `customer_id, name, email, phone, notes_internal, first_order_date` (upserted by email or phone on each order)
 
-**Orders:** `order_id, order_number, status, source (customer_form|manual|instant), customer_id, customer_name, customer_email, customer_phone, due_date, due_time, fulfillment (pickup|delivery|shipping), address, answers_json, customer_notes, internal_notes, photo_file_ids, subtotal, adjustments_json, total, deposit_required, amount_paid, balance_due, invoice_token, invoice_sent_at, invoice_first_viewed_at, customer_marked_paid_at, paid_at, completed_at, receipt_pdf_file_id`
+**Orders:** `order_id, order_number, status, source (customer_form|manual|instant), customer_id, customer_name, customer_email, customer_phone, due_date, due_time, fulfillment (pickup|delivery|shipping), address, answers_json, customer_notes, internal_notes, photo_file_ids, subtotal, adjustments_json, total, deposit_required, amount_paid, balance_due, invoice_token, invoice_sent_at, invoice_first_viewed_at, customer_marked_paid_at, paid_at, completed_at, receipt_pdf_file_id, canceled_by_customer_at, balance_reminded_at, pickup_reminded_at, drop_id`
 
 **OrderItems:** `order_id, line_no, good_id, good_name (snapshot), variant, qty, unit_price, line_total, item_note, due_date, order_status`. The last two columns are copies the script refreshes on every order change, so the baker can build their own pivot tables and reports directly in Sheets. Custom one-off lines (no good) are allowed on manual orders.
 
@@ -293,7 +297,7 @@ Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level f
 
 A **shop** = one Google Sheet + one Drive folder tree + one Apps Script web app deployment, all owned by one baker. The **shop ID** is the deployment ID taken from the web app URL `https://script.google.com/macros/s/ID/exec`. The app validates the ID against a strict pattern and only ever calls URLs of exactly that form, so a crafted link cannot point the app at an arbitrary server. v1 has one shop: its web app URL is the `SHOP_URL` repository variable, read at build time, and an empty or invalid value shows 'This shop isn't set up yet' instead of calling anything. Customers reach the shop at the site's home page. Every API call still takes the shop ID as a parameter, and session tokens are stored by shop ID, so more shops can be added later. v1 supports consumer Google accounts; Workspace domains that block public web apps are unsupported.
 
-**Endpoint classes:** *public* (no auth): `ping`, `storefront.get`, `order.submit`, `invoice.get`, `invoice.markSent`. *Admin* (session token required): everything else.
+**Endpoint classes:** *public* (no auth): `ping`, `storefront.get`, `order.submit`, `message.send` (D-083), `invoice.get`, `invoice.markSent`. *Admin* (session token required): everything else.
 
 ### 5.2 Google sign-in with a long-lived session
 
@@ -437,7 +441,7 @@ The Print tab opens a **Print Center** with two reports: the **Open Orders sheet
 
 - The preview uses the same React components as the printout, styled by `print.css`. The Print button calls `window.print()`, which opens the iPhone print sheet (AirPrint, or Save as PDF from the share control).
 - `@media print` hides all app chrome. Set `@page` margins to 0.4 in and request landscape for the Open Orders sheet. iPhone WebKit may ignore the orientation hint, so design both reports to read well in portrait; treat portrait as the guaranteed baseline and verify in spike S4.
-- Report titles and the shop name in Bitter (the heading font), table text in the system font.
+- Report titles and the shop name in Caladea (the heading font), table text in Source Sans 3 (the body font) (D-071).
 - Black on white, at least 10 pt, 1 px table borders, whatever the shop's accent color or the device's color scheme. `print.css` resets Mantine's color variables to black and white inside `@media print`; this is the one place color literals are allowed.
 - The header row repeats on every page (`thead` as `table-header-group`), rows never split across pages, and day headings stay with their first row.
 - Header: shop name, report title, filter summary and printed timestamp. Footer: totals.
@@ -487,8 +491,9 @@ Goods: Chocolate Chip Cookies ($18 per dozen, 12 pieces per dozen), Snickerdoodl
 
 ### 10.1 Customer storefront (`#/`, the home page)
 
-- Loads `storefront.get` (cached) behind a skeleton screen, and applies the shop theme it returns (Section 15.5). Header shows shop name, tagline, cover image, the announcement banner when on, and a notice when orders are paused (menu stays visible, the request button is disabled).
-- **Page order:** header, announcement, Featured, the menu by category, About, Policies and FAQ (FAQ as an `Accordion`), Contact and social links, then a footer with the shop name and a small 'Baker sign-in' link to `#/admin`. Sections with no content are hidden. A short in-page menu jumps to Menu, About, FAQ and Contact (buttons that scroll; hash links would fight the router).
+- Loads `storefront.get` (cached) behind a skeleton screen, and applies the shop theme it returns (Section 15.5). A sticky header bar shows the shop logo (if any), the shop name and the section links (SF-01); the cover image sits above it and the tagline just below. The page also shows the announcement banner when on, and a notice when orders are paused (menu stays visible, the request button is disabled).
+- **Page order:** header, announcement, Featured items, the menu by category, About, Policies and FAQ (FAQ as an `Accordion`), Contact and social links, then a footer with the shop name and a small 'Baker sign-in' link to `#/admin`. Sections with no content are hidden. The header's tab-style links jump to Featured items, Menu, About, FAQ and Contact (buttons that scroll; hash links would fight the router) and underline the section in view. On phones they sit behind a menu button that opens a side drawer. Featured goods also stay in the Menu.
+- The shop logo is also the browser tab icon and the iPhone Home Screen icon (SF-01). The installed-app icon on Android and desktop stays the BakeDesk icon, because the web app manifest is fixed when the site is built.
 - Goods grid with category chips, in the baker's `sort` order. Images load lazily from each good's `image_url` at a fixed aspect ratio with alt text. Price display: fixed price as the price, variable as 'starting at', none as 'ask the baker'.
 - Good sheet: description, allergens, option pickers, a quantity stepper honoring minimum, maximum and step, an item note, and 'Add to request'.
 - The request cart lives in memory and `sessionStorage` and shows an estimated total labeled as an estimate the baker confirms.
@@ -675,7 +680,7 @@ Pin one exact version for every `@mantine/*` package and upgrade them together. 
 | Tap targets of at least 44 px | Default `size` for `Button`, `ActionIcon`, `SegmentedControl`, `Tabs`, `Chip`, `Checkbox`, `Radio`, `Switch` and inputs set so the hit area is at least 44 px; where a Mantine size is smaller, set the component's height variable in `theme.components`. A test renders each and checks the computed size. |
 | Input text at least 16 px | `TextInput`, `Textarea`, `NumberInput`, `Select`, `Autocomplete`, `PasswordInput`, `DatePickerInput` and `TimeInput` default to a size whose font size is 16 px, or override `--input-fz` to `16px`. A test checks it. |
 | Legible at larger text sizes | Font sizes in `rem`; `scale: 1`; no fixed heights on text containers |
-| One look | `fontFamily` is the system stack; headings use the self-hosted Bitter slab serif, the only font download (D-042); radius grows with size (controls `md` 10 px, cards `lg` 14 px, sheets `xl` 20 px); badges are soft (`light`) in sentence case; `defaultRadius: 'md'`; `cursorType: 'pointer'`; `respectReducedMotion: true`; `focusRing: 'auto'` |
+| One look | Body text is the self-hosted Source Sans 3 and headings are the self-hosted Caladea, the only font downloads (D-071); buttons, chips, badges and segmented controls are pills; other radius grows with size (inputs `md` 10 px, cards `lg` 14 px, sheets `xl` 20 px); badges are soft (`light`) in sentence case; `defaultRadius: 'md'`; `cursorType: 'pointer'`; `respectReducedMotion: true`; `focusRing: 'auto'` |
 | Colors | `primaryColor: 'accent'`, `autoContrast: false` (contrast comes from Chromagentic), and no color values in this file |
 
 ### 14.3 Component choices
@@ -714,13 +719,13 @@ Use the Mantine component before writing a custom one. Custom components live in
 - Use Mantine's `classNames` and `vars` to restyle a component part; never target Mantine's internal class names.
 - Every icon-only control has an `aria-label`. Every input has a visible `label`.
 - Status chips pair color with text, never color alone.
-- The look is a "farmstand market sign" (D-042): one bold Bitter title per screen, everything else quiet. Thin lines instead of shadows, tint instead of fill. A filled button means the screen's one main action; other actions are `light`, `default` or `subtle`. Lists of records are iOS-style grouped lists with inset dividers. Motion only answers a tap.
+- The look (D-042, revised by D-071 and D-072): one bold Caladea title per screen, everything else quiet. No lines between areas: background color and soft shadows separate them, and dividers are faint. Tint instead of fill. A filled button means the screen's one main action; other actions are `light`, `default` or `subtle`. Lists of records are iOS-style grouped lists with inset dividers. Motion only answers a tap.
 
 ## 15. Theming and color: Chromagentic in Mantine
 
 ### 15.1 Goal
 
-Each baker picks **one accent color**. It is saved in their Google Sheet (`accent_color`, Section 4). Chromagentic turns it into a complete, accessible color system for light and dark mode: an accent scale, accent states, matching neutrals for backgrounds, surfaces, text and borders, and error, success, warning and info colors that suit the accent and stay distinguishable for color-blind people. That system becomes the Mantine theme, so every component, the storefront, the invoice page and emails use the baker's colors. The default is a deep olive green (`#4F5D2F`) with muted, earthy neutrals.
+Each baker picks **one accent color**. It is saved in their Google Sheet (`accent_color`, Section 4). Chromagentic turns it into a complete, accessible color system for light and dark mode: an accent scale, accent states, matching neutrals for backgrounds, surfaces, text and borders, and error, success, warning and info colors that suit the accent and stay distinguishable for color-blind people. That system becomes the Mantine theme, so every component, the storefront, the invoice page and emails use the baker's colors. The default is rust red (`#A4462A`); the neutrals are gray with a barely-there warm hint, whatever the accent (D-071).
 
 ### 15.2 Pipeline
 
@@ -747,7 +752,7 @@ flowchart LR
 | Setting | Value | Why |
 | --- | --- | --- |
 | `colors.brand` | The accent | The one chosen color |
-| `colors.neutral` | Three key colors derived from the accent in OKLCH: the accent's hue, nudged up to 25° toward a warm earth hue (about 70°) so neutrals read as earthy rather than cold; chroma capped low (about 0.012 at the light and dark ends, 0.02 in the middle); lightness about 0.96, 0.55 and 0.20. When the accent is nearly gray (chroma under 0.02), use the earth hue itself. | Neutrals follow the baker's color but stay muted and earthy |
+| `colors.neutral` | Three fixed key colors in OKLCH, the same for every accent: hue 70 (a warm earth hue), chroma 0.004, 0.006 and 0.004, lightness 0.96, 0.55 and 0.20 (D-071; before, the hue followed the accent). | The app chrome is gray with a barely-there warm hint, so the accent is the only color |
 | `background` | `{ color: 'neutral' }` | Backgrounds and surfaces are tinted by the neutral |
 | `roles` | `text`, `text-subtle`, `text-disabled`, `border`, `border-strong`, `accent` with states `hover` and `active`, `text-on-accent` | The roles Mantine needs (15.5) |
 | `status` | `true` | Error, success, warning and info harmonized with the accent and checked for color blindness, each with `-background` and `-border` |

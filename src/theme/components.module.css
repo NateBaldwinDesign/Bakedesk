@@ -32,11 +32,6 @@
   color: var(--bd-color-text-on-accent);
 }
 
-/* Cards, sheets, menus and dialogs sit on the shop's raised surface (plan Section 15.5). */
-.raised {
-  background-color: var(--bd-color-surface-raised);
-}
-
 /* Sentence-case badges (Mantine's are uppercase, a Material look). */
 .badge {
   text-transform: none;
@@ -44,7 +39,7 @@
   font-weight: 600;
 }
 
-/* Large Bitter headings sit a little tighter, like lettering on a sign. */
+/* Large Caladea headings sit a little tighter. */
 .title {
   letter-spacing: -0.01em;
 }

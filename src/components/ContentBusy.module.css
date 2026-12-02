@@ -1,0 +1,8 @@
+/* Pinned to the content area that the app frame leaves between its bars, so the navigation stays usable. */
+.root {
+  position: fixed;
+  top: var(--app-shell-header-offset, 0rem);
+  left: var(--app-shell-navbar-offset, 0rem);
+  right: 0;
+  bottom: var(--app-shell-footer-offset, 0rem);
+}

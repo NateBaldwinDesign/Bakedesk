@@ -1,0 +1,127 @@
+/**
+ * Drops (BK-02, D-082): `drops.list` and `drops.save` for the baker, plus the reads the storefront and
+ * `order.submit` use. A drop sells chosen goods for one pickup day while it's open; its orders are paid straight away.
+ */
+import { z } from 'zod';
+import { dropsListDataSchema, dropItemSchema, dropsSavePayload, type Drop, type DropsListData } from '../../src/logic/dropContracts';
+import { dropDatesProblem, dropState } from '../../src/logic/drops';
+import { boolCell, dateCell, textCell } from '../../src/logic/sheetCells';
+import { ShopError, type ShopEnv } from './Env';
+import { readGoods } from './Goods';
+import { itemsByOrder, orderRow } from './Orders';
+import { shopToday } from './Schedule';
+import { clearStorefrontCache, readSettings } from './Settings';
+import { appendRow, logSkipped, newId, parsePayload, readTable, updateRow } from './Table';
+
+const goodsCell = textCell.transform((text, ctx) => {
+  try {
+    const parsed = z.array(dropItemSchema).safeParse(JSON.parse(text || '[]'));
+    if (parsed.success) return parsed.data;
+  } catch {
+    // Reported below.
+  }
+  ctx.addIssue({ code: 'custom', message: 'goods_json isn’t a list of goods BakeDesk can read' });
+  return z.NEVER;
+});
+
+const dropRow = z.object({
+  drop_id: textCell.pipe(z.string().min(1, 'is empty')),
+  name: textCell,
+  message: textCell,
+  pickup_date: dateCell.pipe(z.string({ message: 'needs a pickup date' })),
+  opens_on: dateCell.pipe(z.string({ message: 'needs an opening date' })),
+  closes_on: dateCell.pipe(z.string({ message: 'needs a closing date' })),
+  goods_json: goodsCell,
+  ended: boolCell,
+});
+
+/** Every drop the Sheet holds, newest pickup first. Rows BakeDesk can't read are noted in the Log. */
+export function readDrops(env: ShopEnv, action: string): Drop[] {
+  const read = readTable(env, 'Drops', dropRow);
+  logSkipped(env, action, read);
+  return read.rows
+    .map((row) => ({
+      dropId: row.drop_id,
+      name: row.name,
+      message: row.message,
+      pickupDate: row.pickup_date,
+      opensOn: row.opens_on,
+      closesOn: row.closes_on,
+      goods: row.goods_json,
+      ended: row.ended,
+    }))
+    .sort((a, b) => b.pickupDate.localeCompare(a.pickupDate));
+}
+
+/** How many of each good the drop's orders hold, leaving out canceled ones. */
+export function droppedQty(env: ShopEnv): Map<string, Record<string, number>> {
+  const items = itemsByOrder(env);
+  const byDrop = new Map<string, Record<string, number>>();
+  for (const order of readTable(env, 'Orders', orderRow).rows) {
+    if (order.drop_id === '' || order.status === 'Canceled') continue;
+    const counts = byDrop.get(order.drop_id) ?? {};
+    for (const item of items.get(order.order_id) ?? []) {
+      if (item.good_id !== '') counts[item.good_id] = (counts[item.good_id] ?? 0) + (item.qty ?? 0);
+    }
+    byDrop.set(order.drop_id, counts);
+  }
+  return byDrop;
+}
+
+export function listDrops(env: ShopEnv): DropsListData {
+  const ordered = droppedQty(env);
+  return dropsListDataSchema.parse({
+    drops: readDrops(env, 'drops.list').map((drop) => ({ ...drop, ordered: ordered.get(drop.dropId) ?? {} })),
+    today: shopToday(env, readSettings(env)),
+  });
+}
+
+export function saveDrop(payload: unknown, env: ShopEnv): DropsListData {
+  const input = parsePayload(dropsSavePayload, payload);
+  const datesProblem = dropDatesProblem(input);
+  if (datesProblem) throw new ShopError('BAD_REQUEST', datesProblem);
+  env.withLock(() => {
+    const goods = new Map(readGoods(env, 'drops.save').rows.map((good) => [good.goodId, good]));
+    const seen = new Set<string>();
+    for (const item of input.goods) {
+      const good = goods.get(item.goodId);
+      if (!good || good.status === 'Archived') throw new ShopError('BAD_REQUEST', 'One of the goods in this drop isn’t in your Goods anymore.');
+      if (seen.has(item.goodId)) throw new ShopError('BAD_REQUEST', `${good.name} is in this drop twice.`);
+      seen.add(item.goodId);
+      if (good.priceType !== 'fixed' || good.price === null) {
+        throw new ShopError('BAD_REQUEST', `${good.name} needs a set price to be in a drop, because customers pay right away.`);
+      }
+      if (item.minQty !== null && item.maxQty !== null && item.minQty > item.maxQty) {
+        throw new ShopError('BAD_REQUEST', `The most for ${good.name} can’t be less than the least.`);
+      }
+    }
+    const today = shopToday(env, readSettings(env));
+    const drops = readDrops(env, 'drops.save');
+    const existing = drops.find((drop) => drop.dropId === input.dropId);
+    if (input.dropId !== '' && !existing) throw new ShopError('NOT_FOUND', 'That drop isn’t in your Sheet anymore.');
+    if (!input.ended) {
+      for (const other of drops) {
+        if (other.dropId === input.dropId || dropState(other, today) === 'closed') continue;
+        const shared = other.goods.find((item) => seen.has(item.goodId));
+        if (shared) {
+          throw new ShopError('CONFLICT', `${goods.get(shared.goodId)?.name ?? 'A good'} is already in the drop “${other.name}”. A good can be in one drop at a time.`);
+        }
+      }
+    }
+    const now = env.now().toISOString();
+    const values = {
+      name: input.name,
+      message: input.message,
+      pickup_date: input.pickupDate,
+      opens_on: input.opensOn,
+      closes_on: input.closesOn,
+      goods_json: JSON.stringify(input.goods),
+      ended: input.ended,
+      updated_at: now,
+    };
+    if (existing) updateRow(env, 'Drops', 'drop_id', existing.dropId, values);
+    else appendRow(env, 'Drops', { drop_id: newId(env, 'drop'), ...values, created_at: now });
+    clearStorefrontCache(env);
+  });
+  return listDrops(env);
+}

@@ -168,6 +168,7 @@ describe('GoodEditorScreen', () => {
     await user.type(screen.getByRole('textbox', { name: 'Option name' }), 'Flavor');
     await user.type(screen.getByRole('textbox', { name: 'Choice' }), 'Chocolate');
     await user.type(screen.getByRole('textbox', { name: 'Price change' }), '2');
+    await user.click(screen.getByRole('radio', { name: /Certain days of the week/ }));
     await user.click(screen.getByRole('checkbox', { name: 'Fri' }));
     await user.click(screen.getByRole('switch', { name: /Featured/ }));
 
@@ -217,6 +218,58 @@ describe('GoodEditorScreen', () => {
     await waitFor(() =>
       expect(sentRequests(shop).find((request) => request.action === 'goods.save')?.payload).toMatchObject({ good: { categoryId: '' } }),
     );
+  });
+
+  it('adds dates by range and removes single days (BK-05)', async () => {
+    const shop = stubShop({
+      'goods.list': ok(data([good({ availableDates: ['2026-12-24'] })])),
+      'goods.save': ok({ ...data([good()]), goodId: 'g1' }),
+    });
+    renderAt('/admin/goods/g1', { colorScheme: 'dark', accent: '#2255aa' });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'Sale settings' }));
+    expect(screen.getByRole('radio', { name: /Certain dates/ })).toBeChecked();
+
+    await user.click(await screen.findByRole('button', { name: 'Monday, December 28, 2026' }));
+    await user.click(screen.getByRole('button', { name: 'Wednesday, December 30, 2026' }));
+    expect(screen.getByText('4 dates')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove Thursday, December 24' }));
+    await user.click(screen.getByRole('button', { name: 'Save good' }));
+
+    await screen.findByText('Sourdough saved', {}, { timeout: 4000 });
+    expect(sentRequests(shop).find((request) => request.action === 'goods.save')?.payload).toMatchObject({
+      good: { availableDates: ['2026-12-28', '2026-12-29', '2026-12-30'], availableWeekdays: [] },
+    });
+  });
+
+  it('clears both lists when the good is offered every open day (BK-05)', async () => {
+    const shop = stubShop({
+      'goods.list': ok(data([good({ availableWeekdays: [5, 6] })])),
+      'goods.save': ok({ ...data([good()]), goodId: 'g1' }),
+    });
+    renderAt('/admin/goods/g1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'Sale settings' }));
+    expect(screen.getByRole('checkbox', { name: 'Fri' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: /Every open day/ }));
+    expect(screen.queryByRole('checkbox', { name: 'Fri' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save good' }));
+
+    await screen.findByText('Sourdough saved', {}, { timeout: 4000 });
+    expect(sentRequests(shop).find((request) => request.action === 'goods.save')?.payload).toMatchObject({
+      good: { availableDates: [], availableWeekdays: [] },
+    });
+  });
+
+  it('asks for a day of the week before saving (BK-05)', async () => {
+    const shop = stubShop({ 'goods.list': ok(data([good()])) });
+    renderAt('/admin/goods/g1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'Sale settings' }));
+    await user.click(screen.getByRole('radio', { name: /Certain days of the week/ }));
+    await user.click(screen.getByRole('button', { name: 'Save good' }));
+    expect(screen.getByText('Pick at least one day of the week.')).toBeInTheDocument();
+    expect(sentRequests(shop).some((request) => request.action === 'goods.save')).toBe(false);
   });
 
   it('says when the good isn’t in the Sheet', async () => {

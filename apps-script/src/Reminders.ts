@@ -4,6 +4,7 @@
  * day: those stay for invoices and owner alerts.
  */
 import { z } from 'zod';
+import { completesToday } from '../../src/logic/autoComplete';
 import { boolCell } from '../../src/logic/sheetCells';
 import { ordersMarkRemindedPayload, type OrdersMarkRemindedData } from '../../src/logic/orderContracts';
 import { remindersDue, type ReminderKind, type ReminderSwitches } from '../../src/logic/reminders';
@@ -12,9 +13,10 @@ import { alertOwner } from './Alerts';
 import type { ShopEnv } from './Env';
 import { emailCustomer, emailLook, orderLink, reminderEmail } from './Notify';
 import { findOrder, orderRow, type OrderRow } from './Orders';
+import { writeOrder } from './Payments';
 import { shopToday } from './Schedule';
 import { readSettings } from './Settings';
-import { parsePayload, updateRow, type RowValues } from './Table';
+import { logLine, parsePayload, updateRow, type RowValues } from './Table';
 
 /** Owner's choice: the last 10 emails of the day stay for invoices and owner alerts (D-067). */
 export const EMAIL_RESERVE = 10;
@@ -56,6 +58,27 @@ const stamps = (kinds: readonly ReminderKind[], now: string): RowValues<'Orders'
 export interface ReminderRun {
   sent: number;
   waiting: number;
+}
+
+/** BK-01: Paid and Confirmed orders whose date has passed become Complete. Returns how many changed. */
+export function runAutoComplete(env: ShopEnv): number {
+  return env.withLock((): number => {
+    const today = shopToday(env, readSettings(env));
+    const numbers: string[] = [];
+    for (const raw of env.tabs.readRows('Orders')) {
+      const parsed = orderRow.safeParse(raw);
+      if (!parsed.success) continue;
+      const row = parsed.data;
+      if (!completesToday({ status: row.status, dueDate: row.due_date }, today)) continue;
+      writeOrder(env, row, 'Complete');
+      numbers.push(row.order_number);
+    }
+    if (numbers.length > 0) {
+      const what = numbers.length === 1 ? '1 past order' : `${numbers.length} past orders`;
+      logLine(env, 'info', 'dailyReminders', `Marked ${what} complete: ${numbers.join(', ')}.`);
+    }
+    return numbers.length;
+  });
 }
 
 /** Run by the daily trigger at 8 am: emails every reminder due today, once. */

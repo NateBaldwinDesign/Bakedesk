@@ -1,6 +1,6 @@
 /** The Orders list and order detail, through the shop script (plan Section 8). */
 import { useSyncExternalStore } from 'react';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
 import {
   editorDataSchema,
@@ -41,12 +41,18 @@ export function useLatestRequestCount(shopId: string): number | undefined {
   );
 }
 
-export function useOrders(shopId: string, view: OrderView, search: string) {
-  return useQuery({
+/** One Orders list; shared by the list screen and background loading (D-073). */
+export const ordersListQuery = (shopId: string, view: OrderView, search: string) =>
+  queryOptions({
     queryKey: [...ordersKey(shopId), 'list', view, search],
     queryFn: async ({ signal }) =>
       (await adminCall(shopId, 'orders.list', { schema: ordersListDataSchema, payload: { view, search }, signal })).data,
     retry: worthRetrying,
+  });
+
+export function useOrders(shopId: string, view: OrderView, search: string) {
+  return useQuery({
+    ...ordersListQuery(shopId, view, search),
     refetchInterval: ORDERS_POLL_MS,
     // Keeps the last list on screen while another segment or search loads.
     placeholderData: keepPreviousData,

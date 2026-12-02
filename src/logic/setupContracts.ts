@@ -4,6 +4,7 @@
  * don't download them (D-033).
  */
 import { z } from 'zod';
+import { base64Length, JPEG_BASE64, PNG_BASE64 } from './drive';
 
 const name = z.string().trim().min(1, 'Add a name.').max(80, 'Keep the name under 80 characters.');
 const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-24.');
@@ -101,6 +102,18 @@ export const blockedSavePayload = z.object({
 export const settingsSavePayload = z.object({
   values: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
 });
+
+/** The shop logo is small; the app shrinks it before sending. */
+export const MAX_LOGO_BYTES = 1024 * 1024;
+
+/** A new shop logo. PNG keeps see-through backgrounds; the app turns SVG logos into PNG first. */
+export const settingsUploadLogoPayload = z.object({
+  image: z
+    .string()
+    .max(base64Length(MAX_LOGO_BYTES), 'That logo is too big. Try a smaller one.')
+    .refine((image) => JPEG_BASE64.test(image) || PNG_BASE64.test(image), 'The logo must be a JPEG, PNG or SVG image.'),
+});
+export type SettingsUploadLogoInput = z.infer<typeof settingsUploadLogoPayload>;
 
 export const checkUpdateDataSchema = z.object({
   scriptVersion: z.string(),

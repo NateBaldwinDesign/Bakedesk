@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitWithin } from './photo';
+import { fitWithin, LOGO_MAX_SIDE, logoOutputType, logoSize } from './photo';
 
 describe('fitWithin', () => {
   it('shrinks the longer side to the limit and keeps the shape', () => {
@@ -9,5 +9,20 @@ describe('fitWithin', () => {
 
   it('never enlarges a small photo', () => {
     expect(fitWithin(800, 600)).toEqual({ width: 800, height: 600 });
+  });
+});
+
+describe('logo files (SF-01)', () => {
+  it('keeps JPEG, turns PNG and SVG into PNG, and refuses anything else', () => {
+    expect(logoOutputType('image/jpeg')).toBe('image/jpeg');
+    expect(logoOutputType('image/png')).toBe('image/png');
+    expect(logoOutputType('image/svg+xml')).toBe('image/png');
+    expect(logoOutputType('image/gif')).toBeNull();
+    expect(logoOutputType('')).toBeNull();
+  });
+
+  it('fits big logos in 512 px and draws an SVG with no size as a square', () => {
+    expect(logoSize(2000, 1000)).toEqual({ width: LOGO_MAX_SIDE, height: 256 });
+    expect(logoSize(0, 0)).toEqual({ width: LOGO_MAX_SIDE, height: LOGO_MAX_SIDE });
   });
 });

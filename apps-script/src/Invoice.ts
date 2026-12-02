@@ -88,7 +88,8 @@ function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
     amountDue: due,
     paymentMethods: payNow ? paymentHandles(settings) : [],
     paymentNotes: payNow ? (settings.payment_notes ?? '').trim() : '',
-    canCancel: customerCanCancel(order.status, paid),
+    // Drop orders are paid for a set bake, so only the baker can cancel them (D-082).
+    canCancel: order.drop_id === '' && customerCanCancel(order.status, paid),
   };
 }
 
@@ -133,7 +134,7 @@ export function cancelOrder(payload: unknown, env: ShopEnv): InvoiceData {
   const { token } = parsePayload(invoiceCancelPayload, payload);
   return env.withLock((): InvoiceData => {
     const order = findByToken(env, token);
-    if (!customerCanCancel(order.status, paidSoFar(env, order.order_id))) {
+    if (order.drop_id !== '' || !customerCanCancel(order.status, paidSoFar(env, order.order_id))) {
       throw new ShopError('BAD_REQUEST', 'This order can’t be canceled here anymore. Please contact the shop.');
     }
     writeOrder(env, order, 'Canceled', { canceled_by_customer_at: env.now().toISOString() });

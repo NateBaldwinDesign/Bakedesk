@@ -34,6 +34,8 @@ export interface GoodFormValues {
   maxQty: Amount;
   qtyStep: Amount;
   options: OptionValues[];
+  /** Which list applies (BK-05); the other lists are cleared on save. "any" means every open day. */
+  availableWhen: AvailableWhen;
   availableDates: string[];
   /** Weekday numbers as text, for Mantine's Chip group; 0 is Sunday. */
   availableWeekdays: string[];
@@ -43,6 +45,11 @@ export interface GoodFormValues {
   allowInspirationPhotos: boolean;
   featured: boolean;
 }
+
+export type AvailableWhen = 'any' | 'weekdays' | 'dates';
+
+/** The most dates one good can list; the shop script refuses more. */
+export const MAX_AVAILABLE_DATES = 60;
 
 let nextKey = 0;
 const newKey = () => `item-${(nextKey += 1)}`;
@@ -71,6 +78,7 @@ export const blankGood = (): GoodFormValues => ({
   maxQty: '',
   qtyStep: '',
   options: [],
+  availableWhen: 'any',
   availableDates: [],
   availableWeekdays: [],
   stockMode: 'none',
@@ -91,6 +99,32 @@ export function matchCategory(categoryId: string, categories: { categoryId: stri
     categories.find((category) => category.categoryId === value) ??
     categories.find((category) => category.name.trim().toLowerCase() === value.toLowerCase());
   return match?.categoryId ?? '';
+}
+
+const weekdayOf = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
+
+/**
+ * The editor shows one way of choosing days. A good saved with both lists is offered only on its dates that fall on
+ * its weekdays, so it opens with just those dates, which keeps it exactly as available as before.
+ */
+function availability(good: GoodRecord): Pick<GoodFormValues, 'availableWhen' | 'availableDates' | 'availableWeekdays'> {
+  const { availableDates: dates, availableWeekdays: weekdays } = good;
+  if (dates.length > 0) {
+    const kept = weekdays.length > 0 ? dates.filter((date) => weekdays.includes(weekdayOf(date))) : dates;
+    return { availableWhen: 'dates', availableDates: [...kept], availableWeekdays: [] };
+  }
+  return { availableWhen: weekdays.length > 0 ? 'weekdays' : 'any', availableDates: [], availableWeekdays: weekdays.map(String) };
+}
+
+/** Adds every day from `start` to `end` (either order). A range that would go past the limit changes nothing. */
+export function addDateRange(dates: readonly string[], start: string, end: string): { dates: string[]; tooMany: boolean } {
+  const [first, last] = start <= end ? [start, end] : [end, start];
+  const all = new Set(dates);
+  for (let day = new Date(`${first}T12:00:00Z`); day.toISOString().slice(0, 10) <= last; day.setUTCDate(day.getUTCDate() + 1)) {
+    all.add(day.toISOString().slice(0, 10));
+    if (all.size > MAX_AVAILABLE_DATES) return { dates: [...dates], tooMany: true };
+  }
+  return { dates: [...all].sort(), tooMany: false };
 }
 
 export function goodValues(good: GoodRecord): GoodFormValues {
@@ -115,8 +149,7 @@ export function goodValues(good: GoodRecord): GoodFormValues {
       required: group.required,
       choices: group.choices.map((choice) => ({ key: newKey(), label: choice.label, priceChange: toDollars(choice.priceChange) })),
     })),
-    availableDates: [...good.availableDates],
-    availableWeekdays: good.availableWeekdays.map(String),
+    ...availability(good),
     stockMode: good.stockMode,
     stock: orBlank(good.stock),
     instantInvoice: good.instantInvoice,
@@ -147,8 +180,8 @@ export function toGoodPayload(values: GoodFormValues, goodId: string | undefined
       required: group.required,
       choices: group.choices.map((choice) => ({ label: choice.label.trim(), priceChange: toCents(choice.priceChange) ?? 0 })),
     })),
-    availableDates: [...values.availableDates].sort(),
-    availableWeekdays: values.availableWeekdays.map(Number).sort((a, b) => a - b),
+    availableDates: values.availableWhen === 'dates' ? [...values.availableDates].sort() : [],
+    availableWeekdays: values.availableWhen === 'weekdays' ? values.availableWeekdays.map(Number).sort((a, b) => a - b) : [],
     stockMode: values.stockMode,
     stock: values.stockMode === 'none' ? null : orNull(values.stock),
     instantInvoice: values.instantInvoice,
@@ -169,6 +202,10 @@ export const goodRules = {
     value !== '' && values.minQty !== '' && values.minQty > value ? 'The largest order can’t be less than the smallest.' : null,
   stock: (value: Amount, values: GoodFormValues) =>
     values.stockMode !== 'none' && value === '' ? 'Add how many you can make.' : null,
+  availableWeekdays: (value: string[], values: GoodFormValues) =>
+    values.availableWhen === 'weekdays' && value.length === 0 ? 'Pick at least one day of the week.' : null,
+  availableDates: (value: string[], values: GoodFormValues) =>
+    values.availableWhen === 'dates' && value.length === 0 ? 'Add at least one date.' : null,
   options: {
     name: (value: string, values: GoodFormValues) => {
       if (value.trim() === '') return 'Give the option a name, like Flavor.';

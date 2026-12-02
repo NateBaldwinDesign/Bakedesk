@@ -2,7 +2,7 @@
 
 ### 15.1 Goal
 
-Each baker picks **one accent color**. It is saved in their Google Sheet (`accent_color`, Section 4). Chromagentic turns it into a complete, accessible color system for light and dark mode: an accent scale, accent states, matching neutrals for backgrounds, surfaces, text and borders, and error, success, warning and info colors that suit the accent and stay distinguishable for color-blind people. That system becomes the Mantine theme, so every component, the storefront, the invoice page and emails use the baker's colors. The default is a deep olive green (`#4F5D2F`) with muted, earthy neutrals.
+Each baker picks **one accent color**. It is saved in their Google Sheet (`accent_color`, Section 4). Chromagentic turns it into a complete, accessible color system for light and dark mode: an accent scale, accent states, matching neutrals for backgrounds, surfaces, text and borders, and error, success, warning and info colors that suit the accent and stay distinguishable for color-blind people. That system becomes the Mantine theme, so every component, the storefront, the invoice page and emails use the baker's colors. The default is rust red (`#A4462A`); the neutrals are gray with a barely-there warm hint, whatever the accent (D-071).
 
 ### 15.2 Pipeline
 
@@ -29,7 +29,7 @@ flowchart LR
 | Setting | Value | Why |
 | --- | --- | --- |
 | `colors.brand` | The accent | The one chosen color |
-| `colors.neutral` | Three key colors derived from the accent in OKLCH: the accent's hue, nudged up to 25° toward a warm earth hue (about 70°) so neutrals read as earthy rather than cold; chroma capped low (about 0.012 at the light and dark ends, 0.02 in the middle); lightness about 0.96, 0.55 and 0.20. When the accent is nearly gray (chroma under 0.02), use the earth hue itself. | Neutrals follow the baker's color but stay muted and earthy |
+| `colors.neutral` | Three fixed key colors in OKLCH, the same for every accent: hue 70 (a warm earth hue), chroma 0.004, 0.006 and 0.004, lightness 0.96, 0.55 and 0.20 (D-071; before, the hue followed the accent). | The app chrome is gray with a barely-there warm hint, so the accent is the only color |
 | `background` | `{ color: 'neutral' }` | Backgrounds and surfaces are tinted by the neutral |
 | `roles` | `text`, `text-subtle`, `text-disabled`, `border`, `border-strong`, `accent` with states `hover` and `active`, `text-on-accent` | The roles Mantine needs (15.5) |
 | `status` | `true` | Error, success, warning and info harmonized with the accent and checked for color blindness, each with `-background` and `-border` |

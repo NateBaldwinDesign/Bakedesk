@@ -1,6 +1,6 @@
 /**
  * Asks the site for a newer version of the app. The Home Screen app on iPhone often wakes up without
- * reloading, so the app asks whenever it comes back to the front, every hour, and from More.
+ * reloading, so the app asks whenever it comes back to the front, every hour, and from Settings.
  */
 let registration: ServiceWorkerRegistration | undefined;
 

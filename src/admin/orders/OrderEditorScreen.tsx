@@ -7,7 +7,6 @@ import {
   Card,
   Divider,
   Group,
-  LoadingOverlay,
   NativeSelect,
   NumberInput,
   Radio,
@@ -46,6 +45,8 @@ import {
   type OrderFormValues,
 } from './orderForm';
 import { ordersKey, saveOrder, useEditorData, useOrder } from './ordersApi';
+import { ContentBusy } from '../../components/ContentBusy';
+import { EditPage } from '../../components/EditPage';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const CUSTOMER_LIST_ID = 'bd-customer-names';
@@ -250,6 +251,7 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
         setWarnings(result.warnings);
         return;
       }
+      form.resetDirty();
       void queryClient.invalidateQueries({ queryKey: ordersKey(shopId) });
       notifications.show({
         color: STATUS_COLOR.success,
@@ -288,10 +290,41 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
 
   return (
     <Box pos="relative">
-      <LoadingOverlay visible={save.isPending} zIndex={2} overlayProps={{ radius: 'sm', blur: 1 }} />
-      <form onSubmit={submit(false)} noValidate>
+      <ContentBusy visible={save.isPending} label="Saving the order" />
+      <EditPage
+        back={<Back orderId={order?.orderId ?? ''} />}
+        title={order ? `Edit order ${order.orderNumber}` : 'New order'}
+        save={{ label: 'Save order', onSubmit: submit(false), dirty: form.isDirty(), saving: save.isPending, disabled: !online }}
+        feedback={
+          <>
+            {warnings.length > 0 && (
+              <Alert color={STATUS_COLOR.warning} title="This order breaks your shop’s rules">
+                <Stack gap="sm" align="flex-start">
+                  {warnings.map((warning) => (
+                    <Text key={warning} size="sm" style={wrap}>
+                      {warning}
+                    </Text>
+                  ))}
+                  <Button type="button" variant="light" disabled={writeBlocked} onClick={() => submit(true)()}>
+                    Save anyway
+                  </Button>
+                </Stack>
+              </Alert>
+            )}
+            {save.isError && (
+              <Alert color={STATUS_COLOR.error} title="Couldn’t save the order">
+                {errorText(save.error)}
+              </Alert>
+            )}
+            {!online && (
+              <Text size="sm" c="dimmed">
+                You’re offline. Saving works again when you’re back online.
+              </Text>
+            )}
+          </>
+        }
+      >
         <Stack gap="md">
-          <Title order={2}>{order ? `Edit order ${order.orderNumber}` : 'New order'}</Title>
           {editor.problems.length > 0 && (
             <Alert color={STATUS_COLOR.warning} title="Some rows in your Sheet couldn’t be read">
               <Stack gap={4}>
@@ -459,35 +492,8 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
             </Section>
           )}
 
-          {warnings.length > 0 && (
-            <Alert color={STATUS_COLOR.warning} title="This order breaks your shop’s rules">
-              <Stack gap="sm" align="flex-start">
-                {warnings.map((warning) => (
-                  <Text key={warning} size="sm" style={wrap}>
-                    {warning}
-                  </Text>
-                ))}
-                <Button type="button" variant="light" disabled={writeBlocked} onClick={() => submit(true)()}>
-                  Save anyway
-                </Button>
-              </Stack>
-            </Alert>
-          )}
-          {save.isError && (
-            <Alert color={STATUS_COLOR.error} title="Couldn’t save the order">
-              {errorText(save.error)}
-            </Alert>
-          )}
-          {!online && (
-            <Text size="sm" c="dimmed">
-              You’re offline. Saving works again when you’re back online.
-            </Text>
-          )}
-          <Button type="submit" disabled={writeBlocked}>
-            Save order
-          </Button>
         </Stack>
-      </form>
+      </EditPage>
     </Box>
   );
 }
@@ -551,7 +557,7 @@ export function OrderEditorScreen() {
       </Stack>
     );
   } else {
-    body = <OrderForm shopId={shopId} editor={editor.data} order={needsOrder ? order.data : undefined} />;
+    return <OrderForm shopId={shopId} editor={editor.data} order={needsOrder ? order.data : undefined} />;
   }
 
   return (

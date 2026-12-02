@@ -167,6 +167,8 @@ export function toMantine(shop: ShopTheme): MantineShopTheme {
         'accent-light': colorsTuple(palettes.accentLight),
         'accent-dark': colorsTuple(palettes.accentDark),
         gray,
+        // The name screens use for quiet, finished states (D-085).
+        neutral: gray,
         dark: colorsTuple(palettes.dark),
         red: colorsTuple(palettes.red),
         green: colorsTuple(palettes.green),

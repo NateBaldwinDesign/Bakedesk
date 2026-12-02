@@ -6,7 +6,7 @@ The Print tab opens a **Print Center** with two reports: the **Open Orders sheet
 
 - The preview uses the same React components as the printout, styled by `print.css`. The Print button calls `window.print()`, which opens the iPhone print sheet (AirPrint, or Save as PDF from the share control).
 - `@media print` hides all app chrome. Set `@page` margins to 0.4 in and request landscape for the Open Orders sheet. iPhone WebKit may ignore the orientation hint, so design both reports to read well in portrait; treat portrait as the guaranteed baseline and verify in spike S4.
-- Report titles and the shop name in Bitter (the heading font), table text in the system font.
+- Report titles and the shop name in Caladea (the heading font), table text in Source Sans 3 (the body font) (D-071).
 - Black on white, at least 10 pt, 1 px table borders, whatever the shop's accent color or the device's color scheme. `print.css` resets Mantine's color variables to black and white inside `@media print`; this is the one place color literals are allowed.
 - The header row repeats on every page (`thead` as `table-header-group`), rows never split across pages, and day headings stay with their first row.
 - Header: shop name, report title, filter summary and printed timestamp. Footer: totals.

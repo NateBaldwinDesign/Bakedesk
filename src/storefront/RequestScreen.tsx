@@ -16,7 +16,7 @@ import {
 } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { ApiError, callShop } from '../api/client';
 import { APP_NAME, SHOP_ID } from '../config';
 import { NotSetUp } from '../components/NotSetUp';
@@ -24,10 +24,22 @@ import { StandalonePage } from '../components/StandalonePage';
 import { formatCents } from '../components/formatMoney';
 import { MonthCalendar } from '../components/dates/MonthCalendar';
 import { longDate } from '../components/dates/formatDate';
-import { orderSubmitDataSchema, SUBMIT_LIMITS, type FormQuestion, type OrderSubmitData, type StorefrontData } from '../logic/storefrontContracts';
+import { orderSubmitDataSchema, SUBMIT_LIMITS, type FormQuestion, type OrderSubmitData, type PublicDrop, type StorefrontData } from '../logic/storefrontContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { cartEstimate, cartLines, type CartItem } from './cart';
-import { askedQuestions, calendarFile, dayProblem, photosAllowed, REQUEST_STEPS, requestPayload, stepProblem, type RequestStep, type RequestValues } from './requestForm';
+import {
+  askedQuestions,
+  calendarFile,
+  dayProblem,
+  dropStartValues,
+  EMPTY_VALUES,
+  photosAllowed,
+  requestPayload,
+  stepProblem,
+  stepsFor,
+  type RequestStep,
+  type RequestValues,
+} from './requestForm';
 import { RequestPhotos } from './RequestPhotos';
 import { StorefrontFooter } from './Storefront';
 import { storefrontKey, useStorefront } from './storefrontApi';
@@ -40,20 +52,6 @@ const STEP_TITLES: Record<RequestStep, string> = {
   details: 'A few details',
   contact: 'How to reach you',
   review: 'Check and send',
-};
-
-const EMPTY: RequestValues = {
-  dueDate: null,
-  fulfillment: 'pickup',
-  address: '',
-  answers: {},
-  notes: '',
-  name: '',
-  email: '',
-  phone: '',
-  termsAccepted: false,
-  photos: [],
-  website: '',
 };
 
 /** The shop script's own words for request problems; the standard ones for connection trouble. */
@@ -88,8 +86,13 @@ export function RequestScreen() {
 
 export function RequestPage({ shopId }: { shopId: string }) {
   const { data, error, isPending, refetch, isFetching } = useStorefront(shopId);
-  const [cart, setCart] = useCart(shopId);
+  const [params] = useSearchParams();
+  const dropId = params.get('drop');
+  const [requestCart, setRequestCart] = useCart(shopId);
+  const [dropCart, setDropCart] = useCart(shopId, 'drop');
+  const [cart, setCart] = dropId === null ? [requestCart, setRequestCart] : [dropCart, setDropCart];
   const [sent, setSent] = useState<{ result: OrderSubmitData; values: RequestValues } | null>(null);
+  const drop = (dropId !== null && data?.drops?.find((candidate) => candidate.dropId === dropId && candidate.state === 'open')) || null;
 
   let body;
   if (isPending) {
@@ -109,12 +112,19 @@ export function RequestPage({ shopId }: { shopId: string }) {
       </Stack>
     );
   } else if (sent) {
-    body = <Sent data={data} sent={sent.result} values={sent.values} />;
+    body = <Sent data={data} sent={sent.result} values={sent.values} drop={drop} />;
   } else if (data.shop.paused) {
     body = (
       <Stack gap="md">
         <Title order={1}>Not taking requests right now</Title>
         <Text>Please check back soon.</Text>
+      </Stack>
+    );
+  } else if (dropId !== null && drop === null) {
+    body = (
+      <Stack gap="md">
+        <Title order={1}>This drop isn’t taking orders</Title>
+        <Text>It may have closed or sold out. The menu shows what you can order now.</Text>
       </Stack>
     );
   } else if (cart.length === 0) {
@@ -129,6 +139,7 @@ export function RequestPage({ shopId }: { shopId: string }) {
       <RequestForm
         shopId={shopId}
         data={data}
+        drop={drop}
         cart={cart}
         onSent={(result, values) => {
           setCart([]);
@@ -182,11 +193,14 @@ function QuestionInput({ question, value, onChange }: { question: FormQuestion; 
 function RequestForm({
   shopId,
   data,
+  drop,
   cart,
   onSent,
 }: {
   shopId: string;
   data: StorefrontData;
+  /** Set for a drop order: the drop's day and pickup are used, and it's paid straight away (BK-02). */
+  drop: PublicDrop | null;
   cart: CartItem[];
   onSent: (result: OrderSubmitData, values: RequestValues) => void;
 }) {
@@ -194,20 +208,22 @@ function RequestForm({
   const queryClient = useQueryClient();
   const { online } = useNetwork();
   const [startedAt] = useState(() => Date.now());
-  const [values, setValues] = useState<RequestValues>(EMPTY);
+  const [values, setValues] = useState<RequestValues>(() => (drop ? dropStartValues(drop) : EMPTY_VALUES));
+  const steps = stepsFor(drop);
+  const goods = drop ? drop.goods : data.goods;
   const [stepIndex, setStepIndex] = useState(0);
   const [month, setMonth] = useState(ordering.today.slice(0, 7));
   const [problem, setProblem] = useState<string | null>(null);
-  const step = REQUEST_STEPS[stepIndex] ?? 'day';
+  const step = steps[stepIndex] ?? 'review';
   const set = (changes: Partial<RequestValues>) => setValues((current) => ({ ...current, ...changes }));
-  const withPhotos = photosAllowed(data.goods, cart);
+  const withPhotos = photosAllowed(goods, cart);
 
   const submit = useMutation({
     mutationFn: async () =>
       (
         await callShop(shopId, 'order.submit', {
           schema: orderSubmitDataSchema,
-          payload: requestPayload(values, cart, Date.now() - startedAt, withPhotos),
+          payload: requestPayload(values, cart, Date.now() - startedAt, withPhotos, drop?.dropId),
         })
       ).data,
     onSuccess: (result) => onSent(result, values),
@@ -223,7 +239,7 @@ function RequestForm({
   });
 
   const next = () => {
-    const found = stepProblem(step, values, ordering, data.goods, cart);
+    const found = stepProblem(step, values, ordering, goods, cart);
     setProblem(found);
     if (!found) setStepIndex((index) => index + 1);
   };
@@ -232,7 +248,7 @@ function RequestForm({
     setStepIndex((index) => Math.max(0, index - 1));
   };
 
-  const lines = cartLines(cart, data.goods);
+  const lines = cartLines(cart, goods);
   const estimate = cartEstimate(lines);
 
   return (
@@ -240,9 +256,9 @@ function RequestForm({
       <Stack gap={4}>
         <Title order={1}>{STEP_TITLES[step]}</Title>
         <Text size="sm" c="dimmed">
-          Step {stepIndex + 1} of {REQUEST_STEPS.length}
+          Step {stepIndex + 1} of {steps.length}
         </Text>
-        <Progress value={((stepIndex + 1) / REQUEST_STEPS.length) * 100} aria-hidden="true" />
+        <Progress value={((stepIndex + 1) / steps.length) * 100} aria-hidden="true" />
       </Stack>
 
       {step === 'day' && (
@@ -301,7 +317,7 @@ function RequestForm({
 
       {step === 'details' && (
         <Stack gap="md">
-          {askedQuestions(ordering, data.goods, cart).map((question) => (
+          {askedQuestions(ordering, goods, cart).map((question) => (
             <QuestionInput
               key={question.questionId}
               question={question}
@@ -395,11 +411,13 @@ function RequestForm({
             <Text size="sm">{values.photos.length === 1 ? '1 photo' : `${values.photos.length} photos`}</Text>
           )}
           <Group justify="space-between">
-            <Text fw={700}>Estimated total</Text>
+            <Text fw={700}>{drop ? 'Total' : 'Estimated total'}</Text>
             <Text fw={700}>{formatCents(estimate.total)}</Text>
           </Group>
           <Text size="sm" c="dimmed">
-            This is a request, not an order yet. The baker checks it and sends you an invoice with the final price.
+            {drop
+              ? `This is your ${drop.name} order. Next you’ll see how to pay for it.`
+              : 'This is a request, not an order yet. The baker checks it and sends you an invoice with the final price.'}
           </Text>
           <Text size="sm" c="dimmed" className={classes.wrap}>
             {values.name.trim()} · {[values.email.trim(), values.phone.trim()].filter(Boolean).join(' · ')}
@@ -435,7 +453,7 @@ function RequestForm({
             loading={submit.isPending}
             disabled={!online}
           >
-            Send request
+            {drop ? 'Place order' : 'Send request'}
           </Button>
         ) : (
           <Button onClick={next}>Next</Button>
@@ -457,8 +475,28 @@ function downloadCalendar(text: string) {
   URL.revokeObjectURL(url);
 }
 
-function Sent({ data, sent, values }: { data: StorefrontData; sent: OrderSubmitData; values: RequestValues }) {
+function Sent({ data, sent, values, drop }: { data: StorefrontData; sent: OrderSubmitData; values: RequestValues; drop: PublicDrop | null }) {
   const place = values.fulfillment === 'delivery' ? values.address.trim() : data.ordering.pickupAddress;
+  if (drop) {
+    return (
+      <Stack gap="md">
+        <Title order={1}>Order placed</Title>
+        <Text>
+          Thank you! Your order number is <strong>{sent.orderNumber}</strong>. Pickup is {longDate(drop.pickupDate)}.
+        </Text>
+        {sent.orderToken && (
+          <Stack gap={4}>
+            <Button component={Link} to={`/i/${sent.orderToken}`} size="lg" w="fit-content">
+              Pay for your order
+            </Button>
+            <Text size="sm" c="dimmed">
+              Bookmark that page or save its link: it shows your order and how to pay.
+            </Text>
+          </Stack>
+        )}
+      </Stack>
+    );
+  }
   return (
     <Stack gap="md">
       <Title order={1}>Request sent</Title>

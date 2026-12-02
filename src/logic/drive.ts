@@ -5,6 +5,8 @@ export const DRIVE_FILE_ID = /^[A-Za-z0-9_-]{20,200}$/;
 
 /** JPEG as base64 without the `data:` prefix. JPEG base64 always starts with `/9j/`. */
 export const JPEG_BASE64 = /^\/9j\/[A-Za-z0-9+/]+={0,2}$/;
+/** PNG as base64 without the `data:` prefix. PNG base64 always starts with `iVBORw0KGgo`. */
+export const PNG_BASE64 = /^iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/;
 /** How many base64 characters a file of `bytes` takes. */
 export const base64Length = (bytes: number) => Math.ceil(bytes / 3) * 4;
 

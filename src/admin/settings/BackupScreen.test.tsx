@@ -45,7 +45,7 @@ describe('BackupScreen', () => {
     });
     renderScreen({ colorScheme, accent: '#2255aa' });
     expect(await screen.findByText(/Last backup: Sunday, November 29/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to More' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Settings' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Back up now' }));
     expect(await screen.findByText(/Saved “BakeDesk backup 2026-11-30”/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Open the backup/ })).toHaveAttribute('href', `https://docs.google.com/spreadsheets/d/${FILE}`);

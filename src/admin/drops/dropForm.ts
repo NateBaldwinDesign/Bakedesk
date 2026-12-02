@@ -1,0 +1,65 @@
+/** The drop editor's form values and what they become when saved (BK-02). */
+import { addDays } from '../../logic/availability';
+import type { Drop, DropsSaveInput } from '../../logic/dropContracts';
+import { dropDatesProblem } from '../../logic/drops';
+
+export interface DropItemValues {
+  goodId: string;
+  /** Text, so a blank box means "use the good's own". */
+  minQty: string;
+  maxQty: string;
+  qty: string;
+}
+
+export interface DropFormValues {
+  name: string;
+  message: string;
+  pickupDate: string;
+  opensOn: string;
+  closesOn: string;
+  items: DropItemValues[];
+}
+
+const limitText = (value: number | null) => (value === null ? '' : String(value));
+const limit = (text: string) => (text.trim() === '' ? null : Math.max(1, Math.round(Number(text))));
+
+export function newDropValues(today: string): DropFormValues {
+  return { name: '', message: '', opensOn: today, closesOn: addDays(today, 6), pickupDate: addDays(today, 7), items: [] };
+}
+
+export function dropFormValues(drop: Drop): DropFormValues {
+  return {
+    name: drop.name,
+    message: drop.message,
+    pickupDate: drop.pickupDate,
+    opensOn: drop.opensOn,
+    closesOn: drop.closesOn,
+    items: drop.goods.map((item) => ({ goodId: item.goodId, minQty: limitText(item.minQty), maxQty: limitText(item.maxQty), qty: limitText(item.qty) })),
+  };
+}
+
+export function dropPayload(dropId: string, values: DropFormValues, ended: boolean): DropsSaveInput {
+  return {
+    dropId,
+    name: values.name.trim(),
+    message: values.message.trim(),
+    pickupDate: values.pickupDate,
+    opensOn: values.opensOn,
+    closesOn: values.closesOn,
+    goods: values.items.map((item) => ({ goodId: item.goodId, minQty: limit(item.minQty), maxQty: limit(item.maxQty), qty: limit(item.qty) })),
+    ended,
+  };
+}
+
+/** The first thing to fix, in plain words, or null when the drop can be saved. */
+export function dropFormProblem(values: DropFormValues): string | null {
+  if (values.name.trim() === '') return 'Give the drop a name.';
+  if (values.items.length === 0) return 'Add at least one good.';
+  if ([values.opensOn, values.closesOn, values.pickupDate].some((date) => date === '')) return 'Fill in all three dates.';
+  for (const item of values.items) {
+    const min = limit(item.minQty);
+    const max = limit(item.maxQty);
+    if (min !== null && max !== null && min > max) return 'The most a customer can order can’t be less than the least.';
+  }
+  return dropDatesProblem(values);
+}

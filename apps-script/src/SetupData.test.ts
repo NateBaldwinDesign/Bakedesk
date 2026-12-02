@@ -23,6 +23,7 @@ describe('admin actions (P2-T03)', () => {
       'invoice.cancel',
       'invoice.get',
       'invoice.markSent',
+      'message.send',
       'order.submit',
       'ping',
       'storefront.get',

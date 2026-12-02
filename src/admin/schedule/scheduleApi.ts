@@ -1,5 +1,5 @@
 /** The Schedule's month view, blocked dates and the pause switch, through the shop script (plan Section 8). */
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
 import { scheduleDataSchema } from '../../logic/scheduleContracts';
 import { blockedDataSchema } from '../../logic/setupContracts';
@@ -10,12 +10,23 @@ export const scheduleKey = (shopId: string, month?: string) => (month ? ['schedu
 const worthRetrying = (failures: number, error: unknown) =>
   !(error instanceof ApiError && (error.code === 'NOT_FOUND' || error.code === 'UNAUTHORIZED')) && failures < 1;
 
-export function useSchedule(shopId: string, month: string) {
-  return useQuery({
+/** The month to open the Schedule on. */
+export function thisMonthOnDevice(now = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** One Schedule month; shared by the Schedule and background loading (D-073). */
+export const scheduleQuery = (shopId: string, month: string) =>
+  queryOptions({
     queryKey: scheduleKey(shopId, month),
     queryFn: async ({ signal }) =>
       (await adminCall(shopId, 'schedule.get', { schema: scheduleDataSchema, payload: { month }, signal })).data,
     retry: worthRetrying,
+  });
+
+export function useSchedule(shopId: string, month: string) {
+  return useQuery({
+    ...scheduleQuery(shopId, month),
     // Keeps the last month on screen while the next one loads.
     placeholderData: keepPreviousData,
   });

@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { formatCents } from '../../components/formatMoney';
 import type { GoodRecord } from '../../logic/goodsContracts';
-import { blankGood, filterGoods, goodRules, goodValues, matchCategory, moveItem, onStorefront, priceText, toGoodPayload } from './goodForm';
+import {
+  addDateRange,
+  blankGood,
+  filterGoods,
+  goodRules,
+  goodValues,
+  matchCategory,
+  moveItem,
+  onStorefront,
+  priceText,
+  toGoodPayload,
+} from './goodForm';
 
 const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   goodId: 'g1',
@@ -56,9 +67,54 @@ describe('featured and reorder (P3-T07)', () => {
   });
 });
 
+describe('when it’s available (BK-05)', () => {
+  it('starts on the choice that matches the saved lists', () => {
+    expect(goodValues(good({ availableDates: [], availableWeekdays: [] })).availableWhen).toBe('any');
+    expect(goodValues(good({ availableDates: [], availableWeekdays: [6] })).availableWhen).toBe('weekdays');
+    expect(goodValues(good({ availableDates: ['2026-12-24'], availableWeekdays: [] })).availableWhen).toBe('dates');
+  });
+
+  it('turns an old good with both lists into the dates that fall on its weekdays, so nothing changes', () => {
+    // 2026-12-24 is a Thursday, 2026-12-25 a Friday.
+    const values = goodValues(good({ availableDates: ['2026-12-24', '2026-12-25'], availableWeekdays: [5] }));
+    expect(values.availableWhen).toBe('dates');
+    expect(values.availableDates).toEqual(['2026-12-25']);
+    expect(toGoodPayload(values, 'g1')).toMatchObject({ availableDates: ['2026-12-25'], availableWeekdays: [] });
+  });
+
+  it('sends only the list the choice uses', () => {
+    const values = { ...blankGood(), availableDates: ['2026-12-24'], availableWeekdays: ['5'] };
+    expect(toGoodPayload({ ...values, availableWhen: 'any' }, undefined)).toMatchObject({ availableDates: [], availableWeekdays: [] });
+    expect(toGoodPayload({ ...values, availableWhen: 'weekdays' }, undefined)).toMatchObject({ availableDates: [], availableWeekdays: [5] });
+    expect(toGoodPayload({ ...values, availableWhen: 'dates' }, undefined)).toMatchObject({ availableDates: ['2026-12-24'], availableWeekdays: [] });
+  });
+
+  it('asks for at least one day or date when the choice needs it', () => {
+    const values = blankGood();
+    expect(goodRules.availableWeekdays([], { ...values, availableWhen: 'weekdays' })).toBe('Pick at least one day of the week.');
+    expect(goodRules.availableWeekdays([], values)).toBeNull();
+    expect(goodRules.availableDates([], { ...values, availableWhen: 'dates' })).toBe('Add at least one date.');
+    expect(goodRules.availableDates([], values)).toBeNull();
+  });
+
+  it('adds every day in a range, across months, without repeats', () => {
+    expect(addDateRange(['2026-12-01', '2026-12-30'], '2026-12-29', '2027-01-02')).toEqual({
+      dates: ['2026-12-01', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02'],
+      tooMany: false,
+    });
+    expect(addDateRange([], '2026-12-24', '2026-12-24').dates).toEqual(['2026-12-24']);
+    expect(addDateRange([], '2026-12-26', '2026-12-24').dates).toEqual(['2026-12-24', '2026-12-25', '2026-12-26']);
+  });
+
+  it('refuses a range that would go past 60 dates, keeping the list as it was', () => {
+    expect(addDateRange(['2026-11-01'], '2026-12-01', '2027-01-29')).toEqual({ dates: ['2026-11-01'], tooMany: true });
+    expect(addDateRange([], '2026-12-01', '2027-01-29').dates).toHaveLength(60);
+  });
+});
+
 describe('goodForm', () => {
   it('round-trips a good through the form in cents, dropping what the settings turn off', () => {
-    const values = goodValues(good());
+    const values = goodValues(good({ availableDates: [] }));
     expect(values.price).toBe(12.5);
     expect(values.options[0]?.choices[0]?.priceChange).toBe(0.75);
     expect(toGoodPayload(values, 'g1')).toMatchObject({

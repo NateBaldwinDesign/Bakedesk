@@ -45,13 +45,13 @@ async function shop() {
   const connected = call('alerts.connectTelegram');
   if (!connected.ok) throw new Error(connected.error.message);
   env.bot.sent.length = 0;
-  const submit = () =>
+  const submit = (qty = 4, email = 'ada@example.com') =>
     visit('order.submit', {
-      customer: { name: 'Ada Baker', email: 'ada@example.com', phone: '' },
+      customer: { name: 'Ada Baker', email, phone: '' },
       dueDate: '2026-12-05',
       fulfillment: 'pickup',
       address: '',
-      lines: [{ goodId: 'g1', choices: {}, qty: 4, note: '' }],
+      lines: [{ goodId: 'g1', choices: {}, qty, note: '' }],
       answers: [],
       notes: '',
       termsAccepted: false,
@@ -220,5 +220,48 @@ describe('owner alerts (P6-T01)', () => {
     expect(reply).toMatchObject({ push: 'failed' });
     expect(reply.pushProblem).toContain('Connect');
     expect(env.bot.sent).toHaveLength(0);
+  });
+});
+
+describe('sold-out alerts (BK-06)', () => {
+  const stock = (env: Awaited<ReturnType<typeof shop>>['env'], mode: string, count: string) =>
+    env.tabs.updateCells('Goods', 0, { stock_mode: mode, stock: count });
+
+  it('alerts once, by name and without the customer, when an order takes the last one', async () => {
+    const { env, submit } = await shop();
+    stock(env, 'total', '6');
+    expect(submit(2).ok).toBe(true);
+    expect(env.bot.sent.map(sentText).some((text) => text.startsWith('Sold out'))).toBe(false);
+
+    expect(submit(4, 'bo@example.com').ok).toBe(true);
+    const soldOut = env.bot.sent.filter((sent) => sentText(sent).startsWith('Sold out'));
+    expect(soldOut.map(sentText)).toEqual(['Sold out: Cookies\nAdd more in Goods if you can make more.']);
+    expect(JSON.stringify(soldOut[0]?.reply_markup)).toContain(`${SITE}#/admin/goods`);
+    expect(JSON.stringify(soldOut)).not.toContain('Ada');
+    expect(env.mailbox.at(-1)?.subject).toBe('Sold out: Cookies');
+    expect(env.mailbox.at(-1)?.body).not.toContain('Ada');
+
+    // Sold out, so it can't be ordered again until it's restocked; then a new sell-out alerts again.
+    expect(submit(1, 'cy@example.com').ok).toBe(false);
+    stock(env, 'total', '1');
+    expect(submit(1, 'cy@example.com').ok).toBe(true);
+    expect(env.bot.sent.filter((sent) => sentText(sent).startsWith('Sold out'))).toHaveLength(2);
+  });
+
+  it('names the day for goods with a number per day', async () => {
+    const { env, submit } = await shop();
+    stock(env, 'per_date', '4');
+    expect(submit(4).ok).toBe(true);
+    expect(sentText(env.bot.sent.at(-1))).toBe('Sold out: Cookies for Saturday, December 5\nAdd more in Goods if you can make more.');
+  });
+
+  it('sends none when the switch is off, and still sends the request alert', async () => {
+    const { env, call, submit } = await shop();
+    call('alerts.save', { emailOn: true, push: 'telegram', siteUrl: SITE, soldOut: false });
+    expect(env.tabs.readRows('Settings').find((row) => row.key === 'notify_sold_out_on')?.value).toBe('FALSE');
+    stock(env, 'total', '4');
+    expect(submit(4).ok).toBe(true);
+    expect(env.bot.sent.map(sentText)).toEqual([expect.stringMatching(/^New order request/)]);
+    expect(env.mailbox.map((email) => email.subject)).not.toContain('Sold out: Cookies');
   });
 });

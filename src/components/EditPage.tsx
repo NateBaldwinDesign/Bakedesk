@@ -1,0 +1,119 @@
+import { useContext, useEffect, type FormEventHandler, type ReactNode } from 'react';
+import { Button, Text, Title } from '@mantine/core';
+import { modals } from '@mantine/modals';
+import { UNSAFE_DataRouterContext, useBlocker } from 'react-router';
+import { STATUS_COLOR } from '../theme/shopTheme';
+import classes from './EditPage.module.css';
+
+export interface EditPageSave {
+  /** Specific wording, like "Save order". */
+  label: string;
+  onSubmit: FormEventHandler<HTMLFormElement>;
+  /** Something changed since the last save. Save stays greyed out until it does. */
+  dirty: boolean;
+  saving: boolean;
+  /** Extra reason Save can't run, like being offline. */
+  disabled?: boolean;
+}
+
+interface EditPageProps {
+  back: ReactNode;
+  title: ReactNode;
+  description?: ReactNode;
+  /** Leave out while the page is loading; the page then has no Save button. */
+  save?: EditPageSave;
+  /** Error and offline messages; shown near the Save button. */
+  feedback?: ReactNode;
+  children: ReactNode;
+  /** Content after the form that saves on its own, like the recipe tab (forms can't nest). */
+  after?: ReactNode;
+}
+
+/**
+ * Every admin page with a Save button (D-080). One Save button: top right on wide screens, and on phones
+ * a bar that floats above the tab pill until its own place at the end of the form scrolls into view.
+ */
+export function EditPage({ back, title, description, save, feedback, children, after }: EditPageProps) {
+  const inDataRouter = useContext(UNSAFE_DataRouterContext) !== null;
+  const content = (
+    <>
+      {back}
+      <div className={classes.header}>
+        <Title order={2} size="h2" className={classes.title}>
+          {title}
+        </Title>
+        {save && (
+          <div className={classes.save}>
+            <Button
+              type="submit"
+              className={classes.saveButton}
+              loading={save.saving}
+              disabled={!save.dirty || save.saving || save.disabled}
+            >
+              {save.label}
+            </Button>
+          </div>
+        )}
+      </div>
+      {typeof description === 'string' ? <Text c="dimmed">{description}</Text> : description}
+      {feedback && <div className={classes.feedback}>{feedback}</div>}
+      <div className={classes.body}>{children}</div>
+    </>
+  );
+
+  if (!save) {
+    return (
+      <div className={classes.page}>
+        {content}
+        {after && <div className={classes.body}>{after}</div>}
+      </div>
+    );
+  }
+  return (
+    <>
+      <form
+        className={classes.page}
+        // Forms inside sheets are portaled but their submit still bubbles through React; ignore those.
+        onSubmit={(event) => (event.target === event.currentTarget ? save.onSubmit(event) : undefined)}
+        noValidate
+      >
+        {content}
+        {inDataRouter && <LeaveGuard when={save.dirty && !save.saving} />}
+      </form>
+      {after}
+    </>
+  );
+}
+
+/** Asks "Leave without saving?" before an in-app move, and warns before the browser tab closes. */
+function LeaveGuard({ when }: { when: boolean }) {
+  // Moves within the page (like switching tabs) keep the form, so only leaving the page asks.
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => when && currentLocation.pathname !== nextLocation.pathname);
+
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return;
+    let leaving = false;
+    modals.openConfirmModal({
+      title: 'Leave without saving?',
+      children: <Text size="sm">Your changes on this page haven’t been saved.</Text>,
+      labels: { confirm: 'Leave', cancel: 'Keep editing' },
+      confirmProps: { color: STATUS_COLOR.error },
+      onConfirm: () => {
+        leaving = true;
+        blocker.proceed();
+      },
+      onClose: () => {
+        if (!leaving) blocker.reset();
+      },
+    });
+  }, [blocker]);
+
+  useEffect(() => {
+    if (!when) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [when]);
+
+  return null;
+}

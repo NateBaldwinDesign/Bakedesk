@@ -200,12 +200,12 @@ describe('build:script', () => {
     expect(script.setup()).toContain('Added tabs: Settings, Categories, Goods');
     expect(tabs.get('Goods')?.[0]?.[0]).toBe('good_id');
     expect(frozen.get('Goods')).toBe(1);
-    expect(tabs.get('Settings')).toContainEqual(['accent_color', '#4F5D2F', 'TRUE']);
+    expect(tabs.get('Settings')).toContainEqual(['accent_color', '#A4462A', 'TRUE']);
     expect(tabs.get('Settings')).toContainEqual(['timezone', 'America/Denver', 'TRUE']);
     // A hand-edited Sheet holds real dates and booleans, not just text.
     tabs.get('Settings')?.push(['opening_day', new Date('2026-12-01T00:00:00Z'), true]);
     const before = JSON.stringify([...tabs]);
-    expect(script.setup()).toBe('Setup done. Your Sheet already had everything, so nothing changed. Weekly backups are on (Sunday nights). Customer reminders go out daily at 8 am.');
+    expect(script.setup()).toBe('Setup done. Your Sheet already had everything, so nothing changed. Weekly backups are on (Sunday nights). Customer reminders go out daily at 8 am, and orders whose date has passed are marked Complete.');
     expect(JSON.stringify([...tabs])).toBe(before);
     expect(triggers).toEqual([
       { handler: 'weeklyBackup', day: 'SUNDAY', hour: 21 },
@@ -216,7 +216,7 @@ describe('build:script', () => {
     // settings.get reads the real Settings cells and builds the theme with Chromagentic inside the bundle.
     const { data: session } = post({ action: 'auth.login', payload: { idToken: 'x'.repeat(40), deviceLabel: 'iPhone' } });
     const settings = post({ action: 'settings.get', token: session.token });
-    expect(settings).toMatchObject({ ok: true, data: { accentColor: '#4F5D2F', accentInvalid: false, settings: { opening_day: '2026-12-01' } } });
+    expect(settings).toMatchObject({ ok: true, data: { accentColor: '#A4462A', accentInvalid: false, settings: { opening_day: '2026-12-01' } } });
     expect(settings.data.theme.palettes.accentLight).toHaveLength(10);
   });
 });

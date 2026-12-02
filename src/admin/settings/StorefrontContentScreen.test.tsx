@@ -69,7 +69,7 @@ describe('StorefrontContentScreen', () => {
     expect(screen.getByRole('textbox', { name: 'Policies' })).toHaveValue('Orders need 3 days notice.');
     expect(screen.getByRole('textbox', { name: 'Email to show customers' })).toHaveValue('hello@crumb.example');
     expect(screen.getByRole('textbox', { name: 'Link 1 name' })).toHaveValue('Instagram');
-    expect(screen.getByRole('link', { name: 'Back to More' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Settings' })).toBeInTheDocument();
 
     await userEvent.type(screen.getByRole('textbox', { name: 'Phone to show customers' }), '555-0100');
     await userEvent.click(screen.getByRole('button', { name: 'Add a link' }));
@@ -97,6 +97,8 @@ describe('StorefrontContentScreen', () => {
       ]),
       announcement_text: '',
       announcement_on: 'FALSE',
+      announcement_from: '',
+      announcement_until: '',
     });
   });
 
@@ -116,6 +118,26 @@ describe('StorefrontContentScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
     expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
     expect(savedValues(shop)).toMatchObject({ announcement_text: 'Pie preorders open now!', announcement_on: 'TRUE' });
+  });
+
+  it('sets when the banner shows, and refuses an end before the start (BK-04)', async () => {
+    const shop = stubShop({
+      'settings.get': ok(settings({ announcement_text: 'Pie week!', announcement_on: 'TRUE', announcement_from: '2026-12-01' })),
+      'faq.list': ok({ faq: [] }),
+      'settings.save': ok(settings()),
+    });
+    renderScreen();
+    const from = await screen.findByLabelText('Show from');
+    expect(from).toHaveValue('2026-12-01');
+    const until = screen.getByLabelText('Show until');
+    await userEvent.type(until, '2026-11-20');
+    await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
+    expect(await screen.findByText('Pick a day on or after the first day')).toBeInTheDocument();
+    await userEvent.clear(until);
+    await userEvent.type(until, '2026-12-07');
+    await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
+    expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
+    expect(savedValues(shop)).toMatchObject({ announcement_from: '2026-12-01', announcement_until: '2026-12-07' });
   });
 
   it('asks for banner text before showing the banner', async () => {

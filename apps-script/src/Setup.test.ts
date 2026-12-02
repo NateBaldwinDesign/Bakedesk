@@ -19,7 +19,7 @@ describe('runSetup', () => {
     expect(report.createdTabs).toEqual([...TAB_NAMES, ...SHEET_REPORT_TABS]);
     for (const tab of TAB_NAMES) expect(env.sheet.get(tab)?.headers).toEqual(TABS[tab]);
     const settings = settingsByKey(env);
-    expect(settings.get('accent_color')).toEqual({ key: 'accent_color', value: '#4F5D2F', public: 'TRUE' });
+    expect(settings.get('accent_color')).toEqual({ key: 'accent_color', value: '#A4462A', public: 'TRUE' });
     expect(settings.get('business_name')?.value).toBe('Crumb & Co');
     expect(settings.get('timezone')?.value).toBe('America/Denver');
     expect(settings.get('order_counter')?.public).toBe('FALSE');
@@ -84,7 +84,7 @@ describe('runSetup', () => {
     expect(settings.has('ntfy_topic')).toBe(false);
     expect(settings.has('ntfy_token')).toBe(false);
     expect(settings.get('push_provider')?.value).toBe('none');
-    expect(settings.get('schema_version')?.value).toBe('2');
+    expect(settings.get('schema_version')?.value).toBe('4');
     expect(settings.has('telegram_token')).toBe(true);
     expect(describeSetup(report)).toContain('Took out 2 old settings.');
   });

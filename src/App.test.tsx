@@ -10,6 +10,8 @@ import { buildShopTheme } from './logic/theme';
 import { resolveShopTheme } from './theme/ShopThemeProvider';
 
 vi.mock('./admin/auth/googleIdentity', () => ({ renderGoogleButton: vi.fn(async () => {}) }));
+// Background loading has its own tests; here it would only add shop calls and slow these screens down.
+vi.mock('./admin/shell/usePrefetchAdminData', () => ({ usePrefetchAdminData: () => {} }));
 
 const site = vi.hoisted(() => ({ shopId: null as string | null }));
 vi.mock('./config', async (importOriginal) => ({
@@ -137,7 +139,7 @@ describe('admin', () => {
     expect(await screen.findByRole('heading', { name: 'Crumb & Co' })).toBeInTheDocument();
 
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('link').map((t) => t.textContent)).toEqual(['Orders', 'Schedule', 'Goods', 'Print', 'More']);
+    expect(within(nav).getAllByRole('link').map((t) => t.textContent)).toEqual(['Orders', 'Schedule', 'Goods', 'Print', 'Settings']);
     expect(within(nav).getByRole('link', { name: 'Orders' })).toHaveAttribute('aria-current', 'page');
   });
 
@@ -173,12 +175,12 @@ describe('admin', () => {
         'Hidden',
         'Archived',
         'Print',
-        'More',
+        'Settings',
       ]);
 
-      await userEvent.click(within(nav).getByRole('link', { name: 'More' }));
+      await userEvent.click(within(nav).getByRole('link', { name: 'Settings' }));
       expect(await screen.findByText(/app version/i)).toBeInTheDocument();
-      expect(within(nav).getByRole('link', { name: 'More' })).toHaveAttribute('aria-current', 'page');
+      expect(within(nav).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
     });
 
     it('picks the Orders list from nested links under Orders instead of the segment tabs', async () => {
@@ -247,13 +249,13 @@ describe('admin', () => {
   it('moves between tabs and links back to the storefront from the header', async () => {
     renderAt('/admin/orders');
     expect(within(await screen.findByRole('banner')).getByRole('link', { name: 'View storefront' })).toHaveAttribute('href', '/');
-    await userEvent.click(await screen.findByRole('link', { name: 'More' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Settings' }));
     expect(await screen.findByText(/app version/i)).toBeInTheDocument();
     expect(screen.queryByText(/Phase \d/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pair a device' })).toBeInTheDocument();
   });
 
-  it("opens Appearance from More, and paints the admin in the Sheet's accent color", async () => {
+  it("opens Appearance from Settings, and paints the admin in the Sheet's accent color", async () => {
     const theme = buildShopTheme('#B5552F');
     stubShop({
       ...SIGNED_IN,
@@ -263,7 +265,7 @@ describe('admin', () => {
     await userEvent.click(await screen.findByRole('link', { name: 'Appearance' }));
     expect(await screen.findByRole('heading', { name: 'Appearance' })).toBeInTheDocument();
     await waitFor(() => expect(resolveShopTheme(undefined, SHOP)).toEqual(theme));
-    await userEvent.click(screen.getByRole('link', { name: 'Back to More' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Back to Settings' }));
     expect(await screen.findByText(/app version/i)).toBeInTheDocument();
   });
 

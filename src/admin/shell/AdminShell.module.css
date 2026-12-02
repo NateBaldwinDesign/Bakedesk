@@ -1,10 +1,18 @@
+/*
+ * The admin frame (D-072). Bars and content are told apart by background color and soft shadow, never lines.
+ * `--bd-chrome` and `--bd-surface` come from src/theme/design.css.
+ */
+.shell {
+  background-color: var(--bd-chrome);
+}
+
 .header {
   display: flex;
   align-items: center;
   gap: var(--mantine-spacing-sm);
   padding-top: env(safe-area-inset-top);
-  padding-left: max(var(--mantine-spacing-md), env(safe-area-inset-left));
-  padding-right: max(var(--mantine-spacing-md), env(safe-area-inset-right));
+  padding-left: max(var(--mantine-spacing-lg), env(safe-area-inset-left));
+  padding-right: max(var(--mantine-spacing-lg), env(safe-area-inset-right));
 }
 
 .title {
@@ -15,24 +23,34 @@
   white-space: nowrap;
 }
 
-/* Frosted bars, like Safari's and iOS's own; the element selector beats the theme's raised surface. */
-header.header,
-footer.footer {
-  background-color: color-mix(in srgb, var(--bd-color-surface-background) 85%, transparent);
+/* Frosted in the chrome color, like Safari's own bar; the element selector beats Mantine's own background. */
+header.header {
+  background-color: color-mix(in srgb, var(--bd-chrome) 85%, transparent);
   -webkit-backdrop-filter: saturate(1.6) blur(1.25rem);
   backdrop-filter: saturate(1.6) blur(1.25rem);
-  border-color: var(--bd-color-border);
 }
 
-.footer {
-  padding-bottom: env(safe-area-inset-bottom);
-  padding-left: env(safe-area-inset-left);
-  padding-right: env(safe-area-inset-right);
+/* The footer itself is see-through; only the pill inside it can be tapped, so content under the gaps stays reachable. */
+footer.footer {
+  background: none;
+  pointer-events: none;
+  padding: 0 max(var(--mantine-spacing-md), env(safe-area-inset-right))
+    max(var(--mantine-spacing-md), env(safe-area-inset-bottom)) max(var(--mantine-spacing-md), env(safe-area-inset-left));
 }
 
+/* The floating pill of tabs. */
 .tabs {
+  pointer-events: auto;
   display: flex;
   height: 100%;
+  max-width: 30rem;
+  margin-inline: auto;
+  padding-inline: var(--mantine-spacing-xs);
+  border-radius: 62.5rem;
+  background-color: color-mix(in srgb, var(--bd-color-surface-floating) 88%, transparent);
+  -webkit-backdrop-filter: saturate(1.6) blur(1.25rem);
+  backdrop-filter: saturate(1.6) blur(1.25rem);
+  box-shadow: var(--mantine-shadow-lg);
 }
 
 .tab {
@@ -45,7 +63,7 @@ footer.footer {
   min-width: 0;
   min-height: 2.75rem;
   font-size: var(--mantine-font-size-xs);
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.2;
   color: var(--bd-color-text-subtle);
   text-decoration: none;
@@ -63,14 +81,28 @@ footer.footer {
 }
 
 .main {
-  padding-left: max(var(--mantine-spacing-md), env(safe-area-inset-left));
-  padding-right: max(var(--mantine-spacing-md), env(safe-area-inset-right));
+  padding-left: max(var(--mantine-spacing-lg), env(safe-area-inset-left));
+  padding-right: max(var(--mantine-spacing-lg), env(safe-area-inset-right));
+  padding-bottom: calc(var(--app-shell-footer-offset, 0rem) + var(--mantine-spacing-xl));
 
   @media (min-width: $mantine-breakpoint-sm) {
-    padding-left: calc(var(--app-shell-navbar-offset, 0rem) + var(--mantine-spacing-xl));
-    padding-right: max(var(--mantine-spacing-xl), env(safe-area-inset-right));
-    padding-top: calc(var(--app-shell-header-offset, 0rem) + var(--mantine-spacing-xl));
-    padding-bottom: max(var(--mantine-spacing-xl), env(safe-area-inset-bottom));
+    padding-left: calc(var(--app-shell-navbar-offset, 0rem) + var(--mantine-spacing-xs));
+    padding-right: max(var(--mantine-spacing-md), env(safe-area-inset-right));
+    padding-top: var(--app-shell-header-offset, 0rem);
+    padding-bottom: max(var(--mantine-spacing-md), env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+/* On wide screens the page floats in a rounded panel; on phones it is just the page. */
+.panel {
+  @media (min-width: $mantine-breakpoint-sm) {
+    flex: 1;
+    padding: var(--mantine-spacing-xl) calc(var(--mantine-spacing-xl) * 1.5);
+    border-radius: var(--mantine-radius-xl);
+    background-color: var(--bd-surface);
+    box-shadow: var(--mantine-shadow-md);
   }
 }
 
@@ -78,12 +110,17 @@ footer.footer {
 .content {
   max-width: 60rem;
   margin-inline: auto;
+
+  /* Form fields stop stretching across a wide panel (D-076). */
+  & form {
+    max-width: 44rem;
+  }
 }
 
 .navbar {
+  background: none;
   padding: var(--mantine-spacing-sm);
   padding-left: max(var(--mantine-spacing-sm), env(safe-area-inset-left));
   padding-bottom: max(var(--mantine-spacing-sm), env(safe-area-inset-bottom));
-  border-color: var(--bd-color-border);
   gap: var(--mantine-spacing-xs);
 }

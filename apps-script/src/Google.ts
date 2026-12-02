@@ -11,7 +11,7 @@ import { TABS } from '../../src/logic/schema';
 import { cellText } from '../../src/logic/sheetCells';
 import { describeSetup, runSetup } from './Setup';
 import { runBackup } from './Backups';
-import { runReminders } from './Reminders';
+import { runAutoComplete, runReminders } from './Reminders';
 
 const SESSION_COLUMNS = TABS.Sessions;
 
@@ -147,9 +147,9 @@ const driveFiles: ShopEnv['drive'] = {
   },
   createFolder: (name, parentId) =>
     Drive.Files.create({ name, mimeType: FOLDER_TYPE, ...(parentId ? { parents: [parentId] } : {}) }, undefined, { fields: 'id' }).id,
-  saveImage: (folderId, name, base64) => {
-    const blob = Utilities.newBlob(Utilities.base64Decode(base64), 'image/jpeg', name);
-    const { id } = Drive.Files.create({ name, parents: [folderId], mimeType: 'image/jpeg' }, blob, { fields: 'id' });
+  saveImage: (folderId, name, base64, mimeType = 'image/jpeg') => {
+    const blob = Utilities.newBlob(Utilities.base64Decode(base64), mimeType, name);
+    const { id } = Drive.Files.create({ name, parents: [folderId], mimeType }, blob, { fields: 'id' });
     // Link-view and unlisted: only someone with the link can see it (plan Section 7).
     Drive.Permissions.create({ role: 'reader', type: 'anyone', allowFileDiscovery: false }, id);
     return id;
@@ -342,14 +342,15 @@ function installJobs(): string {
   if (!have.has('dailyReminders')) {
     ScriptApp.newTrigger('dailyReminders').timeBased().everyDays(1).atHour(8).inTimezone(googleEnv.timezone()).create();
   }
-  return 'Weekly backups are on (Sunday nights). Customer reminders go out daily at 8 am.';
+  return 'Weekly backups are on (Sunday nights). Customer reminders go out daily at 8 am, and orders whose date has passed are marked Complete.';
 }
 
-/** Run by the daily trigger at 8 am: emails balance and pickup reminders (P6-T02). */
+/** Run by the daily trigger at 8 am: finishes past orders (BK-01), then emails balance and pickup reminders (P6-T02). */
 export function dailyReminders(): string {
   try {
+    const completed = runAutoComplete(googleEnv);
     const result = runReminders(googleEnv);
-    return `Sent ${result.sent} reminders; ${result.waiting} waiting.`;
+    return `Completed ${completed} past orders. Sent ${result.sent} reminders; ${result.waiting} waiting.`;
   } catch (error) {
     googleEnv.logError(`Daily reminders failed: ${error instanceof Error ? error.message : String(error)}`);
     throw error;

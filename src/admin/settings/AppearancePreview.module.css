@@ -13,7 +13,6 @@
   flex-direction: column;
   gap: var(--mantine-spacing-xs);
   padding: var(--mantine-spacing-sm);
-  border: 1px solid var(--bd-color-border);
   border-radius: var(--mantine-radius-md);
   background: var(--bd-color-surface-raised);
   overflow-wrap: anywhere;
@@ -42,8 +41,8 @@
 .button {
   align-self: flex-start;
   min-height: 2.75rem;
-  padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
-  border-radius: var(--mantine-radius-md);
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
+  border-radius: 62.5rem; /* a pill, like every button (D-071) */
   background: var(--bd-color-accent);
   color: var(--bd-color-text-on-accent);
   font-weight: 600;

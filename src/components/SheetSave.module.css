@@ -1,0 +1,9 @@
+/* Pinned to the bottom of the sheet's scrolling area, on the sheet's own surface so fields slide under it. */
+.footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-inline: calc(-1 * var(--mb-padding, var(--mantine-spacing-md)));
+  padding: var(--mantine-spacing-sm) var(--mb-padding, var(--mantine-spacing-md)) max(var(--mantine-spacing-sm), env(safe-area-inset-bottom));
+  background-color: var(--bd-color-surface-raised);
+}

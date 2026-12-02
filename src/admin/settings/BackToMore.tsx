@@ -2,7 +2,7 @@ import { Button } from '@mantine/core';
 import { IconChevronLeft } from '@tabler/icons-react';
 import { Link } from 'react-router';
 
-/** The in-app back control for screens under More (the installed app has no browser back button). */
+/** The in-app back control for screens under Settings (the installed app has no browser back button). */
 export function BackToMore() {
   return (
     <Button
@@ -14,7 +14,7 @@ export function BackToMore() {
       px="xs"
       style={{ alignSelf: 'flex-start' }}
     >
-      Back to More
+      Back to Settings
     </Button>
   );
 }

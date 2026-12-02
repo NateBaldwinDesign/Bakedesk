@@ -46,6 +46,22 @@ export const orderingSchema = z.object({
 });
 export type Ordering = z.infer<typeof orderingSchema>;
 
+/**
+ * A drop customers can see (BK-02): upcoming ones show what's coming, open ones take orders. Its goods already carry the
+ * drop's limits, and `stockLeft` counts the drop's own amount too. Never lists who ordered.
+ */
+export const publicDropSchema = z.object({
+  dropId: z.string(),
+  name: z.string(),
+  message: z.string(),
+  state: z.enum(['upcoming', 'open']),
+  opensOn: z.string(),
+  closesOn: z.string(),
+  pickupDate: z.string(),
+  goods: z.array(publicGoodSchema),
+});
+export type PublicDrop = z.infer<typeof publicDropSchema>;
+
 export const socialLinkSchema = z.object({ label: z.string(), url: z.string() });
 
 export const storefrontDataSchema = z.object({
@@ -70,6 +86,8 @@ export const storefrontDataSchema = z.object({
   goods: z.array(publicGoodSchema),
   faq: z.array(z.object({ faqId: z.string(), question: z.string(), answer: z.string() })),
   ordering: orderingSchema,
+  /** Missing from older shop scripts. */
+  drops: z.array(publicDropSchema).optional(),
 });
 export type StorefrontData = z.infer<typeof storefrontDataSchema>;
 
@@ -142,6 +160,8 @@ export const orderSubmitPayload = z.object({
   website: z.string().max(500),
   /** How long the form was open, in milliseconds. */
   elapsedMs: z.number().nonnegative(),
+  /** Set when ordering from a drop (BK-02): the order is for its pickup day and paid straight away. */
+  dropId: z.string().max(64).optional(),
 });
 export type OrderSubmitInput = z.infer<typeof orderSubmitPayload>;
 

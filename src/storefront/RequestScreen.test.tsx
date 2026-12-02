@@ -277,3 +277,44 @@ describe('RequestPage inspiration photos (P5-T01 part 4)', () => {
   });
 });
 
+
+describe('RequestPage for a drop (BK-02)', () => {
+  const drop = { dropId: 'd1', name: 'Holiday pies', message: '', state: 'open' as const, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07', goods: [pie] };
+  const openDrop = (data: StorefrontData, submit: FakeReply = ok({ orderNumber: '1043', total: 6000, orderToken: 'D'.repeat(32) })) => {
+    writeSessionJson(`cart:${SHOP}:drop`, [{ goodId: 'pie', choices: {}, qty: 2, itemNote: '' }]);
+    const mock = stubShop({ 'storefront.get': ok(data), 'order.submit': submit });
+    renderWithProviders(
+      <MemoryRouter initialEntries={['/request?drop=d1']}>
+        <RequestPage shopId={SHOP} />
+      </MemoryRouter>,
+    );
+    return mock;
+  };
+
+  it('skips the day and pickup steps, places the order and links to paying', async () => {
+    const mock = openDrop({ ...shop(), goods: [], drops: [drop] });
+    expect(await screen.findByRole('heading', { level: 1, name: 'A few details' })).toBeInTheDocument();
+    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /Pickup time/ }), 'Morning');
+    await next();
+    await userEvent.type(screen.getByLabelText(/Your name/), 'Ada');
+    await userEvent.type(screen.getByLabelText('Email'), 'ada@example.com');
+    await userEvent.click(screen.getByLabelText('I agree to the terms'));
+    await next();
+    expect(screen.getByText(/Next you’ll see how to pay/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Place order' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Order placed' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pay for your order' })).toHaveAttribute('href', `/i/${'D'.repeat(32)}`);
+    expect(sentRequests(mock).find((request) => request.action === 'order.submit')?.payload).toMatchObject({
+      dropId: 'd1',
+      dueDate: '2026-12-07',
+      fulfillment: 'pickup',
+      lines: [{ goodId: 'pie', qty: 2 }],
+    });
+  });
+
+  it('says so when the drop has closed', async () => {
+    openDrop({ ...shop(), drops: [] });
+    expect(await screen.findByRole('heading', { level: 1, name: 'This drop isn’t taking orders' })).toBeInTheDocument();
+  });
+});

@@ -1,5 +1,5 @@
 /** Add or edit a good: Overview (with the photo), Sale settings and Recipe (plan Section 7, P3-T01). */
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import {
   ActionIcon,
   Alert,
@@ -9,9 +9,10 @@ import {
   Checkbox,
   Chip,
   Group,
-  LoadingOverlay,
+  Input,
   NativeSelect,
   NumberInput,
+  Radio,
   SegmentedControl,
   Skeleton,
   Stack,
@@ -34,15 +35,18 @@ import { GOOD_STATUSES, type GoodRecord, type GoodsData } from '../../logic/good
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { ordersKey } from '../orders/ordersApi';
 import { useAdminContext } from '../shell/AdminShell';
-import { blankGood, goodRules, goodValues, matchCategory, newChoice, newOption, toGoodPayload, type GoodFormValues } from './goodForm';
+import { addDateRange, blankGood, goodRules, goodValues, matchCategory, newChoice, newOption, toGoodPayload, type GoodFormValues } from './goodForm';
 import { GoodPhoto } from './GoodPhoto';
 import { RecipeTab } from './RecipeTab';
 import { saveGood, storeGoods, useGoods } from './goodsApi';
 import { GOOD_TAB_LABELS, GOOD_TABS, goodTabPath, readGoodTab, type GoodTab } from './goodsViewParam';
+import { ContentBusy } from '../../components/ContentBusy';
+import { EditPage } from '../../components/EditPage';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DateRangePicker = lazy(async () => ({ default: (await import('../../components/dates/DateRangePicker')).DateRangePicker }));
 const OVERVIEW_FIELDS = ['name', 'description', 'categoryId', 'allergens', 'internalNotes'];
 
 type Form = UseFormReturnType<GoodFormValues>;
@@ -178,29 +182,29 @@ function OptionsEditor({ form }: { form: Form }) {
 }
 
 function DatesEditor({ form }: { form: Form }) {
-  const [date, setDate] = useState('');
+  const [tooMany, setTooMany] = useState(false);
   const dates = form.values.availableDates;
-  const add = () => {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && !dates.includes(date)) form.setFieldValue('availableDates', [...dates, date].sort());
-    setDate('');
+  const addRange = (start: string, end: string) => {
+    const result = addDateRange(dates, start, end);
+    setTooMany(result.tooMany);
+    if (!result.tooMany) form.setFieldValue('availableDates', result.dates);
   };
   return (
     <Stack gap="xs">
-      <Group align="flex-end" wrap="nowrap" gap="xs">
-        <TextInput
-          label="Only on these dates"
-          type="date"
-          style={{ flex: 1 }}
-          value={date}
-          onChange={(event) => setDate(event.currentTarget.value)}
-        />
-        <Button variant="light" onClick={add} disabled={date === '' || dates.length >= 60}>
-          Add date
-        </Button>
-      </Group>
+      <Text size="sm">Tap the first day, then the last, to add every day between. Tap a day twice to add just that day.</Text>
+      <Suspense fallback={<Skeleton h={320} aria-label="Loading the calendar" />}>
+        <DateRangePicker chosen={dates} onRange={addRange} />
+      </Suspense>
+      {tooMany && <Input.Error>That would be more than 60 dates. Pick a shorter range.</Input.Error>}
+      {form.errors.availableDates && <Input.Error>{form.errors.availableDates}</Input.Error>}
+      <Text size="sm" fw={600}>
+        {dates.length === 0 ? 'No dates yet' : `${dates.length} ${dates.length === 1 ? 'date' : 'dates'}`}
+      </Text>
       {dates.map((day) => (
         <Group key={day} justify="space-between" wrap="nowrap">
-          <Text size="sm">{longDate(day)}</Text>
+          <Text size="sm">
+            {longDate(day)}, {day.slice(0, 4)}
+          </Text>
           <ActionIcon
             variant="subtle"
             size={44}
@@ -231,11 +235,6 @@ function SaleTab({ form }: { form: Form }) {
           label="Featured"
           description="Featured goods show in their own section at the top of your storefront."
           {...form.getInputProps('featured', { type: 'checkbox' })}
-        />
-        <Switch
-          label="Send the invoice right away"
-          description="Customers get an invoice as soon as they order, without waiting for your review."
-          {...form.getInputProps('instantInvoice', { type: 'checkbox' })}
         />
         <Switch
           label="Customers can add inspiration photos"
@@ -286,19 +285,28 @@ function SaleTab({ form }: { form: Form }) {
       <OptionsEditor form={form} />
 
       <Section title="When it’s available">
-        <Text size="sm" c="dimmed">
-          Leave these empty to offer it on any open day.
-        </Text>
-        <Chip.Group multiple {...form.getInputProps('availableWeekdays')}>
-          <Group gap="xs" role="group" aria-label="Only on these days of the week">
-            {WEEKDAYS.map((day, index) => (
-              <Chip key={day} value={String(index)}>
-                {day}
-              </Chip>
-            ))}
-          </Group>
-        </Chip.Group>
-        <DatesEditor form={form} />
+        <Radio.Group label="Offer it on" {...form.getInputProps('availableWhen')}>
+          <Stack gap="sm" mt="xs">
+            <Radio value="any" label="Every open day" description="Any day your shop is open." />
+            <Radio value="weekdays" label="Certain days of the week" description="Like every Friday and Saturday." />
+            <Radio value="dates" label="Certain dates" description="Like the week before a holiday." />
+          </Stack>
+        </Radio.Group>
+        {values.availableWhen === 'weekdays' && (
+          <>
+            <Chip.Group multiple {...form.getInputProps('availableWeekdays')}>
+              <Group gap="xs" role="group" aria-label="Only on these days of the week">
+                {WEEKDAYS.map((day, index) => (
+                  <Chip key={day} value={String(index)}>
+                    {day}
+                  </Chip>
+                ))}
+              </Group>
+            </Chip.Group>
+            {form.errors.availableWeekdays && <Input.Error>{form.errors.availableWeekdays}</Input.Error>}
+          </>
+        )}
+        {values.availableWhen === 'dates' && <DatesEditor form={form} />}
       </Section>
 
       <Section title="How many you can make">
@@ -333,9 +341,13 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
     validate: goodRules,
   });
 
+  // A category missing from the Sheet is cleared on open, which counts as a change to save.
+  const lostCategory = good !== undefined && good.categoryId.trim() !== '' && matchCategory(good.categoryId, data.categories) === '';
+
   const save = useMutation({
     mutationFn: (values: GoodFormValues) => saveGood(shopId, toGoodPayload(values, good?.goodId)),
     onSuccess: (result, values) => {
+      form.resetDirty(values);
       storeGoods(queryClient, shopId, result);
       // The order form lists goods too.
       void queryClient.invalidateQueries({ queryKey: ordersKey(shopId) });
@@ -351,16 +363,44 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
       setTab(onOverview ? 'overview' : 'sale');
     },
   );
-  const writeBlocked = !online || save.isPending;
-
   return (
     <Box pos="relative">
-      <LoadingOverlay visible={save.isPending} zIndex={2} overlayProps={{ radius: 'sm', blur: 1 }} />
-      <Stack gap="md">
-        <Title order={2} style={wrap}>
-          {good ? `Edit ${good.name}` : 'New good'}
-        </Title>
-        <Tabs value={tab} onChange={(value) => setTab(GOOD_TABS.find((option) => option === value) ?? 'overview')}>
+      <ContentBusy visible={save.isPending} label="Saving the good" />
+      <Tabs value={tab} onChange={(value) => setTab(GOOD_TABS.find((option) => option === value) ?? 'overview')}>
+        <EditPage
+          back={<Back />}
+          title={good ? `Edit ${good.name}` : 'New good'}
+          // The recipe tab saves on its own, so the good's Save is hidden there.
+          save={
+            tab === 'recipe'
+              ? undefined
+              : { label: 'Save good', onSubmit: submit, dirty: form.isDirty() || lostCategory, saving: save.isPending, disabled: !online }
+          }
+          feedback={
+            <>
+              {save.isError && (
+                <Alert color={STATUS_COLOR.error} title="Couldn’t save the good">
+                  <Text size="sm" style={wrap}>
+                    {errorText(save.error)}
+                  </Text>
+                </Alert>
+              )}
+              {!online && (
+                <Text size="sm" c="dimmed">
+                  You’re offline. Saving works again when you’re back online.
+                </Text>
+              )}
+            </>
+          }
+          // The recipe saves on its own, so it sits outside the good's form (forms can't nest).
+          after={
+            tab === 'recipe' && (
+              <Tabs.Panel value="recipe">
+                <RecipeTab shopId={shopId} good={good} ingredients={data.ingredients} />
+              </Tabs.Panel>
+            )
+          }
+        >
           <Tabs.List grow>
             {GOOD_TABS.map((option) => (
               <Tabs.Tab key={option} value={option}>
@@ -368,44 +408,22 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
               </Tabs.Tab>
             ))}
           </Tabs.List>
-          {/* The recipe saves on its own, so it sits outside the good's form (forms can't nest). */}
-          {tab === 'recipe' ? (
-            <Tabs.Panel value="recipe" pt="md">
-              <RecipeTab shopId={shopId} good={good} ingredients={data.ingredients} />
-            </Tabs.Panel>
-          ) : (
-            <form onSubmit={submit} noValidate>
-              <Stack gap="md">
-                <Tabs.Panel value="overview" pt="md">
-                  <OverviewTab
-                    form={form}
-                    categories={data.categories}
-                    lostCategory={good !== undefined && good.categoryId.trim() !== '' && matchCategory(good.categoryId, data.categories) === ''}
-                    photo={<GoodPhoto shopId={shopId} good={good} />} />
-                </Tabs.Panel>
-                <Tabs.Panel value="sale" pt="md">
-                  <SaleTab form={form} />
-                </Tabs.Panel>
-                {save.isError && (
-                  <Alert color={STATUS_COLOR.error} title="Couldn’t save the good">
-                    <Text size="sm" style={wrap}>
-                      {errorText(save.error)}
-                    </Text>
-                  </Alert>
-                )}
-                {!online && (
-                  <Text size="sm" c="dimmed">
-                    You’re offline. Saving works again when you’re back online.
-                  </Text>
-                )}
-                <Button type="submit" disabled={writeBlocked}>
-                  Save good
-                </Button>
-              </Stack>
-            </form>
+          {tab !== 'recipe' && (
+            <>
+              <Tabs.Panel value="overview" pt="md">
+                <OverviewTab
+                  form={form}
+                  categories={data.categories}
+                  lostCategory={lostCategory}
+                  photo={<GoodPhoto shopId={shopId} good={good} />} />
+              </Tabs.Panel>
+              <Tabs.Panel value="sale" pt="md">
+                <SaleTab form={form} />
+              </Tabs.Panel>
+            </>
           )}
-        </Tabs>
-      </Stack>
+        </EditPage>
+      </Tabs>
     </Box>
   );
 }
@@ -460,7 +478,7 @@ export function GoodEditorScreen() {
       </Alert>
     );
   } else {
-    body = <GoodForm key={goodId} shopId={shopId} data={goods.data} good={good} />;
+    return <GoodForm key={goodId} shopId={shopId} data={goods.data} good={good} />;
   }
 
   return (

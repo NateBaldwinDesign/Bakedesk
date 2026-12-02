@@ -30,6 +30,7 @@ Read the engine's own guidance in `vendor/chromagentic/skills/chromagentic/` bef
 - Measure contrast with Chromagentic's own `contrast()`.
 - Tell the owner about Chromagentic warnings in plain words, such as "This yellow is too light for buttons, so it was darkened a little."
 - Log engine bugs and workarounds in `docs/DECISIONS.md` (see D-014).
+- Remember the neutrals are fixed (hue 70, very low chroma) and don't follow the accent (D-071), so the app chrome is gray for every shop. Shadows mix `--bd-shadow-color` from `src/theme/design.css`.
 
 ## Don't
 - Add another color library (lint blocks it) or write color literals outside `src/theme/generated/`, `src/logic/theme.ts` and `print.css`.

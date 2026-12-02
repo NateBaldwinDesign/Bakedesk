@@ -285,6 +285,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
   - Phone tabs are iOS-style: the current tab is tinted, with no bar or weight change. Header and tab bar are frosted. The side navigation's current row is tinted, without the left bar.
   - Order totals are set in Bitter. Standalone pages use the large title size. Prints will use Bitter for titles (print-report skill).
 - **Consequences:** One 34 KB font file; JS budgets are unchanged. The plan's "no custom fonts" rule now allows this one heading font.
+- **Update:** D-071 replaces Bitter with Caladea and Source Sans 3, and D-071/D-072 replace the thin lines with background color and soft shadows.
 - **Date:** 2026-11-30
 
 ## D-043 Page tabs as nested side navigation links (UI-R02)
@@ -526,6 +527,166 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - No new permission: Telegram uses the "connect to an external service" permission the script already has. Script 0.28.0. `MIN_SCRIPT_VERSION` is unchanged; on an older script, saving Telegram or tapping Connect asks for a script update.
 - The plan sections that still mention ntfy (spec 02, 03, 04, 10, 12, 13) are replaced by this decision.
 
+## D-070 Keep Mantine and build a design layer; shadcn/ui only if the restyle trial fails (UI-L00)
+- **Context:** The owner finds the UI generic and cheap-looking and asked whether to restyle Mantine or replace it with shadcn/ui. Full evaluation, measurements and both guides: `docs/UI_LIBRARY_EVALUATION.md`.
+- **Findings:**
+  - Five of the seven problems the owner listed come from settings we never made (spacing, font sizes, shadows, input, alert and toast styles), not from Mantine limits. shadcn/ui would need the same design work.
+  - Mantine's visual parts are about 45 KB of admin JavaScript and 35 KB of storefront JavaScript (gzipped). A trial shadcn/ui build (Base UI, Tailwind 4, outside the repo) needed about 54 KB for the storefront's set of parts: about 19 KB more JavaScript, but about 26 KB less CSS. Admin has 2.4 KB of room, and a gradual switch would put every page about 50 KB over its limit. The owner asked to keep today's limits.
+  - shadcn's real advantages: we own each component file, its bottom sheet swipes to close, and its CSS is smaller.
+- **Decision:**
+  - Keep Mantine. Build a BakeDesk design layer: one CSS file per component in `src/theme/parts/`, connected through `theme.components` `classNames`; `unstyled` where Mantine's CSS gets in the way; a full spacing, type and shadow scale; import only the Mantine component CSS files we use.
+  - Direction: clean, minimal, modern, with Bitter headings and the accent as the brand twist. This revises D-042's "thin lines instead of shadows" to hairlines plus one soft depth level.
+  - **Decision gate:** UI-L01 restyles Button, Card, Badge, the bottom sheet and the app frame. The owner compares it on an iPhone in light and dark. If it still looks cheap, switch to shadcn/ui (Base UI) with the guide in Section 9 of the evaluation, after approving its packages and a temporary budget.
+- **Consequences:** No new packages and no JavaScript growth. Cards UI-L01 to UI-L05 in the backlog. Swipe-to-close sheets are decided in UI-L03.
+- **Date:** 2026-12-01
+
+## D-071 Restyle: Caladea and Source Sans 3, warm accents, pill buttons, no lines (UI-L01)
+- **Context:** First step of D-070's restyle. The owner chose the fonts, colors and shapes.
+- **Decision:**
+  - **Fonts:** headings use **Caladea** (Google Fonts, OFL-1.1, from `@fontsource/caladea`), bold only, Latin file only (21 KB). Body text uses **Source Sans 3** (OFL-1.1, `@fontsource-variable/source-sans-3`), Latin variable file (29 KB). Their x-heights are close, so they sit well together. Bitter is removed (replaces that part of D-042). Fallbacks: Cambria and Georgia for headings, the system font for body text.
+  - **Sizes:** body text is 17 px, because Source Sans 3 looks small at 16 px. Font sizes 13, 15, 17, 19 and 22 px. Spacing on a 4 px grid (4, 8, 12, 16, 24 px). Headings are weight 700, since Caladea has only regular and bold.
+  - **Colors:** the default accent is **rust red `#A4462A`** (was deep olive). The swatches put warm colors first: Rust, Terracotta, Clay, Walnut, Cocoa, Honey, Wheat; then Olive, Sage, Plum and Slate blue. Grays no longer follow the accent: they have a fixed, barely-there warm hint (hue 70, chroma 0.004 to 0.006), so the app chrome is gray whatever accent is picked. `THEME_GENERATOR_VERSION` is 3.
+  - **Shapes:** buttons, icon buttons, chips, badges and segmented controls are pills. Cards and menus have no outline; they stand apart by background color and a soft shadow. Dividers are faint (the border color at about 25%). Inputs keep their full 3:1 outline so they stay easy to find.
+  - The design layer lives in `src/theme/design.css` (surface and shadow variables per color scheme) and `src/theme/parts/` (Button, ActionIcon, Card, menus, notifications, Divider).
+- **Consequences:** Two font files (50 KB, precached); JavaScript budgets unchanged. Existing shops keep the accent saved in their Sheet: tap **Reset to rust red** on More > Appearance to switch. Script 0.28.1 (new default accent and theme version); paste it so the storefront gets the new colors. Not done yet: loading only the Mantine CSS files we use (D-070); it needs a browser check of every screen, so it's in the backlog (UI-L06).
+- **Date:** 2026-12-01
+
+## D-072 Admin frame and full-content loading overlay (UI-L01)
+- **Frame (admin only):** no lines anywhere. The header and the side navigation sit on the gray chrome color. On phones the header is frosted chrome, and the tabs are a **floating pill** above the bottom edge with a soft shadow; the space around the pill can still be tapped through. On tablets and computers the side navigation has no background of its own, and each page sits in a **floating rounded panel** (page color, 20 px corners, soft shadow). The storefront and invoice pages are unchanged.
+- **Saving overlay:** `ContentBusy` (`src/components/ContentBusy.tsx`) replaces the per-card `LoadingOverlay`. It covers the whole content area (everything except the header, side navigation and tab bar, which stay usable) and says what is happening to screen readers ("Saving the order"). It shows only while saving or uploading, never while reading data; reading still uses skeletons.
+- **Date:** 2026-12-01
+
+## D-073 Background loading of the main lists (UI-L01)
+- Once the admin has the shop's settings and the device is online and idle, it quietly loads, one at a time: the Open orders list, this month's Schedule, the Goods list, today's Print Center orders and the FAQ. It also downloads each of those screens' code. Moving to another screen then shows data straight away (the cache already keeps data offline, D-024).
+- Owner chose: **main lists only**. Single orders, the order editor and recipe previews still load when opened, to keep the shop script's daily quota for real work.
+- A list that's already loaded and fresh is skipped. On Safari, which has no idle signal, it starts 1.5 seconds after the first data. The screen code and fetch settings load on demand, so the admin's first download grows by under 1 KB.
+- **Date:** 2026-12-01
+
+## D-074 Baker feedback from Bakesy: keep list and new cards
+- **Context:** The owner interviewed the baker, who is moving from Bakesy to BakeDesk, about what she liked and didn't. Some things she likes BakeDesk already does; others are gaps.
+- **Decision:**
+  - What she relies on and BakeDesk already does is listed in `docs/BAKER_MUST_KEEP.md`, with the tests that guard it. Every task reads it (AGENTS.md); changing anything on it needs the owner's yes.
+  - The gaps are cards BK-01 to BK-06 in `docs/BACKLOG.md`. Owner's answers: auto-complete covers Paid and Confirmed orders the day after their due date, and flags a balance still owed; "request for review" in her notes means the existing request review flow, not customer reviews; a pre-order is a **Drop** (goods, pickup date, order window), auto-approved and paid straight away, while everything else stays a Request; when ordering is closed each good shows Order, Sold out or "Message for availability"; "Message to order" is a short form saved in BakeDesk; min and max are per good, with per-drop overrides.
+  - Drops replace Phase 8's "instant-invoice goods". The good editor's "Send the invoice right away" switch is saved but unused; BK-02 removes or reuses it.
+  - BK-01 changes D-045 ("Complete never changes on its own"): the daily run may complete orders. Payments still never move an order out of Complete.
+- **Consequences:** Docs only; no code or script change.
+- **Date:** 2026-12-01
+
+## D-075 Orders complete themselves (BK-01)
+- **Context:** The baker had to move every finished order to Complete by hand.
+- **Decision:** The daily 8 am job first marks Paid and Confirmed orders Complete once their due date has passed (shop time zone), then sends reminders. Rule: `completesToday` in `src/logic/autoComplete.ts`. Request, Pending Deposit, Complete and Canceled orders are never touched. The first run completes all older orders too (owner didn't answer; the baker's ask was "automatically", so old finished orders shouldn't keep cluttering Open). A Complete order with money still owed shows **Balance owed** (worked out from status and balance; no new Sheet column) until a payment clears it. One Log row lists the completed order numbers. This replaces D-045's "Complete never changes on its own" for this one case; payments still never move an order out of Complete.
+- **Consequences:** Script 0.29.0: paste and deploy. The trigger already exists, so `setup` isn't needed. No emails to customers.
+- **Date:** 2026-12-01
+
+## D-076 Desktop layout: wide storefront, capped dialogs (UI-L07)
+- **Context:** On a computer the storefront was a narrow 40rem column, bottom sheets stretched across the whole screen, and admin forms stretched across the page panel.
+- **Decision:**
+  - The storefront page is built from full-width **bands**. A band's background can fill the screen; its content keeps to a 72rem inner column (about 1150 px), and text keeps to about 42rem for easy reading. The cover photo runs edge to edge (cropped to a banner, at most 28rem tall). About sits on a tinted band with its photo beside the text from tablet size up. Policies and FAQ sit beside Contact on desktop. The footer is its own tinted band.
+  - Goods grids show 2 across on phones, 3 on tablets and 4 on large screens. With a mouse, a good card gets a deeper shadow on hover. The request bar's button stops spanning the page from tablet size up.
+  - Bottom sheets stay bottom sheets on phones. From tablet size up every sheet becomes a centered dialog at most 36rem wide, sized to its content (theme default, so every sheet gets it). Dialogs keep Mantine's sizes. The inspiration photo viewer is full screen on phones and a large dialog on wider screens.
+  - Admin forms stop at 44rem wide; the goods list shows 3 across on large screens.
+  - The request form and the customer's order page stay a narrow reading column: one task at a time reads best there.
+- **Assumptions (owner was away):** the widths above, centered dialogs for sheets, and narrow request and order pages. All are one-line CSS changes if the owner prefers otherwise.
+- **Date:** 2026-12-02
+
+## D-077 Banner show-from and show-until dates (BK-04)
+- **Context:** The baker had to remember to turn the News banner off by hand.
+- **Decision:** Two optional Settings, `announcement_from` and `announcement_until` (YYYY-MM-DD, public), edited under the banner switch on Storefront content. `storefront.get` shows the banner only when it's on and today (shop time zone) is between the two dates, both days included (`bannerShowing` in `src/logic/banner.ts`). Blank means no limit. The script refuses a non-date or a last day before the first day. The switch stays, so the banner can still be turned off at once. One banner only.
+- **Consequences:** Script 0.30.0: paste and deploy. New keys are added on first save, so `setup` isn't needed. The storefront's 1-minute cache means the banner can show for up to a minute past midnight on its last day.
+- **Date:** 2026-12-01
+
+## D-078 Clearer "when it's available" for goods (BK-05)
+- **Context:** The baker couldn't say a good is "always available" and had to add dates one at a time.
+- **Decision:**
+  - The good editor's "When it's available" section asks **Offer it on**: Every open day, Certain days of the week, or Certain dates (stacked radios; three segments don't fit a phone). Saving sends only the list the choice uses, so Every open day saves both lists empty. No Sheet or script change.
+  - Certain dates shows a calendar: tap the first day, then the last, and every day between is added. Tapping one day twice adds just that day. Each date can still be removed. The 60-date limit stays; a range that would pass it changes nothing and says so.
+  - The calendar (`DateRangePicker` in `src/components/dates/`) loads only when Certain dates is open.
+  - A good saved with both lists (they're combined, so it sells only on dates that fall on those weekdays) opens as Certain dates with just those dates, so it's exactly as available as before.
+  - Picking Days of the week or Certain dates with nothing chosen can't be saved.
+- **Assumptions (owner was away):** radios over a segmented control, and keeping the 60-date limit.
+- **Date:** 2026-12-02
+
+## D-079 Sold-out alerts to the baker (BK-06)
+- **Context:** In Bakesy the baker liked being told when something sold out.
+- **Decision:**
+  - When a storefront request takes the last of a good's stock, the baker gets one alert, by email and Telegram like other alerts: "Sold out: Fudge", or "Sold out: Bread for Saturday, December 5" for a number per day. It links to Goods. No customer names.
+  - It's found by comparing what was left before the request with what the request took (`newlySoldOut` in `src/logic/soldOut.ts`), so each sell-out alerts once. A sold-out good can't be ordered, so there's nothing to repeat until the baker restocks; selling out again alerts again.
+  - A **Sold-out alerts** switch on More > Alerts (Setting `notify_sold_out_on`, on by default) turns it off.
+- **Assumptions (owner was away):** only customer requests send it, not the baker's own edits to an order (she already knows); on by default because she asked for it.
+- **Consequences:** Script 0.31.0: paste and deploy. Drops (BK-02) will reuse the same check.
+- **Date:** 2026-12-02
+
+## D-080 One Save button pattern for admin edit pages (UI-L09)
+- **Context:** Every admin page that edits saved settings put its Save button at the bottom of a long form, so on a phone the baker had to scroll to the end to save, and each screen placed it a little differently.
+- **Decision:**
+  - Every admin page with a Save button is built from `EditPage` (`src/components/EditPage.tsx`). It has one Save button with a specific label ("Save order", "Save good").
+  - On tablets and computers, the page title, back control and Save sit in a header row that sticks to the top while the page scrolls, with Save at the top right.
+  - On phones, Save floats just above the tab pill (CSS `position: sticky`, not fixed) and settles into its own place at the end of the form when that place scrolls into view, so it never covers the last field.
+  - Save stays greyed out until something changes. There is no separate "Unsaved changes" label.
+  - Leaving the page with unsaved changes asks **Leave without saving?** (Leave / Keep editing). Switching tabs within the same page doesn't ask. Closing or reloading the browser tab shows the browser's own warning.
+  - Forms inside sheets use `SheetSave`, a full-width Save pinned to the sheet's bottom edge.
+  - A second, smaller save on the same page (the recipe's Save ingredients) stays next to its own fields. On the good's Recipe tab the good's Save is hidden, because that tab saves on its own.
+  - Lint blocks `<Button type="submit">` in `src/admin/`; the two exceptions (the sign-in code step and Save ingredients) are marked in the code with the reason.
+- **Assumptions:** a Sheet category that no longer exists is cleared on open and counts as a change, so the good can be saved straight away.
+- **Date:** 2026-12-03
+
+## D-081 Pure neutral grays, and More becomes a Settings grid (UI-L10)
+- **Context:** The owner found the warm tint in the gray app chrome (D-071) a bit garish and asked for fully neutral grays. The More screen was a column of full-width buttons, which looked fine on a phone but poor on a computer, and the owner asked to call the section Settings.
+- **Decision:**
+  - The neutral keys in `src/logic/theme.ts` have zero chroma, so every background, surface and text gray is a pure gray. The accent is unchanged. `THEME_GENERATOR_VERSION` goes to 4 so cached shop themes rebuild, and the shop script goes to 0.32.1 because it bundles the theme code.
+  - The More tab is now **Settings** (gear icon). Its screen is a grid of link cards, each with an icon, a title and one line saying what's inside: one column on phones, two on tablets, three on wide screens. Cards have no outline and lift with a soft shadow on hover.
+  - Devices sits in its own card below the grid, with its buttons side by side at their natural width.
+  - The back control on settings screens reads **Back to Settings**. The address stays `#/admin/more` so saved links and the Home Screen app keep working.
+- **Date:** 2026-12-03
+
+## D-082 Drops: pre-orders paid straight away (BK-02)
+- **Context:** The baker wants pre-orders paid when they're placed, with no review, while every other order stays a Request she approves (K1, K2). Bakesy's drop workflow was confusing.
+- **Decision:**
+  - A **Drop** is a row on a new **Drops** tab: name, message to customers, `opens_on`, `closes_on`, one `pickup_date`, goods with optional least, most and "in all" (`goods_json`), and `ended`. Its state (Upcoming, Open, Closed) comes from those dates and `ended` (`src/logic/drops.ts`); nothing has to be closed by hand.
+  - Admin: Settings > **Drops** lists drops with their state; the editor sets the name, message, the three dates and the goods, and **End drop now** closes it early.
+  - Storefront: each open or upcoming drop gets its own section, built only from that drop's dates ("Order by … · Pickup …", K10). Upcoming goods can be looked at but not ordered. Drop items go in a separate drop cart; one order covers one drop.
+  - A drop order skips the date and pickup steps and is saved as **Pending Deposit** with the full amount due and the invoice already sent; the customer goes straight to their order page with the Pay buttons (K3). The script checks the drop is open, the good is in it and the drop's limits; drop goods can't be ordered as normal requests while the drop is open.
+  - Per-drop least and most win over the good's; with none set, the good's apply (K8). "In all" is a stock cap for the drop and sends the sold-out alert (K13).
+  - The unused **Send the invoice right away** switch is removed from the good editor; its `instant_invoice` column stays and keeps its values.
+  - New `drop_id` column on Orders. `SCHEMA_VERSION` 3.
+- **Assumptions (owner was away):** drop orders owe the full amount (no deposit); customers can't cancel a drop order themselves; unpaid drop orders don't expire on their own (the baker cancels them); one pickup day per drop, pickup only; a good can be in only one drop that isn't closed; drop goods need a fixed price.
+- **Consequences:** Script 0.32.0: paste, deploy and run `setup()` once to add the Drops tab and the `drop_id` column (the script refuses to run without them).
+- **Date:** 2026-12-02
+
+## D-083 Gallery storefront and Message to order (BK-03)
+- **Context:** On Bakesy, nothing showed when no pre-order was open. The baker wants every good visible, Featured goods not tied to dates, and a way for customers to ask about a good.
+- **Decision:**
+  - Every good on the storefront gets one of three states (`src/storefront/goodAction.ts`): **Order** if some open day in the booking window takes it, **Sold out** if it's offered but full on every such day, and **Message for availability** otherwise (off its dates, the shop paused, or no open day). The storefront only shows this; the shop script still checks every request.
+  - Goods without Order show a badge and a **Message for availability** button that opens a short form: name, email or phone, message. It has the same honeypot and time check as requests.
+  - New public action `message.send` (script 0.33.0). It keeps one message a minute per email and per phone, and at most 30 messages a day per shop. Spam is dropped quietly. It saves to a new **Messages** tab (`SCHEMA_VERSION` 4) and sends the owner alert ("New message about …"). Phone alerts leave out the customer's name.
+  - Messages have **their own list** on Settings > **Messages**, not in Requests (answering the card's open question). They're newest first, with mailto and tel links and a **Mark answered** button. Replies happen by email or text; there's no chat.
+  - To fit the admin budget, the new-drop and drop routes share one route (`more/drops/:dropId`, where `new` means a new drop).
+- **Assumptions (owner was away):** own list instead of Requests; daily cap of 30; messages aren't deleted from BakeDesk (the baker can delete rows in the Sheet).
+- **Consequences:** Script 0.33.0: paste, deploy and run `setup()` once to add the Messages tab.
+- **Date:** 2026-12-02
+
+## D-084 Shop logo, sticky storefront header and Featured items (SF-01)
+- **Context:** The owner asked for a logo the baker uploads, a sticky storefront header with the links beside the shop name (looking like navigation, not buttons), a "Featured items" section before the Menu, more room between sections on desktop, and the logo as the site icon where possible.
+- **Decision:**
+  - New admin actions `settings.uploadLogo` and `settings.removeLogo` (script 0.34.0). The logo is resized in the browser to at most 512 px: JPEG stays JPEG, PNG and SVG become PNG (keeping see-through backgrounds), at most 1 MB. The script saves it as `logo.png` or `logo.jpg` in the shop's Drive folder, stores its ID in the existing `logo_file_id` setting and moves the old logo to the Drive trash. The picker is on **Settings > Storefront content**.
+  - The storefront header is a sticky bar: logo, shop name (one line, cut short if very long) and tab-style links that underline the section in view (Mantine `useScrollSpy`). Phones get a menu button (Mantine `Burger`) that opens the links in a side `Drawer`, loaded only when tapped so the page stays small. The tagline moves just under the bar.
+  - "Featured" is renamed **Featured items**, gets its own link, and its goods still show in the Menu (K7 unchanged).
+  - From desktop width up, bands and sections get more space between them.
+  - `useShopIcon` (`src/components/`) points the page's icon links at the logo on the storefront and the admin. Android and desktop installed-app icons come from the build-time manifest, so they stay the BakeDesk icon for now (owner: "If not possible, I'll fix that later").
+- **Consequences:** Script 0.34.0: paste and deploy to use logo upload (no `setup` needed). The cover photo still sits above the header bar, so the bar sticks once the cover scrolls away.
+- **Date:** 2026-12-03
+
+## D-085 Order detail: clear status colors, one action row, grouping by space (UI-L11)
+- **Context:** The owner found the Pending Deposit tag nearly invisible and the order page cluttered. Each status already had a color, but the faint "light" badge style washed out (worst in dark mode), the warning orange is shifted toward the shop accent so with a gold accent Pending Deposit and Confirmed looked the same, and Complete asked for a color that does not exist.
+- **Decision:** Status badges are filled for open stages and outlined for finished ones: Request blue (info), Pending Deposit orange (warning), Confirmed gray, Paid green (success), Complete gray outline, Canceled red outline. No status uses the accent, which stays for buttons. The order page leads with the customer name as the page title and one plain sentence (order number, due date, pickup or delivery) with the status beside it. Actions are one row: the next step as the main button, Edit order, and ⋯ for the rest; "Mark as paid" before the deposit moves under ⋯. Copy customer link and Text the link move into the Contact group with Call, Text and Email. Sections are headed groups set apart by space, not boxes; only Totals keeps a soft card. On wide screens Contact, Due and Notes sit in a right column beside Items, Totals and Payments. The theme's color roles are unchanged; `neutral` is now registered as another name for the gray palette, which also fixes the gray badges on Drops, Goods and Messages that already asked for it.
+- **Consequences:** The Orders list uses the same badges. The UX skills (`ui-ux-pro-max`, `impeccable`, `frontend-design`) were already installed; nothing new was added.
+- **Date:** 2026-12-03
+
+## D-086 Admin first-load budget raised to 220 KB
+- **Context:** After the restyle, Drops, Messages and the storefront header work, admin first load reached about 212 KB, over the 210 KB limit (D-047).
+- **Decision:** The owner raised the admin first-load limit to 220 KB (`tools/check-budget.ts`). New admin screens still load lazily.
+- **Date:** 2026-12-02
+
 ## Packages
 
 | Package | Why |
@@ -539,7 +700,8 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 | `dayjs` | Required by `@mantine/dates`; used only in `src/components/dates/` |
 | `zod` | Request and response validation, shared with Apps Script |
 | `dompurify` | Cleans the recipe Doc HTML before `RecipePreview` shows it; loaded only when a preview opens (P3-T01 part 3, D-044) |
-| `@fontsource-variable/bitter` | Self-hosted Bitter heading font, OFL-1.1, Latin file only (UI-V01, D-042) |
+| `@fontsource/caladea` | Self-hosted Caladea heading font, OFL-1.1, bold Latin file only (UI-L01, D-071) |
+| `@fontsource-variable/source-sans-3` | Self-hosted Source Sans 3 body font, OFL-1.1, Latin variable file only (UI-L01, D-071) |
 | `colorjs.io` | Runtime dependency of Chromagentic (D-013) |
 | `vite`, `@vitejs/plugin-react` | Dev server and production build |
 | `vite-plugin-pwa` | Service worker and web app manifest |

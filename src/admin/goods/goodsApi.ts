@@ -1,5 +1,5 @@
 /** The Goods screen's data, through the shop script (plan Section 7, P3-T01). */
-import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
 import {
   goodsDataSchema,
@@ -22,13 +22,16 @@ export function storeGoods(queryClient: QueryClient, shopId: string, { goods, in
   queryClient.setQueryData<GoodsData>(goodsKey(shopId), { goods, ingredients, categories });
 }
 
-export function useGoods(shopId: string, enabled = true) {
-  return useQuery({
-    enabled,
+/** The goods list; shared by the screens and background loading (D-073). */
+export const goodsQuery = (shopId: string) =>
+  queryOptions({
     queryKey: goodsKey(shopId),
     queryFn: async ({ signal }) => (await adminCall(shopId, 'goods.list', { schema: goodsDataSchema, signal })).data,
     retry: worthRetrying,
   });
+
+export function useGoods(shopId: string, enabled = true) {
+  return useQuery({ ...goodsQuery(shopId), enabled });
 }
 
 export async function saveGood(shopId: string, good: GoodsSaveInput) {

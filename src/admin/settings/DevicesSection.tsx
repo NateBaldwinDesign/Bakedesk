@@ -100,12 +100,14 @@ export function DevicesSection({ shopId }: { shopId: string }) {
         </Alert>
       )}
 
-      <Button variant="light" loading={pair.isPending} disabled={!online} onClick={() => pair.mutate()}>
-        {pair.data ? 'Make a new code' : 'Pair a device'}
-      </Button>
-      <Button variant="default" loading={leave.isPending} onClick={confirmSignOut}>
-        Sign out of this device
-      </Button>
+      <Group gap="sm">
+        <Button variant="light" loading={pair.isPending} disabled={!online} onClick={() => pair.mutate()}>
+          {pair.data ? 'Make a new code' : 'Pair a device'}
+        </Button>
+        <Button variant="default" loading={leave.isPending} onClick={confirmSignOut}>
+          Sign out of this device
+        </Button>
+      </Group>
     </Stack>
   );
 }

@@ -6,7 +6,7 @@ Read this whole file before every task. It is the only always-loaded rule file. 
 - BakeDesk is a free PWA for a home bakery: the home page `#/` is the customer storefront; the baker's admin is at `#/admin` behind Google sign-in. It has a public order form, request → invoice → paid workflow, availability calendar, goods catalog, and two print reports (Open Orders sheet and Bake List).
 - v1 serves one shop (D-019). The baker's data lives only in their own Google account: a Sheet, a Drive folder and an Apps Script web app (the **shop script**). Keep the shop ID a parameter so more shops can return later.
 - The site is static on GitHub Pages and installs on iPhone from Safari. There is no shared server or database.
-- Every color comes from Chromagentic. The baker picks one accent color (default deep olive `#4F5D2F`) and the full light and dark theme is generated from it.
+- Every color comes from Chromagentic. The baker picks one accent color (default rust red `#A4462A`) and the full light and dark theme is generated from it.
 - The owner is a designer, not a full-time engineer: write plain English in docs, reports and UI copy.
 
 ## The $0 rule
@@ -78,6 +78,7 @@ docs/             BUILD_PLAN.md, spec/, DECISIONS.md, BACKLOG.md, GLOSSARY.md, S
 - Light and dark mode both work; text stays legible at larger iOS text sizes.
 - Every input has a visible label; every icon-only control has an `aria-label`; status uses text plus color, never color alone.
 - Every admin screen has an in-app back control and handles loading, empty, error, offline, success and very long text.
+- Admin pages that save are built from `EditPage` (Save top right, floating on phones, leave prompt); sheet forms end with `SheetSave` (D-080, lint enforced).
 
 ## Color standards
 - No color literals (hex, `rgb()`, `hsl()`, `oklch()`, named colors) outside `src/theme/generated/`, `src/logic/theme.ts` and `src/styles/print.css`. `npm run check:colors` and lint enforce it, including `color="red"` props and inline style colors.
@@ -101,7 +102,7 @@ docs/             BUILD_PLAN.md, spec/, DECISIONS.md, BACKLOG.md, GLOSSARY.md, S
 - Ask the owner before running browser or end-to-end testing on a real device.
 
 ## Session protocol (every task)
-1. Read this file, the task card in `docs/BACKLOG.md`, its spec files and its skills.
+1. Read this file, `docs/BAKER_MUST_KEEP.md`, the task card in `docs/BACKLOG.md`, its spec files and its skills.
 2. Restate the goal and write a short plan (files, tests, risks). If the card conflicts with the spec or is unclear, stop and ask.
 3. Write tests first for logic and endpoints.
 4. Make the smallest change that meets the acceptance criteria. Touch nothing outside the card.
@@ -116,6 +117,7 @@ Typecheck, lint, color check, package check, tests, script bundle, site build an
 - After the Phase 0 spikes (sign-in path, push method, image URL style, Chromagentic inside Apps Script, storefront budget).
 - Before adding any package, service or feature that could cost money.
 - Before deleting or rewriting existing Sheet data or Drive files.
+- Before changing or removing anything listed in `docs/BAKER_MUST_KEEP.md`.
 - Before changing sign-in or security (plan Section 5).
 - Before changing the default accent, the neutral rules or the role-to-Mantine mapping (plan Section 15).
 - When a bundle budget cannot be met (storefront and invoice are open: D-017).
@@ -128,6 +130,7 @@ If blocked otherwise, use the documented fallback, log it in `docs/DECISIONS.md`
 | File | When |
 | --- | --- |
 | `docs/spec/README.md` | Which plan sections to read for your kind of task |
+| `docs/BAKER_MUST_KEEP.md` | Every task: features the baker relies on; don't change them without asking |
 | `docs/BACKLOG.md` | The task cards, in order |
 | `docs/DECISIONS.md` | Why things are the way they are; add new decisions here |
 | `docs/GLOSSARY.md` | The words to use |

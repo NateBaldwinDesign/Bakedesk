@@ -1,6 +1,6 @@
 /** A good's photo on the Overview tab: add or replace it, saved in the baker's Drive (plan Section 7, P3-T01 part 2). */
 import { useRef } from 'react';
-import { Alert, Box, Button, FileButton, Group, Image, LoadingOverlay, Stack, Text } from '@mantine/core';
+import { Alert, Box, Button, FileButton, Group, Image, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconPhoto } from '@tabler/icons-react';
@@ -12,6 +12,7 @@ import { DRIVE_FILE_ID, driveFileUrl } from '../../logic/drive';
 import type { GoodRecord } from '../../logic/goodsContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { storeGoods, uploadGoodPhoto } from './goodsApi';
+import { ContentBusy } from '../../components/ContentBusy';
 
 const errorText = (error: unknown) =>
   error instanceof ApiError || error instanceof PhotoError ? error.message : friendlyError(error);
@@ -45,7 +46,7 @@ export function GoodPhoto({ shopId, good }: { shopId: string; good: GoodRecord |
         Photo
       </Text>
       <Box pos="relative">
-        <LoadingOverlay visible={upload.isPending} zIndex={2} overlayProps={{ radius: 'sm', blur: 1 }} />
+        <ContentBusy visible={upload.isPending} label="Uploading the photo" />
         {good.imageUrl ? (
           <Image src={good.imageUrl} alt={`Photo of ${good.name}`} radius="sm" h={200} fit="cover" />
         ) : (

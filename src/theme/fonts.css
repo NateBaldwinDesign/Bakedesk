@@ -1,8 +1,18 @@
-/* Bitter, the heading font (D-042). Only the Latin file is loaded, so the app precaches one small font. */
+/* Fonts (D-071). Only the Latin files are loaded, so the app precaches two small fonts. */
+/* Caladea, the heading font. Headings are always bold, so only the 700 weight is loaded. */
 @font-face {
-  font-family: 'Bitter Variable';
+  font-family: 'Caladea';
   font-style: normal;
   font-display: swap;
-  font-weight: 100 900;
-  src: url('@fontsource-variable/bitter/files/bitter-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 700;
+  src: url('@fontsource/caladea/files/caladea-latin-700-normal.woff2') format('woff2');
+}
+
+/* Source Sans 3, the body font. One variable file covers every weight. */
+@font-face {
+  font-family: 'Source Sans 3 Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url('@fontsource-variable/source-sans-3/files/source-sans-3-latin-wght-normal.woff2') format('woff2-variations');
 }

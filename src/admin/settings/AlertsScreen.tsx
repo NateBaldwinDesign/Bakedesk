@@ -1,8 +1,9 @@
 import { Alert, Anchor, Button, Group, List, Paper, Skeleton, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ApiError, friendlyError } from '../../api/client';
+import { EditPage, type EditPageSave } from '../../components/EditPage';
 import { useOnline } from '../../components/OfflineBanner';
 import { TELEGRAM_TOKEN_PATTERN, type AlertsTestData } from '../../logic/alertContracts';
 import type { SettingsData } from '../../logic/contracts';
@@ -129,6 +130,7 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   const [pushOn, setPushOn] = useState(saved.push_provider === 'telegram');
   const [reminderBalance, setReminderBalance] = useState(saved.reminder_balance_on !== 'FALSE');
   const [reminderPickup, setReminderPickup] = useState(saved.reminder_pickup_on !== 'FALSE');
+  const [soldOut, setSoldOut] = useState(saved.notify_sold_out_on !== 'FALSE');
   const [token, setToken] = useState('');
   const [tokenProblem, setTokenProblem] = useState<string | null>(null);
 
@@ -140,6 +142,7 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         siteUrl: siteUrl(),
         reminderBalance,
         reminderPickup,
+        soldOut,
         ...(telegramToken === undefined ? {} : { telegramToken }),
       }),
     onSuccess: (result) => {
@@ -159,82 +162,114 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
     // Turning phone alerts off keeps the bot, so turning them back on needs no setup.
     save.mutate(pushOn && entered !== '' ? entered : undefined);
   };
+  const dirty =
+    emailOn !== (saved.notify_email_on !== 'FALSE') ||
+    pushOn !== (saved.push_provider === 'telegram') ||
+    reminderBalance !== (saved.reminder_balance_on !== 'FALSE') ||
+    reminderPickup !== (saved.reminder_pickup_on !== 'FALSE') ||
+    soldOut !== (saved.notify_sold_out_on !== 'FALSE') ||
+    token.trim() !== '';
 
   return (
-    <Stack gap="lg">
-      <Switch
-        label="Email me"
-        description="For new requests, when a customer opens their invoice, and when they say they sent payment. Emails go to the Google account that owns the shop."
-        checked={emailOn}
-        onChange={(event) => setEmailOn(event.currentTarget.checked)}
-      />
-      <Switch
-        label="Phone alerts with Telegram"
-        description="The same alerts on your phone's lock screen, from your own free Telegram bot."
-        checked={pushOn}
-        onChange={(event) => setPushOn(event.currentTarget.checked)}
-      />
-      {pushOn && <TelegramSteps shopId={shopId} saved={saved} token={token} tokenProblem={tokenProblem} onToken={setToken} />}
-
-      <Stack gap="sm">
-        <Title order={3} size="h4">
-          Customer reminders
-        </Title>
-        <Text size="sm" c="dimmed">
-          BakeDesk emails these at 8 am. Orders with no email show “Needs reminder” so you can text the customer.
-        </Text>
+    <AlertsPage
+      save={{
+        label: 'Save alerts',
+        onSubmit: (event) => {
+          event.preventDefault();
+          submit();
+        },
+        dirty,
+        saving: save.isPending,
+        disabled: !online,
+      }}
+      feedback={
+        <>
+          {save.isError && (
+            <Alert color={STATUS_COLOR.error} title="Couldn’t save your alerts">
+              {errorText(save.error)}
+            </Alert>
+          )}
+          {!online && <Text size="sm">You’re offline. Connect to the internet to save changes or send a test.</Text>}
+        </>
+      }
+    >
+      <Stack gap="lg">
         <Switch
-          label="Balance reminders"
-          description="Two days before the order date, when the invoice is sent and a balance is still owed."
-          checked={reminderBalance}
-          onChange={(event) => setReminderBalance(event.currentTarget.checked)}
+          label="Email me"
+          description="For new requests, when a customer opens their invoice, and when they say they sent payment. Emails go to the Google account that owns the shop."
+          checked={emailOn}
+          onChange={(event) => setEmailOn(event.currentTarget.checked)}
         />
         <Switch
-          label="Pickup and delivery reminders"
-          description="The day before the order date."
-          checked={reminderPickup}
-          onChange={(event) => setReminderPickup(event.currentTarget.checked)}
+          label="Phone alerts with Telegram"
+          description="The same alerts on your phone's lock screen, from your own free Telegram bot."
+          checked={pushOn}
+          onChange={(event) => setPushOn(event.currentTarget.checked)}
         />
-      </Stack>
+        {pushOn && <TelegramSteps shopId={shopId} saved={saved} token={token} tokenProblem={tokenProblem} onToken={setToken} />}
+        <Switch
+          label="Sold-out alerts"
+          description="When a customer's order takes the last of a good, or the last of a day's limit. Sent by email and phone, whichever is on."
+          checked={soldOut}
+          onChange={(event) => setSoldOut(event.currentTarget.checked)}
+        />
 
-      {save.isError && (
-        <Alert color={STATUS_COLOR.error} title="Couldn’t save your alerts">
-          {errorText(save.error)}
-        </Alert>
-      )}
-      {!online && <Text size="sm">You’re offline. Connect to the internet to save changes or send a test.</Text>}
-      <Group>
-        <Button onClick={submit} loading={save.isPending} disabled={!online || save.isPending}>
-          Save alerts
-        </Button>
-      </Group>
+        <Stack gap="sm">
+          <Title order={3} size="h4">
+            Customer reminders
+          </Title>
+          <Text size="sm" c="dimmed">
+            BakeDesk emails these at 8 am. Orders with no email show “Needs reminder” so you can text the customer.
+          </Text>
+          <Switch
+            label="Balance reminders"
+            description="Two days before the order date, when the invoice is sent and a balance is still owed."
+            checked={reminderBalance}
+            onChange={(event) => setReminderBalance(event.currentTarget.checked)}
+          />
+          <Switch
+            label="Pickup and delivery reminders"
+            description="The day before the order date."
+            checked={reminderPickup}
+            onChange={(event) => setReminderPickup(event.currentTarget.checked)}
+          />
+        </Stack>
 
-      <Stack gap="xs">
-        <Title order={3} size="h4">
-          Try it
-        </Title>
-        <Text size="sm" c="dimmed">
-          Sends one alert using your saved choices.
-        </Text>
-        <Group>
-          <Button variant="default" onClick={() => test.mutate()} loading={test.isPending} disabled={!online || test.isPending}>
-            Send a test alert
-          </Button>
-        </Group>
-        {test.data && (
-          <Stack gap={4} role="status">
-            <Text size="sm">{EMAIL_RESULT[test.data.email]}</Text>
-            <Text size="sm">{PUSH_RESULT[test.data.push]}</Text>
-            {test.data.pushProblem && <Text size="sm">{test.data.pushProblem}</Text>}
-          </Stack>
-        )}
-        {test.isError && (
-          <Alert color={STATUS_COLOR.error} title="Couldn’t send a test alert">
-            {errorText(test.error)}
-          </Alert>
-        )}
+        <Stack gap="xs">
+          <Title order={3} size="h4">
+            Try it
+          </Title>
+          <Text size="sm" c="dimmed">
+            Sends one alert using your saved choices.
+          </Text>
+          <Group>
+            <Button variant="default" onClick={() => test.mutate()} loading={test.isPending} disabled={!online || test.isPending}>
+              Send a test alert
+            </Button>
+          </Group>
+          {test.data && (
+            <Stack gap={4} role="status">
+              <Text size="sm">{EMAIL_RESULT[test.data.email]}</Text>
+              <Text size="sm">{PUSH_RESULT[test.data.push]}</Text>
+              {test.data.pushProblem && <Text size="sm">{test.data.pushProblem}</Text>}
+            </Stack>
+          )}
+          {test.isError && (
+            <Alert color={STATUS_COLOR.error} title="Couldn’t send a test alert">
+              {errorText(test.error)}
+            </Alert>
+          )}
+        </Stack>
       </Stack>
-    </Stack>
+    </AlertsPage>
+  );
+}
+
+function AlertsPage({ save, feedback, children }: { save?: EditPageSave; feedback?: ReactNode; children: ReactNode }) {
+  return (
+    <EditPage back={<BackToMore />} title="Alerts" description="Hear about new requests and payments right away." save={save} feedback={feedback}>
+      {children}
+    </EditPage>
   );
 }
 
@@ -243,13 +278,9 @@ export function AlertsScreen() {
   const { shopId } = useAdminContext();
   const settings = useShopSettings(shopId);
 
+  if (settings.data) return <AlertsForm shopId={shopId} data={settings.data} />;
   return (
-    <Stack gap="lg">
-      <BackToMore />
-      <Title order={2} size="h2">
-        Alerts
-      </Title>
-      <Text c="dimmed">Hear about new requests and payments right away.</Text>
+    <AlertsPage>
       {settings.isPending && (
         <Stack gap="sm" aria-label="Loading your alert settings">
           <Skeleton height={60} />
@@ -267,7 +298,6 @@ export function AlertsScreen() {
           </Stack>
         </Alert>
       )}
-      {settings.data && <AlertsForm shopId={shopId} data={settings.data} />}
-    </Stack>
+    </AlertsPage>
   );
 }

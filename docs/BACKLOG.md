@@ -52,6 +52,19 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | UI-C01 | Chromagentic 1.0.0-beta.0: colors rebuilt on the engine's recommendations (lighter page, softer main text, engine shade steps, calmer tints; input borders kept at 3:1) | `vendor/chromagentic`, `src/logic/theme.ts`, regenerated default theme, script 0.26.1 (paste the new script). Details in D-067 |
 | P6-T02 (part 2) | Customer reminders at 8 am: a balance reminder 2 days before the order date and a pickup or delivery reminder the day before (switches under More > Alerts, both on). Orders with no email show "Needs reminder" with Text reminder. Reminders keep the last 10 emails of the day for invoices and alerts, and the owner is told when some wait | `apps-script/src/Reminders.ts`, `src/logic/reminders.ts`, script 0.27.0 (paste, deploy, run `setup`). Details in D-068 |
 | P6-T03 | Phone alerts by Telegram instead of ntfy: the owner pastes a bot token from @BotFather, taps Start in the bot, then Connect; the screen shows who it's connected to. No customer names. `setup` clears the old ntfy rows | `apps-script/src/Alerts.ts`, `src/admin/settings/AlertsScreen.tsx`, script 0.28.0 (paste, deploy, run `setup`). Details in D-069 |
+| UI-L00 | UI library evaluation: Mantine against shadcn/ui. Keep Mantine and build a design layer; switch only if the UI-L01 trial fails | `docs/UI_LIBRARY_EVALUATION.md` (measurements, problem diagnosis, part-by-part comparison, restyle plan, shadcn migration guide). Details in D-070 |
+| UI-L01 | Restyle: Caladea headings and Source Sans 3 body text, rust-red default accent with warm swatches, gray chrome, pill buttons, no outlines on cards or dividers; admin frame with a floating tab pill on phones and a floating page panel on wide screens; saving overlay covers the whole content area; main lists load in the background | `src/theme/` (`design.css`, `parts/`, `mantineTheme.ts`, `fonts.css`), `src/logic/theme.ts`, `src/admin/shell/`, `src/components/ContentBusy.tsx`, script 0.28.1. Details in D-071, D-072, D-073. **Owner check:** iPhone and desktop, light and dark; existing shops tap **Reset to rust red** on Appearance |
+| BK-01 | Orders complete themselves: each morning, Paid and Confirmed orders whose date has passed become Complete; finished orders with money still owed show **Balance owed** | `src/logic/autoComplete.ts`, `apps-script/src/Reminders.ts` (`runAutoComplete`), Orders list and order screen, script 0.29.0 (paste and deploy). Details in D-075. **Owner check:** the morning after an order's date, it's under Complete |
+| BK-04 | News banner gets optional **Show from** and **Show until** dates on Storefront content; it hides itself after the last day | `src/logic/banner.ts`, `apps-script/src/Settings.ts`, `apps-script/src/Storefront.ts`, `src/admin/settings/StorefrontContentScreen.tsx`, script 0.30.0 (paste and deploy). Details in D-077 |
+| BK-05 | Clearer "when it's available" for goods: **Offer it on** Every open day, Certain days of the week or Certain dates; dates are picked by tapping the first and last day of a range | `src/admin/goods/GoodEditorScreen.tsx`, `src/admin/goods/goodForm.ts` (`addDateRange`), `src/components/dates/DateRangePicker.tsx` (loaded on its own). No script change. Details in D-078. **Owner check:** on iPhone, pick a range and remove one day |
+| BK-02 | Drops: the baker sets up a drop (goods, order dates, pickup day, per-drop limits) on Settings > Drops; customers order and land on their order page to pay, with no review. It opens and closes on its own dates | `src/logic/drops.ts`, `apps-script/src/Drops.ts`, `apps-script/src/OrderSubmit.ts`, `src/admin/drops/`, `src/storefront/`, script 0.32.0 (paste, deploy, run setup). Details in D-082. **Owner check:** run a test drop on iPhone |
+| BK-03 | Storefront as a gallery: every good shows **Order**, **Sold out** or **Message for availability**; customers send a short **Message to order**, saved on the Messages tab, shown on Settings > Messages and sent to the owner alert | `src/storefront/goodAction.ts`, `MessageForm.tsx`, `apps-script/src/Messages.ts`, `src/admin/messages/`, script 0.33.0 (paste, deploy, run setup). Details in D-083. **Owner check:** on iPhone, send a message from a good that's off its dates |
+| BK-06 | Sold-out alerts: when a storefront request takes the last of a good (or of a day's number), the baker gets one email and phone alert; a switch on More > Alerts turns it off | `src/logic/soldOut.ts`, `apps-script/src/OrderSubmit.ts`, `apps-script/src/Alerts.ts`, `src/admin/settings/AlertsScreen.tsx`, script 0.31.0 (paste and deploy). Details in D-079. **Owner check:** sell out a test good and see the alert |
+| UI-L07 | Desktop layout: storefront in full-width bands with a 72rem content column, edge-to-edge cover photo, About photo beside its text, Policies and FAQ beside Contact, wider goods grids; sheets become centered 36rem dialogs from tablet size up; inspiration photos open in a dialog on wide screens; admin forms stop at 44rem | `src/storefront/Storefront.tsx`, `src/components/StandalonePage.tsx`, `src/theme/parts/surfaces.module.css`, `src/admin/shell/AdminShell.module.css`. Details in D-076 |
+| UI-L09 | One Save button pattern: every admin edit page uses `EditPage` (Save top right in a sticky header on wide screens; floating above the tab pill on phones until its place at the end of the form scrolls into view); Save greyed out until something changes; **Leave without saving?** prompt; sheet Saves pinned to the sheet's bottom edge; lint blocks other submit buttons in the admin | `src/components/EditPage.tsx`, `src/components/SheetSave.tsx`, `eslint.config.js`, Payment methods, Storefront content, Alerts, Appearance, good editor and order editor screens. No script change. Details in D-080. **Owner check:** on iPhone, scroll a long form and see Save float above the tab pill, then settle at the end (light and dark, larger text); on a computer, Save stays top right while scrolling; change something, tap another tab, and see the prompt |
+| UI-L10 | Pure neutral grays for the app chrome (no warm tint); the More tab renamed **Settings**, and its screen turned into a grid of link cards (icon, title, one-line description; one to three columns by screen width) with Devices in its own card | `src/logic/theme.ts`, `src/theme/generated/`, `src/admin/settings/MoreScreen.tsx`, `DevicesSection.tsx`, `BackToMore.tsx`, `src/admin/shell/AdminShell.tsx`, docs. Script 0.32.1 (theme code only). Details in D-081. **Owner check:** paste script 0.32.1; look at the storefront and admin in light and dark and see neutral grays; open Settings on a computer (cards in a grid) and on iPhone (one column, nothing covered by the tab pill) |
+| SF-01 | Storefront header and logo: the baker uploads a logo (Settings > Storefront content); the storefront has a sticky header bar with logo, name and tab-style section links (a menu button on phones); **Featured items** comes before the Menu; more space on desktop; the logo is the tab icon and iPhone Home Screen icon | `src/storefront/StoreHeader.tsx`, `NavDrawer.tsx`, `src/admin/settings/ShopLogo.tsx`, `apps-script/src/ShopPhotos.ts`, `src/components/useShopIcon.ts`, script 0.34.0 (paste, deploy). Details in D-084. **Owner check:** upload a see-through PNG logo, then add the storefront to an iPhone Home Screen |
+| UI-L11 | Order detail redesign: filled status colors per stage (none use the accent), customer name as the title, one action row with ⋯ for less common steps, customer link buttons in Contact, sections grouped by space, two columns on wide screens | `src/admin/orders/OrderDetailScreen.tsx`, `OrderActions.tsx`, `OrderStatusBadge.tsx`, tests, docs. Details in D-085. **Owner check:** open an order in each status on iPhone and a computer, light and dark; Pending Deposit reads clearly; Mark as paid is under ⋯ before the deposit |
 
 ## Next
 
@@ -138,11 +151,38 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Goal:** write the skills not yet created: `sheet-schema-change`, `storefront-and-invoice`, `print-report`, `drive-and-docs-assets`, `security-review`, `onboarding-docs` (owner setup guide). Write each one just before the first card that needs it.
 - **Done:** all six written in `.claude/skills/` and listed in `AGENTS.md`. Update each one when its first card starts if the code has moved on.
 
+## Baker feedback (from Bakesy)
+
+From the baker's interview (D-074). Protect `docs/BAKER_MUST_KEEP.md` in every card. Each card lists open questions; ask the owner at the start of the card.
+
+BK-01 and BK-02 are done (see Done).
+
+### BK-02 Drops (pre-orders)
+BK-02 is done (see Done).
+
+### BK-03 Storefront as a gallery when ordering is closed
+BK-03 is done (see Done).
+
+BK-04 is done (see Done).
+
+### BK-05 Clearer "when it's available" for goods
+BK-05 is done (see Done).
+
+### BK-06 Sold-out alert to the baker
+BK-06 is done (see Done).
+
 ## Later phases (stubs)
 
 | ID | Title | Depends on |
 | --- | --- | --- |
 | P5-T01 | Storefront (all Section 10.1 sections) and request form with abuse protection | P0-S8, P3-T01, P3-T06 |
 | P7-T01 | Owner setup guide with screenshots, setup error messages, update checker, `CHANGELOG.md` | P2-T01 |
-| P8-T01 | Extras by value (Section 12, Phase 8) | P5-T04 |
+| P8-T01 | Extras by value (Section 12, Phase 8). "Instant-invoice goods" is replaced by Drops (BK-02, D-074) | P5-T04 |
+| UI-L02 | Inputs and forms restyle: inputs, switches, segmented control, shared `Field` row (evaluation 8.4) | UI-L01 (owner keeps Mantine) |
+| UI-L06 | Import only the Mantine CSS files in use instead of `styles.layer.css`; record CSS size before and after; check every screen in a browser for missing styles (D-071) | UI-L01 |
+| UI-L03 | Feedback and overlays restyle: alerts, toasts, dialogs, confirm, sheets; decide swipe-to-close (evaluation 8.5) | UI-L01 |
+| UI-L04 | Layout pass: `Page`, `Section`, `GroupedList` parts; remove hand-set spacing on every screen | UI-L02, UI-L03 |
+| UI-L05 | Update spec 14, the `mantine-ui` skill and AGENTS.md for the design layer | UI-L04 |
+| UI-L08 | Desktop follow-ups from the D-076 review: Orders list and order details side by side on wide screens; request form with the request summary beside the form on desktop; keyboard shortcut to save in the editors | UI-L07 |
+| UI-S01 | Only if UI-L01 fails: switch to shadcn/ui following evaluation Section 9 (needs package and budget approval first) | UI-L01 (owner chooses shadcn) |
 | Idea | Add-ons as goods of their own, chosen per good, with suggestions such as a discount for 3 or more (owner, P5-T02; replaces question price add-ons) | P5-T02 |

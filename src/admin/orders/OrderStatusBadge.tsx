@@ -1,28 +1,32 @@
-import { Badge } from '@mantine/core';
+import { Badge, type BadgeProps } from '@mantine/core';
 import type { OrderStatus } from '../../logic/model';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 
-function statusColor(status: OrderStatus): string {
+/**
+ * One color per stage (D-082). Open stages are filled so they stand out; finished ones (Complete, Canceled) are outlined.
+ * Confirmed is neutral gray, not the accent: a warning orange can sit close to the accent, and the accent is kept for buttons.
+ */
+export function statusStyle(status: OrderStatus): { color: string; variant: 'filled' | 'outline' } {
   switch (status) {
     case 'Request':
-      return STATUS_COLOR.info;
+      return { color: STATUS_COLOR.info, variant: 'filled' };
     case 'Pending Deposit':
-      return STATUS_COLOR.warning;
+      return { color: STATUS_COLOR.warning, variant: 'filled' };
     case 'Confirmed':
-      return 'accent';
+      return { color: 'neutral', variant: 'filled' };
     case 'Paid':
-      return STATUS_COLOR.success;
+      return { color: STATUS_COLOR.success, variant: 'filled' };
     case 'Complete':
-      return 'neutral';
+      return { color: 'neutral', variant: 'outline' };
     case 'Canceled':
-      return STATUS_COLOR.error;
+      return { color: STATUS_COLOR.error, variant: 'outline' };
   }
 }
 
 /** The order's status in words, with a matching color (never color alone). */
-export function OrderStatusBadge({ status }: { status: OrderStatus }) {
+export function OrderStatusBadge({ status, size }: { status: OrderStatus; size?: BadgeProps['size'] }) {
   return (
-    <Badge color={statusColor(status)} variant="light" style={{ flexShrink: 0 }}>
+    <Badge {...statusStyle(status)} size={size} style={{ flexShrink: 0 }}>
       {status}
     </Badge>
   );

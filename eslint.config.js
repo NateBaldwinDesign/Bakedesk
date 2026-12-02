@@ -62,7 +62,17 @@ const COLOR_SYNTAX_RULES = [
     message: 'Use theme names such as STATUS_COLOR.error instead of raw hue names.',
   },
 ];
-const restrictedSyntax = ({ html = false } = {}) => ['error', ...(html ? [] : [HTML_RULE]), ...COLOR_SYNTAX_RULES];
+// Admin edit pages put Save in `EditPage`, and sheets use `SheetSave` (D-080).
+const SAVE_BUTTON_RULE = {
+  selector: "JSXOpeningElement[name.name='Button']:has(JSXAttribute[name.name='type'][value.value='submit'])",
+  message: 'Put the Save button in EditPage (pages) or SheetSave (sheets), not in the form itself (D-080).',
+};
+const restrictedSyntax = ({ html = false, saveButton = false } = {}) => [
+  'error',
+  ...(html ? [] : [HTML_RULE]),
+  ...(saveButton ? [SAVE_BUTTON_RULE] : []),
+  ...COLOR_SYNTAX_RULES,
+];
 
 export default tseslint.config(
   { ignores: ['dist', 'dist-script', 'vendor', '.agents', 'public/script', 'coverage', 'node_modules'] },
@@ -98,7 +108,8 @@ export default tseslint.config(
   { files: ['apps-script/src/*.test.ts'], rules: { 'no-restricted-imports': restrictedImports({ logic: true }) } },
   { files: ['src/api/**'], rules: { 'no-restricted-imports': restrictedImports({ api: true }) } },
   { files: ['src/storefront/**', 'src/invoice/**'], rules: { 'no-restricted-imports': restrictedImports({ publicPage: true }) } },
-  { files: ['src/admin/goods/RecipePreview.tsx'], rules: { 'no-restricted-syntax': restrictedSyntax({ html: true }) } },
+  { files: ['src/admin/**/*.tsx'], ignores: ['**/*.test.tsx'], rules: { 'no-restricted-syntax': restrictedSyntax({ saveButton: true }) } },
+  { files: ['src/admin/goods/RecipePreview.tsx'], rules: { 'no-restricted-syntax': restrictedSyntax({ html: true, saveButton: true }) } },
   { files: ['src/theme/ShopThemeProvider.tsx'], rules: { 'no-restricted-imports': restrictedImports({ mantineProvider: true }) } },
   { files: ['src/components/dates/**'], rules: { 'no-restricted-imports': restrictedImports({ dayjs: true }) } },
   { files: ['src/storage.ts'], rules: restrictedGlobals({ storage: true }) },

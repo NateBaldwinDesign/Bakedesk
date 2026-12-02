@@ -109,7 +109,9 @@ describe('OrderEditorScreen', () => {
 
     expect(await screen.findByRole('heading', { name: 'New order' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to Orders' })).toHaveAttribute('href', '/admin/orders');
+    expect(screen.getByRole('button', { name: 'Save order' })).toBeDisabled();
 
+    await user.type(screen.getByLabelText(/^Phone/, { selector: 'input' }), '555 0100');
     await user.click(screen.getByRole('button', { name: 'Save order' }));
     expect(screen.getByText('Add the customer’s name')).toBeInTheDocument();
     expect(sentRequests(shop).some((request) => request.action === 'orders.save')).toBe(false);
@@ -199,9 +201,10 @@ describe('OrderEditorScreen', () => {
     stubShop({ 'orders.editorData': ok(editorData()), 'orders.get': ok(savedOrder), 'orders.save': fail('BAD_REQUEST', 'Item 1 isn’t in your Goods tab.') });
     renderScreen('/admin/orders/o1/edit');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Save order' }));
+    await user.type(await screen.findByLabelText(/^Name/, { selector: 'input' }), ' Jr');
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
     expect(await screen.findByText('Item 1 isn’t in your Goods tab.', {}, { timeout: 4000 })).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Name/, { selector: 'input' })).toHaveValue('Grace Hopper');
+    expect(screen.getByLabelText(/^Name/, { selector: 'input' })).toHaveValue('Grace Hopper Jr');
   });
 
   it('says when the order is not found, and offers Try again for other errors', async () => {

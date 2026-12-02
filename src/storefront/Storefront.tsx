@@ -4,7 +4,6 @@ import {
   Divider,
   Alert,
   Anchor,
-  AspectRatio,
   Button,
   Chip,
   Group,
@@ -18,55 +17,66 @@ import {
 import { useNetwork } from '@mantine/hooks';
 import { Link } from 'react-router';
 import { ApiError } from '../api/client';
-import type { PublicGood, StorefrontData } from '../logic/storefrontContracts';
+import type { PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { formatCents } from '../components/formatMoney';
-import { addToCart, cartEstimate, cartLines } from './cart';
+import { longDate } from '../components/dates/formatDate';
+import { addToCart, addToDropCart, cartDrop, cartEstimate, cartLines } from './cart';
 import { useCart } from './useCart';
 import { GoodCard } from './GoodCard';
+import { bookedOrders, goodAction, type GoodAction } from './goodAction';
 import { menuSections } from './menu';
 import { useStorefront } from './storefrontApi';
+import { NAV_TARGET, StoreHeader } from './StoreHeader';
+import { useShopIcon } from '../components/useShopIcon';
 import classes from './Storefront.module.css';
 
-const SECTION_IDS = { menu: 'menu', about: 'about', faq: 'faq', contact: 'contact' } as const;
+const SECTION_IDS = { featured: 'featured', menu: 'menu', about: 'about', faq: 'faq', contact: 'contact' } as const;
 
 function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
-    <Stack component="section" id={id} gap="sm" className={classes.section} aria-label={title}>
+    <Stack component="section" id={id} gap="md" className={classes.section} aria-label={title} {...(id ? { [NAV_TARGET]: '' } : {})}>
       <Title order={2}>{title}</Title>
       {children}
     </Stack>
   );
 }
 
+/**
+ * A full-width stripe of the page (D-076). Its background can fill the screen; its content stays within the
+ * storefront's inner width. `raised` gives it the slightly different surface tone used to set it apart.
+ */
+export function Band({ children, raised = false, component = 'div' }: { children: ReactNode; raised?: boolean; component?: 'div' | 'footer' }) {
+  const Tag = component;
+  return (
+    <Tag className={classes.band} data-raised={raised || undefined}>
+      <div className={classes.inner}>{children}</div>
+    </Tag>
+  );
+}
+
+const GOOD_COLS = { base: 2, sm: 3, lg: 4 };
+const GOOD_SPACING = { base: 'sm', sm: 'md', lg: 'xl' };
+
 function Prose({ children }: { children: string }) {
   return <Text className={classes.prose}>{children}</Text>;
 }
 
-const jumpTo = (id: string) => document.getElementById(id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-
-function Header({ shop }: { shop: StorefrontData['shop'] }) {
+/** The cover photo runs edge to edge across the top of the page. */
+function Cover({ url }: { url: string }) {
   return (
-    <Stack component="header" gap="sm">
-      {shop.coverUrl && (
-        <AspectRatio ratio={16 / 9}>
-          <Image src={shop.coverUrl} alt="" radius="md" />
-        </AspectRatio>
-      )}
-      <Group gap="sm" wrap="nowrap">
-        {shop.logoUrl && <Image src={shop.logoUrl} alt="" w={56} h={56} radius="md" />}
-        <Stack gap={2}>
-          <Title order={1} className={classes.wrap}>
-            {shop.name}
-          </Title>
-          {shop.tagline && (
-            <Text c="dimmed" className={classes.wrap}>
-              {shop.tagline}
-            </Text>
-          )}
-        </Stack>
-      </Group>
-    </Stack>
+    <div className={classes.cover}>
+      <Image src={url} alt="" w="100%" h="100%" fit="cover" />
+    </div>
+  );
+}
+
+/** The tagline sits just under the sticky bar, so the bar itself stays short. */
+function Tagline({ text }: { text: string }) {
+  return (
+    <Text c="dimmed" size="lg" className={classes.wrap}>
+      {text}
+    </Text>
   );
 }
 
@@ -76,18 +86,49 @@ const CartSheet = lazy(() => import('./RequestSheets').then((module) => ({ defau
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 /** “Your request · 3 items · about $36.00”, stuck to the bottom of the screen while the request has items. */
-function CartBar({ count, total, onOpen }: { count: number; total: number; onOpen: () => void }) {
-  const parts = ['Your request', plural(count, 'item'), ...(total > 0 ? [`about ${formatCents(total)}`] : [])];
+function cartLabel(name: string, count: number, total: number, estimate: boolean) {
+  return [name, plural(count, 'item'), ...(total > 0 ? [`${estimate ? 'about ' : ''}${formatCents(total)}`] : [])].join(' · ');
+}
+
+/** The request and the drop order each get a button here while they have items. */
+function CartBar({ carts }: { carts: { label: string; onOpen: () => void }[] }) {
   return (
-    <div className={classes.cartBar}>
-      <Button fullWidth size="lg" onClick={onOpen}>
-        {parts.join(' · ')}
-      </Button>
+    <div className={`${classes.cartBar} ${classes.inner}`}>
+      <Stack gap="xs">
+        {carts.map((cart) => (
+          <Button key={cart.label} fullWidth size="lg" onClick={cart.onOpen} className={classes.cartButton}>
+            {cart.label}
+          </Button>
+        ))}
+      </Stack>
     </div>
   );
 }
 
-function Menu({ data, onOpen }: { data: StorefrontData; onOpen: (good: PublicGood) => void }) {
+/**
+ * A drop on the storefront (BK-02). Its dates line is built from the drop itself, so it is always right (K10);
+ * an upcoming drop's goods can be looked at but not ordered yet.
+ */
+function DropSection({ drop, onOpen }: { drop: PublicDrop; onOpen: (good: PublicGood) => void }) {
+  const open = drop.state === 'open';
+  return (
+    <Section title={drop.name}>
+      <Text fw={600} className={classes.wrap}>
+        {open
+          ? `Order by ${longDate(drop.closesOn)} · Pickup ${longDate(drop.pickupDate)}`
+          : `Orders open ${longDate(drop.opensOn)} · Pickup ${longDate(drop.pickupDate)}`}
+      </Text>
+      {drop.message && <Prose>{drop.message}</Prose>}
+      <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
+        {drop.goods.map((good) => (
+          <GoodCard key={good.goodId} good={good} onOpen={open ? onOpen : undefined} />
+        ))}
+      </SimpleGrid>
+    </Section>
+  );
+}
+
+function Menu({ data, actions, onOpen }: { data: StorefrontData; actions: ReadonlyMap<string, GoodAction>; onOpen: (good: PublicGood) => void }) {
   const sections = menuSections(data.categories, data.goods);
   const [chosen, setChosen] = useState('all');
   const shown = chosen === 'all' ? sections : sections.filter((section) => section.categoryId === chosen);
@@ -109,9 +150,9 @@ function Menu({ data, onOpen }: { data: StorefrontData; onOpen: (good: PublicGoo
         <Stack key={section.categoryId || 'more'} gap="xs">
           {sections.length > 1 && <Title order={3}>{section.name}</Title>}
           {section.description && <Prose>{section.description}</Prose>}
-          <SimpleGrid cols={2} spacing="sm">
+          <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
             {section.goods.map((good) => (
-              <GoodCard key={good.goodId} good={good} onOpen={onOpen} />
+              <GoodCard key={good.goodId} good={good} action={actions.get(good.goodId)} onOpen={onOpen} />
             ))}
           </SimpleGrid>
         </Stack>
@@ -136,19 +177,32 @@ function Contact({ shop }: { shop: StorefrontData['shop'] }) {
   );
 }
 
-/** Shop name and a small Baker sign-in link (plan Section 10.1). */
-export function StorefrontFooter({ name }: { name: string }) {
+function FooterLine({ name, component }: { name: string; component?: 'footer' }) {
+  return (
+    <Group component={component} justify="space-between" wrap="nowrap">
+      <Text size="sm" c="dimmed" className={classes.wrap}>
+        {name}
+      </Text>
+      <Anchor component={Link} to="/admin" size="sm">
+        Baker sign-in
+      </Anchor>
+    </Group>
+  );
+}
+
+/** Shop name and a small Baker sign-in link (plan Section 10.1). `band` fills the screen width on the storefront page. */
+export function StorefrontFooter({ name, band = false }: { name: string; band?: boolean }) {
+  if (band) {
+    return (
+      <Band raised component="footer">
+        <FooterLine name={name} />
+      </Band>
+    );
+  }
   return (
     <>
       <Divider my="xl" />
-      <Group component="footer" justify="space-between" wrap="nowrap">
-        <Text size="sm" c="dimmed" className={classes.wrap}>
-          {name}
-        </Text>
-        <Anchor component={Link} to="/admin" size="sm">
-          Baker sign-in
-        </Anchor>
-      </Group>
+      <FooterLine name={name} component="footer" />
     </>
   );
 }
@@ -158,7 +212,7 @@ function Loading() {
     <Stack gap="md" aria-busy="true" aria-label="Loading the menu">
       <Skeleton h={32} w="60%" />
       <Skeleton h={16} w="40%" />
-      <SimpleGrid cols={2} spacing="sm">
+      <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
         {[0, 1, 2, 3].map((n) => (
           <Skeleton key={n} h={140} />
         ))}
@@ -172,14 +226,19 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const { data, error, isPending, refetch, isFetching } = useStorefront(shopId);
   const { online } = useNetwork();
   const [cart, setCart] = useCart(shopId);
+  const [dropCart, setDropCart] = useCart(shopId, 'drop');
   const [openGood, setOpenGood] = useState<PublicGood | null>(null);
-  const [cartOpen, setCartOpen] = useState(false);
+  const [dropGood, setDropGood] = useState<PublicGood | null>(null);
+  const [cartOpen, setCartOpen] = useState<'request' | 'drop' | null>(null);
+  useShopIcon(data?.shop.logoUrl ?? '');
 
   if (isPending) {
     return (
       <>
-        <Loading />
-        <StorefrontFooter name={fallbackName} />
+        <Band>
+          <Loading />
+        </Band>
+        <StorefrontFooter name={fallbackName} band />
       </>
     );
   }
@@ -187,33 +246,54 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
     const message = error instanceof ApiError ? error.friendly : 'Something went wrong.';
     return (
       <>
-        <Stack gap="md">
-          <Title order={1}>We couldn’t load the menu</Title>
-          <Text>{message}</Text>
-          <Button onClick={() => void refetch()} loading={isFetching} w="fit-content">
-            Try again
-          </Button>
-        </Stack>
-        <StorefrontFooter name={fallbackName} />
+        <Band>
+          <Stack gap="md">
+            <Title order={1}>We couldn’t load the menu</Title>
+            <Text>{message}</Text>
+            <Button onClick={() => void refetch()} loading={isFetching} w="fit-content">
+              Try again
+            </Button>
+          </Stack>
+        </Band>
+        <StorefrontFooter name={fallbackName} band />
       </>
     );
   }
 
   const { shop } = data;
   const estimate = cartEstimate(cartLines(cart, data.goods));
+  const drops = data.drops ?? [];
+  const orderDrop = cartDrop(drops, dropCart);
+  const dropEstimate = cartEstimate(orderDrop?.state === 'open' ? cartLines(dropCart, orderDrop.goods) : []);
+  const carts = [
+    ...(estimate.count > 0 ? [{ label: cartLabel('Your request', estimate.count, estimate.total, true), onOpen: () => setCartOpen('request') }] : []),
+    ...(orderDrop && dropEstimate.count > 0
+      ? [{ label: cartLabel(`Your ${orderDrop.name} order`, dropEstimate.count, dropEstimate.total, false), onOpen: () => setCartOpen('drop') }]
+      : []),
+  ];
   const featured = data.goods.filter((good) => good.featured);
+  const booked = bookedOrders(data.ordering);
+  const actions = new Map(data.goods.map((good) => [good.goodId, goodAction(good, data.ordering, booked)]));
   const hasContact = shop.contactEmail !== '' || shop.contactPhone !== '' || shop.socialLinks.length > 0;
   const jumps = [
+    { id: SECTION_IDS.featured, label: 'Featured items', show: featured.length > 0 },
     { id: SECTION_IDS.menu, label: 'Menu', show: data.goods.length > 0 },
     { id: SECTION_IDS.about, label: 'About', show: shop.aboutText.trim() !== '' },
     { id: SECTION_IDS.faq, label: 'FAQ', show: data.faq.length > 0 },
     { id: SECTION_IDS.contact, label: 'Contact', show: hasContact },
   ].filter((jump) => jump.show);
 
+  const hasAbout = shop.aboutText.trim() !== '';
+  const hasPolicies = shop.policiesText.trim() !== '';
+  const hasFaq = data.faq.length > 0;
+
   return (
     <>
-      <Stack gap="xl">
-        <Header shop={shop} />
+      {shop.coverUrl && <Cover url={shop.coverUrl} />}
+      <StoreHeader name={shop.name} logoUrl={shop.logoUrl} links={jumps} />
+      <Band>
+      <div className={classes.sections}>
+        {shop.tagline && <Tagline text={shop.tagline} />}
         {!online && (
           <Alert color={STATUS_COLOR.warning} title="You’re offline" role="status">
             This is the menu from your last visit. It may have changed.
@@ -226,70 +306,83 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
         )}
         {shop.paused && (
           <Alert color={STATUS_COLOR.info} title="Not taking requests right now" role="status">
-            You can still look at the menu. Check back soon.
+            You can still look at the menu and message the baker about any good.
           </Alert>
         )}
-        {jumps.length > 1 && (
-          <Group component="nav" aria-label="On this page" gap="xs">
-            {jumps.map((jump) => (
-              <Button key={jump.id} variant="light" size="compact-md" onClick={() => jumpTo(jump.id)}>
-                {jump.label}
-              </Button>
-            ))}
-          </Group>
-        )}
+        {drops.map((drop) => (
+          <DropSection key={drop.dropId} drop={drop} onOpen={setDropGood} />
+        ))}
         {featured.length > 0 && (
-          <Section title="Featured">
-            <SimpleGrid cols={2} spacing="sm">
+          <Section id={SECTION_IDS.featured} title="Featured items">
+            <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
               {featured.map((good) => (
-                <GoodCard key={good.goodId} good={good} onOpen={setOpenGood} />
+                <GoodCard key={good.goodId} good={good} action={actions.get(good.goodId)} onOpen={setOpenGood} />
               ))}
             </SimpleGrid>
           </Section>
         )}
         {data.goods.length > 0 ? (
-          <Menu data={data} onOpen={setOpenGood} />
+          <Menu data={data} actions={actions} onOpen={setOpenGood} />
         ) : (
           <Section id={SECTION_IDS.menu} title="Menu">
             <Text c="dimmed">The menu is being baked. Check back soon.</Text>
           </Section>
         )}
-        {shop.aboutText.trim() !== '' && (
+      </div>
+      </Band>
+      {hasAbout && (
+        <Band raised>
           <Section id={SECTION_IDS.about} title="About">
-            {shop.aboutImageUrl && <Image src={shop.aboutImageUrl} alt="" radius="md" loading="lazy" />}
-            <Prose>{shop.aboutText}</Prose>
+            <SimpleGrid cols={{ base: 1, sm: shop.aboutImageUrl ? 2 : 1 }} spacing="xl">
+              {shop.aboutImageUrl && <Image src={shop.aboutImageUrl} alt="" radius="lg" loading="lazy" />}
+              <div className={classes.readable}>
+                <Prose>{shop.aboutText}</Prose>
+              </div>
+            </SimpleGrid>
           </Section>
-        )}
-        {shop.policiesText.trim() !== '' && (
-          <Section title="Policies">
-            <Prose>{shop.policiesText}</Prose>
-          </Section>
-        )}
-        {data.faq.length > 0 && (
-          <Section id={SECTION_IDS.faq} title="FAQ">
-            <Accordion variant="separated">
-              {data.faq.map((item) => (
-                <Accordion.Item key={item.faqId} value={item.faqId}>
-                  <Accordion.Control>
-                    <span className={classes.wrap}>{item.question}</span>
-                  </Accordion.Control>
-                  <Accordion.Panel>
-                    <Prose>{item.answer}</Prose>
-                  </Accordion.Panel>
-                </Accordion.Item>
-              ))}
-            </Accordion>
-          </Section>
-        )}
-        {hasContact && <Contact shop={shop} />}
-      </Stack>
-      {estimate.count > 0 && <CartBar count={estimate.count} total={estimate.total} onOpen={() => setCartOpen(true)} />}
-      <StorefrontFooter name={shop.name} />
+        </Band>
+      )}
+      {(hasPolicies || hasFaq || hasContact) && (
+        <Band>
+          <div className={classes.info}>
+            {(hasPolicies || hasFaq) && (
+              <Stack gap="xl">
+                {hasPolicies && (
+                  <Section title="Policies">
+                    <Prose>{shop.policiesText}</Prose>
+                  </Section>
+                )}
+                {hasFaq && (
+                  <Section id={SECTION_IDS.faq} title="FAQ">
+                    <Accordion variant="separated">
+                      {data.faq.map((item) => (
+                        <Accordion.Item key={item.faqId} value={item.faqId}>
+                          <Accordion.Control>
+                            <span className={classes.wrap}>{item.question}</span>
+                          </Accordion.Control>
+                          <Accordion.Panel>
+                            <Prose>{item.answer}</Prose>
+                          </Accordion.Panel>
+                        </Accordion.Item>
+                      ))}
+                    </Accordion>
+                  </Section>
+                )}
+              </Stack>
+            )}
+            {hasContact && <Contact shop={shop} />}
+          </div>
+        </Band>
+      )}
+      {carts.length > 0 && <CartBar carts={carts} />}
+      <StorefrontFooter name={shop.name} band />
       <Suspense fallback={null}>
         {openGood !== null && (
           <GoodSheet
+            shopId={shopId}
             good={openGood}
             paused={shop.paused}
+            action={actions.get(openGood.goodId)}
             onClose={() => setOpenGood(null)}
             onAdd={(item) => {
               setCart((current) => addToCart(current, item));
@@ -297,8 +390,32 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
             }}
           />
         )}
-        {cartOpen && (
-          <CartSheet opened cart={cart} goods={data.goods} paused={shop.paused} onClose={() => setCartOpen(false)} onChange={setCart} />
+        {dropGood !== null && (
+          <GoodSheet
+            shopId={shopId}
+            good={dropGood}
+            paused={shop.paused}
+            addLabel="Add to order"
+            onClose={() => setDropGood(null)}
+            onAdd={(item) => {
+              setDropCart((current) => addToDropCart(drops, current, item));
+              setDropGood(null);
+            }}
+          />
+        )}
+        {cartOpen === 'request' && (
+          <CartSheet opened cart={cart} goods={data.goods} paused={shop.paused} onClose={() => setCartOpen(null)} onChange={setCart} />
+        )}
+        {cartOpen === 'drop' && orderDrop && (
+          <CartSheet
+            opened
+            cart={dropCart}
+            goods={orderDrop.goods}
+            paused={shop.paused}
+            drop={orderDrop}
+            onClose={() => setCartOpen(null)}
+            onChange={setDropCart}
+          />
         )}
       </Suspense>
     </>

@@ -56,6 +56,7 @@ export const orderRow = z.object({
   invoice_token: textCell,
   balance_reminded_at: textCell,
   pickup_reminded_at: textCell,
+  drop_id: textCell,
 });
 export type OrderRow = z.infer<typeof orderRow>;
 

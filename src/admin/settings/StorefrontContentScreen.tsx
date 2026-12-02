@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   ActionIcon,
   Alert,
@@ -8,7 +8,6 @@ import {
   Card,
   Drawer,
   Group,
-  LoadingOverlay,
   Skeleton,
   Stack,
   Switch,
@@ -22,6 +21,7 @@ import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconArrowDown, IconArrowUp, IconExternalLink, IconPlus, IconTrash } from '@tabler/icons-react';
 import { ApiError, friendlyError } from '../../api/client';
+import { EditPage, type EditPageSave } from '../../components/EditPage';
 import { useOnline } from '../../components/OfflineBanner';
 import type { SettingsData } from '../../logic/contracts';
 import type { FaqRecord } from '../../logic/setupContracts';
@@ -30,6 +30,9 @@ import { useAdminContext } from '../shell/AdminShell';
 import { BackToMore } from './BackToMore';
 import { faqKey, reorderFaq, saveFaq, useFaq, type FaqChange } from './faqApi';
 import { saveSettings, settingsKey, useShopSettings } from './settingsApi';
+import { ContentBusy } from '../../components/ContentBusy';
+import { SheetSave } from '../../components/SheetSave';
+import { ShopLogo } from './ShopLogo';
 
 /** The shop's own message when it explains the problem, otherwise a friendly one. */
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
@@ -76,8 +79,11 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       termsRequired: values.terms_required === 'TRUE',
       bannerText: values.announcement_text ?? '',
       bannerOn: values.announcement_on === 'TRUE',
+      bannerFrom: values.announcement_from ?? '',
+      bannerUntil: values.announcement_until ?? '',
     },
     validate: {
+      bannerUntil: (value, all) => (value && all.bannerFrom && value < all.bannerFrom ? 'Pick a day on or after the first day' : null),
       bannerText: (value, all) => (all.bannerOn && value.trim() === '' ? 'Add the banner text, or turn the banner off' : null),
       email: (value) => (value.trim() === '' || looksLikeEmail(value.trim()) ? null : 'Use an email address like you@example.com'),
       links: {
@@ -101,17 +107,38 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         terms_required: details.termsRequired ? 'TRUE' : 'FALSE',
         announcement_text: details.bannerText.trim(),
         announcement_on: details.bannerOn ? 'TRUE' : 'FALSE',
+        announcement_from: details.bannerFrom,
+        announcement_until: details.bannerUntil,
       }),
-    onSuccess: (saved) => {
+    onSuccess: (saved, details) => {
+      form.resetDirty(details);
       queryClient.setQueryData(settingsKey(shopId), saved);
       notifications.show({ color: STATUS_COLOR.success, message: 'Storefront details saved' });
     },
   });
-  const writeBlocked = !online || save.isPending;
 
   return (
-    <form onSubmit={form.onSubmit((submitted) => save.mutate(submitted))} noValidate>
+    <DetailsPage
+      save={{
+        label: 'Save storefront details',
+        onSubmit: form.onSubmit((submitted) => save.mutate(submitted)),
+        dirty: form.isDirty(),
+        saving: save.isPending,
+        disabled: !online,
+      }}
+      feedback={
+        <>
+          {save.isError && (
+            <Alert color={STATUS_COLOR.error} title="Couldn’t save your storefront details">
+              {errorText(save.error)}
+            </Alert>
+          )}
+          {!online && <Text size="sm">You’re offline. Connect to the internet to save changes.</Text>}
+        </>
+      }
+    >
       <Stack gap="lg">
+        <ShopLogo shopId={shopId} data={data} />
         <Stack gap="sm">
           <Title order={3} size="h4">
             News banner
@@ -125,6 +152,13 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
             {...form.getInputProps('bannerText')}
           />
           <Switch label="Show the banner on your shop" {...form.getInputProps('bannerOn', { type: 'checkbox' })} />
+          <Text size="sm" c="dimmed">
+            Optional: pick the days it shows. It hides itself after the last day, so you don’t have to remember.
+          </Text>
+          <Group grow align="flex-start">
+            <TextInput label="Show from" type="date" {...form.getInputProps('bannerFrom')} />
+            <TextInput label="Show until" type="date" min={form.values.bannerFrom || undefined} {...form.getInputProps('bannerUntil')} />
+          </Group>
         </Stack>
 
         <Stack gap="sm">
@@ -242,18 +276,36 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
             </Text>
           )}
         </Stack>
-
-        {save.isError && (
-          <Alert color={STATUS_COLOR.error} title="Couldn’t save your storefront details">
-            {errorText(save.error)}
-          </Alert>
-        )}
-        {!online && <Text size="sm">You’re offline. Connect to the internet to save changes.</Text>}
-        <Button type="submit" loading={save.isPending} disabled={writeBlocked} style={{ alignSelf: 'flex-start' }}>
-          Save storefront details
-        </Button>
       </Stack>
-    </form>
+    </DetailsPage>
+  );
+}
+
+function DetailsPage({ save, feedback, children }: { save?: EditPageSave; feedback?: ReactNode; children: ReactNode }) {
+  return (
+    <EditPage
+      back={<BackToMore />}
+      title="Storefront content"
+      description={
+        <Stack gap="sm" align="flex-start">
+          <Text c="dimmed">The words customers see on your storefront, besides your goods.</Text>
+          <Button
+            component="a"
+            href={`${import.meta.env.BASE_URL}#/`}
+            target="_blank"
+            rel="noopener"
+            variant="light"
+            rightSection={<IconExternalLink aria-hidden size={20} />}
+          >
+            View storefront
+          </Button>
+        </Stack>
+      }
+      save={save}
+      feedback={feedback}
+    >
+      {children}
+    </EditPage>
   );
 }
 
@@ -304,9 +356,7 @@ function FaqForm({ shopId, item, onDone }: { shopId: string; item: FaqRecord | n
           </Alert>
         )}
         {!online && <Text size="sm">You’re offline. Connect to the internet to save questions.</Text>}
-        <Button type="submit" loading={save.isPending} disabled={!online}>
-          Save question
-        </Button>
+        <SheetSave label="Save question" saving={save.isPending} disabled={!online} />
       </Stack>
     </form>
   );
@@ -362,11 +412,7 @@ function FaqSection({ shopId }: { shopId: string }) {
       )}
       {items.length > 0 && (
         <Box pos="relative">
-          <LoadingOverlay
-            visible={reorder.isPending}
-            overlayProps={{ blur: 1 }}
-            loaderProps={{ size: 'sm', role: 'status', 'aria-label': 'Saving the new order' }}
-          />
+          <ContentBusy visible={reorder.isPending} label="Saving the new order" />
           <Stack component="ul" gap="sm" p={0} m={0} style={{ listStyle: 'none' }}>
             {items.map((item, index) => (
               <Card component="li" key={item.faqId} withBorder padding="sm">
@@ -453,42 +499,30 @@ export function StorefrontContentScreen() {
   const settings = useShopSettings(shopId);
 
   return (
-    <Stack gap="lg">
-      <BackToMore />
-      <Title order={2} size="h2">
-        Storefront content
-      </Title>
-      <Text c="dimmed">The words customers see on your storefront, besides your goods.</Text>
-      <Button
-        component="a"
-        href={`${import.meta.env.BASE_URL}#/`}
-        target="_blank"
-        rel="noopener"
-        variant="light"
-        rightSection={<IconExternalLink aria-hidden size={20} />}
-        style={{ alignSelf: 'flex-start' }}
-      >
-        View storefront
-      </Button>
-
-      {settings.isPending && (
-        <Stack gap="sm" aria-label="Loading your storefront details">
-          <Skeleton height={120} />
-          <Skeleton height={120} />
-          <Skeleton height={44} />
-        </Stack>
+    <Stack gap="xl">
+      {settings.data ? (
+        <DetailsForm shopId={shopId} data={settings.data} />
+      ) : (
+        <DetailsPage>
+          {settings.isPending && (
+            <Stack gap="sm" aria-label="Loading your storefront details">
+              <Skeleton height={120} />
+              <Skeleton height={120} />
+              <Skeleton height={44} />
+            </Stack>
+          )}
+          {settings.isError && !settings.data && (
+            <Alert color={STATUS_COLOR.error} title="Couldn’t load your storefront details">
+              <Stack gap="sm" align="flex-start">
+                <Text size="sm">{errorText(settings.error)}</Text>
+                <Button variant="light" onClick={() => settings.refetch()}>
+                  Try again
+                </Button>
+              </Stack>
+            </Alert>
+          )}
+        </DetailsPage>
       )}
-      {settings.isError && !settings.data && (
-        <Alert color={STATUS_COLOR.error} title="Couldn’t load your storefront details">
-          <Stack gap="sm" align="flex-start">
-            <Text size="sm">{errorText(settings.error)}</Text>
-            <Button variant="light" onClick={() => settings.refetch()}>
-              Try again
-            </Button>
-          </Stack>
-        </Alert>
-      )}
-      {settings.data && <DetailsForm shopId={shopId} data={settings.data} />}
 
       <FaqSection shopId={shopId} />
     </Stack>

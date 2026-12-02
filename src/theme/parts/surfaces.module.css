@@ -1,0 +1,52 @@
+/*
+ * Cards, sheets, menus, dialogs and toasts (D-071): no outlines; background color and a soft shadow do the
+ * separating. No color values here; `design.css` maps the variables to the shop's roles.
+ */
+.card {
+  background-color: var(--bd-card);
+  border: 0;
+  box-shadow: var(--mantine-shadow-sm);
+
+  /* A card inside a card sits flat on a slightly different tone instead of stacking shadows. */
+  & .card {
+    background-color: var(--bd-card-nested);
+    box-shadow: none;
+  }
+}
+
+/* Menus, popovers, sheets and dialogs float above everything. */
+.floating {
+  background-color: var(--bd-color-surface-raised);
+  border: 0;
+}
+
+.notification {
+  background-color: var(--bd-color-surface-raised);
+  border: 0;
+  box-shadow: var(--mantine-shadow-md);
+}
+
+/* Dividers are barely there. */
+.divider {
+  --divider-color: var(--bd-divider);
+}
+
+/*
+ * Bottom sheets (D-076): full width on phones; from tablet up they become a centered dialog with a
+ * comfortable width, sized to their content, instead of a slab across the whole screen.
+ */
+@media (min-width: $mantine-breakpoint-sm) {
+  .sheetInner {
+    align-items: center;
+    justify-content: center;
+    padding: var(--mantine-spacing-lg);
+  }
+
+  .sheet {
+    flex: 0 1 36rem;
+    height: auto;
+    max-height: min(85dvh, 48rem);
+    margin: 0;
+    border-radius: var(--mantine-radius-xl);
+  }
+}

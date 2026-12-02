@@ -5,17 +5,29 @@
 // Type-only imports: `Component.extend()` would pull every themed component into the first-load bundle.
 import { createTheme, getFontSize, getSize, type MantineSize, type MantineThemeComponent } from '@mantine/core';
 import classes from './components.module.css';
+import controls from './parts/controls.module.css';
+import surfaces from './parts/surfaces.module.css';
 
 /** Apple's minimum tap target. */
 export const TOUCH_TARGET = '2.75rem';
 /** iOS zooms into inputs with text smaller than 16 px. */
 export const MIN_INPUT_FONT = '1rem';
 
-const SYSTEM_FONT =
-  "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji'";
+const SYSTEM_SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const EMOJI = "'Apple Color Emoji', 'Segoe UI Emoji'";
 
-/** Bitter, a sturdy slab serif echoing a farmstand sign, for headings only (D-042). Body text stays the system font. */
-export const HEADING_FONT = "'Bitter Variable', Rockwell, 'Roboto Slab', Georgia, serif";
+/** Source Sans 3 for body text: clean and modern, its x-height close to Caladea's so the two sit well together (D-071). */
+export const BODY_FONT = `'Source Sans 3 Variable', ${SYSTEM_SANS}, ${EMOJI}`;
+
+/** Caladea for headings, always bold (D-071). Cambria is the font it was drawn to match. */
+export const HEADING_FONT = 'Caladea, Cambria, Georgia, serif';
+
+/** A radius large enough to round any control into a pill. */
+export const PILL = '62.5rem';
+
+/** Soft shadows from one color that design.css picks per color scheme. */
+const shadow = (...layers: [string, number][]) =>
+  layers.map(([geometry, percent]) => `${geometry} color-mix(in srgb, var(--bd-shadow-color) ${percent}%, transparent)`).join(', ');
 
 /** A Mantine size variable, never smaller than the 44 px tap target. */
 const touch = (prefix: string, size: SizeProp) => `max(${TOUCH_TARGET}, ${getSize(size ?? 'md', prefix)})`;
@@ -27,10 +39,22 @@ const sized = (resolve: (size: SizeProp) => Record<string, Record<string, string
 
 export const mantineTheme = createTheme({
   scale: 1,
-  fontFamily: SYSTEM_FONT,
+  fontFamily: BODY_FONT,
+  // Source Sans 3 runs a little small, so body text is 17 px (inputs never go below 16 px).
+  fontSizes: { xs: '0.8125rem', sm: '0.9375rem', md: '1.0625rem', lg: '1.1875rem', xl: '1.375rem' },
+  lineHeights: { xs: '1.4', sm: '1.45', md: '1.5', lg: '1.5', xl: '1.4' },
+  // A 4 px grid, tighter than Mantine's default so screens feel composed rather than loose.
+  spacing: { xs: '0.25rem', sm: '0.5rem', md: '0.75rem', lg: '1rem', xl: '1.5rem' },
+  shadows: {
+    xs: shadow(['0 1px 2px', 6]),
+    sm: shadow(['0 1px 2px', 5], ['0 2px 8px', 6]),
+    md: shadow(['0 2px 6px', 6], ['0 8px 24px', 9]),
+    lg: shadow(['0 4px 12px', 7], ['0 16px 40px', 11]),
+    xl: shadow(['0 8px 20px', 8], ['0 24px 60px', 14]),
+  },
   headings: {
     fontFamily: HEADING_FONT,
-    fontWeight: '650',
+    fontWeight: '700',
     textWrap: 'balance',
     sizes: {
       h1: { fontSize: '2rem', lineHeight: '1.15' },
@@ -53,19 +77,21 @@ export const mantineTheme = createTheme({
     // `variant: 'filled'` sends the default look through the shop's variantColorResolver,
     // so text on the accent uses Chromagentic's on-accent color instead of Mantine's fixed white.
     Button: {
-      defaultProps: { variant: 'filled' },
+      defaultProps: { variant: 'filled', radius: PILL },
+      classNames: { root: controls.button },
       vars: sized((size) => ({ root: { '--button-height': touch('button-height', size) } })),
     },
     ActionIcon: {
-      defaultProps: { variant: 'filled' },
+      defaultProps: { variant: 'filled', radius: PILL },
+      classNames: { root: controls.actionIcon },
       vars: sized((size) => ({ root: { '--ai-size': touch('ai-size', size) } })),
     },
     Chip: {
-      defaultProps: { variant: 'filled' },
+      defaultProps: { variant: 'filled', radius: PILL },
       vars: sized((size) => ({ root: { '--chip-size': touch('chip-size', size) } })),
     },
     // Soft tinted badges in sentence case read as labels, not Material chips.
-    Badge: { defaultProps: { variant: 'light' }, classNames: { root: classes.badge } },
+    Badge: { defaultProps: { variant: 'light', radius: PILL }, classNames: { root: classes.badge } },
     ThemeIcon: { defaultProps: { variant: 'filled' } },
     Combobox: { classNames: { option: classes.option } },
     Select: { classNames: { option: classes.option } },
@@ -82,7 +108,7 @@ export const mantineTheme = createTheme({
         },
       })),
     },
-    SegmentedControl: { classNames: { label: classes.touchControl } },
+    SegmentedControl: { defaultProps: { radius: PILL }, classNames: { label: classes.touchControl } },
     Tabs: { classNames: { tab: classes.touchControl } },
     Checkbox: {
       defaultProps: { iconColor: 'var(--bd-color-text-on-accent)' },
@@ -93,13 +119,17 @@ export const mantineTheme = createTheme({
       classNames: { body: classes.touchRow, label: classes.touchLabel },
     },
     Switch: { classNames: { body: classes.touchRow, label: classes.touchLabel } },
-    Paper: { defaultProps: { radius: 'lg' }, classNames: { root: classes.raised } },
-    Card: { defaultProps: { radius: 'lg' }, classNames: { root: classes.raised } },
+    Paper: { defaultProps: { radius: 'lg' }, classNames: { root: surfaces.card } },
+    Card: { defaultProps: { radius: 'lg' }, classNames: { root: surfaces.card } },
+    Divider: { classNames: { root: surfaces.divider } },
     Title: { classNames: { root: classes.title } },
-    AppShell: { classNames: { footer: classes.raised } },
-    Menu: { defaultProps: { shadow: 'md' }, classNames: { dropdown: classes.raised } },
-    Popover: { defaultProps: { shadow: 'md' }, classNames: { dropdown: classes.raised } },
-    Drawer: { defaultProps: { shadow: 'md', radius: 'xl' }, classNames: { content: classes.raised, header: classes.raised } },
-    Modal: { defaultProps: { shadow: 'md', radius: 'xl' }, classNames: { content: classes.raised, header: classes.raised } },
+    Menu: { defaultProps: { shadow: 'lg', radius: 'lg' }, classNames: { dropdown: surfaces.floating } },
+    Popover: { defaultProps: { shadow: 'lg', radius: 'lg' }, classNames: { dropdown: surfaces.floating } },
+    Drawer: {
+      defaultProps: { shadow: 'xl', radius: 'xl' },
+      classNames: { inner: surfaces.sheetInner, content: `${surfaces.floating} ${surfaces.sheet}`, header: surfaces.floating },
+    },
+    Modal: { defaultProps: { shadow: 'xl', radius: 'xl' }, classNames: { content: surfaces.floating, header: surfaces.floating } },
+    Notification: { defaultProps: { radius: 'lg' }, classNames: { root: surfaces.notification } },
   },
 });

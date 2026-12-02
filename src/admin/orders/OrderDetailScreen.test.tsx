@@ -68,12 +68,12 @@ describe('OrderDetailScreen', () => {
   it.each(['light', 'dark'] as const)('shows the whole order in %s mode', async (colorScheme) => {
     stubShop({ 'orders.get': ok(detail()) });
     renderScreen({ colorScheme, accent: '#2255aa' });
-    expect(await screen.findByRole('heading', { name: 'Order 1001' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Ada Baker' })).toBeInTheDocument();
     expect(screen.getByText('Pending Deposit')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to Orders' })).toHaveAttribute('href', '/admin/orders');
     expect(screen.getByText('The customer says they sent payment')).toBeInTheDocument();
 
-    const customer = screen.getByRole('region', { name: 'Customer' });
+    const customer = screen.getByRole('region', { name: 'Contact' });
     expect(within(customer).getByRole('link', { name: 'Call (555) 010-0100' })).toHaveAttribute('href', 'tel:5550100100');
     expect(within(customer).getByRole('link', { name: 'Text' })).toHaveAttribute('href', 'sms:5550100100');
     expect(within(customer).getByRole('link', { name: 'ada@example.com' })).toHaveAttribute('href', 'mailto:ada@example.com');
@@ -141,6 +141,12 @@ describe('OrderDetailScreen', () => {
     );
   });
 
+  it('tags a finished order that still has money owed (BK-01)', async () => {
+    stubShop({ 'orders.get': ok(detail({ status: 'Complete' })) });
+    renderScreen();
+    expect(await screen.findByText('Balance owed')).toBeInTheDocument();
+  });
+
   it('offers Text the link with a ready-made message when the customer has a phone', async () => {
     stubShop({ 'orders.get': ok(detail()) });
     renderScreen();
@@ -192,7 +198,7 @@ describe('OrderDetailScreen', () => {
   it('hides the customer link when the order has none', async () => {
     stubShop({ 'orders.get': ok(detail({ invoiceToken: '' })) });
     renderScreen();
-    expect(await screen.findByRole('heading', { name: 'Order 1001' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Ada Baker' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Copy customer link' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Text the link' })).not.toBeInTheDocument();
     expect(screen.queryByText('Canceled by customer')).not.toBeInTheDocument();
@@ -218,11 +224,13 @@ const lastRequest = (shop: ReturnType<typeof stubShop>, action: string) =>
   sentRequests(shop).filter((request) => request.action === action).at(-1);
 
 describe('OrderDetailScreen payments and status (P3-T03)', () => {
-  it('offers Record deposit and Mark as paid while waiting for the deposit', async () => {
+  it('offers Record deposit first, with Mark as paid under More, while waiting for the deposit', async () => {
     const user = userEvent.setup();
     const shop = stubShop({ 'orders.get': ok(detail()), 'orders.addPayment': ok({ saved: true, status: 'Confirmed', warnings: [] }) });
     renderScreen();
-    expect(await screen.findByRole('button', { name: 'Mark as paid' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'More order actions' }));
+    expect(await within(await screen.findByRole('dialog', { name: 'More actions' })).findByRole('button', { name: 'Mark as paid' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Record deposit' }));
     const sheet = await screen.findByRole('dialog', { name: 'Record deposit' });
     expect(within(sheet).getByLabelText('Amount')).toHaveValue('$5.00');
@@ -350,7 +358,7 @@ describe('OrderDetailScreen payments and status (P3-T03)', () => {
     const user = userEvent.setup();
     const shop = stubShop({ 'orders.get': ok(detail({ status: 'Complete' })), 'orders.setStatus': ok({ status: 'Canceled' }) });
     renderScreen();
-    await screen.findByRole('heading', { name: 'Order 1001' });
+    await screen.findByRole('heading', { name: 'Ada Baker' });
     expect(screen.queryByRole('button', { name: /Record|Send invoice|Mark / })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'More order actions' }));

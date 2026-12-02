@@ -20,6 +20,12 @@ description: Use when building or changing any UI component or screen. Covers wh
 - Pair status color with text (a Badge that says "Paid", not just a colored dot).
 - Use `STATUS_COLOR.error` and friends from `src/theme/shopTheme.ts` for feedback colors.
 - Add component defaults as plain objects in `mantineTheme.ts`, not `Component.extend()`, which bloats the bundle (D-016).
+- Put a component's look in its part file in `src/theme/parts/` and connect it through `classNames` (D-070). Surfaces and shadows come from `src/theme/design.css` (`--bd-chrome`, `--bd-surface`, `--bd-card`, `--bd-divider`).
+- Separate areas with background color and soft shadows, not lines; leave cards without `withBorder` (D-071). Inputs keep their outline.
+- While saving or uploading, show `ContentBusy` from `src/components/` (it covers the whole content area), not `LoadingOverlay` (D-072).
+- Use `Drawer position="bottom"` for sheets; the theme turns them into centered 36rem dialogs from tablet size up (D-076). Check every screen at desktop width too: grids gain columns (`cols={{ base, sm, lg }}`), forms and text keep a readable width.
+- Put an admin page's Save in `EditPage` and a sheet's Save in `SheetSave` (D-080; see the `admin-screen` skill).
+- Give a new admin list a shared `queryOptions` helper in its `*Api.ts` and add it to `usePrefetchAdminData` if it's a main screen's list (D-073).
 
 ## Don't
 - Write any color value: no hex, `rgb()`, named colors, or `color="red"` (lint and `check:colors` fail).
@@ -33,7 +39,7 @@ import { Badge, Card, Group, Text } from '@mantine/core';
 
 export function OrderCard({ name, status }: { name: string; status: string }) {
   return (
-    <Card withBorder>
+    <Card>
       <Group justify="space-between">
         <Text fw={600}>{name}</Text>
         <Badge>{status}</Badge>
