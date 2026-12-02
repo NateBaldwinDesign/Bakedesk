@@ -47,6 +47,7 @@ const emptyShop = (): StorefrontData => ({
     heroText: '',
     showLeadTime: true,
     showHandoff: true,
+    location: '',
     ctaOn: true,
     reviewsOn: false,
     ctaTitle: '',
@@ -152,6 +153,17 @@ describe('heroFacts (SF-R01)', () => {
     expect(texts({ showLeadTime: false })).toEqual(['Pickup only']);
     expect(texts({ showHandoff: false })).toEqual(['Order 3 days ahead']);
     expect(texts({ showLeadTime: false, showHandoff: false })).toEqual([]);
+  });
+
+  it('ends with the shop location when the script sends one', () => {
+    const { shop, ordering } = emptyShop();
+    const days = { ...ordering, rules: { ...ordering.rules, leadTimeDays: 3 } };
+    expect(heroFacts({ ...shop, location: 'Prescott Valley, AZ' }, days).map((fact) => fact.text)).toEqual([
+      'Order 3 days ahead',
+      'Pickup only',
+      'Prescott Valley, AZ',
+    ]);
+    expect(heroFacts({ ...shop, location: '', showLeadTime: false, showHandoff: false }, days)).toEqual([]);
   });
 });
 

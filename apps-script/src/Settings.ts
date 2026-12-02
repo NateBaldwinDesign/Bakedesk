@@ -7,6 +7,7 @@ import { centsToDollars, textCell, toCell } from '../../src/logic/sheetCells';
 import { DEFAULT_ACCENT, resolveExactButtons, resolveTint } from '../../src/logic/theme';
 import { EMAIL_BUTTON_COLORS, EMAIL_HEADER_COLORS, EMAIL_HEADER_STYLES, EMAIL_SIGNOFF_MAX, isEmailBackground, oneLine } from '../../src/logic/email';
 import { ShopError, type ShopEnv } from './Env';
+import { HERO_LOCATION_MAX } from '../../src/logic/storefrontContracts';
 import { appendRow, readTable, logLine, logSkipped, parsePayload } from './Table';
 import { normalizeAccent, normalizeTint, shopTheme as themeFor, themeCacheKey, THEME_CACHE_SECONDS } from './Theme';
 
@@ -166,6 +167,8 @@ const RULES: Record<string, Rule> = {
   delivery_on: yesNo,
   hero_show_lead_time: yesNo,
   hero_show_handoff: yesNo,
+  hero_show_location: yesNo,
+  hero_location: (value) => oneLine(text(HERO_LOCATION_MAX)(value)),
   cta_on: yesNo,
   reviews_on: yesNo,
   notify_email_on: yesNo,

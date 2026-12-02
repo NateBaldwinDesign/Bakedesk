@@ -94,6 +94,8 @@ describe('StorefrontContentScreen', () => {
       hero_text: '',
       hero_show_lead_time: 'TRUE',
       hero_show_handoff: 'TRUE',
+      hero_show_location: 'FALSE',
+      hero_location: '',
       lead_time_days: '3',
       cta_on: 'TRUE',
       cta_title: '',
@@ -147,6 +149,23 @@ describe('StorefrontContentScreen', () => {
       });
     },
   );
+
+  it.each(['light', 'dark'] as const)('turns on the shop location with a map pin and needs the town in %s mode', async (colorScheme) => {
+    const shop = stubShop({ 'settings.get': ok(settings()), 'faq.list': ok({ faq: [] }), 'settings.save': ok(settings()) });
+    renderScreen({ colorScheme, accent: '#2255aa' });
+    const pin = await screen.findByRole('switch', { name: /Show your location/ });
+    expect(pin).not.toBeChecked();
+    expect(screen.queryByRole('textbox', { name: 'Location' })).not.toBeInTheDocument();
+
+    await userEvent.click(pin);
+    await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
+    expect(await screen.findByText('Add your town, or turn the location off')).toBeInTheDocument();
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Location' }), ' Prescott Valley, AZ ');
+    await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
+    expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
+    expect(savedValues(shop)).toMatchObject({ hero_show_location: 'TRUE', hero_location: 'Prescott Valley, AZ' });
+  });
 
   it('hides the panel words when the special request panel is off, and needs a whole number of days', async () => {
     const shop = stubShop({ 'settings.get': ok(settings({ cta_on: 'FALSE' })), 'faq.list': ok({ faq: [] }), 'settings.save': ok(settings()) });

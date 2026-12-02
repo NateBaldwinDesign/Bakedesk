@@ -609,6 +609,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
           coverUrl={shop.coverUrl}
           menuId={SECTION_IDS.menu}
           aboutId={hasAbout ? SECTION_IDS.about : undefined}
+          location={shop.location}
         />
       ) : (
         <StoreHero

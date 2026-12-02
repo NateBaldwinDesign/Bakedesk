@@ -74,6 +74,9 @@ export const publicDropSchema = z.object({
 });
 export type PublicDrop = z.infer<typeof publicDropSchema>;
 
+/** Longest shop location the baker can save, like “Prescott Valley, AZ”. */
+export const HERO_LOCATION_MAX = 60;
+
 export const socialLinkSchema = z.object({ label: z.string(), url: z.string() });
 
 export const storefrontDataSchema = z.object({
@@ -84,6 +87,8 @@ export const storefrontDataSchema = z.object({
     heroText: z.string().default(''),
     showLeadTime: z.boolean().default(true),
     showHandoff: z.boolean().default(true),
+    /** The town the baker shows with a map pin in the hero; blank when that fact is off. */
+    location: z.string().default(''),
     ctaOn: z.boolean().default(true),
     ctaTitle: z.string().default(''),
     ctaText: z.string().default(''),

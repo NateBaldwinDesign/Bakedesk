@@ -36,6 +36,7 @@ import { SheetSave } from '../../components/SheetSave';
 import { ShopHero } from './ShopHero';
 import { GallerySection } from './GallerySection';
 import { showSaved } from '../../components/savedToast';
+import { HERO_LOCATION_MAX } from '../../logic/storefrontContracts';
 
 /** The shop's own message when it explains the problem, otherwise a friendly one. */
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
@@ -64,6 +65,8 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       heroText: values.hero_text ?? '',
       showLeadTime: notOff(values.hero_show_lead_time),
       showHandoff: notOff(values.hero_show_handoff),
+      showLocation: values.hero_show_location === 'TRUE',
+      location: values.hero_location ?? '',
       leadTimeDays: savedLeadTime(values.lead_time_days),
       ctaOn: notOff(values.cta_on),
       ctaTitle: values.cta_title ?? '',
@@ -82,6 +85,7 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
     validate: {
       leadTimeDays: (value) =>
         typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 365 ? null : 'Add a number of days, 0 or more',
+      location: (value, all) => (all.showLocation && value.trim() === '' ? 'Add your town, or turn the location off' : null),
       bannerUntil: (value, all) => (value && all.bannerFrom && value < all.bannerFrom ? 'Pick a day on or after the first day' : null),
       bannerText: (value, all) => (all.bannerOn && value.trim() === '' ? 'Add the banner text, or turn the banner off' : null),
     },
@@ -103,6 +107,8 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         hero_text: details.heroText.trim(),
         hero_show_lead_time: details.showLeadTime ? 'TRUE' : 'FALSE',
         hero_show_handoff: details.showHandoff ? 'TRUE' : 'FALSE',
+        hero_show_location: details.showLocation ? 'TRUE' : 'FALSE',
+        hero_location: details.location.trim(),
         lead_time_days: String(details.leadTimeDays),
         cta_on: details.ctaOn ? 'TRUE' : 'FALSE',
         cta_title: details.ctaTitle.trim(),
@@ -173,6 +179,19 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
             description="Changes with your delivery choice under Ordering."
             {...form.getInputProps('showHandoff', { type: 'checkbox' })}
           />
+          <Switch
+            label="Show your location"
+            description="A map pin and your town. Your pickup address stays private."
+            {...form.getInputProps('showLocation', { type: 'checkbox' })}
+          />
+          {form.values.showLocation && (
+            <TextInput
+              label="Location"
+              description="Just your town and state, like Prescott Valley, AZ."
+              maxLength={HERO_LOCATION_MAX}
+              {...form.getInputProps('location')}
+            />
+          )}
         </Stack>
         <ShopHero shopId={shopId} data={data} />
         <Stack gap="sm">

@@ -60,6 +60,16 @@ describe('drop hero (DR-01, SF-R08)', () => {
     expect(second.container.querySelector('img')).toHaveAttribute('src', 'https://example.com/cover.jpg');
   });
 
+  it('adds the shop location with a map pin when the baker shows it', () => {
+    renderWithProviders(<DropHero drop={drop()} coverUrl="" menuId="menu" location="Prescott Valley, AZ" />, { colorScheme: 'dark' });
+    const facts = screen.getByRole('list', { name: 'Good to know' });
+    expect(within(facts).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Order by Saturday, December 5',
+      'Pickup Monday, December 7',
+      'Prescott Valley, AZ',
+    ]);
+  });
+
   it('keeps a very long name and message inside the hero', () => {
     renderWithProviders(<DropHero drop={drop({ name: 'Pie'.repeat(60), message: 'Crust'.repeat(200) })} coverUrl="" menuId="menu" />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Pie'.repeat(60));

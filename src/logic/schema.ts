@@ -91,6 +91,9 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     pub('hero_text'),
     pub('hero_show_lead_time', 'TRUE'),
     pub('hero_show_handoff', 'TRUE'),
+    /** A map pin and the town, like Prescott Valley, AZ, in the hero's quick facts; off until the baker turns it on. */
+    pub('hero_show_location', 'FALSE'),
+    pub('hero_location'),
     pub('about_text'),
     pub('about_image_file_id'),
     pub('policies_text'),

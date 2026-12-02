@@ -4,7 +4,7 @@
  * shop's cover) beside the words. The dates come from the drop itself, so they are always right (K10).
  */
 import { Button, Group, Text, Title } from '@mantine/core';
-import { IconClock, IconShoppingBag } from '@tabler/icons-react';
+import { IconClock, IconMapPin, IconShoppingBag } from '@tabler/icons-react';
 import { longDate } from '../components/dates/formatDate';
 import type { PublicDrop } from '../logic/storefrontContracts';
 import { jumpTo } from './StoreHeader';
@@ -29,8 +29,11 @@ export function DropHero({
   coverUrl,
   menuId,
   aboutId,
+  location = '',
 }: {
   drop: PublicDrop;
+  /** The shop's town, blank when the baker doesn't show it. */
+  location?: string;
   /** The shop's cover, shown when the drop has no photo of its own. */
   coverUrl: string;
   /** Section ids the buttons jump to; `aboutId` is left out when the shop has no story. */
@@ -41,6 +44,7 @@ export function DropHero({
   const facts = [
     { key: 'order', icon: IconClock, text: `Order by ${longDate(drop.closesOn)}` },
     { key: 'pickup', icon: IconShoppingBag, text: `Pickup ${longDate(drop.pickupDate)}` },
+    ...(location ? [{ key: 'location', icon: IconMapPin, text: location }] : []),
   ];
   return (
     <section className={classes.hero} aria-labelledby="drop-hero-title">

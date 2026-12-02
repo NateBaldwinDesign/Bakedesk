@@ -62,6 +62,17 @@ describe('storefront.get (P5-T01)', () => {
     expect(rows.find((row) => row.key === 'cta_on')?.public).toMatch(/TRUE/i);
   });
 
+  it('sends the shop location only while the baker has it turned on', async () => {
+    const { env, call, visit } = await shop();
+    expect(visit().shop.location).toBe('');
+    expect(call('settings.save', { values: { hero_location: '  Prescott Valley, AZ ' } }).ok).toBe(true);
+    expect(visit().shop.location).toBe('');
+    expect(call('settings.save', { values: { hero_show_location: true } }).ok).toBe(true);
+    expect(visit().shop.location).toBe('Prescott Valley, AZ');
+    expect(env.tabs.readRows('Settings').find((row) => row.key === 'hero_location')?.public).toMatch(/TRUE/i);
+    expect(call('settings.save', { values: { hero_location: 'x'.repeat(61) } }).ok).toBe(false);
+  });
+
   it('needs no sign-in and shows only what customers may see', async () => {
     const { env, visit } = await shop();
     setSetting(env, 'tagline', 'Small-batch bakes');

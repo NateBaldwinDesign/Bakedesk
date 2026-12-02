@@ -988,3 +988,13 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Bigger shop:** text data is low risk (24 goods is about 20 KB; the script's 1-minute copy holds up to about 80–100 goods before it stops caching). Reviews are low risk (only 6 are ever sent). Photos were the main risk and are now smaller. Admin lists cost script time, not size.
 - **Not done (idea for later):** combining the admin's start-up script calls into one would cut the cold start further; it needs a new script action.
 - **Date:** 2026-12-05
+
+## D-118 Shop location in the storefront hero (SF-12)
+- **Context:** The owner asked for a switch in the admin that shows a location pin and the shop's town (for them, Prescott Valley, AZ) on the storefront.
+- **Decision:**
+  - Two new public Settings keys: `hero_show_location` (off by default) and `hero_location` (one line, 60 characters). A save adds the rows, so no `setup` run is needed. Script 0.49.0.
+  - The script sends `shop.location` only while the switch is on, otherwise blank. Older scripts and cached pages read as blank.
+  - The town shows last in the quick facts under the hero buttons, with a map pin, on the shop's own hero and on an open drop's hero.
+  - **Settings > Storefront content > Top of your storefront** gets **Show your location**; turning it on shows a **Location** box, which can't be left blank. The help text says to type only the town: the pickup address stays private, because it is often the baker's home.
+- **Assumptions (owner away; autopilot):** off by default; town text typed by the baker rather than taken from the pickup address; shown on the drop hero too, since the owner's screenshot was a drop.
+- **Date:** 2026-12-05

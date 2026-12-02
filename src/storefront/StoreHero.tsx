@@ -5,7 +5,7 @@
  * An open drop shows its own hero instead (DR-01).
  */
 import { Button, Group, Text, Title } from '@mantine/core';
-import { IconClock, IconShoppingBag, IconTruckDelivery } from '@tabler/icons-react';
+import { IconClock, IconMapPin, IconShoppingBag, IconTruckDelivery } from '@tabler/icons-react';
 import type { StorefrontData } from '../logic/storefrontContracts';
 import { jumpTo } from './StoreHeader';
 import classes from './Storefront.module.css';
@@ -16,7 +16,7 @@ interface Fact {
   text: string;
 }
 
-/** What a customer most wants to know before scrolling. The pickup address stays off the hero: it is often the baker's home. */
+/** What a customer most wants to know before scrolling. The pickup address stays off the hero: it is often the baker's home; the baker may add just her town. */
 export function heroFacts(shop: StorefrontData['shop'], ordering: StorefrontData['ordering']): Fact[] {
   const days = ordering.rules.leadTimeDays;
   const facts: Fact[] = [];
@@ -28,6 +28,7 @@ export function heroFacts(shop: StorefrontData['shop'], ordering: StorefrontData
         : { key: 'handoff', icon: IconShoppingBag, text: 'Pickup only' },
     );
   }
+  if (shop.location) facts.push({ key: 'location', icon: IconMapPin, text: shop.location });
   return facts;
 }
 

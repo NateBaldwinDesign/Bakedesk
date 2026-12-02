@@ -185,6 +185,7 @@ function buildStorefront(env: ShopEnv): StorefrontData {
       heroText: settings.hero_text ?? '',
       showLeadTime: notOff(settings.hero_show_lead_time),
       showHandoff: notOff(settings.hero_show_handoff),
+      location: yes(settings.hero_show_location) ? (settings.hero_location ?? '').trim() : '',
       ctaOn: notOff(settings.cta_on),
       ctaTitle: settings.cta_title ?? '',
       ctaText: settings.cta_text ?? '',
