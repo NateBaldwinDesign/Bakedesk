@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { notifications } from '@mantine/notifications';
 import { renderWithProviders } from '../../tests/renderWithProviders';
 import { fail, ok, sentRequests, stubShop } from '../../tests/fakeShop';
 import { buildShopTheme, DEFAULT_ACCENT } from '../logic/theme';
 import type { PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
 import { Storefront } from './Storefront';
+import { GoodPage } from './GoodScreen';
 
 const SHOP = `AKfycb${'s'.repeat(60)}`;
 const LONG = 'Extraordinarily '.repeat(12).trim();
@@ -32,6 +34,8 @@ const good = (overrides: Partial<PublicGood>): PublicGood => ({
   allowInspirationPhotos: false,
   stockLeft: null,
   dailyStock: null,
+  tagIds: [],
+  ingredients: [],
   ...overrides,
 });
 
@@ -54,6 +58,7 @@ const emptyShop = (): StorefrontData => ({
   theme: buildShopTheme(DEFAULT_ACCENT),
   categories: [],
   goods: [],
+  tags: [],
   faq: [],
   ordering: {
     today: '2026-11-30',
@@ -95,11 +100,15 @@ const show = (
   data: StorefrontData | ReturnType<typeof fail>,
   options: Parameters<typeof renderWithProviders>[1] = {},
   replies: Parameters<typeof stubShop>[0] = {},
+  path = '/',
 ) => {
   const mock = stubShop({ 'storefront.get': 'ok' in data ? data : ok(data), ...replies });
   const view = renderWithProviders(
-    <MemoryRouter>
-      <Storefront shopId={SHOP} fallbackName="BakeDesk" />
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/" element={<Storefront shopId={SHOP} fallbackName="BakeDesk" />} />
+        <Route path="/good/:goodId" element={<GoodPage shopId={SHOP} />} />
+      </Routes>
     </MemoryRouter>,
     options,
   );
@@ -111,6 +120,7 @@ beforeEach(() => {
   window.sessionStorage.clear();
 });
 afterEach(() => {
+  notifications.clean();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -176,6 +186,56 @@ describe('Storefront (P5-T01)', () => {
     await userEvent.click(within(menu).getByRole('radio', { name: 'Pies' }));
     expect(within(menu).queryByRole('heading', { name: 'Cookies' })).not.toBeInTheDocument();
     expect(within(menu).getByRole('heading', { name: 'Pies' })).toBeInTheDocument();
+  });
+
+  const taggedShop = () => {
+    const data = fullShop();
+    data.tags = [
+      { tagId: 't1', name: 'Gluten free' },
+      { tagId: 't2', name: 'Vegan' },
+    ];
+    data.goods[0] = { ...data.goods[0]!, tagIds: ['t1', 't2'] };
+    data.goods[1] = { ...data.goods[1]!, tagIds: ['t1'] };
+    return data;
+  };
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('shows only goods with every picked tag, and clears the filters (BK-08, %s mode)', async (colorScheme, accent) => {
+    show(taggedShop(), { colorScheme, accent });
+    const menu = await screen.findByRole('region', { name: 'Menu' });
+    const tags = within(menu).getByRole('group', { name: 'Only show goods that are' });
+    await userEvent.click(within(tags).getByRole('checkbox', { name: 'Gluten free' }));
+    expect(within(menu).getByRole('link', { name: /Chocolate Chip/ })).toBeInTheDocument();
+    expect(within(menu).getByRole('link', { name: /Apple Pie/ })).toBeInTheDocument();
+    expect(within(menu).queryByRole('link', { name: new RegExp(LONG) })).not.toBeInTheDocument();
+
+    await userEvent.click(within(tags).getByRole('checkbox', { name: 'Vegan' }));
+    expect(within(menu).queryByRole('link', { name: /Apple Pie/ })).not.toBeInTheDocument();
+    await userEvent.click(within(menu).getByRole('radio', { name: 'Pies' }));
+    expect(within(menu).getByText('No goods match these filters.')).toBeInTheDocument();
+
+    await userEvent.click(within(menu).getByRole('button', { name: 'Clear filters' }));
+    expect(within(menu).getAllByRole('link')).toHaveLength(3);
+    expect(within(menu).queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the filters after looking at a good and going back (BK-08)', async () => {
+    show(taggedShop());
+    const menu = await screen.findByRole('region', { name: 'Menu' });
+    await userEvent.click(within(menu).getByRole('checkbox', { name: 'Vegan' }));
+    await userEvent.click(within(menu).getByRole('link', { name: /Chocolate Chip/ }));
+    await userEvent.click(await screen.findByRole('link', { name: '← Back to the menu' }));
+    const again = await screen.findByRole('region', { name: 'Menu' });
+    expect(within(again).getByRole('checkbox', { name: 'Vegan' })).toBeChecked();
+    expect(within(again).queryByRole('link', { name: /Apple Pie/ })).not.toBeInTheDocument();
+  });
+
+  it('leaves out the tag filter when no good has a tag', async () => {
+    show(fullShop());
+    const menu = await screen.findByRole('region', { name: 'Menu' });
+    expect(within(menu).queryByRole('group', { name: 'Only show goods that are' })).not.toBeInTheDocument();
   });
 
   it('opens an FAQ answer', async () => {
@@ -285,11 +345,12 @@ const cookieShop = (): StorefrontData => {
 
 const openGood = async (name: string) => {
   const menu = await screen.findByRole('region', { name: 'Menu' });
-  await userEvent.click(within(menu).getByRole('button', { name: new RegExp(name) }));
-  return screen.findByRole('dialog', { name });
+  await userEvent.click(within(menu).getByRole('link', { name: new RegExp(name) }));
+  await screen.findByRole('heading', { level: 1, name });
+  return document.body;
 };
 
-describe('Good sheet and request (P5-T01 part 2)', () => {
+describe('Good page and request (P5-T01 part 2, BK-08)', () => {
   it.each([
     ['light', undefined],
     ['dark', '#2255AA'],
@@ -348,6 +409,55 @@ describe('Good sheet and request (P5-T01 part 2)', () => {
   });
 });
 
+describe('Good page details (BK-08)', () => {
+  const detailShop = () => {
+    const data = cookieShop();
+    data.tags = [{ tagId: 't1', name: 'Gluten free' }];
+    data.goods[0] = {
+      ...data.goods[0]!,
+      tagIds: ['t1'],
+      ingredients: ['Flour', 'Butter', 'Chocolate'],
+      availableWeekdays: [5],
+      stockMode: 'per_date',
+      dailyStock: 6,
+    };
+    return data;
+  };
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('shows tags, when it is offered, how many, allergens and ingredients (%s mode)', async (colorScheme, accent) => {
+    show(detailShop(), { colorScheme, accent }, {}, '/good/g1');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Chocolate Chip' })).toBeInTheDocument();
+    expect(within(screen.getByLabelText('Tags')).getByText('Gluten free')).toBeInTheDocument();
+    expect(screen.getByText(/Every Friday/)).toBeInTheDocument();
+    expect(screen.getByText('Up to 6 a day')).toBeInTheDocument();
+    expect(screen.getByText('Wheat, eggs, milk')).toBeInTheDocument();
+    expect(screen.getByText('Flour, Butter, Chocolate')).toBeInTheDocument();
+  });
+
+  it('leaves out ingredients and tags the baker did not share', async () => {
+    show(cookieShop(), {}, {}, '/good/g1');
+    await screen.findByRole('heading', { level: 1, name: 'Chocolate Chip' });
+    expect(screen.queryByText(/Ingredients:/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Tags')).not.toBeInTheDocument();
+  });
+
+  it('says so when the good is not on the menu, with a way back', async () => {
+    show(cookieShop(), {}, {}, '/good/gone');
+    expect(await screen.findByRole('heading', { level: 1, name: 'We couldn’t find that good' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: '← Back to the menu' }));
+    expect(await screen.findByRole('region', { name: 'Menu' })).toBeInTheDocument();
+  });
+
+  it('offers to try again when the good page cannot load', async () => {
+    show(fail('SERVER', 'Boom'), {}, {}, '/good/g1');
+    expect(await screen.findByRole('heading', { level: 1, name: 'We couldn’t load this good' }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+});
+
 describe('Gallery and Message to order (BK-03)', () => {
   const offDates = () => {
     const data = cookieShop();
@@ -362,13 +472,13 @@ describe('Gallery and Message to order (BK-03)', () => {
   ] as const)('keeps goods off their dates on show, Featured too, with Message for availability (%s mode)', async (colorScheme, accent) => {
     show(offDates(), { colorScheme, accent });
     const featured = await screen.findByRole('region', { name: 'Featured items' });
-    expect(within(featured).getByRole('button', { name: /Chocolate Chip/ })).toHaveTextContent('Message for availability');
+    expect(within(featured).getByRole('link', { name: /Chocolate Chip/ })).toHaveTextContent('Message for availability');
     const menu = screen.getByRole('region', { name: 'Menu' });
-    expect(within(menu).getByRole('button', { name: /Apple Pie/ })).not.toHaveTextContent('Message for availability');
-    expect(within(menu).getByRole('button', { name: new RegExp(LONG) })).toHaveTextContent('Sold out');
+    expect(within(menu).getByRole('link', { name: /Apple Pie/ })).not.toHaveTextContent('Message for availability');
+    expect(within(menu).getByRole('link', { name: new RegExp(LONG) })).toHaveTextContent('Sold out');
   });
 
-  it('sends a message about a good from its sheet', async () => {
+  it('sends a message about a good from its page', async () => {
     const { mock } = show(offDates(), {}, { 'message.send': ok({ sent: true }) });
     const sheet = await openGood('Chocolate Chip');
     expect(within(sheet).getByRole('status')).toHaveTextContent('Not open for ordering right now');
@@ -419,9 +529,11 @@ describe('Drops on the storefront (BK-02)', () => {
     const section = await screen.findByRole('region', { name: 'Holiday pies' });
     expect(within(section).getByText('Order by Saturday, December 5 · Pickup Monday, December 7')).toBeInTheDocument();
     expect(within(section).getByText('Pies for the holidays!')).toBeInTheDocument();
-    await userEvent.click(within(section).getByRole('button', { name: /Pecan pie/ }));
-    const sheet = await screen.findByRole('dialog', { name: 'Pecan pie' });
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Add to order · $26.00' }));
+    expect(within(section).getByRole('link', { name: /Pecan pie/ })).toHaveAttribute('href', '/good/p1?drop=d1');
+    await userEvent.click(within(section).getByRole('link', { name: /Pecan pie/ }));
+    await screen.findByRole('heading', { level: 1, name: 'Pecan pie' });
+    expect(screen.getByText('Pickup Monday, December 7. Order by Saturday, December 5.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add to order · $26.00' }));
 
     await userEvent.click(await screen.findByRole('button', { name: 'Your Holiday pies order · 1 item · $26.00' }));
     expect(screen.queryByRole('button', { name: /Your request ·/ })).not.toBeInTheDocument();
@@ -435,6 +547,6 @@ describe('Drops on the storefront (BK-02)', () => {
     const section = await screen.findByRole('region', { name: 'Holiday pies' });
     expect(within(section).getByText('Orders open Wednesday, December 2 · Pickup Monday, December 7')).toBeInTheDocument();
     expect(within(section).getByText('Pecan pie')).toBeInTheDocument();
-    expect(within(section).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(section).queryByRole('link')).not.toBeInTheDocument();
   });
 });

@@ -42,3 +42,4 @@ window.HTMLElement.prototype.scrollIntoView = vi.fn();
 if (!('fonts' in document)) {
   Object.defineProperty(document, 'fonts', { value: { addEventListener: vi.fn(), removeEventListener: vi.fn() } });
 }
+window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;

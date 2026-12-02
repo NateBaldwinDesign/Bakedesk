@@ -17,12 +17,12 @@ import {
 } from '../../src/logic/storefrontContracts';
 import type { GoodRecord } from '../../src/logic/goodsContracts';
 import type { ShopEnv } from './Env';
-import { readGoods } from './Goods';
+import { readGoods, readIngredients } from './Goods';
 import { droppedQty, readDrops } from './Drops';
 import { bookedOrders, readQuestions } from './OrderEditor';
 import { readRules, shopToday } from './Schedule';
 import { readSettings, shopAccent, STOREFRONT_CACHE_KEY } from './Settings';
-import { listCategories, listFaq } from './SetupData';
+import { listCategories, listFaq, listTags } from './SetupData';
 import { shopTheme } from './Theme';
 
 /** The owner chose one minute, so edits typed straight into the Sheet show up soon (P5-T01). */
@@ -43,7 +43,24 @@ function socialLinks(text: string | undefined) {
   }
 }
 
-function publicGood(good: GoodRecord): PublicGood {
+/** What a good shares beyond its own row: its ingredient names and the tags that are turned on (BK-08). */
+interface GoodExtras {
+  ingredients: ReadonlyMap<string, string[]>;
+  activeTags: ReadonlySet<string>;
+}
+
+/** Each good's ingredient names in recipe order, without amounts, notes or repeats. */
+function ingredientNames(env: ShopEnv): Map<string, string[]> {
+  const names = new Map<string, string[]>();
+  for (const line of readIngredients(env, 'storefront.get')) {
+    const list = names.get(line.goodId) ?? [];
+    if (!list.includes(line.ingredient)) list.push(line.ingredient);
+    names.set(line.goodId, list);
+  }
+  return names;
+}
+
+function publicGood(good: GoodRecord, extras: GoodExtras): PublicGood {
   return {
     goodId: good.goodId,
     name: good.name,
@@ -65,23 +82,31 @@ function publicGood(good: GoodRecord): PublicGood {
     allowInspirationPhotos: good.allowInspirationPhotos,
     stockLeft: good.stockMode === 'total' ? Math.max(0, good.stock ?? 0) : null,
     dailyStock: good.stockMode === 'per_date' ? Math.max(0, good.stock ?? 0) : null,
+    tagIds: good.tagIds.filter((tagId) => extras.activeTags.has(tagId)),
+    ingredients: good.showIngredients ? (extras.ingredients.get(good.goodId) ?? []) : [],
   };
 }
 
 /** The goods a drop sells, with its limits; `stockLeft` is the smallest of the good's stock and the drop's own count. */
-function dropGoods(drop: Drop, goods: ReadonlyMap<string, GoodRecord>, booked: readonly Order[], ordered: Record<string, number>): PublicGood[] {
+function dropGoods(
+  drop: Drop,
+  goods: ReadonlyMap<string, GoodRecord>,
+  booked: readonly Order[],
+  ordered: Record<string, number>,
+  extras: GoodExtras,
+): PublicGood[] {
   return drop.goods.flatMap((item) => {
     const good = goods.get(item.goodId);
     if (!good) return [];
     const caps = [stockLeft(good, drop.pickupDate, booked), item.qty === null ? null : item.qty - (ordered[good.goodId] ?? 0)];
     const left = caps.filter((cap): cap is number => cap !== null);
-    const sold = publicGood({ ...good, ...dropGood(good, item) });
+    const sold = publicGood({ ...good, ...dropGood(good, item) }, extras);
     return [{ ...sold, stockMode: left.length > 0 ? 'total' : 'none', stockLeft: left.length > 0 ? Math.max(0, Math.min(...left)) : null, dailyStock: null }];
   });
 }
 
 /** Upcoming and open drops, soonest pickup first. */
-function publicDrops(env: ShopEnv, drops: readonly Drop[], goods: ReadonlyMap<string, GoodRecord>, today: string): PublicDrop[] {
+function publicDrops(env: ShopEnv, drops: readonly Drop[], goods: ReadonlyMap<string, GoodRecord>, today: string, extras: GoodExtras): PublicDrop[] {
   const showing = drops.filter((drop) => dropState(drop, today) !== 'closed');
   if (showing.length === 0) return [];
   const booked = bookedOrders(env, '');
@@ -95,7 +120,7 @@ function publicDrops(env: ShopEnv, drops: readonly Drop[], goods: ReadonlyMap<st
       opensOn: drop.opensOn,
       closesOn: drop.closesOn,
       pickupDate: drop.pickupDate,
-      goods: dropGoods(drop, goods, booked, ordered.get(drop.dropId) ?? {}),
+      goods: dropGoods(drop, goods, booked, ordered.get(drop.dropId) ?? {}, extras),
     }))
     .sort((a, b) => a.pickupDate.localeCompare(b.pickupDate));
 }
@@ -136,6 +161,10 @@ function buildStorefront(env: ShopEnv): StorefrontData {
       .rows.filter((good) => good.status === 'Active' && good.sellable)
       .map((good) => [good.goodId, good]),
   );
+  const tags = listTags(env).tags.filter((tag) => tag.active);
+  const extras: GoodExtras = { ingredients: ingredientNames(env), activeTags: new Set(tags.map((tag) => tag.tagId)) };
+  const goods = [...sellable.values()].filter((good) => !locked.has(good.goodId)).map((good) => publicGood(good, extras));
+  const used = new Set(goods.flatMap((good) => good.tagIds));
   const announcement = bannerShowing(
     {
       on: yes(settings.announcement_on),
@@ -165,12 +194,13 @@ function buildStorefront(env: ShopEnv): StorefrontData {
     categories: listCategories(env)
       .categories.filter((category) => category.active)
       .map(({ categoryId, name, description }) => ({ categoryId, name, description })),
-    goods: [...sellable.values()].filter((good) => !locked.has(good.goodId)).map(publicGood),
+    goods,
+    tags: tags.filter((tag) => used.has(tag.tagId)).map(({ tagId, name }) => ({ tagId, name })),
     faq: listFaq(env)
       .faq.filter((item) => item.active && item.question.trim() !== '')
       .map(({ faqId, question, answer }) => ({ faqId, question, answer })),
     ordering: ordering(env, settings),
-    drops: publicDrops(env, drops, sellable, today),
+    drops: publicDrops(env, drops, sellable, today, extras),
   };
 }
 

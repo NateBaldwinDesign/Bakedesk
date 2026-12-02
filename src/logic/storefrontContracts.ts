@@ -24,6 +24,10 @@ export const publicGoodSchema = goodSchema
     stockLeft: z.number().int().nonnegative().nullable(),
     /** Each day's limit for goods with `per_date` stock; null otherwise. */
     dailyStock: z.number().int().nonnegative().nullable(),
+    /** The good's tags that are turned on (BK-08). Missing from older shop scripts. */
+    tagIds: z.array(z.string()).default([]),
+    /** Ingredient names only, and only when the baker turned on Show ingredients (BK-08). */
+    ingredients: z.array(z.string()).default([]),
   });
 export type PublicGood = z.infer<typeof publicGoodSchema>;
 
@@ -84,6 +88,8 @@ export const storefrontDataSchema = z.object({
   theme: shopThemeSchema,
   categories: z.array(z.object({ categoryId: z.string(), name: z.string(), description: z.string() })),
   goods: z.array(publicGoodSchema),
+  /** Tags that are turned on and used by at least one good, in the baker's order (BK-08). */
+  tags: z.array(z.object({ tagId: z.string(), name: z.string() })).default([]),
   faq: z.array(z.object({ faqId: z.string(), question: z.string(), answer: z.string() })),
   ordering: orderingSchema,
   /** Missing from older shop scripts. */

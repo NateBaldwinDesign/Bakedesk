@@ -36,6 +36,8 @@ const pie: PublicGood = {
   allowInspirationPhotos: false,
   stockLeft: null,
   dailyStock: null,
+  tagIds: [],
+  ingredients: [],
 };
 
 const shop = (changes: Partial<StorefrontData['ordering']> = {}, paused = false): StorefrontData => ({
@@ -57,6 +59,7 @@ const shop = (changes: Partial<StorefrontData['ordering']> = {}, paused = false)
   theme: buildShopTheme(DEFAULT_ACCENT),
   categories: [],
   goods: [pie],
+  tags: [],
   faq: [],
   ordering: {
     today: '2026-11-30',

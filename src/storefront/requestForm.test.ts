@@ -37,6 +37,8 @@ const good = (changes: Partial<PublicGood>): PublicGood => ({
   allowInspirationPhotos: false,
   stockLeft: null,
   dailyStock: null,
+  tagIds: [],
+  ingredients: [],
   ...changes,
 });
 

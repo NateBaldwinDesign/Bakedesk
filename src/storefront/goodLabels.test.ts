@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { priceLabel, stockLabel } from './goodLabels';
+import { amountLabel, offeredLabel, priceLabel, stockLabel } from './goodLabels';
 
 describe('priceLabel', () => {
   it('shows a fixed price with its unit', () => {
@@ -24,5 +24,35 @@ describe('stockLabel', () => {
     [6, null],
   ])('stock %s gives %s', (stockLeft, label) => {
     expect(stockLabel({ stockLeft })).toBe(label);
+  });
+});
+
+describe('offeredLabel (BK-08)', () => {
+  const day = (date: string) => `day ${date}`;
+  const offered = (availableDates: string[], availableWeekdays: number[]) => offeredLabel({ availableDates, availableWeekdays }, '2026-12-01', day);
+
+  it('says nothing when any open day works', () => {
+    expect(offered([], [])).toBeNull();
+  });
+  it('names the weekdays', () => {
+    expect(offered([], [5])).toBe('Every Friday');
+    expect(offered([], [6, 0, 5])).toBe('Every Sunday, Friday and Saturday');
+  });
+  it('lists the dates still to come, in order, that also fall on its weekdays', () => {
+    expect(offered(['2026-12-24', '2026-11-20', '2026-12-01'], [])).toBe('day 2026-12-01 and day 2026-12-24');
+    // December 4 is a Friday, December 5 a Saturday.
+    expect(offered(['2026-12-04', '2026-12-05'], [5])).toBe('day 2026-12-04');
+    expect(offered(['2026-11-20'], [])).toBe('No dates coming up');
+  });
+});
+
+describe('amountLabel (BK-08)', () => {
+  it.each([
+    [{ stockLeft: null, dailyStock: null }, null],
+    [{ stockLeft: 0, dailyStock: null }, 'Sold out'],
+    [{ stockLeft: 12, dailyStock: null }, '12 left'],
+    [{ stockLeft: null, dailyStock: 6 }, 'Up to 6 a day'],
+  ])('%o gives %s', (good, label) => {
+    expect(amountLabel(good)).toBe(label);
   });
 });

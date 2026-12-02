@@ -107,11 +107,13 @@
   gap: var(--mantine-spacing-xl);
 }
 
-/* A good card is one big button that opens the good sheet. */
+/* A good card is one big link to the good's own page (BK-08). */
 .goodButton {
   width: 100%;
   text-align: start;
   font: inherit;
+  color: inherit;
+  text-decoration: none;
   cursor: pointer;
 }
 

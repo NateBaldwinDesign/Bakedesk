@@ -89,6 +89,7 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
    If it stops with **"Drive is not defined"** or **"Specified permissions are not sufficient"**, Apps Script is still using the old `appsscript.json`. Do step 2 again: make sure the manifest shows `drive.file` and `Drive`, press **Cmd+S**, then run `authorize` again.
 4. **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy.** The URL stays the same, so `SHOP_URL` does not change.
    Script 0.34.0 needs only steps 1 and 4: it adds logo upload (**Settings > Storefront content > Logo**).
+   Script 0.36.0 needs only steps 1 and 4: the storefront gets each good's tags and, for goods with **Show ingredients** on, its ingredient names.
 5. Run `setup` once (or tap **Set up my Sheet** if the app shows it), so your Sheet gets any new tabs or columns.
    Script 0.27.0 needs this step: `setup` adds two Orders columns and turns on the daily customer reminders (8 am). Choose which reminders to send under **Settings > Alerts > Customer reminders**.
    Script 0.32.0 needs this step too: `setup` adds the **Drops** tab and a `drop_id` column on Orders. Until you run it, the script stops with a message about a missing tab.

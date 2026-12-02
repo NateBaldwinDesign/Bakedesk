@@ -14,6 +14,7 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Shop script** | The Apps Script code running in a shop's Google account. It alone reads and writes the Sheet, Drive and email. | `apps-script/` |
 | **Good** | Something the shop sells, such as "Chocolate Chip Cookies". One row in the Goods tab, with an optional Drive photo and recipe Doc. | `Good`, `goodId` |
 | **Category** | A group of goods on the storefront menu, such as "Sourdough bread" or "Pies". Each good is in at most one. Managed under Settings > Categories and tags. | `categoryId`, Categories tab |
+| **Good page** | A good's own storefront page, opened by tapping it: photo, details, allergens, ingredients and Add to request (BK-08). | `#/good/GOOD_ID`, `GoodScreen.tsx` |
 | **Tag** | A feature customers can filter the menu by, such as "Gluten free" or "Non-sourdough". A good can have several. Not the same as the status labels on goods. | `tagIds`, Tags tab |
 | **Option** | A choice group on a good, such as Flavor or Size, with choices that may change the price. | `options_json`, `OptionGroup` |
 | **Variant** | The chosen option labels saved on an order line, such as `Flavor: Chocolate Chip`. The Bake List totals by good plus variant. | `variant` |

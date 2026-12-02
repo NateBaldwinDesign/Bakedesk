@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import {
   Accordion,
   Divider,
@@ -15,17 +15,17 @@ import {
   Title,
 } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
-import { Link } from 'react-router';
+import { Link, useNavigationType, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
-import type { PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
+import type { PublicDrop, StorefrontData } from '../logic/storefrontContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { formatCents } from '../components/formatMoney';
 import { longDate } from '../components/dates/formatDate';
-import { addToCart, addToDropCart, cartDrop, cartEstimate, cartLines } from './cart';
+import { cartDrop, cartEstimate, cartLines } from './cart';
 import { useCart } from './useCart';
-import { GoodCard } from './GoodCard';
+import { GoodCard, goodPath } from './GoodCard';
 import { bookedOrders, goodAction, type GoodAction } from './goodAction';
-import { menuSections } from './menu';
+import { filterMenu, menuSections, type MenuFilter } from './menu';
 import { useStorefront } from './storefrontApi';
 import { NAV_TARGET, StoreHeader } from './StoreHeader';
 import { useShopIcon } from '../components/useShopIcon';
@@ -80,7 +80,6 @@ function Tagline({ text }: { text: string }) {
   );
 }
 
-const GoodSheet = lazy(() => import('./RequestSheets').then((module) => ({ default: module.GoodSheet })));
 const CartSheet = lazy(() => import('./RequestSheets').then((module) => ({ default: module.CartSheet })));
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -109,7 +108,7 @@ function CartBar({ carts }: { carts: { label: string; onOpen: () => void }[] }) 
  * A drop on the storefront (BK-02). Its dates line is built from the drop itself, so it is always right (K10);
  * an upcoming drop's goods can be looked at but not ordered yet.
  */
-function DropSection({ drop, onOpen }: { drop: PublicDrop; onOpen: (good: PublicGood) => void }) {
+function DropSection({ drop }: { drop: PublicDrop }) {
   const open = drop.state === 'open';
   return (
     <Section title={drop.name}>
@@ -121,38 +120,107 @@ function DropSection({ drop, onOpen }: { drop: PublicDrop; onOpen: (good: Public
       {drop.message && <Prose>{drop.message}</Prose>}
       <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
         {drop.goods.map((good) => (
-          <GoodCard key={good.goodId} good={good} onOpen={open ? onOpen : undefined} />
+          <GoodCard key={good.goodId} good={good} to={open ? goodPath(good.goodId, drop.dropId) : undefined} />
         ))}
       </SimpleGrid>
     </Section>
   );
 }
 
-function Menu({ data, actions, onOpen }: { data: StorefrontData; actions: ReadonlyMap<string, GoodAction>; onOpen: (good: PublicGood) => void }) {
+/** The menu's filters live in the page address (`?category=…&tag=…`), so they are still set after visiting a good and coming back. */
+function useMenuFilter(): [MenuFilter, (filter: MenuFilter) => void] {
+  const [params, setParams] = useSearchParams();
+  const filter: MenuFilter = { categoryId: params.get('category'), tagIds: params.getAll('tag') };
+  const setFilter = (next: MenuFilter) =>
+    setParams(
+      [
+        ...(next.categoryId === null ? [] : [['category', next.categoryId] as [string, string]]),
+        ...next.tagIds.map((tagId): [string, string] => ['tag', tagId]),
+      ],
+      { replace: true, preventScrollReset: true },
+    );
+  return [filter, setFilter];
+}
+
+let savedScroll = 0;
+
+/** Coming back from a good's page puts the customer where they were on the menu (BK-08). */
+function useMenuScroll(ready: boolean) {
+  const navigationType = useNavigationType();
+  useEffect(() => {
+    if (!ready) return undefined;
+    if (navigationType === 'POP' && savedScroll > 0) window.scrollTo(0, savedScroll);
+    const save = () => {
+      savedScroll = window.scrollY;
+    };
+    window.addEventListener('scroll', save, { passive: true });
+    return () => window.removeEventListener('scroll', save);
+    // Only once the menu is on screen; a later navigation type change must not jump the page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+}
+
+/**
+ * The menu, one part per category (BK-08). Customers can show one category and pick tags such as “Gluten free”;
+ * a good must have every picked tag.
+ */
+function Menu({ data, actions }: { data: StorefrontData; actions: ReadonlyMap<string, GoodAction> }) {
   const sections = menuSections(data.categories, data.goods);
-  const [chosen, setChosen] = useState('all');
-  const shown = chosen === 'all' ? sections : sections.filter((section) => section.categoryId === chosen);
+  const [filter, setFilter] = useMenuFilter();
+  const tags = data.tags ?? [];
+  const known = new Set(tags.map((tag) => tag.tagId));
+  const active: MenuFilter = {
+    categoryId: sections.some((section) => section.categoryId === filter.categoryId) ? filter.categoryId : null,
+    tagIds: filter.tagIds.filter((tagId) => known.has(tagId)),
+  };
+  const shown = filterMenu(sections, active);
+  const filtering = active.categoryId !== null || active.tagIds.length > 0;
+  const clear = () => setFilter({ categoryId: null, tagIds: [] });
   return (
     <Section id={SECTION_IDS.menu} title="Menu">
-      {sections.length > 1 && (
-        <Chip.Group value={chosen} onChange={setChosen}>
-          <Group gap="xs" role="group" aria-label="Show category">
-            <Chip value="all">All</Chip>
-            {sections.map((section) => (
-              <Chip key={section.categoryId || 'more'} value={section.categoryId}>
-                {section.name}
-              </Chip>
-            ))}
-          </Group>
-        </Chip.Group>
+      {(sections.length > 1 || tags.length > 0) && (
+        <Stack gap="xs">
+          {sections.length > 1 && (
+            <Chip.Group
+              value={active.categoryId ?? 'all'}
+              onChange={(value) => setFilter({ ...active, categoryId: value === 'all' ? null : value })}
+            >
+              <Group gap="xs" role="group" aria-label="Show category">
+                <Chip value="all">All</Chip>
+                {sections.map((section) => (
+                  <Chip key={section.categoryId || 'more'} value={section.categoryId}>
+                    {section.name}
+                  </Chip>
+                ))}
+              </Group>
+            </Chip.Group>
+          )}
+          {tags.length > 0 && (
+            <Chip.Group multiple value={[...active.tagIds]} onChange={(tagIds) => setFilter({ ...active, tagIds })}>
+              <Group gap="xs" role="group" aria-label="Only show goods that are">
+                {tags.map((tag) => (
+                  <Chip key={tag.tagId} value={tag.tagId} variant="outline">
+                    {tag.name}
+                  </Chip>
+                ))}
+              </Group>
+            </Chip.Group>
+          )}
+          {filtering && (
+            <Button variant="subtle" onClick={clear} w="fit-content">
+              Clear filters
+            </Button>
+          )}
+        </Stack>
       )}
+      {shown.length === 0 && <Text c="dimmed">No goods match these filters.</Text>}
       {shown.map((section) => (
         <Stack key={section.categoryId || 'more'} gap="xs">
           {sections.length > 1 && <Title order={3}>{section.name}</Title>}
           {section.description && <Prose>{section.description}</Prose>}
           <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
             {section.goods.map((good) => (
-              <GoodCard key={good.goodId} good={good} action={actions.get(good.goodId)} onOpen={onOpen} />
+              <GoodCard key={good.goodId} good={good} action={actions.get(good.goodId)} to={goodPath(good.goodId)} />
             ))}
           </SimpleGrid>
         </Stack>
@@ -227,10 +295,9 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const { online } = useNetwork();
   const [cart, setCart] = useCart(shopId);
   const [dropCart, setDropCart] = useCart(shopId, 'drop');
-  const [openGood, setOpenGood] = useState<PublicGood | null>(null);
-  const [dropGood, setDropGood] = useState<PublicGood | null>(null);
   const [cartOpen, setCartOpen] = useState<'request' | 'drop' | null>(null);
   useShopIcon(data?.shop.logoUrl ?? '');
+  useMenuScroll(data !== undefined);
 
   if (isPending) {
     return (
@@ -310,19 +377,19 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
           </Alert>
         )}
         {drops.map((drop) => (
-          <DropSection key={drop.dropId} drop={drop} onOpen={setDropGood} />
+          <DropSection key={drop.dropId} drop={drop} />
         ))}
         {featured.length > 0 && (
           <Section id={SECTION_IDS.featured} title="Featured items">
             <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
               {featured.map((good) => (
-                <GoodCard key={good.goodId} good={good} action={actions.get(good.goodId)} onOpen={setOpenGood} />
+                <GoodCard key={good.goodId} good={good} action={actions.get(good.goodId)} to={goodPath(good.goodId)} />
               ))}
             </SimpleGrid>
           </Section>
         )}
         {data.goods.length > 0 ? (
-          <Menu data={data} actions={actions} onOpen={setOpenGood} />
+          <Menu data={data} actions={actions} />
         ) : (
           <Section id={SECTION_IDS.menu} title="Menu">
             <Text c="dimmed">The menu is being baked. Check back soon.</Text>
@@ -377,32 +444,6 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
       {carts.length > 0 && <CartBar carts={carts} />}
       <StorefrontFooter name={shop.name} band />
       <Suspense fallback={null}>
-        {openGood !== null && (
-          <GoodSheet
-            shopId={shopId}
-            good={openGood}
-            paused={shop.paused}
-            action={actions.get(openGood.goodId)}
-            onClose={() => setOpenGood(null)}
-            onAdd={(item) => {
-              setCart((current) => addToCart(current, item));
-              setOpenGood(null);
-            }}
-          />
-        )}
-        {dropGood !== null && (
-          <GoodSheet
-            shopId={shopId}
-            good={dropGood}
-            paused={shop.paused}
-            addLabel="Add to order"
-            onClose={() => setDropGood(null)}
-            onAdd={(item) => {
-              setDropCart((current) => addToDropCart(drops, current, item));
-              setDropGood(null);
-            }}
-          />
-        )}
         {cartOpen === 'request' && (
           <CartSheet opened cart={cart} goods={data.goods} paused={shop.paused} onClose={() => setCartOpen(null)} onChange={setCart} />
         )}

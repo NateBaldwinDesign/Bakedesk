@@ -108,4 +108,35 @@ describe('storefront.get (P5-T01)', () => {
     expect(env.cache.get(STOREFRONT_CACHE_KEY)).toBeNull();
     expect(visit().shop.tagline).toBe('Saved in the app');
   });
+
+  it('sends tags in use and ingredient names only for goods that show them (BK-08)', async () => {
+    const { env, visit } = await shop();
+    env.tabs.appendRows('Tags', [
+      { tag_id: 'tag_gf', name: 'Gluten free', sort: '2', active: 'TRUE' },
+      { tag_id: 'tag_vg', name: 'Vegan', sort: '1', active: 'TRUE' },
+      { tag_id: 'tag_old', name: 'Old', sort: '3', active: 'FALSE' },
+      { tag_id: 'tag_none', name: 'Unused', sort: '4', active: 'TRUE' },
+    ]);
+    env.tabs.appendRows('Goods', [
+      { good_id: 'g1', name: 'Rye', sort: '1', tag_ids: 'tag_gf | tag_old', show_ingredients: 'TRUE' },
+      { good_id: 'g2', name: 'Pie', sort: '2', tag_ids: 'tag_vg' },
+      { good_id: 'g3', name: 'Secret', sort: '3', status: 'Hidden', tag_ids: 'tag_none' },
+    ]);
+    env.tabs.appendRows('RecipeIngredients', [
+      { good_id: 'g1', line_no: '2', ingredient: 'Water', qty: '6789', unit: 'g', note: 'warm' },
+      { good_id: 'g1', line_no: '1', ingredient: 'Rye flour', qty: '1000', unit: 'g', note: '' },
+      { good_id: 'g1', line_no: '3', ingredient: 'Water', qty: '50', unit: 'g', note: '' },
+      { good_id: 'g2', line_no: '1', ingredient: 'Secret spice', qty: '1', unit: 'g', note: '' },
+    ]);
+
+    const data = visit();
+    expect(data.tags).toEqual([
+      { tagId: 'tag_vg', name: 'Vegan' },
+      { tagId: 'tag_gf', name: 'Gluten free' },
+    ]);
+    expect(data.goods[0]).toMatchObject({ tagIds: ['tag_gf'], ingredients: ['Rye flour', 'Water'] });
+    expect(data.goods[1]).toMatchObject({ tagIds: ['tag_vg'], ingredients: [] });
+    const text = JSON.stringify(data);
+    for (const secret of ['Secret spice', '6789', 'warm', 'Unused']) expect(text).not.toContain(secret);
+  });
 });

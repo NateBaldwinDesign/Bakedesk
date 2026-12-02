@@ -23,6 +23,8 @@ const good = (overrides: Partial<PublicGood>): PublicGood => ({
   allowInspirationPhotos: false,
   stockLeft: null,
   dailyStock: null,
+  tagIds: [],
+  ingredients: [],
   ...overrides,
 });
 

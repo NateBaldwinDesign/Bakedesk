@@ -692,6 +692,12 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:** Settings > **Categories and tags** lists both, with add, edit, hide (never delete) and up/down order. The good editor's Category list ends with **Add new category…**, and its Tags chips with **Add new tag…**. A new **Tags** tab holds the baker's tags; each good keeps its tag IDs in `tag_ids` (separated by `|`). They are called tags, not labels, because "labels" already means the status badges on goods. Unlike categories (D-058), the script quietly drops tag IDs it doesn't know instead of refusing the save. A **Show ingredients on the storefront** switch per good (`show_ingredients`, off by default) prepares BK-08. Script 0.35.0, schema version 5; the owner runs `setup` once.
 - **Date:** 2026-12-03
 
+## D-089 Each good has its own page, and the menu has filters (BK-08)
+- **Context:** The owner wants tapping a good to show more than a sheet can hold (ingredients, allergens, dates and how many are left), and customers to narrow the menu by category or by features such as Gluten free.
+- **Decision:** A good opens at `#/good/GOOD_ID` (`?drop=DROP_ID` for a drop's good), a separate lazy route, so the storefront's first load stays small. Adding goes back to the menu, which remembers its scroll spot; filters live in the page address (`?category=…&tag=…`) so they survive the visit. Filters: one category or All, plus any number of tags that must all match. Featured items ignore filters (K7). `storefront.get` sends each good's turned-on `tagIds`, `ingredients` (names only, in recipe order, no amounts, and only when **Show ingredients** is on) and the shop's `tags` that at least one menu good uses. Both default to empty, so older scripts still work.
+- **Consequences:** Script 0.36.0 (paste and deploy; no `setup`). The good sheet is gone; K5, K8 and K15 now live on the good page.
+- **Date:** 2026-12-04
+
 ## Packages
 
 | Package | Why |

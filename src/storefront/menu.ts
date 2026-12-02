@@ -20,3 +20,17 @@ export function menuSections(categories: StorefrontData['categories'], goods: re
   if (other.length > 0) sections.push({ categoryId: '', name: categories.length > 0 ? 'More' : 'Menu', description: '', goods: other });
   return sections.filter((section) => section.goods.length > 0);
 }
+
+/** What the customer chose to see (BK-08): one category (null for all) and tags a good must all have. */
+export interface MenuFilter {
+  categoryId: string | null;
+  tagIds: readonly string[];
+}
+
+/** The sections and goods that match the filter. Sections left with no goods are hidden. */
+export function filterMenu(sections: readonly MenuSection[], filter: MenuFilter): MenuSection[] {
+  return sections
+    .filter((section) => filter.categoryId === null || section.categoryId === filter.categoryId)
+    .map((section) => ({ ...section, goods: section.goods.filter((good) => filter.tagIds.every((tagId) => good.tagIds.includes(tagId))) }))
+    .filter((section) => section.goods.length > 0);
+}
