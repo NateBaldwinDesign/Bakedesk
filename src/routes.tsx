@@ -1,5 +1,5 @@
-import { Button, Center, Loader } from '@mantine/core';
-import { createHashRouter, Link, Navigate, Outlet, type RouteObject } from 'react-router';
+import { Button, Center, Group, Loader, Text } from '@mantine/core';
+import { createHashRouter, Link, Navigate, Outlet, useLocation, useRouteError, type RouteObject } from 'react-router';
 import { ScreenPlaceholder } from './components/ScreenPlaceholder';
 import { StandalonePage } from './components/StandalonePage';
 
@@ -11,14 +11,33 @@ function Loading() {
   );
 }
 
-/** Shown when a screen fails to load, for example a stale chunk right after an update. */
-function RouteError() {
+/** Somewhere to go other than the broken screen, since Reload reopens the same one. */
+function wayOut(pathname: string): { to: string; label: string } {
+  if (!pathname.startsWith('/admin')) return { to: '/', label: 'Go to the shop' };
+  if (pathname.startsWith('/admin/more')) return { to: '/admin/orders', label: 'Go to Orders' };
+  return { to: '/admin/more', label: 'Go to More' };
+}
+
+/** Shown when a screen fails to load or draw. The error text helps the owner report what broke. */
+export function RouteError() {
+  const error = useRouteError();
+  const { pathname } = useLocation();
+  const detail = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  const out = wayOut(pathname);
   return (
     <StandalonePage>
       <ScreenPlaceholder title="Something went wrong" order={1}>Reload the app to try again.</ScreenPlaceholder>
-      <Button mt="md" onClick={() => window.location.reload()}>
-        Reload
-      </Button>
+      {detail !== '' && (
+        <Text size="sm" c="dimmed" mt="sm" style={{ overflowWrap: 'anywhere' }}>
+          Details: {detail}
+        </Text>
+      )}
+      <Group mt="md">
+        <Button onClick={() => window.location.reload()}>Reload</Button>
+        <Button component={Link} to={out.to} variant="light">
+          {out.label}
+        </Button>
+      </Group>
     </StandalonePage>
   );
 }
