@@ -111,7 +111,7 @@ function linkFor(settings: Record<string, string>, alert: OwnerAlert): string {
   if (site === '') return '';
   switch (alert.kind) {
     case 'test':
-      return `${site}#/admin`;
+      return `${site}#/admin/more/alerts`;
     case 'remindersWaiting':
       return `${site}#/admin/orders`;
     case 'request':

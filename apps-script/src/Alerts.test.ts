@@ -202,7 +202,7 @@ describe('owner alerts (P6-T01)', () => {
     if (!reply.ok) throw new Error(reply.error.message);
     expect(alertsTestDataSchema.parse(reply.data)).toEqual({ email: 'sent', push: 'sent' });
     expect(sentText(env.bot.sent.at(-1))).toBe('Test alert from BakeDesk\nAlerts are working.');
-    expect(JSON.stringify(env.bot.sent.at(-1)?.reply_markup)).toContain(`"url":"${SITE}#/admin"`);
+    expect(JSON.stringify(env.bot.sent.at(-1)?.reply_markup)).toContain(`"url":"${SITE}#/admin/more/alerts"`);
     env.mailQuota = 0;
     env.telegram = () => {
       throw new Error('down');
