@@ -14,7 +14,7 @@ import { unitPrice } from '../logic/totals';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { qtyRules, snapQty, type CartItem } from './cart';
 import { goodAction, type GoodAction } from './goodAction';
-import { amountLabel, offeredLabel, priceLabel, stockLabel } from './goodLabels';
+import { amountLabel, offeredLabel, priceLabel, soldOut, stockLabel } from './goodLabels';
 import { MessageForm } from './MessageForm';
 import classes from './Storefront.module.css';
 
@@ -104,7 +104,7 @@ function GoodPanel({
   const { reason, canMessage } = closedReason(good, data.shop.paused, action, drop && drop.state !== 'open' ? `Orders open ${longDate(drop.opensOn)}` : null);
   const price = unitPrice(good);
   const stock = action === 'sold_out' ? 'Sold out' : action === 'message' ? 'Message for availability' : stockLabel(good);
-  const tone = action === 'message' ? STATUS_COLOR.info : action === 'sold_out' || good.stockLeft === 0 ? STATUS_COLOR.error : STATUS_COLOR.warning;
+  const tone = action === 'message' ? STATUS_COLOR.info : action === 'sold_out' || soldOut(good) ? STATUS_COLOR.error : STATUS_COLOR.warning;
   const tagNames = new Map(data.tags.map((tag) => [tag.tagId, tag.name]));
   const tags = good.tagIds.flatMap((tagId) => tagNames.get(tagId) ?? []);
   const offered = drop

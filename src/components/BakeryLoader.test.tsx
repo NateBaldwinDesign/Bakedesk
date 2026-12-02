@@ -1,0 +1,48 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, screen } from '@testing-library/react';
+import BakeryLoader, { BAKERY_ICON_MS, BAKERY_ICONS } from './BakeryLoader';
+import { renderWithProviders } from '../../tests/renderWithProviders';
+
+const step = () => screen.getByRole('status').querySelector('[data-step]')?.getAttribute('data-step');
+
+const preferReducedMotion = (reduce: boolean) =>
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      ({
+        matches: reduce && query.includes('prefers-reduced-motion'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        onchange: null,
+        dispatchEvent: () => false,
+      }) as MediaQueryList,
+  );
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('BakeryLoader', () => {
+  it.each(['light', 'dark'] as const)('cycles from carrot to cake and back, with a readable label (%s)', (colorScheme) => {
+    vi.useFakeTimers();
+    preferReducedMotion(false);
+    renderWithProviders(<BakeryLoader />, { colorScheme, accent: '#2255aa' });
+    expect(screen.getByRole('status')).toHaveTextContent('Getting your shop ready…');
+    expect(step()).toBe('0');
+    act(() => vi.advanceTimersByTime(BAKERY_ICON_MS * (BAKERY_ICONS.length - 1)));
+    expect(step()).toBe(String(BAKERY_ICONS.length - 1));
+    act(() => vi.advanceTimersByTime(BAKERY_ICON_MS));
+    expect(step()).toBe('0');
+  });
+
+  it('holds still when the phone asks for less motion', () => {
+    vi.useFakeTimers();
+    preferReducedMotion(true);
+    renderWithProviders(<BakeryLoader />);
+    act(() => vi.advanceTimersByTime(BAKERY_ICON_MS * 3));
+    expect(step()).toBe('0');
+  });
+});

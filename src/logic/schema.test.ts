@@ -7,7 +7,7 @@ describe('schema', () => {
   it('lists every tab from plan Section 4, with no repeated column in any tab', () => {
     expect(TAB_NAMES).toEqual([
       'Settings', 'Categories', 'Tags', 'Goods', 'Faq', 'RecipeIngredients', 'FormQuestions', 'BlockedDates',
-      'Adjustments', 'Messages', 'Drops', 'Customers', 'Orders', 'OrderItems', 'Payments', 'Sessions', 'Log',
+      'Adjustments', 'Messages', 'Gallery', 'Reviews', 'Drops', 'Customers', 'Orders', 'OrderItems', 'Payments', 'Sessions', 'Log',
     ]);
     for (const tab of TAB_NAMES) expect(new Set(TABS[tab]).size).toBe(TABS[tab].length);
   });

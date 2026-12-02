@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Card, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
-import { IconArchive, IconBell, IconBuildingStore, IconCash, IconChevronRight, IconIdBadge2, IconMail, IconMessage, IconPalette, IconTags } from '@tabler/icons-react';
+import { IconArchive, IconBell, IconBuildingStore, IconCash, IconChevronRight, IconIdBadge2, IconMail, IconMessage, IconPalette, IconStar, IconTags } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { APP_BUILD, APP_VERSION } from '../../config';
 import { ScreenPlaceholder } from '../../components/ScreenPlaceholder';
@@ -12,13 +12,6 @@ import classes from './MoreScreen.module.css';
 type SettingsLink = { to: string; title: string; description: string; Icon: typeof IconMessage };
 
 const SETTINGS_GROUPS: ReadonlyArray<{ id: string; title: string; links: readonly SettingsLink[] }> = [
-  {
-    id: 'selling',
-    title: 'Selling',
-    links: [
-      { to: '/admin/more/categories', title: 'Categories and tags', description: 'How your menu is grouped and filtered', Icon: IconTags },
-    ],
-  },
   {
     id: 'messaging',
     title: 'Messaging',
@@ -33,7 +26,9 @@ const SETTINGS_GROUPS: ReadonlyArray<{ id: string; title: string; links: readonl
     title: 'Storefront',
     links: [
       { to: '/admin/more/brand', title: 'Brand', description: 'Logo, shop name, our story and contact', Icon: IconIdBadge2 },
-      { to: '/admin/more/storefront', title: 'Storefront content', description: 'Headline, banner, policies and questions', Icon: IconBuildingStore },
+      { to: '/admin/more/storefront', title: 'Storefront content', description: 'Headline, banner, gallery, policies and questions', Icon: IconBuildingStore },
+      { to: '/admin/more/categories', title: 'Categories and tags', description: 'How your menu is grouped and filtered', Icon: IconTags },
+      { to: '/admin/more/reviews', title: 'Reviews', description: 'What customers say, and which to show', Icon: IconStar },
       { to: '/admin/more/appearance', title: 'Appearance', description: 'Accent color and light or dark mode', Icon: IconPalette },
       { to: '/admin/more/payments', title: 'Payment methods', description: 'How customers pay you', Icon: IconCash },
     ],
@@ -79,7 +74,7 @@ function SettingsGroup({ id, title, children }: { id: string; title: string; chi
 }
 
 /**
- * Settings home (plan Section 8, D-081, D-105): link cards grouped under Selling, Messaging, Storefront and Admin.
+ * Settings home (plan Section 8, D-081, D-105): link cards grouped under Messaging, Storefront and Admin.
  * Admin also holds devices and the app version with a check for updates. One column on phones, two or three wider.
  */
 export function MoreScreen() {

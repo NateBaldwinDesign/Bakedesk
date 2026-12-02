@@ -15,6 +15,8 @@ describe('priceLabel', () => {
   });
 });
 
+const NO_RULES = { minQty: null, maxQty: null, qtyStep: null };
+
 describe('stockLabel', () => {
   it.each([
     [null, null],
@@ -23,7 +25,13 @@ describe('stockLabel', () => {
     [5, 'Only 5 left'],
     [6, null],
   ])('stock %s gives %s', (stockLeft, label) => {
-    expect(stockLabel({ stockLeft })).toBe(label);
+    expect(stockLabel({ ...NO_RULES, stockLeft })).toBe(label);
+  });
+  it('says sold out when fewer are left than the smallest order allowed', () => {
+    expect(stockLabel({ ...NO_RULES, stockLeft: 1, minQty: 6 })).toBe('Sold out');
+    expect(stockLabel({ ...NO_RULES, stockLeft: 2, qtyStep: 3 })).toBe('Sold out');
+    expect(stockLabel({ ...NO_RULES, stockLeft: 1, maxQty: 0 })).toBe('Sold out');
+    expect(stockLabel({ ...NO_RULES, stockLeft: 3, qtyStep: 3 })).toBe('Only 3 left');
   });
 });
 
@@ -53,6 +61,9 @@ describe('amountLabel (BK-08)', () => {
     [{ stockLeft: 12, dailyStock: null }, '12 left'],
     [{ stockLeft: null, dailyStock: 6 }, 'Up to 6 a day'],
   ])('%o gives %s', (good, label) => {
-    expect(amountLabel(good)).toBe(label);
+    expect(amountLabel({ ...NO_RULES, ...good })).toBe(label);
+  });
+  it('says sold out when fewer are left than the smallest order allowed', () => {
+    expect(amountLabel({ ...NO_RULES, stockLeft: 1, dailyStock: null, minQty: 6 })).toBe('Sold out');
   });
 });

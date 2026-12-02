@@ -32,6 +32,8 @@ export type OwnerAlert =
   | { kind: 'soldOut'; goods: readonly SoldOut[] }
   /** A customer's message to order (BK-03). */
   | { kind: 'message'; customerName: string; goodName: string; message: string }
+  /** A customer's review (SF-R10). */
+  | { kind: 'review'; customerName: string; stars: number; review: string }
   | { kind: 'test' };
 
 const on = (text: string | undefined) => boolCell.safeParse(text ?? '').data ?? false;
@@ -129,6 +131,21 @@ function message(alert: OwnerAlert): Message {
         }
       };
     }
+    case 'review':
+      return {
+        subject: `${alert.customerName} left you a review`,
+        layout: {
+          greeting: '',
+          intro: `${alert.customerName} left you a review. It shows on your storefront only if you pick it in Reviews.`,
+          rows: [
+            ['Stars', `${alert.stars} of 5`],
+            ['Review', alert.review],
+          ],
+          button: 'Open Reviews',
+          link: '',
+          footer,
+        },
+      };
     case 'test':
       return {
         subject: 'Test alert from BakeDesk',
@@ -149,6 +166,8 @@ function linkFor(settings: Record<string, string>, alert: OwnerAlert): string {
       return `${site}#/admin/goods`;
     case 'message':
       return `${site}#/admin/more/messages`;
+    case 'review':
+      return `${site}#/admin/more/reviews`;
     case 'request':
     case 'viewed':
     case 'paymentSent':

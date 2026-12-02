@@ -40,3 +40,6 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Order window** | When a drop takes orders: from its open day to its close day. | `opensOn`, `closesOn` |
 | **List view** | The Schedule's list of unfinished orders by the day they're due, overdue first, with drop pickups under their day (SC-01). The other view is the calendar. | `ScheduleList`, `?view=list` |
 | **Message to order** | A short storefront form a customer sends to ask the baker about a good that isn't open for ordering. Saved on the Messages tab and listed on Settings > Messages (BK-03). | — |
+| **Gallery** | The storefront section of 3 to 6 photos the baker picks under Storefront content, each named after one of her goods (its own photo or one uploaded for the gallery). Shown just before the FAQ; hidden while fewer than 3 photos are of goods on the menu. Saved on the Gallery tab (SF-R03). | `GallerySection`, `gallery.*` |
+| **Review** | A customer's 1 to 5 stars, name and a few words, sent from the storefront's **Write a review** button. Saved on the Reviews tab; the baker sees them on Settings > Reviews, best stars first (SF-R10). | `review.submit`, `reviews.*` |
+| **Show on storefront** (review) | The switch on a review that puts it in the storefront's Reviews section. At most 6 at once. | `reviews.show` |

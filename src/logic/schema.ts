@@ -6,7 +6,7 @@ import { DEFAULT_ACCENT, DEFAULT_TINT } from './theme';
 import { DEFAULT_EMAIL_SIGNOFF } from './email';
 
 /** Bump when a tab or column is added, so `setup` can record which layout the Sheet has. */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 /** Settings rows an older version made and setup now removes: ntfy (D-069), then Telegram phone alerts (D-113). */
 export const RETIRED_SETTINGS = [
@@ -44,6 +44,8 @@ export const TABS = {
     'adj_id', 'name', 'kind', 'mode', 'amount', 'taxable', 'coupon_code', 'active', 'auto_apply', ...STAMPS,
   ],
   Messages: ['message_id', 'good_id', 'good_name', 'name', 'email', 'phone', 'message', 'answered', ...STAMPS],
+  Gallery: ['gallery_id', 'good_id', 'image_file_id', 'sort', ...STAMPS],
+  Reviews: ['review_id', 'stars', 'name', 'review', 'shown', ...STAMPS],
   Drops: ['drop_id', 'name', 'message', 'pickup_date', 'opens_on', 'closes_on', 'goods_json', 'ended', 'photo_file_id', ...STAMPS],
   Customers: ['customer_id', 'name', 'email', 'phone', 'notes_internal', 'first_order_date', ...STAMPS],
   Orders: [
@@ -96,6 +98,8 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     pub('cta_title'),
     pub('cta_text'),
     pub('cta_button'),
+    /** The storefront's Customer reviews section and its Write a review button (SF-R10). */
+    pub('reviews_on', 'TRUE'),
     pub('contact_email'),
     pub('contact_phone'),
     pub('social_links_json', '[]'),
@@ -145,6 +149,7 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('drive_root_id'),
     own('drive_goods_photos_id'),
     own('drive_drop_photos_id'),
+    own('drive_gallery_photos_id'),
     own('drive_inspiration_id'),
     own('drive_recipes_id'),
     own('drive_receipts_id'),

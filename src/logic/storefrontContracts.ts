@@ -8,6 +8,8 @@ import { shopThemeSchema } from './contracts';
 import { base64Length, JPEG_BASE64 } from './drive';
 import { availabilityRulesSchema, goodSchema } from './model';
 import { formQuestionSchema, type FormQuestion } from './orderContracts';
+import { publicGalleryPhotoSchema } from './galleryContracts';
+import { publicReviewSchema } from './reviewContracts';
 
 /** "Only N left" shows at this many or fewer. */
 export const LOW_STOCK = 5;
@@ -86,6 +88,8 @@ export const storefrontDataSchema = z.object({
     ctaTitle: z.string().default(''),
     ctaText: z.string().default(''),
     ctaButton: z.string().default(''),
+    /** SF-R10: the Customer reviews section and its Write a review button. Off for older shop scripts. */
+    reviewsOn: z.boolean().default(false),
     /** Blank when the announcement is off. */
     announcement: z.string(),
     paused: z.boolean(),
@@ -105,6 +109,10 @@ export const storefrontDataSchema = z.object({
   /** Tags that are turned on and used by at least one good, in the baker's order (BK-08). */
   tags: z.array(z.object({ tagId: z.string(), name: z.string() })).default([]),
   faq: z.array(z.object({ faqId: z.string(), question: z.string(), answer: z.string() })),
+  /** SF-R03: 3 to 6 photos, or none. */
+  gallery: z.array(publicGalleryPhotoSchema).default([]),
+  /** SF-R10: the reviews the baker picked, best first. */
+  reviews: z.array(publicReviewSchema).default([]),
   ordering: orderingSchema,
   /** The drop the storefront is about: at most one since DR-01 (open first, else the next). Missing from older shop scripts. */
   drops: z.array(publicDropSchema).optional(),

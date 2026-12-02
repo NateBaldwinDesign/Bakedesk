@@ -539,3 +539,44 @@
   top: var(--mantine-spacing-xs);
   right: var(--mantine-spacing-xs);
 }
+
+/* Reviews (SF-R10): quiet cards on the band's surface. */
+.reviewCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  margin: 0;
+  background-color: var(--bd-color-surface-background);
+  border: 1px solid var(--bd-color-border);
+}
+
+.reviewCard blockquote {
+  margin: 0;
+}
+
+/* The star picker in Write a review: each star is a 44 px tap target. */
+.ratingInput label {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Gallery (SF-R03): tall photos with the good's name underneath. */
+.galleryItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  margin: 0;
+}
+
+.galleryPhoto {
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+
+.galleryCaption {
+  font-family: var(--mantine-font-family-headings);
+  font-weight: 700;
+}

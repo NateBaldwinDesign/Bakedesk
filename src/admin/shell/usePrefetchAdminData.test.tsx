@@ -60,3 +60,15 @@ describe('usePrefetchAdminData', () => {
     expect(adminCall).not.toHaveBeenCalled();
   });
 });
+
+describe('SCREEN_CODE', () => {
+  it('covers every admin screen except Appearance, so new screens are not forgotten', async () => {
+    const { readFileSync } = await import('node:fs');
+    const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+    const routed = [...read('../../routes.tsx').matchAll(/import\('\.\/admin\/([^']+)'\)/g)].map((match) => match[1]);
+    const loaded = [...read('./usePrefetchAdminData.ts').matchAll(/import\('\.\.\/([^']+)'\)/g)].map((match) => match[1]);
+    const missing = routed.filter((path) => path !== 'shell/AdminShell' && path !== 'settings/AppearanceScreen' && !loaded.includes(path));
+    expect(missing).toEqual([]);
+    expect(loaded).not.toContain('settings/AppearanceScreen');
+  });
+});

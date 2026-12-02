@@ -47,6 +47,7 @@ const shop = (changes: Partial<StorefrontData['ordering']> = {}, paused = false)
     showLeadTime: true,
     showHandoff: true,
     ctaOn: true,
+    reviewsOn: false,
     ctaTitle: '',
     ctaText: '',
     ctaButton: '',
@@ -67,6 +68,8 @@ const shop = (changes: Partial<StorefrontData['ordering']> = {}, paused = false)
   goods: [pie],
   tags: [],
   faq: [],
+  gallery: [],
+  reviews: [],
   ordering: {
     today: '2026-11-30',
     rules: { paused, leadTimeDays: 0, maxOrdersPerDay: 1, bookingHorizonMonths: 3, blockedDates: [] },

@@ -1,0 +1,36 @@
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: var(--mantine-z-index-max);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: env(safe-area-inset-top) var(--mantine-spacing-md) env(safe-area-inset-bottom);
+  background: var(--mantine-color-body);
+}
+
+.icon {
+  display: flex;
+  color: var(--mantine-primary-color-filled);
+  animation: pop 0.6s ease-out;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotate(-12deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.08) rotate(3deg);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon {
+    animation: none;
+  }
+}

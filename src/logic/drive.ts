@@ -26,6 +26,18 @@ export function drivePhotoUrl(fileId: string, style: PhotoLinkStyle = PHOTO_LINK
   }
 }
 
+/** Photo widths in pixels: cards fill half a phone screen at 3× sharpness; thumbnails are tiny squares. */
+export const PHOTO_WIDTH = { card: 640, thumb: 200 } as const;
+
+const THUMBNAIL_SIZE = /^(https:\/\/drive\.google\.com\/thumbnail\?id=[A-Za-z0-9_-]+&sz=w)\d+$/;
+const LH3_SIZE = /^(https:\/\/lh3\.googleusercontent\.com\/d\/[A-Za-z0-9_-]+=w)\d+$/;
+
+/** The same Drive photo at a smaller width, so cards and lists download less. Other links are returned unchanged. */
+export function photoAtWidth(url: string, width: number): string {
+  const match = THUMBNAIL_SIZE.exec(url) ?? LH3_SIZE.exec(url);
+  return match ? `${match[1]}${width}` : url;
+}
+
 export const driveFileUrl = (fileId: string): string => `https://drive.google.com/file/d/${fileId}/view`;
 
 /** A photo link for a Drive file ID from the Sheet, or '' when the cell is blank or isn't a file ID. */

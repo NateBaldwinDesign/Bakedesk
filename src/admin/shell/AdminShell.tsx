@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { AppShell, Button, Center, Loader, Text, UnstyledButton } from '@mantine/core';
+import { AppShell, Button, Center, Image, Loader, Text, UnstyledButton } from '@mantine/core';
 import { ModalsProvider } from '@mantine/modals';
 import { useQuery } from '@tanstack/react-query';
 import { IconBread, IconCalendar, IconPrinter, IconReceipt, IconSettings } from '@tabler/icons-react';
@@ -24,6 +24,8 @@ import { LiveUpdates } from './LiveUpdates';
 const SignInScreen = lazy(() => import('../auth/SignInScreen').then((module) => ({ default: module.SignInScreen })));
 // Only wide screens need it, and it keeps Mantine's NavLink out of the admin's first load (D-043).
 const SideNav = lazy(() => import('./SideNav').then((module) => ({ default: module.SideNav })));
+// Only a first open with nothing saved on the device shows it (D-117).
+const BakeryLoader = lazy(() => import('../../components/BakeryLoader'));
 
 export const ADMIN_TABS = [
   { to: '/admin/orders', label: 'Orders', Icon: IconReceipt },
@@ -103,8 +105,11 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
     if (savedTheme) saveShopTheme(shopId, savedTheme);
   }, [shopId, savedTheme]);
   usePrefetchAdminData(shopId, settings.isSuccess);
-  useShopIcon(settings.data ? logoUrl(settings.data.settings) : '');
+  const logo = settings.data ? logoUrl(settings.data.settings) : '';
+  useShopIcon(logo);
   const isWide = useIsWideScreen();
+  // Nothing saved yet and the shop is being asked: the screens load underneath while the loader shows.
+  const coldStart = settings.data === undefined && settings.fetchStatus === 'fetching';
 
   return (
     <AppShell
@@ -117,6 +122,7 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
     >
       <AppShell.Header className={classes.header}>
         {/* The shop name labels the frame; each page's own title is its H1. */}
+        {logo && <Image src={logo} alt="" w={40} h={40} fit="contain" radius="sm" className={classes.logo} />}
         <Text ff="heading" fw={700} fz="var(--mantine-h4-font-size)" className={classes.title}>
           {shopName}
         </Text>
@@ -155,6 +161,11 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
           </div>
         </div>
       </AppShell.Main>
+      {coldStart && (
+        <Suspense fallback={null}>
+          <BakeryLoader />
+        </Suspense>
+      )}
     </AppShell>
   );
 }

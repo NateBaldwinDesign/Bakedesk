@@ -35,6 +35,7 @@ import { filterGoods, priceText, type GoodsFilter } from './goodForm';
 import { setGoodFeatured, storeGoods, useGoods } from './goodsApi';
 import { ReorderGoods } from './ReorderGoods';
 import { GOODS_STATUS_LABELS, GOODS_STATUS_TITLES, GOODS_STATUS_VIEWS, readGoodsStatus, type GoodsStatusView } from './goodsViewParam';
+import { PHOTO_WIDTH, photoAtWidth } from '../../logic/drive';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const wrap = { overflowWrap: 'anywhere' } as const;
@@ -90,7 +91,7 @@ function GoodLink({ good, category }: { good: GoodRecord; category: string }) {
     <Card withBorder h="100%" pb={60} component={Link} to={`/admin/goods/${encodeURIComponent(good.goodId)}`} aria-label={good.name}>
       {good.imageUrl && (
         <Card.Section>
-          <DrivePhoto src={good.imageUrl} alt="" h={140} fit="cover" loading="lazy" />
+          <DrivePhoto src={photoAtWidth(good.imageUrl, PHOTO_WIDTH.card)} alt="" h={140} fit="cover" loading="lazy" />
         </Card.Section>
       )}
       <Stack gap={4} mt={good.imageUrl ? 'sm' : 0}>

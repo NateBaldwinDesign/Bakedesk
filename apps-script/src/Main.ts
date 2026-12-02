@@ -16,6 +16,8 @@ import { reportOrders } from './Reports';
 import { getSchedule } from './Schedule';
 import { listDrops, removeDropPhoto, saveDrop, uploadDropPhoto } from './Drops';
 import { answerMessage, listMessages, sendMessage } from './Messages';
+import { addGalleryPhoto, listGallery, removeGalleryPhoto, reorderGallery } from './Gallery';
+import { deleteReview, listReviews, showReview, submitReview } from './Reviews';
 import { testEmail } from './Notify';
 import { runSetup } from './Setup';
 import { getSettings, pingShopName, saveSettings } from './Settings';
@@ -45,7 +47,7 @@ import { markReminded } from './Reminders';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.47.0';
+export const SCRIPT_VERSION = '0.48.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -65,6 +67,7 @@ const PUBLIC_ACTIONS: Record<string, Handler> = {
   'storefront.get': (_payload, env) => getStorefront(env),
   'order.submit': submitOrder,
   'message.send': sendMessage,
+  'review.submit': submitReview,
   'invoice.get': getInvoice,
   'invoice.markSent': markSent,
   'invoice.cancel': cancelOrder,
@@ -102,6 +105,13 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'drops.removePhoto': (payload, env) => removeDropPhoto(payload, env),
   'messages.list': (_payload, env) => listMessages(env),
   'messages.answer': (payload, env) => answerMessage(payload, env),
+  'gallery.list': (_payload, env) => listGallery(env),
+  'gallery.add': (payload, env) => addGalleryPhoto(payload, env),
+  'gallery.remove': (payload, env) => removeGalleryPhoto(payload, env),
+  'gallery.reorder': (payload, env) => reorderGallery(payload, env),
+  'reviews.list': (_payload, env) => listReviews(env),
+  'reviews.show': (payload, env) => showReview(payload, env),
+  'reviews.delete': (payload, env) => deleteReview(payload, env),
   'faq.reorder': (payload, env) => reorderFaq(payload, env),
   'adjustments.list': (_payload, env) => listAdjustments(env),
   'adjustments.save': (payload, env) => saveAdjustment(payload, env),

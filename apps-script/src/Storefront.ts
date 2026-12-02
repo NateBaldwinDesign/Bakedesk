@@ -23,6 +23,8 @@ import { bookedOrders, readQuestions } from './OrderEditor';
 import { readRules, shopToday } from './Schedule';
 import { readSettings, shopDisplayName, shopTheme, STOREFRONT_CACHE_KEY } from './Settings';
 import { listCategories, listFaq, listTags } from './SetupData';
+import { storefrontGallery } from './Gallery';
+import { storefrontReviews } from './Reviews';
 
 /** The owner chose one minute, so edits typed straight into the Sheet show up soon (P5-T01). */
 export const STOREFRONT_CACHE_SECONDS = 60;
@@ -187,6 +189,7 @@ function buildStorefront(env: ShopEnv): StorefrontData {
       ctaTitle: settings.cta_title ?? '',
       ctaText: settings.cta_text ?? '',
       ctaButton: settings.cta_button ?? '',
+      reviewsOn: notOff(settings.reviews_on),
       announcement,
       paused: yes(settings.paused),
       currency: settings.currency || 'USD',
@@ -208,6 +211,8 @@ function buildStorefront(env: ShopEnv): StorefrontData {
     faq: listFaq(env)
       .faq.filter((item) => item.active && item.question.trim() !== '')
       .map(({ faqId, question, answer }) => ({ faqId, question, answer })),
+    gallery: storefrontGallery(env),
+    reviews: notOff(settings.reviews_on) ? storefrontReviews(env) : [],
     ordering: ordering(env, settings),
     drops: publicDrops(env, drops, sellable, today, extras),
   };

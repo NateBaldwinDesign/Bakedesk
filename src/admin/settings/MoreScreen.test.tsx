@@ -20,6 +20,7 @@ describe('Settings screen', () => {
     const links: Array<[string, string]> = [
       ['Brand', '/admin/more/brand'],
       ['Storefront content', '/admin/more/storefront'],
+      ['Reviews', '/admin/more/reviews'],
       ['Categories and tags', '/admin/more/categories'],
       ['Payment methods', '/admin/more/payments'],
       ['Alerts', '/admin/more/alerts'],
@@ -34,7 +35,7 @@ describe('Settings screen', () => {
     expect(screen.queryByRole('link', { name: 'Drops' })).not.toBeInTheDocument();
   });
 
-  it('groups the links under Selling, Messaging, Storefront and Admin', () => {
+  it('groups the links under Messaging, Storefront and Admin', () => {
     renderWithProviders(
       <MemoryRouter>
         <MoreScreen />
@@ -42,9 +43,8 @@ describe('Settings screen', () => {
     );
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
     const groups: Record<string, string[]> = {
-      Selling: ['Categories and tags'],
       Messaging: ['Messages', 'Alerts', 'Emails'],
-      Storefront: ['Brand', 'Storefront content', 'Appearance', 'Payment methods'],
+      Storefront: ['Brand', 'Storefront content', 'Categories and tags', 'Reviews', 'Appearance', 'Payment methods'],
       Admin: ['Backups'],
     };
     for (const [heading, names] of Object.entries(groups)) {
@@ -53,6 +53,7 @@ describe('Settings screen', () => {
       expect(within(section).getAllByRole('link')).toHaveLength(names.length);
       for (const name of names) expect(within(section).getByRole('link', { name })).toBeInTheDocument();
     }
+    expect(screen.queryByRole('heading', { level: 2, name: 'Selling' })).not.toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Admin' })).getByText('Devices')).toBeInTheDocument();
   });
 });

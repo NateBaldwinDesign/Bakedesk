@@ -34,6 +34,7 @@ import { scheduleKey } from '../schedule/scheduleApi';
 import { ContentBusy } from '../../components/ContentBusy';
 import { SheetSave } from '../../components/SheetSave';
 import { ShopHero } from './ShopHero';
+import { GallerySection } from './GallerySection';
 import { showSaved } from '../../components/savedToast';
 
 /** The shop's own message when it explains the problem, otherwise a friendly one. */
@@ -525,6 +526,8 @@ export function StorefrontContentScreen() {
           )}
         </DetailsPage>
       )}
+
+      <GallerySection shopId={shopId} />
 
       <FaqSection shopId={shopId} />
     </Stack>

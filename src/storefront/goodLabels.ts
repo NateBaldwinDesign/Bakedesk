@@ -1,6 +1,15 @@
 /** Short labels on a good's card (plan Section 10.1). */
 import { formatCents } from '../components/formatMoney';
 import { LOW_STOCK, type PublicGood } from '../logic/storefrontContracts';
+import { qtyRules } from './qtyRules';
+
+type StockFields = Pick<PublicGood, 'stockLeft' | 'minQty' | 'maxQty' | 'qtyStep'>;
+
+/** True when none are left, or fewer than the smallest order allowed, so nobody can order it. */
+export function soldOut(good: StockFields): boolean {
+  const rules = qtyRules(good);
+  return good.stockLeft === 0 || (rules.max !== null && rules.max < rules.min);
+}
 
 /** "$18.00 / dozen", "Starting at $30.00", or "Ask the baker". */
 export function priceLabel(good: Pick<PublicGood, 'priceType' | 'price' | 'unitLabel'>): string {
@@ -11,9 +20,9 @@ export function priceLabel(good: Pick<PublicGood, 'priceType' | 'price' | 'unitL
 }
 
 /** "Sold out", "Only 3 left", or null when there is plenty or stock isn't counted. */
-export function stockLabel(good: Pick<PublicGood, 'stockLeft'>): string | null {
+export function stockLabel(good: StockFields): string | null {
+  if (soldOut(good)) return 'Sold out';
   if (good.stockLeft === null) return null;
-  if (good.stockLeft === 0) return 'Sold out';
   return good.stockLeft <= LOW_STOCK ? `Only ${good.stockLeft} left` : null;
 }
 
@@ -43,7 +52,8 @@ export function offeredLabel(
 }
 
 /** "12 left", "Up to 6 a day", "Sold out", or null when the baker doesn't count stock. */
-export function amountLabel(good: Pick<PublicGood, 'stockLeft' | 'dailyStock'>): string | null {
-  if (good.stockLeft !== null) return good.stockLeft === 0 ? 'Sold out' : `${good.stockLeft} left`;
+export function amountLabel(good: StockFields & Pick<PublicGood, 'dailyStock'>): string | null {
+  if (soldOut(good)) return 'Sold out';
+  if (good.stockLeft !== null) return `${good.stockLeft} left`;
   return good.dailyStock !== null ? `Up to ${good.dailyStock} a day` : null;
 }

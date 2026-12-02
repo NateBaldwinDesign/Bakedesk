@@ -1,6 +1,7 @@
 import { Button, Center, Group, Loader, Text } from '@mantine/core';
 import { createHashRouter, Link, Navigate, Outlet, useLocation, useParams, useRouteError, useSearchParams, type RouteObject } from 'react-router';
 import { ScreenPlaceholder } from './components/ScreenPlaceholder';
+import { RouteProgress } from './components/RouteProgress';
 import { StandalonePage } from './components/StandalonePage';
 
 function Loading() {
@@ -69,10 +70,19 @@ export function OldDropLink() {
   return <Navigate to={dropId ? `/admin/schedule/drops/${encodeURIComponent(dropId)}` : '/admin/schedule/drops'} replace />;
 }
 
+function RootLayout() {
+  return (
+    <>
+      <RouteProgress />
+      <Outlet />
+    </>
+  );
+}
+
 /** The storefront is the home page; admin and invoice load as separate chunks (plan Sections 2 and 3). */
 export const routes: RouteObject[] = [
   {
-    Component: Outlet,
+    Component: RootLayout,
     HydrateFallback: Loading,
     ErrorBoundary: RouteError,
     children: [
@@ -116,6 +126,7 @@ export const routes: RouteObject[] = [
           { path: 'print', lazy: async () => ({ Component: (await import('./admin/print/PrintScreen')).PrintScreen }) },
           { path: 'more', lazy: async () => ({ Component: (await import('./admin/settings/MoreScreen')).MoreScreen }) },
           { path: 'more/messages', lazy: async () => ({ Component: (await import('./admin/messages/MessagesScreen')).MessagesScreen }) },
+          { path: 'more/reviews', lazy: async () => ({ Component: (await import('./admin/reviews/ReviewsScreen')).ReviewsScreen }) },
           { path: 'more/drops', Component: OldDropLink },
           { path: 'more/drops/:dropId', Component: OldDropLink },
           {

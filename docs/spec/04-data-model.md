@@ -32,6 +32,10 @@
 
 **Messages** (Message to order, D-083): `message_id, good_id, good_name, name, email, phone, message, answered, created_at, updated_at`. Written by the public `message.send`; the baker reads them on Settings > Messages.
 
+**Gallery** (storefront Gallery, D-116): `gallery_id, good_id, image_file_id, sort, created_at, updated_at`. `image_file_id` is blank when the photo is the good's own; the caption is always the good's current name.
+
+**Reviews** (Customer reviews, D-116): `review_id, stars, name, review, shown, created_at, updated_at`. Written by the public `review.submit`; the baker shows up to 6 on Settings > Reviews.
+
 **Adjustments:** `adj_id, name, kind (tax|fee|discount), mode (flat|percent), amount, taxable (fees only), coupon_code, active, auto_apply`
 
 **Customers:** `customer_id, name, email, phone, notes_internal, first_order_date` (upserted by email or phone on each order)

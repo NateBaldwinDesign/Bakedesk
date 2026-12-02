@@ -48,6 +48,7 @@ const emptyShop = (): StorefrontData => ({
     showLeadTime: true,
     showHandoff: true,
     ctaOn: true,
+    reviewsOn: false,
     ctaTitle: '',
     ctaText: '',
     ctaButton: '',
@@ -68,6 +69,8 @@ const emptyShop = (): StorefrontData => ({
   goods: [],
   tags: [],
   faq: [],
+  gallery: [],
+  reviews: [],
   ordering: {
     today: '2026-11-30',
     rules: { paused: false, leadTimeDays: 0, maxOrdersPerDay: null, bookingHorizonMonths: 3, blockedDates: [] },
@@ -575,6 +578,15 @@ describe('Good page and request (P5-T01 part 2, BK-08)', () => {
     expect(within(sheet).queryByRole('button', { name: /Add to order/ })).not.toBeInTheDocument();
   });
 
+  it('calls a good sold out everywhere when fewer are left than the smallest order', async () => {
+    const data = cookieShop();
+    data.goods = data.goods.map((item) => (item.goodId === 'g2' ? { ...item, stockLeft: 1, minQty: 6 } : item));
+    show(data);
+    const sheet = await openGood('Apple Pie');
+    expect(within(sheet).queryByText(/left/)).not.toBeInTheDocument();
+    expect(within(sheet).getAllByText('Sold out')).toHaveLength(3);
+  });
+
   it('turns adding off while the shop is paused', async () => {
     const data = cookieShop();
     data.shop.paused = true;
@@ -889,5 +901,84 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
     expect(await screen.findByRole('region', { name: 'Menu' })).toBeInTheDocument();
     expect(document.querySelector('img[src="https://example.com/cover.jpg"]')).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'Shop the drop' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Reviews and Gallery (SF-R10, SF-R03)', () => {
+  const reviewShop = (): StorefrontData => {
+    const data = fullShop();
+    data.shop.reviewsOn = true;
+    data.reviews = [
+      { name: 'Ada', stars: 5, review: 'Best bread in town' },
+      { name: 'Bea', stars: 4, review: LONG },
+    ];
+    data.gallery = [1, 2, 3].map((n) => ({ goodName: `Loaf ${n}`, imageUrl: `https://example.com/g${n}.jpg` }));
+    return data;
+  };
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('shows picked reviews and the gallery after About, before Policies (%s mode)', async (colorScheme, accent) => {
+    show(reviewShop(), { colorScheme, accent });
+    const reviews = await screen.findByRole('region', { name: 'What customers are saying' });
+    expect(within(reviews).getByRole('img', { name: '5 of 5 stars' })).toBeInTheDocument();
+    expect(within(reviews).getByText('Best bread in town')).toBeInTheDocument();
+    expect(within(reviews).getByText(LONG)).toBeInTheDocument();
+    const gallery = screen.getByRole('region', { name: 'From the bakery' });
+    expect(within(gallery).getAllByRole('img').map((img) => img.getAttribute('alt'))).toEqual(['Loaf 1', 'Loaf 2', 'Loaf 3']);
+    expect(within(gallery).getByText('Loaf 2')).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Featured items',
+      'Menu',
+      'About',
+      'What customers are saying',
+      'From the bakery',
+      'Policies',
+      'FAQ',
+      'Have something special in mind?',
+      'Contact',
+    ]);
+  });
+
+  it('hides reviews when the baker turned them off, and the gallery when it is empty', async () => {
+    const data = reviewShop();
+    data.shop.reviewsOn = false;
+    data.gallery = [];
+    show(data);
+    expect(await screen.findByRole('region', { name: 'Menu' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'What customers are saying' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'From the bakery' })).not.toBeInTheDocument();
+  });
+
+  it('writes a review, starting at 5 stars, and says thanks', async () => {
+    const data = reviewShop();
+    data.reviews = [];
+    const { mock } = show(data, {}, { 'review.submit': ok({ sent: true }) });
+    await userEvent.click(await screen.findByRole('button', { name: 'Write a review' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Write a review' });
+    expect(within(dialog).getByRole('radio', { name: '5 of 5 stars' })).toBeChecked();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send review' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Please add your name.');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Your name' }), 'Ada');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Your review' }), 'So good');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send review' }));
+    expect(await within(dialog).findByText('Thank you!')).toBeInTheDocument();
+    expect(sentRequests(mock).find((request) => request.action === 'review.submit')?.payload).toMatchObject({
+      stars: 5,
+      name: 'Ada',
+      review: 'So good',
+      website: '',
+    });
+  });
+
+  it('shows the shop’s own message when a review can’t be sent', async () => {
+    show(reviewShop(), {}, { 'review.submit': fail('RATE_LIMITED', 'Please wait a minute before sending another.') });
+    await userEvent.click(await screen.findByRole('button', { name: 'Write a review' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Write a review' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Your name' }), 'Ada');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Your review' }), 'Yum');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send review' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Please wait a minute');
   });
 });

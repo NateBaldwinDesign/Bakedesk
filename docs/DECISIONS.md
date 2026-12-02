@@ -879,7 +879,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 ## D-105 Settings links grouped into sections (UI-S01)
 - **Context:** The Settings page was one long grid of links, which got harder to scan as areas were added.
 - **Decision:** Group the links under H2 headings: **Selling** (Drops, Categories and tags), **Messaging** (Messages, Alerts), **Storefront** (Storefront content, Appearance, Payment methods) and **Admin** (Backups, Devices, app version and updates). Backups sits under Admin, not Storefront, because it copies the Sheet and customers never see it. The Devices heading becomes an H3 inside Admin.
-- **Consequence:** New settings areas must be added to one of these groups in `src/admin/settings/MoreScreen.tsx`. Drops later moved to Schedule (D-107), so Selling now holds Categories and tags.
+- **Consequence:** New settings areas must be added to one of these groups in `src/admin/settings/MoreScreen.tsx`. Drops later moved to Schedule (D-107), so Selling held only Categories and tags. On 2026-12-02 the owner moved Categories and tags under Storefront (after Storefront content) and the Selling group was removed.
 
 ## D-107 Schedule gets Calendar and Drops pages, and a List view (SC-01)
 - **Context:** The Schedule was only a month of order counts, and Drops lived in Settings even though a drop is about dates. Bakesy lets the baker switch between a calendar and a list of upcoming orders.
@@ -965,3 +965,26 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Assumptions (owner was away; recommended answers taken):** both emails are on by default with a way to skip; the update email lists changes rather than resending the full invoice; no email when a payment is removed.
 - **Date:** 2026-12-05
 
+## D-116 Storefront Gallery and Customer reviews (SF-R03, SF-R10)
+- **Context:** The owner asked for a Gallery of 3 to 6 photos before the FAQ, each titled with one of her goods so nothing is custom, and a Customer reviews section where customers leave 1 to 5 stars (5 by default), a name and a review; the baker gets an email "{name} left you a review" and picks up to 6 to show, best stars first.
+- **Decision:**
+  - Storefront order: About → Reviews → Gallery → Policies → FAQ. Tapping a gallery photo does nothing. Captions sit under each photo (the color check forbids a hand-made dark scrim, and there is no theme variable for one).
+  - **Gallery** is a new **Gallery** tab (gallery_id, good_id, image_file_id, sort), not a Settings value, so each row can point at a good and its own upload. A photo is the good's own photo or a JPEG uploaded to `Photos/Gallery` in Drive. The name always comes from the good, read fresh each time. Photos of goods that are archived, hidden or gone drop out; the whole section hides below 3. Admin actions: `gallery.list`, `gallery.add` (refuses a 7th, a good that isn't Active, or "use its photo" when it has none), `gallery.remove` (also trashes an uploaded file), `gallery.reorder` (the full list of ids, so a stale screen can't scramble it). Managed in **Storefront content > Gallery**.
+  - **Reviews** live on a new **Reviews** tab. `review.submit` is public, so it keeps the same spam limits as messages: hidden honeypot and too-fast fill dropped quietly, one per name a minute, 20 a day, text capped at 1,000 characters, formula-safe cells. New reviews are never shown until the baker turns on **Show on storefront**; at most 6 (a 7th is refused). The storefront gets only name, stars and text, never the date or id. The baker can delete a review (asks first). The email follows the Alerts email switch.
+  - A **Take reviews** switch (`reviews_on`, on by default) on Settings > Reviews hides the button and section and makes the script refuse new reviews. No average rating.
+  - Schema version 8 adds both tabs; script 0.48.0. Run `setup` once after updating.
+- **Plan changes:** the plan had the gallery in a Settings JSON value and a `gallery.move` action; a tab and `gallery.reorder` were simpler and safer. The storefront sends `shop.reviewsOn` and a top-level `reviews` list rather than one nested object.
+- **Date:** 2026-12-05
+
+
+## D-117 Faster page switching and the bakery loader (PERF-01)
+- **Context:** Moving between pages felt slow, because each page's code downloaded only when it was tapped and nothing showed while it did. The owner asked for a cute loader and for pages to load in the background, and asked how a bigger shop (24+ goods, 50+ reviews, many photos) would affect speed.
+- **Decision:**
+  - **Progress line** (`src/components/RouteProgress.tsx`, in the root route): a 3 px line in the accent color across the top, shown only when a page takes longer than 150 ms to open, so quick switches don't flicker. Still (not sliding) when the phone asks for reduced motion.
+  - **Bakery loader** (`src/components/BakeryLoader.tsx`): carrot → wheat → egg → bread → cake with "Getting your shop ready…". Admin only, and only on a cold start (no saved data yet and it is loading). Customers never see it: the storefront already shows its content as soon as it arrives. With reduced motion it shows one still icon. It loads as its own small file, so it adds nothing to the first download.
+  - **Background code loading:** after the admin's five main lists (D-073), the admin downloads every other screen's code while the phone is idle (`SCREEN_CODE` in `usePrefetchAdminData.ts`; a test checks it lists every admin route). Data is still loaded only for the five main lists. Appearance is left out because Chromagentic may load only on that screen. The storefront, once its menu shows, downloads the good panel and the order form the same way (`usePreloadStorefrontCode`). `whenIdle` moved to `src/components/` so both can use it.
+  - **Smaller photos** (`photoAtWidth` in `src/logic/drive.ts`): goods cards and the gallery ask Drive for 640 px photos, small thumbnails for 200 px. Full-size photos stay where a photo is shown large (good panel, hero, About).
+- **Measured** (production build, slow 4G, 390 px phone): storefront → order form 585 ms → 11–24 ms; photo download 846 KB → 637 KB; storefront heading and admin first screen unchanged (they wait on the shop script, about 5–6 s and 2.4 s). The extra background code (about 110 KB) downloads after the page is showing.
+- **Bigger shop:** text data is low risk (24 goods is about 20 KB; the script's 1-minute copy holds up to about 80–100 goods before it stops caching). Reviews are low risk (only 6 are ever sent). Photos were the main risk and are now smaller. Admin lists cost script time, not size.
+- **Not done (idea for later):** combining the admin's start-up script calls into one would cut the cold start further; it needs a new script action.
+- **Date:** 2026-12-05

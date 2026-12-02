@@ -2,11 +2,13 @@
  * Background loading (D-073): once the admin has shown its first data, quietly load each main screen's list and code,
  * one at a time while the device is idle, so moving between screens shows data straight away.
  * Only the main lists load; single orders and recipes still load when opened.
+ * After the lists, the code of every other admin screen downloads too, with no shop calls (D-117).
  * The screen code and fetch settings are imported here on demand, so the first page stays small.
  */
 import { useEffect } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useOnline } from '../../components/OfflineBanner';
+import { whenIdle } from '../../components/whenIdle';
 
 type Step = (queryClient: QueryClient, shopId: string) => Promise<unknown>;
 
@@ -50,17 +52,27 @@ export const PREFETCH_STEPS: Step[] = [
   },
 ];
 
-/** Runs after the browser has finished its own work; Safari has no idle callback, so it waits a moment instead. */
-function whenIdle(run: () => void): () => void {
-  const request = window.requestIdleCallback?.bind(window);
-  const cancelRequest = window.cancelIdleCallback?.bind(window);
-  if (typeof request === 'function' && typeof cancelRequest === 'function') {
-    const handle = request(run, { timeout: 3000 });
-    return () => cancelRequest(handle);
-  }
-  const handle = window.setTimeout(run, 1500);
-  return () => window.clearTimeout(handle);
-}
+/**
+ * Every other admin screen's code, so a first tap opens it without waiting for a download.
+ * Appearance is left out: it carries the color engine, which loads only on that screen.
+ */
+export const SCREEN_CODE: Array<() => Promise<unknown>> = [
+  () => import('../orders/OrdersScreen'),
+  () => import('../orders/OrderDetailScreen'),
+  () => import('../orders/OrderEditorScreen'),
+  () => import('../goods/GoodEditorScreen'),
+  () => import('../goods/PhotoCheckScreen'),
+  () => import('../drops/DropsScreen'),
+  () => import('../drops/DropEditorScreen'),
+  () => import('../messages/MessagesScreen'),
+  () => import('../reviews/ReviewsScreen'),
+  () => import('../settings/BrandScreen'),
+  () => import('../settings/CategoriesScreen'),
+  () => import('../settings/PaymentMethodsScreen'),
+  () => import('../settings/AlertsScreen'),
+  () => import('../settings/EmailsScreen'),
+  () => import('../settings/BackupScreen'),
+];
 
 /** Loads each step in turn; a list already in the cache and still fresh is not asked for again. */
 export async function prefetchAdminData(queryClient: QueryClient, shopId: string, stopped: () => boolean) {
@@ -71,6 +83,10 @@ export async function prefetchAdminData(queryClient: QueryClient, shopId: string
     } catch {
       // A screen's code failed to download (for example, the connection dropped); that screen loads normally later.
     }
+  }
+  for (const load of SCREEN_CODE) {
+    if (stopped()) return;
+    await load().catch(() => undefined);
   }
 }
 

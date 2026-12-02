@@ -257,6 +257,7 @@ describe('StorefrontContentScreen', () => {
     stubShop({
       'settings.get': ok(settings()),
       'faq.list': fail('NOT_FOUND', 'This shop does not know that action. The shop script may be out of date.'),
+      'gallery.list': ok({ items: [] }),
     });
     renderScreen();
     expect(await screen.findByText('Couldn’t load your questions')).toBeInTheDocument();

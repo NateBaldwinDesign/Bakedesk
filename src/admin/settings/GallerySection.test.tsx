@@ -1,0 +1,105 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { notifications } from '@mantine/notifications';
+import { renderWithProviders } from '../../../tests/renderWithProviders';
+import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/fakeShop';
+import type { GalleryItem } from '../../logic/galleryContracts';
+import type { GoodRecord, GoodsData } from '../../logic/goodsContracts';
+import { saveSessionToken } from '../auth/session';
+import { GallerySection } from './GallerySection';
+
+const SHOP = `AKfycb${'g'.repeat(60)}`;
+const LONG = 'Extraordinarily '.repeat(12).trim();
+
+const item = (n: number, changes: Partial<GalleryItem> = {}): GalleryItem => ({
+  galleryId: `p${n}`, goodId: `g${n}`, goodName: `Loaf ${n}`, imageUrl: `https://example.com/${n}.jpg`, ownPhoto: true, ...changes,
+});
+
+const good = (changes: Partial<GoodRecord>): GoodRecord => ({
+  goodId: 'g1', name: 'Sourdough', categoryId: '', status: 'Active', sellable: true, priceType: 'fixed', price: 1250, unitLabel: 'loaf',
+  piecesPerUnit: null, minQty: null, maxQty: null, qtyStep: null, availableDates: [], availableWeekdays: [], stockMode: 'none', stock: null,
+  description: '', allergens: '', internalNotes: '', instantInvoice: false, allowInspirationPhotos: false, featured: false, sort: 1,
+  imageUrl: 'https://example.com/sourdough.jpg', imageFileId: 'f1', recipeDocId: '', recipeUrl: '', yieldQty: null, yieldUnit: '',
+  tagIds: [], showIngredients: false, ...changes,
+});
+const goods = (list: GoodRecord[]): GoodsData => ({ goods: list, ingredients: [], categories: [], tags: [] });
+
+const renderSection = (options: Parameters<typeof renderWithProviders>[1] = {}) =>
+  renderWithProviders(<GallerySection shopId={SHOP} />, options);
+
+beforeEach(() => {
+  notifications.clean();
+  saveSessionToken(SHOP, SESSION_TOKEN);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('Gallery in Storefront content (SF-R03)', () => {
+  it.each(['light', 'dark'] as const)('lists the photos in order and moves one, in %s mode', async (colorScheme) => {
+    const mock = stubShop({
+      'gallery.list': ok({ items: [item(1), item(2, { goodName: LONG }), item(3, { goodName: '' })] }),
+      'gallery.reorder': ok({ items: [item(2), item(1), item(3)] }),
+    });
+    renderSection({ colorScheme, accent: '#2255aa' });
+    expect(await screen.findByLabelText('Gallery photo: Loaf 1')).toBeInTheDocument();
+    expect(screen.getByLabelText(`Gallery photo: ${LONG}`)).toBeInTheDocument();
+    expect(screen.getByText('Hidden: not on your menu')).toBeInTheDocument();
+    expect(screen.getByText(/add 1 more to show the gallery/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Move Loaf 1 down' }));
+    await waitFor(() => expect(sentRequests(mock).find((r) => r.action === 'gallery.reorder')?.payload).toEqual({ galleryIds: ['p2', 'p1', 'p3'] }));
+  });
+
+  it('removes a photo', async () => {
+    const mock = stubShop({ 'gallery.list': ok({ items: [item(1)] }), 'gallery.remove': ok({ items: [] }) });
+    renderSection();
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+    expect(await screen.findByText(/No photos yet/)).toBeInTheDocument();
+    expect(sentRequests(mock).find((r) => r.action === 'gallery.remove')?.payload).toEqual({ galleryId: 'p1' });
+  });
+
+  it('adds a photo using the good’s own photo, and only offers Active goods', async () => {
+    const mock = stubShop({
+      'gallery.list': ok({ items: [] }),
+      'goods.list': ok(goods([good({}), good({ goodId: 'g9', name: 'Old scone', status: 'Archived' })])),
+      'gallery.add': ok({ items: [item(1, { goodId: 'g1', goodName: 'Sourdough' })] }),
+    });
+    renderSection();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a photo' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Add a gallery photo' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add photo' }));
+    expect(within(sheet).getByRole('alert')).toHaveTextContent('Please pick a good.');
+    const picker = within(sheet).getByRole('combobox', { name: /^Good/ });
+    await waitFor(() => expect(within(picker).getByRole('option', { name: 'Sourdough' })).toBeInTheDocument());
+    expect(within(picker).queryByRole('option', { name: 'Old scone' })).not.toBeInTheDocument();
+    await userEvent.selectOptions(picker, 'g1');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add photo' }));
+    expect(await screen.findByLabelText('Gallery photo: Sourdough')).toBeInTheDocument();
+    expect(sentRequests(mock).find((r) => r.action === 'gallery.add')?.payload).toEqual({ goodId: 'g1', image: '' });
+  });
+
+  it('stops adding at 6 photos', async () => {
+    stubShop({ 'gallery.list': ok({ items: [1, 2, 3, 4, 5, 6].map((n) => item(n)) }) });
+    renderSection();
+    expect(await screen.findByRole('button', { name: 'Add a photo' })).toBeDisabled();
+    expect(screen.getByText(/The gallery is full/)).toBeInTheDocument();
+  });
+
+  it('shows loading, then asks to update an old shop script', async () => {
+    stubShop({ 'gallery.list': fail('NOT_FOUND', 'Unknown action: gallery.list') });
+    renderSection();
+    expect(screen.getByLabelText('Loading your gallery')).toBeInTheDocument();
+    expect(await screen.findByText(/Update your shop script/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('disables changes when offline', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    stubShop({ 'gallery.list': ok({ items: [item(1)] }) });
+    renderSection();
+    expect(await screen.findByRole('button', { name: 'Add a photo' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeDisabled();
+  });
+});

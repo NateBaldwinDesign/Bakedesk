@@ -3,8 +3,9 @@ import { Link, useSearchParams, type To } from 'react-router';
 import type { PublicGood } from '../logic/storefrontContracts';
 import type { GoodAction } from './goodAction';
 import { STATUS_COLOR } from '../theme/shopTheme';
-import { priceLabel, stockLabel } from './goodLabels';
+import { priceLabel, soldOut, stockLabel } from './goodLabels';
 import classes from './Storefront.module.css';
+import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
 
 /**
  * One good in the storefront grid: square photo, name, a short description, price and a note when it's low, sold out
@@ -13,7 +14,7 @@ import classes from './Storefront.module.css';
  */
 export function GoodCard({ good, action = 'order', to }: { good: PublicGood; action?: GoodAction; to?: To }) {
   const stock = action === 'sold_out' ? 'Sold out' : action === 'message' ? 'Message for availability' : stockLabel(good);
-  const tone = action === 'message' ? STATUS_COLOR.info : action === 'sold_out' || good.stockLeft === 0 ? STATUS_COLOR.error : STATUS_COLOR.warning;
+  const tone = action === 'message' ? STATUS_COLOR.info : action === 'sold_out' || soldOut(good) ? STATUS_COLOR.error : STATUS_COLOR.warning;
   const badge = (onPhoto: boolean) =>
     stock && (
       <Badge variant={onPhoto ? 'filled' : 'light'} color={tone} className={onPhoto ? classes.goodBadge : undefined}>
@@ -25,7 +26,7 @@ export function GoodCard({ good, action = 'order', to }: { good: PublicGood; act
       {good.imageUrl && (
         <Card.Section className={classes.goodPhoto}>
           <AspectRatio ratio={1}>
-            <Image src={good.imageUrl} alt={good.name} loading="lazy" />
+            <Image src={photoAtWidth(good.imageUrl, PHOTO_WIDTH.card)} alt={good.name} loading="lazy" />
           </AspectRatio>
           {badge(true)}
         </Card.Section>

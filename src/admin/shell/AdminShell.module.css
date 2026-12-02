@@ -15,6 +15,10 @@
   padding-right: max(var(--mantine-spacing-lg), env(safe-area-inset-right));
 }
 
+.logo {
+  flex: none;
+}
+
 .title {
   flex: 1;
   min-width: 0;

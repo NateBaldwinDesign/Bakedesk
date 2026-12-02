@@ -1,0 +1,130 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
+import { notifications } from '@mantine/notifications';
+import { renderWithProviders } from '../../../tests/renderWithProviders';
+import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/fakeShop';
+import type { SettingsData } from '../../logic/contracts';
+import type { Review } from '../../logic/reviewContracts';
+import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
+import { saveSessionToken } from '../auth/session';
+import { ReviewsScreen } from './ReviewsScreen';
+
+const SHOP = `AKfycb${'r'.repeat(60)}`;
+const LONG = 'Extraordinarily '.repeat(12).trim();
+
+const review = (changes: Partial<Review> = {}): Review => ({
+  reviewId: 'r1', stars: 5, name: 'Ada Baker', review: 'Best bread in town', shown: false, createdAt: '2026-11-29T10:00:00Z', ...changes,
+});
+
+const settings = (values: Record<string, string> = {}): SettingsData => ({
+  settings: { reviews_on: 'TRUE', ...values },
+  accentColor: DEFAULT_ACCENT,
+  accentInvalid: false,
+  theme: buildShopTheme(DEFAULT_ACCENT),
+});
+
+const renderAt = (options: Parameters<typeof renderWithProviders>[1] = {}) =>
+  renderWithProviders(
+    <MemoryRouter initialEntries={['/admin/more/reviews']}>
+      <Routes>
+        <Route element={<Outlet context={{ shopId: SHOP }} />}>
+          <Route path="/admin/more/reviews" element={<ReviewsScreen />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+    options,
+  );
+
+beforeEach(() => {
+  notifications.clean();
+  saveSessionToken(SHOP, SESSION_TOKEN);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('Reviews (SF-R10)', () => {
+  it.each(['light', 'dark'] as const)('lists reviews in the order the shop sends, with stars and a back control, in %s mode', async (colorScheme) => {
+    stubShop({
+      'settings.get': ok(settings()),
+      'reviews.list': ok({ reviews: [review({ shown: true }), review({ reviewId: 'r2', stars: 3, name: LONG, review: LONG })] }),
+    });
+    renderAt({ colorScheme, accent: '#2255aa' });
+    const card = await screen.findByLabelText('Review from Ada Baker');
+    expect(within(card).getByRole('img', { name: '5 of 5 stars' })).toBeInTheDocument();
+    expect(within(card).getByRole('switch', { name: 'Show on storefront' })).toBeChecked();
+    expect(within(screen.getByLabelText(`Review from ${LONG}`)).getByRole('img', { name: '3 of 5 stars' })).toBeInTheDocument();
+    expect(screen.getAllByLabelText(/^Review from/).map((el) => el.getAttribute('aria-label'))).toEqual(['Review from Ada Baker', `Review from ${LONG}`]);
+    expect(screen.getByText(/1 of 6 shown/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Settings/ })).toBeInTheDocument();
+  });
+
+  it('shows a review on the storefront', async () => {
+    const mock = stubShop({
+      'settings.get': ok(settings()),
+      'reviews.list': ok({ reviews: [review()] }),
+      'reviews.show': ok({ reviews: [review({ shown: true })] }),
+    });
+    renderAt();
+    await userEvent.click(await screen.findByRole('switch', { name: 'Show on storefront' }));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Show on storefront' })).toBeChecked());
+    expect(sentRequests(mock).find((r) => r.action === 'reviews.show')?.payload).toEqual({ reviewId: 'r1', shown: true });
+  });
+
+  it('stops a 7th review being shown', async () => {
+    const six = Array.from({ length: 6 }, (_, i) => review({ reviewId: `s${i}`, name: `Shown ${i}`, shown: true }));
+    stubShop({ 'settings.get': ok(settings()), 'reviews.list': ok({ reviews: [...six, review({ reviewId: 'r7', name: 'Hidden' })] }) });
+    renderAt();
+    const card = await screen.findByLabelText('Review from Hidden');
+    expect(within(card).getByRole('switch', { name: 'Show on storefront' })).toBeDisabled();
+    expect(screen.getByText(/Hide one to show another/)).toBeInTheDocument();
+  });
+
+  it('deletes a review after asking first', async () => {
+    const mock = stubShop({
+      'settings.get': ok(settings()),
+      'reviews.list': ok({ reviews: [review()] }),
+      'reviews.delete': ok({ reviews: [] }),
+    });
+    renderAt();
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    expect(sentRequests(mock).some((r) => r.action === 'reviews.delete')).toBe(false);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete review' }));
+    expect(await screen.findByText(/No reviews yet/)).toBeInTheDocument();
+    expect(sentRequests(mock).find((r) => r.action === 'reviews.delete')?.payload).toEqual({ reviewId: 'r1' });
+  });
+
+  it('turns taking reviews off', async () => {
+    const mock = stubShop({
+      'settings.get': ok(settings()),
+      'reviews.list': ok({ reviews: [] }),
+      'settings.save': ok(settings({ reviews_on: 'FALSE' })),
+    });
+    renderAt();
+    const toggle = await screen.findByRole('switch', { name: /Take reviews/ });
+    expect(toggle).toBeChecked();
+    await userEvent.click(toggle);
+    await waitFor(() => expect(screen.getByRole('switch', { name: /Take reviews/ })).not.toBeChecked());
+    expect(sentRequests(mock).find((r) => r.action === 'settings.save')?.payload).toEqual({ values: { reviews_on: 'FALSE' } });
+  });
+
+  it('shows loading, then a friendly error with Try again', async () => {
+    stubShop({ 'settings.get': ok(settings()), 'reviews.list': fail('NOT_FOUND', 'Unknown action: reviews.list') });
+    renderAt();
+    expect(screen.getByLabelText('Loading your reviews')).toBeInTheDocument();
+    expect(await screen.findByText(/Update your shop script/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('disables changes when offline', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    stubShop({ 'settings.get': ok(settings()), 'reviews.list': ok({ reviews: [review()] }) });
+    renderAt();
+    expect(await screen.findByText(/You’re offline/)).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Show on storefront' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
+  });
+});

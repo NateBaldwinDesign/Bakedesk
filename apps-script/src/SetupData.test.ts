@@ -27,6 +27,7 @@ describe('admin actions (P2-T03)', () => {
       'message.send',
       'order.submit',
       'ping',
+      'review.submit',
       'storefront.get',
     ]);
   });

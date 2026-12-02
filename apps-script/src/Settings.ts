@@ -167,6 +167,7 @@ const RULES: Record<string, Rule> = {
   hero_show_lead_time: yesNo,
   hero_show_handoff: yesNo,
   cta_on: yesNo,
+  reviews_on: yesNo,
   notify_email_on: yesNo,
   lead_time_days: wholeNumber(0, 365),
   booking_horizon_months: wholeNumber(1, 24),

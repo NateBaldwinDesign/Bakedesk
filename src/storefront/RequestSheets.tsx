@@ -30,6 +30,7 @@ import {
 } from './cart';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import classes from './Storefront.module.css';
+import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
 
 /** Asks before Cancel order (on the request bar or in the cart) empties a cart (BK-09). */
 export function CancelConfirm({ noun, onKeep, onCancel }: { noun: 'cart' | 'order'; onKeep: () => void; onCancel: () => void }) {
@@ -114,7 +115,7 @@ export function CartSheet({
                 {position > 0 && <Divider />}
                 <Group gap="sm" wrap="nowrap" align="center" py="sm">
                   {line.good.imageUrl && (
-                    <Image src={line.good.imageUrl} alt="" w={56} h={56} fit="cover" radius="sm" flex="none" loading="lazy" />
+                    <Image src={photoAtWidth(line.good.imageUrl, PHOTO_WIDTH.thumb)} alt="" w={56} h={56} fit="cover" radius="sm" flex="none" loading="lazy" />
                   )}
                   <Stack gap={2} miw={0} flex={1}>
                     <Text fw={600} className={classes.wrap}>

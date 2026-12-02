@@ -10,6 +10,8 @@ import {
   Collapse,
   Group,
   Image,
+  Paper,
+  Rating,
   SimpleGrid,
   Skeleton,
   Stack,
@@ -38,10 +40,22 @@ import { jumpTo, NAV_TARGET, StoreHeader } from './StoreHeader';
 import { StoreHero } from './StoreHero';
 import { useShopIcon } from '../components/useShopIcon';
 import classes from './Storefront.module.css';
+import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
+import { usePreloadStorefrontCode } from './usePreloadStorefrontCode';
 
 const GoodSheet = lazy(() => import('./GoodSheet').then((module) => ({ default: module.GoodSheet })));
+const ReviewForm = lazy(() => import('./ReviewForm').then((module) => ({ default: module.ReviewForm })));
 
-const SECTION_IDS = { drop: 'drop', featured: 'featured', menu: 'menu', about: 'about', faq: 'faq', contact: 'contact' } as const;
+const SECTION_IDS = {
+  drop: 'drop',
+  featured: 'featured',
+  menu: 'menu',
+  about: 'about',
+  reviews: 'reviews',
+  gallery: 'gallery',
+  faq: 'faq',
+  contact: 'contact',
+} as const;
 
 /** A section of the page: a small label over a large heading (SF-R01). The heading's words also name the section's link. */
 function Section({ id, title, eyebrow, children }: { id?: string; title: string; eyebrow?: string; children: ReactNode }) {
@@ -285,6 +299,63 @@ function Menu({
   );
 }
 
+/** Reviews the baker picked, best first, and a Write a review button (SF-R10). */
+function Reviews({ shopId, reviews }: { shopId: string; reviews: StorefrontData['reviews'] }) {
+  const [writing, setWriting] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const open = () => {
+    setWriting(true);
+    setOpened(true);
+  };
+  return (
+    <Section id={SECTION_IDS.reviews} title="What customers are saying" eyebrow="Reviews">
+      {reviews.length > 0 && (
+        <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing={GOOD_SPACING}>
+          {reviews.map((review, index) => (
+            <Paper key={index} component="figure" className={classes.reviewCard} p="lg" radius="lg">
+              <Rating value={review.stars} readOnly aria-label={`${review.stars} of 5 stars`} role="img" />
+              <Text component="blockquote" className={`${classes.prose} ${classes.wrap}`}>
+                {review.review}
+              </Text>
+              <Text component="figcaption" size="sm" fw={700} className={classes.wrap}>
+                {review.name}
+              </Text>
+            </Paper>
+          ))}
+        </SimpleGrid>
+      )}
+      <Group>
+        <Button variant="default" onClick={open}>
+          Write a review
+        </Button>
+      </Group>
+      {writing && (
+        <Suspense fallback={null}>
+          <ReviewForm shopId={shopId} opened={opened} onClose={() => setOpened(false)} />
+        </Suspense>
+      )}
+    </Section>
+  );
+}
+
+/** 3 to 6 photos the baker picked, each named after one of her goods (SF-R03). */
+function Gallery({ photos }: { photos: StorefrontData['gallery'] }) {
+  return (
+    <Section id={SECTION_IDS.gallery} title="From the bakery" eyebrow="Gallery">
+      <SimpleGrid cols={{ base: 2, sm: 3 }} spacing={GOOD_SPACING}>
+        {photos.map((photo, index) => (
+          <figure key={index} className={classes.galleryItem}>
+            <Image src={photoAtWidth(photo.imageUrl, PHOTO_WIDTH.card)} alt={photo.goodName} radius="lg" loading="lazy" className={classes.galleryPhoto} />
+            <Text component="figcaption" className={`${classes.galleryCaption} ${classes.wrap}`}>
+              {photo.goodName}
+            </Text>
+          </figure>
+        ))}
+      </SimpleGrid>
+    </Section>
+  );
+}
+
 function Contact({ shop }: { shop: StorefrontData['shop'] }) {
   return (
     <Section id={SECTION_IDS.contact} title="Contact" eyebrow="Say hello">
@@ -434,6 +505,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const [dropCart, setDropCart] = useCart(shopId, 'drop');
   useShopIcon(data?.shop.logoUrl ?? '');
   useMenuScroll(data !== undefined);
+  usePreloadStorefrontCode(data !== undefined);
   const goodLink = useGoodLink();
   const sheet = useGoodSheet();
 
@@ -482,6 +554,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
     { id: SECTION_IDS.featured, label: 'Featured items', show: featured.length > 0 },
     { id: SECTION_IDS.menu, label: 'Menu', show: menuCount > 0 },
     { id: SECTION_IDS.about, label: 'About', show: shop.aboutText.trim() !== '' },
+    { id: SECTION_IDS.reviews, label: 'Reviews', show: shop.reviewsOn && data.reviews.length > 0 },
     { id: SECTION_IDS.faq, label: 'FAQ', show: data.faq.length > 0 },
     { id: SECTION_IDS.contact, label: 'Contact', show: hasContact },
   ].filter((jump) => jump.show);
@@ -572,9 +645,9 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
             ? <Menu data={data} actions={actions} />
             : emptyMenu('The menu is being baked. Check back soon.')}
       </Band>
-      {hasAbout && (
-        <Band raised>
-          <Section id={SECTION_IDS.about} title="About" eyebrow="Our story">
+      {[
+        hasAbout && (
+          <Section key="about" id={SECTION_IDS.about} title="About" eyebrow="Our story">
             <div className={shop.aboutImageUrl ? classes.about : undefined}>
               {shop.aboutImageUrl && <Image src={shop.aboutImageUrl} alt="" radius="lg" loading="lazy" />}
               <div className={classes.readable}>
@@ -582,20 +655,18 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
               </div>
             </div>
           </Section>
-        </Band>
-      )}
-      {hasPolicies && (
-        <Band>
-          <Section title="Policies">
+        ),
+        shop.reviewsOn && <Reviews key="reviews" shopId={shopId} reviews={data.reviews} />,
+        data.gallery.length > 0 && <Gallery key="gallery" photos={data.gallery} />,
+        hasPolicies && (
+          <Section key="policies" title="Policies">
             <div className={classes.readable}>
               <Prose>{shop.policiesText}</Prose>
             </div>
           </Section>
-        </Band>
-      )}
-      {hasFaq && (
-        <Band raised={hasPolicies}>
-          <Section id={SECTION_IDS.faq} title="FAQ" eyebrow="Good to know">
+        ),
+        hasFaq && (
+          <Section key="faq" id={SECTION_IDS.faq} title="FAQ" eyebrow="Good to know">
             <Accordion classNames={{ control: classes.faqControl }}>
               {data.faq.map((item) => (
                 <Accordion.Item key={item.faqId} value={item.faqId}>
@@ -609,8 +680,15 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
               ))}
             </Accordion>
           </Section>
-        </Band>
-      )}
+        ),
+      ]
+        .filter((section) => section !== false)
+        // The bands after the menu take turns between the raised and plain surface.
+        .map((section, index) => (
+          <Band key={section.key} raised={index % 2 === 0}>
+            {section}
+          </Band>
+        ))}
       {hasContact && shop.ctaOn && (
         <Band>
           <ContactPanel shop={shop} />
