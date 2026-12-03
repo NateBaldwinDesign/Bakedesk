@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Card, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
-import { IconArchive, IconBell, IconBuildingStore, IconCash, IconChevronRight, IconIdBadge2, IconMail, IconMessage, IconPalette, IconStar, IconTags } from '@tabler/icons-react';
+import { IconArchive, IconBell, IconBuildingStore, IconCalendar, IconCash, IconChevronRight, IconIdBadge2, IconMail, IconMessage, IconPalette, IconStar, IconTags } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { APP_BUILD, APP_VERSION } from '../../config';
 import { ScreenPlaceholder } from '../../components/ScreenPlaceholder';
@@ -36,7 +36,10 @@ const SETTINGS_GROUPS: ReadonlyArray<{ id: string; title: string; links: readonl
   {
     id: 'admin',
     title: 'Admin',
-    links: [{ to: '/admin/more/backups', title: 'Backups', description: 'Weekly copies of your Sheet', Icon: IconArchive }],
+    links: [
+      { to: '/admin/more/calendar', title: 'Google Calendar', description: 'Pickups, deliveries and drops on your calendar', Icon: IconCalendar },
+      { to: '/admin/more/backups', title: 'Backups', description: 'Weekly copies of your Sheet', Icon: IconArchive },
+    ],
   },
 ];
 

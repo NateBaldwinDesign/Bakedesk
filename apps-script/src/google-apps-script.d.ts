@@ -3,6 +3,15 @@
  * add members here as new Google services are used (plan Section 0, rule 2).
  */
 declare namespace GoogleAppsScript {
+  interface DirectionFinder {
+    setOrigin(address: string): DirectionFinder;
+    setDestination(address: string): DirectionFinder;
+    addWaypoint(address: string): DirectionFinder;
+    setOptimizeWaypoints(optimize: boolean): DirectionFinder;
+    setMode(mode: string): DirectionFinder;
+    getDirections(): { status?: string; routes?: { waypoint_order?: number[] }[] };
+  }
+
   namespace Events {
     interface DoPost {
       postData?: { contents: string; type: string };
@@ -27,6 +36,25 @@ declare namespace GoogleAppsScript {
     setFrozenRows(rows: number): void;
     deleteRow(rowPosition: number): Sheet;
     getRange(row: number, column: number, rows: number, columns: number): Range;
+  }
+  interface CalendarEvent {
+    getId(): string;
+    getTag(key: string): string | null;
+    setTag(key: string, value: string): CalendarEvent;
+    setTransparency(transparency: unknown): CalendarEvent;
+    deleteEvent(): void;
+  }
+  interface CalendarEventOptions {
+    description?: string;
+    location?: string;
+  }
+  interface Calendar {
+    getId(): string;
+    isOwnedByMe(): boolean;
+    getEvents(startTime: Date, endTime: Date): CalendarEvent[];
+    getEventById(iCalId: string): CalendarEvent | null;
+    createEvent(title: string, startTime: Date, endTime: Date, options?: CalendarEventOptions): CalendarEvent;
+    createAllDayEvent(title: string, startDate: Date, endDate: Date, options?: CalendarEventOptions): CalendarEvent;
   }
   interface Spreadsheet {
     getName(): string;
@@ -61,6 +89,7 @@ declare const SpreadsheetApp: {
 
 declare const Session: {
   getEffectiveUser(): { getEmail(): string };
+  getScriptTimeZone(): string;
 };
 
 declare const MailApp: {
@@ -83,6 +112,15 @@ declare const Utilities: {
   Charset: { UTF_8: unknown };
   computeDigest(algorithm: unknown, value: string, charset?: unknown): number[];
   formatDate(date: Date, timeZone: string, format: string): string;
+  parseDate(date: string, timeZone: string, format: string): Date;
+};
+
+/** Google Calendar (CAL-01), with the full `calendar` permission. Only Google.ts uses it. */
+declare const CalendarApp: {
+  getDefaultCalendar(): GoogleAppsScript.Calendar;
+  getCalendarById(id: string): GoogleAppsScript.Calendar | null;
+  createCalendar(name: string, options?: { timeZone?: string }): GoogleAppsScript.Calendar;
+  EventTransparency: { OPAQUE: unknown; TRANSPARENT: unknown };
 };
 
 interface TimeTriggerBuilder {
@@ -93,6 +131,12 @@ interface TimeTriggerBuilder {
   inTimezone(timezone: string): TimeTriggerBuilder;
   create(): unknown;
 }
+
+/** Google Maps directions, built into Apps Script (CAL-02). Only the parts BakeDesk uses. */
+declare const Maps: {
+  newDirectionFinder(): GoogleAppsScript.DirectionFinder;
+  DirectionFinder: { Mode: { DRIVING: string } };
+};
 
 declare const ScriptApp: {
   getOAuthToken(): string;

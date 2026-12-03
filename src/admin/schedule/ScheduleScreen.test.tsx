@@ -45,6 +45,7 @@ const summary = (changes: Partial<OrderSummary> = {}): OrderSummary => ({
   customerMarkedPaid: false,
   canceledByCustomer: false,
   needsReminder: [],
+  delivery: false,
   ...changes,
 });
 
@@ -216,6 +217,51 @@ describe('ScheduleScreen', () => {
     expect(await within(sheet).findByText('Ada Baker')).toBeInTheDocument();
     expect(within(sheet).queryByText('Grace Hopper')).not.toBeInTheDocument();
     expect(within(sheet).getByText('Finished orders aren’t listed here.')).toBeInTheDocument();
+  });
+
+  it.each(['light', 'dark'] as const)('plans a delivery route only when asked, with directions, in %s mode', async (colorScheme) => {
+    const shop = stubShop({
+      'schedule.get': ok(schedule()),
+      'orders.list': ok(ordersList([summary({ delivery: true }), summary({ orderId: 'o2', customerName: 'Grace Hopper', delivery: true, dueTime: null })])),
+      'route.get': ok({
+        date: '2026-12-18',
+        home: '9 Bakery Ln',
+        stops: [
+          { orderId: 'o2', orderNumber: '1002', customerName: 'Grace Hopper', dueTime: null, address: '2 Elm St' },
+          { orderId: 'o1', orderNumber: '1001', customerName: 'Ada Baker', dueTime: '14:30', address: '1 Oak Ave' },
+        ],
+        links: ['https://www.google.com/maps/dir/?api=1&origin=9'],
+        sorted: true,
+      }),
+    });
+    renderScreen({ colorScheme, accent: '#2255aa' });
+    await userEvent.click(await day('Friday, December 18'));
+    const sheet = await screen.findByRole('dialog', { name: 'Friday, December 18' });
+    await userEvent.click(await within(sheet).findByRole('button', { name: 'Plan delivery route' }));
+    expect(sentRequests(shop).filter((r) => r.action === 'route.get')).toEqual([expect.objectContaining({ payload: { date: '2026-12-18' } })]);
+    const stops = await within(sheet).findByRole('list', { name: 'Stops in order' });
+    expect(within(stops).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Grace Hopper2 Elm St', 'Ada Baker, 2:30 PM1 Oak Ave']);
+    const link = within(sheet).getByRole('link', { name: 'Open directions' });
+    expect(link).toHaveAttribute('href', 'https://www.google.com/maps/dir/?api=1&origin=9');
+    expect(link).toHaveAttribute('target', '_blank');
+  });
+
+  it('says when stops are in time order, and offers no route on a day with only pickups', async () => {
+    stubShop({
+      'schedule.get': ok(schedule()),
+      'orders.list': ok(ordersList([summary({ delivery: true }), summary({ orderId: 'o2', dueDate: '2026-12-19' })])),
+      'route.get': ok({ date: '2026-12-18', home: '', stops: [{ orderId: 'o1', orderNumber: '1001', customerName: 'Ada Baker', dueTime: '14:30', address: '1 Oak Ave' }], links: ['https://www.google.com/maps/dir/?api=1&destination=1'], sorted: false }),
+    });
+    renderScreen();
+    await userEvent.click(await day('Friday, December 18'));
+    let sheet = await screen.findByRole('dialog');
+    await userEvent.click(await within(sheet).findByRole('button', { name: 'Plan delivery route' }));
+    expect(await within(sheet).findByText(/Add a pickup address in Settings › Storefront content/)).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(await day('Saturday, December 19'));
+    sheet = await screen.findByRole('dialog', { name: 'Saturday, December 19' });
+    expect(await within(sheet).findByText('Ada Baker')).toBeInTheDocument();
+    expect(within(sheet).queryByRole('button', { name: 'Plan delivery route' })).not.toBeInTheDocument();
   });
 
   it("still opens a day when the orders can't load", async () => {

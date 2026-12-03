@@ -72,6 +72,7 @@ export const SCREEN_CODE: Array<() => Promise<unknown>> = [
   () => import('../settings/AlertsScreen'),
   () => import('../settings/EmailsScreen'),
   () => import('../settings/BackupScreen'),
+  () => import('../settings/CalendarScreen'),
 ];
 
 /** Loads each step in turn; a list already in the cache and still fresh is not asked for again. */

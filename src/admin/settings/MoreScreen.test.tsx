@@ -24,6 +24,7 @@ describe('Settings screen', () => {
       ['Categories and tags', '/admin/more/categories'],
       ['Payment methods', '/admin/more/payments'],
       ['Alerts', '/admin/more/alerts'],
+      ['Google Calendar', '/admin/more/calendar'],
       ['Backups', '/admin/more/backups'],
       ['Appearance', '/admin/more/appearance'],
     ];
@@ -45,7 +46,7 @@ describe('Settings screen', () => {
     const groups: Record<string, string[]> = {
       Messaging: ['Messages', 'Alerts', 'Emails'],
       Storefront: ['Brand', 'Storefront content', 'Categories and tags', 'Reviews', 'Appearance', 'Payment methods'],
-      Admin: ['Backups'],
+      Admin: ['Google Calendar', 'Backups'],
     };
     for (const [heading, names] of Object.entries(groups)) {
       expect(screen.getByRole('heading', { level: 2, name: heading })).toBeInTheDocument();

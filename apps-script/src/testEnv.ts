@@ -1,6 +1,7 @@
 /** An in-memory ShopEnv for tests: a fake clock, a fake Google token check and predictable randomness. */
 import { createHash } from 'node:crypto';
 import type { SessionRecord } from './Auth';
+import type { CalendarEvent } from '../../src/logic/calendar';
 import type { BackupTab, OutgoingEmail, ShopEnv } from './Env';
 
 export const CLIENT_ID = '1234567890-abc123.apps.googleusercontent.com';
@@ -21,7 +22,26 @@ export interface TestEnv extends ShopEnv {
   /** Emails sent, oldest first. */
   mailbox: OutgoingEmail[];
   mailQuota: number;
+  /** The fake Google Calendar: each calendar's name and events, by ID. Events with no key aren't BakeDesk's. */
+  calendars: Map<string, { name: string; timezone: string; events: Map<string, FakeCalendarEvent> }>;
+  /** Every route Google Maps was asked to sort. */
+  routeLookups: Array<{ home: string; addresses: readonly string[] }>;
+  /** False makes the fake Google Maps fail. It answers with the stops in reverse. */
+  mapsWorks: boolean;
 }
+
+export interface FakeCalendarEvent {
+  event: CalendarEvent;
+  /** The BakeDesk mark; blank for the baker's own events. */
+  key: string;
+  timezone: string;
+}
+
+/** The baker's main calendar has her email as its ID. */
+export const MAIN_CALENDAR = OWNER;
+
+const eventDays = (event: CalendarEvent) =>
+  event.timing.kind === 'allDay' ? { start: event.timing.start, end: event.timing.end } : { start: event.timing.date, end: event.timing.date };
 
 export interface DriveItem {
   name: string;
@@ -38,6 +58,7 @@ export interface DriveItem {
 
 export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
   let seed = 0;
+  let eventCounter = 0;
   const env: TestEnv = {
     clock: { now: new Date('2026-11-30T12:00:00Z') },
     rows: [],
@@ -49,6 +70,9 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
     files: new Map(),
     mailbox: [],
     mailQuota: 100,
+    calendars: new Map([[MAIN_CALENDAR, { name: 'Baker', timezone: 'America/Denver', events: new Map() }]]),
+    routeLookups: [],
+    mapsWorks: true,
     tokenInfo: {
       aud: CLIENT_ID,
       iss: 'https://accounts.google.com',
@@ -178,6 +202,39 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
       send: (email) => {
         env.mailbox.push(email);
         env.mailQuota -= 1;
+      },
+    },
+    calendar: {
+      mainId: () => MAIN_CALENDAR,
+      create: (name, timezone) => {
+        eventCounter += 1;
+        const id = `cal_${eventCounter}@group.calendar.google.com`;
+        env.calendars.set(id, { name, timezone, events: new Map() });
+        return id;
+      },
+      usable: (calendarId) => env.calendars.has(calendarId),
+      listEvents: (calendarId, from, to) => {
+        const calendar = env.calendars.get(calendarId);
+        if (!calendar) throw new Error(`Calendar not found: ${calendarId}`);
+        return [...calendar.events]
+          .filter(([, item]) => item.key !== '' && eventDays(item.event).end >= from && eventDays(item.event).start <= to)
+          .map(([eventId, item]) => ({ eventId, key: item.key, fingerprint: item.event.fingerprint }));
+      },
+      addEvent: (calendarId, event, timezone) => {
+        const calendar = env.calendars.get(calendarId);
+        if (!calendar) throw new Error(`Calendar not found: ${calendarId}`);
+        eventCounter += 1;
+        calendar.events.set(`event_${eventCounter}`, { event, key: event.key, timezone });
+      },
+      removeEvent: (calendarId, eventId) => {
+        env.calendars.get(calendarId)?.events.delete(eventId);
+      },
+    },
+    maps: {
+      bestOrder: (home, addresses) => {
+        env.routeLookups.push({ home, addresses });
+        if (!env.mapsWorks) throw new Error('NOT_FOUND');
+        return addresses.map((_, index) => addresses.length - 1 - index);
       },
     },
     logError: () => undefined,

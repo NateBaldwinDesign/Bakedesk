@@ -159,6 +159,11 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('drive_receipts_id'),
     own('drive_backups_id'),
     own('backup_last_at'),
+    /** Google Calendar sync (CAL-01): on or off, `bakedesk` (its own calendar) or `main`, the calendar's ID and the last sync. */
+    own('calendar_on', 'FALSE'),
+    own('calendar_target', 'bakedesk'),
+    own('calendar_id'),
+    own('calendar_synced_at'),
     own('script_version', scriptVersion),
     own('schema_version', String(SCHEMA_VERSION)),
   ];

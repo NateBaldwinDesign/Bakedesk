@@ -1,4 +1,5 @@
 /** What the shop script's handlers need from Google, so tests can pass in-memory versions. */
+import type { CalendarEvent, SavedEvent } from '../../src/logic/calendar';
 import type { ErrorCode } from '../../src/logic/contracts';
 import type { SessionRecord } from './Auth';
 
@@ -93,6 +94,31 @@ export interface ShopEnv {
   mail: {
     remainingQuota(): number;
     send(email: OutgoingEmail): void;
+  };
+  /**
+   * The baker's Google Calendar (CAL-01). BakeDesk marks each event it makes with its key and
+   * fingerprint, and only ever lists or removes events that carry that mark.
+   */
+  calendar: {
+    /** The baker's main calendar. */
+    mainId(): string;
+    /** Makes a new calendar in the baker's account, in `timezone`. Returns its ID. */
+    create(name: string, timezone: string): string;
+    /** True when the calendar exists and the baker can add to it. */
+    usable(calendarId: string): boolean;
+    /** BakeDesk's events that touch `from` to `to` (YYYY-MM-DD, inclusive) in `timezone`. */
+    listEvents(calendarId: string, from: string, to: string, timezone: string): SavedEvent[];
+    /** Adds the event; times are in `timezone`. */
+    addEvent(calendarId: string, event: CalendarEvent, timezone: string): void;
+    removeEvent(calendarId: string, eventId: string): void;
+  };
+  /** Google Maps (CAL-02). */
+  maps: {
+    /**
+     * Google's shortest driving order through `addresses`, starting and ending at `home`, as each stop's place in
+     * `addresses`. May reuse a recent answer for the same route. Throws when Google can't find one.
+     */
+    bestOrder(home: string, addresses: readonly string[]): number[];
   };
   /** Records an unexpected error where only the owner can read it (Apps Script, Executions). */
   logError(line: string): void;

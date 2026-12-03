@@ -15,6 +15,7 @@ const order = (orderId: string, changes: Partial<OrderSummary> = {}): OrderSumma
   customerMarkedPaid: false,
   canceledByCustomer: false,
   needsReminder: [],
+  delivery: false,
   ...changes,
 });
 

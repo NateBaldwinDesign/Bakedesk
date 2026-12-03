@@ -1,5 +1,6 @@
 /** `orders.list` and `orders.get`: the admin Orders list and order detail (plan Sections 6 and 8). */
 import { z } from 'zod';
+import type { CalendarOrder } from '../../src/logic/calendar';
 import { DRIVE_FILE_ID, drivePhotoUrl } from '../../src/logic/drive';
 import { ORDER_STATUSES, OPEN_STATUSES, type OrderStatus } from '../../src/logic/model';
 import {
@@ -12,12 +13,13 @@ import {
   type OrderSummary,
   type OrderView,
 } from '../../src/logic/orderContracts';
+import { itemText } from '../../src/logic/printCenter';
 import { dateCell, intCell, moneyCell, textCell, timeCell } from '../../src/logic/sheetCells';
 import { balanceDue } from '../../src/logic/totals';
 import { ShopError, type ShopEnv } from './Env';
 import { textReminders } from './Reminders';
 import { readSettings } from './Settings';
-import { checkTab, parsePayload, readTable } from './Table';
+import { checkTab, logSkipped, parsePayload, readTable } from './Table';
 
 /** "request", "PAID" and " Paid " all count; anything else can't be placed in a segment. */
 export const statusCell = z.string().transform((text, ctx): OrderStatus => {
@@ -151,6 +153,7 @@ export function listOrders(payload: unknown, env: ShopEnv): OrdersListData {
       customerMarkedPaid: row.customer_marked_paid_at !== '',
       canceledByCustomer: row.status === 'Canceled' && row.canceled_by_customer_at !== '',
       needsReminder: textReminders(env, row, settings),
+      delivery: row.fulfillment === 'delivery',
     }),
   );
   return {
@@ -232,4 +235,34 @@ export function getOrder(payload: unknown, env: ShopEnv): OrderDetail {
     invoiceToken: row.invoice_token,
     needsReminder: textReminders(env, row, readSettings(env)),
   };
+}
+
+/** Every order with a due date, in the shape the calendar and routes use. */
+export function calendarOrders(env: ShopEnv, action: string): CalendarOrder[] {
+  const read = readTable(env, 'Orders', orderRow);
+  logSkipped(env, action, read);
+  const items = itemsByOrder(env);
+  return read.rows.flatMap((row) => {
+    if (!row.due_date) return [];
+    return [
+      {
+        orderId: row.order_id,
+        orderNumber: row.order_number,
+        status: row.status,
+        customerName: row.customer_name,
+        dueDate: row.due_date,
+        dueTime: row.due_time || null,
+        fulfillment: row.fulfillment === 'delivery' || row.fulfillment === 'shipping' ? row.fulfillment : 'pickup',
+        address: row.address,
+        dropId: row.drop_id,
+        items: (items.get(row.order_id) ?? []).map((item) =>
+          itemText({
+            qty: item.qty ?? 0,
+            goodName: item.good_name,
+            variant: item.variant,
+          }),
+        ),
+      },
+    ];
+  });
 }

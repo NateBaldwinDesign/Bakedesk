@@ -23,6 +23,7 @@ const summary = (changes: Partial<OrderSummary> = {}): OrderSummary => ({
   customerMarkedPaid: false,
   canceledByCustomer: false,
   needsReminder: [],
+  delivery: false,
   ...changes,
 });
 

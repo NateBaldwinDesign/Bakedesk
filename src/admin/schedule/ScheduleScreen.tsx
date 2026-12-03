@@ -18,6 +18,7 @@ import { useDrops } from '../drops/dropsApi';
 import { OrderRows } from '../orders/OrderRow';
 import { useOrders } from '../orders/ordersApi';
 import { ScheduleHeader } from './ScheduleHeader';
+import { DeliveryRoute } from './DeliveryRoute';
 import { DropPickupRow, ordersText, ScheduleList, type Upcoming } from './ScheduleList';
 import { ordersDueOn, type ScheduleDrop } from './scheduleGroups';
 import { showSaved } from '../../components/savedToast';
@@ -181,6 +182,9 @@ function DayDetails({ shopId, date, data, upcoming }: { shopId: string; date: st
           <Skeleton height={72} aria-label="Loading this day’s orders" />
         ) : (
           dayOrders.length > 0 && <OrderRows orders={dayOrders} label="Orders due this day" />
+        )}
+        {dayOrders.some((order) => order.delivery && order.status !== 'Request' && order.status !== 'Canceled') && (
+          <DeliveryRoute shopId={shopId} date={date} />
         )}
         {!upcoming.pending && upcoming.error === null && info.orders > dayOrders.length && (
           <Text size="sm" c="dimmed">

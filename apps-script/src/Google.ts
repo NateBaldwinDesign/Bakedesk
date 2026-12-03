@@ -12,6 +12,8 @@ import { cellText } from '../../src/logic/sheetCells';
 import { describeSetup, runSetup } from './Setup';
 import { runBackup } from './Backups';
 import { runAutoComplete, runReminders } from './Reminders';
+import { syncCalendarQuietly } from './Calendar';
+import { routeKey } from '../../src/logic/route';
 
 const SESSION_COLUMNS = TABS.Sessions;
 
@@ -204,6 +206,70 @@ const driveFiles: ShopEnv['drive'] = {
 
 const toHex = (bytes: number[]) => bytes.map((byte) => (byte & 0xff).toString(16).padStart(2, '0')).join('');
 
+/** BakeDesk's mark on its own calendar events (CAL-01). */
+const KEY_TAG = 'bakedesk_key';
+const FINGERPRINT_TAG = 'bakedesk_fp';
+
+const atTime = (date: string, time: string, timezone: string) => Utilities.parseDate(`${date} ${time}`, timezone, 'yyyy-MM-dd HH:mm');
+const nextDay = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+// CalendarApp reads all-day dates in the script's own time zone; noon there is the same day everywhere.
+const allDayDate = (date: string) => atTime(date, '12:00', Session.getScriptTimeZone());
+
+function openCalendar(calendarId: string): GoogleAppsScript.Calendar {
+  const calendar = CalendarApp.getCalendarById(calendarId);
+  if (!calendar) throw new Error(`Calendar not found: ${calendarId}`);
+  return calendar;
+}
+
+const ROUTE_CACHE_SECONDS = 21600;
+
+/** Asks Google Maps for the shortest driving order, remembering answers for 6 hours to save lookups. */
+const googleMaps: ShopEnv['maps'] = {
+  bestOrder(home, addresses) {
+    const cache = CacheService.getScriptCache();
+    const key = `route_${routeKey(home, addresses)}`;
+    const saved = cache.get(key);
+    if (saved) return JSON.parse(saved) as number[];
+    let finder = Maps.newDirectionFinder().setOrigin(home).setDestination(home).setOptimizeWaypoints(true).setMode(Maps.DirectionFinder.Mode.DRIVING);
+    for (const address of addresses) finder = finder.addWaypoint(address);
+    const result = finder.getDirections();
+    const order = result.routes?.[0]?.waypoint_order;
+    if (!order) throw new Error(`no route found (${result.status ?? 'unknown'})`);
+    cache.put(key, JSON.stringify(order), ROUTE_CACHE_SECONDS);
+    return order;
+  },
+};
+
+const googleCalendar: ShopEnv['calendar'] = {
+  mainId: () => CalendarApp.getDefaultCalendar().getId(),
+  create: (name, timezone) => CalendarApp.createCalendar(name, { timeZone: timezone }).getId(),
+  usable: (calendarId) => CalendarApp.getCalendarById(calendarId) !== null,
+  listEvents: (calendarId, from, to, timezone) =>
+    openCalendar(calendarId)
+      .getEvents(atTime(from, '00:00', timezone), atTime(nextDay(to), '00:00', timezone))
+      .map((event) => ({ eventId: event.getId(), key: event.getTag(KEY_TAG) ?? '', fingerprint: event.getTag(FINGERPRINT_TAG) ?? '' }))
+      .filter((event) => event.key !== ''),
+  addEvent: (calendarId, event, timezone) => {
+    const calendar = openCalendar(calendarId);
+    const options = { description: event.description, location: event.location };
+    const { timing } = event;
+    const made =
+      timing.kind === 'allDay'
+        ? calendar.createAllDayEvent(event.title, allDayDate(timing.start), allDayDate(nextDay(timing.end)), options)
+        : calendar.createEvent(
+            event.title,
+            atTime(timing.date, timing.start, timezone),
+            new Date(atTime(timing.date, timing.start, timezone).getTime() + timing.minutes * 60000),
+            options,
+          );
+    made
+      .setTransparency(event.busy ? CalendarApp.EventTransparency.OPAQUE : CalendarApp.EventTransparency.TRANSPARENT)
+      .setTag(KEY_TAG, event.key)
+      .setTag(FINGERPRINT_TAG, event.fingerprint);
+  },
+  removeEvent: (calendarId, eventId) => openCalendar(calendarId).getEventById(eventId)?.deleteEvent(),
+};
+
 const googleEnv: ShopEnv = {
   setupComplete: () => PropertiesService.getScriptProperties().getProperty('setup_complete') === 'true',
   timezone: () => shopBook().getSpreadsheetTimeZone(),
@@ -273,6 +339,8 @@ const googleEnv: ShopEnv = {
     remove: (key) => CacheService.getScriptCache().remove(key),
   },
   drive: driveFiles,
+  calendar: googleCalendar,
+  maps: googleMaps,
   mail: {
     remainingQuota: () => MailApp.getRemainingDailyQuota(),
     send: ({ to, subject, htmlBody, body, name, replyTo }) =>
@@ -302,6 +370,7 @@ export function authorize(): string {
   Session.getEffectiveUser().getEmail();
   Drive.Files.list({ pageSize: 1, fields: 'files(id)' });
   MailApp.getRemainingDailyQuota();
+  CalendarApp.getDefaultCalendar().getId();
   return `Permissions approved. ${installJobs()}`;
 }
 
@@ -317,11 +386,15 @@ function installJobs(): string {
   return 'Weekly backups are on (Sunday nights). Customer reminders go out daily at 8 am, and orders whose date has passed are marked Complete.';
 }
 
-/** Run by the daily trigger at 8 am: finishes past orders (BK-01), then emails balance and pickup reminders (P6-T02). */
+/**
+ * Run by the daily trigger at 8 am: finishes past orders (BK-01), emails balance and pickup reminders (P6-T02),
+ * then brings Google Calendar up to date when it's on (CAL-01).
+ */
 export function dailyReminders(): string {
   try {
     const completed = runAutoComplete(googleEnv);
     const result = runReminders(googleEnv);
+    syncCalendarQuietly(googleEnv, 'dailyReminders');
     return `Completed ${completed} past orders. Sent ${result.sent} reminders; ${result.waiting} waiting.`;
   } catch (error) {
     googleEnv.logError(`Daily reminders failed: ${error instanceof Error ? error.message : String(error)}`);

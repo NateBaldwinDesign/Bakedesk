@@ -1,6 +1,7 @@
 /** The Schedule's month view, blocked dates and the pause switch, through the shop script (plan Section 8). */
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
+import { routeDataSchema } from '../../logic/routeContracts';
 import { scheduleDataSchema } from '../../logic/scheduleContracts';
 import { blockedDataSchema } from '../../logic/setupContracts';
 import { adminCall } from '../auth/authApi';
@@ -40,3 +41,15 @@ export interface BlockChange {
 
 export const saveBlockedDate = async (shopId: string, change: BlockChange) =>
   (await adminCall(shopId, 'blocked.save', { schema: blockedDataSchema, payload: change })).data;
+
+export const routeKey = (shopId: string, date: string) => ['route', shopId, date] as const;
+
+/** One day's delivery stops in driving order (CAL-02). Only asked for when the baker taps, to save Maps lookups. */
+export function useRoute(shopId: string, date: string, enabled: boolean) {
+  return useQuery({
+    queryKey: routeKey(shopId, date),
+    queryFn: async ({ signal }) => (await adminCall(shopId, 'route.get', { schema: routeDataSchema, payload: { date }, signal })).data,
+    retry: worthRetrying,
+    enabled,
+  });
+}

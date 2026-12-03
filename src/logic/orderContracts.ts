@@ -41,6 +41,8 @@ export const orderSummarySchema = z.object({
   canceledByCustomer: z.boolean().default(false),
   /** Reminders due today that can't be emailed (no email on file), so the baker texts instead. Older scripts don't send it. */
   needsReminder: z.array(z.enum(REMINDER_KINDS)).default([]),
+  /** Delivered to the customer, so it has a stop on the day's route (CAL-02). Older scripts don't send it. */
+  delivery: z.boolean().default(false),
 });
 export type OrderSummary = z.infer<typeof orderSummarySchema>;
 

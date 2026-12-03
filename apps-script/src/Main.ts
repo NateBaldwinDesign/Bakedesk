@@ -3,6 +3,8 @@
  * Every reply is an API envelope (plan Section 6), because Apps Script cannot set HTTP status codes.
  */
 import { saveAlerts, testAlert } from './Alerts';
+import { CALENDAR_ACTIONS, getCalendar, saveCalendar, syncCalendar, syncCalendarQuietly } from './Calendar';
+import { getRoute } from './Route';
 import { apiRequestSchema, type ApiResponse, type ErrorCode, type PingData } from '../../src/logic/contracts';
 import { createPairCode, login, logout, redeemPairCode, requireSession, type SessionRecord } from './Auth';
 import { ShopError, type ShopEnv } from './Env';
@@ -47,7 +49,7 @@ import { markReminded } from './Reminders';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.50.0';
+export const SCRIPT_VERSION = '0.51.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -89,6 +91,10 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'settings.removeAboutPhoto': (payload, env) => removeAboutPhoto(payload, env),
   'alerts.save': (payload, env) => saveAlerts(payload, env),
   'alerts.test': (payload, env) => testAlert(payload, env),
+  'calendar.get': (_payload, env) => getCalendar(env),
+  'calendar.save': (payload, env) => saveCalendar(payload, env),
+  'calendar.sync': (_payload, env) => syncCalendar(env),
+  'route.get': (payload, env) => getRoute(payload, env),
   'emails.test': (_payload, env) => testEmail(env),
   'backup.run': (_payload, env) => runBackup(env),
   'categories.list': (_payload, env) => listCategories(env),
@@ -180,6 +186,7 @@ export function handleRequest(body: string, env: ShopEnv): ApiResponse {
     const data = publicHandler
       ? publicHandler(payload, env)
       : adminHandler?.(payload, env, requireSession(token, env));
+    if (CALENDAR_ACTIONS.has(action)) syncCalendarQuietly(env, action);
     return { ok: true, data, version: SCRIPT_VERSION, serverTime: env.now().toISOString() };
   } catch (error) {
     if (error instanceof ShopError) return fail(error.code, error.message);
