@@ -39,6 +39,7 @@ describe('SignInScreen', () => {
   it('tells the baker to click the Google button, even when it already shows their name', () => {
     show();
     expect(screen.getByText(/Click the Google button below to sign in/)).toBeInTheDocument();
+    expect(screen.getByText(/the shop’s Google account or one added in its Sheet/)).toBeInTheDocument();
   });
 
   it.each(['light', 'dark'] as const)('signs the owner in with Google and keeps the session (%s mode)', async (scheme) => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pairCodeDataSchema, sessionDataSchema, type ApiResponse } from '../../src/logic/contracts';
 import { MAX_SESSIONS, PAIR_MAX_FAILURES, sheetSafe } from './Auth';
+import { TABS } from '../../src/logic/schema';
 import { handleRequest } from './Main';
 import { makeTestEnv, type TestEnv } from './testEnv';
 
@@ -89,16 +90,61 @@ describe('auth.login', () => {
   });
 
   it(`keeps at most ${MAX_SESSIONS} sessions, dropping the least recently used`, () => {
+    expect(MAX_SESSIONS).toBe(6);
     const env = makeTestEnv();
-    const first = signIn(env, 'One');
-    later(env, 1);
-    signIn(env, 'Two');
-    later(env, 1);
-    signIn(env, 'Three');
-    later(env, 1);
-    signIn(env, 'Four');
-    expect(env.rows.map((row) => row.deviceLabel).sort()).toEqual(['Four', 'Three', 'Two']);
+    const first = signIn(env, 'Device 1');
+    for (let n = 2; n <= MAX_SESSIONS + 1; n++) {
+      later(env, 1);
+      signIn(env, `Device ${n}`);
+    }
+    expect(env.rows).toHaveLength(MAX_SESSIONS);
+    expect(env.rows.map((row) => row.deviceLabel)).not.toContain('Device 1');
     expect(call(env, 'auth.session', undefined, first.token)).toMatchObject({ error: { code: 'UNAUTHORIZED' } });
+  });
+});
+
+describe('extra sign-in accounts (admin_emails)', () => {
+  const withAdminEmails = (value: string) => {
+    const env = makeTestEnv();
+    env.tabs.create('Settings', TABS.Settings);
+    env.tabs.appendRows('Settings', [{ key: 'admin_emails', value, public: 'FALSE' }]);
+    return env;
+  };
+  const tryEmail = (env: TestEnv, email: string) => {
+    env.tokenInfo = { ...env.tokenInfo, email };
+    return call(env, 'auth.login', { idToken: ID_TOKEN });
+  };
+
+  it('lets in an account listed in the admin_emails setting', () => {
+    const env = withAdminEmails('helper@example.com');
+    expect(tryEmail(env, 'helper@example.com')).toMatchObject({ ok: true });
+    expect(env.rows).toHaveLength(1);
+  });
+
+  it('ignores capital letters, spaces and separators in the list', () => {
+    const env = withAdminEmails(' First@Example.com ;  HELPER@example.com\n');
+    expect(tryEmail(env, 'helper@EXAMPLE.com')).toMatchObject({ ok: true });
+    expect(tryEmail(env, 'first@example.com')).toMatchObject({ ok: true });
+  });
+
+  it('still lets in the owner', () => {
+    expect(tryEmail(withAdminEmails('helper@example.com'), 'baker@example.com')).toMatchObject({ ok: true });
+  });
+
+  it.each([
+    ['an account not on the list', 'helper@example.com', 'stranger@example.com'],
+    ['a blank list', '', 'helper@example.com'],
+    ['only part of a listed address', 'helper@example.com', 'per@example.com'],
+  ])('refuses %s', (_name, list, email) => {
+    const env = withAdminEmails(list);
+    expect(tryEmail(env, email)).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
+    expect(env.rows).toEqual([]);
+  });
+
+  it('works before setup has made the Settings tab (owner only)', () => {
+    const env = makeTestEnv();
+    expect(tryEmail(env, 'helper@example.com')).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
+    expect(tryEmail(env, 'baker@example.com')).toMatchObject({ ok: true });
   });
 });
 

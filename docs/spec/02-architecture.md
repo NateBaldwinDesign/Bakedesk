@@ -15,7 +15,7 @@ Browsers load the code from GitHub Pages, then call the baker's own script, whic
 | Shop backend | One Google Apps Script web app bound to the baker's Sheet (Execute as: Me, Access: Anyone) | The shop's private API: reads, writes, business rules, theme generation, email, push, Drive and Docs work |
 | Database | The baker's Google Sheet | Source of truth, editable by hand, including the shop's accent color |
 | Files | Folders in the baker's Drive; recipes as Google Docs | Goods photos, inspiration photos, recipes, PDF receipts, backups |
-| Identity | Google Identity Services with one shared OAuth client ID (scopes: openid and email only) | Proves who is signing in; the shop script accepts only the shop owner's email |
+| Identity | Google Identity Services with one shared OAuth client ID (scopes: openid and email only) | Proves who is signing in; the shop script accepts only the shop owner's email and any in `admin_emails` (D-124) |
 | Email | Apps Script `MailApp` from the baker's Gmail | Owner alerts, customer invoices and reminders |
 | Push | ntfy.sh topic or OneSignal free web push | New-order alerts on the iPhone (Phase 0 picks the default) |
 | Scheduled jobs | Apps Script time-driven triggers | Reminders and weekly Sheet backups |

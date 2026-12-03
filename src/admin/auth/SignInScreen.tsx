@@ -19,7 +19,7 @@ interface SignInScreenProps {
 
 const codeIsValid = (code: string) => authPairRedeemPayloadSchema.shape.code.safeParse(code).success;
 
-/** The baker's sign-in (plan Section 5.2): Google for the shop owner, or a pairing code from a signed-in device. */
+/** The baker's sign-in (plan Section 5.2): Google for the shop's account or an added one (D-124), or a pairing code from a signed-in device. */
 export function SignInScreen({ shopId, googleClientId }: SignInScreenProps) {
   const [error, setError] = useState<string | null>(null);
   const online = useNetwork().online;
@@ -51,7 +51,7 @@ export function SignInScreen({ shopId, googleClientId }: SignInScreenProps) {
         <Title order={1}>Baker sign-in</Title>
         <Text c="dimmed">
           {googleClientId
-            ? 'Click the Google button below to sign in. Use the Google account that owns this shop. The button shows your name before you sign in; that only means your browser knows your Google account.'
+            ? 'Click the Google button below to sign in. Use the shop’s Google account or one added in its Sheet. The button shows your name before you sign in; that only means your browser knows your Google account.'
             : 'Use a pairing code from a device that’s already signed in.'}
         </Text>
       </Stack>

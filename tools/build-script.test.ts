@@ -109,7 +109,7 @@ describe('build:script', () => {
       clearContent() { cells.splice(row - 1, rows); return this; },
     });
     const sheet = { getLastRow: () => cells.length, getRange: (row: number, _c: number, rows: number) => range(row, rows) };
-    const book = { getName: () => 'Crumb & Co', getSheetByName: () => sheet, insertSheet: () => sheet };
+    const book = { getName: () => 'Crumb & Co', getSheetByName: (name: string) => (name === 'Sessions' ? sheet : null), insertSheet: () => sheet };
     const script = loadInFakeAppsScript(await bundleShopScript(CLIENT_ID), {
       SpreadsheetApp: { getActiveSpreadsheet: () => book },
       Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }) },

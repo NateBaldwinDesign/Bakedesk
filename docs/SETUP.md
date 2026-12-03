@@ -64,7 +64,7 @@ Menu names may shift slightly; the Google guide is "Get started with the Google 
    - Authorized JavaScript origins, add all four: `https://natebaldw.in`, `http://localhost`, `http://localhost:5173`, `http://localhost:5174`. Google sign-in only works from these exact addresses. If `npm run dev` prints another port (5173 was busy), add that one too, or close the other dev server.
    - Leave "Authorized redirect URIs" empty. Click **Create**.
 6. Copy the **Client ID** (it ends in `.apps.googleusercontent.com`). Google also shows a client secret: BakeDesk does not use it, so do not share or save it anywhere in the project.
-7. **Audience > Test users > Add users:** add the Google account that owns your shop. Leave the app in **Testing**; do not publish. With one shop, only you sign in, and publishing would require a homepage and privacy policy page. (Testing mode's 7-day limit applies to long-term access tokens, which BakeDesk does not use.)
+7. **Audience > Test users > Add users:** add the Google account that owns your shop, and anyone you list in `admin_emails` (see **Let a second person sign in**). Leave the app in **Testing**; do not publish. Only these test users can sign in, and publishing would require a homepage and privacy policy page. (Testing mode's 7-day limit applies to long-term access tokens, which BakeDesk does not use.)
 8. Save the client ID as the `GOOGLE_CLIENT_ID` repository variable (see above).
 
 ### 🔧 Set up your shop
@@ -104,6 +104,7 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
    Script 0.49.0 needs only steps 1 and 4: **Settings > Storefront content > Top of your storefront** can show a map pin and your town, like Prescott Valley, AZ, under the buttons (D-118). Update the script before turning it on; an older script won't accept the save.
    Script 0.50.0 needs steps 1 and 4, then run `setup` once (it adds two Goods columns). New files go into a tidier Drive layout: **Goods** (a folder per good, with its recipe and a **Photos** folder), **Customer inspiration** (a folder per order), **Storefront** (logo, hero and Our story photos, with **Drops** and **Gallery** inside) and **Backups**. The main folder is called "BakeDesk - " and your shop name, and follows it when you change it (D-120). Your existing photos and recipes stay where they are and keep working; you can drag them into the new folders in Drive if you like. If you made the main folder yourself, BakeDesk can't rename it; rename it in Drive.
    Script 0.51.0 needs steps 1 to 4: the new `appsscript.json` adds permission to manage your calendars, so run `authorize` and approve it. Then turn on **Settings > Google Calendar** to put confirmed orders and drops on your calendar (D-122). For delivery routes, set your **Pickup address** under **Settings > Storefront content**; routes start and end there.
+   Script 0.52.0 needs steps 1 and 4, then run `setup` once: it adds the `admin_emails` row to your Settings tab, so a second Google account can sign in (see **Let a second person sign in** below). Up to 6 devices now stay signed in (D-124).
 5. Run `setup` once (or tap **Set up my Sheet** if the app shows it), so your Sheet gets any new tabs or columns.
    Script 0.27.0 needs this step: `setup` adds two Orders columns and turns on the daily customer reminders (8 am). Choose which reminders to send under **Settings > Alerts > Customer reminders**.
    Script 0.32.0 needs this step too: `setup` adds the **Drops** tab and a `drop_id` column on Orders. Until you run it, the script stops with a message about a missing tab.
@@ -121,9 +122,36 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 
 ### 🔧 Sign in and pair your iPhone
 
-1. Open the site, tap **Baker sign-in** at the bottom of the storefront, and use **Sign in with Google** with the shop owner's account. Any other account is refused.
+1. Open the site, tap **Baker sign-in** at the bottom of the storefront, and use **Sign in with Google** with the shop's account (the one the shop script runs as) or an account listed in `admin_emails` (next section). Any other account is refused.
 2. The Home Screen app on an iPhone keeps its own storage, separate from Safari. To sign it in, open admin on a signed-in device, go to **Settings > Pair a device**, and type the 8-character code in the app's sign-in screen within 5 minutes. Each code works once.
-3. Sign-in lasts 30 days from the last time you use it. Up to 3 devices stay signed in; signing in on a fourth signs out the one used least recently. **Settings > Sign out of this device** ends it right away. Sessions are listed (as hashes, never the real key) in the **Sessions** tab of your Sheet; deleting a row there signs that device out.
+3. Sign-in lasts 30 days from the last time you use it. Up to 6 devices stay signed in; signing in on a seventh signs out the one used least recently. **Settings > Sign out of this device** ends it right away. Sessions are listed (as hashes, never the real key) in the **Sessions** tab of your Sheet; deleting a row there signs that device out.
+
+### 🔧 Let a second person sign in
+
+The shop's own Google account can always sign in. To let one more person in too (for example the owner and the baker, D-124):
+1. In the shop's Sheet, open the **Settings** tab and find the row whose key is `admin_emails` (run `setup` if it isn't there). Type their Gmail address in its **value** cell. For more than one, put commas between them.
+2. In Google Cloud, add the same address under **Google Auth Platform > Audience > Test users** (step 7 of "Get the Google client ID"). Google won't let them sign in otherwise.
+3. They sign in with Google as usual. To remove someone, clear their address and delete their rows in the **Sessions** tab.
+
+### 🔧 Move the shop to another Google account
+
+Use this to move from a test shop to the real one (for example, from the owner's account to the baker's). The shop always uses the Sheet, Drive, calendar, email and Maps allowance of the Google account that deploys the script. Nothing in the code points at a particular account, so the move is done by building the shop again **while signed in as the new account**. Nothing is copied over: the new shop starts empty.
+
+**Switch off the old shop first** (while the site still points at it):
+1. In the app, open **Settings > Google Calendar** and turn sync off. This takes BakeDesk's events off the old calendar. If an empty "BakeDesk" calendar is left in that Google Calendar, delete it there.
+2. In the old shop's Apps Script, open **Triggers** (the clock icon on the left) and delete `dailyReminders` and `weeklyBackup`. Otherwise they keep sending reminders and making backups from the old Sheet.
+3. **Deploy > Manage deployments**, choose the web app and click **Archive**.
+
+**Build the new shop, signed in as the new account.** Use a private (incognito) window signed in only to that account, so Google doesn't mix up the two:
+4. Create a blank Google Sheet named after the shop. Open **File > Settings** and set the **Time zone** to where the shop is (for example Phoenix for Arizona). Order dates, reminders and calendar events follow it.
+5. Follow **Set up your shop** above, steps 2 to 5 (paste the script, paste `appsscript.json` as in "Updating the script later" step 2, run `authorize`, deploy, copy the **Web app URL**). Then run `setup`.
+6. In the new Sheet's **Settings** tab, put the other person's Gmail in `admin_emails` (see **Let a second person sign in**).
+
+**Point the site at the new shop, signed in as yourself:**
+7. In Google Cloud, add the new account under **Audience > Test users** if it isn't there.
+8. Change the `SHOP_URL` repository variable to the new **Web app URL**, run **Actions > Verify and deploy > Run workflow**, and refresh your `.env.local` with the Terminal command in "Site settings".
+9. Sign in with each account and pair each iPhone again (old sign-ins don't carry over). Fill in **Settings > Brand** (shop name), payment methods, **Settings > Storefront content > Pickup address** (delivery routes start there) and **Settings > Alerts**, and turn on **Settings > Google Calendar** if you want it. Alerts go to the new shop's account.
+10. When the new shop works, delete the old test Sheet and its "BakeDesk - …" folder in the old account's Drive.
 
 The app name comes from `displayName` in `package.json`.
 

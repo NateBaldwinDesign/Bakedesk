@@ -15,7 +15,7 @@ import { ShopError, type ShopEnv } from './Env';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const SESSION_DAYS = 30;
-export const MAX_SESSIONS = 3;
+export const MAX_SESSIONS = 6;
 /** Sliding expiry is saved at most this often, so most admin requests only read the Sessions tab. */
 const TOUCH_EVERY_MS = 60 * 60 * 1000;
 export const PAIR_CODE_SECONDS = 5 * 60;
@@ -121,6 +121,16 @@ function askGoogle(env: ShopEnv, idToken: string): unknown {
   }
 }
 
+/**
+ * The Google accounts allowed to sign in: the one the shop script runs as, plus any listed in the private
+ * `admin_emails` setting (D-124). Reads the Settings tab directly, so sign-in works before `setup` has made it.
+ */
+function allowedEmails(env: ShopEnv): Set<string> {
+  const listed = env.tabs.readRows('Settings').find((row) => (row.key ?? '').trim() === 'admin_emails')?.value ?? '';
+  const extra = listed.split(/[\s,;]+/).map((email) => email.trim().toLowerCase()).filter(Boolean);
+  return new Set([env.ownerEmail().toLowerCase(), ...extra]);
+}
+
 /** `auth.login`: trade a Google ID token for a shop session (plan Section 5.2, step 3). */
 export function login(payload: unknown, env: ShopEnv): SessionData {
   const { idToken, deviceLabel } = parse(authLoginPayloadSchema, payload, 'The sign-in request was not valid.');
@@ -138,8 +148,11 @@ export function login(payload: unknown, env: ShopEnv): SessionData {
   if (claims.aud !== clientId || !GOOGLE_ISSUERS.includes(claims.iss)) throw notConfirmed;
   if (claims.exp * 1000 <= env.now().getTime()) throw notConfirmed;
   if (!claims.email_verified) throw new ShopError('FORBIDDEN', 'Verify this Google account’s email address, then try again.');
-  if (claims.email.toLowerCase() !== env.ownerEmail().toLowerCase()) {
-    throw new ShopError('FORBIDDEN', 'Only the shop owner can sign in. Use the Google account that owns the shop’s Sheet.');
+  if (!allowedEmails(env).has(claims.email.toLowerCase())) {
+    throw new ShopError(
+      'FORBIDDEN',
+      'This Google account can’t sign in to this shop. Use the shop’s Google account, or ask the owner to add yours to admin_emails in the Settings tab.',
+    );
   }
   return startSession(env, deviceLabel);
 }

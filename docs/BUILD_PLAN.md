@@ -174,7 +174,7 @@ Browsers load the code from GitHub Pages, then call the baker's own script, whic
 | Shop backend | One Google Apps Script web app bound to the baker's Sheet (Execute as: Me, Access: Anyone) | The shop's private API: reads, writes, business rules, theme generation, email, push, Drive and Docs work |
 | Database | The baker's Google Sheet | Source of truth, editable by hand, including the shop's accent color |
 | Files | Folders in the baker's Drive; recipes as Google Docs | Goods photos, inspiration photos, recipes, PDF receipts, backups |
-| Identity | Google Identity Services with one shared OAuth client ID (scopes: openid and email only) | Proves who is signing in; the shop script accepts only the shop owner's email |
+| Identity | Google Identity Services with one shared OAuth client ID (scopes: openid and email only) | Proves who is signing in; the shop script accepts only the shop owner's email and any in `admin_emails` (D-124) |
 | Email | Apps Script `MailApp` from the baker's Gmail | Owner alerts, customer invoices and reminders |
 | Push | ntfy.sh topic or OneSignal free web push | New-order alerts on the iPhone (Phase 0 picks the default) |
 | Scheduled jobs | Apps Script time-driven triggers | Reminders and weekly Sheet backups |
@@ -313,7 +313,7 @@ A **shop** = one Google Sheet + one Drive folder tree + one Apps Script web app 
 
 1. 🔧 The app owner creates one free Google Cloud project and one OAuth 2.0 Web client ID, with the site origin as an authorized JavaScript origin and only the `openid` and `email` scopes. It is public by design and lives in the `GOOGLE_CLIENT_ID` repository variable; the site build reads it, and `npm run build:script` bakes it into the script bundle as a constant. (Confirm Google's current consent-screen and verification rules for these basic scopes before launch.)
 2. The admin login screen loads Google Identity Services and shows the sign-in button. On success the browser holds an ID token (JWT).
-3. The browser calls the shop's `auth.login` with the token. The script verifies it with Google's token-info endpoint and checks that `aud` equals the client ID, the token is unexpired, `email_verified` is true, and `email` equals `Session.getEffectiveUser().getEmail()`, which is the shop owner. No allowlist is needed. One admin per shop in v1; a staff allowlist is a later extension.
+3. The browser calls the shop's `auth.login` with the token. The script verifies it with Google's token-info endpoint and checks that `aud` equals the client ID, the token is unexpired, `email_verified` is true, and `email` equals `Session.getEffectiveUser().getEmail()`, which is the shop owner, or is listed in the private `admin_emails` Settings row (D-124: the owner and the baker both sign in to one shop).
 4. The script creates a random 256-bit session token, stores only its SHA-256 hash in the Sessions tab with a 30-day sliding expiry (at most 3 active sessions), and returns the raw token once.
 5. The browser keeps the token in `localStorage`, keyed by shop ID, and sends it in every admin request body. ID tokens last about an hour, which is why a server session is used.
 6. Sign out deletes the session row and the local token.

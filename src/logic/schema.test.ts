@@ -27,9 +27,13 @@ describe('schema', () => {
 
   it('keeps private settings off the storefront', () => {
     const publicKeys = defaultSettings(context).filter((s) => s.public).map((s) => s.key);
-    for (const key of ['order_counter', 'site_url', 'backup_last_at', 'notify_email_on', 'drive_root_id', 'venmo_handle', 'schema_version']) {
+    for (const key of ['order_counter', 'site_url', 'backup_last_at', 'notify_email_on', 'drive_root_id', 'venmo_handle', 'schema_version', 'admin_emails']) {
       expect(publicKeys).not.toContain(key);
     }
+  });
+
+  it('adds a blank, private admin_emails row for extra sign-in accounts', () => {
+    expect(defaultSettings(context).find((s) => s.key === 'admin_emails')).toEqual({ key: 'admin_emails', value: '', public: false });
   });
 
   it('finds missing columns by name, ignoring order, extra columns and stray spaces', () => {

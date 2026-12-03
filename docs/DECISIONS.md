@@ -1036,3 +1036,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Size:** the loader is now in every first load (about 1 KB): storefront 227.0 KB, admin 232.6 KB, invoice 206.9 of 210 KB.
 - **Assumptions (owner away, made in autopilot):** in-page for admin (tabs stay usable), one admin phrase, the customer wording above, and the 0.3 s wait.
 - **Date:** 2026-12-03
+
+## D-124 Move the shop to the baker's Google account; a second account can sign in (HANDOFF-01)
+- **Context:** Everything so far ran in the owner's own Google account as a test. The real shop moves to the baker's account (her Sheet, Drive, calendar and email), and both the owner and the baker want to sign in to admin. The test data is not kept (owner's choice).
+- **Decision (owner's choices):** No code points at a particular Sheet or Drive: the shop script lives in a Sheet and runs as the account that deploys it, so the move is done by building the shop while signed in as her (steps in `docs/SETUP.md`, "Move the shop to another Google account"). Sign-in accepts the account the script runs as plus any address in a new private Settings row, `admin_emails` (blank by default; commas, semicolons, spaces or new lines between addresses; capital letters ignored). It is edited in the Sheet only, not in the app. Alerts still go only to the script's own account. Up to 6 devices stay signed in (was 3), since two people now sign in.
+- **Security:** Google still confirms every sign-in (audience, issuer, expiry, verified email). Only someone who can edit her Sheet can add an address, and the row is private (never in the storefront reply). Sign-in reads the Settings tab directly, so a brand-new Sheet allows only the script's own account until `setup` runs. Each added person must also be a test user on the Google client.
+- **Calendar and routes (D-122):** Unchanged. After the move they use her calendar and her Maps allowance; turn calendar sync off in the old test shop first so its events are cleared from the owner's calendar.
+- **Consequences:** Script 0.52.0. `setup` adds the `admin_emails` row; no schema-version change (setup already adds missing keys).
+- **Date:** 2026-12-03

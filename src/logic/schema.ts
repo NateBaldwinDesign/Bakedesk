@@ -164,6 +164,8 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('calendar_target', 'bakedesk'),
     own('calendar_id'),
     own('calendar_synced_at'),
+    /** Extra Google accounts that may sign in to admin, besides the account the shop script runs as (D-124). */
+    own('admin_emails'),
     own('script_version', scriptVersion),
     own('schema_version', String(SCHEMA_VERSION)),
   ];
