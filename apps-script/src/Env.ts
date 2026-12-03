@@ -72,6 +72,8 @@ export interface ShopEnv {
     folderUsable(folderId: string): boolean;
     /** Makes a folder inside `parentId`, or at the top of My Drive when it is null. Returns its ID. */
     createFolder(name: string, parentId: string | null): string;
+    /** Gives a folder BakeDesk made a new name. */
+    renameFolder(folderId: string, name: string): void;
     /** Saves a JPEG or PNG (base64) in the folder, shared as "anyone with the link can view". Returns the file ID. */
     saveImage(folderId: string, name: string, base64: string, mimeType?: 'image/jpeg' | 'image/png'): string;
     /** True when the file exists, isn't in the trash and BakeDesk may use it. */

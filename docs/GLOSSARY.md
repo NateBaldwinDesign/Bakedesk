@@ -34,7 +34,7 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Button color** | Whether buttons use the accent as adjusted for easy spotting (**Adjusted**) or the baker's exact color (**My color**), chosen separately for light and dark mode. | `exact_buttons_light`, `exact_buttons_dark` |
 | **Color scheme** | Light or dark. Follows the phone's setting unless the person picks one on that device. | `ColorSchemeName` |
 | **Drop** | A planned bake the baker opens for ordering: chosen goods, a pickup date and an order window. Drop orders skip review and are paid straight away. | `Drop`, `dropId` |
-| **Drop photo** | The optional picture behind a drop's name at the top of the storefront while the drop is showing. Saved in Drive under Photos/Drops. | `photoUrl`, `photo_file_id` |
+| **Drop photo** | The optional picture behind a drop's name at the top of the storefront while the drop is showing. Saved in Drive under Storefront/Drops. | `photoUrl`, `photo_file_id` |
 | **Hero image** | The optional wide photo across the top of the storefront. It shows whenever no drop is open; an open drop's **Drop hero** takes its place. Set on Settings > Storefront content and saved in the shop's Drive folder (SF-02). | `heroUrl`, `coverUrl`, `cover_file_id` |
 | **Drop hero** | The top of the storefront while a drop is open or coming up: the drop's name, dates, message and photo, with **Shop the drop**. | `DropHero` |
 | **Order window** | When a drop takes orders: from its open day to its close day. | `opensOn`, `closesOn` |

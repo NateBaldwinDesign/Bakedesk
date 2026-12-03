@@ -245,17 +245,17 @@ describe('order.submit inspiration photos (P5-T01 part 4)', () => {
   const cake = [{ goodId: 'g5', qty: 1, note: '' }];
   const savedPhotos = (env: TestEnv) => [...env.files.entries()].filter(([, item]) => !item.folder);
 
-  it('saves up to 3 photos in Drive under Photos/Inspiration, link-shared, and lists them on the order', async () => {
+  it('saves up to 3 photos in Drive under Customer inspiration/{order number}, link-shared, and lists them on the order', async () => {
     const { env, ok, orders } = await shop();
     ok({ lines: cake, photos: [PHOTO, PHOTO, PHOTO] });
     const photos = savedPhotos(env);
     expect(photos.map(([, item]) => item.name)).toEqual(['2026-0001-photo-1.jpg', '2026-0001-photo-2.jpg', '2026-0001-photo-3.jpg']);
     expect(photos.every(([, item]) => item.linkShared && !item.trashed)).toBe(true);
     const folder = env.files.get(photos[0]![1].parentId ?? '');
-    expect(folder?.name).toBe('Inspiration');
-    expect(env.files.get(folder?.parentId ?? '')?.name).toBe('Photos');
+    expect(folder?.name).toBe('2026-0001');
+    expect(env.files.get(folder?.parentId ?? '')?.name).toBe('Customer inspiration');
     expect(orders()[0]?.photo_file_ids).toBe(photos.map(([id]) => id).join(','));
-    expect(env.tabs.readRows('Settings').find((row) => row.key === 'drive_inspiration_id')?.value).toBe(photos[0]![1].parentId);
+    expect(env.tabs.readRows('Settings').find((row) => row.key === 'drive_customer_photos_id')?.value).toBe(folder?.parentId);
   });
 
   it('ignores photos when no chosen good allows them', async () => {

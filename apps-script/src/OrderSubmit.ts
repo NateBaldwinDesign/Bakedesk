@@ -18,7 +18,7 @@ import { questionsFor } from '../../src/logic/questions';
 import { boolCell, centsToDollars } from '../../src/logic/sheetCells';
 import { orderSubmitPayload, phoneDigits, requestDateText, MIN_FILL_MS, type OrderSubmitData, type OrderSubmitInput } from '../../src/logic/storefrontContracts';
 import { orderTotals, unitPrice } from '../../src/logic/totals';
-import { shopFolder } from './DriveFolders';
+import { orderPhotosFolder } from './DriveFolders';
 import { droppedQty, readDrops } from './Drops';
 import { ShopError, type ShopEnv } from './Env';
 import { readGoods } from './Goods';
@@ -242,7 +242,7 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
     for (const key of keys) env.cache.put(key, '1', PER_CONTACT_SECONDS);
     clearStorefrontCache(env);
     logLine(env, 'info', 'order.submit', `New ${drop ? `drop order (${drop.name})` : 'request'} ${orderNumber} from ${input.customer.name} on the storefront.`);
-    const photoFolder = photosAllowed && input.photos.length > 0 ? shopFolder(env, 'drive_inspiration_id', ['Photos', 'Inspiration']) : null;
+    const photoFolder = photosAllowed && input.photos.length > 0 ? orderPhotosFolder(env, orderNumber) : null;
     return { orderId, orderNumber, orderToken, total: totals?.total ?? null, photoFolder, lines, soldOut, dropName: drop?.name ?? '' };
   });
 

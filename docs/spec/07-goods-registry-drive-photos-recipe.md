@@ -3,10 +3,14 @@
 Every good is one row in the Goods tab, with its photo in Drive and its recipe in Google Docs, so the baker can use all of it in Google's own apps with or without BakeDesk. The app creates and manages these assets; it never locks them in.
 
 ```
-BakeDesk - {Business}/        created by setup(), next to the Sheet
-  Photos/Goods/               link-view, unlisted
-  Photos/Inspiration/         link-view, unguessable IDs
-  Recipes/                    private Google Docs, one per good
+BakeDesk - {Shop name}/       renamed when the shop name changes (D-120)
+  Goods/{good name}/          one folder per good, renamed with the good; its recipe Doc (private) sits here
+    Photos/                   the baker's photos of that good, link-view, unlisted
+  Customer inspiration/
+    {order number}/           the customer's inspiration photos, link-view, unguessable IDs
+  Storefront/                 logo, hero and Our story photos, link-view
+    Drops/                    drop photos
+    Gallery/                  gallery uploads
   Receipts/                   private PDF invoices and receipts
   Backups/                    weekly copies of the Sheet
 ```
@@ -14,7 +18,7 @@ BakeDesk - {Business}/        created by setup(), next to the Sheet
 | Asset | Stored as | Usable without the app |
 | --- | --- | --- |
 | Good's details | A row in the Goods tab | Edit, filter and sort in Sheets |
-| Photo | Image in `Photos/Goods`; `image_file_id` and `image_url` in the row | Open or replace in Drive; show in Sheets with an `IMAGE()` formula in a `*_preview` column the script never overwrites |
+| Photo | Image in `Goods/{good}/Photos`; `image_file_id` and `image_url` in the row | Open or replace in Drive; show in Sheets with an `IMAGE()` formula in a `*_preview` column the script never overwrites |
 | Recipe method | Google Doc in `Recipes`; `recipe_doc_id` and `recipe_url` in the row | Edit, comment, share and print in Docs |
 | Ingredient quantities | `RecipeIngredients` rows | Scale and total in Sheets |
 | Orders | `Orders` and `OrderItems` tabs | Pivot tables and charts in Sheets |
@@ -24,7 +28,7 @@ BakeDesk - {Business}/        created by setup(), next to the Sheet
 
 1. The baker taps 'Add photo' (a Mantine `FileButton` that accepts `image/*`, so iPhone offers the camera or library).
 2. The browser resizes to at most 1,600 px on the long side as JPEG at quality 0.8 and shows a preview.
-3. `goods.uploadImage` sends the base64 image. The script saves it in `Photos/Goods` as `{good-name}-{id}.jpg`, sets sharing to 'anyone with the link can view', and returns `image_file_id` and `image_url`.
+3. `goods.uploadImage` sends the base64 image. The script saves it in `Goods/{good}/Photos` as `{good-name}-{id}.jpg`, sets sharing to 'anyone with the link can view', and returns `image_file_id` and `image_url`.
 4. `image_url` is `https://drive.google.com/thumbnail?id=FILE_ID&sz=w1000`, with `https://lh3.googleusercontent.com/d/FILE_ID=w1000` as the fallback. Spike S5 (Section 12) decides which one loads reliably from the GitHub Pages site inside an installed iPhone app.
 5. Replacing a photo uploads the new file and trashes the old one. Deleting a good never deletes its Drive files unless the baker confirms.
 6. `goods.linkImage` accepts a pasted Drive link, extracts the file ID, confirms the script can read it, switches it to link-view and stores the ID. This lets a baker reuse photos already in Drive.

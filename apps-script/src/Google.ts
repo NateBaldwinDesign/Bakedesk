@@ -147,6 +147,9 @@ const driveFiles: ShopEnv['drive'] = {
   },
   createFolder: (name, parentId) =>
     Drive.Files.create({ name, mimeType: FOLDER_TYPE, ...(parentId ? { parents: [parentId] } : {}) }, undefined, { fields: 'id' }).id,
+  renameFolder: (folderId, name) => {
+    Drive.Files.update({ name }, folderId);
+  },
   saveImage: (folderId, name, base64, mimeType = 'image/jpeg') => {
     const blob = Utilities.newBlob(Utilities.base64Decode(base64), mimeType, name);
     const { id } = Drive.Files.create({ name, parents: [folderId], mimeType }, blob, { fields: 'id' });

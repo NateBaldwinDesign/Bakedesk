@@ -198,7 +198,7 @@ function RecipeDoc({ shopId, good, writeBlocked }: { shopId: string; good: GoodR
     return (
       <Stack gap="sm" align="flex-start">
         <Text size="sm" c="dimmed">
-          Make a Google Doc for the method and notes. It starts with the yield and ingredients above, is saved in the Recipes folder in your Drive and stays private to
+          Make a Google Doc for the method and notes. It starts with the yield and ingredients above, is saved in this good’s folder in your Drive (BakeDesk, then Goods) and stays private to
           you.
         </Text>
         <Button onClick={() => create.mutate()} loading={create.isPending} disabled={writeBlocked}>

@@ -4,7 +4,7 @@ import { goodsUploadImagePayload, type GoodsSaveData } from '../../src/logic/goo
 import { ShopError, type ShopEnv } from './Env';
 import { goodsData } from './Goods';
 import { clearStorefrontCache } from './Settings';
-import { shopFolder } from './DriveFolders';
+import { goodPhotosFolder } from './DriveFolders';
 import { logLine, parsePayload, updateRow } from './Table';
 
 const goodRow = (env: ShopEnv, goodId: string) =>
@@ -27,7 +27,7 @@ export function uploadGoodImage(payload: unknown, env: ShopEnv): GoodsSaveData {
   const { goodId, image } = parsePayload(goodsUploadImagePayload, payload);
   const { folderId, name } = env.withLock(() => {
     const row = goodRow(env, goodId) ?? notFound();
-    return { folderId: shopFolder(env, 'drive_goods_photos_id', ['Photos', 'Goods']), name: fileName(row.name ?? '', goodId) };
+    return { folderId: goodPhotosFolder(env, goodId), name: fileName(row.name ?? '', goodId) };
   });
 
   const fileId = env.drive.saveImage(folderId, name, image);

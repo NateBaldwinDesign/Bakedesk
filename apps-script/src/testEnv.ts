@@ -137,6 +137,11 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
         return item !== undefined && item.folder && !item.trashed;
       },
       createFolder: (name, parentId) => addDriveItem(env, { name, parentId, folder: true, trashed: false, linkShared: false }),
+      renameFolder: (folderId, name) => {
+        const item = env.files.get(folderId);
+        if (!item?.folder) throw new Error(`Folder not found: ${folderId}`);
+        item.name = name;
+      },
       saveImage: (folderId, name) => addDriveItem(env, { name, parentId: folderId, folder: false, trashed: false, linkShared: true }),
       fileUsable: (fileId) => {
         const item = env.files.get(fileId);

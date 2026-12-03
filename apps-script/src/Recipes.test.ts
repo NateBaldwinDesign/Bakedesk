@@ -69,7 +69,7 @@ describe('goods.saveIngredients (P3-T01 part 3)', () => {
 });
 
 describe('goods.createRecipeDoc', () => {
-  it('makes a private Doc in the Recipes folder and links it to the good', async () => {
+  it('makes a private Doc in the good’s own folder and links it to the good (D-120)', async () => {
     const { env, call, goodId, setting, goodRow } = await shopWithGood();
     call('goods.saveIngredients', { goodId, yieldQty: 2, yieldUnit: 'loaves', ingredients: [{ ingredient: 'Flour', qty: 1000, unit: 'g' }] });
 
@@ -77,9 +77,9 @@ describe('goods.createRecipeDoc', () => {
     expect(errorText(reply)).toBe('');
     const docId = goodRow().recipe_doc_id ?? '';
     const doc = env.files.get(docId);
-    expect(doc).toMatchObject({ name: 'Recipe: Sourdough', parentId: setting('drive_recipes_id'), folder: false, linkShared: false });
+    expect(doc).toMatchObject({ name: 'Recipe: Sourdough', parentId: goodRow().folder_id, folder: false, linkShared: false });
     expect(doc?.content).toContain('<td>Flour</td><td>1,000</td>');
-    expect(env.files.get(setting('drive_recipes_id'))).toMatchObject({ name: 'Recipes', parentId: setting('drive_root_id') });
+    expect(env.files.get(goodRow().folder_id ?? '')).toMatchObject({ name: 'Sourdough', parentId: setting('drive_goods_id') });
     expect(goodRow().recipe_url).toBe(`https://docs.google.com/document/d/${docId}/edit`);
     expect(goodsSaveDataSchema.parse(dataOf(reply)).goods.find((good) => good.goodId === goodId)?.recipeDocId).toBe(docId);
   });

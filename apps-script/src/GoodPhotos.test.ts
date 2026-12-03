@@ -17,7 +17,7 @@ async function shopWithGood() {
 }
 
 describe('goods.uploadImage (P3-T01 part 2)', () => {
-  it('makes the Drive folders, saves a link-shared photo and records it on the good', async () => {
+  it('makes Goods/{good}/Photos, saves a link-shared photo there and records it on the good (D-120)', async () => {
     const { env, call, goodId, setting, goodRow } = await shopWithGood();
     env.cache.put(STOREFRONT_CACHE_KEY, 'old', 60);
 
@@ -26,15 +26,15 @@ describe('goods.uploadImage (P3-T01 part 2)', () => {
     const data = goodsSaveDataSchema.parse((reply as { data: unknown }).data);
 
     const root = env.files.get(setting('drive_root_id'));
-    const goodsFolder = env.files.get(setting('drive_goods_photos_id'));
     expect(root).toMatchObject({ name: 'BakeDesk - Your shop', parentId: null, folder: true, linkShared: false });
-    expect(goodsFolder).toMatchObject({ name: 'Goods', folder: true });
-    expect(env.files.get(goodsFolder?.parentId ?? '')).toMatchObject({ name: 'Photos', parentId: setting('drive_root_id') });
+    expect(env.files.get(setting('drive_goods_id'))).toMatchObject({ name: 'Goods', folder: true, parentId: setting('drive_root_id') });
+    expect(env.files.get(goodRow().folder_id ?? '')).toMatchObject({ name: 'Lemon Tart!', folder: true, parentId: setting('drive_goods_id') });
+    expect(env.files.get(goodRow().photos_folder_id ?? '')).toMatchObject({ name: 'Photos', folder: true, parentId: goodRow().folder_id });
 
     const fileId = goodRow().image_file_id ?? '';
     expect(env.files.get(fileId)).toMatchObject({
       name: `lemon-tart-${goodId}.jpg`,
-      parentId: setting('drive_goods_photos_id'),
+      parentId: goodRow().photos_folder_id,
       linkShared: true,
     });
     expect(goodRow().image_url).toBe(`https://drive.google.com/thumbnail?id=${fileId}&sz=w1000`);
@@ -55,15 +55,19 @@ describe('goods.uploadImage (P3-T01 part 2)', () => {
   });
 
   it('makes the folders again when the baker trashed them', async () => {
-    const { env, call, goodId, setting } = await shopWithGood();
+    const { env, call, goodId, setting, goodRow } = await shopWithGood();
     call('goods.uploadImage', { goodId, image: JPEG });
     const oldRoot = setting('drive_root_id');
-    env.drive.trash(setting('drive_goods_photos_id'));
+    env.drive.trash(goodRow().folder_id ?? '');
+    env.drive.trash(goodRow().photos_folder_id ?? '');
+    env.drive.trash(setting('drive_goods_id'));
     env.drive.trash(oldRoot);
 
     expect(errorText(call('goods.uploadImage', { goodId, image: JPEG }))).toBe('');
     expect(setting('drive_root_id')).not.toBe(oldRoot);
-    expect(env.drive.folderUsable(setting('drive_goods_photos_id'))).toBe(true);
+    expect(env.drive.folderUsable(goodRow().photos_folder_id ?? '')).toBe(true);
+    expect(env.files.get(goodRow().folder_id ?? '')?.parentId).toBe(setting('drive_goods_id'));
+    expect(env.files.get(setting('drive_goods_id'))?.parentId).toBe(setting('drive_root_id'));
   });
 
   it('still saves the new photo when the old one can’t be trashed, and notes it in the Log tab', async () => {

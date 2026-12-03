@@ -1004,3 +1004,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:** The owner raised both limits to 240 KB ("Just up the budget perhaps? it's not that much more"). The invoice limit stays at 210 KB. New screens still load lazily.
 - **Tried:** moving `@floating-ui` into its own file made every page download it earlier, so it was dropped.
 - **Date:** 2026-12-05
+
+## D-120 Tidier Drive folders
+- **Context:** The owner found two "Photos" folders (one holding Goods, one holding Inspiration) and a layout that was hard to follow. Each kind of file made its whole folder path on first use, so shared parents like Photos were made twice. The main folder kept the name it had on day one.
+- **Decision (owner's layout):** `BakeDesk - {shop name}/` holds `Goods/{good name}/` (the good's recipe Doc, and a `Photos/` folder for the baker's photos), `Customer inspiration/{order number}/`, `Storefront/` (logo, hero, Our story) with `Drops/` and `Gallery/` inside, and `Backups/`. A folder's parent is looked up and reused, never made twice. Folder IDs live in Settings (`drive_goods_id`, `drive_customer_photos_id`, `drive_storefront_id`, `drive_storefront_drops_id`, `drive_storefront_gallery_id`, plus the existing `drive_root_id` and `drive_backups_id`) and on each good's row (`folder_id`, `photos_folder_id`; schema 9). Saving a new shop name renames the main folder; renaming a good renames its folder. A rename that fails is noted in the Log and never stops the save.
+- **Assumptions (owner away, made in autopilot):** only new files use the new layout; existing files are not moved (moving needs the owner's OK, card DRIVE-02). Gallery uploads go in `Storefront/Gallery`. Old Settings keys (`drive_goods_photos_id`, `drive_recipes_id`, `drive_inspiration_id`, ...) are no longer written but are left in the Sheet, not deleted.
+- **Limits:** BakeDesk can only rename folders it made (`drive.file` access). A main folder the baker made by hand must be renamed in Drive.
+- **Consequences:** Script 0.50.0: paste, deploy, run `setup` once for the two Goods columns.
+- **Date:** 2026-12-05

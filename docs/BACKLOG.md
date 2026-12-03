@@ -111,6 +111,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 | PERF-01 | Faster page switching: a thin progress line at the top when a page takes over 0.15 s to open; a bakery loader (carrot, wheat, egg, bread, cake) on the admin's very first open only; the admin quietly downloads every screen's code after its lists; the storefront quietly downloads the good panel and order form once the menu shows; card and thumbnail photos load smaller (640 px and 200 px). Storefront to order form went from about 0.6 s to under 0.03 s on a slow phone connection. Details in D-117 |
 | SF-12 | Shop location in the hero: **Show your location** under Settings > Storefront content > Top of your storefront adds a map pin and the baker's town (like Prescott Valley, AZ) to the quick facts on the shop and drop heroes. Off by default. Script 0.49.0. Details in D-118 |
 | BUDGET-01 | Admin and storefront first-load size limits raised to 240 KB so the site deploys again (admin was 231.5 KB, storefront 226.6 KB). Details in D-119 |
+| DRIVE-01 | Tidier Drive folders: "BakeDesk - {shop name}" (renamed with the shop name) holding **Goods/{good}/** (recipe Doc, plus **Photos/**; renamed with the good), **Customer inspiration/{order number}/**, **Storefront/** (logo, hero, Our story) with **Drops/** and **Gallery/**, and **Backups/**. Only one of each folder is made, so no more two "Photos" folders. New files only; existing files stay put | `apps-script/src/DriveFolders.ts` and its callers, `Goods.ts`, `Settings.ts`, `src/logic/schema.ts` (Goods `folder_id`, `photos_folder_id`; schema 9); script 0.50.0 (paste, deploy, run `setup`). Details in D-120. **Owner check:** upload a good photo and make a recipe, upload a hero and a drop photo, place a test order with an inspiration photo, rename a good and the shop, then check the folders in Drive |
 
 ## Next
 
@@ -196,6 +197,11 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 ### P1-T11 Remaining skills ✅ Done
 - **Goal:** write the skills not yet created: `sheet-schema-change`, `storefront-and-invoice`, `print-report`, `drive-and-docs-assets`, `security-review`, `onboarding-docs` (owner setup guide). Write each one just before the first card that needs it.
 - **Done:** all six written in `.claude/skills/` and listed in `AGENTS.md`. Update each one when its first card starts if the code has moved on.
+
+### DRIVE-02 Tidy existing Drive files (needs owner OK)
+- **Why:** DRIVE-01 puts only new files in the new folders. Photos and recipes made before script 0.50.0 stay in the old Photos and Recipes folders.
+- **Do:** an opt-in **Tidy my Drive folders** button that moves (never copies or deletes) each good's photo and recipe, the logo, hero, Our story, drop, gallery and inspiration photos into the new folders, then trashes the old folders only if they are empty. Links keep working because file IDs don't change.
+- **Ask first:** this moves the baker's existing Drive files (AGENTS.md: stop and ask).
 
 ## Baker feedback (from Bakesy)
 

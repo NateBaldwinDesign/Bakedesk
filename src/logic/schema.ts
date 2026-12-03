@@ -6,7 +6,7 @@ import { DEFAULT_ACCENT, DEFAULT_TINT } from './theme';
 import { DEFAULT_EMAIL_SIGNOFF } from './email';
 
 /** Bump when a tab or column is added, so `setup` can record which layout the Sheet has. */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 /** Settings rows an older version made and setup now removes: ntfy (D-069), then Telegram phone alerts (D-113). */
 export const RETIRED_SETTINGS = [
@@ -32,7 +32,7 @@ export const TABS = {
     'yield_qty', 'yield_unit', 'allergens', 'internal_notes', 'sellable', 'status', 'price_type', 'price',
     'unit_label', 'pieces_per_unit', 'min_qty', 'max_qty', 'qty_step', 'options_json', 'allow_inspiration_photos',
     'featured', 'available_dates', 'available_weekdays', 'stock_mode', 'stock', 'instant_invoice', 'sort',
-    'tag_ids', 'show_ingredients', ...STAMPS,
+    'tag_ids', 'show_ingredients', 'folder_id', 'photos_folder_id', ...STAMPS,
   ],
   Faq: ['faq_id', 'question', 'answer', 'sort', 'active', ...STAMPS],
   RecipeIngredients: ['good_id', 'line_no', 'ingredient', 'qty', 'unit', 'note'],
@@ -149,12 +149,13 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('email_header_style', 'band'),
     own('email_signoff', DEFAULT_EMAIL_SIGNOFF),
     own('email_background', 'page'),
+    /** Drive folders (D-120). Older keys (drive_goods_photos_id, drive_recipes_id, ...) may remain in a Sheet, unused. */
     own('drive_root_id'),
-    own('drive_goods_photos_id'),
-    own('drive_drop_photos_id'),
-    own('drive_gallery_photos_id'),
-    own('drive_inspiration_id'),
-    own('drive_recipes_id'),
+    own('drive_goods_id'),
+    own('drive_customer_photos_id'),
+    own('drive_storefront_id'),
+    own('drive_storefront_drops_id'),
+    own('drive_storefront_gallery_id'),
     own('drive_receipts_id'),
     own('drive_backups_id'),
     own('backup_last_at'),

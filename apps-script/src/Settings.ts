@@ -9,6 +9,7 @@ import { EMAIL_BUTTON_COLORS, EMAIL_HEADER_COLORS, EMAIL_HEADER_STYLES, EMAIL_SI
 import { ShopError, type ShopEnv } from './Env';
 import { HERO_LOCATION_MAX } from '../../src/logic/storefrontContracts';
 import { appendRow, readTable, logLine, logSkipped, parsePayload } from './Table';
+import { readSetting, renameFolder, rootFolderName } from './DriveFolders';
 import { normalizeAccent, normalizeTint, shopTheme as themeFor, themeCacheKey, THEME_CACHE_SECONDS } from './Theme';
 
 /** The cache key for the public storefront reply; every setup-data write removes it. */
@@ -258,6 +259,9 @@ export function saveSettings(payload: unknown, env: ShopEnv): SettingsData {
     const oldAccent = shopAccent(env, current).accentColor;
     const oldTint = resolveTint(current.tint_color).tint;
     putSettings(env, clean, publicKeys);
+    if (clean.business_name !== undefined && clean.business_name.trim() !== (current.business_name ?? '').trim()) {
+      renameFolder(env, readSetting(env, 'drive_root_id'), rootFolderName(clean.business_name), 'settings.save');
+    }
     oldKey = themeCacheKey(oldAccent, oldTint, resolveExactButtons(current));
     newKey = themeCacheKey(clean.accent_color ?? oldAccent, clean.tint_color ?? oldTint, resolveExactButtons({ ...current, ...clean }));
   });

@@ -1,7 +1,7 @@
 /**
  * The storefront Gallery (SF-R03, D-116): `gallery.list`, `gallery.add`, `gallery.remove` and `gallery.reorder`.
  * Each Gallery row points at a good; `image_file_id` is a photo uploaded for the gallery, or blank to use the good's
- * own photo. Uploads live in Drive `Photos/Gallery`; removing a row trashes its upload.
+ * own photo. Uploads live in Drive `Storefront/Gallery`; removing a row trashes its upload.
  */
 import { z } from 'zod';
 import { photoUrlFor } from '../../src/logic/drive';
@@ -90,7 +90,7 @@ export function addGalleryPhoto(payload: unknown, env: ShopEnv): GalleryListData
     if (input.image === '' && httpsOnly(found.imageUrl) === '') {
       throw new ShopError('BAD_REQUEST', `${found.name} has no photo yet. Upload one for the gallery instead.`);
     }
-    return { good: found, folderId: input.image === '' ? '' : shopFolder(env, 'drive_gallery_photos_id', ['Photos', 'Gallery']) };
+    return { good: found, folderId: input.image === '' ? '' : shopFolder(env, 'gallery') };
   });
   const galleryId = newId(env, 'gal');
   const fileId = input.image === '' ? '' : env.drive.saveImage(folderId, `${galleryId}.jpg`, input.image);

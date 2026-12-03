@@ -28,7 +28,7 @@
 
 **BlockedDates:** `date, reason`
 
-**Drops** (pre-orders, D-082): `drop_id, name, message, pickup_date, opens_on, closes_on, goods_json, ended`. `goods_json` lists each good with optional `minQty`, `maxQty` and `qty` (how many in all). An order from a drop stores its `drop_id`. Since DR-01 (D-088) it also has `photo_file_id` (the drop photo in Photos/Drops), each `goods_json` item has `featured`, drops may not overlap, and the storefront shows one drop: an open drop's hero, its Featured items and its goods replace the cover, Featured and Menu; an upcoming drop gets a teaser hero. Settings key `storefront_requests` (default FALSE) turns storefront Requests on; while off, goods outside a drop offer only Message to order.
+**Drops** (pre-orders, D-082): `drop_id, name, message, pickup_date, opens_on, closes_on, goods_json, ended`. `goods_json` lists each good with optional `minQty`, `maxQty` and `qty` (how many in all). An order from a drop stores its `drop_id`. Since DR-01 (D-088) it also has `photo_file_id` (the drop photo in Storefront/Drops), each `goods_json` item has `featured`, drops may not overlap, and the storefront shows one drop: an open drop's hero, its Featured items and its goods replace the cover, Featured and Menu; an upcoming drop gets a teaser hero. Settings key `storefront_requests` (default FALSE) turns storefront Requests on; while off, goods outside a drop offer only Message to order.
 
 **Messages** (Message to order, D-083): `message_id, good_id, good_name, name, email, phone, message, answered, created_at, updated_at`. Written by the public `message.send`; the baker reads them on Settings > Messages.
 

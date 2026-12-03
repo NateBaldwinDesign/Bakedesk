@@ -7,7 +7,7 @@ import {
   type RecipePreviewData,
 } from '../../src/logic/goodsContracts';
 import { recipeDocHtml, recipeDocUrl } from '../../src/logic/recipe';
-import { shopFolder } from './DriveFolders';
+import { goodFolder } from './DriveFolders';
 import { ShopError, type ShopEnv } from './Env';
 import { goodsData, readIngredients } from './Goods';
 import { appendRows, parsePayload, updateRow } from './Table';
@@ -62,7 +62,7 @@ export function createRecipeDoc(payload: unknown, env: ShopEnv): GoodsSaveData {
     const goodName = good?.name ?? (row.name ?? '').trim();
     const lines = readIngredients(env, 'goods.createRecipeDoc').filter((line) => line.goodId === goodId);
     return {
-      folderId: shopFolder(env, 'drive_recipes_id', ['Recipes']),
+      folderId: goodFolder(env, goodId),
       name: `Recipe: ${goodName}`,
       html: recipeDocHtml({ name: goodName, yieldQty: good?.yieldQty ?? null, yieldUnit: good?.yieldUnit ?? '', ingredients: lines }),
     };

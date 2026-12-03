@@ -169,7 +169,7 @@ export function uploadDropPhoto(payload: unknown, env: ShopEnv): DropsListData {
   const { dropId, image } = parsePayload(dropsUploadPhotoPayload, payload);
   const { folderId, name } = env.withLock(() => ({
     name: photoName(sheetDrop(env, dropId).name, dropId),
-    folderId: shopFolder(env, 'drive_drop_photos_id', ['Photos', 'Drops']),
+    folderId: shopFolder(env, 'drops'),
   }));
   const fileId = env.drive.saveImage(folderId, name, image);
   let oldFileId = '';

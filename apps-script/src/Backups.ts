@@ -25,7 +25,7 @@ function sheetTabs(env: ShopEnv): BackupTab[] {
 export function runBackup(env: ShopEnv): BackupRunData {
   return env.withLock(() => {
     const backedUpOn = dateInTimezone(env.now(), env.timezone());
-    const folderId = shopFolder(env, 'drive_backups_id', ['Backups']);
+    const folderId = shopFolder(env, 'backups');
     const name = `${NAME_START}${backedUpOn}`;
     const fileId = env.drive.createSheet(folderId, name, sheetTabs(env));
 

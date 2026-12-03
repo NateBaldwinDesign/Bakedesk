@@ -26,7 +26,7 @@ describe('settings.uploadLogo and settings.removeLogo (SF-01)', () => {
     const data = settingsDataSchema.parse((reply as { data: unknown }).data);
 
     const fileId = setting('logo_file_id');
-    expect(env.files.get(fileId)).toMatchObject({ name: 'logo.png', parentId: setting('drive_root_id'), linkShared: true });
+    expect(env.files.get(fileId)).toMatchObject({ name: 'logo.png', parentId: setting('drive_storefront_id'), linkShared: true });
     expect(data.settings.logo_file_id).toBe(fileId);
     expect(env.cache.get(STOREFRONT_CACHE_KEY)).toBeNull();
     expect(env.tabs.readRows('Settings').find((row) => row.key === 'logo_file_id')?.public).toMatch(/TRUE/i);
@@ -91,7 +91,7 @@ describe('settings.uploadHero and settings.removeHero (SF-02)', () => {
     const data = settingsDataSchema.parse((reply as { data: unknown }).data);
 
     const fileId = setting('cover_file_id');
-    expect(env.files.get(fileId)).toMatchObject({ name: 'hero.jpg', parentId: setting('drive_root_id'), linkShared: true });
+    expect(env.files.get(fileId)).toMatchObject({ name: 'hero.jpg', parentId: setting('drive_storefront_id'), linkShared: true });
     expect(data.settings.cover_file_id).toBe(fileId);
     expect(env.cache.get(STOREFRONT_CACHE_KEY)).toBeNull();
     expect(env.tabs.readRows('Settings').find((row) => row.key === 'cover_file_id')?.public).toMatch(/TRUE/i);
@@ -147,7 +147,7 @@ describe('settings.uploadAboutPhoto and settings.removeAboutPhoto (SF-R06)', () 
 
     expect(errorText(call('settings.uploadAboutPhoto', { image: JPEG }))).toBe('');
     const first = setting('about_image_file_id');
-    expect(env.files.get(first)).toMatchObject({ name: 'about.jpg', parentId: setting('drive_root_id'), linkShared: true });
+    expect(env.files.get(first)).toMatchObject({ name: 'about.jpg', parentId: setting('drive_storefront_id'), linkShared: true });
     expect(env.cache.get(STOREFRONT_CACHE_KEY)).toBeNull();
     expect(env.tabs.readRows('Settings').find((row) => row.key === 'about_image_file_id')?.public).toMatch(/TRUE/i);
 

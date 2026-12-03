@@ -42,7 +42,7 @@ function trashOld(env: ShopEnv, photo: ShopPhoto, action: string, fileId: string
 /** Saves the picture in the shop's Drive folder, points Settings at it and trashes the one it replaced. */
 function uploadPhoto(env: ShopEnv, photo: ShopPhoto, action: string, image: string): SettingsData {
   const png = PNG_BASE64.test(image);
-  const folderId = env.withLock(() => shopFolder(env, 'drive_root_id', []));
+  const folderId = env.withLock(() => shopFolder(env, 'storefront'));
   const fileId = env.drive.saveImage(folderId, `${photo.file}.${png ? 'png' : 'jpg'}`, image, png ? 'image/png' : 'image/jpeg');
   let oldFileId = '';
   try {

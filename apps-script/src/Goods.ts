@@ -15,6 +15,7 @@ import { ShopError, type ShopEnv } from './Env';
 import { clearStorefrontCache } from './Settings';
 import { listCategories, listTags } from './SetupData';
 import { appendRow, logSkipped, newId, parsePayload, readTable, updateRow, type TableRead } from './Table';
+import { renameFolder } from './DriveFolders';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const listOf = (text: string) => text.split(/[,|]/).map((part) => part.trim()).filter((part) => part !== '');
@@ -232,7 +233,11 @@ export function saveGood(payload: unknown, env: ShopEnv): GoodsSaveData {
     const tagIds = [...new Set(good.tagIds)].filter((id) => knownTags.has(id));
     const cells = { ...goodCells(good, tagIds), updated_at: stamp };
     if (goodId) {
+      const before = env.tabs.readRows('Goods').find((row) => (row.good_id ?? '').trim() === goodId);
       updateRow(env, 'Goods', 'good_id', goodId, cells);
+      if (before && (before.name ?? '').trim() !== good.name.trim()) {
+        renameFolder(env, (before.folder_id ?? '').trim(), good.name.trim(), 'goods.save');
+      }
     } else {
       goodId = newId(env, 'good');
       const sort = existing.reduce((max, row) => Math.max(max, row.sort + 1), 1);
