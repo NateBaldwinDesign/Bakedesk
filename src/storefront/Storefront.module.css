@@ -368,6 +368,27 @@
   border-radius: var(--mantine-radius-lg);
 }
 
+/*
+ * On phones the hero photo runs edge to edge under the header at a fixed height, cropped to fill (D-121).
+ * The negative margins match .inner's side padding and .hero's top padding.
+ */
+.hero .heroPhoto {
+  aspect-ratio: auto;
+  height: 20rem;
+  max-height: none;
+  margin-top: calc(clamp(2rem, 6vw, 5.5rem) * -1);
+  margin-left: calc(max(var(--mantine-spacing-md), env(safe-area-inset-left)) * -1);
+  margin-right: calc(max(var(--mantine-spacing-md), env(safe-area-inset-right)) * -1);
+  border-radius: 0;
+  transition: margin 300ms ease, border-radius 300ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero .heroPhoto {
+    transition: none;
+  }
+}
+
 .heroPhoto img {
   display: block;
   width: 100%;
@@ -480,6 +501,13 @@
   .heroPhoto {
     order: 0;
     max-height: none;
+  }
+
+  .hero .heroPhoto {
+    aspect-ratio: 4 / 5;
+    height: auto;
+    margin: 0;
+    border-radius: var(--mantine-radius-lg);
   }
 
   .chipRow {

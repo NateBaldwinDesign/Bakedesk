@@ -1012,3 +1012,9 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Limits:** BakeDesk can only rename folders it made (`drive.file` access). A main folder the baker made by hand must be renamed in Drive.
 - **Consequences:** Script 0.50.0: paste, deploy, run `setup` once for the two Goods columns.
 - **Date:** 2026-12-05
+
+## D-121 Phone hero photo is full-bleed (SF-13)
+- **Context:** On phones the hero photo sat inside the page margin with rounded corners and a 4:5 shape, so it looked small and boxed in.
+- **Decision:** Below the `sm` breakpoint the hero photo (store hero and drop hero, which share `.hero .heroPhoto`) breaks out of `.inner` with negative side margins that match its padding (safe areas included), pulls up over the hero's top padding to meet the header, has square corners and a fixed 20rem height with `object-fit: cover`. From `sm` up it keeps the old rounded, 4:5 look. Margin and corner changes ease over 300 ms; off with `prefers-reduced-motion`.
+- **Limits:** CSS can't animate a height to `auto` or a grid column change, so the height and the move to two columns still snap when crossing the breakpoint. The loading skeleton keeps its old shape (it isn't inside `.hero`).
+- **Date:** 2026-12-03
