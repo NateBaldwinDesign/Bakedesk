@@ -1,5 +1,5 @@
 /** Schedule > Drops: the baker's drops, open and upcoming first (BK-02, SC-01). */
-import { Alert, Badge, Button, Card, Group, Skeleton, Stack, Text } from '@mantine/core';
+import { Alert, Badge, Button, Card, Group, Stack, Text } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
@@ -10,6 +10,7 @@ import { STATUS_COLOR } from '../../theme/shopTheme';
 import { ScheduleHeader } from '../schedule/ScheduleHeader';
 import { useAdminContext } from '../shell/AdminShell';
 import { needsScriptUpdate, useDrops } from './dropsApi';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 const wrap = { overflowWrap: 'anywhere' } as const;
 
@@ -59,10 +60,7 @@ export function DropsScreen() {
   let body;
   if (drops.isPending) {
     body = (
-      <Stack gap="sm" aria-label="Loading your drops">
-        <Skeleton height={88} />
-        <Skeleton height={88} />
-      </Stack>
+      <BakeryLoader name="Loading your drops" />
     );
   } else if (drops.isError && !drops.data) {
     body = (

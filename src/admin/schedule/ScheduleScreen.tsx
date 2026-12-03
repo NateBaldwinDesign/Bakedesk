@@ -22,6 +22,7 @@ import { DeliveryRoute } from './DeliveryRoute';
 import { DropPickupRow, ordersText, ScheduleList, type Upcoming } from './ScheduleList';
 import { ordersDueOn, type ScheduleDrop } from './scheduleGroups';
 import { showSaved } from '../../components/savedToast';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 
@@ -280,10 +281,7 @@ export function ScheduleScreen() {
       <ScheduleHeader page="calendar" actions={<ViewSwitch view={view} onChange={changeView} />} />
 
       {schedule.isPending && (
-        <Stack gap="sm" aria-label="Loading your schedule">
-          <Skeleton height={44} />
-          <Skeleton height={320} />
-        </Stack>
+        <BakeryLoader name="Loading your schedule" />
       )}
       {schedule.isError && !data && (
         <Alert color={STATUS_COLOR.error} title="Couldn’t load your schedule">

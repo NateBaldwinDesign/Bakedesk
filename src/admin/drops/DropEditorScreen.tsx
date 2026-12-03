@@ -1,6 +1,6 @@
 /** Create or change a drop: name, message, photo, dates and goods with their limits and featured flag (BK-02, DR-01). */
 import { useState } from 'react';
-import { ActionIcon, Alert, Button, Card, Group, NativeSelect, SimpleGrid, Skeleton, Stack, Switch, Text, TextInput, Textarea } from '@mantine/core';
+import { ActionIcon, Alert, Button, Card, Group, NativeSelect, SimpleGrid, Stack, Switch, Text, TextInput, Textarea } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { modals } from '@mantine/modals';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -19,6 +19,7 @@ import { dropsKey, saveDrop, useDrops } from './dropsApi';
 import { DropPhoto } from './DropPhoto';
 import { dropsErrorText } from './DropsScreen';
 import { showSaved } from '../../components/savedToast';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 const wrap = { overflowWrap: 'anywhere' } as const;
 
@@ -207,10 +208,7 @@ export function DropEditorScreen() {
           </Stack>
         </Alert>
       ) : (
-        <Stack gap="sm" aria-label="Loading the drop">
-          <Skeleton height={60} />
-          <Skeleton height={120} />
-        </Stack>
+        <BakeryLoader name="Loading the drop" />
       )}
     </EditPage>
   );

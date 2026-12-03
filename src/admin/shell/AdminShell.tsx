@@ -19,13 +19,12 @@ import { useIsWideScreen } from './useIsWideScreen';
 import { usePrefetchAdminData } from './usePrefetchAdminData';
 import classes from './AdminShell.module.css';
 import { LiveUpdates } from './LiveUpdates';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 // Signed-in bakers never see it, so it loads only when needed (admin bundle budget, plan Section 11).
 const SignInScreen = lazy(() => import('../auth/SignInScreen').then((module) => ({ default: module.SignInScreen })));
 // Only wide screens need it, and it keeps Mantine's NavLink out of the admin's first load (D-043).
 const SideNav = lazy(() => import('./SideNav').then((module) => ({ default: module.SideNav })));
-// Only a first open with nothing saved on the device shows it (D-117).
-const BakeryLoader = lazy(() => import('../../components/BakeryLoader'));
 
 export const ADMIN_TABS = [
   { to: '/admin/orders', label: 'Orders', Icon: IconReceipt },
@@ -162,9 +161,7 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
         </div>
       </AppShell.Main>
       {coldStart && (
-        <Suspense fallback={null}>
-          <BakeryLoader />
-        </Suspense>
+        <BakeryLoader fullScreen label="Getting your shop ready…" />
       )}
     </AppShell>
   );

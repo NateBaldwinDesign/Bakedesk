@@ -1,12 +1,31 @@
+/* In a page: fills the page area so the page doesn't jump when its content arrives. */
 .screen {
-  position: fixed;
-  inset: 0;
-  z-index: var(--mantine-z-index-max);
   display: flex;
   align-items: center;
   justify-content: center;
+  min-height: 50vh;
+  padding: var(--mantine-spacing-xl) var(--mantine-spacing-md);
+}
+
+/* Whole screen: covers everything, clear of the notch and home bar. */
+.screen[data-full] {
+  position: fixed;
+  inset: 0;
+  z-index: var(--mantine-z-index-max);
+  min-height: 0;
   padding: env(safe-area-inset-top) var(--mantine-spacing-md) env(safe-area-inset-bottom);
   background: var(--mantine-color-body);
+}
+
+/* Fades in after a short wait, so a page that opens quickly doesn't flash the loader. */
+.content {
+  animation: appear 200ms ease-out 300ms both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 
 .icon {
@@ -30,6 +49,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .content,
   .icon {
     animation: none;
   }

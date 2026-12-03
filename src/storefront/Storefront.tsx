@@ -13,7 +13,6 @@ import {
   Paper,
   Rating,
   SimpleGrid,
-  Skeleton,
   Stack,
   Text,
   TextInput,
@@ -42,6 +41,7 @@ import { useShopIcon } from '../components/useShopIcon';
 import classes from './Storefront.module.css';
 import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
 import { usePreloadStorefrontCode } from './usePreloadStorefrontCode';
+import { BakeryLoader } from '../components/BakeryLoader';
 
 const GoodSheet = lazy(() => import('./GoodSheet').then((module) => ({ default: module.GoodSheet })));
 const ReviewForm = lazy(() => import('./ReviewForm').then((module) => ({ default: module.ReviewForm })));
@@ -419,26 +419,6 @@ export function StorefrontFooter({
   );
 }
 
-function Loading() {
-  return (
-    <Stack gap="xl" aria-busy="true" aria-label="Loading the menu">
-      <div className={classes.heroGrid} data-photo="">
-        <Stack gap="md" className={classes.heroWords}>
-          <Skeleton h={12} w="30%" />
-          <Skeleton h={48} w="90%" />
-          <Skeleton h={48} w="60%" />
-          <Skeleton h={44} w="12rem" />
-        </Stack>
-        <Skeleton className={classes.heroPhoto} />
-      </div>
-      <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
-        {[0, 1, 2].map((n) => (
-          <Skeleton key={n} h={200} />
-        ))}
-      </SimpleGrid>
-    </Stack>
-  );
-}
 
 /**
  * A rounded accent panel with one clear ask (SF-R01): it sends customers with something special in mind to the
@@ -510,14 +490,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const sheet = useGoodSheet();
 
   if (isPending) {
-    return (
-      <>
-        <Band>
-          <Loading />
-        </Band>
-        <StorefrontFooter name={fallbackName} band />
-      </>
-    );
+    return <BakeryLoader fullScreen label="Getting the menu ready…" />;
   }
   if (!data) {
     const message = error instanceof ApiError ? error.friendly : 'Something went wrong.';

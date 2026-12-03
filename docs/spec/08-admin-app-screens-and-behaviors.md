@@ -17,7 +17,7 @@ A bottom tab bar holds five tabs: **Orders**, **Schedule**, **Goods**, **Print**
 
 **Cross-cutting behavior:**
 
-- Use Mantine `Skeleton` loaders for the 1 to 3 second script cold start.
+- While a whole screen loads (the 1 to 3 second script cold start), show `BakeryLoader` in the page area; use Mantine `Skeleton` only for a part of a screen that is already open (D-123).
 - Status changes update the screen immediately and roll back with an error toast if the server rejects them; offer an undo toast for status changes (`@mantine/notifications`).
 - Confirm every destructive action (cancel, archive, delete) with a `@mantine/modals` confirm dialog whose confirm button uses the error color.
 - Show an offline banner and disable writes when offline; reads come from the persisted cache.

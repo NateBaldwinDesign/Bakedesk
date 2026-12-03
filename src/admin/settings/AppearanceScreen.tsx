@@ -6,7 +6,6 @@ import {
   ColorSwatch,
   Group,
   SegmentedControl,
-  Skeleton,
   Stack,
   Text,
   TextInput,
@@ -41,6 +40,7 @@ import { AppearancePreview } from './AppearancePreview';
 import { BackToMore } from './BackToMore';
 import { saveSettings, settingsKey, useShopSettings } from './settingsApi';
 import { showSaved } from '../../components/savedToast';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 /** The shop's own message when it explains the problem, otherwise a friendly one. */
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
@@ -389,11 +389,7 @@ export function AppearanceScreen() {
       ) : (
         <AppearancePage>
           {settings.isPending && (
-            <Stack gap="sm" aria-label="Loading your colors">
-              <Skeleton height={60} />
-              <Skeleton height={44} />
-              <Skeleton height={160} />
-            </Stack>
+            <BakeryLoader name="Loading your colors" />
           )}
           {settings.isError && !settings.data && (
             <Alert color={STATUS_COLOR.error} title="Couldn't load your colors">

@@ -441,7 +441,7 @@ A bottom tab bar holds five tabs: **Orders**, **Schedule**, **Goods**, **Print**
 
 **Cross-cutting behavior:**
 
-- Use Mantine `Skeleton` loaders for the 1 to 3 second script cold start.
+- While a whole screen loads (the 1 to 3 second script cold start), show `BakeryLoader` in the page area; use Mantine `Skeleton` only for a part of a screen that is already open (D-123).
 - Status changes update the screen immediately and roll back with an error toast if the server rejects them; offer an undo toast for status changes (`@mantine/notifications`).
 - Confirm every destructive action (cancel, archive, delete) with a `@mantine/modals` confirm dialog whose confirm button uses the error color.
 - Show an offline banner and disable writes when offline; reads come from the persisted cache.
@@ -506,7 +506,7 @@ Goods: Chocolate Chip Cookies ($18 per dozen, 12 pieces per dozen), Snickerdoodl
 
 ### 10.1 Customer storefront (`#/`, the home page)
 
-- Loads `storefront.get` (cached) behind a skeleton screen, and applies the shop theme it returns (Section 15.5). A sticky header bar shows the shop logo (if any), the shop name and the section links (SF-01); the hero image (`cover_file_id`, SF-02) sits above it and the tagline just below; an open drop's hero replaces it. The page also shows the announcement banner when on (text lined up with the page column; customers can close it with the button at its right, and it slides shut and stays closed for that text in the tab, SF-07), and a notice when orders are paused (menu stays visible, the request button is disabled).
+- Loads `storefront.get` (cached) behind the full-screen bakery loader (D-123), and applies the shop theme it returns (Section 15.5). A sticky header bar shows the shop logo (if any), the shop name and the section links (SF-01); the hero image (`cover_file_id`, SF-02) sits above it and the tagline just below; an open drop's hero replaces it. The page also shows the announcement banner when on (text lined up with the page column; customers can close it with the button at its right, and it slides shut and stays closed for that text in the tab, SF-07), and a notice when orders are paused (menu stays visible, the request button is disabled).
 - **Page order:** header, announcement, Featured items, the menu by category, About, Reviews (the baker's picks and a **Write a review** button, D-116), Gallery (3 to 6 photos, D-116), Policies and FAQ (FAQ as an `Accordion`), Contact and social links, then a footer with the shop name and a small 'Baker sign-in' link to `#/admin`. Sections with no content are hidden. The header's tab-style links jump to Featured items, Menu, About, FAQ and Contact (buttons that scroll; hash links would fight the router) and underline the section in view. On phones they sit behind a menu button that opens a side drawer. Featured goods also stay in the Menu.
 - The shop logo is also the browser tab icon and the iPhone Home Screen icon (SF-01). The installed-app icon on Android and desktop stays the BakeDesk icon, because the web app manifest is fixed when the site is built.
 - Goods grid in the baker's `sort` order, one part per category, with filter chips: one category (or All) and any number of tags, where a good must have every picked tag, plus **Clear filters** and a message when nothing matches. The filters live in the page address so they survive a visit to a good (BK-08). Images load lazily from each good's `image_url` at a fixed aspect ratio with alt text. Price display: fixed price as the price, variable as 'starting at', none as 'ask the baker'.
@@ -718,7 +718,7 @@ Use the Mantine component before writing a custom one. Custom components live in
 | Reorder goods and FAQ | A drag handle per row (package to be approved) plus 'Move up' and 'Move down' `ActionIcon`s |
 | Photo picker and preview | `FileButton`, `Image` with a fallback, `AspectRatio` |
 | Zoomable inspiration photos | `Modal` with `fullScreen` |
-| Loaders | `Skeleton` |
+| Loaders | `BakeryLoader` (`src/components/`) for a whole page; `Skeleton` for a part of an open page (D-123) |
 | Toasts and undo | `@mantine/notifications` |
 | Confirm dialogs | `@mantine/modals` |
 | Copy link, Zelle contact | `CopyButton` |

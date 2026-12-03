@@ -17,7 +17,7 @@ description: Use when building an admin screen under src/admin/. Covers routes, 
 ## State matrix
 | State | Show |
 | --- | --- |
-| Loading | `Skeleton` shaped like the content |
+| Loading | Whole page: `<BakeryLoader name="Loading your …" />` from `src/components/`. A part of an open page: `Skeleton` shaped like the content (D-123) |
 | Empty | A short sentence and the next action button |
 | Error | `Alert` with `friendlyError(error)` and a Try again button |
 | Offline | Cached data with the offline banner; writes disabled |

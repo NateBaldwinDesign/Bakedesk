@@ -11,7 +11,6 @@ import {
   NumberInput,
   Radio,
   SegmentedControl,
-  Skeleton,
   Stack,
   Switch,
   Text,
@@ -47,6 +46,7 @@ import { emailNote, ordersKey, saveOrder, siteUrl, useEditorData, useOrder } fro
 import { ContentBusy } from '../../components/ContentBusy';
 import { EditPage } from '../../components/EditPage';
 import { showSaved } from '../../components/savedToast';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const CUSTOMER_LIST_ID = 'bd-customer-names';
@@ -563,11 +563,7 @@ export function OrderEditorScreen() {
     );
   } else if (!editor.data || (needsOrder && !order.data)) {
     body = (
-      <Stack gap="sm" aria-label="Loading the order form">
-        <Skeleton height={36} width="50%" />
-        <Skeleton height={180} />
-        <Skeleton height={220} />
-      </Stack>
+      <BakeryLoader name="Loading the order form" />
     );
   } else {
     return <OrderForm shopId={shopId} editor={editor.data} order={needsOrder ? order.data : undefined} />;

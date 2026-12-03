@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Skeleton, Stack, Switch, Text, Title } from '@mantine/core';
+import { Alert, Button, Group, Stack, Switch, Text, Title } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { ApiError, friendlyError } from '../../api/client';
@@ -12,6 +12,7 @@ import { useAdminContext } from '../shell/AdminShell';
 import { BackToMore } from './BackToMore';
 import { saveAlerts, sendTestAlert, settingsKey, useShopSettings } from './settingsApi';
 import { showSaved } from '../../components/savedToast';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => {
   if (error instanceof ApiError && error.code === 'NOT_FOUND') {
@@ -154,11 +155,7 @@ export function AlertsScreen() {
   return (
     <AlertsPage>
       {settings.isPending && (
-        <Stack gap="sm" aria-label="Loading your alert settings">
-          <Skeleton height={60} />
-          <Skeleton height={60} />
-          <Skeleton height={44} />
-        </Stack>
+        <BakeryLoader name="Loading your alert settings" />
       )}
       {settings.isError && !settings.data && (
         <Alert color={STATUS_COLOR.error} title="Couldn’t load your alert settings">

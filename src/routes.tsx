@@ -1,15 +1,12 @@
-import { Button, Center, Group, Loader, Text } from '@mantine/core';
+import { Button, Group, Text } from '@mantine/core';
 import { createHashRouter, Link, Navigate, Outlet, useLocation, useParams, useRouteError, useSearchParams, type RouteObject } from 'react-router';
 import { ScreenPlaceholder } from './components/ScreenPlaceholder';
 import { RouteProgress } from './components/RouteProgress';
 import { StandalonePage } from './components/StandalonePage';
+import { BakeryLoader } from './components/BakeryLoader';
 
 function Loading() {
-  return (
-    <Center p="xl">
-      <Loader aria-label="Loading" />
-    </Center>
-  );
+  return <BakeryLoader fullScreen name="Loading" />;
 }
 
 /** Somewhere to go other than the broken screen, since Reload reopens the same one. */

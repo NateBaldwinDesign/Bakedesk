@@ -6,7 +6,6 @@ import {
   Group,
   Radio,
   SegmentedControl,
-  Skeleton,
   Stack,
   Text,
   TextInput,
@@ -37,6 +36,7 @@ import { BackToMore } from './BackToMore';
 import classes from './EmailsScreen.module.css';
 import { saveSettings, sendTestEmail, settingsKey, useShopSettings } from './settingsApi';
 import { showSaved } from '../../components/savedToast';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => {
   if (error instanceof ApiError && error.code === 'NOT_FOUND') {
@@ -333,11 +333,7 @@ export function EmailsScreen() {
   return (
     <EmailsPage>
       {settings.isPending && (
-        <Stack gap="sm" aria-label="Loading your email settings">
-          <Skeleton height={44} />
-          <Skeleton height={120} />
-          <Skeleton height={300} />
-        </Stack>
+        <BakeryLoader name="Loading your email settings" />
       )}
       {settings.isError && !settings.data && (
         <Alert color={STATUS_COLOR.error} title="Couldn’t load your email settings">

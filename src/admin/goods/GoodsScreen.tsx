@@ -11,7 +11,6 @@ import {
   NativeSelect,
   SegmentedControl,
   SimpleGrid,
-  Skeleton,
   Stack,
   Switch,
   Text,
@@ -36,6 +35,7 @@ import { setGoodFeatured, storeGoods, useGoods } from './goodsApi';
 import { ReorderGoods } from './ReorderGoods';
 import { GOODS_STATUS_LABELS, GOODS_STATUS_TITLES, GOODS_STATUS_VIEWS, readGoodsStatus, type GoodsStatusView } from './goodsViewParam';
 import { PHOTO_WIDTH, photoAtWidth } from '../../logic/drive';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const wrap = { overflowWrap: 'anywhere' } as const;
@@ -140,11 +140,7 @@ export function GoodsScreen() {
   let body;
   if (goods.isPending) {
     body = (
-      <SimpleGrid cols={{ base: 1, xs: 2, lg: 3 }} spacing="sm" aria-label="Loading goods">
-        <Skeleton height={96} />
-        <Skeleton height={96} />
-        <Skeleton height={96} />
-      </SimpleGrid>
+      <BakeryLoader name="Loading goods" />
     );
   } else if (goods.isError && !goods.data) {
     body = (

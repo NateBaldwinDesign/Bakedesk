@@ -1,6 +1,6 @@
 /** Photo link test: shows each good's photo in both link styles so the baker can tell which one loads on the iPhone (spike P0-S5). */
 import { useState } from 'react';
-import { Alert, Badge, Button, Card, Group, Image, SimpleGrid, Skeleton, Stack, Text, Title } from '@mantine/core';
+import { Alert, Badge, Button, Card, Group, Image, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { IconChevronLeft } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
@@ -8,6 +8,7 @@ import { DRIVE_FILE_ID, drivePhotoUrl, type PhotoLinkStyle } from '../../logic/d
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
 import { useGoods } from './goodsApi';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const STYLE_NAMES: Record<PhotoLinkStyle, string> = { thumbnail: 'Style A', lh3: 'Style B' };
@@ -53,7 +54,7 @@ export function PhotoCheckScreen() {
 
   let body;
   if (goods.isPending) {
-    body = <Skeleton height={200} aria-label="Loading photos" />;
+    body = <BakeryLoader name="Loading photos" />;
   } else if (goods.isError && !goods.data) {
     body = (
       <Alert color={STATUS_COLOR.error} title="Couldn’t load your goods">

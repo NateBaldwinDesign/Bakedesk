@@ -3,7 +3,7 @@
  * like "Gluten free". Both are turned off rather than deleted, so goods never lose them.
  */
 import { useState } from 'react';
-import { ActionIcon, Alert, Badge, Box, Button, Card, Group, Skeleton, Stack, Text, Title } from '@mantine/core';
+import { ActionIcon, Alert, Badge, Box, Button, Card, Group, Stack, Text, Title } from '@mantine/core';
 import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { IconArrowDown, IconArrowUp, IconPlus } from '@tabler/icons-react';
 import { ApiError, friendlyError } from '../../api/client';
@@ -25,6 +25,7 @@ import {
 } from './categoriesApi';
 import { NameSheet, type NameValues } from './NameSheet';
 import { showSaved } from '../../components/savedToast';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 
@@ -84,10 +85,7 @@ function ListSection({ noun, title, intro, empty, query, items, withDescription 
         {intro}
       </Text>
       {query.isPending && (
-        <Stack gap="sm" aria-label={`Loading your ${title.toLowerCase()}`}>
-          <Skeleton height={60} />
-          <Skeleton height={60} />
-        </Stack>
+        <BakeryLoader name={`Loading your ${title.toLowerCase()}`} />
       )}
       {query.isError && query.data === undefined && (
         <Alert color={STATUS_COLOR.error} title={`Couldn’t load your ${title.toLowerCase()}`}>

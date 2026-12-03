@@ -1028,3 +1028,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** Script 0.51.0 needs the new `appsscript.json` (adds the calendar permission) and `authorize` run again. Order summaries now carry `delivery`.
 - **Assumptions (autopilot):** The Maps service needs no extra permission (its docs list none). All-day events are placed by date at noon in the script's time zone so they don't slip a day.
 - **Date:** 2026-12-06
+
+## D-123 The bakery loader for whole pages (UI-LD01)
+- **Context:** The owner found grey skeleton blocks unfriendly when a whole page loads, especially when the storefront reloads, and asked for the bakery loader (D-117) instead. Skeletons are still fine for a part of a page that is already open.
+- **Decision:** `BakeryLoader` takes a `label` (the words under the icon, default "Just a moment…"), a `name` (what screen readers hear, such as "Loading orders") and `fullScreen`. Full screen: the storefront ("Getting the menu ready…"), order form ("Getting the order form ready…"), order page ("Finding your order…"), the first-load route fallback and the admin cold start ("Getting your shop ready…"). In the page area: every admin screen whose main content is loading. Its words and icon fade in after 0.3 s so fast pages don't flash it; off with reduced motion. This replaces D-117's "customers never see it".
+- **Skeletons kept** for parts of an open page: the FAQ list in Storefront content, the print report, the delivery route, a day's orders, the recipe preview, the good's calendar and the gallery.
+- **Size:** the loader is now in every first load (about 1 KB): storefront 227.0 KB, admin 232.6 KB, invoice 206.9 of 210 KB.
+- **Assumptions (owner away, made in autopilot):** in-page for admin (tabs stay usable), one admin phrase, the customer wording above, and the 0.3 s wait.
+- **Date:** 2026-12-03

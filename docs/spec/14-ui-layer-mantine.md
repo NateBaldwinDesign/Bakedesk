@@ -56,7 +56,7 @@ Use the Mantine component before writing a custom one. Custom components live in
 | Reorder goods and FAQ | A drag handle per row (package to be approved) plus 'Move up' and 'Move down' `ActionIcon`s |
 | Photo picker and preview | `FileButton`, `Image` with a fallback, `AspectRatio` |
 | Zoomable inspiration photos | `Modal` with `fullScreen` |
-| Loaders | `Skeleton` |
+| Loaders | `BakeryLoader` (`src/components/`) for a whole page; `Skeleton` for a part of an open page (D-123) |
 | Toasts and undo | `@mantine/notifications` |
 | Confirm dialogs | `@mantine/modals` |
 | Copy link, Zelle contact | `CopyButton` |

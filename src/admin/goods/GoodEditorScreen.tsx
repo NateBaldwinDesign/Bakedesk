@@ -41,6 +41,7 @@ import { findByName, saveCategory, saveTag, storeCategories, storeTags } from '.
 import { NameSheet, type NameValues } from '../settings/NameSheet';
 import classes from './GoodEditor.module.css';
 import { showSaved } from '../../components/savedToast';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
@@ -497,11 +498,7 @@ export function GoodEditorScreen() {
   let body: ReactNode;
   if (goods.isPending) {
     body = (
-      <Stack gap="sm" aria-label="Loading the good">
-        <Skeleton height={36} width="50%" />
-        <Skeleton height={44} />
-        <Skeleton height={240} />
-      </Stack>
+      <BakeryLoader name="Loading the good" />
     );
   } else if (goods.isError && !goods.data) {
     body = (

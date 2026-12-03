@@ -7,7 +7,6 @@ import {
   Button,
   Group,
   SegmentedControl,
-  Skeleton,
   Stack,
   Text,
   TextInput,
@@ -25,6 +24,7 @@ import { OrderRows } from './OrderRow';
 import { useOrders } from './ordersApi';
 import { ORDER_VIEW_LABELS, ORDER_VIEW_TITLES, readOrderView } from './orderViewParam';
 import { SetupChecklist } from './SetupChecklist';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 
@@ -111,11 +111,7 @@ export function OrdersList() {
         />
       </Stack>
       {orders.isPending ? (
-        <Stack gap="sm" aria-label="Loading orders">
-          <Skeleton height={112} />
-          <Skeleton height={112} />
-          <Skeleton height={112} />
-        </Stack>
+        <BakeryLoader name="Loading orders" />
       ) : orders.isError && !orders.data ? (
         <Alert color={STATUS_COLOR.error} title="Couldn’t load your orders">
           <Stack gap="sm" align="flex-start">

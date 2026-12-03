@@ -45,6 +45,7 @@ import { StorefrontFooter } from './Storefront';
 import { storefrontKey, useStorefront } from './storefrontApi';
 import { useCart } from './useCart';
 import classes from './Storefront.module.css';
+import { BakeryLoader } from '../components/BakeryLoader';
 
 const STEP_TITLES: Record<RequestStep, string> = {
   day: 'Choose a day',
@@ -96,11 +97,7 @@ export function RequestPage({ shopId }: { shopId: string }) {
 
   let body;
   if (isPending) {
-    body = (
-      <Text aria-busy="true" c="dimmed">
-        Loading…
-      </Text>
-    );
+    body = <BakeryLoader fullScreen label="Getting the order form ready…" />;
   } else if (!data) {
     body = (
       <Stack gap="md">

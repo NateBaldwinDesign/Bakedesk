@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ActionIcon, Alert, Button, Card, Group, Skeleton, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { ActionIcon, Alert, Button, Card, Group, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +14,7 @@ import { BackToMore } from './BackToMore';
 import { saveSettings, settingsKey, useShopSettings } from './settingsApi';
 import { ShopAboutPhoto } from './ShopHero';
 import { ShopLogo } from './ShopLogo';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 /** The shop's own message when it explains the problem, otherwise a friendly one. */
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
@@ -214,11 +215,7 @@ export function BrandScreen() {
   return (
     <BrandPage>
       {settings.isPending && (
-        <Stack gap="sm" aria-label="Loading your brand">
-          <Skeleton height={120} />
-          <Skeleton height={44} />
-          <Skeleton height={120} />
-        </Stack>
+        <BakeryLoader name="Loading your brand" />
       )}
       {settings.isError && (
         <Alert color={STATUS_COLOR.error} title="Couldn’t load your brand">

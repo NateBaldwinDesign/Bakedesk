@@ -7,8 +7,21 @@ import classes from './BakeryLoader.module.css';
 export const BAKERY_ICONS = [IconCarrot, IconWheat, IconEgg, IconBread, IconCake] as const;
 export const BAKERY_ICON_MS = 700;
 
-/** The admin's start-up screen when this device has nothing saved yet: ingredients turning into baked goods. */
-export default function BakeryLoader() {
+/**
+ * The loader for a whole page or screen: ingredients turning into baked goods (D-117, D-123).
+ * `fullScreen` covers everything (first loads, customer pages); otherwise it fills the page area under the admin's tabs.
+ * Parts of an already open page keep using `Skeleton`.
+ */
+export default function BakeryLoader({
+  label = 'Just a moment…',
+  name,
+  fullScreen = false,
+}: {
+  label?: string;
+  /** What screen readers hear, when it should say more than the label (for example "Loading orders"). */
+  name?: string;
+  fullScreen?: boolean;
+}) {
   const still = useReducedMotion();
   const [step, setStep] = useState(0);
 
@@ -20,13 +33,17 @@ export default function BakeryLoader() {
 
   const Icon = BAKERY_ICONS[step];
   return (
-    <div className={classes.screen} role="status">
-      <Stack align="center" gap="md">
+    <div className={classes.screen} data-full={fullScreen ? '' : undefined} role="status" aria-busy="true" aria-label={name}>
+      <Stack align="center" gap="md" className={classes.content}>
         <span key={step} className={classes.icon} data-step={step}>
           <Icon aria-hidden size={64} stroke={1.5} />
         </span>
-        <Text fw={600}>Getting your shop ready…</Text>
+        <Text fw={600} ta="center">
+          {label}
+        </Text>
       </Stack>
     </div>
   );
 }
+
+export { BakeryLoader };

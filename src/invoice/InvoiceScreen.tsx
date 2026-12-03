@@ -3,7 +3,7 @@
  * in the link is the key. Shows the order, what to pay and how, "I sent payment", and cancel while nothing is paid.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, Anchor, Badge, Button, CopyButton, Divider, Group, Image, NativeSelect, Skeleton, Stack, Text, Textarea, Title } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, CopyButton, Divider, Group, Image, NativeSelect, Stack, Text, Textarea, Title } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
@@ -20,6 +20,7 @@ import type { OrderStatus } from '../logic/model';
 import { PAYMENT_METHOD_LABELS, type PaymentMethod } from '../logic/orderContracts';
 import { saveShopTheme } from '../theme/ShopThemeProvider';
 import { STATUS_COLOR } from '../theme/shopTheme';
+import { BakeryLoader } from '../components/BakeryLoader';
 
 const invoiceKey = (shopId: string, token: string) => ['invoice', shopId, token];
 
@@ -365,13 +366,7 @@ const NOT_FOUND_MESSAGE = (
 export function InvoiceView({ shopId, token }: { shopId: string; token: string }) {
   const { data, error, isPending, refetch, isFetching } = useInvoice(shopId, token);
   if (isPending) {
-    return (
-      <Stack gap="md" aria-busy="true" aria-label="Loading your order">
-        <Skeleton h={32} w="60%" />
-        <Skeleton h={16} w="40%" />
-        <Skeleton h={120} />
-      </Stack>
-    );
+    return <BakeryLoader fullScreen label="Finding your order…" />;
   }
   if (data) return <OrderPage shopId={shopId} token={token} invoice={data} />;
   if (notFound(error)) return NOT_FOUND_MESSAGE;

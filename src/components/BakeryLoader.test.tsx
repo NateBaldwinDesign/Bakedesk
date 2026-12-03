@@ -29,7 +29,7 @@ describe('BakeryLoader', () => {
   it.each(['light', 'dark'] as const)('cycles from carrot to cake and back, with a readable label (%s)', (colorScheme) => {
     vi.useFakeTimers();
     preferReducedMotion(false);
-    renderWithProviders(<BakeryLoader />, { colorScheme, accent: '#2255aa' });
+    renderWithProviders(<BakeryLoader fullScreen label="Getting your shop ready…" />, { colorScheme, accent: '#2255aa' });
     expect(screen.getByRole('status')).toHaveTextContent('Getting your shop ready…');
     expect(step()).toBe('0');
     act(() => vi.advanceTimersByTime(BAKERY_ICON_MS * (BAKERY_ICONS.length - 1)));
@@ -44,5 +44,17 @@ describe('BakeryLoader', () => {
     renderWithProviders(<BakeryLoader />);
     act(() => vi.advanceTimersByTime(BAKERY_ICON_MS * 3));
     expect(step()).toBe('0');
+  });
+
+  it('fills the page area by default, with a plain label and a fuller name for screen readers', () => {
+    renderWithProviders(<BakeryLoader name="Loading orders" />);
+    const loader = screen.getByRole('status', { name: 'Loading orders' });
+    expect(loader).toHaveTextContent('Just a moment…');
+    expect(loader).not.toHaveAttribute('data-full');
+  });
+
+  it('covers the whole screen when asked', () => {
+    renderWithProviders(<BakeryLoader fullScreen label="Getting the menu ready…" />);
+    expect(screen.getByRole('status')).toHaveAttribute('data-full');
   });
 });

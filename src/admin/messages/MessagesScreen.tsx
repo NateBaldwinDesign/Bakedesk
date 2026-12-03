@@ -1,5 +1,5 @@
 /** Settings > Messages: customers' messages to order, newest first (BK-03, D-083). */
-import { Alert, Anchor, Badge, Button, Card, Group, Skeleton, Stack, Text } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Card, Group, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError } from '../../api/client';
@@ -11,6 +11,7 @@ import { STATUS_COLOR } from '../../theme/shopTheme';
 import { BackToMore } from '../settings/BackToMore';
 import { useAdminContext } from '../shell/AdminShell';
 import { answerMessage, messagesKey, useMessages } from './messagesApi';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
 
@@ -67,10 +68,7 @@ export function MessagesScreen() {
   let body;
   if (messages.isPending) {
     body = (
-      <Stack gap="sm" aria-label="Loading your messages">
-        <Skeleton height={120} />
-        <Skeleton height={120} />
-      </Stack>
+      <BakeryLoader name="Loading your messages" />
     );
   } else if (messages.isError && !messages.data) {
     body = (

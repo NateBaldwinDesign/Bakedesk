@@ -1,4 +1,4 @@
-import { Alert, Button, Radio, Skeleton, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Radio, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError } from '../../api/client';
@@ -11,6 +11,7 @@ import { useAdminContext } from '../shell/AdminShell';
 import { BackToMore } from './BackToMore';
 import { saveSettings, settingsKey, useShopSettings } from './settingsApi';
 import { showSaved } from '../../components/savedToast';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 
@@ -185,11 +186,7 @@ export function PaymentMethodsScreen() {
   return (
     <PaymentPage>
       {settings.isPending && (
-        <Stack gap="sm" aria-label="Loading your payment settings">
-          <Skeleton height={120} />
-          <Skeleton height={120} />
-          <Skeleton height={44} />
-        </Stack>
+        <BakeryLoader name="Loading your payment settings" />
       )}
       {settings.isError && !settings.data && (
         <Alert color={STATUS_COLOR.error} title="Couldn’t load your payment settings">

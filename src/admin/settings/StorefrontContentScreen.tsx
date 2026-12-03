@@ -37,6 +37,7 @@ import { ShopHero } from './ShopHero';
 import { GallerySection } from './GallerySection';
 import { showSaved } from '../../components/savedToast';
 import { HERO_LOCATION_MAX } from '../../logic/storefrontContracts';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 /** The shop's own message when it explains the problem, otherwise a friendly one. */
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
@@ -527,11 +528,7 @@ export function StorefrontContentScreen() {
       ) : (
         <DetailsPage>
           {settings.isPending && (
-            <Stack gap="sm" aria-label="Loading your storefront details">
-              <Skeleton height={120} />
-              <Skeleton height={120} />
-              <Skeleton height={44} />
-            </Stack>
+            <BakeryLoader name="Loading your storefront details" />
           )}
           {settings.isError && !settings.data && (
             <Alert color={STATUS_COLOR.error} title="Couldn’t load your storefront details">

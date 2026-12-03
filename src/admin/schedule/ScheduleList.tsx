@@ -1,5 +1,5 @@
 /** The Schedule's List view and the rows it shares with the day sheet (SC-01). */
-import { Alert, Button, Card, Group, Skeleton, Stack, Text, Title } from '@mantine/core';
+import { Alert, Button, Card, Group, Stack, Text, Title } from '@mantine/core';
 import { IconCalendarEvent, IconChevronRight } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { longDate } from '../../components/dates/formatDate';
@@ -9,6 +9,7 @@ import { STATUS_COLOR } from '../../theme/shopTheme';
 import { OrderRows } from '../orders/OrderRow';
 import classes from './Schedule.module.css';
 import { scheduleGroups, type ScheduleDrop, type ScheduleGroup } from './scheduleGroups';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 export const ordersText = (count: number) => (count === 1 ? '1 order' : `${count} orders`);
 
@@ -84,11 +85,7 @@ function GroupSection({ group, today }: { group: ScheduleGroup; today: string })
 export function ScheduleList({ upcoming, today }: { upcoming: Upcoming; today: string }) {
   if (upcoming.pending) {
     return (
-      <Stack gap="sm" aria-label="Loading upcoming orders">
-        <Skeleton height={24} width="40%" />
-        <Skeleton height={112} />
-        <Skeleton height={112} />
-      </Stack>
+      <BakeryLoader name="Loading upcoming orders" />
     );
   }
   if (upcoming.error !== null) {

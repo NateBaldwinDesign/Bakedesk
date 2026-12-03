@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, Group, Skeleton, Stack, Text, Title } from '@mantine/core';
+import { Alert, Anchor, Button, Group, Stack, Text, Title } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError } from '../../api/client';
 import { longDate } from '../../components/dates/formatDate';
@@ -7,6 +7,7 @@ import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
 import { BackToMore } from './BackToMore';
 import { runBackup, settingsKey, useShopSettings } from './settingsApi';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => {
   if (error instanceof ApiError && error.code === 'NOT_FOUND') {
@@ -76,10 +77,7 @@ export function BackupScreen() {
         the Drive trash.
       </Text>
       {settings.isPending && (
-        <Stack gap="sm" aria-label="Loading your backups">
-          <Skeleton height={24} />
-          <Skeleton height={44} />
-        </Stack>
+        <BakeryLoader name="Loading your backups" />
       )}
       {settings.isError && !settings.data && (
         <Alert color={STATUS_COLOR.error} title="Couldn’t load your backups">

@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Radio, Skeleton, Stack, Switch, Text, Title } from '@mantine/core';
+import { Alert, Button, Group, Radio, Stack, Switch, Text, Title } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { ApiError, friendlyError } from '../../api/client';
@@ -11,6 +11,7 @@ import { siteUrl } from '../orders/ordersApi';
 import { useAdminContext } from '../shell/AdminShell';
 import { BackToMore } from './BackToMore';
 import { calendarKey, saveCalendar, syncCalendar, useCalendar } from './calendarApi';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => {
   if (error instanceof ApiError && error.code === 'NOT_FOUND') {
@@ -161,10 +162,7 @@ export function CalendarScreen() {
   return (
     <CalendarPage>
       {calendar.isPending && (
-        <Stack gap="sm" aria-label="Loading your calendar settings">
-          <Skeleton height={60} />
-          <Skeleton height={88} />
-        </Stack>
+        <BakeryLoader name="Loading your calendar settings" />
       )}
       {calendar.isError && (
         <Alert color={STATUS_COLOR.error} title="Couldn’t load your calendar settings">

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Alert, Anchor, Badge, Button, Card, CopyButton, Group, Skeleton, Stack, Text, Title } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Card, CopyButton, Group, Stack, Text, Title } from '@mantine/core';
 import { IconChevronLeft } from '@tabler/icons-react';
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -18,6 +18,7 @@ import { useOrderActions } from './OrderActions';
 import { OrderStatusBadge } from './OrderStatusBadge';
 import { markReminded, ordersKey, useOrder } from './ordersApi';
 import classes from './OrderDetailScreen.module.css';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
@@ -435,11 +436,7 @@ export function OrderDetailScreen() {
     <Stack gap="md">
       <BackToOrders />
       {order.isPending ? (
-        <Stack gap="sm" aria-label="Loading the order">
-          <Skeleton height={36} width="60%" />
-          <Skeleton height={120} />
-          <Skeleton height={160} />
-        </Stack>
+        <BakeryLoader name="Loading the order" />
       ) : notFound ? (
         <Alert color={STATUS_COLOR.warning} title="Order not found">
           This order may have been removed from your Sheet.

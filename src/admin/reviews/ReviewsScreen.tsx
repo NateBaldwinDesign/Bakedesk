@@ -1,5 +1,5 @@
 /** Settings > Reviews: every customer review, best stars first; the baker picks up to 6 for the storefront (SF-R10, D-116). */
-import { Alert, Button, Card, Group, Rating, Skeleton, Stack, Switch, Text } from '@mantine/core';
+import { Alert, Button, Card, Group, Rating, Stack, Switch, Text } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -13,6 +13,7 @@ import { BackToMore } from '../settings/BackToMore';
 import { saveSettings, settingsKey, useShopSettings } from '../settings/settingsApi';
 import { useAdminContext } from '../shell/AdminShell';
 import { deleteReview, reviewsKey, showReview, useReviews } from './reviewsApi';
+import { BakeryLoader } from '../../components/BakeryLoader';
 
 const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
 
@@ -113,10 +114,7 @@ export function ReviewsScreen() {
   let body;
   if (reviews.isPending) {
     body = (
-      <Stack gap="sm" aria-label="Loading your reviews">
-        <Skeleton height={120} />
-        <Skeleton height={120} />
-      </Stack>
+      <BakeryLoader name="Loading your reviews" />
     );
   } else if (reviews.isError && !reviews.data) {
     body = (
