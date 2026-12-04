@@ -1,0 +1,35 @@
+# Changelog
+
+## Shop script 0.53.4
+
+- Allow an independently confirmed destination on recipe preview, checked before reading shop rows. Existing unpinned preview remains compatible.
+- Add `--sheet-id` to private batch generation so both preview and apply refuse a different spreadsheet. No manual copying of an ID from a previous run is needed.
+- Clarify old-versus-new spreadsheet confirmation during migration. Recovery belongs to its original Sheet; a fresh import into a confirmed new shop never edits or deletes the old shop's records or Docs.
+- No new permissions, Sheet columns or HTTP actions. Open the intended Sheet's **Extensions > Apps Script**, replace the general script, run the private preview/apply, remove the private file after reconciliation, then update the existing deployment using **Deploy > Manage deployments > Edit > New version**.
+
+## Shop script 0.53.3
+
+- Add explicitly approved, editor-only recovery for a stopped recipe import: check exact existing Good/Doc IDs, preserve completed recipes and fill only untouched, missing recipe details.
+- Recovery preview makes no changes. Apply rechecks the entire plan under the lock and records a one-attempt reservation before creating anything; uncertain writes cannot be retried automatically.
+- No new Goods are created by recovery, and existing recipe content is never replaced. Requested publication happens only after the whole recovered batch verifies.
+- No new permissions, Sheet columns or HTTP actions. Run the separate private recovery preview/apply functions from the editor, remove that private file, then update the existing deployment using **Deploy > Manage deployments > Edit > New version**.
+
+## Shop script 0.53.2
+
+- Fix recipe Doc verification when Google exports a degree symbol as `&deg;`. Actual temperature changes and missing text still block the import.
+- Warn that Goods may already be Active only if publication was attempted.
+- This fixes verification, not recovery of a previously stopped batch. Do not rerun a partial import or delete existing records.
+- No new permissions or Sheet layout. For new imports, update the script using **Setup > Updating the script later**, steps 1 and 4; an already-current Sheet does not need `setup` again.
+
+## Shop script 0.53.1
+
+- Add explicit owner-approved publication for recipe imports. Goods still start Hidden; `publish: true` makes them Active only after every recipe verifies. Their recipe Docs remain private.
+- Preview reports the publication choice. Interrupted publication reports uncertainty, clears the storefront cache and never retries or overwrites old Goods.
+- No new permissions, Sheet layout or HTTP action. Update the script using **Setup > Updating the script later**, steps 1 and 4; no `setup` rerun is needed for an already-current Sheet.
+
+## Shop script 0.53.0
+
+- Add an editor-only recipe batch importer for reviewed image extractions. It previews without changing data, checks the destination Sheet, and creates only new Hidden Goods, ingredient rows and private recipe Docs.
+- Existing names and repeat import keys are blocked. Interrupted imports report known IDs for reconciliation instead of overwriting records or retrying uncertain writes.
+- No new Sheet columns, permissions, public API actions or sign-in changes. Existing Goods saves and starter recipe Docs keep their behavior.
+- Update the shop script using **Setup > Updating the script later**, steps 1 and 4. No additional authorization or `setup` run is needed for an already-current Sheet. Follow **Import recipe images with an agent** before running any batch.

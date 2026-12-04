@@ -59,6 +59,7 @@ export const ADMIN_ACTION_KINDS: Readonly<Record<string, ActionKind>> = {
   'goods.save': 'storefront',
   'goods.reorder': 'storefront',
   'goods.setFeatured': 'storefront',
+  'goods.bulkUpdate': 'storefront',
   'goods.uploadImage': 'storefront',
   'goods.saveIngredients': 'change',
   'goods.createRecipeDoc': 'change',

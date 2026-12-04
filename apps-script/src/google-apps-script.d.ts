@@ -57,6 +57,7 @@ declare namespace GoogleAppsScript {
     createAllDayEvent(title: string, startDate: Date, endDate: Date, options?: CalendarEventOptions): CalendarEvent;
   }
   interface Spreadsheet {
+    getId(): string;
     getName(): string;
     getSheetByName(name: string): Sheet | null;
     insertSheet(name: string): Sheet;

@@ -2,7 +2,32 @@
 
 Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start when every card it depends on is done. Later-phase cards are stubs: expand each into a full card (goal, spec files, skills, files, acceptance criteria) at the start of its phase.
 
+## In progress
+
+**GOODS-IMPORT-01 live follow-up:** The supplied recovery result confirms all ten Goods were published, but the owner identified its destination as the OLD spreadsheet, not the intended migration target. The owner has now explicitly supplied the NEW Sheet URL. Preserve old records/Docs; do not rerun their recovery. Script 0.53.4 and pinned generation (D-128) prepare a fresh create-only import of the unchanged approved recipes into the confirmed new shop. Both preview and apply reject the old destination before reading it. Owner-run new-shop preview/apply and final checks remain pending. Actual URLs, IDs, results and generated batches remain private session artifacts.
+
 ## Done
+
+### GOODS-BULK-01 Bulk edit goods
+- **Goal:** pick several goods on the Goods screen and change the same fields on all of them at once.
+- **Spec files:** Section 7 (Goods), Section 4 (shop script actions).
+- **Skills:** apps-script-endpoint, shared-logic-tdd, admin-screen, mantine-ui, security-review, release-and-report.
+- **Files:** `src/logic/goodsContracts.ts`, `goodsBulk.ts`, `actionKinds.ts`; `apps-script/src/Goods.ts`, `Main.ts`; `src/admin/goods/GoodsScreen.tsx`, `BulkEditScreen.tsx`, `bulkForm.ts`, `OfferOnFields.tsx`, `goodsApi.ts`; `src/routes.tsx`.
+- **Acceptance:** **Select** on Goods turns cards into checkboxes with a bar showing how many are picked, **Select all shown**, **Clear**, **Cancel** and **Edit selected**. The bulk page starts every field at **Leave as is** and changes only what the baker sets: tags (add or take off, or replace all), category, For sale, status, Featured, inspiration photos, price and unit, smallest/largest order and steps, Offer it on, limit, allergens and Show ingredients. Save asks to confirm. Goods that can't take a change are skipped and listed with the reason; the rest are saved (D-129).
+- **Depends on:** P3-T01, BK-05, BK-07 (done).
+
+### GOODS-IMPORT-01 Recipe images to reviewed Goods
+- **Goal:** attach recipe images in agent chat, review standardized data, then create Goods, ingredients and private recipe Docs through the owner's existing shop script; stay Hidden by default or publish after verification when explicitly requested.
+- **Spec files:** Sections 4, 5, 6 and 7; current schemas and D-044/D-120 take precedence over older layout examples.
+- **Skills:** recipe-image-import, drive-and-docs-assets, apps-script-endpoint, security-review, onboarding-docs, release-and-report.
+- **Files:** import skill and registration; `src/logic/recipeImport*`, `recipe.ts`; `apps-script/src/RecipeImport*`, Goods locked writer, Google editor adapter/types and script version; batch tool and bundle tests; related docs.
+- **Constraints:** no new service/package/permission, Sheet layout, HTTP action, auth change or UI. No publication without explicit approval, existing-data replacement, guessed conversions or stored recipe data in Git.
+- **Acceptance:** validate against current limits; preserve recipe sections/source readings; require approval; no-write destination preview; create Hidden/unfeatured/unpriced Goods; opt-in publication only after the whole import verifies; detect duplicates; report and stop on partial failure; private populated Docs; ordinary saves and starter Docs unchanged.
+- **Out of scope:** browser OCR screen, global normalization of old recipes, automatic resume/overwrite, price/allergen inference, live deployment.
+- **Verification:** focused Vitest cases, then `npm run verify`.
+- **Human check:** run preview/apply in the correct Google Sheet, check the selected Hidden/Active status and private Docs, then remove the temporary batch file. No device/browser test is required for this editor-only feature.
+- **Handoff:** skill, normalization, batch validation/generation and create-only importer prepared. All ten initial recipes are approved as-is with their documented gaps; publication was explicitly requested (D-126). Real recipe data stays outside Git. The owner subsequently reported a partial live import; see the open follow-up above. No agent-run Google write or deployment has been performed.
+- **Depends on:** P3-T01 part 3, DRIVE-01 (done).
 
 | ID | Title | Notes |
 | --- | --- | --- |

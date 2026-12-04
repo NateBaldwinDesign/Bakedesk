@@ -154,6 +154,7 @@ If blocked otherwise, use the documented fallback, log it in `docs/DECISIONS.md`
 | `.claude/skills/storefront-and-invoice/SKILL.md` | Building the storefront, the invoice page or their public actions |
 | `.claude/skills/print-report/SKILL.md` | The Print Center, Open Orders sheet, Bake List, receipts, `print.css`, CSV |
 | `.claude/skills/drive-and-docs-assets/SKILL.md` | Photos, recipe Docs, receipts or backups in Drive |
+| `.claude/skills/recipe-image-import/SKILL.md` | Turning recipe images into reviewed Goods, ingredient rows and private recipe Docs |
 | `.claude/skills/security-review/SKILL.md` | Before finishing any change to sign-in, public actions, Sheet writes, sharing or customer data |
 | `.claude/skills/onboarding-docs/SKILL.md` | The setup guide, in-app setup help and script update steps |
 | `vendor/chromagentic/skills/chromagentic/` | Any color decision (the engine's own guidance) |

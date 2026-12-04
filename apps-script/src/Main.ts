@@ -9,7 +9,7 @@ import { apiRequestSchema, type ApiResponse, type ErrorCode, type PingData } fro
 import { createPairCode, login, logout, redeemPairCode, requireSession, type SessionRecord } from './Auth';
 import { ShopError, type ShopEnv } from './Env';
 import { uploadGoodImage } from './GoodPhotos';
-import { listGoods, reorderGoods, saveGood, setGoodFeatured } from './Goods';
+import { bulkUpdateGoods, listGoods, reorderGoods, saveGood, setGoodFeatured } from './Goods';
 import { createRecipeDoc, recipePreview, saveIngredients } from './Recipes';
 import { getEditorData, saveOrder } from './OrderEditor';
 import { getOrder, listOrders } from './Orders';
@@ -49,7 +49,7 @@ import { markReminded } from './Reminders';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.52.0';
+export const SCRIPT_VERSION = '0.54.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -127,6 +127,7 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'goods.save': (payload, env) => saveGood(payload, env),
   'goods.reorder': (payload, env) => reorderGoods(payload, env),
   'goods.setFeatured': (payload, env) => setGoodFeatured(payload, env),
+  'goods.bulkUpdate': (payload, env) => bulkUpdateGoods(payload, env),
   'goods.uploadImage': (payload, env) => uploadGoodImage(payload, env),
   'goods.saveIngredients': (payload, env) => saveIngredients(payload, env),
   'goods.createRecipeDoc': (payload, env) => createRecipeDoc(payload, env),

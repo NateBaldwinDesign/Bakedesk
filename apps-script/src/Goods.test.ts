@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiResponse } from '../../src/logic/contracts';
-import { goodsDataSchema, goodsSaveDataSchema, type GoodsSaveInput } from '../../src/logic/goodsContracts';
+import { goodsBulkUpdateDataSchema, goodsDataSchema, goodsSaveDataSchema, type GoodsSaveInput } from '../../src/logic/goodsContracts';
 import { STOREFRONT_CACHE_KEY } from './Settings';
 import { signedInShop } from './testEnv';
 
@@ -181,5 +181,105 @@ describe('tags and ingredients on goods (BK-07)', () => {
     const data = saved(call('goods.save', { good: { ...cookie, tagIds: ['tag_gf', 'tag_nope', 'tag_old'], showIngredients: true } }));
     expect(data.goods[0]).toMatchObject({ tagIds: ['tag_gf', 'tag_old'], showIngredients: true });
     expect(env.tabs.readRows('Goods')[0]).toMatchObject({ tag_ids: 'tag_gf | tag_old', show_ingredients: 'TRUE' });
+  });
+});
+
+describe('goods.bulkUpdate (GOODS-BULK-01)', () => {
+  const bulk = (reply: ApiResponse) => goodsBulkUpdateDataSchema.parse((reply as { data: unknown }).data);
+
+  async function shopWithGoods() {
+    const shop = await signedInShop();
+    shop.env.tabs.appendRows('Categories', [{ category_id: 'cat_cookies', name: 'Cookies', sort: '1', active: 'TRUE' }]);
+    shop.env.tabs.appendRows('Tags', [
+      { tag_id: 'tag_gf', name: 'Gluten free', sort: '1', active: 'TRUE' },
+      { tag_id: 'tag_vegan', name: 'Vegan', sort: '2', active: 'TRUE' },
+    ]);
+    shop.env.tabs.appendRows('Goods', [
+      { good_id: 'a', name: 'Oat Cookies', sort: '1', tag_ids: 'tag_vegan', min_qty: '1', max_qty: '24', unit_label: 'dozen', description: 'Hand typed' },
+      { good_id: 'b', name: 'Sugar Cookies', sort: '2', min_qty: '1', max_qty: '4', available_weekdays: 'Fri' },
+      { good_id: 'c', name: 'Scones', sort: '3' },
+    ]);
+    return shop;
+  }
+
+  it('changes only the chosen columns on every selected good', async () => {
+    const { env, call } = await shopWithGoods();
+    env.store.set(STOREFRONT_CACHE_KEY, '{}');
+    const data = bulk(
+      call('goods.bulkUpdate', {
+        goodIds: ['a', 'b'],
+        changes: {
+          categoryId: 'cat_cookies',
+          featured: true,
+          status: 'Hidden',
+          sellable: false,
+          tags: { mode: 'addRemove', add: ['tag_gf'] },
+          price: { priceType: 'fixed', price: 300 },
+          stock: { stockMode: 'per_date', stock: 6 },
+          offerOn: { when: 'any' },
+          allergens: '=Eggs',
+          showIngredients: true,
+        },
+      }),
+    );
+    expect(data.changed).toEqual(['a', 'b']);
+    expect(data.skipped).toEqual([]);
+    const [a, b, c] = env.tabs.readRows('Goods');
+    expect(a).toMatchObject({
+      category_id: 'cat_cookies',
+      featured: 'TRUE',
+      status: 'Hidden',
+      sellable: 'FALSE',
+      tag_ids: 'tag_vegan | tag_gf',
+      price_type: 'fixed',
+      price: '3.00',
+      unit_label: 'dozen',
+      stock_mode: 'per_date',
+      stock: '6',
+      allergens: "'=Eggs",
+      show_ingredients: 'TRUE',
+      description: 'Hand typed',
+      max_qty: '24',
+      updated_at: '2026-11-30T12:00:00.000Z',
+    });
+    expect(b).toMatchObject({ tag_ids: 'tag_gf', available_weekdays: '', available_dates: '' });
+    expect(c).toMatchObject({ name: 'Scones', featured: '', category_id: '' });
+    expect(env.store.get(STOREFRONT_CACHE_KEY)).toBeUndefined();
+    expect(data.goods.find((good) => good.goodId === 'a')).toMatchObject({ featured: true, price: 300 });
+  });
+
+  it('replaces tags, drops unknown ones, and sets one quantity at a time', async () => {
+    const { env, call } = await shopWithGoods();
+    call('goods.bulkUpdate', { goodIds: ['a', 'c'], changes: { tags: { mode: 'replace', tagIds: ['tag_gf', 'tag_nope'] }, qtyStep: 2 } });
+    expect(env.tabs.readRows('Goods')[0]).toMatchObject({ tag_ids: 'tag_gf', qty_step: '2', min_qty: '1', max_qty: '24' });
+    expect(env.tabs.readRows('Goods')[2]).toMatchObject({ tag_ids: 'tag_gf', qty_step: '2' });
+  });
+
+  it('skips goods that can’t take the change or are gone, and changes the rest', async () => {
+    const { env, call } = await shopWithGoods();
+    const data = bulk(call('goods.bulkUpdate', { goodIds: ['a', 'b', 'zzz', 'a'], changes: { minQty: 6 } }));
+    expect(data.changed).toEqual(['a']);
+    expect(data.skipped).toEqual([
+      { goodId: 'b', name: 'Sugar Cookies', reason: 'Its smallest order (6) would be more than its largest order (4).' },
+      { goodId: 'zzz', name: '', reason: 'This good is no longer in the Sheet.' },
+    ]);
+    expect(env.tabs.readRows('Goods').map((row) => row.min_qty)).toEqual(['6', '1', '']);
+  });
+
+  it('refuses a bad request, a missing category, and callers who aren’t signed in', async () => {
+    const { call } = await shopWithGoods();
+    expect(errorText(call('goods.bulkUpdate', { goodIds: [], changes: { featured: true } }))).toMatch(/^BAD_REQUEST: .*Select at least one good/);
+    expect(errorText(call('goods.bulkUpdate', { goodIds: ['a'], changes: {} }))).toMatch(/^BAD_REQUEST: .*Choose something to change/);
+    expect(errorText(call('goods.bulkUpdate', { goodIds: ['a'], changes: { offerOn: { when: 'dates', dates: ['2026-02-31'] } } }))).toMatch(
+      /^BAD_REQUEST: 2026-02-31 is not a real date/,
+    );
+    expect(errorText(call('goods.bulkUpdate', { goodIds: ['a'], changes: { categoryId: 'cat_missing' } }))).toMatch(
+      /^BAD_REQUEST: That category is no longer/,
+    );
+    const { handleRequest } = await import('./Main');
+    const { env } = await shopWithGoods();
+    const anonymous = handleRequest(JSON.stringify({ action: 'goods.bulkUpdate', payload: { goodIds: ['a'], changes: { featured: true } } }), env);
+    expect(errorText(anonymous)).toMatch(/^UNAUTHORIZED/);
+    expect(env.tabs.readRows('Goods')[0]?.featured ?? '').toBe('');
   });
 });

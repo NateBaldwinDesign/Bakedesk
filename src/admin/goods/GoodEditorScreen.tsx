@@ -1,5 +1,5 @@
 /** Add or edit a good: photo, name, category and tags up top, then Sale settings and Recipe tabs (plan Section 7, P3-T01). */
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Alert,
   Box,
@@ -10,7 +10,6 @@ import {
   NativeSelect,
   NumberInput,
   SegmentedControl,
-  Skeleton,
   Stack,
   Switch,
   Tabs,
@@ -29,9 +28,10 @@ import { GOOD_STATUSES, type GoodRecord, type GoodsData } from '../../logic/good
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { ordersKey } from '../orders/ordersApi';
 import { useAdminContext } from '../shell/AdminShell';
-import { addDateRange, blankGood, goodRules, goodValues, matchCategory, toGoodPayload, type GoodFormValues } from './goodForm';
+import { blankGood, goodRules, goodValues, matchCategory, toGoodPayload, type GoodFormValues } from './goodForm';
 import { GoodPhoto } from './GoodPhoto';
 import { GoodSection as Section } from './GoodSection';
+import { AVAILABLE_WHEN, DatesEditor, OfferOnPicker, WeekdayChips } from './OfferOnFields';
 import { RecipeTab } from './RecipeTab';
 import { saveGood, storeGoods, useGoods } from './goodsApi';
 import { GOOD_TAB_LABELS, GOOD_TABS, goodTabPath, readGoodTab, type GoodTab } from './goodsViewParam';
@@ -45,16 +45,9 @@ import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const DateRangePicker = lazy(async () => ({ default: (await import('../../components/dates/DateRangePicker')).DateRangePicker }));
 /** Fields above the tabs, always in view. */
 const HEADER_FIELDS = ['name', 'description', 'categoryId', 'tagIds'];
 const RECIPE_FIELDS = ['allergens', 'showIngredients'];
-const AVAILABLE_WHEN = [
-  { value: 'any', label: 'Every open day' },
-  { value: 'weekdays', label: 'Certain days of the week' },
-  { value: 'dates', label: 'Specific dates' },
-];
 
 type Form = UseFormReturnType<GoodFormValues>;
 
@@ -199,54 +192,6 @@ function StorefrontRecipeFields({ form }: { form: Form }) {
   );
 }
 
-function DatesEditor({ form }: { form: Form }) {
-  const [tooMany, setTooMany] = useState(false);
-  const dates = form.values.availableDates;
-  const addRange = (start: string, end: string) => {
-    const result = addDateRange(dates, start, end);
-    setTooMany(result.tooMany);
-    if (!result.tooMany) form.setFieldValue('availableDates', result.dates);
-  };
-  const remove = (day: string) => {
-    setTooMany(false);
-    form.setFieldValue('availableDates', dates.filter((other) => other !== day));
-  };
-  return (
-    <Stack gap="xs">
-      <Text size="sm">Tap the first day, then the last, to add every day between. Tap a chosen day to take it off.</Text>
-      <Suspense fallback={<Skeleton h={320} aria-label="Loading the calendar" />}>
-        <DateRangePicker chosen={dates} onRange={addRange} onRemove={remove} />
-      </Suspense>
-      {tooMany && <Input.Error>That would be more than 60 dates. Pick a shorter range.</Input.Error>}
-      {form.errors.availableDates && <Input.Error>{form.errors.availableDates}</Input.Error>}
-      <Group gap="xs">
-        <Text size="sm" fw={600}>
-          {dates.length === 0 ? 'No dates yet' : `${dates.length} ${dates.length === 1 ? 'date' : 'dates'} chosen`}
-        </Text>
-        {dates.length > 0 && (
-          <Button variant="subtle" size="compact-sm" onClick={() => form.setFieldValue('availableDates', [])}>
-            Clear all dates
-          </Button>
-        )}
-      </Group>
-    </Stack>
-  );
-}
-
-/** A segmented control on larger screens; a picker on phones, where three long labels don't fit in a row. */
-function AvailableWhen({ form }: { form: Form }) {
-  const wide = useMatches({ base: false, sm: true });
-  const input = form.getInputProps('availableWhen');
-  if (!wide) return <NativeSelect label="Offer it on" data={AVAILABLE_WHEN} {...input} />;
-  return (
-    <Input.Wrapper label="Offer it on" labelElement="div">
-      <Box mt={4}>
-        <SegmentedControl aria-label="Offer it on" data={AVAILABLE_WHEN} {...input} />
-      </Box>
-    </Input.Wrapper>
-  );
-}
-
 function SaleTab({ form }: { form: Form }) {
   const { values } = form;
   const wide = useMatches({ base: false, sm: true });
@@ -317,22 +262,25 @@ function SaleTab({ form }: { form: Form }) {
       </Section>
 
       <Section title="When it’s available">
-        <AvailableWhen form={form} />
+        <OfferOnPicker
+          data={AVAILABLE_WHEN}
+          value={values.availableWhen}
+          onChange={(when) => form.setFieldValue('availableWhen', when as typeof values.availableWhen)}
+        />
         {values.availableWhen === 'weekdays' && (
-          <>
-            <Chip.Group multiple {...form.getInputProps('availableWeekdays')}>
-              <Group gap="xs" role="group" aria-label="Only on these days of the week">
-                {WEEKDAYS.map((day, index) => (
-                  <Chip key={day} value={String(index)}>
-                    {day}
-                  </Chip>
-                ))}
-              </Group>
-            </Chip.Group>
-            {form.errors.availableWeekdays && <Input.Error>{form.errors.availableWeekdays}</Input.Error>}
-          </>
+          <WeekdayChips
+            value={values.availableWeekdays}
+            onChange={(days) => form.setFieldValue('availableWeekdays', days)}
+            error={form.errors.availableWeekdays}
+          />
         )}
-        {values.availableWhen === 'dates' && <DatesEditor form={form} />}
+        {values.availableWhen === 'dates' && (
+          <DatesEditor
+            dates={values.availableDates}
+            onChange={(dates) => form.setFieldValue('availableDates', dates)}
+            error={form.errors.availableDates}
+          />
+        )}
       </Section>
 
       <Section title="How many you can make">

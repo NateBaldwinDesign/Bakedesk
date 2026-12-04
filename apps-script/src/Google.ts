@@ -14,6 +14,7 @@ import { runBackup } from './Backups';
 import { runAutoComplete, runReminders } from './Reminders';
 import { syncCalendarQuietly } from './Calendar';
 import { routeKey } from '../../src/logic/route';
+import { importRecipeBatch as runRecipeImport } from './RecipeImport';
 
 const SESSION_COLUMNS = TABS.Sessions;
 
@@ -358,6 +359,13 @@ const reply = (envelope: ApiResponse) =>
 
 export function doPost(event: GoogleAppsScript.Events.DoPost) {
   return reply(handleRequest(event?.postData?.contents ?? '', googleEnv));
+}
+
+/** Only called from a private file in the bound Apps Script editor, never from an HTTP action. */
+export function importRecipeBatch(payload: unknown) {
+  const result = runRecipeImport(payload, googleEnv, shopBook().getId());
+  Logger.log(JSON.stringify(result));
+  return result;
 }
 
 /**

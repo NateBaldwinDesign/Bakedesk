@@ -5,6 +5,9 @@ import {
   goodsReorderPayload,
   goodsSavePayload,
   goodsSetFeaturedPayload,
+  goodsBulkUpdatePayload,
+  type GoodsBulkChanges,
+  type GoodsBulkUpdateData,
   type GoodRecord,
   type GoodsData,
   type Ingredient,
@@ -16,6 +19,7 @@ import { clearStorefrontCache } from './Settings';
 import { listCategories, listTags } from './SetupData';
 import { appendRow, logSkipped, newId, parsePayload, readTable, updateRow, type TableRead } from './Table';
 import { renameFolder } from './DriveFolders';
+import { applyBulkChanges } from '../../src/logic/goodsBulk';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const listOf = (text: string) => text.split(/[,|]/).map((part) => part.trim()).filter((part) => part !== '');
@@ -179,9 +183,16 @@ function checkGood(good: GoodInput, others: { name: string }[], categoryIds: str
   if (badDate) refuse(`${badDate} is not a real date.`);
 }
 
+const unique = <T>(items: readonly T[]) => [...new Set(items)];
+const datesCell = (dates: readonly string[]) => unique(dates).sort().join(', ');
+const weekdaysCell = (days: readonly number[]) =>
+  unique(days)
+    .sort()
+    .map((day) => WEEKDAYS[day])
+    .join(', ');
+
 /** Only the columns the Goods editor changes; photo, recipe, yield, sort and the unused options_json columns stay as they are. */
 function goodCells(good: GoodInput, tagIds: string[]) {
-  const unique = <T>(items: T[]) => [...new Set(items)];
   return {
     name: good.name,
     description: good.description,
@@ -197,11 +208,8 @@ function goodCells(good: GoodInput, tagIds: string[]) {
     min_qty: good.minQty ?? '',
     max_qty: good.maxQty ?? '',
     qty_step: good.qtyStep ?? '',
-    available_dates: unique(good.availableDates).sort().join(', '),
-    available_weekdays: unique(good.availableWeekdays)
-      .sort()
-      .map((day) => WEEKDAYS[day])
-      .join(', '),
+    available_dates: datesCell(good.availableDates),
+    available_weekdays: weekdaysCell(good.availableWeekdays),
     stock_mode: good.stockMode,
     stock: good.stockMode === 'none' ? '' : (good.stock ?? ''),
     instant_invoice: good.instantInvoice,
@@ -213,39 +221,43 @@ function goodCells(good: GoodInput, tagIds: string[]) {
 }
 
 export function saveGood(payload: unknown, env: ShopEnv): GoodsSaveData {
+  const goodId = env.withLock(() => saveGoodLocked(payload, env));
+  clearStorefrontCache(env);
+  return { ...goodsData(env, 'goods.save'), goodId };
+}
+
+/** Caller holds the script lock. Shared with the create-only recipe importer; no read-response side effects. */
+export function saveGoodLocked(payload: unknown, env: ShopEnv): string {
   const { good } = parsePayload(goodsSavePayload, payload);
   const stamp = env.now().toISOString();
   let goodId = good.goodId ?? '';
-  env.withLock(() => {
-    // Raw rows, so a good with a damaged cell still counts for names and sort order.
-    const existing = env.tabs.readRows('Goods').map((row) => ({
-      goodId: (row.good_id ?? '').trim(),
-      name: row.name ?? '',
-      sort: intCell.safeParse(row.sort ?? '').data ?? 0,
-    }));
-    if (goodId && !existing.some((row) => row.goodId === goodId)) {
-      throw new ShopError('NOT_FOUND', 'That good is no longer in the Sheet. Refresh and try again.');
+  // Raw rows, so a good with a damaged cell still counts for names and sort order.
+  const existing = env.tabs.readRows('Goods').map((row) => ({
+    goodId: (row.good_id ?? '').trim(),
+    name: row.name ?? '',
+    sort: intCell.safeParse(row.sort ?? '').data ?? 0,
+  }));
+  if (goodId && !existing.some((row) => row.goodId === goodId)) {
+    throw new ShopError('NOT_FOUND', 'That good is no longer in the Sheet. Refresh and try again.');
+  }
+  const others = existing.filter((row) => row.goodId !== goodId);
+  checkGood(good, others, listCategories(env).categories.map((category) => category.categoryId));
+  // Tags removed from the Sheet by hand are dropped rather than refused, so the baker can always save (like D-058).
+  const knownTags = new Set(listTags(env).tags.map((tag) => tag.tagId));
+  const tagIds = [...new Set(good.tagIds)].filter((id) => knownTags.has(id));
+  const cells = { ...goodCells(good, tagIds), updated_at: stamp };
+  if (goodId) {
+    const before = env.tabs.readRows('Goods').find((row) => (row.good_id ?? '').trim() === goodId);
+    updateRow(env, 'Goods', 'good_id', goodId, cells);
+    if (before && (before.name ?? '').trim() !== good.name.trim()) {
+      renameFolder(env, (before.folder_id ?? '').trim(), good.name.trim(), 'goods.save');
     }
-    const others = existing.filter((row) => row.goodId !== goodId);
-    checkGood(good, others, listCategories(env).categories.map((category) => category.categoryId));
-    // Tags removed from the Sheet by hand are dropped rather than refused, so the baker can always save (like D-058).
-    const knownTags = new Set(listTags(env).tags.map((tag) => tag.tagId));
-    const tagIds = [...new Set(good.tagIds)].filter((id) => knownTags.has(id));
-    const cells = { ...goodCells(good, tagIds), updated_at: stamp };
-    if (goodId) {
-      const before = env.tabs.readRows('Goods').find((row) => (row.good_id ?? '').trim() === goodId);
-      updateRow(env, 'Goods', 'good_id', goodId, cells);
-      if (before && (before.name ?? '').trim() !== good.name.trim()) {
-        renameFolder(env, (before.folder_id ?? '').trim(), good.name.trim(), 'goods.save');
-      }
-    } else {
-      goodId = newId(env, 'good');
-      const sort = existing.reduce((max, row) => Math.max(max, row.sort + 1), 1);
-      appendRow(env, 'Goods', { ...cells, good_id: goodId, sort, created_at: stamp });
-    }
-  });
-  clearStorefrontCache(env);
-  return { ...goodsData(env, 'goods.save'), goodId };
+  } else {
+    goodId = newId(env, 'good');
+    const sort = existing.reduce((max, row) => Math.max(max, row.sort + 1), 1);
+    appendRow(env, 'Goods', { ...cells, good_id: goodId, sort, created_at: stamp });
+  }
+  return goodId;
 }
 
 /** `goods.reorder`: rewrites `sort` so the storefront goods come first, in the baker's order (P3-T07). */
@@ -280,4 +292,79 @@ export function setGoodFeatured(payload: unknown, env: ShopEnv): GoodsData {
   });
   clearStorefrontCache(env);
   return goodsData(env, 'goods.setFeatured');
+}
+
+/** The Sheet columns a bulk edit changes, taken from the merged good so they match what the app shows. */
+function bulkCells(changes: GoodsBulkChanges, good: GoodRecord) {
+  return {
+    ...(changes.tags ? { tag_ids: good.tagIds.join(' | ') } : {}),
+    ...(changes.categoryId !== undefined ? { category_id: good.categoryId } : {}),
+    ...(changes.sellable !== undefined ? { sellable: good.sellable } : {}),
+    ...(changes.featured !== undefined ? { featured: good.featured } : {}),
+    ...(changes.status !== undefined ? { status: good.status } : {}),
+    ...(changes.minQty !== undefined ? { min_qty: good.minQty ?? '' } : {}),
+    ...(changes.maxQty !== undefined ? { max_qty: good.maxQty ?? '' } : {}),
+    ...(changes.qtyStep !== undefined ? { qty_step: good.qtyStep ?? '' } : {}),
+    ...(changes.stock ? { stock_mode: good.stockMode, stock: good.stock ?? '' } : {}),
+    ...(changes.offerOn
+      ? { available_dates: datesCell(good.availableDates), available_weekdays: weekdaysCell(good.availableWeekdays) }
+      : {}),
+    ...(changes.price
+      ? {
+          price_type: good.priceType,
+          price: good.price === null ? '' : centsToDollars(good.price),
+          ...(changes.price.unitLabel !== undefined ? { unit_label: good.unitLabel } : {}),
+        }
+      : {}),
+    ...(changes.allergens !== undefined ? { allergens: good.allergens } : {}),
+    ...(changes.allowInspirationPhotos !== undefined ? { allow_inspiration_photos: good.allowInspirationPhotos } : {}),
+    ...(changes.showIngredients !== undefined ? { show_ingredients: good.showIngredients } : {}),
+  };
+}
+
+/**
+ * `goods.bulkUpdate` (GOODS-BULK-01): one set of changes for several goods. Only the chosen columns are written.
+ * A good that can't take the change is skipped with the reason; the rest are still changed.
+ */
+export function bulkUpdateGoods(payload: unknown, env: ShopEnv): GoodsBulkUpdateData {
+  const { goodIds, changes } = parsePayload(goodsBulkUpdatePayload, payload);
+  const badDate = changes.offerOn?.when === 'dates' ? changes.offerOn.dates.find((date) => !dateCell.safeParse(date).success) : undefined;
+  if (badDate) throw new ShopError('BAD_REQUEST', `${badDate} is not a real date.`);
+  const changed: string[] = [];
+  const skipped: GoodsBulkUpdateData['skipped'] = [];
+  env.withLock(() => {
+    if (changes.categoryId && !listCategories(env).categories.some((category) => category.categoryId === changes.categoryId)) {
+      throw new ShopError('BAD_REQUEST', 'That category is no longer in the Sheet. Refresh and try again.');
+    }
+    // Tags removed from the Sheet by hand are dropped rather than refused, like goods.save.
+    const knownTags = new Set(listTags(env).tags.map((tag) => tag.tagId));
+    const known = (ids: string[]) => ids.filter((id) => knownTags.has(id));
+    const tags: GoodsBulkChanges['tags'] =
+      changes.tags?.mode === 'replace'
+        ? { mode: 'replace', tagIds: known(changes.tags.tagIds) }
+        : changes.tags && { ...changes.tags, add: known(changes.tags.add) };
+    const cleaned = { ...changes, tags };
+    const goods = readGoods(env, 'goods.bulkUpdate').rows;
+    const rawNames = new Map(env.tabs.readRows('Goods').map((row) => [(row.good_id ?? '').trim(), (row.name ?? '').trim()]));
+    const stamp = env.now().toISOString();
+    for (const goodId of unique(goodIds)) {
+      const good = goods.find((candidate) => candidate.goodId === goodId);
+      if (!good) {
+        const name = rawNames.get(goodId);
+        const reason =
+          name === undefined ? 'This good is no longer in the Sheet.' : 'A cell in this good’s row can’t be read. Fix it in the Sheet.';
+        skipped.push({ goodId, name: name ?? '', reason });
+        continue;
+      }
+      const result = applyBulkChanges(good, cleaned);
+      if (!result.ok) {
+        skipped.push({ goodId, name: good.name, reason: result.reason });
+        continue;
+      }
+      updateRow(env, 'Goods', 'good_id', goodId, { ...bulkCells(cleaned, result.good), updated_at: stamp });
+      changed.push(goodId);
+    }
+  });
+  if (changed.length > 0) clearStorefrontCache(env);
+  return { ...goodsData(env, 'goods.bulkUpdate'), changed, skipped };
 }

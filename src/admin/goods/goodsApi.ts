@@ -2,9 +2,11 @@
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
 import {
+  goodsBulkUpdateDataSchema,
   goodsDataSchema,
   goodsSaveDataSchema,
   recipePreviewDataSchema,
+  type GoodsBulkChangesInput,
   type GoodsData,
   type GoodsSaveIngredientsInput,
   type GoodsSaveInput,
@@ -44,6 +46,11 @@ export async function reorderGoods(shopId: string, goodIds: string[]) {
 
 export async function setGoodFeatured(shopId: string, goodId: string, featured: boolean) {
   return (await adminCall(shopId, 'goods.setFeatured', { schema: goodsDataSchema, payload: { goodId, featured } })).data;
+}
+
+/** Changes the same fields on many goods at once; goods that can't take a change come back in `skipped` (GOODS-BULK-01). */
+export async function bulkUpdateGoods(shopId: string, goodIds: string[], changes: GoodsBulkChangesInput) {
+  return (await adminCall(shopId, 'goods.bulkUpdate', { schema: goodsBulkUpdateDataSchema, payload: { goodIds, changes } })).data;
 }
 
 export async function uploadGoodPhoto(shopId: string, payload: GoodsUploadImageInput) {

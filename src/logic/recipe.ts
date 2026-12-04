@@ -20,8 +20,13 @@ export const recipeDocUrl = (docId: string) => `https://docs.google.com/document
 const escapeHtml = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
+export interface RecipeDocContent {
+  method: { heading: string; steps: string[] }[];
+  notes: string[];
+}
+
 /** The starter Doc: Drive turns this HTML into a Google Doc the baker then edits freely. */
-export function recipeDocHtml(recipe: { name: string; yieldQty: number | null; yieldUnit: string; ingredients: RecipeLine[] }) {
+export function recipeDocHtml(recipe: { name: string; yieldQty: number | null; yieldUnit: string; ingredients: RecipeLine[]; content?: RecipeDocContent }) {
   const name = escapeHtml(recipe.name);
   const yieldText = [formatQty(recipe.yieldQty), recipe.yieldUnit].filter(Boolean).map(escapeHtml).join(' ');
   const rows = recipe.ingredients
@@ -35,8 +40,10 @@ export function recipeDocHtml(recipe: { name: string; yieldQty: number | null; y
     `<h1>${name}</h1>`,
     `<h2>Yield</h2><p>${yieldText || 'Not set yet'}</p>`,
     `<h2>Ingredients</h2>${table}`,
-    '<h2>Method</h2><p>Write the steps here.</p>',
-    '<h2>Notes</h2><p></p>',
+    `<h2>Method</h2>${recipe.content
+      ? recipe.content.method.map((section) => `<h3>${escapeHtml(section.heading)}</h3><ol>${section.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>`).join('')
+      : '<p>Write the steps here.</p>'}`,
+    `<h2>Notes</h2>${recipe.content ? recipe.content.notes.map((note) => `<p>${escapeHtml(note)}</p>`).join('') : '<p></p>'}`,
     '</body></html>',
   ].join('');
 }

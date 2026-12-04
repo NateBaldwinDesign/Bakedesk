@@ -3,6 +3,8 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { SCRIPT_VERSION } from '../apps-script/src/Main';
 import { bundleShopScript } from './build-script';
+import { recipeBatchFixture } from '../tests/fixtures/recipeImport';
+import { TABS } from '../src/logic/schema';
 
 /** Runs the bundle the way Apps Script does: one global scope with Google's services in it. */
 function loadInFakeAppsScript(code: string, overrides: Record<string, unknown> = {}) {
@@ -39,10 +41,45 @@ function loadInFakeAppsScript(code: string, overrides: Record<string, unknown> =
     checkTheme: () => string;
     showProblems: () => string;
     setup: () => string;
+    importRecipeBatch: (payload: unknown) => unknown;
   };
 }
 
 describe('build:script', () => {
+  it('exports the editor importer without making it an HTTP action', async () => {
+    const code = await bundleShopScript();
+    expect(code).toMatch(/^function importRecipeBatch\(e\)/m);
+    const sheet = {
+      getId: () => 'synthetic-sheet',
+      getSheetByName: (name: string) => {
+        const headers = Object.entries(TABS).find(([key]) => key === name)?.[1];
+        if (!headers) return null;
+        return { getLastColumn: () => headers.length, getLastRow: () => 1, getRange: () => ({ getValues: () => [[...headers]] }) };
+      },
+    };
+    const script = loadInFakeAppsScript(code, {
+      SpreadsheetApp: { getActiveSpreadsheet: () => sheet },
+      PropertiesService: { getScriptProperties: () => ({ getProperty: (key: string) => key === 'setup_complete' ? 'true' : null }) },
+    });
+    expect(() => script.importRecipeBatch({})).toThrow(/mode/);
+    expect(script.importRecipeBatch({ mode: 'preview', batch: recipeBatchFixture() })).toMatchObject({
+      ok: true, mode: 'preview', sheetId: 'synthetic-sheet', results: [{ key: 'test-cookie', name: 'Test cookie' }],
+    });
+    expect(script.importRecipeBatch({
+      mode: 'preview', expectedSheetId: 'synthetic-sheet', batch: recipeBatchFixture(),
+    })).toMatchObject({ ok: true, sheetId: 'synthetic-sheet' });
+    expect(() => script.importRecipeBatch({
+      mode: 'preview', expectedSheetId: 'other-sheet', batch: recipeBatchFixture(),
+    })).toThrow(/destination/i);
+    expect(() => script.importRecipeBatch({
+      mode: 'recover-preview', expectedSheetId: 'synthetic-sheet', batch: recipeBatchFixture(),
+      records: [{ key: 'test-cookie', goodId: 'existing-good', docId: '' }],
+    })).toThrow(/whole original batch/);
+    const reply = JSON.parse(script.doPost({ postData: { contents: '{"action":"importRecipeBatch"}' } }).content);
+    expect(reply.ok).toBe(false);
+    expect(JSON.parse(script.doPost({ postData: { contents: '{"action":"recipes.recover"}' } }).content).ok).toBe(false);
+  });
+
   it('bundles a script whose top-level doPost and doGet answer ping', async () => {
     const code = await bundleShopScript('1234567890-abc123.apps.googleusercontent.com');
     expect(code).toContain('"1234567890-abc123.apps.googleusercontent.com"');

@@ -7,7 +7,9 @@ import {
   Box,
   Button,
   Card,
+  Checkbox,
   Group,
+  Paper,
   NativeSelect,
   SegmentedControl,
   SimpleGrid,
@@ -20,8 +22,8 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { IconArrowsSort, IconPlus, IconRefresh, IconSearch, IconStar, IconStarFilled } from '@tabler/icons-react';
-import { Link, useSearchParams } from 'react-router';
+import { IconArrowsSort, IconChecks, IconPlus, IconRefresh, IconSearch, IconStar, IconStarFilled } from '@tabler/icons-react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
 import { DrivePhoto } from '../../components/DrivePhoto';
 import { useOnline } from '../../components/OfflineBanner';
@@ -36,6 +38,7 @@ import { ReorderGoods } from './ReorderGoods';
 import { GOODS_STATUS_LABELS, GOODS_STATUS_TITLES, GOODS_STATUS_VIEWS, readGoodsStatus, type GoodsStatusView } from './goodsViewParam';
 import { PHOTO_WIDTH, photoAtWidth } from '../../logic/drive';
 import { BakeryLoader } from '../../components/BakeryLoader';
+import classes from './GoodsScreen.module.css';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const wrap = { overflowWrap: 'anywhere' } as const;
@@ -79,16 +82,36 @@ function FeatureStar({ shopId, good }: { shopId: string; good: GoodRecord }) {
 function GoodCard({ shopId, good, category }: { shopId: string; good: GoodRecord; category: string }) {
   return (
     <Box pos="relative">
-      <GoodLink good={good} category={category} />
+      <Card withBorder h="100%" pb={60} component={Link} to={`/admin/goods/${encodeURIComponent(good.goodId)}`} aria-label={good.name}>
+        <GoodSummary good={good} category={category} />
+      </Card>
       <FeatureStar shopId={shopId} good={good} />
     </Box>
   );
 }
 
-function GoodLink({ good, category }: { good: GoodRecord; category: string }) {
+/** While selecting, the whole card is the checkbox's label, so a tap anywhere picks it (GOODS-BULK-01). */
+function SelectableCard({ good, category, checked, onToggle }: { good: GoodRecord; category: string; checked: boolean; onToggle: () => void }) {
+  return (
+    <Card withBorder h="100%" pb={60} component="label" pos="relative" style={{ cursor: 'pointer' }}>
+      <GoodSummary good={good} category={category} />
+      <Checkbox
+        size="md"
+        aria-label={`Select ${good.name}`}
+        checked={checked}
+        onChange={onToggle}
+        pos="absolute"
+        bottom={18}
+        right={18}
+      />
+    </Card>
+  );
+}
+
+function GoodSummary({ good, category }: { good: GoodRecord; category: string }) {
   const badge = STATUS_BADGE[good.status];
   return (
-    <Card withBorder h="100%" pb={60} component={Link} to={`/admin/goods/${encodeURIComponent(good.goodId)}`} aria-label={good.name}>
+    <>
       {good.imageUrl && (
         <Card.Section>
           <DrivePhoto src={photoAtWidth(good.imageUrl, PHOTO_WIDTH.card)} alt="" h={140} fit="cover" loading="lazy" />
@@ -120,7 +143,7 @@ function GoodLink({ good, category }: { good: GoodRecord; category: string }) {
           </Text>
         )}
       </Stack>
-    </Card>
+    </>
   );
 }
 
@@ -136,6 +159,16 @@ export function GoodsScreen() {
   const filter: GoodsFilter = { ...rest, status };
   const change = (changes: Partial<Omit<GoodsFilter, 'status'>>) => setRest((current) => ({ ...current, ...changes }));
   const [reordering, setReordering] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const navigate = useNavigate();
+  const toggle = (goodId: string) =>
+    setSelected((current) => (current.includes(goodId) ? current.filter((id) => id !== goodId) : [...current, goodId]));
+  const stopSelecting = () => {
+    setSelecting(false);
+    setSelected([]);
+  };
+  let shownIds: string[] = [];
 
   let body;
   if (goods.isPending) {
@@ -165,13 +198,24 @@ export function GoodsScreen() {
   } else {
     const categoryName = new Map(goods.data.categories.map((category) => [category.categoryId, category.name]));
     const shown = filterGoods(goods.data.goods, filter);
+    shownIds = shown.map((good) => good.goodId);
     body = shown.length === 0 ? (
       <Text c="dimmed">No goods match these filters.</Text>
     ) : (
       <SimpleGrid cols={{ base: 1, xs: 2, lg: 3 }} spacing="sm">
-        {shown.map((good) => (
-          <GoodCard key={good.goodId} shopId={shopId} good={good} category={categoryName.get(good.categoryId) ?? ''} />
-        ))}
+        {shown.map((good) =>
+          selecting ? (
+            <SelectableCard
+              key={good.goodId}
+              good={good}
+              category={categoryName.get(good.categoryId) ?? ''}
+              checked={selected.includes(good.goodId)}
+              onToggle={() => toggle(good.goodId)}
+            />
+          ) : (
+            <GoodCard key={good.goodId} shopId={shopId} good={good} category={categoryName.get(good.categoryId) ?? ''} />
+          ),
+        )}
       </SimpleGrid>
     );
   }
@@ -192,6 +236,11 @@ export function GoodsScreen() {
         <Group justify="space-between">
           <Title order={1}>{isWide ? GOODS_STATUS_TITLES[status] : 'Goods'}</Title>
           <Group gap="xs">
+            {goods.data && goods.data.goods.length > 0 && !selecting && (
+              <Button variant="light" leftSection={<IconChecks aria-hidden size={18} />} onClick={() => setSelecting(true)}>
+                Select
+              </Button>
+            )}
             {goods.data && goods.data.goods.length > 1 && (
               <Button variant="light" leftSection={<IconArrowsSort aria-hidden size={18} />} onClick={() => setReordering(true)}>
                 Reorder
@@ -238,6 +287,33 @@ export function GoodsScreen() {
         />
       </Stack>
       {body}
+      {selecting && (
+        <Paper withBorder p="sm" className={classes.selectBar} role="region" aria-label="Selected goods">
+          <Group justify="space-between" gap="xs">
+            <Text fw={600} aria-live="polite">
+              {selected.length} selected
+            </Text>
+            <Group gap="xs">
+              <Button
+                variant="subtle"
+                size="compact-sm"
+                onClick={() => setSelected((current) => [...new Set([...current, ...shownIds])])}
+              >
+                Select all shown
+              </Button>
+              <Button variant="subtle" size="compact-sm" disabled={selected.length === 0} onClick={() => setSelected([])}>
+                Clear
+              </Button>
+              <Button variant="default" size="compact-sm" onClick={stopSelecting}>
+                Cancel
+              </Button>
+              <Button disabled={selected.length === 0} onClick={() => void navigate('/admin/goods/bulk', { state: { goodIds: selected } })}>
+                Edit selected
+              </Button>
+            </Group>
+          </Group>
+        </Paper>
+      )}
     </Stack>
   );
 }

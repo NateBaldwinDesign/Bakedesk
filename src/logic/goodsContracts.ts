@@ -1,6 +1,6 @@
 /**
  * Requests and replies for the Goods screen (plan Sections 6 and 7, P3-T01): `goods.list`, `goods.save`,
- * `goods.uploadImage`, the recipe actions, `goods.reorder` and `goods.setFeatured`.
+ * `goods.uploadImage`, the recipe actions, `goods.reorder`, `goods.setFeatured` and `goods.bulkUpdate`.
  */
 import { z } from 'zod';
 import { goodSchema } from './model';
@@ -102,6 +102,76 @@ export const goodsReorderPayload = z.object({ goodIds: z.array(z.string().trim()
 
 export const goodsSetFeaturedPayload = z.object({ goodId: z.string().trim().min(1), featured: z.boolean() });
 export type GoodsSaveData = z.infer<typeof goodsSaveDataSchema>;
+
+/** The most goods one bulk edit changes (GOODS-BULK-01). */
+export const MAX_BULK_GOODS = 500;
+export const MAX_GOOD_TAGS = 20;
+
+const tagIdList = z.array(z.string().trim().min(1)).max(MAX_GOOD_TAGS);
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-24.');
+
+/**
+ * What a bulk edit changes. Every part is optional: anything left out stays as it is on each good.
+ * Min, max and step are separate so one can change without the others.
+ */
+export const goodsBulkChangesSchema = z
+  .object({
+    tags: z
+      .discriminatedUnion('mode', [
+        z.object({ mode: z.literal('addRemove'), add: tagIdList.default([]), remove: tagIdList.default([]) }),
+        z.object({ mode: z.literal('replace'), tagIds: tagIdList }),
+      ])
+      .optional(),
+    categoryId: z.string().trim().optional(),
+    sellable: z.boolean().optional(),
+    featured: z.boolean().optional(),
+    status: z.enum(GOOD_STATUSES).optional(),
+    minQty: z.number().int().min(0).max(10_000).optional(),
+    maxQty: z.number().int().min(0).max(10_000).optional(),
+    qtyStep: z.number().int().min(1).max(1000).optional(),
+    stock: z
+      .object({ stockMode: z.enum(['none', 'total', 'per_date']), stock: z.number().int().min(0).max(10_000).nullable().default(null) })
+      .refine((value) => value.stockMode === 'none' || value.stock !== null, 'Add how many you can make, or turn off the stock limit.')
+      .optional(),
+    offerOn: z
+      .discriminatedUnion('when', [
+        z.object({ when: z.literal('any') }),
+        z.object({ when: z.literal('weekdays'), weekdays: z.array(z.number().int().min(0).max(6)).min(1, 'Pick at least one day of the week.').max(7) }),
+        z.object({ when: z.literal('dates'), dates: z.array(isoDate).min(1, 'Add at least one date.').max(60) }),
+      ])
+      .optional(),
+    price: z
+      .object({
+        priceType: z.enum(['fixed', 'variable', 'none']),
+        price: z.number().int().min(0).max(MAX_CENTS).nullable().default(null),
+        /** Left out keeps each good's unit. */
+        unitLabel: z.string().trim().max(30, 'Keep the unit under 30 characters.').optional(),
+      })
+      .refine((value) => value.priceType !== 'fixed' || value.price !== null, 'Add a price, or choose "Price set per order".')
+      .optional(),
+    allergens: z.string().trim().max(300, 'Keep it under 300 characters.').optional(),
+    allowInspirationPhotos: z.boolean().optional(),
+    showIngredients: z.boolean().optional(),
+  })
+  .refine((changes) => Object.values(changes).some((value) => value !== undefined), 'Choose something to change.');
+export type GoodsBulkChanges = z.infer<typeof goodsBulkChangesSchema>;
+export type GoodsBulkChangesInput = z.input<typeof goodsBulkChangesSchema>;
+
+export const goodsBulkUpdatePayload = z.object({
+  goodIds: z
+    .array(z.string().trim().min(1))
+    .min(1, 'Select at least one good.')
+    .max(MAX_BULK_GOODS, `Change up to ${MAX_BULK_GOODS} goods at a time.`),
+  changes: goodsBulkChangesSchema,
+});
+
+export const goodsBulkUpdateDataSchema = goodsDataSchema.extend({
+  /** Goods that were changed. */
+  changed: z.array(z.string()),
+  /** Goods left as they were, with the reason in plain words. */
+  skipped: z.array(z.object({ goodId: z.string(), name: z.string(), reason: z.string() })),
+});
+export type GoodsBulkUpdateData = z.infer<typeof goodsBulkUpdateDataSchema>;
 
 /** The largest photo the script accepts. The app shrinks photos to 1,600 px first, so most are well under 1 MB. */
 export const MAX_PHOTO_BYTES = 4 * 1024 * 1024;

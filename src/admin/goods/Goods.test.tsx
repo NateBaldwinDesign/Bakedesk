@@ -7,6 +7,7 @@ import { renderWithProviders } from '../../../tests/renderWithProviders';
 import { fail, ok, SESSION_TOKEN, sentRequests, stubShop } from '../../../tests/fakeShop';
 import type { GoodRecord, GoodsData } from '../../logic/goodsContracts';
 import { saveSessionToken } from '../auth/session';
+import { BulkEditScreen } from './BulkEditScreen';
 import { GoodEditorScreen } from './GoodEditorScreen';
 import { GoodsScreen } from './GoodsScreen';
 import { PhotoCheckScreen } from './PhotoCheckScreen';
@@ -67,6 +68,7 @@ function renderAt(path: string, options: Parameters<typeof renderWithProviders>[
         <Route element={<Outlet context={{ shopId: SHOP }} />}>
           <Route path="/admin/goods" element={<GoodsScreen />} />
           <Route path="/admin/goods/photo-check" element={<PhotoCheckScreen />} />
+          <Route path="/admin/goods/bulk" element={<BulkEditScreen />} />
           <Route path="/admin/goods/new" element={<GoodEditorScreen />} />
           <Route path="/admin/goods/:goodId" element={<GoodEditorScreen />} />
         </Route>
@@ -508,5 +510,91 @@ describe('PhotoCheckScreen', () => {
     renderAt('/admin/goods/photo-check');
     expect(await screen.findByText('The Goods tab is missing.', {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+});
+
+describe('Bulk edit (GOODS-BULK-01)', () => {
+  const tagged: GoodsData = { ...twoGoods, tags: [{ tagId: 'gf', name: 'Gluten free' }, { tagId: 'nuts', name: 'Contains nuts' }] };
+  const bulkReply = (skipped: { goodId: string; name: string; reason: string }[] = []) =>
+    ok({ ...tagged, changed: ['g1', 'g2'].filter((id) => !skipped.some((skip) => skip.goodId === id)), skipped });
+
+  async function pickBoth(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: 'Select' }));
+    expect(screen.queryByRole('link', { name: 'Sourdough' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Feature Sourdough' })).not.toBeInTheDocument();
+    const bar = screen.getByRole('region', { name: 'Selected goods' });
+    expect(within(bar).getByRole('button', { name: 'Edit selected' })).toBeDisabled();
+    await user.click(screen.getByRole('checkbox', { name: 'Select Sourdough' }));
+    expect(within(bar).getByText('1 selected')).toBeInTheDocument();
+    await user.click(within(bar).getByRole('button', { name: 'Select all shown' }));
+    expect(within(bar).getByText('2 selected')).toBeInTheDocument();
+    await user.click(within(bar).getByRole('button', { name: 'Edit selected' }));
+  }
+
+  it.each(['light', 'dark'] as const)('selects goods and changes only the fields that were set (%s)', async (colorScheme) => {
+    const shop = stubShop({ 'goods.list': ok(tagged), 'goods.bulkUpdate': bulkReply() });
+    renderAt('/admin/goods', { colorScheme, accent: '#2255aa' });
+    const user = userEvent.setup();
+    await pickBoth(user);
+
+    expect(await screen.findByRole('heading', { name: 'Editing 2 goods' })).toBeInTheDocument();
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    expect(save).toBeDisabled();
+    await user.click(screen.getByRole('radio', { name: 'Add or take off' }));
+    const add = screen.getByRole('group', { name: 'Add these tags' });
+    const takeOff = screen.getByRole('group', { name: 'Take off these tags' });
+    await user.click(within(takeOff).getByRole('checkbox', { name: 'Gluten free' }));
+    await user.click(within(add).getByRole('checkbox', { name: 'Gluten free' }));
+    expect(within(takeOff).getByRole('checkbox', { name: 'Gluten free' })).not.toBeChecked();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Category' }), 'Breads');
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Featured' })).getByRole('radio', { name: 'On' }));
+    await user.type(screen.getByRole('textbox', { name: 'Order in steps of' }), '2');
+
+    await user.click(save);
+    await user.click(await screen.findByRole('button', { name: 'Change 2 goods' }));
+    expect(await screen.findByText('2 goods changed')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Select' })).toBeInTheDocument();
+    expect(sentRequests(shop).find((request) => request.action === 'goods.bulkUpdate')?.payload).toEqual({
+      goodIds: ['g1', 'g2'],
+      changes: { tags: { mode: 'addRemove', add: ['gf'], remove: [] }, categoryId: 'bread', featured: true, qtyStep: 2 },
+    });
+  });
+
+  it('asks for a missing price before saving, then lists goods that were skipped', async () => {
+    stubShop({
+      'goods.list': ok(tagged),
+      'goods.bulkUpdate': bulkReply([{ goodId: 'g2', name: 'Vanilla frosting', reason: 'Its smallest order (6) would be more than its largest order (4).' }]),
+    });
+    renderAt('/admin/goods');
+    const user = userEvent.setup();
+    await pickBoth(user);
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'How it’s priced' }), 'Fixed price');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Add a price, or choose “Set per order”.')).toBeInTheDocument();
+
+    await user.type(screen.getByRole('textbox', { name: 'Price' }), '4');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.click(await screen.findByRole('button', { name: 'Change 2 goods' }));
+    expect(await screen.findByText('Changed 1. 1 couldn’t be changed')).toBeInTheDocument();
+    expect(screen.getByText(/would be more than its largest order/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Editing 2 goods' })).toBeInTheDocument();
+  });
+
+  it('asks to update the shop script when it doesn’t know bulk edits', async () => {
+    stubShop({ 'goods.list': ok(tagged), 'goods.bulkUpdate': fail('NOT_FOUND', 'Unknown action.') });
+    renderAt('/admin/goods');
+    const user = userEvent.setup();
+    await pickBoth(user);
+    await user.click(within(await screen.findByRole('radiogroup', { name: 'For sale' })).getByRole('radio', { name: 'Off' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.click(await screen.findByRole('button', { name: 'Change 2 goods' }));
+    expect(await screen.findByText(/Update your shop script to the newest version/)).toBeInTheDocument();
+  });
+
+  it('says when no goods were selected', async () => {
+    stubShop({ 'goods.list': ok(tagged) });
+    renderAt('/admin/goods/bulk');
+    expect(await screen.findByText(/No goods selected/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Goods' })).toHaveAttribute('href', '/admin/goods');
   });
 });
