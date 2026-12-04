@@ -22,7 +22,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 ### SF-C2-02 Storefront polish after C2 ✅ Done
 - **Goal:** owner's follow-up tweaks to the C2 look.
 - **Files:** `src/storefront/Storefront.tsx`, `Storefront.module.css`, `GoodCard.tsx`; `Storefront.test.tsx`.
-- **Acceptance:** wider separator gap (`clamp(3rem, 5vw, 14rem)`); Featured, Menu and drop goods show 1 per row on phones, 2 above 556 px, 3 above 840 px; good photos reach the card's top edge; each good card shows a View item button (the card stays one link); the special request panel crops its own chicken icon; the hero arc sits higher so its icons show.
+- **Acceptance:** wider separator gap (`clamp(3rem, 5vw, 14rem)`); Featured, Menu and drop goods show 1 per row on phones, 2 above 556 px, 3 above 840 px; good photos reach the card's top edge; each good card shows a View item button (the card stays one link); the special request panel crops its own chicken icon; the hero arc sits higher so its icons show (on phones the hero has no bottom padding, the words get 120 px below them and the arc is about 12% smaller).
 - **Human check:** on iPhone in light and dark: one good per row; View item easy to see; chicken icon faint and cropped inside the colored panel; hero arc icons visible under the words.
 - **Depends on:** SF-C2-01.
 
