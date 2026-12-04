@@ -118,6 +118,28 @@ describe('settings.save', () => {
     expect(refused.ok ? 'saved' : refused.error.message).toBe('tint_color: use a color like #A37640, or none.');
   });
 
+  it('saves a secondary color, rebuilds the theme with it, and clears it back to none', async () => {
+    const { env, call } = await signedInShop();
+    const got = call('settings.get');
+    const before = settingsDataSchema.parse(got.ok && got.data);
+    expect(before.settings.secondary_color).toBe('');
+    expect(before.theme.roles.light.secondaryText).toBeUndefined();
+    env.store.set(themeCacheKey(DEFAULT_ACCENT, DEFAULT_TINT, undefined, '#4F5D2F'), 'stale');
+
+    const reply = call('settings.save', { values: { secondary_color: '#4f5d2f' } });
+    const result = settingsDataSchema.parse(reply.ok && reply.data);
+    expect(result.settings.secondary_color).toBe('#4F5D2F');
+    expect(result.theme.roles.light.secondaryText).toBe('#4F5D2F');
+    expect(result.theme.roles.light.accent).toBe(before.theme.roles.light.accent);
+
+    const cleared = call('settings.save', { values: { secondary_color: 'none' } });
+    const after = settingsDataSchema.parse(cleared.ok && cleared.data);
+    expect(after.settings.secondary_color).toBe('');
+    expect(after.theme.roles.light.secondaryText).toBeUndefined();
+    const refused = call('settings.save', { values: { secondary_color: 'green' } });
+    expect(refused.ok ? 'saved' : refused.error.message).toBe('secondary_color: use a color like #4F5D2F, or leave it blank for none.');
+  });
+
   it('keeps the exact accent on light-mode buttons when the baker turns it on', async () => {
     const { env, call } = await signedInShop();
     call('settings.save', { values: { accent_color: '#F4C430' } });

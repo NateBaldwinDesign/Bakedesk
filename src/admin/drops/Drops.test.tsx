@@ -202,7 +202,7 @@ describe('Drop colors in the editor (DR-02)', () => {
   });
 
   it('goes back to the shop’s own colors when the switch is turned off', async () => {
-    const colored = { ...drop, colors: { accent: '#2A6F4E', tint: 'none' as const, exactLight: false, exactDark: true } };
+    const colored = { ...drop, colors: { accent: '#2A6F4E', tint: 'none' as const, exactLight: false, exactDark: true, secondary: 'none' } };
     const shop = stubShop({ 'drops.list': ok(list([colored])), 'goods.list': ok(goods), 'drops.save': ok(list()) });
     renderAt('/admin/schedule/drop?id=d1');
     expect(await screen.findByRole('textbox', { name: /^Accent color/ })).toHaveValue('#2A6F4E');

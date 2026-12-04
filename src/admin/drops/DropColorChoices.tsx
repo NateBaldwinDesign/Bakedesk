@@ -6,7 +6,7 @@ import { ColorChoices } from '../settings/ColorChoices';
 import type { DropFormValues } from './dropForm';
 
 export function DropColorChoices({ form }: { form: UseFormReturnType<DropFormValues> }) {
-  const { accent, tint, exactLight, exactDark } = form.values;
+  const { accent, tint, exactLight, exactDark, secondary } = form.values;
   const blank = accent === '' && tint === '';
 
   useEffect(() => {
@@ -18,9 +18,11 @@ export function DropColorChoices({ form }: { form: UseFormReturnType<DropFormVal
       accent={accent}
       tint={tint}
       exact={{ light: exactLight, dark: exactDark }}
+      secondary={secondary.trim() === '' ? 'none' : secondary}
       onAccentChange={(value) => form.setFieldValue('accent', value)}
       onTintChange={(value) => form.setFieldValue('tint', value)}
       onExactChange={(exact) => form.setValues({ exactLight: exact.light, exactDark: exact.dark })}
+      onSecondaryChange={(value) => form.setFieldValue('secondary', value === 'none' ? '' : value)}
     />
   );
 }

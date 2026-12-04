@@ -26,9 +26,11 @@ export interface DropFormValues {
   tint: string;
   exactLight: boolean;
   exactDark: boolean;
+  /** Blank means no secondary color. */
+  secondary: string;
 }
 
-const NO_COLORS = { colorsOn: false, accent: '', tint: '', exactLight: false, exactDark: false };
+const NO_COLORS = { colorsOn: false, accent: '', tint: '', exactLight: false, exactDark: false, secondary: '' };
 
 const limitText = (value: number | null) => (value === null ? '' : String(value));
 const limit = (text: string) => (text.trim() === '' ? null : Math.max(1, Math.round(Number(text))));
@@ -43,12 +45,14 @@ function hexColor(text: string): string | null {
 }
 
 const tintColor = (text: string) => (text.trim().toLowerCase() === 'none' ? 'none' : hexColor(text));
+const secondaryColor = (text: string) => (text.trim() === '' ? 'none' : tintColor(text));
 
 function dropColors(values: DropFormValues): DropColors | null {
   const accent = hexColor(values.accent);
   const tint = tintColor(values.tint);
-  if (!values.colorsOn || !accent || !tint) return null;
-  return { accent, tint, exactLight: values.exactLight, exactDark: values.exactDark };
+  const secondary = secondaryColor(values.secondary);
+  if (!values.colorsOn || !accent || !tint || !secondary) return null;
+  return { accent, tint, exactLight: values.exactLight, exactDark: values.exactDark, secondary };
 }
 
 export function newDropValues(today: string): DropFormValues {
@@ -63,7 +67,9 @@ export function dropFormValues(drop: Drop): DropFormValues {
     opensOn: drop.opensOn,
     closesOn: drop.closesOn,
     items: drop.goods.map((item) => ({ goodId: item.goodId, minQty: limitText(item.minQty), maxQty: limitText(item.maxQty), qty: limitText(item.qty), featured: item.featured })),
-    ...(drop.colors ? { colorsOn: true, ...drop.colors } : NO_COLORS),
+    ...(drop.colors
+      ? { colorsOn: true, ...drop.colors, secondary: drop.colors.secondary === 'none' ? '' : drop.colors.secondary }
+      : NO_COLORS),
   };
 }
 
@@ -101,5 +107,6 @@ export function dropFormProblem(values: DropFormValues): string | null {
   }
   if (values.colorsOn && !hexColor(values.accent)) return 'Choose an accent color for the drop’s colors.';
   if (values.colorsOn && !tintColor(values.tint)) return 'Choose a background tint for the drop’s colors, or No tint.';
+  if (values.colorsOn && !secondaryColor(values.secondary)) return 'Choose a secondary color for the drop’s colors, or None.';
   return dropDatesProblem(values);
 }

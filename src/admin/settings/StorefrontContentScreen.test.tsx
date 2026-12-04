@@ -92,6 +92,7 @@ describe('StorefrontContentScreen', () => {
       announcement_on: 'FALSE',
       announcement_from: '',
       announcement_until: '',
+      hero_eyebrow: '',
       tagline: '',
       hero_text: '',
       hero_show_lead_time: 'TRUE',
@@ -127,6 +128,9 @@ describe('StorefrontContentScreen', () => {
       await userEvent.type(days, '1');
       expect(screen.getByRole('switch', { name: /Show “Order 1 day ahead”/ })).toBeInTheDocument();
 
+      const eyebrow = screen.getByRole('textbox', { name: 'Eyebrow' });
+      expect(eyebrow).toHaveAttribute('placeholder', 'Crumb & Co');
+      await userEvent.type(eyebrow, 'Fresh from Maple Grove');
       await userEvent.clear(headline);
       await userEvent.type(headline, 'Pies worth the wait');
       await userEvent.type(screen.getByRole('textbox', { name: 'Description' }), 'Baked to order in Maple Grove.');
@@ -138,6 +142,7 @@ describe('StorefrontContentScreen', () => {
 
       expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
       expect(savedValues(shop)).toMatchObject({
+        hero_eyebrow: 'Fresh from Maple Grove',
         tagline: 'Pies worth the wait',
         hero_text: 'Baked to order in Maple Grove.',
         hero_show_lead_time: 'FALSE',

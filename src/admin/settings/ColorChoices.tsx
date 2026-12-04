@@ -6,6 +6,7 @@ import {
   ACCENT_PRESETS,
   DEFAULT_ACCENT,
   DEFAULT_TINT,
+  SECONDARY_NONE,
   TINT_NONE,
   TINT_PRESETS,
   buildShopTheme,
@@ -40,14 +41,80 @@ function ButtonColorChoice({ mode, exact, onChange }: { mode: 'light' | 'dark'; 
   );
 }
 
+/** The secondary color for storefront section labels and their icons; None keeps them the subtle text color. */
+function SecondaryChoice({ secondary, onChange }: { secondary: string; onChange: (secondary: string) => void }) {
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const chosen = normalizeTint(secondary);
+  const choices = [{ name: 'None', hex: SECONDARY_NONE }, ...ACCENT_PRESETS];
+  return (
+    <Stack gap="xs">
+      <Text fw={600} size="lg">
+        Secondary color
+      </Text>
+      <Text size="sm" c="dimmed">
+        Used for the small labels and icons above each section of your storefront. With None they stay gray.
+      </Text>
+      <Group gap="sm">
+        {choices.map((preset) => (
+          <UnstyledButton
+            key={preset.hex}
+            onClick={() => onChange(preset.hex)}
+            aria-label={preset.hex === SECONDARY_NONE ? 'Use no secondary color' : `Use ${preset.name} as the secondary color`}
+            aria-pressed={chosen === preset.hex}
+            miw={64}
+            mih={44}
+          >
+            <Stack gap={4} align="center">
+              <ColorSwatch
+                color={preset.hex === SECONDARY_NONE ? 'var(--mantine-color-body)' : preset.hex}
+                size={32}
+                withShadow={chosen === preset.hex || preset.hex === SECONDARY_NONE}
+              />
+              <Text size="xs">{preset.name}</Text>
+            </Stack>
+          </UnstyledButton>
+        ))}
+      </Group>
+      <TextInput
+        label="Secondary color"
+        description="Or type any color. We may darken or lighten it a little so it stays easy to read."
+        value={secondary === SECONDARY_NONE ? '' : secondary}
+        placeholder="None"
+        onChange={(event) => onChange(event.currentTarget.value.trim() === '' ? SECONDARY_NONE : event.currentTarget.value)}
+        error={chosen ? undefined : `Use a color like ${DEFAULT_ACCENT}, or leave it blank for none.`}
+        leftSection={chosen && chosen !== SECONDARY_NONE ? <ColorSwatch color={chosen} size={20} /> : null}
+        autoComplete="off"
+        spellCheck={false}
+      />
+      <Group>
+        <Button variant="subtle" size="compact-sm" onClick={() => setPickerOpen((open) => !open)} aria-expanded={pickerOpen}>
+          {pickerOpen ? 'Hide secondary color picker' : 'Pick any secondary color'}
+        </Button>
+      </Group>
+      {pickerOpen && (
+        <ColorPicker
+          format="hex"
+          value={chosen && chosen !== SECONDARY_NONE ? chosen : DEFAULT_ACCENT}
+          onChange={onChange}
+          fullWidth
+          aria-label="Secondary color picker"
+        />
+      )}
+    </Stack>
+  );
+}
+
 export interface ColorChoicesProps {
   /** What the baker typed or picked, possibly not a color yet. */
   accent: string;
   tint: string;
   exact: ExactButtons;
+  /** A color, or `none`. */
+  secondary: string;
   onAccentChange: (accent: string) => void;
   onTintChange: (tint: string) => void;
   onExactChange: (exact: ExactButtons) => void;
+  onSecondaryChange: (secondary: string) => void;
   /** Shown in the picker and preview while the typed color can't be read. */
   fallbackAccent?: string;
   fallbackTint?: string;
@@ -58,23 +125,27 @@ export function ColorChoices({
   accent,
   tint,
   exact,
+  secondary,
   onAccentChange,
   onTintChange,
   onExactChange,
+  onSecondaryChange,
   fallbackAccent = DEFAULT_ACCENT,
   fallbackTint = DEFAULT_TINT,
 }: ColorChoicesProps) {
   const [debounced] = useDebouncedValue(accent, 150);
   const [debouncedTint] = useDebouncedValue(tint, 150);
+  const [debouncedSecondary] = useDebouncedValue(secondary, 150);
   const [tintPickerOpen, setTintPickerOpen] = useState(false);
 
   const chosen = normalizeAccent(accent);
   const chosenTint = normalizeTint(tint);
   const previewAccent = normalizeAccent(debounced);
   const previewTint = normalizeTint(debouncedTint) ?? fallbackTint;
+  const previewSecondary = normalizeTint(debouncedSecondary) ?? SECONDARY_NONE;
   const preview = useMemo(
-    () => (previewAccent ? buildShopTheme(previewAccent, previewTint, exact) : null),
-    [previewAccent, previewTint, exact],
+    () => (previewAccent ? buildShopTheme(previewAccent, previewTint, exact, previewSecondary) : null),
+    [previewAccent, previewTint, exact, previewSecondary],
   );
 
   return (
@@ -172,6 +243,8 @@ export function ColorChoices({
           />
         )}
       </Stack>
+
+      <SecondaryChoice secondary={secondary} onChange={onSecondaryChange} />
 
       <Stack gap="sm">
         <Stack gap={4}>

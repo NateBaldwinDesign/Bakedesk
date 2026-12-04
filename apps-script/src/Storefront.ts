@@ -260,6 +260,7 @@ function buildStorefront(env: ShopEnv): StorefrontData {
       name: shopDisplayName(settings),
       tagline: settings.tagline ?? '',
       heroText: settings.hero_text ?? '',
+      heroEyebrow: settings.hero_eyebrow ?? '',
       showLeadTime: notOff(settings.hero_show_lead_time),
       showHandoff: notOff(settings.hero_show_handoff),
       location: yes(settings.hero_show_location) ? (settings.hero_location ?? '').trim() : '',

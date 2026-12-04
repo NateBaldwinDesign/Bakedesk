@@ -29,6 +29,8 @@ export const modeRolesSchema = z.object({
   accentTintHover: hexColorSchema,
   /** Accent-colored text (links, outline buttons) that passes 4.5:1 on the background, surfaces and tints. */
   accentText: hexColorSchema,
+  /** The baker's secondary color as readable text (storefront section labels and icons). Absent when none is set. */
+  secondaryText: hexColorSchema.optional(),
   error: hexColorSchema,
   errorBackground: hexColorSchema,
   errorBorder: hexColorSchema,

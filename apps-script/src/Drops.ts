@@ -51,19 +51,21 @@ const dropRow = z.object({
   tint_color: textCell,
   exact_buttons_light: boolCell,
   exact_buttons_dark: boolCell,
+  // Optional so drops still read before setup adds the column.
+  secondary_color: z.string().optional().transform((text) => (text ?? '').trim()),
 });
 
 /** The drop's own colors from its row (DR-02). A blank or unreadable accent means the shop's colors. */
 function rowColors(row: z.infer<typeof dropRow>): DropColors | null {
   const accent = normalizeAccent(row.accent_color);
   if (accent === null) return null;
-  return { accent, tint: normalizeTint(row.tint_color) ?? 'none', exactLight: row.exact_buttons_light, exactDark: row.exact_buttons_dark };
+  return { accent, tint: normalizeTint(row.tint_color) ?? 'none', exactLight: row.exact_buttons_light, exactDark: row.exact_buttons_dark, secondary: normalizeTint(row.secondary_color) ?? 'none' };
 }
 
 /** The theme built from a drop's own colors, or null when it uses the shop's (DR-02). */
 export function dropTheme(env: ShopEnv, drop: Drop): ShopTheme | null {
   const colors = drop.colors;
-  return colors ? shopTheme(env, colors.accent, colors.tint, { light: colors.exactLight, dark: colors.exactDark }) : null;
+  return colors ? shopTheme(env, colors.accent, colors.tint, { light: colors.exactLight, dark: colors.exactDark }, colors.secondary) : null;
 }
 
 /** Every drop the Sheet holds, newest pickup first. Rows BakeDesk can't read are noted in the Log. */
@@ -159,6 +161,7 @@ export function saveDrop(payload: unknown, env: ShopEnv): DropsListData {
       tint_color: input.colors ? (normalizeTint(input.colors.tint) ?? '') : '',
       exact_buttons_light: input.colors?.exactLight ?? false,
       exact_buttons_dark: input.colors?.exactDark ?? false,
+      secondary_color: input.colors && input.colors.secondary !== 'none' ? input.colors.secondary.toUpperCase() : '',
       updated_at: now,
     };
     if (existing) updateRow(env, 'Drops', 'drop_id', existing.dropId, values);

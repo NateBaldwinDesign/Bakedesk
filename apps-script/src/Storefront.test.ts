@@ -24,6 +24,7 @@ describe('storefront.get (P5-T01)', () => {
   it('sends the hero words, quick-fact switches and special request panel the baker saved (SF-R06)', async () => {
     const { env, call, visit } = await shop();
     expect(visit().shop).toMatchObject({
+      heroEyebrow: '',
       heroText: '',
       showLeadTime: true,
       showHandoff: true,
@@ -38,6 +39,7 @@ describe('storefront.get (P5-T01)', () => {
     expect(visit().shop.ctaOn).toBe(true);
     const reply = call('settings.save', {
       values: {
+        hero_eyebrow: 'Fresh from Maple Grove',
         hero_text: 'Pies and cookies from my kitchen.',
         hero_show_lead_time: false,
         hero_show_handoff: false,
@@ -49,6 +51,7 @@ describe('storefront.get (P5-T01)', () => {
     });
     expect(reply.ok).toBe(true);
     expect(visit().shop).toMatchObject({
+      heroEyebrow: 'Fresh from Maple Grove',
       heroText: 'Pies and cookies from my kitchen.',
       showLeadTime: false,
       showHandoff: false,
@@ -59,6 +62,8 @@ describe('storefront.get (P5-T01)', () => {
     });
     const rows = env.tabs.readRows('Settings');
     expect(rows.find((row) => row.key === 'hero_text')?.public).toMatch(/TRUE/i);
+    expect(rows.find((row) => row.key === 'hero_eyebrow')?.public).toMatch(/TRUE/i);
+    expect(call('settings.save', { values: { hero_eyebrow: 'x'.repeat(61) } }).ok).toBe(false);
     expect(rows.find((row) => row.key === 'cta_on')?.public).toMatch(/TRUE/i);
   });
 

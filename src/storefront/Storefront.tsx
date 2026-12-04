@@ -21,7 +21,18 @@ import {
 } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
 import { z } from 'zod';
-import { IconSearch } from '@tabler/icons-react';
+import {
+  IconBook,
+  IconCalendar,
+  IconChefHat,
+  IconHandFingerRight,
+  IconHeart,
+  IconHelpCircle,
+  IconMessage,
+  IconPhoto,
+  IconSearch,
+  type Icon,
+} from '@tabler/icons-react';
 import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { readSessionJson, writeSessionJson } from '../storage';
@@ -61,12 +72,32 @@ const SECTION_IDS = {
   contact: 'contact',
 } as const;
 
-/** A section of the page: a small label over a large heading (SF-R01). The heading's words also name the section's link. */
-function Section({ id, title, eyebrow, children }: { id?: string; title: string; eyebrow?: string; children: ReactNode }) {
+/**
+ * A section of the page: a small label over a large heading (SF-R01). The heading's words also name the section's link.
+ * The label takes the shop's secondary color, with an optional icon before it.
+ */
+function Section({
+  id,
+  title,
+  eyebrow,
+  icon: EyebrowIcon,
+  children,
+}: {
+  id?: string;
+  title: string;
+  eyebrow?: string;
+  icon?: Icon;
+  children: ReactNode;
+}) {
   return (
     <Stack component="section" id={id} gap="md" className={classes.section} aria-label={title} {...(id ? { [NAV_TARGET]: '' } : {})}>
       <div className={classes.sectionHead}>
-        {eyebrow && <Text className={classes.eyebrow}>{eyebrow}</Text>}
+        {eyebrow && (
+          <Text className={`${classes.eyebrow} ${classes.eyebrowWithIcon}`}>
+            {EyebrowIcon && <EyebrowIcon size={16} stroke={2} aria-hidden className={classes.eyebrowIcon} />}
+            {eyebrow}
+          </Text>
+        )}
         <Title order={2} className={`${classes.display} ${classes.sectionTitle}`}>
           {title}
         </Title>
@@ -139,6 +170,7 @@ function DropGoods({
   id,
   title,
   eyebrow,
+  icon,
 }: {
   drop: PublicDrop;
   goods: readonly PublicGood[];
@@ -146,10 +178,11 @@ function DropGoods({
   id: string;
   title: string;
   eyebrow?: string;
+  icon?: Icon;
 }) {
   const goodLink = useGoodLink();
   return (
-    <Section id={id} title={title} eyebrow={eyebrow}>
+    <Section id={id} title={title} eyebrow={eyebrow} icon={icon}>
       <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
         {goods.map((good) => (
           <GoodCard key={good.goodId} good={good} iconKind={iconKindOf(good, categories)} to={goodLink(good.goodId, drop.dropId)} />
@@ -163,7 +196,7 @@ function DropGoods({
 function UpcomingDrop({ drop, categories }: { drop: PublicDrop; categories: StorefrontData['categories'] }) {
   const goodLink = useGoodLink();
   return (
-    <Section id={SECTION_IDS.drop} title={drop.name} eyebrow="Coming soon">
+    <Section id={SECTION_IDS.drop} title={drop.name} eyebrow="Coming soon" icon={IconCalendar}>
       <Text fw={600} className={classes.wrap}>
         {dropDates(drop)}
       </Text>
@@ -248,7 +281,7 @@ function Menu({
   const filtering = active.categoryId !== null || active.tagIds.length > 0 || searching;
   const clear = () => setFilter({ categoryId: null, tagIds: [], query: '' });
   return (
-    <Section id={SECTION_IDS.menu} title="Menu" eyebrow={drop ? 'In this drop' : 'Everything we bake'}>
+    <Section id={SECTION_IDS.menu} title="Menu" eyebrow={drop ? 'In this drop' : 'Everything we bake'} icon={IconChefHat}>
       <Stack gap="sm">
         <TextInput
           type="search"
@@ -331,7 +364,7 @@ function Reviews({ shopId, reviews }: { shopId: string; reviews: StorefrontData[
     setOpened(true);
   };
   return (
-    <Section id={SECTION_IDS.reviews} title="What customers are saying" eyebrow="Reviews">
+    <Section id={SECTION_IDS.reviews} title="What customers are saying" eyebrow="Reviews" icon={IconMessage}>
       {reviews.length > 0 && (
         <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing={GOOD_SPACING}>
           {reviews.map((review, index) => (
@@ -364,7 +397,7 @@ function Reviews({ shopId, reviews }: { shopId: string; reviews: StorefrontData[
 /** 3 to 6 photos the baker picked, each named after one of her goods (SF-R03). */
 function Gallery({ photos }: { photos: StorefrontData['gallery'] }) {
   return (
-    <Section id={SECTION_IDS.gallery} title="From the bakery" eyebrow="Gallery">
+    <Section id={SECTION_IDS.gallery} title="From the bakery" eyebrow="Gallery" icon={IconPhoto}>
       <SimpleGrid cols={{ base: 2, sm: 3 }} spacing={GOOD_SPACING}>
         {photos.map((photo, index) => (
           <figure key={index} className={classes.galleryItem}>
@@ -381,7 +414,7 @@ function Gallery({ photos }: { photos: StorefrontData['gallery'] }) {
 
 function Contact({ shop }: { shop: StorefrontData['shop'] }) {
   return (
-    <Section id={SECTION_IDS.contact} title="Contact" eyebrow="Say hello">
+    <Section id={SECTION_IDS.contact} title="Contact" eyebrow="Say hello" icon={IconHandFingerRight}>
       <Stack gap="xs">
         {shop.socialLinks.map((link) => (
           <Anchor key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">
@@ -562,9 +595,9 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const featuredGoods =
     featured.length > 0 &&
     (openDrop ? (
-      <DropGoods drop={openDrop} goods={featured} categories={data.categories} id={SECTION_IDS.featured} title="Featured items" eyebrow="Baker’s picks" />
+      <DropGoods drop={openDrop} goods={featured} categories={data.categories} id={SECTION_IDS.featured} title="Featured items" eyebrow="Baker’s picks" icon={IconHeart} />
     ) : (
-      <Section id={SECTION_IDS.featured} title="Featured items" eyebrow="Baker’s picks">
+      <Section id={SECTION_IDS.featured} title="Featured items" eyebrow="Baker’s picks" icon={IconHeart}>
         <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
           {featured.map((good) => (
             <GoodCard
@@ -595,7 +628,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
     </Suspense>
   );
   const emptyMenu = (text: string) => (
-    <Section id={SECTION_IDS.menu} title="Menu" eyebrow="Everything we bake">
+    <Section id={SECTION_IDS.menu} title="Menu" eyebrow="Everything we bake" icon={IconChefHat}>
       <Text c="dimmed">{text}</Text>
     </Section>
   );
@@ -649,7 +682,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
       </Band>
       {[
         hasAbout && (
-          <Section key="about" id={SECTION_IDS.about} title="About" eyebrow="Our story">
+          <Section key="about" id={SECTION_IDS.about} title="About" eyebrow="Our story" icon={IconBook}>
             <div className={shop.aboutImageUrl ? classes.about : undefined}>
               {shop.aboutImageUrl && <Image src={shop.aboutImageUrl} alt="" radius="lg" loading="lazy" />}
               <div className={classes.readable}>
@@ -668,7 +701,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
           </Section>
         ),
         hasFaq && (
-          <Section key="faq" id={SECTION_IDS.faq} title="FAQ" eyebrow="Good to know">
+          <Section key="faq" id={SECTION_IDS.faq} title="FAQ" eyebrow="Good to know" icon={IconHelpCircle}>
             <Accordion classNames={{ control: classes.faqControl }}>
               {data.faq.map((item) => (
                 <Accordion.Item key={item.faqId} value={item.faqId}>

@@ -101,6 +101,9 @@ export type PublicDrop = z.infer<typeof publicDropSchema>;
 /** Longest shop location the baker can save, like “Prescott Valley, AZ”. */
 export const HERO_LOCATION_MAX = 60;
 
+/** Longest hero eyebrow, the small line above the headline (D-145). */
+export const HERO_EYEBROW_MAX = 60;
+
 export const socialLinkSchema = z.object({ label: z.string(), url: z.string() });
 
 export const storefrontDataSchema = z.object({
@@ -109,6 +112,8 @@ export const storefrontDataSchema = z.object({
     tagline: z.string(),
     /** SF-R06 hero and special request panel words. Defaults keep older shop scripts and cached pages working. */
     heroText: z.string().default(''),
+    /** The baker's own small line above the headline; blank shows the shop name (D-145). */
+    heroEyebrow: z.string().default(''),
     showLeadTime: z.boolean().default(true),
     showHandoff: z.boolean().default(true),
     /** The town the baker shows with a map pin in the hero; blank when that fact is off. */

@@ -4,10 +4,10 @@ import type { SettingsData } from '../../src/logic/contracts';
 import { defaultSettings } from '../../src/logic/schema';
 import { settingsSavePayload } from '../../src/logic/setupContracts';
 import { centsToDollars, textCell, toCell } from '../../src/logic/sheetCells';
-import { DEFAULT_ACCENT, resolveExactButtons, resolveTint } from '../../src/logic/theme';
+import { DEFAULT_ACCENT, resolveExactButtons, resolveSecondary, resolveTint, SECONDARY_NONE } from '../../src/logic/theme';
 import { EMAIL_BUTTON_COLORS, EMAIL_HEADER_COLORS, EMAIL_HEADER_STYLES, EMAIL_SIGNOFF_MAX, isEmailBackground, oneLine } from '../../src/logic/email';
 import { ShopError, type ShopEnv } from './Env';
-import { HERO_LOCATION_MAX } from '../../src/logic/storefrontContracts';
+import { HERO_EYEBROW_MAX, HERO_LOCATION_MAX } from '../../src/logic/storefrontContracts';
 import { appendRow, readTable, logLine, logSkipped, parsePayload } from './Table';
 import { readSetting, renameFolder, rootFolderName } from './DriveFolders';
 import { normalizeAccent, normalizeTint, shopTheme as themeFor, themeCacheKey, THEME_CACHE_SECONDS } from './Theme';
@@ -52,9 +52,14 @@ export function shopAccent(env: ShopEnv, settings: Record<string, string>): { ac
   return { accentColor: DEFAULT_ACCENT, accentInvalid: true };
 }
 
+/** Everything the theme is built from, apart from the accent. */
+function themeInputs(settings: Record<string, string>) {
+  return [resolveTint(settings.tint_color).tint, resolveExactButtons(settings), resolveSecondary(settings.secondary_color).secondary] as const;
+}
+
 /** The shop's theme from its Settings: the accent plus the background tint (blank or unreadable means warm, D-097). */
 export function shopTheme(env: ShopEnv, settings: Record<string, string>) {
-  return themeFor(env, shopAccent(env, settings).accentColor, resolveTint(settings.tint_color).tint, resolveExactButtons(settings));
+  return themeFor(env, shopAccent(env, settings).accentColor, ...themeInputs(settings));
 }
 
 export function getSettings(env: ShopEnv): SettingsData {
@@ -63,7 +68,7 @@ export function getSettings(env: ShopEnv): SettingsData {
   return {
     settings,
     ...accent,
-    theme: themeFor(env, accent.accentColor, resolveTint(settings.tint_color).tint, resolveExactButtons(settings)),
+    theme: themeFor(env, accent.accentColor, ...themeInputs(settings)),
   };
 }
 
@@ -127,6 +132,7 @@ const socialLinks: Rule = (value) => {
 
 const RULES: Record<string, Rule> = {
   business_name: text(80, true),
+  hero_eyebrow: text(HERO_EYEBROW_MAX),
   tagline: text(140),
   hero_text: text(400),
   cta_title: text(80),
@@ -158,6 +164,11 @@ const RULES: Record<string, Rule> = {
   currency: (value) => (/^[A-Z]{3}$/.test(value.trim().toUpperCase()) ? value.trim().toUpperCase() : refuse('use a 3-letter code like USD.')),
   accent_color: (value) => normalizeAccent(value) ?? refuse('use a color like #4F5D2F.'),
   tint_color: (value) => normalizeTint(value) ?? refuse('use a color like #A37640, or none.'),
+  secondary_color: (value) => {
+    const { secondary, invalid } = resolveSecondary(value);
+    if (invalid) return refuse('use a color like #4F5D2F, or leave it blank for none.');
+    return secondary === SECONDARY_NONE ? '' : secondary;
+  },
   exact_buttons_light: yesNo,
   exact_buttons_dark: yesNo,
   announcement_on: yesNo,
@@ -257,13 +268,12 @@ export function saveSettings(payload: unknown, env: ShopEnv): SettingsData {
     const current = readSettings(env);
     const clean = checkValues(values, current);
     const oldAccent = shopAccent(env, current).accentColor;
-    const oldTint = resolveTint(current.tint_color).tint;
     putSettings(env, clean, publicKeys);
     if (clean.business_name !== undefined && clean.business_name.trim() !== (current.business_name ?? '').trim()) {
       renameFolder(env, readSetting(env, 'drive_root_id'), rootFolderName(clean.business_name), 'settings.save');
     }
-    oldKey = themeCacheKey(oldAccent, oldTint, resolveExactButtons(current));
-    newKey = themeCacheKey(clean.accent_color ?? oldAccent, clean.tint_color ?? oldTint, resolveExactButtons({ ...current, ...clean }));
+    oldKey = themeCacheKey(oldAccent, ...themeInputs(current));
+    newKey = themeCacheKey(clean.accent_color ?? oldAccent, ...themeInputs({ ...current, ...clean }));
   });
   if (newKey !== oldKey) {
     env.cache.remove(oldKey);

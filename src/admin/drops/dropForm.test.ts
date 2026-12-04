@@ -53,13 +53,15 @@ describe('drop colors in the form (DR-02)', () => {
 
   it('saves the drop’s own colors when they’re turned on', () => {
     const values = { ...ready, colorsOn: true, accent: ' #2a6f4e ', tint: 'None', exactLight: true, exactDark: false };
-    expect(dropPayload('', values, false).colors).toEqual({ accent: '#2A6F4E', tint: 'none', exactLight: true, exactDark: false });
+    expect(dropPayload('', values, false).colors).toEqual({ accent: '#2A6F4E', tint: 'none', exactLight: true, exactDark: false, secondary: 'none' });
+    expect(dropPayload('', { ...values, secondary: '#6e3b5c' }, false).colors).toMatchObject({ secondary: '#6E3B5C' });
     expect(dropPayload('', { ...values, accent: '#abc', tint: '#a37640' }, false).colors).toMatchObject({ accent: '#AABBCC', tint: '#A37640' });
   });
 
   it('reads saved colors back into the form', () => {
-    const drop = { dropId: 'd1', name: 'Pies', message: '', pickupDate: '2026-12-07', opensOn: '2026-12-01', closesOn: '2026-12-05', goods: [], ended: false, photoUrl: '', colors: { accent: '#2A6F4E', tint: 'none', exactLight: false, exactDark: true } };
-    expect(dropFormValues(drop)).toMatchObject({ colorsOn: true, accent: '#2A6F4E', tint: 'none', exactLight: false, exactDark: true });
+    const drop = { dropId: 'd1', name: 'Pies', message: '', pickupDate: '2026-12-07', opensOn: '2026-12-01', closesOn: '2026-12-05', goods: [], ended: false, photoUrl: '', colors: { accent: '#2A6F4E', tint: 'none', exactLight: false, exactDark: true, secondary: 'none' } };
+    expect(dropFormValues(drop)).toMatchObject({ colorsOn: true, accent: '#2A6F4E', tint: 'none', exactLight: false, exactDark: true, secondary: '' });
+    expect(dropFormValues({ ...drop, colors: { ...drop.colors, secondary: '#6E3B5C' } }).secondary).toBe('#6E3B5C');
   });
 
   it('asks for readable colors only when they’re turned on', () => {
@@ -67,5 +69,6 @@ describe('drop colors in the form (DR-02)', () => {
     expect(dropFormProblem({ ...ready, colorsOn: true, accent: 'red', tint: 'none' })).toMatch(/accent color/);
     expect(dropFormProblem({ ...ready, colorsOn: true, accent: '#2A6F4E', tint: 'warm' })).toMatch(/tint/);
     expect(dropFormProblem({ ...ready, colorsOn: true, accent: '#2A6F4E', tint: 'none' })).toBeNull();
+    expect(dropFormProblem({ ...ready, colorsOn: true, accent: '#2A6F4E', tint: 'none', secondary: 'plum' })).toMatch(/secondary color/);
   });
 });

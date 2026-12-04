@@ -39,6 +39,8 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Role** | A named color with a job, such as `background`, `text`, `accent` or `textOnAccent`. UI code uses roles, never raw colors. | `roles.light.accent` |
 | **Palette** | A ten-shade scale (index 0 lightest to 9 darkest) that Mantine needs for each color name, such as `accent` or `gray`. | `palettes.accent` |
 | **Brand** | The Settings page for who the shop is: logo, shop name, **Our story** and its photo, contact details and social links (D-110). | `src/admin/settings/BrandScreen.tsx` |
+| **Eyebrow** | The small uppercase label above a heading. On the storefront hero it is the baker's own words, or the shop name when left blank (D-145). Other section eyebrows are fixed words with an icon. | `hero_eyebrow` |
+| **Secondary color** | An optional second shop color for the small section labels on the storefront and their icons, picked on Appearance. Adjusted if needed so it stays easy to read. With none, the labels are gray (D-144). | `secondary_color`, `--bd-color-secondary-text` |
 | **Button color** | Whether buttons use the accent as adjusted for easy spotting (**Adjusted**) or the baker's exact color (**My color**), chosen separately for light and dark mode. | `exact_buttons_light`, `exact_buttons_dark` |
 | **Color scheme** | Light or dark. Follows the phone's setting unless the person picks one on that device. | `ColorSchemeName` |
 | **Drop** | A planned bake the baker opens for ordering: chosen goods, a pickup date and an order window. Drop orders skip review and are paid straight away. | `Drop`, `dropId` |

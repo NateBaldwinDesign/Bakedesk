@@ -313,11 +313,21 @@ describe('drop colors (DR-02)', () => {
   it('saves and lists the drop’s own colors, and clears them back to the shop’s', async () => {
     const { env, saved } = await shop();
     const list = saved({ colors });
-    expect(list.drops[0]?.colors).toEqual({ accent: '#2F5D8A', tint: 'none', exactLight: true, exactDark: false });
+    expect(list.drops[0]?.colors).toEqual({ accent: '#2F5D8A', tint: 'none', exactLight: true, exactDark: false, secondary: 'none' });
     expect(env.tabs.readRows('Drops')[0]).toMatchObject({ accent_color: '#2F5D8A', tint_color: 'none', exact_buttons_light: 'TRUE', exact_buttons_dark: 'FALSE' });
     const cleared = saved({ dropId: list.drops[0]?.dropId ?? '', colors: null });
     expect(cleared.drops[0]?.colors).toBeNull();
     expect(env.tabs.readRows('Drops')[0]?.accent_color).toBe('');
+  });
+
+  it('saves and reads the drop’s own secondary color, blank meaning none', async () => {
+    const { env, saved } = await shop();
+    const list = saved({ colors: { ...colors, secondary: '#6e3b5c' } });
+    expect(list.drops[0]?.colors?.secondary).toBe('#6E3B5C');
+    expect(env.tabs.readRows('Drops')[0]?.secondary_color).toBe('#6E3B5C');
+    const plain = saved({ dropId: list.drops[0]?.dropId ?? '', colors });
+    expect(plain.drops[0]?.colors?.secondary).toBe('none');
+    expect(env.tabs.readRows('Drops')[0]?.secondary_color).toBe('');
   });
 
   it('refuses a color that isn’t #RRGGBB', async () => {

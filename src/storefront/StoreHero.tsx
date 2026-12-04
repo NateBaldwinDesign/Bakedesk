@@ -46,13 +46,14 @@ export function StoreHero({
 }) {
   const tagline = shop.tagline.trim();
   const heroText = shop.heroText.trim();
+  const eyebrow = shop.heroEyebrow.trim() || (tagline ? shop.name : '');
   const facts = heroFacts(shop, ordering);
   return (
     <section className={classes.hero} aria-labelledby="store-hero-title">
       <div className={classes.inner}>
         <div className={classes.heroGrid} data-photo={shop.coverUrl ? '' : undefined}>
           <div className={classes.heroWords}>
-            {tagline && <Text className={`${classes.eyebrow} ${classes.eyebrowAccent}`}>{shop.name}</Text>}
+            {eyebrow && <Text className={`${classes.eyebrow} ${classes.eyebrowAccent}`}>{eyebrow}</Text>}
             <Title order={1} id="store-hero-title" className={`${classes.display} ${classes.heroTitle}`}>
               {tagline || shop.name}
             </Title>

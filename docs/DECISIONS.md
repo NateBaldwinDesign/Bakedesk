@@ -1197,3 +1197,18 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Where:** storefront good cards (the stock note sits on the stand-in like on a photo), the good panel, box rows and box previews, and admin good cards. The cart rows and the editor's Photo section are unchanged.
 - **Colors:** theme variables only (`--mantine-primary-color-light` background, `-light-color` icon), so it follows the shop accent in light and dark. The icon is decorative (`aria-hidden`).
 - **Date:** 2026-12-07
+
+## D-144 A secondary color for section labels, with an icon on each (SF-SECONDARY-01)
+- **Context:** The owner wanted each storefront section label (the small word over a section heading) to have an icon, and a second shop color for those labels and icons.
+- **Decision:**
+  - New optional **Secondary color** on **Settings > Appearance** (None, the ready-made colors, typed or picked), saved as `secondary_color`. Blank means none. A drop with its own colors can pick its own secondary color too (`secondary_color` on **Drops**).
+  - The theme builds `secondaryText` from it for light, dark and high contrast, nudging lightness until it is at least 4.5:1 (7:1 in high contrast) on the background, cards and floating surfaces, so it always stays readable. With no secondary color, labels keep the current gray (`text-subtle`). CSS: `--bd-color-secondary-text`.
+  - Section labels show a Tabler icon in the same color, hidden from screen readers: Menu chef hat, Our story book, Reviews message, Say hello hand pointing right, Gallery photo, Baker's picks heart, Good to know (FAQ) help circle, Coming soon calendar. The hero labels keep the accent color and have no icon.
+- **Compatibility:** Script 0.63.0, then run `setup`. Older scripts and cached themes have no secondary color, so labels stay gray. `THEME_GENERATOR_VERSION` 7, `schema_version` 12.
+- **Date:** 2026-12-07
+
+## D-145 The baker writes the hero eyebrow (SF-EYEBROW-01)
+- **Context:** The small line above the storefront headline always showed the shop name. The owner wanted to choose those words.
+- **Decision:** a new **Eyebrow** field above **Headline** in **Settings > Storefront content**, saved as the public setting `hero_eyebrow` (up to 60 characters). When it's blank, the hero works as before: the shop name shows above a headline, and nothing shows when there is no headline. When it's set, it shows even without a headline (over the shop name). It keeps the accent color. A drop's own hero is unchanged.
+- **Compatibility:** Script 0.64.0: paste and deploy, no `setup` (saving adds the Settings row; `setup` also adds it). With an older script, the storefront keeps showing the shop name.
+- **Date:** 2026-12-07

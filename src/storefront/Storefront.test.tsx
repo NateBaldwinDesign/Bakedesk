@@ -47,6 +47,7 @@ const emptyShop = (): StorefrontData => ({
   shop: {
     name: 'Crumb & Co',
     tagline: '',
+    heroEyebrow: '',
     heroText: '',
     showLeadTime: true,
     showHandoff: true,
@@ -448,6 +449,26 @@ describe('Storefront (P5-T01)', () => {
     expect(screen.queryByRole('status', { name: 'News' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Have something special in mind?' })).not.toBeInTheDocument();
     expect(within(screen.getByRole('contentinfo')).queryByRole('region', { name: 'Contact' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('shows the baker’s own hero eyebrow above the headline, or the shop name when it’s blank (%s mode)', async (colorScheme, accent) => {
+    const data = fullShop();
+    data.shop = { ...data.shop, heroEyebrow: 'Fresh from Maple Grove' };
+    show(data, { colorScheme, accent });
+    const hero = (await screen.findByRole('heading', { level: 1, name: 'Small-batch bakes' })).closest('section')!;
+    expect(within(hero).getByText('Fresh from Maple Grove')).toBeInTheDocument();
+    expect(within(hero).queryByText('Crumb & Co')).not.toBeInTheDocument();
+  });
+
+  it('shows the hero eyebrow over the shop name when there is no headline', async () => {
+    const data = fullShop();
+    data.shop = { ...data.shop, tagline: '', heroEyebrow: 'Fresh from Maple Grove' };
+    show(data);
+    const hero = (await screen.findByRole('heading', { level: 1, name: 'Crumb & Co' })).closest('section')!;
+    expect(within(hero).getByText('Fresh from Maple Grove')).toBeInTheDocument();
   });
 
   it('shows the baker’s hero description and their own special request wording (SF-R06)', async () => {
@@ -943,7 +964,7 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
   it('shows an upcoming drop as a Coming soon section under the usual hero; its goods open but can’t be ordered yet (BOX-03)', async () => {
     show({ ...noNews(), drops: [drop({ state: 'upcoming', opensOn: '2026-12-02' })] });
     const teaser = await screen.findByRole('region', { name: 'Holiday pies' });
-    expect(within(teaser).getByText('Coming soon')).toBeInTheDocument();
+    expect(within(teaser).getByText('Coming soon').querySelector('svg')).toHaveClass('tabler-icon-calendar');
     expect(within(teaser).getByRole('heading', { level: 2, name: 'Holiday pies' })).toBeInTheDocument();
     expect(within(teaser).getByText('Orders open Wednesday, December 2 · Pickup Monday, December 7')).toBeInTheDocument();
     expect(within(teaser).getByText('Pies for the holidays!')).toBeInTheDocument();
@@ -997,7 +1018,7 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
     const goods = [good({ goodId: 'p1', name: 'Pecan pie', price: 2600 }), good({ goodId: 'p2', name: 'Pumpkin pie', price: 2200 })];
     show({ ...cookieShop(), drops: [drop({ goods })] });
     const menu = await screen.findByRole('region', { name: 'Menu' });
-    expect(within(menu).getByText('In this drop')).toBeInTheDocument();
+    expect(within(menu).getByText('In this drop').querySelector('svg')).toHaveClass('tabler-icon-chef-hat');
     await userEvent.type(within(menu).getByRole('searchbox', { name: 'Search the menu' }), 'pump');
     await waitFor(() => expect(within(menu).getAllByRole('link')).toHaveLength(1));
     expect(within(menu).getByRole('link', { name: /Pumpkin pie/ })).toHaveAttribute('href', '/?q=pump&good=p2&drop=d1');
@@ -1068,6 +1089,31 @@ describe('Reviews and Gallery (SF-R10, SF-R03)', () => {
       'Have something special in mind?',
       'Contact',
     ]);
+  });
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('puts a hidden icon before each section label (%s mode)', async (colorScheme, accent) => {
+    show(reviewShop(), { colorScheme, accent });
+    const sections: [string, string, string][] = [
+      ['Featured items', 'Baker’s picks', 'heart'],
+      ['Menu', 'Everything we bake', 'chef-hat'],
+      ['About', 'Our story', 'book'],
+      ['What customers are saying', 'Reviews', 'message'],
+      ['From the bakery', 'Gallery', 'photo'],
+      ['FAQ', 'Good to know', 'help-circle'],
+      ['Contact', 'Say hello', 'hand-finger-right'],
+    ];
+    await screen.findByRole('region', { name: 'Featured items' });
+    for (const [region, eyebrow, icon] of sections) {
+      const label = within(screen.getByRole('region', { name: region })).getByText(eyebrow);
+      const svg = label.querySelector('svg');
+      expect(svg, region).toHaveClass(`tabler-icon-${icon}`);
+      expect(svg).toHaveAttribute('aria-hidden', 'true');
+    }
+    const hero = screen.getByRole('heading', { level: 1 }).closest('section') ?? document.body;
+    expect(hero.querySelector('p svg.tabler-icon')).toBeNull();
   });
 
   it('hides reviews when the baker turned them off, and the gallery when it is empty', async () => {

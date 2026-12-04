@@ -30,6 +30,16 @@ describe('shopTheme', () => {
     expect(shopTheme(env, '#B5462F', TINT_NONE).warnings).toEqual(['from cache']);
   });
 
+  it('keeps a secondary color in its own cache entry, leaving the usual key unchanged', () => {
+    const env = makeTestEnv();
+    expect(themeCacheKey('#B5462F', TINT_NONE, undefined, 'none')).toBe(themeCacheKey('#B5462F', TINT_NONE));
+    const key = themeCacheKey('#B5462F', TINT_NONE, undefined, '#4F5D2F');
+    expect(key).toBe(`theme:#B5462F:none:secondary-#4F5D2F:${THEME_GENERATOR_VERSION}`);
+    const built = shopTheme(env, '#B5462F', TINT_NONE, undefined, '#4F5D2F');
+    expect(built.roles.light.secondaryText).toBe('#4F5D2F');
+    expect(env.store.get(key)).toBe(JSON.stringify(built));
+  });
+
   it('rebuilds when the cached copy is damaged', () => {
     const env = makeTestEnv();
     env.store.set(themeCacheKey(DEFAULT_ACCENT, DEFAULT_TINT), '{"not":"a theme"}');

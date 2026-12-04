@@ -3,7 +3,7 @@ import type { ShopTheme } from '../../logic/contracts';
 
 export const DEFAULT_SHOP_THEME: ShopTheme = {
   "accent": "#667849",
-  "generatorVersion": 6,
+  "generatorVersion": 7,
   "engineVersion": "1.0.0-beta.0",
   "fallback": false,
   "adjusted": false,

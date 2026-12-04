@@ -6,6 +6,7 @@ import {
   ACCENT_PRESETS,
   DEFAULT_ACCENT,
   DEFAULT_TINT,
+  SECONDARY_NONE,
   TINT_NONE,
   TINT_PRESETS,
   buildShopTheme,
@@ -13,6 +14,7 @@ import {
   normalizeAccent,
   normalizeTint,
   resolveExactButtons,
+  resolveSecondary,
   resolveTint,
 } from './theme';
 
@@ -261,6 +263,53 @@ describe('buttons in the exact accent', () => {
       for (const state of [r.accent, r.accentHover, r.accentActive]) atLeast(r.textOnAccent, state, 4.5);
       for (const surface of [r.background, r.raised, r.floating]) atLeast(r.accentText, surface, 4.5);
     }
+  });
+});
+
+describe('the secondary color', () => {
+  it('reads blank and none as no secondary color, and flags anything else that is not a color', () => {
+    expect(resolveSecondary('')).toEqual({ secondary: SECONDARY_NONE, invalid: false });
+    expect(resolveSecondary(undefined)).toEqual({ secondary: SECONDARY_NONE, invalid: false });
+    expect(resolveSecondary(' None ')).toEqual({ secondary: SECONDARY_NONE, invalid: false });
+    expect(resolveSecondary('#6e3b5c')).toEqual({ secondary: '#6E3B5C', invalid: false });
+    expect(resolveSecondary('plum')).toEqual({ secondary: SECONDARY_NONE, invalid: true });
+  });
+
+  it('adds no secondary text color when there is none', () => {
+    const built = theme(DEFAULT_ACCENT);
+    expect(built.roles.light.secondaryText).toBeUndefined();
+    expect(built.roles.dark.secondaryText).toBeUndefined();
+  });
+
+  it.each(['#4F5D2F', '#F5DEB3', '#FFFF00', '#1A1A40', '#FFFFFF', '#000000'])(
+    'keeps %s readable on every surface in light, dark and increased contrast',
+    (secondary) => {
+      const built = buildShopTheme(DEFAULT_ACCENT, DEFAULT_TINT, undefined, secondary);
+      expect(shopThemeSchema.safeParse(built).success).toBe(true);
+      const sets = [
+        { roles: built.roles, min: 4.5 },
+        { roles: built.highContrast ?? built.roles, min: 7 },
+      ];
+      for (const { roles, min } of sets) {
+        for (const mode of ['light', 'dark'] as const) {
+          const r = roles[mode];
+          expect(r.secondaryText).toBeDefined();
+          for (const surface of [r.background, r.raised, r.floating]) atLeast(r.secondaryText as string, surface, min);
+        }
+      }
+    },
+  );
+
+  it('uses the chosen color as it is when it already reads well', () => {
+    const built = buildShopTheme(DEFAULT_ACCENT, DEFAULT_TINT, undefined, '#4F5D2F');
+    expect(built.roles.light.secondaryText).toBe('#4F5D2F');
+  });
+
+  it('changes nothing else in the theme', () => {
+    const plain = theme(DEFAULT_ACCENT);
+    const withSecondary = buildShopTheme(DEFAULT_ACCENT, DEFAULT_TINT, undefined, '#4F5D2F');
+    expect({ ...withSecondary.roles.light, secondaryText: undefined }).toEqual({ ...plain.roles.light, secondaryText: undefined });
+    expect(withSecondary.palettes).toEqual(plain.palettes);
   });
 });
 

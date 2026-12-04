@@ -1,5 +1,13 @@
 # Changelog
 
+## Shop script 0.64.0
+
+- The small line above the storefront headline (the **Eyebrow**) can be the baker's own words, set under **Settings > Storefront content** (D-145). Blank keeps the shop name. Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed: saving adds the setting.
+
+## Shop script 0.63.0
+
+- A shop can have a **secondary color** for section labels and their icons on the storefront (D-144). Adds the `secondary_color` setting and a `secondary_color` column on the **Drops** tab. Paste the new script, update the deployment (**Deploy > Manage deployments > Edit > New version**), then run `setup` once. Until you do, section labels stay gray.
+
 ## Shop script 0.62.0
 
 - Boxes open on the storefront like any good, and each good in a box has its own preview with **Back to box** (D-142). The **Part of a box** cards are gone. A drop that is upcoming or open shows and sells its goods even when they are Hidden or not for sale, and the script refuses changes to their Status, For sale and Offer it on until the drop is over. Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed.

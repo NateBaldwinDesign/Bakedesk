@@ -113,6 +113,43 @@ describe('AppearanceScreen', () => {
     );
   });
 
+  it.each(['light', 'dark'] as const)('picks a secondary color for section labels and saves it in %s mode', async (colorScheme) => {
+    const shop = stubShop({ 'settings.get': ok(settingsFor(TERRACOTTA)), 'settings.save': ok(settingsFor(TERRACOTTA)) });
+    renderScreen({ colorScheme, accent: TERRACOTTA });
+    expect(await screen.findByLabelText('Secondary color')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Use no secondary color' })).toHaveAttribute('aria-pressed', 'true');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Use Plum as the secondary color' }));
+    expect(screen.getByLabelText('Secondary color')).toHaveValue('#6E3B5C');
+    await userEvent.click(screen.getByRole('button', { name: 'Save colors' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).at(-1)).toMatchObject({ payload: { values: { accent_color: TERRACOTTA, secondary_color: '#6E3B5C' } } }),
+    );
+  });
+
+  it('turns the secondary color off with None and refuses colors it can’t read', async () => {
+    const saved = { ...settingsFor(DEFAULT_ACCENT), settings: { accent_color: DEFAULT_ACCENT, tint_color: '', secondary_color: '#6E3B5C' } };
+    const shop = stubShop({ 'settings.get': ok(saved), 'settings.save': ok(settingsFor(DEFAULT_ACCENT)) });
+    renderScreen();
+    const input = await screen.findByLabelText('Secondary color');
+    expect(input).toHaveValue('#6E3B5C');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'plum');
+    expect(screen.getByRole('button', { name: 'Save colors' })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Use no secondary color' }));
+    expect(input).toHaveValue('');
+    await userEvent.click(screen.getByRole('button', { name: 'Save colors' }));
+    await waitFor(() => expect(sentRequests(shop).at(-1)).toMatchObject({ payload: { values: { secondary_color: '' } } }));
+  });
+
+  it("explains when the Sheet's secondary color couldn't be read", async () => {
+    const saved = { ...settingsFor(DEFAULT_ACCENT), settings: { accent_color: DEFAULT_ACCENT, tint_color: '', secondary_color: 'plum' } };
+    stubShop({ 'settings.get': ok(saved) });
+    renderScreen();
+    expect(await screen.findByText("Your Sheet's secondary color couldn't be read")).toBeInTheDocument();
+  });
+
   it('turns the tint off with None', async () => {
     const shop = stubShop({ 'settings.get': ok(settingsFor(DEFAULT_ACCENT)), 'settings.save': ok(settingsFor(DEFAULT_ACCENT, false, 'none')) });
     renderScreen();

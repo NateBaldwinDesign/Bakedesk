@@ -34,6 +34,8 @@ export const dropColorsSchema = z.object({
   tint: z.union([hexColorSchema, z.literal('none')]),
   exactLight: z.boolean(),
   exactDark: z.boolean(),
+  /** Storefront section labels while the drop's colors show; `none` keeps the subtle text color. */
+  secondary: z.union([hexColorSchema, z.literal('none')]).default('none'),
 });
 export type DropColors = z.infer<typeof dropColorsSchema>;
 

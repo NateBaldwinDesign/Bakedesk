@@ -15,6 +15,7 @@ function PreviewPanel({ theme, mode }: { theme: ShopTheme; mode: ColorSchemeName
       style={bakedeskVariables(theme.roles[mode]) as CSSProperties}
     >
       <div className={classes.card}>
+        <span className={classes.eyebrow}>Our story</span>
         <strong>{MODE_LABEL[mode]}</strong>
         <span className={classes.subtle}>Sourdough loaf · pickup Saturday</span>
         <span className={classes.chip}>Paid</span>

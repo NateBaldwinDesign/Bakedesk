@@ -6,7 +6,7 @@ import { DEFAULT_ACCENT, DEFAULT_TINT } from './theme';
 import { DEFAULT_EMAIL_SIGNOFF } from './email';
 
 /** Bump when a tab or column is added, so `setup` can record which layout the Sheet has. */
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 /** Settings rows an older version made and setup now removes: ntfy (D-069), then Telegram phone alerts (D-113). */
 export const RETIRED_SETTINGS = [
@@ -47,7 +47,7 @@ export const TABS = {
   Messages: ['message_id', 'good_id', 'good_name', 'name', 'email', 'phone', 'message', 'answered', ...STAMPS],
   Gallery: ['gallery_id', 'good_id', 'image_file_id', 'sort', ...STAMPS],
   Reviews: ['review_id', 'stars', 'name', 'review', 'shown', ...STAMPS],
-  Drops: ['drop_id', 'name', 'message', 'pickup_date', 'opens_on', 'closes_on', 'goods_json', 'ended', 'photo_file_id', 'accent_color', 'tint_color', 'exact_buttons_light', 'exact_buttons_dark', ...STAMPS],
+  Drops: ['drop_id', 'name', 'message', 'pickup_date', 'opens_on', 'closes_on', 'goods_json', 'ended', 'photo_file_id', 'accent_color', 'tint_color', 'exact_buttons_light', 'exact_buttons_dark', 'secondary_color', ...STAMPS],
   Customers: ['customer_id', 'name', 'email', 'phone', 'notes_internal', 'first_order_date', ...STAMPS],
   Orders: [
     'order_id', 'order_number', 'status', 'source', 'customer_id', 'customer_name', 'customer_email', 'customer_phone',
@@ -88,6 +88,8 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
   const own = (key: string, value = ''): DefaultSetting => ({ key, value, public: false });
   return [
     pub('business_name', businessName),
+    /** The small line above the storefront headline; blank shows the shop name there (D-145). */
+    pub('hero_eyebrow'),
     pub('tagline'),
     pub('hero_text'),
     pub('hero_show_lead_time', 'TRUE'),
@@ -117,6 +119,8 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     /** TRUE: buttons use the exact accent in that mode instead of the one adjusted for contrast (D-108). */
     pub('exact_buttons_light', 'FALSE'),
     pub('exact_buttons_dark', 'FALSE'),
+    /** Storefront section labels and their icons; blank means none, so they stay the subtle text color. */
+    pub('secondary_color'),
     pub('announcement_text'),
     pub('announcement_on', 'FALSE'),
     pub('announcement_from'),

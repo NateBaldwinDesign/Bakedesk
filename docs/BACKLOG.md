@@ -10,6 +10,24 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 ## Done
 
+### SF-EYEBROW-01 Editable hero eyebrow ✅ Done
+- **Goal:** the baker can write the small line above the storefront headline, set in Storefront content above **Headline**.
+- **Spec files:** Section 10.1 (storefront); D-145.
+- **Skills:** storefront-and-invoice, sheet-schema-change, apps-script-endpoint, mantine-ui, release-and-report.
+- **Files:** `src/logic/schema.ts`, `storefrontContracts.ts`; `apps-script/src/Settings.ts`, `Storefront.ts`, `Main.ts`; `src/admin/settings/StorefrontContentScreen.tsx`; `src/storefront/StoreHero.tsx`; tests and docs.
+- **Acceptance:** an **Eyebrow** field above Headline saves `hero_eyebrow`; the storefront hero shows it in place of the shop name; blank keeps today's behavior. Script 0.64.0, no `setup`.
+- **Human check:** paste script 0.64.0 and deploy. On iPhone in light and dark: type an eyebrow, save, and check the storefront hero; clear it and check the shop name returns.
+- **Depends on:** none.
+
+### SF-SECONDARY-01 Secondary color and section label icons ✅ Done
+- **Goal:** each storefront section label (not the hero) has an icon before it, and labels and icons use a new optional secondary color, gray when none is set.
+- **Spec files:** Section 10.1 (storefront), Section 15 (theming); D-144.
+- **Skills:** theming-and-color, storefront-and-invoice, sheet-schema-change, apps-script-endpoint, mantine-ui, release-and-report.
+- **Files:** `src/logic/theme.ts`, `contracts.ts`, `schema.ts`, `dropContracts.ts`; `src/theme/shopTheme.ts`; `apps-script/src/Settings.ts`, `Theme.ts`, `Drops.ts`, `Main.ts`; `src/admin/settings/ColorChoices.tsx`, `AppearanceScreen.tsx`, `AppearancePreview.tsx`; `src/admin/drops/dropForm.ts`, `DropColorChoices.tsx`, `DropEditorScreen.tsx`; `src/storefront/Storefront.tsx` and `.module.css`; tests and docs.
+- **Acceptance:** Appearance has **Secondary color** with None; saving sends `secondary_color`; the color is adjusted to stay readable; labels and icons use it, or gray with none; heroes keep the accent; drops can have their own. Script 0.63.0 with `setup`.
+- **Human check:** paste script 0.63.0, deploy, run `setup`. On iPhone in light and dark: storefront labels gray with icons; pick a secondary color and save; labels and icons change color; set None and they go back to gray.
+- **Depends on:** none.
+
 ### PHOTO-ICON-01 An icon for goods without a photo ✅ Done
 - **Goal:** goods with no photo show an icon that matches their kind (cookie, bread, cake, ...) instead of nothing or an empty avatar, on storefront and admin cards.
 - **Spec files:** Section 10.1 (storefront), Section 7 (Goods); D-143.

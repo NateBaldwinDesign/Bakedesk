@@ -47,7 +47,7 @@ function withSavedDrop(old: DropsListData, drop: DropsSaveInput): DropsListData 
           closesOn: drop.closesOn,
           goods: drop.goods.map((item) => ({ ...item, featured: item.featured ?? false })),
           ended: drop.ended,
-          colors: drop.colors ?? null,
+          colors: drop.colors ? { ...drop.colors, secondary: drop.colors.secondary ?? 'none' } : null,
         }
       : current,
   );

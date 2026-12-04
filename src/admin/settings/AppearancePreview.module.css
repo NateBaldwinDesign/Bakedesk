@@ -18,6 +18,14 @@
   overflow-wrap: anywhere;
 }
 
+.eyebrow {
+  color: var(--bd-color-secondary-text);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
 .subtle {
   color: var(--bd-color-text-subtle);
   font-size: var(--mantine-font-size-sm);

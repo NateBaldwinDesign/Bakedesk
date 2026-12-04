@@ -7,9 +7,12 @@ import type { SettingsData } from '../../logic/contracts';
 import {
   DEFAULT_ACCENT,
   DEFAULT_TINT,
+  SECONDARY_NONE,
   buildShopTheme,
-  normalizeAccent,   normalizeTint,
+  normalizeAccent,
+  normalizeTint,
   resolveExactButtons,
+  resolveSecondary,
   resolveTint,
   type ExactButtons,
 } from '../../logic/theme';
@@ -63,10 +66,14 @@ function AccentEditor({ shopId, settings }: { shopId: string; settings: Settings
   const [tintDraft, setTintDraft] = useState(savedTint.tint);
   const savedExact = resolveExactButtons(settings.settings);
   const [exactDraft, setExactDraft] = useState<ExactButtons>(savedExact);
+  const savedSecondary = resolveSecondary(settings.settings.secondary_color ?? '');
+  const [secondaryDraft, setSecondaryDraft] = useState(savedSecondary.secondary);
 
   const chosen = normalizeAccent(draft);
   const chosenTint = normalizeTint(tintDraft);
+  const chosenSecondary = normalizeTint(secondaryDraft);
   const changed =
+    (chosenSecondary !== null && chosenSecondary !== savedSecondary.secondary) ||
     (chosen !== null && chosen !== saved) ||
     (chosenTint !== null && chosenTint !== savedTint.tint) ||
     exactDraft.light !== savedExact.light ||
@@ -76,7 +83,12 @@ function AccentEditor({ shopId, settings }: { shopId: string; settings: Settings
   const save = (values: Record<string, string>, label: string) => {
     const next = { ...settings.settings, ...values };
     const accentColor = normalizeAccent(next.accent_color) ?? DEFAULT_ACCENT;
-    const theme = buildShopTheme(accentColor, resolveTint(next.tint_color).tint, resolveExactButtons(next));
+    const theme = buildShopTheme(
+      accentColor,
+      resolveTint(next.tint_color).tint,
+      resolveExactButtons(next),
+      resolveSecondary(next.secondary_color).secondary,
+    );
     void saveSettings(values, label, () => ({ accentColor, accentInvalid: false, theme }));
     saveShopTheme(shopId, theme);
     showInstantSaved('Colors saved');
@@ -88,13 +100,14 @@ function AccentEditor({ shopId, settings }: { shopId: string; settings: Settings
         label: 'Save colors',
         onSubmit: (event) => {
           event.preventDefault();
-          if (chosen && chosenTint) {
+          if (chosen && chosenTint && chosenSecondary) {
             save(
               {
                 accent_color: chosen,
                 tint_color: chosenTint,
                 exact_buttons_light: yesNo(exactDraft.light),
                 exact_buttons_dark: yesNo(exactDraft.dark),
+                secondary_color: chosenSecondary === SECONDARY_NONE ? '' : chosenSecondary,
               },
               'Save colors',
             );
@@ -102,7 +115,7 @@ function AccentEditor({ shopId, settings }: { shopId: string; settings: Settings
         },
         dirty: changed,
         saving: false,
-        disabled: !chosen || !chosenTint,
+        disabled: !chosen || !chosenTint || !chosenSecondary,
       }}
     >
       <Stack gap="section">
@@ -118,14 +131,22 @@ function AccentEditor({ shopId, settings }: { shopId: string; settings: Settings
             Pick a tint here and save to fix it.
           </Alert>
         )}
+        {savedSecondary.invalid && (
+          <Alert color={STATUS_COLOR.warning} title="Your Sheet's secondary color couldn't be read">
+            The secondary_color in the Settings tab isn't a color like {DEFAULT_ACCENT}, so section labels stay gray. Pick a
+            secondary color here and save to fix it.
+          </Alert>
+        )}
 
         <ColorChoices
           accent={draft}
           tint={tintDraft}
           exact={exactDraft}
+          secondary={secondaryDraft}
           onAccentChange={setDraft}
           onTintChange={setTintDraft}
           onExactChange={setExactDraft}
+          onSecondaryChange={setSecondaryDraft}
           fallbackAccent={saved}
           fallbackTint={savedTint.tint}
         />
@@ -175,6 +196,7 @@ export function AppearanceScreen() {
             settings.data.settings.tint_color ?? '',
             settings.data.settings.exact_buttons_light ?? '',
             settings.data.settings.exact_buttons_dark ?? '',
+            settings.data.settings.secondary_color ?? '',
           ].join(':')}
           shopId={shopId}
           settings={settings.data}

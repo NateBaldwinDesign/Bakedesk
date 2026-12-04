@@ -36,7 +36,7 @@ import { SheetSave } from '../../components/SheetSave';
 import { ShopHero } from './ShopHero';
 import { GallerySection } from './GallerySection';
 import { showInstantSaved, showSaved } from '../../components/savedToast';
-import { HERO_LOCATION_MAX } from '../../logic/storefrontContracts';
+import { HERO_EYEBROW_MAX, HERO_LOCATION_MAX } from '../../logic/storefrontContracts';
 import { BakeryLoader } from '../../components/BakeryLoader';
 
 /** The shop's own message when it explains the problem, otherwise a friendly one. */
@@ -62,6 +62,7 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   const values = data.settings;
   const form = useForm({
     initialValues: {
+      eyebrow: values.hero_eyebrow ?? '',
       headline: values.tagline ?? '',
       heroText: values.hero_text ?? '',
       showLeadTime: notOff(values.hero_show_lead_time),
@@ -105,6 +106,7 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         announcement_on: details.bannerOn ? 'TRUE' : 'FALSE',
         announcement_from: details.bannerFrom,
         announcement_until: details.bannerUntil,
+        hero_eyebrow: details.eyebrow.trim(),
         tagline: details.headline.trim(),
         hero_text: details.heroText.trim(),
         hero_show_lead_time: details.showLeadTime ? 'TRUE' : 'FALSE',
@@ -139,8 +141,15 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
             Top of your storefront
           </Title>
           <Text size="sm" c="dimmed">
-            The first thing customers read. Your shop name (under Brand) shows small above the headline.
+            The first thing customers read.
           </Text>
+          <TextInput
+            label="Eyebrow"
+            description="A few words shown small above the headline. Leave it blank to use your shop name."
+            placeholder={values.business_name?.trim() || 'Your shop name'}
+            maxLength={HERO_EYEBROW_MAX}
+            {...form.getInputProps('eyebrow')}
+          />
           <TextInput
             label="Headline"
             description="A short line about your baking. Leave it blank to use your shop name."

@@ -15,7 +15,7 @@ import chromagenticPackage from '../../vendor/chromagentic/package.json';
 import { FEEDBACK_NAMES, type FeedbackName, type ModeRoles, type ShopTheme } from './contracts';
 
 /** Bump whenever any setting below changes, so cached themes are rebuilt. */
-export const THEME_GENERATOR_VERSION = 6;
+export const THEME_GENERATOR_VERSION = 7;
 
 /** Rust red: the default accent for every new shop (D-071). */
 export const DEFAULT_ACCENT = '#A4462A';
@@ -160,6 +160,16 @@ export function resolveTint(raw: string | undefined): { tint: string; invalid: b
   return tint ? { tint, invalid: false } : { tint: DEFAULT_TINT, invalid: true };
 }
 
+/** The secondary color value for "no secondary color": section labels stay the subtle text color. */
+export const SECONDARY_NONE = 'none';
+
+/** The secondary color from the Sheet's `secondary_color`: blank or `none` means none; anything unreadable is flagged. */
+export function resolveSecondary(raw: string | undefined): { secondary: string; invalid: boolean } {
+  if ((raw ?? '').trim() === '') return { secondary: SECONDARY_NONE, invalid: false };
+  const secondary = normalizeTint(raw);
+  return secondary ? { secondary, invalid: false } : { secondary: SECONDARY_NONE, invalid: true };
+}
+
 /** Light and dark modes in which buttons use the baker's exact accent instead of the adjusted one. */
 export interface ExactButtons {
   light: boolean;
@@ -278,6 +288,27 @@ function withAccentTints(roles: EngineRoles, outward: string[]): ModeRoles {
   return { ...roles, accentTint, accentTintHover, accentText };
 }
 
+/** OKLCH lightness step used while nudging the secondary color until it reads well. */
+const SECONDARY_STEP = 0.01;
+
+/**
+ * The secondary color as text that reaches `min` contrast on the page, cards and menus. Kept as chosen when it
+ * already does; otherwise its lightness moves away from the page (darker in light mode, lighter in dark mode).
+ */
+function secondaryText(secondary: string, roles: EngineRoles, darkMode: boolean, min: number): string {
+  const surfaces = [roles.background, roles.raised, roles.floating];
+  const reads = (hex: string) => surfaces.every((surface) => contrast(hex, surface) >= min);
+  let hex = secondary;
+  for (let step = 1; !reads(hex) && step <= 1 / SECONDARY_STEP; step += 1) {
+    hex = shiftOklch(secondary, (darkMode ? 1 : -1) * step * SECONDARY_STEP);
+  }
+  return reads(hex) ? hex : darkMode ? '#FFFFFF' : '#000000';
+}
+
+function withSecondary(roles: ModeRoles, secondary: string, darkMode: boolean, min: number): ModeRoles {
+  return secondary === SECONDARY_NONE ? roles : { ...roles, secondaryText: secondaryText(secondary, roles, darkMode, min) };
+}
+
 function scale(theme: Theme, mode: string, name: string): string[] {
   const values = theme.modes[mode]?.scales[name];
   if (!values) throw new Error(`Chromagentic did not return the "${name}" scale`);
@@ -394,7 +425,10 @@ function engineRoles(accent: string, tint: string): { modes: EngineModes; warnin
   };
 }
 
-function build(accent: string, tint: string, exact: ExactButtons): ShopTheme {
+/** Increased contrast holds secondary text to WCAG AAA. */
+const HIGH_CONTRAST_TEXT = 7;
+
+function build(accent: string, tint: string, exact: ExactButtons, secondary: string): ShopTheme {
   const roleTheme = engineRoles(accent, tint);
   for (const mode of ['light', 'dark'] as const) {
     if (exact[mode]) roleTheme.modes[mode] = exactButtonRoles(roleTheme.modes[mode], accent, mode === 'dark') ?? roleTheme.modes[mode];
@@ -405,11 +439,21 @@ function build(accent: string, tint: string, exact: ExactButtons): ShopTheme {
   const accentDarkOutward = scale(scaleTheme, 'dark', 'brand');
   const accentDark = [...accentDarkOutward].reverse();
 
-  const light = withAccentTints(roleTheme.modes.light, accentLight);
-  const dark = withAccentTints(roleTheme.modes.dark, accentDarkOutward);
+  const light = withSecondary(withAccentTints(roleTheme.modes.light, accentLight), secondary, false, TEXT_CONTRAST);
+  const dark = withSecondary(withAccentTints(roleTheme.modes.dark, accentDarkOutward), secondary, true, TEXT_CONTRAST);
   const highContrast = {
-    light: withAccentTints(roleTheme.modes.lightHighContrast, scale(scaleTheme, ENGINE_MODE.lightHighContrast, 'brand')),
-    dark: withAccentTints(roleTheme.modes.darkHighContrast, scale(scaleTheme, ENGINE_MODE.darkHighContrast, 'brand')),
+    light: withSecondary(
+      withAccentTints(roleTheme.modes.lightHighContrast, scale(scaleTheme, ENGINE_MODE.lightHighContrast, 'brand')),
+      secondary,
+      false,
+      HIGH_CONTRAST_TEXT,
+    ),
+    dark: withSecondary(
+      withAccentTints(roleTheme.modes.darkHighContrast, scale(scaleTheme, ENGINE_MODE.darkHighContrast, 'brand')),
+      secondary,
+      true,
+      HIGH_CONTRAST_TEXT,
+    ),
   };
   const darkNeutral = scale(scaleTheme, 'dark', 'neutral');
   const darkPalette = [
@@ -459,24 +503,27 @@ function build(accent: string, tint: string, exact: ExactButtons): ShopTheme {
 /**
  * The shop's color system for one accent color and a background tint (D-097). Invalid accent input, or a
  * color the engine cannot use, returns the default theme with `fallback: true`. An unreadable tint quietly
- * uses the warm default. `exact` keeps the baker's own accent for buttons in light or dark mode.
+ * uses the warm default. `exact` keeps the baker's own accent for buttons in light or dark mode. An optional
+ * secondary color adds `secondaryText` for storefront section labels; unreadable or `none` adds nothing.
  */
 export function buildShopTheme(
   accentInput: unknown,
   tintInput: unknown = DEFAULT_TINT,
   exact: ExactButtons = ADJUSTED_BUTTONS,
+  secondaryInput: unknown = SECONDARY_NONE,
 ): ShopTheme {
   const accent = normalizeAccent(accentInput);
   const tint = normalizeTint(tintInput) ?? DEFAULT_TINT;
+  const secondary = normalizeTint(secondaryInput) ?? SECONDARY_NONE;
   if (accent !== null) {
     try {
-      return build(accent, tint, exact);
+      return build(accent, tint, exact, secondary);
     } catch {
       // Fall through to the default theme.
     }
   }
   return {
-    ...build(DEFAULT_ACCENT, tint, ADJUSTED_BUTTONS),
+    ...build(DEFAULT_ACCENT, tint, ADJUSTED_BUTTONS, secondary),
     fallback: true,
     warnings: ["We couldn't read that color, so the default olive green is used."],
   };

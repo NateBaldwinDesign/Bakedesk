@@ -301,8 +301,19 @@
   line-height: 1.4;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--bd-color-text-subtle);
+  color: var(--bd-color-secondary-text);
   overflow-wrap: anywhere;
+}
+
+/* Section labels: the icon sits before the words and takes the same secondary color. */
+.eyebrowWithIcon {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}
+
+.eyebrowIcon {
+  flex-shrink: 0;
 }
 
 .eyebrowAccent {
