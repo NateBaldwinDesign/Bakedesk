@@ -30,6 +30,14 @@ export const publicGoodSchema = goodSchema
     tagIds: z.array(z.string()).default([]),
     /** Ingredient names only, and only when the baker turned on Show ingredients (BK-08). */
     ingredients: z.array(z.string()).default([]),
+    /** What's in a box, like 4 Chocolate chip (BOX-01). Empty for other goods and from older shop scripts. */
+    boxContents: z.array(z.object({ name: z.string(), qty: z.number().int().positive() })).default([]),
+    /** Shown only to look at because it comes in a box on the page: no ordering and no messages (BOX-02). */
+    lookOnly: z.boolean().default(false),
+    /** Its dates, its box's dates or its drop haven't started yet (BOX-02). */
+    comingSoon: z.boolean().default(false),
+    /** The names of the boxes on the page that it comes in (BOX-02). */
+    inBoxes: z.array(z.string()).default([]),
   });
 export type PublicGood = z.infer<typeof publicGoodSchema>;
 

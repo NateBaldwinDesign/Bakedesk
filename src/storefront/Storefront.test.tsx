@@ -37,6 +37,10 @@ const good = (overrides: Partial<PublicGood>): PublicGood => ({
   dailyStock: null,
   tagIds: [],
   ingredients: [],
+  boxContents: [],
+  lookOnly: false,
+  comingSoon: false,
+  inBoxes: [],
   ...overrides,
 });
 
@@ -719,6 +723,43 @@ describe('Good page details (BK-08)', () => {
     await userEvent.click(ingredients);
     expect(ingredients).toHaveAttribute('aria-expanded', 'true');
     await waitFor(() => expect(screen.getByText('Flour, Butter, Chocolate')).toBeVisible());
+  });
+
+  it('shows what is in a box (BOX-01)', async () => {
+    const data = cookieShop();
+    data.goods[0] = { ...data.goods[0]!, boxContents: [{ name: 'Chocolate chip', qty: 4 }, { name: 'Snickerdoodle', qty: 2 }] };
+    show(data, {}, {}, '/?good=g1');
+    const panel = await screen.findByRole('dialog', { name: 'Chocolate Chip' });
+    expect(within(panel).getByText(/In this box:/).parentElement).toHaveTextContent('In this box: 4 Chocolate chip, 2 Snickerdoodle');
+  });
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('shows a box’s flavor to look at, with nothing to order or message (BOX-02, %s mode)', async (colorScheme, accent) => {
+    const data = cookieShop();
+    data.goods[0] = { ...data.goods[0]!, lookOnly: true, inBoxes: ['Cookie box'], ingredients: ['Flour'] };
+    show(data, { colorScheme, accent });
+    const menu = await screen.findByRole('region', { name: 'Menu' });
+    expect(within(menu).getByRole('link', { name: /Chocolate Chip/ })).toHaveTextContent('Part of a box');
+    await userEvent.click(within(menu).getByRole('link', { name: /Chocolate Chip/ }));
+    const panel = await screen.findByRole('dialog', { name: 'Chocolate Chip' });
+    expect(within(panel).getByRole('status')).toHaveTextContent('Only sold in the Cookie box');
+    expect(within(panel).getByText(/Comes in:/).parentElement).toHaveTextContent('Comes in: Cookie box');
+    expect(within(panel).queryByText(/Quantity available/)).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: /Add to order/ })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: /Message/ })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('spinbutton')).not.toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Ingredients' })).toBeInTheDocument();
+  });
+
+  it('marks a good that starts later Coming soon on its card and panel (BOX-02)', async () => {
+    const data = cookieShop();
+    data.goods[0] = { ...data.goods[0]!, comingSoon: true, availableDates: ['2026-12-20'] };
+    show(data, {}, {}, '/?good=g1');
+    const panel = await screen.findByRole('dialog', { name: 'Chocolate Chip' });
+    expect(within(panel).getByText('Coming soon')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Menu' })).getByRole('link', { name: /Chocolate Chip/ })).toHaveTextContent('Coming soon');
   });
 
   it('leaves out ingredients and tags the baker did not share', async () => {

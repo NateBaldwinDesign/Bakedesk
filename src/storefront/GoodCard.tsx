@@ -3,22 +3,25 @@ import { Link, useSearchParams, type To } from 'react-router';
 import type { PublicGood } from '../logic/storefrontContracts';
 import type { GoodAction } from './goodAction';
 import { STATUS_COLOR } from '../theme/shopTheme';
-import { priceLabel, soldOut, stockLabel } from './goodLabels';
+import { goodNote, priceLabel } from './goodLabels';
 import classes from './Storefront.module.css';
 import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
 
 /**
  * One good in the storefront grid: square photo, name, a short description, price and a note when it's low, sold out
- * or message-only (BK-03, SF-R01). The note sits on the photo when there is one.
+ * message-only, Coming soon or part of a box (BK-03, SF-R01, BOX-02). The note sits on the photo when there is one.
  * Tapping it opens the good's side panel at `to` (BK-08, SF-R09). Without `to` it can only be looked at (an upcoming drop's goods, BK-02).
  */
 export function GoodCard({ good, action = 'order', to }: { good: PublicGood; action?: GoodAction; to?: To }) {
-  const stock = action === 'sold_out' ? 'Sold out' : action === 'message' ? 'Message for availability' : stockLabel(good);
-  const tone = action === 'message' ? STATUS_COLOR.info : action === 'sold_out' || soldOut(good) ? STATUS_COLOR.error : STATUS_COLOR.warning;
+  const note = goodNote(good, good.lookOnly ? 'look_only' : action);
   const badge = (onPhoto: boolean) =>
-    stock && (
-      <Badge variant={onPhoto ? 'filled' : 'light'} color={tone} className={onPhoto ? classes.goodBadge : undefined}>
-        {stock}
+    note && (
+      <Badge
+        variant={onPhoto ? 'filled' : 'light'}
+        color={note.tone === 'accent' ? undefined : STATUS_COLOR[note.tone]}
+        className={onPhoto ? classes.goodBadge : undefined}
+      >
+        {note.label}
       </Badge>
     );
   const card = (

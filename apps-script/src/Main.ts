@@ -11,6 +11,7 @@ import { ShopError, type ShopEnv } from './Env';
 import { uploadGoodImage } from './GoodPhotos';
 import { bulkUpdateGoods, listGoods, reorderGoods, saveGood, setGoodFeatured } from './Goods';
 import { createRecipeDoc, recipePreview, saveIngredients } from './Recipes';
+import { saveBox } from './Boxes';
 import { getEditorData, saveOrder } from './OrderEditor';
 import { getOrder, listOrders } from './Orders';
 import { addPayment, deletePayment, paymentNotReceived, sendInvoice, setStatus } from './Payments';
@@ -50,7 +51,7 @@ import { checkConflict } from './Conflicts';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.58.0';
+export const SCRIPT_VERSION = '0.60.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -131,6 +132,7 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'goods.bulkUpdate': (payload, env) => bulkUpdateGoods(payload, env),
   'goods.uploadImage': (payload, env) => uploadGoodImage(payload, env),
   'goods.saveIngredients': (payload, env) => saveIngredients(payload, env),
+  'goods.saveBox': (payload, env) => saveBox(payload, env),
   'goods.createRecipeDoc': (payload, env) => createRecipeDoc(payload, env),
   'goods.recipePreview': (payload, env) => recipePreview(payload, env),
   'schedule.get': (payload, env) => getSchedule(payload, env),

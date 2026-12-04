@@ -4,6 +4,7 @@ import { bannerShowing } from '../../src/logic/banner';
 import { photoUrlFor as photoUrl } from '../../src/logic/drive';
 import { stockLeft } from '../../src/logic/availability';
 import type { Drop } from '../../src/logic/dropContracts';
+import { boxAllergens, boxContentsOf, boxFlavorIds, boxIngredientNames, startsLater } from '../../src/logic/boxes';
 import { dropGood, lockedGoodIds, showingDrop } from '../../src/logic/drops';
 import type { Order } from '../../src/logic/model';
 import { boolCell } from '../../src/logic/sheetCells';
@@ -15,9 +16,9 @@ import {
   type PublicGood,
   type StorefrontData,
 } from '../../src/logic/storefrontContracts';
-import type { GoodRecord } from '../../src/logic/goodsContracts';
+import type { BoxLine, GoodRecord, Ingredient } from '../../src/logic/goodsContracts';
 import type { ShopEnv } from './Env';
-import { readGoods, readIngredients } from './Goods';
+import { readBoxContents, readGoods, readIngredients } from './Goods';
 import { droppedQty, dropTheme, readDrops } from './Drops';
 import { bookedOrders, readQuestions } from './OrderEditor';
 import { readRules, shopToday } from './Schedule';
@@ -45,16 +46,37 @@ function socialLinks(text: string | undefined) {
   }
 }
 
-/** What a good shares beyond its own row: its ingredient names and the tags that are turned on (BK-08). */
+/** What a box shows customers instead of a recipe: its goods, and their ingredients and allergens together (BOX-01). */
+interface BoxView {
+  contents: { name: string; qty: number }[];
+  ingredients: string[];
+  allergens: string;
+}
+
+/** What a good shares beyond its own row: its ingredient names, the tags that are turned on (BK-08) and box contents. */
 interface GoodExtras {
   ingredients: ReadonlyMap<string, string[]>;
   activeTags: ReadonlySet<string>;
+  boxes: ReadonlyMap<string, BoxView>;
+  lines: readonly BoxLine[];
+}
+
+function boxViews(rows: readonly GoodRecord[], lines: readonly BoxLine[], recipes: readonly Ingredient[]): Map<string, BoxView> {
+  const views = new Map<string, BoxView>();
+  for (const box of rows.filter((good) => good.kind === 'box')) {
+    const contents = boxContentsOf(box.goodId, lines).flatMap((line) => {
+      const name = rows.find((good) => good.goodId === line.goodId)?.name;
+      return name === undefined ? [] : [{ name, qty: line.qty }];
+    });
+    views.set(box.goodId, { contents, ingredients: boxIngredientNames(box.goodId, lines, recipes), allergens: boxAllergens(box, lines, rows) });
+  }
+  return views;
 }
 
 /** Each good's ingredient names in recipe order, without amounts, notes or repeats. */
-function ingredientNames(env: ShopEnv): Map<string, string[]> {
+function ingredientNames(recipes: readonly Ingredient[]): Map<string, string[]> {
   const names = new Map<string, string[]>();
-  for (const line of readIngredients(env, 'storefront.get')) {
+  for (const line of recipes) {
     const list = names.get(line.goodId) ?? [];
     if (!list.includes(line.ingredient)) list.push(line.ingredient);
     names.set(line.goodId, list);
@@ -63,6 +85,7 @@ function ingredientNames(env: ShopEnv): Map<string, string[]> {
 }
 
 function publicGood(good: GoodRecord, extras: GoodExtras): PublicGood {
+  const box = extras.boxes.get(good.goodId);
   return {
     goodId: good.goodId,
     name: good.name,
@@ -77,15 +100,43 @@ function publicGood(good: GoodRecord, extras: GoodExtras): PublicGood {
     availableWeekdays: good.availableWeekdays,
     stockMode: good.stockMode,
     description: good.description,
-    allergens: good.allergens,
+    allergens: box ? box.allergens : good.allergens,
     imageUrl: httpsOnly(good.imageUrl),
     featured: good.featured,
     allowInspirationPhotos: good.allowInspirationPhotos,
     stockLeft: good.stockMode === 'total' ? Math.max(0, good.stock ?? 0) : null,
     dailyStock: good.stockMode === 'per_date' ? Math.max(0, good.stock ?? 0) : null,
     tagIds: good.tagIds.filter((tagId) => extras.activeTags.has(tagId)),
-    ingredients: good.showIngredients ? (extras.ingredients.get(good.goodId) ?? []) : [],
+    ingredients: good.showIngredients ? (box ? box.ingredients : (extras.ingredients.get(good.goodId) ?? [])) : [],
+    boxContents: box?.contents ?? [],
+    lookOnly: false,
+    comingSoon: false,
+    inBoxes: [],
   };
+}
+
+/**
+ * Adds what boxes need (BOX-02): whether each good is Coming soon, the boxes it comes in, and, to look at only, the
+ * goods in those boxes that aren't sold here. Hidden, archived and `skip` goods stay off the page. Orders for look-only
+ * goods are still refused, because they aren't for sale or aren't in the drop.
+ */
+function withBoxFlavors(
+  sold: readonly PublicGood[],
+  rows: readonly GoodRecord[],
+  extras: GoodExtras,
+  isSoon: (good: PublicGood) => boolean,
+  skip: ReadonlySet<string> = new Set(),
+): PublicGood[] {
+  const shown = sold.map((good) => ({ ...good, comingSoon: isSoon(good) }));
+  const boxes = shown.filter((good) => extras.boxes.has(good.goodId));
+  const holders = (goodId: string) => boxes.filter((box) => extras.lines.some((line) => line.boxId === box.goodId && line.goodId === goodId));
+  const flavors = boxFlavorIds(boxes.map((box) => box.goodId), new Set(shown.map((good) => good.goodId)), extras.lines).flatMap((goodId) => {
+    const good = rows.find((row) => row.goodId === goodId && row.status === 'Active' && !skip.has(row.goodId));
+    if (!good) return [];
+    const look: PublicGood = { ...publicGood(good, extras), stockMode: 'none', stockLeft: null, dailyStock: null, lookOnly: true };
+    return [{ ...look, comingSoon: holders(goodId).every((box) => box.comingSoon) }];
+  });
+  return [...shown, ...flavors].map((good) => ({ ...good, inBoxes: holders(good.goodId).map((box) => box.name) }));
 }
 
 /** The goods a drop sells, with its limits; `stockLeft` is the smallest of the good's stock and the drop's own count. */
@@ -107,12 +158,20 @@ function dropGoods(
 }
 
 /** The one drop the storefront is about (DR-01): the open drop, else the next to open, else none. */
-function publicDrops(env: ShopEnv, drops: readonly Drop[], goods: ReadonlyMap<string, GoodRecord>, today: string, extras: GoodExtras): PublicDrop[] {
+function publicDrops(
+  env: ShopEnv,
+  drops: readonly Drop[],
+  goods: ReadonlyMap<string, GoodRecord>,
+  rows: readonly GoodRecord[],
+  today: string,
+  extras: GoodExtras,
+): PublicDrop[] {
   const showing = showingDrop(drops, today);
   if (!showing) return [];
   const { drop, state } = showing;
-  const sold = dropGoods(drop, goods, bookedOrders(env, ''), droppedQty(env).get(drop.dropId) ?? {}, extras);
-  const selling = new Set(sold.map((good) => good.goodId));
+  const selling = dropGoods(drop, goods, bookedOrders(env, ''), droppedQty(env).get(drop.dropId) ?? {}, extras);
+  const sold = withBoxFlavors(selling, rows, extras, () => state === 'upcoming');
+  const onSale = new Set(selling.map((good) => good.goodId));
   return [
     {
       dropId: drop.dropId,
@@ -124,7 +183,7 @@ function publicDrops(env: ShopEnv, drops: readonly Drop[], goods: ReadonlyMap<st
       pickupDate: drop.pickupDate,
       goods: sold,
       photoUrl: drop.photoUrl,
-      featured: drop.goods.filter((item) => item.featured && selling.has(item.goodId)).map((item) => item.goodId),
+      featured: drop.goods.filter((item) => item.featured && onSale.has(item.goodId)).map((item) => item.goodId),
       theme: dropTheme(env, drop),
     },
   ];
@@ -161,14 +220,19 @@ function buildStorefront(env: ShopEnv): StorefrontData {
   const today = shopToday(env, settings);
   const drops = readDrops(env, 'storefront.get');
   const locked = lockedGoodIds(drops, today);
-  const sellable = new Map(
-    readGoods(env, 'storefront.get')
-      .rows.filter((good) => good.status === 'Active' && good.sellable)
-      .map((good) => [good.goodId, good]),
-  );
+  const rows = readGoods(env, 'storefront.get').rows;
+  const sellable = new Map(rows.filter((good) => good.status === 'Active' && good.sellable).map((good) => [good.goodId, good]));
   const tags = listTags(env).tags.filter((tag) => tag.active);
-  const extras: GoodExtras = { ingredients: ingredientNames(env), activeTags: new Set(tags.map((tag) => tag.tagId)) };
-  const goods = [...sellable.values()].filter((good) => !locked.has(good.goodId)).map((good) => publicGood(good, extras));
+  const recipes = readIngredients(env, 'storefront.get');
+  const lines = readBoxContents(env, 'storefront.get');
+  const extras: GoodExtras = {
+    ingredients: ingredientNames(recipes),
+    activeTags: new Set(tags.map((tag) => tag.tagId)),
+    boxes: boxViews(rows, lines, recipes),
+    lines,
+  };
+  const sold = [...sellable.values()].filter((good) => !locked.has(good.goodId)).map((good) => publicGood(good, extras));
+  const goods = withBoxFlavors(sold, rows, extras, (good) => startsLater(good, today), locked);
   const used = new Set(goods.flatMap((good) => good.tagIds));
   const announcement = bannerShowing(
     {
@@ -217,7 +281,7 @@ function buildStorefront(env: ShopEnv): StorefrontData {
     gallery: storefrontGallery(env),
     reviews: notOff(settings.reviews_on) ? storefrontReviews(env) : [],
     ordering: ordering(env, settings),
-    drops: publicDrops(env, drops, sellable, today, extras),
+    drops: publicDrops(env, drops, sellable, rows, today, extras),
   };
 }
 

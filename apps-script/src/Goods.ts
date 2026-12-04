@@ -9,6 +9,7 @@ import {
   type GoodsBulkChanges,
   type GoodsBulkUpdateData,
   type GoodRecord,
+  type BoxLine,
   type GoodsData,
   type Ingredient,
   type GoodsSaveData,
@@ -60,6 +61,7 @@ const goodRow = z
     yield_unit: textCell,
     tag_ids: textCell,
     show_ingredients: textCell,
+    kind: textCell,
   })
   .transform((row, ctx): GoodRecord => {
     const bad = (column: string, message: string) => ctx.addIssue({ code: 'custom', path: [column], message });
@@ -78,6 +80,8 @@ const goodRow = z
     if (weekdays.some((day) => day < 0)) bad('available_weekdays', 'should be days like Mon, Fri or 0 to 6');
     const stockMode = (row.stock_mode || 'none').toLowerCase();
     if (!['none', 'total', 'per_date'].includes(stockMode)) bad('stock_mode', 'should be none, total or per_date');
+    const kind = (row.kind || 'good').toLowerCase();
+    if (kind !== 'good' && kind !== 'box') bad('kind', 'should be good or box');
     const flags = {
       instant_invoice: optionalBool(row.instant_invoice),
       allow_inspiration_photos: optionalBool(row.allow_inspiration_photos),
@@ -87,6 +91,7 @@ const goodRow = z
     for (const [column, value] of Object.entries(flags)) if (value === undefined) bad(column, 'should be TRUE or FALSE');
     return {
       goodId: row.good_id,
+      kind: kind === 'box' ? 'box' : 'good',
       name: row.name,
       description: row.description,
       categoryId: row.category_id,
@@ -151,10 +156,23 @@ export function readIngredients(env: ShopEnv, action: string): Ingredient[] {
   return read.rows.filter((line) => line.goodId !== '' && line.ingredient !== '').sort((a, b) => a.lineNo - b.lineNo);
 }
 
+const boxLineRow = z
+  .object({ box_id: textCell, line_no: intCell, good_id: textCell, qty: intCell })
+  .refine((row) => row.qty === null || row.qty >= 1, { path: ['qty'], message: 'should be 1 or more' })
+  .transform((row): BoxLine => ({ boxId: row.box_id, lineNo: row.line_no ?? 0, goodId: row.good_id, qty: row.qty ?? 1 }));
+
+/** What is in every box, in line order (BOX-01). Rows BakeDesk can't read are skipped and noted in the Log tab. */
+export function readBoxContents(env: ShopEnv, action: string): BoxLine[] {
+  const read = readTable(env, 'BoxContents', boxLineRow);
+  logSkipped(env, action, read);
+  return read.rows.filter((line) => line.boxId !== '' && line.goodId !== '').sort((a, b) => a.lineNo - b.lineNo);
+}
+
 export function goodsData(env: ShopEnv, action: string): GoodsData {
   return {
     goods: readGoods(env, action).rows,
     ingredients: readIngredients(env, action),
+    boxContents: readBoxContents(env, action),
     categories: listCategories(env).categories.map(({ categoryId, name }) => ({ categoryId, name })),
     tags: listTags(env).tags.filter((tag) => tag.active).map(({ tagId, name }) => ({ tagId, name })),
   };
@@ -255,7 +273,7 @@ export function saveGoodLocked(payload: unknown, env: ShopEnv): string {
   } else {
     goodId = newId(env, 'good');
     const sort = existing.reduce((max, row) => Math.max(max, row.sort + 1), 1);
-    appendRow(env, 'Goods', { ...cells, good_id: goodId, sort, created_at: stamp });
+    appendRow(env, 'Goods', { ...cells, good_id: goodId, kind: good.kind, sort, created_at: stamp });
   }
   return goodId;
 }

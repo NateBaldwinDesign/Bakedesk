@@ -273,7 +273,7 @@ describe('editor-only recipe import', () => {
     const good = env.tabs.readRows('Goods').find((row) => row.name === 'Test cookie');
     expect(good).toMatchObject({
       status: 'Hidden', featured: 'FALSE', show_ingredients: 'FALSE', price_type: 'variable', price: '',
-      min_qty: '', max_qty: '', pieces_per_unit: '', allergens: '', category_id: '', yield_qty: '12',
+      min_qty: '', max_qty: '', pieces_per_unit: '', allergens: 'Milk', category_id: '', yield_qty: '12',
     });
     expect(env.tabs.readRows('RecipeIngredients')).toEqual([expect.objectContaining({ good_id: good?.good_id, qty: '113', ingredient: "'=Butter", unit: 'g' })]);
     const doc = env.files.get(good?.recipe_doc_id ?? '');

@@ -81,39 +81,75 @@ interface Group {
   piecesPerUnit: number | null;
   categorySort: number;
   orders: Set<string>;
+  /** Single pieces of this good inside ordered boxes (BOX-01). */
+  boxPieces: number;
 }
 
-function summarize(orders: readonly Order[], goods: ReadonlyMap<string, Good>, categorySort: ReadonlyMap<string, number>): BakeListRow[] {
+/** What goes in each box: box ID to its goods and how many single pieces of each. */
+type BoxMap = ReadonlyMap<string, readonly { goodId: string; qty: number }[]>;
+
+function summarize(
+  orders: readonly Order[],
+  goods: ReadonlyMap<string, Good>,
+  categorySort: ReadonlyMap<string, number>,
+  boxes: BoxMap,
+): BakeListRow[] {
   const groups = new Map<string, Group>();
+  const groupFor = (goodId: string | null, goodName: string, variant: string) => {
+    const good = goodId === null ? undefined : goods.get(goodId);
+    const key = `${goodId ?? `custom:${normalizeVariant(goodName)}`}|${normalizeVariant(variant)}`;
+    const group = groups.get(key) ?? {
+      row: {
+        name: good?.name ?? goodName.trim().replace(/\s+/g, ' '),
+        variant: variant.trim().replace(/\s+/g, ' '),
+        qty: 0,
+        unitLabel: good?.unitLabel ?? '',
+        pieces: null,
+        orderCount: 0,
+        notes: [],
+      },
+      piecesPerUnit: good?.piecesPerUnit ?? null,
+      categorySort: (good && categorySort.get(good.categoryId)) ?? Number.POSITIVE_INFINITY,
+      orders: new Set<string>(),
+      boxPieces: 0,
+    };
+    groups.set(key, group);
+    return group;
+  };
   for (const order of orders) {
     for (const line of order.lines) {
-      const good = line.goodId === null ? undefined : goods.get(line.goodId);
-      const name = good?.name ?? line.goodName.trim().replace(/\s+/g, ' ');
-      const key = `${line.goodId ?? `custom:${normalizeVariant(line.goodName)}`}|${normalizeVariant(line.variant)}`;
-      const group = groups.get(key) ?? {
-        row: { name, variant: line.variant.trim().replace(/\s+/g, ' '), qty: 0, unitLabel: good?.unitLabel ?? '', pieces: null, orderCount: 0, notes: [] },
-        piecesPerUnit: good?.piecesPerUnit ?? null,
-        categorySort: (good && categorySort.get(good.categoryId)) ?? Number.POSITIVE_INFINITY,
-        orders: new Set<string>(),
-      };
-      groups.set(key, group);
+      const group = groupFor(line.goodId, line.goodName, line.variant);
       group.row.qty += line.qty;
       if (line.qty > 0) group.orders.add(order.orderId);
       const note = line.itemNote.trim();
       if (note && !group.row.notes.includes(note)) group.row.notes.push(note);
+      // A box's goods count toward their own rows too, so each good's total is everything to bake.
+      for (const inside of (line.goodId === null ? undefined : boxes.get(line.goodId)) ?? []) {
+        const good = goods.get(inside.goodId);
+        if (!good || line.qty <= 0) continue;
+        const goodGroup = groupFor(inside.goodId, good.name, '');
+        goodGroup.boxPieces += line.qty * inside.qty;
+        goodGroup.orders.add(order.orderId);
+      }
     }
   }
   return [...groups.values()]
-    .filter((group) => group.row.qty > 0)
+    .filter((group) => group.row.qty > 0 || group.boxPieces > 0)
     .sort(
       (a, b) =>
         a.categorySort - b.categorySort || byName(a.row.name, b.row.name) || byName(a.row.variant, b.row.variant),
     )
-    .map((group) => ({
-      ...group.row,
-      pieces: group.piecesPerUnit === null ? null : group.row.qty * group.piecesPerUnit,
-      orderCount: group.orders.size,
-    }));
+    .map((group) => {
+      // Box contents are single pieces: they add to the pieces when the good counts them, or to the total when it doesn't.
+      const perUnit = group.piecesPerUnit;
+      return {
+        ...group.row,
+        qty: perUnit === null ? group.row.qty + group.boxPieces : group.row.qty,
+        pieces: perUnit === null ? null : group.row.qty * perUnit + group.boxPieces,
+        orderCount: group.orders.size,
+        notes: group.boxPieces > 0 ? [...group.row.notes, `Includes ${group.boxPieces} for boxes`] : group.row.notes,
+      };
+    });
 }
 
 /** Totals for each good and variant, per day and for the whole range. Zero totals are left out. */
@@ -122,12 +158,15 @@ export function bakeList(
   goods: readonly Good[],
   categories: readonly Category[],
   filter: ReportFilter,
+  boxContents: readonly { boxId: string; goodId: string; qty: number }[] = [],
 ): BakeList {
   const goodsById = new Map(goods.map((good) => [good.goodId, good]));
+  const boxes = new Map<string, { goodId: string; qty: number }[]>();
+  for (const line of boxContents) boxes.set(line.boxId, [...(boxes.get(line.boxId) ?? []), line]);
   const categorySort = new Map(categories.map((category) => [category.categoryId, category.sort]));
   const selected = selectOrders(orders, filter);
   return {
-    days: byDay(selected, (order) => order.dueDate).map(({ date, items }) => ({ date, rows: summarize(items, goodsById, categorySort) })),
-    total: summarize(selected, goodsById, categorySort),
+    days: byDay(selected, (order) => order.dueDate).map(({ date, items }) => ({ date, rows: summarize(items, goodsById, categorySort, boxes) })),
+    total: summarize(selected, goodsById, categorySort, boxes),
   };
 }

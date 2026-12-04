@@ -91,6 +91,29 @@ describe('runSetup', () => {
     expect(describeSetup(report)).toContain('Took out 5 old settings.');
   });
 
+  it('fills in allergens once for goods that already have recipes, only adding (ALLERGEN-01)', () => {
+    const env = makeTestEnv();
+    runSetup(env, '0.3.0');
+    env.tabs.appendRows('Goods', [
+      { good_id: 'good_a', name: 'Cookies', allergens: 'Soy' },
+      { good_id: 'good_b', name: 'Bread', allergens: '' },
+    ]);
+    env.tabs.appendRows('RecipeIngredients', [
+      { good_id: 'good_a', line_no: '1', ingredient: 'Butter' },
+      { good_id: 'good_a', line_no: '2', ingredient: 'Pecans' },
+    ]);
+    const versionAt = env.tabs.readRows('Settings').findIndex((row) => row.key === 'schema_version');
+    env.tabs.updateCells('Settings', versionAt, { value: '10' });
+
+    runSetup(env, '0.3.0');
+    const allergens = () => env.tabs.readRows('Goods').map((row) => row.allergens);
+    expect(allergens()).toEqual(['Soy, Milk, Tree nuts (pecans)', '']);
+
+    env.tabs.updateCells('Goods', 0, { allergens: '' });
+    runSetup(env, '0.3.0');
+    expect(allergens()).toEqual(['', '']);
+  });
+
   it('describes what it did in plain words', () => {
     expect(describeSetup({ createdTabs: ['Goods'], addedColumns: [], addedSettings: ['tagline'], removedSettings: [] })).toBe(
       'Setup done. Added tabs: Goods. Added 1 settings.',

@@ -15,6 +15,7 @@ import {
   SimpleGrid,
   Stack,
   Switch,
+  Tabs,
   Text,
   Tooltip,
   TextInput,
@@ -34,7 +35,19 @@ import { filterGoods, priceText, type GoodsFilter } from './goodForm';
 import { goodsKey, useGoods } from './goodsApi';
 import { patch, useInstantSave } from '../sync/useInstantSave';
 import { ReorderGoods } from './ReorderGoods';
-import { GOODS_STATUS_LABELS, GOODS_STATUS_TITLES, GOODS_STATUS_VIEWS, readGoodsStatus, type GoodsStatusView } from './goodsViewParam';
+import {
+  GOODS_STATUS_LABELS,
+  GOODS_STATUS_VIEWS,
+  GOODS_TYPE_LABELS,
+  GOODS_TYPES,
+  goodsTitle,
+  goodsTypeKind,
+  goodsViewParams,
+  readGoodsStatus,
+  readGoodsType,
+  type GoodsStatusView,
+  type GoodsType,
+} from './goodsViewParam';
 import { PHOTO_WIDTH, photoAtWidth } from '../../logic/drive';
 import { BakeryLoader } from '../../components/BakeryLoader';
 import classes from './GoodsScreen.module.css';
@@ -159,10 +172,17 @@ export function GoodsScreen() {
   // The status list lives in the address, so the side navigation on wide screens can pick it too (D-043).
   const [searchParams, setSearchParams] = useSearchParams();
   const status = readGoodsStatus(searchParams);
-  const setStatus = (next: GoodsStatusView) => setSearchParams(next === 'all' ? {} : { status: next.toLowerCase() }, { replace: true });
-  const [rest, setRest] = useState<Omit<GoodsFilter, 'status'>>({ search: '', categoryId: '', sellableOnly: false });
-  const filter: GoodsFilter = { ...rest, status };
-  const change = (changes: Partial<Omit<GoodsFilter, 'status'>>) => setRest((current) => ({ ...current, ...changes }));
+  const type = readGoodsType(searchParams);
+  const kind = goodsTypeKind(type);
+  const boxes = type === 'boxes';
+  const go = (nextStatus: GoodsStatusView, nextType: GoodsType) =>
+    setSearchParams(goodsViewParams(nextStatus, nextType), { replace: true });
+  const setStatus = (next: GoodsStatusView) => go(next, type);
+  const [rest, setRest] = useState<Omit<GoodsFilter, 'status' | 'kind'>>({ search: '', categoryId: '', sellableOnly: false });
+  const filter: GoodsFilter = { ...rest, status, kind };
+  const addPath = boxes ? '/admin/goods/new?kind=box' : '/admin/goods/new';
+  const addLabel = boxes ? 'Add a box' : 'Add a good';
+  const change = (changes: Partial<Omit<GoodsFilter, 'status' | 'kind'>>) => setRest((current) => ({ ...current, ...changes }));
   const [reordering, setReordering] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -191,12 +211,16 @@ export function GoodsScreen() {
         </Stack>
       </Alert>
     );
-  } else if (goods.data.goods.length === 0) {
+  } else if (!goods.data.goods.some((good) => good.kind === kind)) {
     body = (
       <Stack gap="sm" align="flex-start">
-        <Text c="dimmed">No goods yet. Add the first thing you bake and sell.</Text>
-        <Button component={Link} to="/admin/goods/new" variant="light">
-          Add a good
+        <Text c="dimmed">
+          {boxes
+            ? 'No boxes yet. A box holds a set number of your goods, like a cookie box with 4 of each kind.'
+            : 'No goods yet. Add the first thing you bake and sell.'}
+        </Text>
+        <Button component={Link} to={addPath} variant="light">
+          {addLabel}
         </Button>
       </Stack>
     );
@@ -205,7 +229,7 @@ export function GoodsScreen() {
     const shown = filterGoods(goods.data.goods, filter);
     shownIds = shown.map((good) => good.goodId);
     body = shown.length === 0 ? (
-      <Text c="dimmed">No goods match these filters.</Text>
+      <Text c="dimmed">{boxes ? 'No boxes match these filters.' : 'No goods match these filters.'}</Text>
     ) : (
       <SimpleGrid cols={{ base: 1, xs: 2, lg: 3 }} spacing="sm">
         {shown.map((good) =>
@@ -239,7 +263,7 @@ export function GoodsScreen() {
     <Stack gap="section">
       <Stack gap="md">
         <Group justify="space-between">
-          <Title order={1}>{isWide ? GOODS_STATUS_TITLES[status] : 'Goods'}</Title>
+          <Title order={1}>{isWide ? goodsTitle(status, type) : 'Goods'}</Title>
           <Group gap="xs">
             {goods.data && goods.data.goods.length > 0 && !selecting && (
               <Button variant="light" leftSection={<IconChecks aria-hidden size={18} />} onClick={() => setSelecting(true)}>
@@ -251,17 +275,26 @@ export function GoodsScreen() {
                 Reorder
               </Button>
             )}
-            <Button component={Link} to="/admin/goods/new" leftSection={<IconPlus aria-hidden size={18} />}>
-              Add a good
+            <Button component={Link} to={addPath} leftSection={<IconPlus aria-hidden size={18} />}>
+              {addLabel}
             </Button>
             <ActionIcon variant="subtle" size={44} aria-label="Refresh goods" loading={goods.isFetching} onClick={() => void goods.refetch()}>
               <IconRefresh aria-hidden size={22} />
             </ActionIcon>
           </Group>
         </Group>
+        <Tabs value={type} onChange={(value) => go(status, GOODS_TYPES.find((option) => option === value) ?? 'goods')}>
+          <Tabs.List>
+            {GOODS_TYPES.map((option) => (
+              <Tabs.Tab key={option} value={option}>
+                {GOODS_TYPE_LABELS[option]}
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
+        </Tabs>
         <TextInput
           type="search"
-          label="Search goods"
+          label={boxes ? 'Search boxes' : 'Search goods'}
           placeholder="Name, description or allergen"
           leftSection={<IconSearch aria-hidden size={18} />}
           value={filter.search}
@@ -286,7 +319,7 @@ export function GoodsScreen() {
           />
         )}
         <Switch
-          label="Only goods for sale"
+          label={boxes ? 'Only boxes for sale' : 'Only goods for sale'}
           checked={filter.sellableOnly}
           onChange={(event) => change({ sellableOnly: event.currentTarget.checked })}
         />

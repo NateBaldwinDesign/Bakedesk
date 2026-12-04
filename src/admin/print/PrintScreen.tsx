@@ -80,7 +80,7 @@ export function PrintScreen() {
     () => (goods.data?.categories ?? []).map((category, index) => ({ ...category, sort: index })),
     [goods.data],
   );
-  const list = orders.data && goods.data ? bakeList(orders.data.orders, goods.data.goods, categories, filter) : null;
+  const list = orders.data && goods.data ? bakeList(orders.data.orders, goods.data.goods, categories, filter, goods.data.boxContents) : null;
   const hasRows = bake ? Boolean(list?.total.length) : Boolean(report?.orderCount);
   const summary = `${rangeText(range.from, range.to)} · ${reportStatuses(filter).join(', ')}`;
   const toggle = (key: keyof SheetOptions) => (event: ChangeEvent<HTMLInputElement>) =>

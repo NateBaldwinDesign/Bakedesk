@@ -18,13 +18,14 @@ const item = (n: number, changes: Partial<GalleryItem> = {}): GalleryItem => ({
 });
 
 const good = (changes: Partial<GoodRecord>): GoodRecord => ({
+  kind: 'good',
   goodId: 'g1', name: 'Sourdough', categoryId: '', status: 'Active', sellable: true, priceType: 'fixed', price: 1250, unitLabel: 'loaf',
   piecesPerUnit: null, minQty: null, maxQty: null, qtyStep: null, availableDates: [], availableWeekdays: [], stockMode: 'none', stock: null,
   description: '', allergens: '', internalNotes: '', instantInvoice: false, allowInspirationPhotos: false, featured: false, sort: 1,
   imageUrl: 'https://example.com/sourdough.jpg', imageFileId: 'f1', recipeDocId: '', recipeUrl: '', yieldQty: null, yieldUnit: '',
   tagIds: [], showIngredients: false, ...changes,
 });
-const goods = (list: GoodRecord[]): GoodsData => ({ goods: list, ingredients: [], categories: [], tags: [] });
+const goods = (list: GoodRecord[]): GoodsData => ({ goods: list, ingredients: [], boxContents: [], categories: [], tags: [] });
 
 const renderSection = (options: Parameters<typeof renderWithProviders>[1] = {}) =>
   renderWithProviders(<GallerySection shopId={SHOP} />, options);

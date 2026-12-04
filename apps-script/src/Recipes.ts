@@ -6,10 +6,12 @@ import {
   type GoodsSaveData,
   type RecipePreviewData,
 } from '../../src/logic/goodsContracts';
+import { mergeAllergens } from '../../src/logic/allergens';
 import { recipeDocHtml, recipeDocUrl } from '../../src/logic/recipe';
 import { goodFolder } from './DriveFolders';
 import { ShopError, type ShopEnv } from './Env';
 import { goodsData, readIngredients } from './Goods';
+import { clearStorefrontCache } from './Settings';
 import { appendRows, parsePayload, updateRow } from './Table';
 
 const goodRow = (env: ShopEnv, goodId: string) =>
@@ -19,12 +21,19 @@ function notFound(): never {
   throw new ShopError('NOT_FOUND', 'That good is no longer in the Sheet. Refresh and try again.');
 }
 
-/** Replaces the good's RecipeIngredients rows and its yield. Other goods' rows are left alone. */
+/**
+ * Replaces the good's RecipeIngredients rows and its yield, and brings its Allergens up to date with the new list
+ * (ALLERGEN-01). Other goods' rows are left alone.
+ */
 export function saveIngredients(payload: unknown, env: ShopEnv): GoodsSaveData {
   const { goodId, yieldQty, yieldUnit, ingredients } = parsePayload(goodsSaveIngredientsPayload, payload);
   env.withLock(() => {
-    if (!goodRow(env, goodId)) notFound();
+    const good = goodRow(env, goodId) ?? notFound();
+    if ((good.kind ?? '').trim().toLowerCase() === 'box') {
+      throw new ShopError('BAD_REQUEST', 'A box gets its ingredients from the goods in it.');
+    }
     const rows = env.tabs.readRows('RecipeIngredients');
+    const before = rows.filter((row) => (row.good_id ?? '').trim() === goodId).map((row) => row.ingredient ?? '');
     for (let index = rows.length - 1; index >= 0; index -= 1) {
       if ((rows[index]?.good_id ?? '').trim() === goodId) env.tabs.deleteRow('RecipeIngredients', index);
     }
@@ -43,9 +52,15 @@ export function saveIngredients(payload: unknown, env: ShopEnv): GoodsSaveData {
     updateRow(env, 'Goods', 'good_id', goodId, {
       yield_qty: yieldQty ?? '',
       yield_unit: yieldUnit,
+      allergens: mergeAllergens(
+        good.allergens ?? '',
+        before,
+        ingredients.map((line) => line.ingredient),
+      ),
       updated_at: env.now().toISOString(),
     });
   });
+  clearStorefrontCache(env);
   return { ...goodsData(env, 'goods.saveIngredients'), goodId };
 }
 

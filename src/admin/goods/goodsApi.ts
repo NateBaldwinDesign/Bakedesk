@@ -8,6 +8,7 @@ import {
   recipePreviewDataSchema,
   type GoodsBulkChangesInput,
   type GoodsData,
+  type GoodsSaveBoxInput,
   type GoodsSaveIngredientsInput,
   type GoodsSaveInput,
   type GoodsUploadImageInput,
@@ -20,8 +21,8 @@ const worthRetrying = (failures: number, error: unknown) =>
   !(error instanceof ApiError && error.code === 'UNAUTHORIZED') && failures < 1;
 
 /** Every goods action replies with the whole list, so the screen updates without loading it again. */
-export function storeGoods(queryClient: QueryClient, shopId: string, { goods, ingredients, categories, tags }: GoodsData) {
-  queryClient.setQueryData<GoodsData>(goodsKey(shopId), { goods, ingredients, categories, tags });
+export function storeGoods(queryClient: QueryClient, shopId: string, { goods, ingredients, boxContents, categories, tags }: GoodsData) {
+  queryClient.setQueryData<GoodsData>(goodsKey(shopId), { goods, ingredients, boxContents, categories, tags });
 }
 
 /** The goods list; shared by the screens and background loading (D-073). */
@@ -59,6 +60,11 @@ export async function uploadGoodPhoto(shopId: string, payload: GoodsUploadImageI
 
 export async function saveIngredients(shopId: string, payload: GoodsSaveIngredientsInput) {
   return (await adminCall(shopId, 'goods.saveIngredients', { schema: goodsSaveDataSchema, payload })).data;
+}
+
+/** Replaces what's in a box (BOX-01). */
+export async function saveBox(shopId: string, payload: GoodsSaveBoxInput) {
+  return (await adminCall(shopId, 'goods.saveBox', { schema: goodsSaveDataSchema, payload })).data;
 }
 
 export async function createRecipeDoc(shopId: string, goodId: string) {

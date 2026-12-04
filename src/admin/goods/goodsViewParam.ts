@@ -1,5 +1,5 @@
 /** The Goods views kept in the address, so the phone tabs and the wide-screen side navigation agree (D-043). */
-import { GOOD_STATUSES } from '../../logic/goodsContracts';
+import { GOOD_STATUSES, type GoodKind } from '../../logic/goodsContracts';
 import type { GoodsFilter } from './goodForm';
 
 export type GoodsStatusView = GoodsFilter['status'];
@@ -25,16 +25,40 @@ export function readGoodsStatus(params: URLSearchParams): GoodsStatusView {
   return GOOD_STATUSES.find((known) => known.toLowerCase() === status) ?? 'all';
 }
 
-export const goodsStatusPath = (status: GoodsStatusView) =>
-  status === 'all' ? '/admin/goods' : `/admin/goods?status=${status.toLowerCase()}`;
+/** Goods and boxes are listed apart (BOX-01). */
+export const GOODS_TYPES = ['goods', 'boxes'] as const;
+export type GoodsType = (typeof GOODS_TYPES)[number];
+export const GOODS_TYPE_LABELS: Record<GoodsType, string> = { goods: 'Goods', boxes: 'Boxes' };
+export const goodsTypeKind = (type: GoodsType): GoodKind => (type === 'boxes' ? 'box' : 'good');
 
-export const GOOD_TABS = ['sale', 'recipe'] as const;
+export const readGoodsType = (params: URLSearchParams): GoodsType => (params.get('type') === 'boxes' ? 'boxes' : 'goods');
+
+/** The wide-screen heading, like "Hidden goods" or "All boxes". */
+export const goodsTitle = (status: GoodsStatusView, type: GoodsType) =>
+  type === 'boxes' ? GOODS_STATUS_TITLES[status].replace('goods', 'boxes') : GOODS_STATUS_TITLES[status];
+
+export function goodsViewParams(status: GoodsStatusView, type: GoodsType): URLSearchParams {
+  const params = new URLSearchParams();
+  if (type === 'boxes') params.set('type', 'boxes');
+  if (status !== 'all') params.set('status', status.toLowerCase());
+  return params;
+}
+
+export function goodsStatusPath(status: GoodsStatusView, type: GoodsType = 'goods'): string {
+  const query = goodsViewParams(status, type).toString();
+  return query === '' ? '/admin/goods' : `/admin/goods?${query}`;
+}
+
+/** The Recipe tab is for goods; a box has Contents instead. */
+export const GOOD_TABS = ['sale', 'recipe', 'contents'] as const;
 export type GoodTab = (typeof GOOD_TABS)[number];
 
-export const GOOD_TAB_LABELS: Record<GoodTab, string> = { sale: 'Sale settings', recipe: 'Recipe' };
+export const GOOD_TAB_LABELS: Record<GoodTab, string> = { sale: 'Sale settings', recipe: 'Recipe', contents: 'Contents' };
 
-export function readGoodTab(params: URLSearchParams): GoodTab {
-  return GOOD_TABS.find((tab) => tab === params.get('tab')) ?? 'sale';
+export const goodTabsFor = (kind: GoodKind): readonly GoodTab[] => (kind === 'box' ? ['sale', 'contents'] : ['sale', 'recipe']);
+
+export function readGoodTab(params: URLSearchParams, kind: GoodKind = 'good'): GoodTab {
+  return goodTabsFor(kind).find((tab) => tab === params.get('tab')) ?? 'sale';
 }
 
 /** The same address with the tab set, keeping the good's `?id=` (D-136). */

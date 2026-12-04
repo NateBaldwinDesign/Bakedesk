@@ -6,7 +6,7 @@ import { modals } from '@mantine/modals';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconChevronLeft, IconTrash } from '@tabler/icons-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { EditPage } from '../../components/EditPage';
+import { AFTER_SAVE, EditPage } from '../../components/EditPage';
 import { useOnline } from '../../components/OfflineBanner';
 import { DROP_LIMITS, type DropsListData, type DropsSaveInput } from '../../logic/dropContracts';
 import { dropState } from '../../logic/drops';
@@ -75,7 +75,7 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
       queryClient.setQueryData(dropsKey(shopId), list);
       form.resetDirty();
       showSaved(message);
-      void navigate('/admin/schedule/drops');
+      void navigate('/admin/schedule/drops', AFTER_SAVE);
     },
   });
   const saveChange = useInstantSave(shopId);
@@ -95,7 +95,7 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
       patches: [patch<DropsListData>(dropsKey(shopId), (old) => withSavedDrop(old, payload))],
     });
     showInstantSaved(message);
-    void navigate('/admin/schedule/drops');
+    void navigate('/admin/schedule/drops', AFTER_SAVE);
   };
   const submit = (ended: boolean) => {
     const found = dropFormProblem(form.values);

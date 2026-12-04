@@ -24,6 +24,10 @@ const good = (overrides: Partial<PublicGood>): PublicGood => ({
   dailyStock: null,
   tagIds: [],
   ingredients: [],
+  boxContents: [],
+  lookOnly: false,
+  comingSoon: false,
+  inBoxes: [],
   ...overrides,
 });
 

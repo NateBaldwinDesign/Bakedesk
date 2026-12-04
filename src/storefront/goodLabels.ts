@@ -1,6 +1,7 @@
 /** Short labels on a good's card (plan Section 10.1). */
 import { formatCents } from '../components/formatMoney';
 import { LOW_STOCK, type PublicGood } from '../logic/storefrontContracts';
+import type { GoodAction } from './goodAction';
 import { qtyRules } from './qtyRules';
 
 type StockFields = Pick<PublicGood, 'stockLeft' | 'minQty' | 'maxQty' | 'qtyStep'>;
@@ -24,6 +25,16 @@ export function stockLabel(good: StockFields): string | null {
   if (soldOut(good)) return 'Sold out';
   if (good.stockLeft === null) return null;
   return good.stockLeft <= LOW_STOCK ? `Only ${good.stockLeft} left` : null;
+}
+
+/** The one note on a good's card and panel, and its tone: why it can't be ordered, Coming soon, or how few are left (BK-03, BOX-02). */
+export function goodNote(good: PublicGood, action: GoodAction): { label: string; tone: 'error' | 'warning' | 'info' | 'accent' } | null {
+  if (action === 'sold_out') return { label: 'Sold out', tone: 'error' };
+  if (good.comingSoon) return { label: 'Coming soon', tone: 'info' };
+  if (action === 'look_only') return { label: 'Part of a box', tone: 'accent' };
+  if (action === 'message') return { label: 'Message for availability', tone: 'info' };
+  const stock = stockLabel(good);
+  return stock ? { label: stock, tone: soldOut(good) ? 'error' : 'warning' } : null;
 }
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

@@ -10,6 +10,33 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 ## Done
 
+### BOX-02 Box flavors to look at, and Coming soon ✅ Done
+- **Goal:** customers can see each flavor in a box, with its ingredients, without ordering it on its own, even during a box-only drop; goods that start later say **Coming soon**.
+- **Spec files:** Section 10.1 (storefront); D-137, D-139.
+- **Skills:** shared-logic-tdd, apps-script-endpoint, storefront-and-invoice, mantine-ui, security-review, release-and-report.
+- **Files:** `src/logic/boxes.ts`, `storefrontContracts.ts`; `apps-script/src/Storefront.ts`, `Main.ts`; `src/storefront/goodAction.ts`, `goodLabels.ts`, `GoodCard.tsx`, `GoodSheet.tsx`; tests and docs.
+- **Acceptance:** an Active good with For sale off inside a box on the menu or in a drop shows as its own card marked **Part of a box**; its panel shows **Comes in** and **Only sold in the …**, with no quantity, Add to order or Message; ordering it is refused. Goods whose dates all start later, goods in an upcoming drop and their box flavors say **Coming soon**. Script 0.60.0.
+- **Human check:** paste script 0.60.0 and deploy. On iPhone in light and dark: turn For sale off on 3 cookies in a box, open the storefront, see each cookie marked Part of a box, open one and check there's nothing to order; check an upcoming drop's goods say Coming soon.
+- **Depends on:** BOX-01 (done).
+
+### BOX-01 Boxes (flights and samplers)
+- **Goal:** sell a box of other goods at set numbers, with its ingredients and allergens made from the goods in it, kept apart from other goods.
+- **Spec files:** Sections 4 (shop script actions), 7 (Goods), 9 (Bake List), 10.1 (storefront); D-137.
+- **Skills:** sheet-schema-change, apps-script-endpoint, shared-logic-tdd, admin-screen, mantine-ui, storefront-and-invoice, print-report, security-review, release-and-report.
+- **Files:** `src/logic/goodsContracts.ts`, `schema.ts`, `boxes.ts`, `reports.ts`, `storefrontContracts.ts`, `actionKinds.ts`; `apps-script/src/Boxes.ts`, `Goods.ts`, `Recipes.ts`, `Storefront.ts`, `Main.ts`; `src/admin/goods/GoodsScreen.tsx`, `GoodEditorScreen.tsx`, `BoxContentsTab.tsx`, `goodForm.ts`, `goodsApi.ts`, `goodsViewParam.ts`; `src/admin/shell/SideNav.tsx`; `src/admin/print/PrintScreen.tsx`; `src/storefront/GoodSheet.tsx`; tests.
+- **Acceptance:** Goods has **Goods** and **Boxes** tabs; **Add a box** makes a box; a box's **Contents** tab adds goods with **How many** (single pieces), takes them out and saves with **Save contents**; it shows the combined ingredients and allergens. The storefront shows **In this box** and the combined allergens and ingredients. The Bake List counts box contents in each good's total. Script 0.59.0 refuses boxes in boxes, archived goods, repeats and ingredients on a box.
+- **Human check:** paste script 0.59.0, deploy and run `setup`. On iPhone in light and dark: add a cookie box, add 3 cookies to it, save, check the ingredients and allergens; open the box on the storefront; print a Bake List with an order for the box.
+- **Depends on:** P3-T01, BK-08 (done).
+
+### ALLERGEN-01 Allergens from the recipe
+- **Goal:** fill a good's Allergens from its ingredients, without repeats, and drop the placeholder text.
+- **Spec files:** Section 7 (Goods, recipe); D-138.
+- **Skills:** shared-logic-tdd, apps-script-endpoint, sheet-schema-change, mantine-ui, release-and-report.
+- **Files:** `src/logic/allergens.ts`, `schema.ts`; `apps-script/src/Recipes.ts`, `RecipeImport.ts`, `Setup.ts`; `src/admin/goods/GoodEditorScreen.tsx`; tests.
+- **Acceptance:** saving ingredients adds the allergens found (like "Tree nuts (pecans, almonds)") and keeps what the baker typed, with no repeats; removing an ingredient removes the allergen it brought; recipe import does the same; `setup` fills existing goods once; the Allergens field has no placeholder and updates after an ingredient save.
+- **Human check:** on iPhone, add butter and pecans to a recipe and save; see "Milk, Tree nuts (pecans)" appear; remove the pecans and see Tree nuts go.
+- **Depends on:** P3-T01 (done).
+
 ### URL-01 Clean addresses without `#/`
 - **Goal:** site addresses read `/admin/orders` instead of `/#/admin/orders`, staying on GitHub Pages with no new service.
 - **Spec files:** Sections 3 (routing), 11 (manifest); D-136.
@@ -264,6 +291,10 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Goal:** fix the findings in `.impeccable/audit/2026-11-30T18-10-13Z__src-admin.md` that fit Phase 1.
 - **Done:** no "Phase N" words in the app; standalone pages have an h1; plainer "This site isn't linked to your shop yet" copy; View storefront moved to the admin header; sign-out asks first; the pairing code has a Copy button and a live countdown; Orders shows a "Getting your shop ready" checklist until the shop script says setup is complete.
 - **Not done, owner decision needed:** "Signed in as (email)". The shop script never sends the owner's email back (security rules), so showing it means changing that rule.
+
+### FIX-LEAVE No "Leave without saving?" after Save ✅ Done
+- **Problem:** saving a change to a good, drop or order asked "Leave without saving?" even though the save went through. Save marked the form saved and moved to the list in the same moment, before the leave check caught up.
+- **Done:** moves right after Save carry `AFTER_SAVE` (`src/components/EditPage.tsx`), and the leave check lets them through. Back with unsaved changes still asks. Tests in `EditPage.test.tsx` and `Goods.test.tsx`.
 
 ### P1-T11 Remaining skills ✅ Done
 - **Goal:** write the skills not yet created: `sheet-schema-change`, `storefront-and-invoice`, `print-report`, `drive-and-docs-assets`, `security-review`, `onboarding-docs` (owner setup guide). Write each one just before the first card that needs it.

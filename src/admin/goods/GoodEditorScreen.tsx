@@ -1,5 +1,5 @@
 /** Add or edit a good: photo, name, category and tags up top, then Sale settings and Recipe tabs (plan Section 7, P3-T01). */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Alert,
   Box,
@@ -24,7 +24,7 @@ import { IconChevronLeft, IconPlus } from '@tabler/icons-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
 import { useOnline } from '../../components/OfflineBanner';
-import { GOOD_STATUSES, type GoodRecord, type GoodsData } from '../../logic/goodsContracts';
+import { GOOD_STATUSES, type GoodKind, type GoodRecord, type GoodsData } from '../../logic/goodsContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { ordersKey } from '../orders/ordersApi';
 import { useAdminContext } from '../shell/AdminShell';
@@ -35,9 +35,10 @@ import { AVAILABLE_WHEN, DatesEditor, OfferOnPicker, WeekdayChips } from './Offe
 import { RecipeTab } from './RecipeTab';
 import { goodsKey, saveGood, storeGoods, useGoods } from './goodsApi';
 import { patch, useInstantSave } from '../sync/useInstantSave';
-import { GOOD_TAB_LABELS, GOOD_TABS, goodTabPath, readGoodTab, type GoodTab } from './goodsViewParam';
+import { GOOD_TAB_LABELS, goodsStatusPath, goodTabPath, goodTabsFor, readGoodTab, type GoodTab } from './goodsViewParam';
+import { BoxContentsTab } from './BoxContentsTab';
 import { ContentBusy } from '../../components/ContentBusy';
-import { EditPage } from '../../components/EditPage';
+import { AFTER_SAVE, EditPage } from '../../components/EditPage';
 import { findByName, saveCategory, saveTag, storeCategories, storeTags } from '../settings/categoriesApi';
 import { NameSheet, type NameValues } from '../settings/NameSheet';
 import classes from './GoodEditor.module.css';
@@ -181,12 +182,26 @@ function TagsField({ shopId, form, tags }: { shopId: string; form: Form; tags: G
 
 /** Part of the good's own form, shown at the top of the Recipe tab. */
 function StorefrontRecipeFields({ form }: { form: Form }) {
+  const box = form.values.kind === 'box';
   return (
     <Section title="On the storefront">
-      <TextInput label="Allergens" placeholder="Wheat, eggs, milk" maxLength={300} {...form.getInputProps('allergens')} />
+      <TextInput
+        label={box ? 'Other allergens' : 'Allergens'}
+        description={
+          box
+            ? 'The allergens of the goods in this box are added on their own. Add anything else here, like a topping.'
+            : 'Filled in from the recipe when you save its ingredients. Add anything else here.'
+        }
+        maxLength={300}
+        {...form.getInputProps('allergens')}
+      />
       <Switch
         label="Show ingredients on the storefront"
-        description="Lists the ingredient names from this good’s recipe on its storefront page. Amounts stay private."
+        description={
+          box
+            ? 'Lists the ingredient names from the goods in this box on its storefront page. Amounts stay private.'
+            : 'Lists the ingredient names from this good’s recipe on its storefront page. Amounts stay private.'
+        }
         {...form.getInputProps('showIngredients', { type: 'checkbox' })}
       />
     </Section>
@@ -311,17 +326,33 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
   // The tab lives in the address, so it survives a reload. Editing one good keeps its tabs on every screen size (D-043).
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const tab = readGoodTab(searchParams);
+  // A good can't become a box later, so a new box is chosen from the Boxes tab (BOX-01).
+  const kind: GoodKind = good?.kind ?? (searchParams.get('kind') === 'box' ? 'box' : 'good');
+  const isBox = kind === 'box';
+  const noun = isBox ? 'box' : 'good';
+  const tab = readGoodTab(searchParams, kind);
+  const tabs = goodTabsFor(kind);
+  const listPath = goodsStatusPath('all', isBox ? 'boxes' : 'goods');
   const setTab = (next: GoodTab) => void navigate(goodTabPath(location, next), { replace: true });
   const [editingIngredients, setEditingIngredients] = useState(false);
   const form = useForm<GoodFormValues>({
-    initialValues: good ? { ...goodValues(good), categoryId: matchCategory(good.categoryId, data.categories) } : blankGood(),
+    initialValues: good ? { ...goodValues(good), categoryId: matchCategory(good.categoryId, data.categories) } : blankGood(kind),
     validate: goodRules,
   });
 
+  // Saving the ingredients updates the allergens in the Sheet (ALLERGEN-01); show them here unless the baker is typing.
+  const savedAllergens = good?.allergens;
+  useEffect(() => {
+    if (savedAllergens === undefined || form.isDirty('allergens')) return;
+    form.setInitialValues({ ...form.getInitialValues(), allergens: savedAllergens });
+    form.setFieldValue('allergens', savedAllergens);
+    // Only a new value from the Sheet should run this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedAllergens]);
+
   // A category missing from the Sheet is cleared on open, which counts as a change to save.
   const lostCategory = good !== undefined && good.categoryId.trim() !== '' && matchCategory(good.categoryId, data.categories) === '';
-  const recipeBusy = tab === 'recipe' && editingIngredients;
+  const recipeBusy = (tab === 'recipe' || tab === 'contents') && editingIngredients;
 
   // A new good waits for the Sheet to give it an ID; changes to a saved good show at once (D-134).
   const create = useMutation({
@@ -332,7 +363,7 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
       // The order form lists goods too.
       void queryClient.invalidateQueries({ queryKey: ordersKey(shopId) });
       showSaved(`${values.name.trim()} saved`);
-      void navigate('/admin/goods');
+      void navigate(listPath, AFTER_SAVE);
     },
   });
   const saveChange = useInstantSave(shopId);
@@ -356,27 +387,27 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
       ],
     });
     showInstantSaved(`${payload.name} saved`);
-    void navigate('/admin/goods');
+    void navigate(listPath, AFTER_SAVE);
   };
 
   const submit = form.onSubmit(
     save,
     (errors) => {
       const fields = Object.keys(errors);
-      if (fields.some((field) => RECIPE_FIELDS.includes(field))) setTab('recipe');
+      if (fields.some((field) => RECIPE_FIELDS.includes(field))) setTab(isBox ? 'contents' : 'recipe');
       else if (fields.some((field) => !HEADER_FIELDS.includes(field))) setTab('sale');
     },
   );
   return (
     <Box pos="relative">
-      <ContentBusy visible={create.isPending} label="Saving the good" />
-      <Tabs value={tab} onChange={(value) => setTab(GOOD_TABS.find((option) => option === value) ?? 'sale')}>
+      <ContentBusy visible={create.isPending} label={`Saving the ${noun}`} />
+      <Tabs value={tab} onChange={(value) => setTab(tabs.find((option) => option === value) ?? 'sale')}>
         <EditPage
-          back={<Back />}
-          title={good ? `Edit ${good.name}` : 'New good'}
+          back={<Back box={isBox} />}
+          title={good ? `Edit ${good.name}` : `New ${noun}`}
           // While ingredients are open for editing they save on their own, so Save good waits.
           save={{
-            label: 'Save good',
+            label: `Save ${noun}`,
             onSubmit: submit,
             dirty: form.isDirty() || lostCategory,
             saving: create.isPending,
@@ -385,7 +416,7 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
           feedback={
             <>
               {create.isError && (
-                <Alert color={STATUS_COLOR.error} title="Couldn’t save the good">
+                <Alert color={STATUS_COLOR.error} title={`Couldn’t save the ${noun}`}>
                   <Text size="sm" style={wrap}>
                     {errorText(create.error)}
                   </Text>
@@ -398,18 +429,25 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
               )}
               {recipeBusy && (
                 <Text size="sm" c="dimmed">
-                  Save or cancel your ingredients first, then you can save the good.
+                  {isBox
+                    ? 'Save or cancel the box contents first, then you can save the box.'
+                    : 'Save or cancel your ingredients first, then you can save the good.'}
                 </Text>
               )}
             </>
           }
           // The recipe saves on its own, so it sits outside the good's form (forms can't nest).
           after={
-            tab === 'recipe' && (
+            (tab === 'recipe' && (
               <Tabs.Panel value="recipe" className={classes.recipeAfter}>
                 <RecipeTab shopId={shopId} good={good} ingredients={data.ingredients} onEditingChange={setEditingIngredients} />
               </Tabs.Panel>
-            )
+            )) ||
+            (tab === 'contents' && (
+              <Tabs.Panel value="contents" className={classes.recipeAfter}>
+                <BoxContentsTab shopId={shopId} box={good} data={data} onEditingChange={setEditingIngredients} />
+              </Tabs.Panel>
+            ))
           }
         >
           <Stack gap="section">
@@ -423,7 +461,7 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
             />
             <div>
               <Tabs.List>
-                {GOOD_TABS.map((option) => (
+                {tabs.map((option) => (
                   <Tabs.Tab key={option} value={option}>
                     {GOOD_TAB_LABELS[option]}
                   </Tabs.Tab>
@@ -432,7 +470,7 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
               <Tabs.Panel value="sale" pt="lg">
                 <SaleTab form={form} />
               </Tabs.Panel>
-              {tab === 'recipe' && (
+              {(tab === 'recipe' || tab === 'contents') && (
                 <div className={classes.recipeFields}>
                   <StorefrontRecipeFields form={form} />
                 </div>
@@ -445,18 +483,18 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
   );
 }
 
-function Back() {
+function Back({ box = false }: { box?: boolean }) {
   return (
     <Button
       component={Link}
-      to="/admin/goods"
+      to={goodsStatusPath('all', box ? 'boxes' : 'goods')}
       variant="subtle"
       leftSection={<IconChevronLeft aria-hidden size={20} />}
       mih={44}
       px="xs"
       style={{ alignSelf: 'flex-start' }}
     >
-      Back to Goods
+      {box ? 'Back to Boxes' : 'Back to Goods'}
     </Button>
   );
 }

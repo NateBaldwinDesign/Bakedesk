@@ -1,9 +1,11 @@
 /** The good editor's form values and how they map to and from `goods.save` (plan Section 7, P3-T01). */
-import type { GoodRecord, GoodsSaveInput, GoodStatus } from '../../logic/goodsContracts';
+import type { GoodKind, GoodRecord, GoodsSaveInput, GoodStatus } from '../../logic/goodsContracts';
 
 type Amount = number | '';
 
 export interface GoodFormValues {
+  /** Fixed once the good is added (BOX-01). */
+  kind: GoodKind;
   name: string;
   description: string;
   categoryId: string;
@@ -44,7 +46,8 @@ const toCents = (dollars: Amount): number | null => (dollars === '' ? null : Mat
 const orBlank = (value: number | null): Amount => value ?? '';
 const orNull = (value: Amount): number | null => (value === '' ? null : value);
 
-export const blankGood = (): GoodFormValues => ({
+export const blankGood = (kind: GoodKind = 'good'): GoodFormValues => ({
+  kind,
   name: '',
   description: '',
   categoryId: '',
@@ -112,6 +115,7 @@ export function addDateRange(dates: readonly string[], start: string, end: strin
 
 export function goodValues(good: GoodRecord): GoodFormValues {
   return {
+    kind: good.kind,
     name: good.name,
     description: good.description,
     categoryId: good.categoryId,
@@ -140,6 +144,7 @@ export function goodValues(good: GoodRecord): GoodFormValues {
 export function toGoodPayload(values: GoodFormValues, goodId: string | undefined): GoodsSaveInput {
   return {
     ...(goodId ? { goodId } : {}),
+    kind: values.kind,
     name: values.name.trim(),
     description: values.description.trim(),
     categoryId: values.categoryId,
@@ -234,6 +239,8 @@ export interface GoodsFilter {
   categoryId: string;
   status: GoodStatus | 'all';
   sellableOnly: boolean;
+  /** Goods or boxes; left out shows both. */
+  kind?: GoodKind;
 }
 
 /** Goods matching the search (name, description, allergens), category, status and the for-sale switch. */
@@ -243,6 +250,7 @@ export function filterGoods(goods: readonly GoodRecord[], filter: GoodsFilter): 
     if (filter.categoryId !== '' && good.categoryId !== filter.categoryId) return false;
     if (filter.status !== 'all' && good.status !== filter.status) return false;
     if (filter.sellableOnly && !good.sellable) return false;
+    if (filter.kind !== undefined && good.kind !== filter.kind) return false;
     const haystack = `${good.name} ${good.description} ${good.allergens}`.toLowerCase();
     return words.every((word) => haystack.includes(word));
   });

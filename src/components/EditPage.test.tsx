@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { TextInput } from '@mantine/core';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { createMemoryRouter, Link, RouterProvider } from 'react-router';
+import { createMemoryRouter, Link, RouterProvider, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../tests/renderWithProviders';
-import { EditPage } from './EditPage';
+import { AFTER_SAVE, EditPage } from './EditPage';
 
 function NameForm({ onSave }: { onSave: (name: string) => void }) {
   const [saved, setSaved] = useState('Ada');
@@ -106,6 +106,45 @@ describe('EditPage', () => {
     renderWithProviders(<PriceForm />);
     fireEvent.click(screen.getByRole('button', { name: 'Save good' }));
     await waitFor(() => expect(screen.getByLabelText('Price')).toHaveFocus());
+  });
+
+  it('moves on without asking when Save leaves the page straight away', async () => {
+    function SaveAndGo() {
+      const navigate = useNavigate();
+      const [saved, setSaved] = useState('Ada');
+      const [name, setName] = useState(saved);
+      return (
+        <EditPage
+          back={<Link to="/other">Back</Link>}
+          title="Your name"
+          save={{
+            label: 'Save name',
+            dirty: name !== saved,
+            saving: false,
+            onSubmit: (event) => {
+              event.preventDefault();
+              setSaved(name);
+              void navigate('/other', AFTER_SAVE);
+            },
+          }}
+        >
+          <TextInput label="Name" value={name} onChange={(event) => setName(event.currentTarget.value)} />
+        </EditPage>
+      );
+    }
+    const router = createMemoryRouter(
+      [
+        { path: '/', element: <SaveAndGo /> },
+        { path: '/other', element: <p>Other page</p> },
+      ],
+      { initialEntries: ['/'] },
+    );
+    renderWithProviders(<RouterProvider router={router} />);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Grace' } });
+    fireEvent.click(saveButton());
+
+    expect(await screen.findByText('Other page')).toBeInTheDocument();
+    expect(screen.queryByText('Leave without saving?')).not.toBeInTheDocument();
   });
 
   it('has no Save button while loading', () => {

@@ -1,5 +1,9 @@
 # Changelog
 
+## Shop script 0.60.0
+
+- Goods inside a box that aren't sold on their own now show on the storefront to look at, marked **Part of a box**, with nothing to order or message (D-139). Goods and boxes whose dates all start later, and every good in an upcoming drop, are marked **Coming soon**. Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed.
+
 ## Shop script 0.57.0
 
 - Instant saves (D-134): the script refuses a change to something that was changed on another device after this one loaded it, and says so. Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed.

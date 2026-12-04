@@ -48,6 +48,17 @@ describe('goods.saveIngredients (P3-T01 part 3)', () => {
     ]);
   });
 
+  it('keeps the allergens up to date with the recipe, keeping what the baker typed (ALLERGEN-01)', async () => {
+    const { env, call, goodId, goodRow } = await shopWithGood();
+    env.tabs.updateCells('Goods', 0, { allergens: 'milk, Made near sesame' });
+    call('goods.saveIngredients', { goodId, ingredients: [{ ingredient: 'Bread flour' }, { ingredient: 'Butter' }, { ingredient: 'Pecans' }] });
+    expect(goodRow().allergens).toBe('Milk, Made near sesame, Wheat, Tree nuts (pecans)');
+
+    const reply = call('goods.saveIngredients', { goodId, ingredients: [{ ingredient: 'Bread flour' }] });
+    expect(goodRow().allergens).toBe('Made near sesame, Wheat');
+    expect(goodsSaveDataSchema.parse(dataOf(reply)).goods[0]?.allergens).toBe('Made near sesame, Wheat');
+  });
+
   it('lists ingredients with the goods, in line order, skipping rows it can’t read', async () => {
     const { env, call, goodId } = await shopWithGood();
     env.tabs.appendRows('RecipeIngredients', [

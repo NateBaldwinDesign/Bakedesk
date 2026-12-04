@@ -102,10 +102,22 @@ function showFirstProblem(form: HTMLFormElement) {
   }, 0);
 }
 
+/**
+ * Pass as the navigation state when a screen moves away right after Save, like `navigate(path, AFTER_SAVE)`.
+ * The form is marked saved in the same moment, before the guard has redrawn, so without this it would still ask.
+ */
+export const AFTER_SAVE = { state: { afterSave: true } } as const;
+
+const isAfterSave = (state: unknown) =>
+  typeof state === 'object' && state !== null && 'afterSave' in state && state.afterSave === true;
+
 /** Asks "Leave without saving?" before an in-app move, and warns before the browser tab closes. */
 function LeaveGuard({ when }: { when: boolean }) {
   // Moves within the page (like switching tabs) keep the form, so only leaving the page asks.
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => when && currentLocation.pathname !== nextLocation.pathname);
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      when && currentLocation.pathname !== nextLocation.pathname && !isAfterSave(nextLocation.state),
+  );
 
   useEffect(() => {
     if (blocker.state !== 'blocked') return;

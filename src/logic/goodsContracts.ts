@@ -7,10 +7,14 @@ import { goodSchema } from './model';
 import { base64Length, JPEG_BASE64 } from './drive';
 
 export const GOOD_STATUSES = ['Active', 'Hidden', 'Archived'] as const;
+/** A box is a good made of other goods at set quantities (BOX-01). */
+export const GOOD_KINDS = ['good', 'box'] as const;
+export type GoodKind = (typeof GOOD_KINDS)[number];
 export type GoodStatus = (typeof GOOD_STATUSES)[number];
 
 /** A good as the Goods screen shows and edits it: everything the order logic needs, plus the catalog details. */
 export const goodRecordSchema = goodSchema.extend({
+  kind: z.enum(GOOD_KINDS),
   description: z.string(),
   allergens: z.string(),
   internalNotes: z.string(),
@@ -46,11 +50,28 @@ export const ingredientSchema = z.object({
 });
 export type Ingredient = z.infer<typeof ingredientSchema>;
 
+/** One row of the BoxContents tab: `qty` of a good in every box (BOX-01). */
+export const boxLineSchema = z.object({
+  boxId: z.string(),
+  lineNo: z.number().int(),
+  goodId: z.string(),
+  qty: z.number().int().min(1),
+});
+export type BoxLine = z.infer<typeof boxLineSchema>;
+
 export const goodsDataSchema = z.object({
   // Scripts older than 0.35.0 send goods without tags; read them as none.
-  goods: z.array(goodRecordSchema.extend({ tagIds: z.array(z.string()).default([]), showIngredients: z.boolean().default(false) })),
+  goods: z.array(
+    goodRecordSchema.extend({
+      kind: z.enum(GOOD_KINDS).default('good'),
+      tagIds: z.array(z.string()).default([]),
+      showIngredients: z.boolean().default(false),
+    }),
+  ),
   /** Every good's ingredients, in line order. */
   ingredients: z.array(ingredientSchema),
+  /** What is in every box, in line order. Scripts older than 0.59.0 send none. */
+  boxContents: z.array(boxLineSchema).default([]),
   categories: z.array(z.object({ categoryId: z.string(), name: z.string() })),
   /** Tags that are turned on, in the baker's order. */
   tags: z.array(z.object({ tagId: z.string(), name: z.string() })).default([]),
@@ -66,6 +87,8 @@ const longText = (limit: number) =>
 export const goodsSavePayload = z.object({
   good: z.object({
     goodId: z.string().trim().min(1).optional(),
+    /** Only read when adding; a good can't become a box later. */
+    kind: z.enum(GOOD_KINDS).default('good'),
     name: z.string().trim().min(1, 'Add a name.').max(80, 'Keep the name under 80 characters.'),
     description: longText(2000),
     categoryId: z.string().trim().default(''),
@@ -185,6 +208,22 @@ export const goodsUploadImagePayload = z.object({
     .regex(JPEG_BASE64, 'The photo must be a JPEG image.'),
 });
 export type GoodsUploadImageInput = z.infer<typeof goodsUploadImagePayload>;
+
+export const MAX_BOX_LINES = 20;
+
+/** Replaces what is in a box. Each good appears once, with how many of it go in every box. */
+export const goodsSaveBoxPayload = z.object({
+  goodId: z.string().trim().min(1),
+  contents: z
+    .array(
+      z.object({
+        goodId: z.string().trim().min(1, 'Choose a good.'),
+        qty: z.number().int('Use a whole number.').min(1, 'Put at least 1 in the box.').max(1000),
+      }),
+    )
+    .max(MAX_BOX_LINES, `A box can hold up to ${MAX_BOX_LINES} different goods.`),
+});
+export type GoodsSaveBoxInput = z.input<typeof goodsSaveBoxPayload>;
 
 export const MAX_INGREDIENTS = 60;
 

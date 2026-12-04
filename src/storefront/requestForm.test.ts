@@ -39,6 +39,10 @@ const good = (changes: Partial<PublicGood>): PublicGood => ({
   dailyStock: null,
   tagIds: [],
   ingredients: [],
+  boxContents: [],
+  lookOnly: false,
+  comingSoon: false,
+  inBoxes: [],
   ...changes,
 });
 

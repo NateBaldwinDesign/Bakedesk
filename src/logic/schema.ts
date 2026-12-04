@@ -6,7 +6,7 @@ import { DEFAULT_ACCENT, DEFAULT_TINT } from './theme';
 import { DEFAULT_EMAIL_SIGNOFF } from './email';
 
 /** Bump when a tab or column is added, so `setup` can record which layout the Sheet has. */
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 /** Settings rows an older version made and setup now removes: ntfy (D-069), then Telegram phone alerts (D-113). */
 export const RETIRED_SETTINGS = [
@@ -32,10 +32,11 @@ export const TABS = {
     'yield_qty', 'yield_unit', 'allergens', 'internal_notes', 'sellable', 'status', 'price_type', 'price',
     'unit_label', 'pieces_per_unit', 'min_qty', 'max_qty', 'qty_step', 'options_json', 'allow_inspiration_photos',
     'featured', 'available_dates', 'available_weekdays', 'stock_mode', 'stock', 'instant_invoice', 'sort',
-    'tag_ids', 'show_ingredients', 'folder_id', 'photos_folder_id', ...STAMPS,
+    'tag_ids', 'show_ingredients', 'folder_id', 'photos_folder_id', 'kind', ...STAMPS,
   ],
   Faq: ['faq_id', 'question', 'answer', 'sort', 'active', ...STAMPS],
   RecipeIngredients: ['good_id', 'line_no', 'ingredient', 'qty', 'unit', 'note'],
+  BoxContents: ['box_id', 'line_no', 'good_id', 'qty'],
   FormQuestions: [
     'question_id', 'label', 'print_label', 'type', 'options', 'required', 'scope', 'scope_ids', 'sort', 'active', ...STAMPS,
   ],

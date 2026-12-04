@@ -2,6 +2,7 @@
 import { importedRecipeContent, recipeImportMarker, recipeImportRequestSchema, type RecipeImportBatch, type RecipeRecoveryRequest, type ReviewedRecipe } from '../../src/logic/recipeImport';
 import { goodsSaveIngredientsPayload } from '../../src/logic/goodsContracts';
 import { toCell, type CellValue } from '../../src/logic/sheetCells';
+import { mergeAllergens } from '../../src/logic/allergens';
 import { recipeDocHtml, recipeDocUrl } from '../../src/logic/recipe';
 import { goodFolder } from './DriveFolders';
 import { ShopError, type ShopEnv } from './Env';
@@ -50,6 +51,9 @@ const plainText = (text: string) => text.replace(/\s+/g, ' ').trim();
 const sameCell = (saved: string | undefined, expected: CellValue) =>
   saved === toCell(expected) || (typeof expected === 'string' && saved === expected);
 
+/** Auto allergens for a new imported good (ALLERGEN-01). */
+const importedAllergens = (recipe: ReviewedRecipe) => mergeAllergens('', [], recipe.ingredients.map((line) => line.ingredient));
+
 function verifySavedFields(recipe: ReviewedRecipe, result: ImportResult, env: ShopEnv, state: 'reserved' | 'complete'): void {
   const good = env.tabs.readRows('Goods').find((row) => row.good_id === result.goodId);
   const lines = env.tabs.readRows('RecipeIngredients').filter((row) => row.good_id === result.goodId);
@@ -59,7 +63,7 @@ function verifySavedFields(recipe: ReviewedRecipe, result: ImportResult, env: Sh
   const expectedGood = {
     name: recipe.name, status: 'Hidden', featured: false, show_ingredients: false, sellable: true,
     price_type: 'variable', price: null, unit_label: '', pieces_per_unit: null, min_qty: null, max_qty: null, qty_step: null,
-    category_id: '', tag_ids: '', allergens: '', instant_invoice: false, allow_inspiration_photos: false,
+    category_id: '', tag_ids: '', allergens: state === 'reserved' ? '' : importedAllergens(recipe), instant_invoice: false, allow_inspiration_photos: false,
     recipe_doc_id: result.docId, recipe_url: result.docId ? recipeDocUrl(result.docId) : '',
     yield_qty: state === 'reserved' ? null : recipe.yieldQty, yield_unit: state === 'reserved' ? '' : recipe.yieldUnit,
   };
@@ -89,7 +93,8 @@ function fillRecipeDetails(recipe: ReviewedRecipe, result: ImportResult, env: Sh
       good_id: result.goodId, line_no: index + 1, ingredient: line.ingredient, qty: line.qty, unit: line.unit, note: line.note,
     })));
     if (!updateRow(env, 'Goods', 'good_id', result.goodId, {
-      yield_qty: ingredients.yieldQty, yield_unit: ingredients.yieldUnit, updated_at: env.now().toISOString(),
+      yield_qty: ingredients.yieldQty, yield_unit: ingredients.yieldUnit, allergens: importedAllergens(recipe),
+      updated_at: env.now().toISOString(),
     })) throw new ShopError('CONFLICT', 'The good disappeared while its ingredients were saved. Reconcile before continuing.');
     return goodFolder(env, result.goodId);
   });

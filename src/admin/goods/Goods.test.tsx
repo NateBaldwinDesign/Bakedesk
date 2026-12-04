@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { notifications } from '@mantine/notifications';
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
+import { createMemoryRouter, MemoryRouter, Outlet, Route, RouterProvider, Routes } from 'react-router';
 import { renderWithProviders } from '../../../tests/renderWithProviders';
 import { fail, ok, SESSION_TOKEN, sentRequests, stubShop } from '../../../tests/fakeShop';
 import type { GoodRecord, GoodsData } from '../../logic/goodsContracts';
@@ -22,6 +22,7 @@ vi.mock('../../components/photo', async (importOriginal) => ({
 const SHOP = `AKfycb${'g'.repeat(60)}`;
 
 const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
+  kind: 'good',
   goodId: 'g1',
   name: 'Sourdough',
   categoryId: 'bread',
@@ -56,7 +57,7 @@ const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   ...changes,
 });
 
-const data = (goods: GoodRecord[], ingredients: GoodsData['ingredients'] = []): GoodsData => ({ goods, ingredients, categories: [{ categoryId: 'bread', name: 'Breads' }], tags: [] });
+const data = (goods: GoodRecord[], ingredients: GoodsData['ingredients'] = []): GoodsData => ({ goods, ingredients, boxContents: [], categories: [{ categoryId: 'bread', name: 'Breads' }], tags: [] });
 const twoGoods = data([
   good(),
   good({ goodId: 'g2', name: 'Vanilla frosting with a very long name that has to wrap on a phone', categoryId: '', sellable: false, status: 'Hidden', priceType: 'none', price: null }),
@@ -235,6 +236,29 @@ describe('GoodEditorScreen', () => {
     });
   });
 
+  it('goes back to Goods after saving a change, without asking to leave', async () => {
+    stubShop({ 'goods.list': ok(twoGoods), 'goods.save': ok({ ...twoGoods, goodId: 'g1' }) });
+    const router = createMemoryRouter(
+      [
+        {
+          element: <Outlet context={{ shopId: SHOP }} />,
+          children: [
+            { path: '/admin/goods', element: <GoodsScreen /> },
+            { path: '/admin/good', element: <GoodEditorScreen /> },
+          ],
+        },
+      ],
+      { initialEntries: ['/admin/good?id=g1'] },
+    );
+    renderWithProviders(<RouterProvider router={router} />);
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('textbox', { name: /^Name/ }), ' loaf');
+    await user.click(screen.getByRole('button', { name: 'Save good' }));
+    expect(await screen.findByRole('link', { name: 'Add a good' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /^Name/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('Leave without saving?')).not.toBeInTheDocument();
+  });
+
   it('saves changes to a good while offline and holds them to send later', async () => {
     const shop = stubShop({ 'goods.list': ok(twoGoods) });
     renderAt('/admin/good?id=g1');
@@ -410,8 +434,9 @@ describe('RecipeTab', () => {
     expect(screen.getByText('Makes 1 loaves')).toBeInTheDocument();
   });
 
-  it('edits and saves the ingredients', async () => {
-    const shop = stubShop({ 'goods.list': ok(data([good()])), 'goods.saveIngredients': ok({ ...withRecipe, goodId: 'g1' }) });
+  it('edits and saves the ingredients, then shows the allergens the shop found (ALLERGEN-01)', async () => {
+    const saved = { ...withRecipe, goods: withRecipe.goods.map((item) => ({ ...item, allergens: 'Wheat, Eggs' })), goodId: 'g1' };
+    const shop = stubShop({ 'goods.list': ok(data([good()])), 'goods.saveIngredients': ok(saved) });
     renderAt('/admin/good?id=g1&tab=recipe');
     const user = userEvent.setup();
 
@@ -432,6 +457,10 @@ describe('RecipeTab', () => {
     expect(await screen.findByText('Ingredients saved', {}, { timeout: 4000 })).toBeInTheDocument();
     expect(await screen.findByRole('table', { name: 'Ingredients' })).toBeInTheDocument();
     expect(screen.queryByText('Save or cancel your ingredients first, then you can save the good.')).not.toBeInTheDocument();
+    const allergens = screen.getByRole('textbox', { name: 'Allergens' });
+    expect(allergens).toHaveValue('Wheat, Eggs');
+    expect(allergens).not.toHaveAttribute('placeholder');
+    expect(screen.getByRole('button', { name: 'Save good' })).toBeDisabled();
     expect(sentRequests(shop).find((request) => request.action === 'goods.saveIngredients')?.payload).toEqual({
       goodId: 'g1',
       yieldQty: 2,
@@ -649,5 +678,99 @@ describe('Bulk edit (GOODS-BULK-01)', () => {
     renderAt('/admin/goods/bulk');
     expect(await screen.findByText(/No goods selected/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to Goods' })).toHaveAttribute('href', '/admin/goods');
+  });
+});
+
+describe('Boxes (BOX-01)', () => {
+  const chip = good({ goodId: 'c1', name: 'Chocolate chip', allergens: 'Wheat, Milk' });
+  const snick = good({ goodId: 'c2', name: 'Snickerdoodle', allergens: 'Wheat, Eggs' });
+  const box = good({ kind: 'box', goodId: 'b1', name: 'Cookie box', allergens: '' });
+  const ingredients: GoodsData['ingredients'] = [
+    { goodId: 'c1', lineNo: 1, ingredient: 'Flour', qty: 200, unit: 'g', note: '' },
+    { goodId: 'c1', lineNo: 2, ingredient: 'Butter', qty: 100, unit: 'g', note: '' },
+    { goodId: 'c2', lineNo: 1, ingredient: 'flour ', qty: 250, unit: 'g', note: '' },
+    { goodId: 'c2', lineNo: 2, ingredient: 'Cinnamon', qty: 5, unit: 'g', note: '' },
+  ];
+  const shop = (boxContents: GoodsData['boxContents'] = []): GoodsData => ({ ...data([chip, snick, box], ingredients), boxContents });
+
+  it.each(['light', 'dark'] as const)('lists boxes on their own tab (%s)', async (colorScheme) => {
+    stubShop({ 'goods.list': ok(shop()) });
+    renderAt('/admin/goods', { colorScheme, accent: '#2255aa' });
+    const user = userEvent.setup();
+
+    expect(await screen.findByRole('link', { name: 'Chocolate chip' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Cookie box' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Boxes' }));
+    expect(await screen.findByRole('link', { name: 'Cookie box' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Chocolate chip' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add a box' })).toHaveAttribute('href', '/admin/goods/new?kind=box');
+  });
+
+  it('adds a new box as a box, with Contents instead of Recipe', async () => {
+    const saved = { ...shop(), goodId: 'b2' };
+    const sent = stubShop({ 'goods.list': ok(shop()), 'goods.save': ok(saved) });
+    renderAt('/admin/goods/new?kind=box&tab=contents');
+    const user = userEvent.setup();
+
+    expect(await screen.findByRole('heading', { name: 'New box' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Boxes' })).toHaveAttribute('href', '/admin/goods?type=boxes');
+    expect(screen.queryByRole('tab', { name: 'Recipe' })).not.toBeInTheDocument();
+    expect(screen.getByText('Save the box first, then you can choose the goods in it.')).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: /^Name/ }), 'Holiday box');
+    await user.click(screen.getByRole('tab', { name: 'Sale settings' }));
+    await user.type(screen.getByRole('textbox', { name: /^Price/ }), '24');
+    await user.click(screen.getByRole('button', { name: 'Save box' }));
+    await waitFor(() =>
+      expect(sentRequests(sent).find((request) => request.action === 'goods.save')?.payload).toEqual({
+        good: expect.objectContaining({ kind: 'box', name: 'Holiday box' }),
+      }),
+    );
+  });
+
+  it.each(['light', 'dark'] as const)('adds goods to a box and shows their combined ingredients and allergens (%s)', async (colorScheme) => {
+    const after = { ...shop([
+      { boxId: 'b1', lineNo: 1, goodId: 'c1', qty: 4 },
+      { boxId: 'b1', lineNo: 2, goodId: 'c2', qty: 2 },
+    ]), goodId: 'b1' };
+    const sent = stubShop({ 'goods.list': ok(shop([{ boxId: 'b1', lineNo: 1, goodId: 'c1', qty: 4 }])), 'goods.saveBox': ok(after) });
+    renderAt('/admin/good?id=b1&tab=contents', { colorScheme, accent: '#2255aa' });
+    const user = userEvent.setup();
+
+    expect(await screen.findByRole('textbox', { name: /Chocolate chip/ })).toHaveValue('4');
+    expect(screen.getByText('Flour, Butter')).toBeInTheDocument();
+    const picker = screen.getByRole('combobox', { name: 'Add a good' });
+    expect(within(picker).queryByRole('option', { name: 'Cookie box' })).not.toBeInTheDocument();
+    expect(within(picker).queryByRole('option', { name: 'Chocolate chip' })).not.toBeInTheDocument();
+    await user.selectOptions(picker, 'Snickerdoodle');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByRole('button', { name: 'Save box' })).toBeDisabled();
+    const snickQty = screen.getByRole('textbox', { name: /Snickerdoodle/ });
+    await user.clear(snickQty);
+    await user.type(snickQty, '2');
+    await user.click(screen.getByRole('button', { name: 'Save contents' }));
+
+    expect(await screen.findByText('Cookie box contents saved', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(sentRequests(sent).find((request) => request.action === 'goods.saveBox')?.payload).toEqual({
+      goodId: 'b1',
+      contents: [
+        { goodId: 'c1', qty: 4 },
+        { goodId: 'c2', qty: 2 },
+      ],
+    });
+    expect(screen.getByText('Flour, Butter, Cinnamon')).toBeInTheDocument();
+    expect(screen.getByText('Wheat, Milk, Eggs')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Other allergens' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save contents' })).not.toBeInTheDocument();
+  });
+
+  it('takes a good out of the box', async () => {
+    stubShop({ 'goods.list': ok(shop([{ boxId: 'b1', lineNo: 1, goodId: 'c1', qty: 4 }])) });
+    renderAt('/admin/good?id=b1&tab=contents');
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Take Chocolate chip out of the box' }));
+    expect(screen.getByText('Nothing in this box yet. Add the goods that go in it.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('textbox', { name: /Chocolate chip/ })).toHaveValue('4');
   });
 });

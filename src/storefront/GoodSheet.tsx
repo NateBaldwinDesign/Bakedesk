@@ -14,7 +14,7 @@ import { unitPrice } from '../logic/totals';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { qtyRules, snapQty, type CartItem } from './cart';
 import { goodAction, type GoodAction } from './goodAction';
-import { amountLabel, offeredLabel, priceLabel, soldOut, stockLabel } from './goodLabels';
+import { amountLabel, goodNote, listText, offeredLabel, priceLabel } from './goodLabels';
 import { MessageForm } from './MessageForm';
 import classes from './Storefront.module.css';
 
@@ -33,8 +33,11 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** Why a good can't be added right now (null when it can), and whether the customer may message about it (K5, K15). */
+/** Why a good can't be added right now (null when it can), and whether the customer may message about it (K5, K15, BOX-02). */
 function closedReason(good: PublicGood, paused: boolean, action: GoodAction, dropReason: string | null) {
+  if (action === 'look_only') {
+    return { reason: good.inBoxes.length > 0 ? `Only sold in the ${listText(good.inBoxes)}` : 'Only sold in a box', canMessage: false };
+  }
   const rules = qtyRules(good);
   const soldOut = action === 'sold_out' || (rules.max !== null && rules.max < rules.min);
   const canMessage = action === 'message' && !soldOut && dropReason === null;
@@ -100,11 +103,10 @@ function GoodPanel({
   const [note, setNote] = useState('');
   const [messaging, setMessaging] = useState(false);
 
-  const action: GoodAction = drop ? 'order' : goodAction(good, data.ordering);
+  const action: GoodAction = good.lookOnly ? 'look_only' : drop ? 'order' : goodAction(good, data.ordering);
   const { reason, canMessage } = closedReason(good, data.shop.paused, action, drop && drop.state !== 'open' ? `Orders open ${longDate(drop.opensOn)}` : null);
   const price = unitPrice(good);
-  const stock = action === 'sold_out' ? 'Sold out' : action === 'message' ? 'Message for availability' : stockLabel(good);
-  const tone = action === 'message' ? STATUS_COLOR.info : action === 'sold_out' || soldOut(good) ? STATUS_COLOR.error : STATUS_COLOR.warning;
+  const badge = goodNote(good, action);
   const tagNames = new Map(data.tags.map((tag) => [tag.tagId, tag.name]));
   const tags = good.tagIds.flatMap((tagId) => tagNames.get(tagId) ?? []);
   const offered = drop
@@ -147,9 +149,9 @@ function GoodPanel({
             <Text fw={600} size="lg">
               {priceLabel(good)}
             </Text>
-            {stock && (
-              <Badge variant="light" color={tone}>
-                {stock}
+            {badge && (
+              <Badge variant="light" color={badge.tone === 'accent' ? undefined : STATUS_COLOR[badge.tone]}>
+                {badge.label}
               </Badge>
             )}
           </Group>
@@ -163,8 +165,12 @@ function GoodPanel({
             </Group>
           )}
           {good.description && <Text className={classes.prose}>{good.description}</Text>}
-          <Fact label={drop ? drop.name : 'Available'}>{offered}</Fact>
-          <Fact label="Quantity available">{amountLabel(good)}</Fact>
+          {good.boxContents.length > 0 && (
+            <Fact label="In this box">{good.boxContents.map((item) => `${item.qty} ${item.name}`).join(', ')}</Fact>
+          )}
+          {good.inBoxes.length > 0 && <Fact label="Comes in">{listText(good.inBoxes)}</Fact>}
+          {!good.lookOnly && <Fact label={drop ? drop.name : 'Available'}>{offered}</Fact>}
+          {!good.lookOnly && <Fact label="Quantity available">{amountLabel(good)}</Fact>}
           <Fact label="Allergens">{good.allergens.trim() || 'None'}</Fact>
           {good.ingredients.length > 0 && (
             <Accordion variant="contained">

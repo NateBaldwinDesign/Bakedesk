@@ -15,6 +15,11 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Site settings** | Values the site is built with, stored as GitHub repository variables (`SHOP_URL`, `GOOGLE_CLIENT_ID`), never in code. | `readSiteConfig` |
 | **Shop script** | The Apps Script code running in a shop's Google account. It alone reads and writes the Sheet, Drive and email. | `apps-script/` |
 | **Good** | Something the shop sells, such as "Chocolate Chip Cookies". One row in the Goods tab, with an optional Drive photo and recipe Doc. | `Good`, `goodId` |
+| **Box** | A good made of other goods at set numbers, like a cookie box with 4 of each kind (also called a flight or sampler). Listed on the Goods screen's **Boxes** tab. Its ingredients and allergens come from the goods in it (BOX-01, D-137). | `kind: 'box'`, `goods.saveBox` |
+| **Part of a box** | A good the baker doesn't sell on its own (For sale off) that comes in a box on the menu. Customers can look at it and its ingredients, but can't order or message about it (BOX-02, D-139). Also called look-only. | `lookOnly`, `inBoxes` |
+| **Coming soon** | Set automatically, not picked: a good or box whose dates all start later, every good in an upcoming drop, and the goods in a coming-soon box (D-139). | `comingSoon` |
+| **Box contents** | Which goods go in a box and how many single pieces of each. One row per good on the BoxContents tab. | `BoxLine`, `boxContents` |
+| **Auto allergens** | Allergens the shop finds in a good's ingredient names and adds to its Allergens field when the ingredients are saved, without repeats (ALLERGEN-01, D-138). | `detectAllergens`, `mergeAllergens` |
 | **Category** | A group of goods on the storefront menu, such as "Sourdough bread" or "Pies". Each good is in at most one. Managed under Settings > Categories and tags. | `categoryId`, Categories tab |
 | **Good panel** | The side panel that slides in when a customer taps a good: photo, details, allergens, ingredients and Add to order (BK-08, SF-R09). The cart opens in the same kind of panel. Old `#/good/GOOD_ID` links open it. | `#/?good=GOOD_ID`, `GoodSheet.tsx`, `SidePanel.tsx` |
 | **Tag** | A feature customers can filter the menu by, such as "Gluten free" or "Non-sourdough". A good can have several. Not the same as the status labels on goods. | `tagIds`, Tags tab |

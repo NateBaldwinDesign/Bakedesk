@@ -109,6 +109,7 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
    Script 0.55.0 needs only steps 1 and 4: your email and phone no longer go out with the storefront's public data (D-130). The website already hides them; this version stops sending them.
    Script 0.56.0 needs steps 1 and 4, then run `setup` once (step 5): it adds four color columns to the **Drops** tab, so a drop can have its own colors (**Use special colors for this drop** in the drop editor, D-131).
    Script 0.57.0 needs only steps 1 and 4: with instant saves, the script turns down a change to something that was changed on another device in the meantime, so one device can't quietly undo another's work (D-134).
+   Script 0.59.0 needs steps 1 and 4, then run `setup` once (step 5): it adds a `kind` column to **Goods** and a **BoxContents** tab for boxes (Goods, then the **Boxes** tab, D-137). The same `setup` run also fills in **Allergens** on your existing goods from their recipes, once (D-138). Until you update, saving a box's contents won't work.
 5. Run `setup` once (or tap **Set up my Sheet** if the app shows it), so your Sheet gets any new tabs or columns.
    Script 0.27.0 needs this step: `setup` adds two Orders columns and turns on the daily customer reminders (8 am). Choose which reminders to send under **Settings > Alerts > Customer reminders**.
    Script 0.32.0 needs this step too: `setup` adds the **Drops** tab and a `drop_id` column on Orders. Until you run it, the script stops with a message about a missing tab.

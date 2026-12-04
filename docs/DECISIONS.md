@@ -1136,3 +1136,27 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** The site address sent to the shop script is now the site's home (`origin` + base), not the current page. The manifest `start_url` is `./admin/`. The service worker doesn't precache the copied pages; it serves `index.html` for them. Shop script 0.58.0 writes clean alert and calendar links. Older scripts still work, because their `#/` links redirect. A missing entry in `routePaths.ts` would make a reload of that address show GitHub's 404; the drift test guards this.
 - **Date:** 2026-12-03
 
+## D-137 Boxes: a good made of other goods (BOX-01)
+- **Context:** The owner sells boxes and flights, like a cookie box with 3 to 8 kinds of cookies that already have recipes. A box needs its own price and page, but its ingredients should come from the goods in it.
+- **Decision:** A box is a good with `kind` = `box` on the Goods tab. What's in it lives on a new **BoxContents** tab (`box_id`, `line_no`, `good_id`, `qty`), saved with the admin-only action `goods.saveBox`, which replaces the box's rows under the lock. Boxes have their own **Boxes** tab on the Goods screen (`?type=boxes`) and a **Contents** tab in the editor instead of **Recipe**.
+- **Kind is fixed:** it's chosen when the good is added (**Add a box** on the Boxes tab) and never changes, so a good with a recipe never turns into a box or back.
+- **Quantities are single pieces:** "4" means 4 cookies, even if that cookie is sold by the dozen on its own. This is how the Bake List adds box contents into each good's total (as pieces when the good has pieces per unit, otherwise as its own unit), with a note "Includes N for boxes".
+- **Combined ingredients and allergens are worked out when read, not stored:** the box shows its goods' ingredient names (each name once, ignoring case and spacing, never amounts) and their allergens plus anything typed on the box itself. They stay current when a good's recipe changes. The storefront shows **In this box: 4 Chocolate chip, 2 Snickerdoodle**, the combined allergens, and the combined ingredients when Show ingredients is on.
+- **Rules the script enforces:** only a box holds goods; no box inside a box; no archived goods; no good twice; 1 to 1000 of each; up to 20 goods per box; a box can't have its own ingredient list.
+- **Owner choices:** a box doesn't use up its goods' stock; the Bake List shows the box line and adds its goods into each good's totals.
+- **Compatibility:** Script 0.59.0: paste, deploy and run `setup`. Older scripts send no box contents, and the app treats every good as a plain good.
+- **Date:** 2026-12-06
+
+## D-138 Allergens filled in from the recipe (ALLERGEN-01)
+- **Context:** The owner wants allergens added automatically from a good's ingredients, without duplicates, and the placeholder text gone from the field.
+- **Decision:** `src/logic/allergens.ts` matches ingredient names against a built-in list of the major allergens (wheat, milk, eggs, peanuts, tree nuts, soy, fish, shellfish, sesame) and their common forms (butter, cream, almonds, pecans, tahini and so on). It writes detailed names, like "Tree nuts (pecans, almonds)". Saving ingredients (in the app or by recipe import) merges the result into the good's Allergens: anything the baker typed stays, and a name already there, in any case, is not added again. When an ingredient is removed, the allergen it brought is taken out too. Script 0.59.0's `setup` fills Allergens on existing goods once.
+- **Known limits:** if the baker typed "Milk" and later removes the butter that also brought it, "Milk" goes too. An allergen the baker deletes by hand comes back on the next ingredient save while its ingredient is still in the recipe; reword the ingredient (or add the note elsewhere) to stop it. The list is a helper, not a guarantee; the baker still checks.
+- **Date:** 2026-12-06
+
+## D-139 Look-only box goods and an automatic Coming soon (BOX-02)
+- **Context:** The baker will sell a cookie box during a drop. Customers should still see each flavor in it, with its ingredients, but not order the flavors on their own. Before this, a good not for sale (or not in the open drop) disappeared from the storefront.
+- **Decision:** A good that is **Active** with **For sale** off, and sits in a box that is on the menu (or in a drop), shows as its own card marked **Part of a box**. Its panel shows the photo, description, allergens, ingredients and **Comes in: Cookie box**, with **Only sold in the Cookie box** instead of a quantity, Add to order or Message. Hidden and archived goods never show. **Coming soon** is not a status the baker picks: the script sets it when all of a good's set dates are later than today, for every good in an upcoming drop, and for a box's flavors when every box holding them is coming soon. A coming-soon good that can already be ordered for its future dates keeps its Add to order.
+- **Owner approval:** this is an exception to K15 ("every good offers Order, Sold out or Message"); the owner asked for no Message on these goods.
+- **Safety:** the script still refuses any order for a good that isn't Active and For sale, or isn't in the drop. Look-only goods are sent with no stock numbers.
+- **Compatibility:** Script 0.60.0: paste and deploy, no `setup`. Older scripts send no look-only goods, and the app reads the new fields as off.
+- **Date:** 2026-12-06

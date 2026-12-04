@@ -7,6 +7,11 @@ import { defaultSettings, missingColumns, RETIRED_SETTINGS, SCHEMA_VERSION, TAB_
 import { SHEET_REPORT_TABS, sheetReportCells } from '../../src/logic/sheetReports';
 import { sheetSafe } from './Auth';
 import type { ShopEnv } from './Env';
+import { mergeAllergens } from '../../src/logic/allergens';
+import { updateRow } from './Table';
+
+/** The Sheet layout that first had auto allergens (ALLERGEN-01); older Sheets get them filled in once. */
+const AUTO_ALLERGENS_VERSION = 11;
 
 export function runSetup(env: ShopEnv, scriptVersion: string): SetupReport {
   return env.withLock(() => {
@@ -41,6 +46,8 @@ export function runSetup(env: ShopEnv, scriptVersion: string): SetupReport {
     if (newRows.length > 0) env.tabs.appendRows('Settings', newRows);
     report.addedSettings = newRows.map((row) => row.key);
 
+    const version = Number(env.tabs.readRows('Settings').find((row) => (row.key ?? '').trim() === 'schema_version')?.value ?? 0);
+    if (!(version >= AUTO_ALLERGENS_VERSION)) fillAllergens(env);
     report.removedSettings = migrateSettings(env);
 
     env.markSetupComplete();
@@ -69,6 +76,22 @@ function migrateSettings(env: ShopEnv): string[] {
     if (key === 'schema_version' && Number(row.value) < SCHEMA_VERSION) env.tabs.updateCells('Settings', index, { value: String(SCHEMA_VERSION) });
   });
   return removed;
+}
+
+/** One time: adds the allergens each good's recipe has to its Allergens text. Never takes anything out. */
+function fillAllergens(env: ShopEnv): void {
+  const names = new Map<string, string[]>();
+  for (const row of env.tabs.readRows('RecipeIngredients')) {
+    const goodId = (row.good_id ?? '').trim();
+    names.set(goodId, [...(names.get(goodId) ?? []), row.ingredient ?? '']);
+  }
+  for (const row of env.tabs.readRows('Goods')) {
+    const goodId = (row.good_id ?? '').trim();
+    const ingredients = names.get(goodId);
+    if (!goodId || !ingredients) continue;
+    const allergens = mergeAllergens(row.allergens ?? '', ingredients, ingredients);
+    if (allergens !== (row.allergens ?? '')) updateRow(env, 'Goods', 'good_id', goodId, { allergens });
+  }
 }
 
 /** A plain-English summary for the Apps Script log. */

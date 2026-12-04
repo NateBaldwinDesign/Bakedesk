@@ -49,7 +49,7 @@ import {
 } from './orderForm';
 import { emailNote, ordersKey, saveOrder, siteUrl, useEditorData, useOrder } from './ordersApi';
 import { ContentBusy } from '../../components/ContentBusy';
-import { EditPage } from '../../components/EditPage';
+import { AFTER_SAVE, EditPage } from '../../components/EditPage';
 import { showInstantSaved, showSaved } from '../../components/savedToast';
 import { useSaveOrder } from './OrderActions';
 import { BakeryLoader } from '../../components/BakeryLoader';
@@ -272,7 +272,7 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
       void queryClient.invalidateQueries({ queryKey: ordersKey(shopId) });
       const note = emailNote(result.email, 'the updated invoice');
       showSaved(note ? `Order ${result.orderNumber} saved.${note}` : `Order ${result.orderNumber} saved`);
-      void navigate(adminPaths.order(result.orderId));
+      void navigate(adminPaths.order(result.orderId), AFTER_SAVE);
     },
   });
 
@@ -302,7 +302,7 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
       });
       form.resetDirty(values);
       showInstantSaved(`Order ${order.orderNumber} saved`);
-      void navigate(adminPaths.order(order.orderId));
+      void navigate(adminPaths.order(order.orderId), AFTER_SAVE);
     });
 
   const totals = liveTotals(form.values, editor);

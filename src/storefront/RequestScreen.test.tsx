@@ -37,6 +37,10 @@ const pie: PublicGood = {
   dailyStock: null,
   tagIds: [],
   ingredients: [],
+  boxContents: [],
+  lookOnly: false,
+  comingSoon: false,
+  inBoxes: [],
 };
 
 const shop = (changes: Partial<StorefrontData['ordering']> = {}, paused = false): StorefrontData => ({

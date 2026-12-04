@@ -89,6 +89,29 @@ describe('bakeList (Section 9.5)', () => {
     ]);
   });
 
+  it('keeps a box as its own line and adds its goods, as single pieces, to their rows (BOX-01)', () => {
+    const base = seed.orders[0];
+    if (!base) throw new Error('seed');
+    const goods = [...seed.goods, { ...seed.goods[0]!, goodId: 'box', name: 'Cookie Box', categoryId: '', unitLabel: 'box', piecesPerUnit: null }];
+    const contents = [
+      { boxId: 'box', lineNo: 1, goodId: 'choc', qty: 4 },
+      { boxId: 'box', lineNo: 2, goodId: 'sour', qty: 1 },
+    ];
+    const orders = [
+      { ...base, orderId: 'x', lines: [
+        { goodId: 'box', goodName: 'Cookie Box', variant: '', qty: 2, unitPrice: 2400, itemNote: 'Gift wrap' },
+        { goodId: 'choc', goodName: 'Chocolate Chip Cookies', variant: '', qty: 1, unitPrice: 1800, itemNote: '' },
+      ] },
+      { ...base, orderId: 'y', lines: [{ goodId: 'box', goodName: 'Cookie Box', variant: '', qty: 0, unitPrice: 2400, itemNote: '' }] },
+    ];
+    const total = bakeList(orders, goods, seed.categories, range, contents).total;
+    expect(total.map((r) => [r.name, r.variant, r.qty, r.pieces, r.orderCount, r.notes])).toEqual([
+      ['Chocolate Chip Cookies', '', 1, 20, 1, ['Includes 8 for boxes']],
+      ['Sourdough Loaf', '', 2, null, 1, ['Includes 2 for boxes']],
+      ['Cookie Box', '', 2, null, 1, ['Gift wrap']],
+    ]);
+  });
+
   it('normalizes variant text', () => {
     expect(normalizeVariant('  Flavor:   Chocolate ')).toBe('flavor: chocolate');
   });

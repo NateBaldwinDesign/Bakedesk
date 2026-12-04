@@ -16,6 +16,7 @@ import {
 } from './goodForm';
 
 const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
+  kind: 'good',
   goodId: 'g1',
   name: 'Sourdough',
   categoryId: 'bread',

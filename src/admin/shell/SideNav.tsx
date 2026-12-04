@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react';
 import { Badge, NavLink } from '@mantine/core';
 import { Link, NavLink as RouterNavLink, useLocation } from 'react-router';
 import { ORDER_VIEWS } from '../../logic/orderContracts';
-import { GOODS_STATUS_LABELS, GOODS_STATUS_VIEWS, goodsStatusPath, readGoodsStatus } from '../goods/goodsViewParam';
+import { GOODS_STATUS_LABELS, GOODS_STATUS_VIEWS, goodsStatusPath, readGoodsStatus, readGoodsType } from '../goods/goodsViewParam';
 import { useLatestRequestCount } from '../orders/ordersApi';
 import { ORDER_VIEW_LABELS, orderViewPath, readOrderView } from '../orders/orderViewParam';
 import { SCHEDULE_PAGES } from '../schedule/ScheduleHeader';
@@ -58,10 +58,12 @@ function useSectionLinks(shopId: string): Partial<Record<(typeof ADMIN_TABS)[num
   }));
 
   const goodsStatus = pathname === '/admin/goods' ? readGoodsStatus(params) : undefined;
+  // Picking a status keeps the Goods or Boxes tab (BOX-01).
+  const goodsType = pathname === '/admin/goods' ? readGoodsType(params) : 'goods';
   const goods: SubLink[] = GOODS_STATUS_VIEWS.map((status) => ({
     key: status,
     label: GOODS_STATUS_LABELS[status],
-    to: goodsStatusPath(status),
+    to: goodsStatusPath(status, goodsType),
     active: goodsStatus === status,
   }));
 

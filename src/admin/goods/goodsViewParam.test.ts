@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goodTabPath, goodsStatusPath, readGoodTab, readGoodsStatus } from './goodsViewParam';
+import { goodTabPath, goodsStatusPath, goodsTitle, readGoodTab, readGoodsStatus, readGoodsType } from './goodsViewParam';
 
 describe('the Goods views in the address', () => {
   it('reads the status list, case-insensitively, and falls back to All', () => {
@@ -19,5 +19,19 @@ describe('the Goods views in the address', () => {
     expect(goodTabPath({ pathname: '/admin/good', search: '?id=g1' }, 'recipe')).toBe('/admin/good?id=g1&tab=recipe');
     expect(goodTabPath({ pathname: '/admin/good', search: '?id=g1&tab=recipe' }, 'sale')).toBe('/admin/good?id=g1');
     expect(goodTabPath({ pathname: '/admin/goods/new', search: '' }, 'sale')).toBe('/admin/goods/new');
+  });
+
+  it('keeps the Goods or Boxes tab next to the status (BOX-01)', () => {
+    expect(readGoodsType(new URLSearchParams('type=boxes&status=hidden'))).toBe('boxes');
+    expect(readGoodsType(new URLSearchParams(''))).toBe('goods');
+    expect(goodsStatusPath('Hidden', 'boxes')).toBe('/admin/goods?type=boxes&status=hidden');
+    expect(goodsStatusPath('all', 'boxes')).toBe('/admin/goods?type=boxes');
+    expect(goodsTitle('all', 'boxes')).toBe('All boxes');
+  });
+
+  it('gives a box Contents instead of Recipe', () => {
+    expect(readGoodTab(new URLSearchParams('tab=contents'), 'box')).toBe('contents');
+    expect(readGoodTab(new URLSearchParams('tab=recipe'), 'box')).toBe('sale');
+    expect(readGoodTab(new URLSearchParams('tab=contents'))).toBe('sale');
   });
 });

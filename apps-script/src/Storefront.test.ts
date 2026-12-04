@@ -200,4 +200,55 @@ describe('storefront.get (P5-T01)', () => {
     const text = JSON.stringify(data);
     for (const secret of ['Secret spice', '6789', 'warm', 'Unused']) expect(text).not.toContain(secret);
   });
+
+  it('sends a box with its goods and their ingredients and allergens together (BOX-01)', async () => {
+    const { env, visit } = await shop();
+    env.tabs.appendRows('Goods', [
+      { good_id: 'c1', name: 'Chocolate chip', sort: '1', allergens: 'Wheat, Milk' },
+      { good_id: 'c2', name: 'Snickerdoodle', sort: '2', status: 'Hidden', allergens: 'Wheat, Eggs' },
+      { good_id: 'b1', name: 'Cookie box', sort: '3', kind: 'box', allergens: 'Sesame', show_ingredients: 'TRUE' },
+    ]);
+    env.tabs.appendRows('RecipeIngredients', [
+      { good_id: 'c1', line_no: '1', ingredient: 'Flour', qty: '200', unit: 'g', note: '' },
+      { good_id: 'c2', line_no: '1', ingredient: 'flour', qty: '250', unit: 'g', note: '' },
+      { good_id: 'c2', line_no: '2', ingredient: 'Cinnamon', qty: '5', unit: 'g', note: '' },
+    ]);
+    env.tabs.appendRows('BoxContents', [
+      { box_id: 'b1', line_no: '2', good_id: 'c2', qty: '2' },
+      { box_id: 'b1', line_no: '1', good_id: 'c1', qty: '4' },
+    ]);
+
+    const box = visit().goods.find((good) => good.goodId === 'b1');
+    expect(box).toMatchObject({
+      boxContents: [
+        { name: 'Chocolate chip', qty: 4 },
+        { name: 'Snickerdoodle', qty: 2 },
+      ],
+      ingredients: ['Flour', 'Cinnamon'],
+      allergens: 'Sesame, Wheat, Milk, Eggs',
+    });
+    expect(visit().goods.find((good) => good.goodId === 'c1')).toMatchObject({ boxContents: [] });
+  });
+
+  it('shows a box’s goods that aren’t for sale to look at, and Coming soon when the box’s dates haven’t started (BOX-02)', async () => {
+    const { env, visit } = await shop();
+    env.tabs.appendRows('Goods', [
+      { good_id: 'c1', name: 'Chocolate chip', sort: '1', sellable: 'FALSE' },
+      { good_id: 'c2', name: 'Snickerdoodle', sort: '2' },
+      { good_id: 'c3', name: 'Secret cookie', sort: '3', sellable: 'FALSE', status: 'Hidden' },
+      { good_id: 'c4', name: 'Oat cookie', sort: '4', sellable: 'FALSE' },
+      { good_id: 'b1', name: 'Cookie box', sort: '5', kind: 'box', price: '20', available_dates: '2026-12-20' },
+    ]);
+    env.tabs.appendRows('BoxContents', [
+      { box_id: 'b1', line_no: '1', good_id: 'c1', qty: '4' },
+      { box_id: 'b1', line_no: '2', good_id: 'c2', qty: '2' },
+      { box_id: 'b1', line_no: '3', good_id: 'c3', qty: '2' },
+    ]);
+
+    const goods = visit().goods;
+    expect(goods.map((good) => good.goodId)).toEqual(['c2', 'b1', 'c1']);
+    expect(goods.find((good) => good.goodId === 'b1')).toMatchObject({ comingSoon: true, lookOnly: false });
+    expect(goods.find((good) => good.goodId === 'c1')).toMatchObject({ lookOnly: true, comingSoon: true, inBoxes: ['Cookie box'] });
+    expect(goods.find((good) => good.goodId === 'c2')).toMatchObject({ lookOnly: false, comingSoon: false, inBoxes: ['Cookie box'] });
+  });
 });
