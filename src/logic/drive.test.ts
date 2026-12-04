@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drivePhotoUrl, photoAtWidth } from './drive';
+import { directPhotoUrl, drivePhotoUrl, photoAtWidth } from './drive';
 
 const ID = 'abcdefghijklmnopqrstuvwxyz012345';
 
@@ -15,5 +15,18 @@ describe('photoAtWidth', () => {
   it('leaves other links and blanks alone', () => {
     expect(photoAtWidth('https://example.com/cake.jpg?sz=w1000', 640)).toBe('https://example.com/cake.jpg?sz=w1000');
     expect(photoAtWidth('', 640)).toBe('');
+  });
+});
+
+describe('directPhotoUrl', () => {
+  const ID = '1FSbextiDSjgTarxYXKS5hvfsuVl2BKLB';
+
+  it('skips the Drive redirect so the page may read the picture (BRAND-02)', () => {
+    expect(directPhotoUrl(drivePhotoUrl(ID, 'thumbnail'), 360)).toBe(`https://lh3.googleusercontent.com/d/${ID}=w360`);
+    expect(directPhotoUrl(drivePhotoUrl(ID, 'lh3'), 360)).toBe(`https://lh3.googleusercontent.com/d/${ID}=w360`);
+  });
+
+  it('gives nothing for a link that isn’t a Drive photo', () => {
+    expect(directPhotoUrl('https://example.com/logo.png', 360)).toBe('');
   });
 });

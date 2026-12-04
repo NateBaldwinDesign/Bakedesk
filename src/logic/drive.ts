@@ -38,6 +38,15 @@ export function photoAtWidth(url: string, width: number): string {
   return match ? `${match[1]}${width}` : url;
 }
 
+/**
+ * The same Drive photo straight from Google's image server, at `width`. The usual thumbnail link redirects first, and
+ * the redirect doesn't let a page read the picture; this one does. '' for a link that isn't a Drive photo.
+ */
+export function directPhotoUrl(url: string, width: number): string {
+  const id = /[?&]id=([A-Za-z0-9_-]+)/.exec(THUMBNAIL_SIZE.test(url) ? url : '')?.[1] ?? /\/d\/([A-Za-z0-9_-]+)=w/.exec(LH3_SIZE.test(url) ? url : '')?.[1];
+  return id ? `https://lh3.googleusercontent.com/d/${id}=w${width}` : '';
+}
+
 export const driveFileUrl = (fileId: string): string => `https://drive.google.com/file/d/${fileId}/view`;
 
 /** A photo link for a Drive file ID from the Sheet, or '' when the cell is blank or isn't a file ID. */

@@ -1214,12 +1214,6 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision (owner):** every band after the hero takes turns, the same way the section icons do (D-150). The first band after the plain hero is shaded (raised), the next plain, and so on through the menu, About, Reviews, Gallery, Policies, FAQ, the special request panel and the footer. Hidden sections drop out of the count.
 - **Date:** 2026-12-09
 
-## D-153 The tab and Home Screen icons stay the built-in logo (BRAND-02)
-- **Context:** Since SF-01, each page swapped the tab icon and the iPhone Home Screen icon for the shop logo's Google Drive link. Drive links redirect, and iPhone saved a blank Home Screen icon from it. The owner wants the round Annathan Farms logo for both.
-- **Decision:** remove the swap (`useShopIcon`). The icons from `index.html` and the web app manifest, drawn from `brand/icon-source.png` by `npm run icons` (D-140), stay on every page. The site serves one shop (D-019), so a built-in icon is enough. Changing the logo under **Settings > Brand** no longer changes these icons; replace `brand/icon-source.png` and run `npm run icons` instead.
-- **Supersedes:** the icon part of SF-01.
-- **Date:** 2026-12-04
-
 ## D-152 An SVG header logo in the baker's color (SF-HEADER-03)
 - **Context:** The owner wanted to pick a light and a dark mode color for the header logo when it's an SVG. The app turns SVG logos into PNG before upload, and the storefront can't use raw SVG markup (only RecipePreview may set HTML).
 - **Decision:**
@@ -1302,3 +1296,9 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:** a new **Eyebrow** field above **Headline** in **Settings > Storefront content**, saved as the public setting `hero_eyebrow` (up to 60 characters). When it's blank, the hero works as before: the shop name shows above a headline, and nothing shows when there is no headline. When it's set, it shows even without a headline (over the shop name). It keeps the accent color. A drop's own hero is unchanged.
 - **Compatibility:** Script 0.64.0: paste and deploy, no `setup` (saving adds the Settings row; `setup` also adds it). With an older script, the storefront keeps showing the shop name.
 - **Date:** 2026-12-07
+
+## D-153 The Home Screen icon is drawn from the uploaded logo (BRAND-02)
+- **Context:** The storefront pointed the iPhone Home Screen icon at the logo's Drive link. That link redirects to Google's image server, and the logo is a see-through PNG, so iPhone saved a blank icon.
+- **Decision:** the browser loads the logo straight from Google's image server (`lh3.googleusercontent.com`, which allows pages to read it), draws it centered on a 180 px square in the default light background (the same size and margin as the built-in icon), and uses that PNG as the Home Screen icon. The tab icon still uses the Drive link. If drawing fails, the built-in icon from `brand/icon-source.png` stays.
+- **Limits:** the installed-app icon on Android and desktop comes from the web app manifest, which is fixed when the site is built, so it stays the built-in round logo.
+- **Date:** 2026-12-10
