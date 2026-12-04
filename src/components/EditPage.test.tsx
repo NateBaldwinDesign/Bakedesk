@@ -81,6 +81,33 @@ describe('EditPage', () => {
     expect(await screen.findByText('Other page')).toBeInTheDocument();
   });
 
+  it('moves to the first field that needs fixing when Save stops', async () => {
+    function PriceForm() {
+      const [error, setError] = useState<string | null>(null);
+      return (
+        <EditPage
+          back={null}
+          title="New good"
+          save={{
+            label: 'Save good',
+            dirty: true,
+            saving: false,
+            onSubmit: (event) => {
+              event.preventDefault();
+              setError('Add a price.');
+            },
+          }}
+        >
+          <TextInput label="Name" defaultValue="Box" />
+          <TextInput label="Price" error={error} />
+        </EditPage>
+      );
+    }
+    renderWithProviders(<PriceForm />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save good' }));
+    await waitFor(() => expect(screen.getByLabelText('Price')).toHaveFocus());
+  });
+
   it('has no Save button while loading', () => {
     renderWithProviders(
       <EditPage back={null} title="Loading page">

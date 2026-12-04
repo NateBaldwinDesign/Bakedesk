@@ -74,7 +74,11 @@ export function EditPage({ back, title, description, save, feedback, children, a
       <form
         className={classes.page}
         // Forms inside sheets are portaled but their submit still bubbles through React; ignore those.
-        onSubmit={(event) => (event.target === event.currentTarget ? save.onSubmit(event) : undefined)}
+        onSubmit={(event) => {
+          if (event.target !== event.currentTarget) return;
+          save.onSubmit(event);
+          showFirstProblem(event.currentTarget);
+        }}
         noValidate
       >
         {content}
@@ -83,6 +87,19 @@ export function EditPage({ back, title, description, save, feedback, children, a
       {after}
     </>
   );
+}
+
+/**
+ * A field that fails its check may be far down the page or on another tab, so Save would seem to do nothing.
+ * Once the errors have drawn, move to the first one.
+ */
+function showFirstProblem(form: HTMLFormElement) {
+  setTimeout(() => {
+    const field = form.querySelector('[aria-invalid="true"]');
+    if (!(field instanceof HTMLElement)) return;
+    field.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    field.focus({ preventScroll: true });
+  }, 0);
 }
 
 /** Asks "Leave without saving?" before an in-app move, and warns before the browser tab closes. */
