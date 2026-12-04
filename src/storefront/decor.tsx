@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, lazy, Suspense, useContext } from 'react';
 import {
   IconBook,
   IconChefHat,
@@ -10,10 +10,11 @@ import {
   IconWheat,
   type Icon,
 } from '@tabler/icons-react';
-import { HERO_ICON_GLYPHS } from '../components/heroIconGlyphs';
 import { DEFAULT_HERO_ICONS, type HeroIcons } from '../logic/heroIcons';
 import { IconChicken } from '../components/icons/IconChicken';
 import classes from './Storefront.module.css';
+
+const HeroArcIcons = lazy(() => import('./HeroArcIcons'));
 
 /*
  * The storefront's decoration (SF-C2-01): a large faint icon for each section, taking turns left and right down the
@@ -79,10 +80,9 @@ export function Separator() {
 export function HeroArc({ size, icons = DEFAULT_HERO_ICONS }: { size: 'wide' | 'narrow'; icons?: HeroIcons }) {
   return (
     <div className={`${classes.decor} ${classes.heroArc}`} data-arc={size} aria-hidden>
-      {icons.map((name, index) => {
-        const Glyph: Icon = HERO_ICON_GLYPHS[name];
-        return <Glyph key={index} stroke={1.5} />;
-      })}
+      <Suspense fallback={null}>
+        <HeroArcIcons icons={icons} />
+      </Suspense>
     </div>
   );
 }

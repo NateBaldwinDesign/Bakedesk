@@ -9,6 +9,7 @@ describe('hero icons (SF-HEROICONS-01)', () => {
 
   it('reads three known icons from a Sheet cell, forgiving spaces and capitals', () => {
     expect(heroIconsOf('cake, Cookie ,LEMON')).toEqual(['cake', 'cookie', 'lemon']);
+    expect(heroIconsOf('menorah,wood,ball-american-football')).toEqual(['menorah', 'wood', 'ball-american-football']);
   });
 
   it('reads a blank, short, long or unknown cell as none, so the storefront falls back', () => {

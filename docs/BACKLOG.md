@@ -26,6 +26,13 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Human check:** on iPhone in light and dark: one good per row; View item easy to see; chicken icon faint and cropped inside the colored panel; hero arc icons visible under the words.
 - **Depends on:** SF-C2-01.
 
+### SF-HEROICONS-02 More hero icon choices ✅ Done
+- **Goal:** more holiday, food, sports and celebration icons for the hero arc.
+- **Files:** `src/logic/heroIcons.ts`, `src/components/heroIconGlyphs.ts`, `src/storefront/decor.tsx`, `HeroArcIcons.tsx` (new); tests; `apps-script/src/Main.ts` (0.69.1).
+- **Acceptance:** 31 new Tabler icons in both pickers (christmas-tree … lighter; wood for "log"; baguette, cherry, lemon and star were already there); the script accepts them; the arc's pictures load just after the page so the storefront stays inside its bundle budget.
+- **Human check:** paste script 0.69.1 and update the deployment. Pick a new icon (for example Menorah) and check the storefront hero in light and dark.
+- **Depends on:** SF-HEROICONS-01.
+
 ### SF-HEROICONS-01 The baker picks the hero icons ✅ Done
 - **Goal:** the baker chooses the three hero arc icons for the shop, and a drop can have its own.
 - **Spec files:** D-150, D-151.

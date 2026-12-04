@@ -961,6 +961,7 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
     };
     const shop = noNews();
     show({ ...shop, shop: { ...shop.shop, heroIcons: ['egg', 'egg', 'egg'] }, drops: [drop({ heroIcons: ['star', 'heart', 'star'] })] });
+    await waitFor(async () => expect(await arcIcons()).toHaveLength(3));
     expect(await arcIcons()).toEqual([
       expect.stringContaining('tabler-icon-star'),
       expect.stringContaining('tabler-icon-heart'),
@@ -972,8 +973,10 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
     const shop = noNews();
     show({ ...shop, shop: { ...shop.shop, heroIcons: ['egg', 'egg', 'egg'] }, drops: [drop({})] });
     const hero = await screen.findByRole('region', { name: 'Holiday pies' });
-    const icons = [...(hero.querySelector('[data-arc="wide"]')?.querySelectorAll('svg') ?? [])].map((svg) => svg.getAttribute('class') ?? '');
-    expect(icons).toEqual([1, 2, 3].map(() => expect.stringContaining('tabler-icon-egg')));
+    await waitFor(() => {
+      const icons = [...(hero.querySelector('[data-arc="wide"]')?.querySelectorAll('svg') ?? [])].map((svg) => svg.getAttribute('class') ?? '');
+      expect(icons).toEqual([1, 2, 3].map(() => expect.stringContaining('tabler-icon-egg')));
+    });
   });
 
   it.each(['light', 'dark'] as const)('orders from an open drop in its own order, apart from the request (%s mode)', async (colorScheme) => {
@@ -1225,6 +1228,7 @@ describe('Reviews and Gallery (SF-R10, SF-R03)', () => {
     expect(arcs.map((arc) => arc.getAttribute('data-arc'))).toEqual(['narrow', 'wide']);
     for (const arc of arcs) {
       expect(arc).toHaveAttribute('aria-hidden', 'true');
+      await waitFor(() => expect(arc.querySelectorAll('svg')).toHaveLength(3));
       expect([...arc.querySelectorAll('svg')].map((svg) => svg.getAttribute('class'))).toEqual([
         expect.stringContaining('tabler-icon-apple'),
         expect.stringContaining('tabler-icon-wheat'),
@@ -1239,6 +1243,7 @@ describe('Reviews and Gallery (SF-R10, SF-R03)', () => {
     show(data);
     const hero = (await screen.findByRole('heading', { level: 1 })).closest('section');
     const wide = hero?.querySelector('[data-arc="wide"]');
+    await waitFor(() => expect(wide?.querySelectorAll('svg')).toHaveLength(3));
     expect([...(wide?.querySelectorAll('svg') ?? [])].map((svg) => svg.getAttribute('class'))).toEqual([
       expect.stringContaining('tabler-icon-cake'),
       expect.stringContaining('chicken'),

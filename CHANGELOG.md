@@ -1,5 +1,9 @@
 # Changelog
 
+## Shop script 0.69.1
+
+- 31 more hero icons to pick from, such as a Christmas tree, gift, menorah, wood and sports balls (SF-HEROICONS-02). Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed.
+
 ## Shop script 0.69.0
 
 - The baker can pick the three faint icons behind the top of the storefront under **Settings > Storefront content**, and give a drop its own with **Use special hero icons for this drop** in the drop editor (SF-HEROICONS-01, D-151). Paste the new script, update the deployment (**Deploy > Manage deployments > Edit > New version**), then run `setup` once: it adds a `hero_icons` column to the **Drops** tab.
