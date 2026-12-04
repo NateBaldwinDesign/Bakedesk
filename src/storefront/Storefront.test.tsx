@@ -818,6 +818,7 @@ describe('Good page details (BK-08)', () => {
     data.tags = [{ tagId: 't1', name: 'Gluten free' }];
     data.goods[0] = {
       ...data.goods[0]!,
+      ingredients: ['Butter'],
       boxContents: [
         boxItem('c1', 'Snickerdoodle', 4, { description: 'Cinnamon sugar.', tagIds: ['t1'], allergens: 'Wheat', ingredients: ['Cinnamon'] }),
         boxItem('c2', 'Gingerbread', 2),
@@ -826,6 +827,9 @@ describe('Good page details (BK-08)', () => {
     show(data, { colorScheme, accent }, {}, '/?good=g1');
     const panel = await screen.findByRole('dialog', { name: 'Chocolate Chip' });
     expect(within(panel).getByRole('heading', { name: 'In this box' })).toBeInTheDocument();
+    const boxHeading = within(panel).getByRole('heading', { name: 'In this box' });
+    const ingredients = within(panel).getByRole('button', { name: 'Ingredients' });
+    expect(boxHeading.compareDocumentPosition(ingredients) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.type(within(panel).getByRole('textbox', { name: 'Note for the baker (optional)' }), 'No nuts');
     await userEvent.click(within(panel).getByRole('button', { name: '4 Snickerdoodle' }));
 
@@ -1010,7 +1014,8 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
     expect(within(menu).getByRole('link', { name: /Pecan pie/ })).toHaveAttribute('href', '/?good=p1&drop=d1');
     await userEvent.click(within(menu).getByRole('link', { name: /Pecan pie/ }));
     await screen.findByRole('dialog', { name: 'Pecan pie' });
-    expect(screen.getByText('Pickup Monday, December 7. Order by Saturday, December 5.')).toBeInTheDocument();
+    // The drop hero already gives the dates, so the panel doesn't repeat them.
+    expect(screen.queryByText(/Pickup Monday, December 7\./)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Add to order · $26.00' }));
 
     const bar = await screen.findByRole('group', { name: 'Your Holiday pies order' });

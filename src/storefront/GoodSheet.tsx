@@ -1,7 +1,8 @@
 /**
- * One good in the side panel (BK-08, SF-R09): photo, price, tags, description, when it's offered, how many are left,
- * allergens and ingredient names, then its quantity and note, with "Add to order" fixed at the bottom. A box lists
- * what's in it; each item opens a preview with Back to box (BOX-03). Loaded only when a customer opens a good, so the
+ * One good in the side panel (BK-08, SF-R09): photo, price, tags, description, when it's offered (not for a drop's
+ * good: the drop hero already gives its dates), how many are left, allergens and ingredient names, then its quantity
+ * and note, with "Add to order" fixed at the bottom. A box lists what's in it, with its ingredients below the list;
+ * each item opens a preview with Back to box (BOX-03). Loaded only when a customer opens a good, so the
  * form parts stay out of the storefront's first load.
  */
 import { useState, type ReactNode } from 'react';
@@ -189,9 +190,7 @@ function GoodPanel({
   const { reason, canMessage } = closedReason(good, data.shop.paused, action, drop && drop.state !== 'open' ? `Orders open ${longDate(drop.opensOn)}` : null);
   const price = unitPrice(good);
   const badge = goodNote(good, action);
-  const offered = drop
-    ? `Pickup ${longDate(drop.pickupDate)}. ${drop.state === 'open' ? `Order by ${longDate(drop.closesOn)}` : `Orders open ${longDate(drop.opensOn)}`}.`
-    : offeredLabel(good, data.ordering.today, longDate);
+  const isBox = good.boxContents.length > 0;
 
   const add = () => {
     if (reason) return;
@@ -259,12 +258,17 @@ function GoodPanel({
           <Tags names={tagNamesOf(good.tagIds, data)} />
           {good.description && <Text className={classes.prose}>{good.description}</Text>}
           {good.inBoxes.length > 0 && <Fact label="Comes in">{listText(good.inBoxes)}</Fact>}
-          <Fact label={drop ? drop.name : 'Available'}>{offered}</Fact>
+          {!drop && <Fact label="Available">{offeredLabel(good, data.ordering.today, longDate)}</Fact>}
           <Fact label="Quantity available">{amountLabel(good)}</Fact>
           <Fact label="Allergens">{good.allergens.trim() || 'None'}</Fact>
-          <Ingredients names={good.ingredients} />
+          {!isBox && <Ingredients names={good.ingredients} />}
         </Stack>
-        {good.boxContents.length > 0 && <BoxContents items={good.boxContents} onOpen={setPreviewId} />}
+        {isBox && (
+          <Stack gap="md">
+            <BoxContents items={good.boxContents} onOpen={setPreviewId} />
+            <Ingredients names={good.ingredients} />
+          </Stack>
+        )}
         {!reason && (
           <Stack gap="md">
             <NumberInput
