@@ -112,5 +112,5 @@ export function emailNote(result: EmailResult | undefined, what: string): string
   }
 }
 
-/** The site's own address, so the shop script can put the order link in emails. */
-export const siteUrl = () => `${window.location.origin}${window.location.pathname}`;
+/** The site's home address (not the current page), so the shop script can put links in emails (D-136). */
+export const siteUrl = () => `${window.location.origin}${import.meta.env.BASE_URL}`;

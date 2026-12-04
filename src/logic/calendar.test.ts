@@ -43,7 +43,7 @@ describe('desiredEvents: orders', () => {
       location: '',
     });
     expect(event?.description).toContain('2 × Sourdough Loaf');
-    expect(event?.description).toContain(`${SITE}#/admin/orders/o1`);
+    expect(event?.description).toContain(`${SITE}admin/order?id=o1`);
   });
 
   it('makes a free all-day reminder when the order has no time', () => {
@@ -60,7 +60,7 @@ describe('desiredEvents: orders', () => {
   it('titles shipping orders and leaves out the link when the site address is unknown', () => {
     const [event] = desiredEvents({ orders: [order({ fulfillment: 'shipping' })], drops: [], today: TODAY, siteUrl: '' });
     expect(event?.title).toBe('Ship: Jane Doe (#1042)');
-    expect(event?.description).not.toContain('#/admin');
+    expect(event?.description).not.toContain('/admin/');
   });
 
   it('never lists the phone, email or balance', () => {
@@ -139,7 +139,7 @@ describe('desiredEvents: drops', () => {
     });
     const pickup = events.get('drop-pickup:d1');
     expect(pickup).toMatchObject({ title: 'Drop pickup: Spring Drop (1 order)', timing: { kind: 'allDay', start: '2026-05-16', end: '2026-05-16' }, busy: true });
-    expect(pickup?.description).toContain(`${SITE}#/admin/schedule/drops/d1`);
+    expect(pickup?.description).toContain(`${SITE}admin/schedule/drop?id=d1`);
     expect(events.has('order:x')).toBe(false);
   });
 

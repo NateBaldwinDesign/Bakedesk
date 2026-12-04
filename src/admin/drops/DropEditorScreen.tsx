@@ -5,7 +5,7 @@ import { useForm } from '@mantine/form';
 import { modals } from '@mantine/modals';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconChevronLeft, IconTrash } from '@tabler/icons-react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { EditPage } from '../../components/EditPage';
 import { useOnline } from '../../components/OfflineBanner';
 import { DROP_LIMITS, type DropsListData, type DropsSaveInput } from '../../logic/dropContracts';
@@ -239,9 +239,8 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
 
 export function DropEditorScreen() {
   const { shopId } = useAdminContext();
-  // `more/drops/new` shares this route: "new" means a drop not saved yet.
-  const { dropId: param } = useParams();
-  const dropId = param === 'new' || param === undefined ? '' : param;
+  // `schedule/drops/new` has no ID: a drop not saved yet.
+  const dropId = useSearchParams()[0].get('id') ?? '';
   const drops = useDrops(shopId);
   const goods = useGoods(shopId);
   if (drops.data && goods.data) {

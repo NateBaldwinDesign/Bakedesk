@@ -4,6 +4,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_SHOP_THEME } from './src/theme/generated/defaultTheme.ts';
+import { ROUTE_PATHS } from './src/routePaths.ts';
+import { routePages } from './tools/route-pages.ts';
 
 const chromagentic = fileURLToPath(new URL('./vendor/chromagentic/src/index.ts', import.meta.url));
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
@@ -40,6 +42,7 @@ export default defineConfig({
   plugins: [
     react(),
     htmlValues(),
+    routePages(ROUTE_PATHS),
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
@@ -48,7 +51,7 @@ export default defineConfig({
         id: './',
         name: pkg.displayName,
         short_name: pkg.displayName,
-        start_url: './#/admin',
+        start_url: './admin/',
         scope: './',
         display: 'standalone',
         background_color: light.background,
@@ -61,7 +64,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
-        globIgnores: ['script/**'],
+        // Address pages are copies of index.html; the service worker serves index.html for them.
+        globIgnores: ['script/**', '*/**/index.html'],
         navigateFallback: 'index.html',
         // The shop script files are for the baker to open and copy, not app pages.
         navigateFallbackDenylist: [/\/script\//],

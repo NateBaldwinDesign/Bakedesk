@@ -836,7 +836,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 | Package | Why |
 | --- | --- |
 | `react`, `react-dom` | UI runtime (D-002) |
-| `react-router` | Hash routing for GitHub Pages |
+| `react-router` | Routing with clean addresses on GitHub Pages (D-136) |
 | `@tanstack/react-query` | Data fetching and caching |
 | `@tanstack/react-query-persist-client` | Keeps the admin's last data so it can be read offline (P1-T09, D-024) |
 | `@tabler/icons-react` | Tab bar icons; free, MIT, the icon set Mantine's docs use (P1-T10, D-025) |
@@ -1126,5 +1126,13 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:** Generate `public/icons/favicon.svg` from the existing Tabler `IconWheat`, using the generated default theme's light `accent` and `textOnAccent` roles. Point only the browser favicon link in `index.html` to it. The existing `useShopIcon` hook is unchanged: a shop logo replaces the favicon, and cleanup restores the SVG and its type.
 - **Scope:** Browser tab only. The owner was unavailable for a scope clarification, so follow the explicitly requested favicon scope and leave the existing Home Screen and manifest PNG assets unchanged. `npm run icons` also regenerates the SVG for future default-theme changes. No new package, color decision, browser runtime import or shop script update.
 - **Verification:** Generator tests compare the SVG paths with the loader's Wheat component and check the committed asset against the default theme. Override tests read the actual HTML head and cover default, custom logo and restoration.
+- **Date:** 2026-12-03
+
+## D-136 Clean addresses without `#/` (URL-01)
+- **Context:** The owner wants addresses without `/#/`. GitHub Pages can't send unknown addresses to the app, which is why hash routing was used. The common `404.html` trick was turned down, because every first visit would report "not found". Moving to Cloudflare Pages (free, proper address handling) was offered and declined in favor of staying on GitHub Pages with no new service.
+- **Decision:** React Router uses browser routing with `basename` from the Vite base. A small Vite plugin (`tools/route-pages.ts`) copies `index.html` to `PATH/index.html` for every address in `src/routePaths.ts`, so each one is a real page that returns OK. A page about one record takes its ID after `?`, because GitHub Pages serves only fixed addresses: `/admin/order?id=ID`, `/admin/order/edit?id=ID`, `/admin/good?id=ID` (plus `&tab=`), `/admin/schedule/drop?id=ID`. `src/logic/siteLinks.ts` builds these for the app, calendar events and alerts. A route test fails if the route table and the address list drift apart, or if a route has a `:param`.
+- **Customer order links stay `/#/i/CODE`:** anything after `#` never reaches the web host, so the private code stays out of GitHub's request logs. The home page shows the order page when the address has `#/i/CODE`, otherwise the storefront. Emails are unchanged.
+- **Old links:** before the router starts, an old `#/...` address is swapped for its clean form in place, with no reload (`src/legacyAddress.ts`). Old ID paths (`#/admin/orders/ID`, `#/admin/goods/ID`, `#/admin/more/drops/ID`, `#/good/ID` and so on) map to the new shapes. Sent alerts, calendar events, bookmarks and the current Home Screen app keep working. The old `OldGoodLink` and `OldDropLink` routes are folded into this.
+- **Consequences:** The site address sent to the shop script is now the site's home (`origin` + base), not the current page. The manifest `start_url` is `./admin/`. The service worker doesn't precache the copied pages; it serves `index.html` for them. Shop script 0.58.0 writes clean alert and calendar links. Older scripts still work, because their `#/` links redirect. A missing entry in `routePaths.ts` would make a reload of that address show GitHub's 404; the drift test guards this.
 - **Date:** 2026-12-03
 

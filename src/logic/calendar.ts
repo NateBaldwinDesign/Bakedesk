@@ -7,6 +7,7 @@
 import { addDays } from './availability';
 import { fingerprint } from './fingerprint';
 import { directionsLinks } from './route';
+import { adminPaths, siteLink } from './siteLinks';
 import type { OrderStatus } from './model';
 
 /** Orders the baker has agreed to make. Complete stays so the week's history remains. */
@@ -83,8 +84,8 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
 const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 const LAST_MINUTE = 23 * 60 + 59;
 
-const orderLink = (siteUrl: string, orderId: string) => (siteUrl ? `${siteUrl}#/admin/orders/${encodeURIComponent(orderId)}` : '');
-const dropLink = (siteUrl: string, dropId: string) => (siteUrl ? `${siteUrl}#/admin/schedule/drops/${encodeURIComponent(dropId)}` : '');
+const orderLink = (siteUrl: string, orderId: string) => siteLink(siteUrl, adminPaths.order(orderId));
+const dropLink = (siteUrl: string, dropId: string) => siteLink(siteUrl, adminPaths.drop(dropId));
 const label = (order: CalendarOrder) => `${order.customerName.trim() || 'Customer'} (#${order.orderNumber})`;
 const lines = (...parts: readonly (string | false)[]) => parts.filter((part): part is string => part !== false && part !== '').join('\n');
 

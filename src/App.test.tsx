@@ -80,7 +80,7 @@ describe('storefront home page', () => {
   });
 
   it('shows the invoice page without the admin tabs', async () => {
-    renderAt('/i/abc123');
+    renderAt('/#/i/abc123');
     expect(await screen.findByRole('heading', { name: /couldn’t find that order|isn’t set up/ })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
   });

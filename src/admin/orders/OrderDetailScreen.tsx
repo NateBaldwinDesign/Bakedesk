@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Alert, Anchor, Badge, Button, Card, CopyButton, Group, Stack, Text, Title } from '@mantine/core';
 import { IconChevronLeft } from '@tabler/icons-react';
-import { Link, useParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, friendlyError, ping } from '../../api/client';
 import { clockTime, longDate, todayDate } from '../../components/dates/formatDate';
@@ -16,7 +16,8 @@ import { useAdminContext } from '../shell/AdminShell';
 import { InspirationPhotos } from './InspirationPhotos';
 import { useOrderActions, useSaveOrder } from './OrderActions';
 import { OrderStatusBadge } from './OrderStatusBadge';
-import { useOrder } from './ordersApi';
+import { siteUrl, useOrder } from './ordersApi';
+import { orderLink } from '../../logic/email';
 import classes from './OrderDetailScreen.module.css';
 import { BakeryLoader } from '../../components/BakeryLoader';
 
@@ -134,8 +135,7 @@ function TotalsSection({ order }: { order: OrderDetail }) {
 }
 
 /** The customer's private order page, on this same site (D-060). */
-export const customerLink = (token: string, location: Pick<Location, 'origin' | 'pathname'> = window.location) =>
-  `${location.origin}${location.pathname}#/i/${token}`;
+export const customerLink = (token: string, site = siteUrl()) => orderLink(site, token);
 
 function CopyCustomerLink({ token }: { token: string }) {
   return (
@@ -427,7 +427,7 @@ function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
 /** One order, with its next step, payments and status changes (plan Sections 4 and 8). */
 export function OrderDetailScreen() {
   const { shopId } = useAdminContext();
-  const { orderId = '' } = useParams();
+  const orderId = useSearchParams()[0].get('id') ?? '';
   const order = useOrder(shopId, orderId);
   const notFound = order.error instanceof ApiError && order.error.code === 'NOT_FOUND';
 

@@ -21,7 +21,7 @@ import {
 import { useForm, type UseFormReturnType } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconChevronLeft, IconPlus } from '@tabler/icons-react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
 import { useOnline } from '../../components/OfflineBanner';
 import { GOOD_STATUSES, type GoodRecord, type GoodsData } from '../../logic/goodsContracts';
@@ -312,7 +312,7 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const tab = readGoodTab(searchParams);
-  const setTab = (next: GoodTab) => void navigate(goodTabPath(location.pathname, next), { replace: true });
+  const setTab = (next: GoodTab) => void navigate(goodTabPath(location, next), { replace: true });
   const [editingIngredients, setEditingIngredients] = useState(false);
   const form = useForm<GoodFormValues>({
     initialValues: good ? { ...goodValues(good), categoryId: matchCategory(good.categoryId, data.categories) } : blankGood(),
@@ -464,7 +464,7 @@ function Back() {
 /** Adds a new good, or edits one when the route has a good ID. */
 export function GoodEditorScreen() {
   const { shopId } = useAdminContext();
-  const { goodId = '' } = useParams();
+  const goodId = useSearchParams()[0].get('id') ?? '';
   const goods = useGoods(shopId);
   const good = goods.data?.goods.find((candidate) => candidate.goodId === goodId);
 

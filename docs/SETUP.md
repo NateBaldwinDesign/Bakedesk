@@ -218,7 +218,7 @@ Use a GitHub Pages custom domain, not GoDaddy forwarding or URL masking. The new
 1. Open **Google Cloud > Google Auth Platform > Clients** and select the existing BakeDesk web client.
 2. Under **Authorized JavaScript origins**, add `https://shop.annathanfarms.com`.
 3. Click **Save**. Keep all existing origins; leave the client ID, client secret and redirect URI settings alone.
-   **Having trouble?** Enter only the origin: no trailing path, `/Bakedesk/` or `#/admin`. This needs no new client ID or shop script update.
+   **Having trouble?** Enter only the origin: no trailing path, `/Bakedesk/` or `/admin`. This needs no new client ID or shop script update.
 4. Before assigning the domain, follow [GitHub's domain verification instructions](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/verifying-your-custom-domain-for-github-pages) for `shop.annathanfarms.com`, using the account that owns the BakeDesk repository. Add the exact TXT name and value GitHub supplies in GoDaddy, and keep that record afterward. Do not invent the verification value or verify a different account's domain.
 5. Open [BakeDesk's Pages settings](https://github.com/NateBaldwinDesign/Bakedesk/settings/pages).
 6. Under **Custom domain**, enter `shop.annathanfarms.com` and click **Save**.
@@ -243,7 +243,7 @@ Use a GitHub Pages custom domain, not GoDaddy forwarding or URL masking. The new
     **Having trouble?** DNS changes can take up to 48 hours to reach everyone. HTTPS may not be ready immediately. Confirm the record is for `shop`, points directly to `natebaldwindesign.github.io`, and has no conflicting forwarding rule.
 14. Select **Enforce HTTPS**.
 15. Open `https://shop.annathanfarms.com/` in Safari and check that the storefront, photos and links load without a certificate warning.
-16. Open `https://shop.annathanfarms.com/#/admin` and sign in again.
+16. Open `https://shop.annathanfarms.com/admin` and sign in again.
     **Having trouble?** Sign-in and cart data do not transfer from the old domain. An origin error means the new origin was not saved on the same Google client whose ID is in `GOOGLE_CLIENT_ID`.
 17. Open **Settings > Alerts** and save the existing choices again. This updates the stored site address for future alerts and reminders.
 18. If Google Calendar is enabled, open **Settings > Google Calendar** and save its existing choices again to refresh the calendar links too.

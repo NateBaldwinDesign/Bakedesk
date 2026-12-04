@@ -37,4 +37,11 @@ export function readGoodTab(params: URLSearchParams): GoodTab {
   return GOOD_TABS.find((tab) => tab === params.get('tab')) ?? 'sale';
 }
 
-export const goodTabPath = (pathname: string, tab: GoodTab) => (tab === 'sale' ? pathname : `${pathname}?tab=${tab}`);
+/** The same address with the tab set, keeping the good's `?id=` (D-136). */
+export function goodTabPath({ pathname, search }: { pathname: string; search: string }, tab: GoodTab): string {
+  const params = new URLSearchParams(search);
+  if (tab === 'sale') params.delete('tab');
+  else params.set('tab', tab);
+  const query = params.toString();
+  return query === '' ? pathname : `${pathname}?${query}`;
+}

@@ -16,7 +16,8 @@ describe('the Goods views in the address', () => {
     expect(readGoodTab(new URLSearchParams('tab=recipe'))).toBe('recipe');
     expect(readGoodTab(new URLSearchParams('tab=other'))).toBe('sale');
     expect(readGoodTab(new URLSearchParams('tab=overview'))).toBe('sale');
-    expect(goodTabPath('/admin/goods/g1', 'recipe')).toBe('/admin/goods/g1?tab=recipe');
-    expect(goodTabPath('/admin/goods/new', 'sale')).toBe('/admin/goods/new');
+    expect(goodTabPath({ pathname: '/admin/good', search: '?id=g1' }, 'recipe')).toBe('/admin/good?id=g1&tab=recipe');
+    expect(goodTabPath({ pathname: '/admin/good', search: '?id=g1&tab=recipe' }, 'sale')).toBe('/admin/good?id=g1');
+    expect(goodTabPath({ pathname: '/admin/goods/new', search: '' }, 'sale')).toBe('/admin/goods/new');
   });
 });

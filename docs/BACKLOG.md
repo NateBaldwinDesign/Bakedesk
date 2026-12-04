@@ -10,6 +10,15 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 ## Done
 
+### URL-01 Clean addresses without `#/`
+- **Goal:** site addresses read `/admin/orders` instead of `/#/admin/orders`, staying on GitHub Pages with no new service.
+- **Spec files:** Sections 3 (routing), 11 (manifest); D-136.
+- **Skills:** admin-screen, ios-pwa-check, apps-script-endpoint, release-and-report.
+- **Files:** `src/routes.tsx`, `src/routePaths.ts`, `src/legacyAddress.ts`, `src/logic/siteLinks.ts`, `tools/route-pages.ts`, `vite.config.ts`, `src/logic/calendar.ts`, `apps-script/src/Alerts.ts`, `src/invoice/InvoiceScreen.tsx`, `src/admin/orders/ordersApi.ts`, the screens that link to or read an order, good or drop ID; tests and docs.
+- **Acceptance:** every app address loads directly and on reload; pages about one record use `?id=`; customer order links stay `#/i/CODE`; every old `#/` link opens the right page; alert and calendar links from script 0.58.0 are clean.
+- **Human check:** after publishing, on iPhone in light and dark: reload an order, a good and a drop; open an old alert email link and a customer order email link; open the Home Screen app. Paste shop script 0.58.0.
+- **Depends on:** DOMAIN-01.
+
 ### FAVICON-01 Wheat default browser icon
 - **Goal:** replace the blank-circle browser favicon with the Wheat icon used by the bakery loader.
 - **Spec files:** Sections 11 (icons) and 15 (default-theme colors); D-135.

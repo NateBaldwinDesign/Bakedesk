@@ -312,7 +312,7 @@ describe('StorefrontContentScreen', () => {
     stubShop({ 'settings.get': ok(settings()), 'faq.list': ok({ faq: [] }) });
     renderScreen();
     const link = await screen.findByRole('link', { name: /View storefront/ });
-    expect(link).toHaveAttribute('href', '/#/');
+    expect(link).toHaveAttribute('href', '/');
     expect(link).toHaveAttribute('target', '_blank');
   });
 });

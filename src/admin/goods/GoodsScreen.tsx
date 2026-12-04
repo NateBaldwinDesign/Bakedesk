@@ -22,6 +22,7 @@ import {
 } from '@mantine/core';
 import { IconArrowsSort, IconChecks, IconPlus, IconRefresh, IconSearch, IconStar, IconStarFilled } from '@tabler/icons-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { adminPaths } from '../../logic/siteLinks';
 import { ApiError, friendlyError } from '../../api/client';
 import { DrivePhoto } from '../../components/DrivePhoto';
 import { formatCents } from '../../components/formatMoney';
@@ -86,7 +87,7 @@ function FeatureStar({ shopId, good }: { shopId: string; good: GoodRecord }) {
 function GoodCard({ shopId, good, category }: { shopId: string; good: GoodRecord; category: string }) {
   return (
     <Box pos="relative">
-      <Card withBorder h="100%" pb={60} component={Link} to={`/admin/goods/${encodeURIComponent(good.goodId)}`} aria-label={good.name}>
+      <Card withBorder h="100%" pb={60} component={Link} to={adminPaths.good(good.goodId)} aria-label={good.name}>
         <GoodSummary good={good} category={category} />
       </Card>
       <FeatureStar shopId={shopId} good={good} />

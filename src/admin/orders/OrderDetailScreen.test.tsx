@@ -50,10 +50,10 @@ const detail = (changes: Partial<OrderDetail> = {}): OrderDetail => ({
 
 const renderScreen = (options: Parameters<typeof renderWithProviders>[1] = {}) =>
   renderWithProviders(
-    <MemoryRouter initialEntries={['/admin/orders/o1']}>
+    <MemoryRouter initialEntries={['/admin/order?id=o1']}>
       <Routes>
         <Route element={<Outlet context={{ shopId: SHOP }} />}>
-          <Route path="/admin/orders/:orderId" element={<OrderDetailScreen />} />
+          <Route path="/admin/order" element={<OrderDetailScreen />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -139,7 +139,7 @@ describe('OrderDetailScreen', () => {
     renderScreen();
     expect(await screen.findByRole('button', { name: 'Copy customer link' })).toBeInTheDocument();
     expect(screen.getByText('Canceled by customer')).toBeInTheDocument();
-    expect(customerLink('T'.repeat(32), { origin: 'https://baker.github.io', pathname: '/Bakedesk/' })).toBe(
+    expect(customerLink('T'.repeat(32), 'https://baker.github.io/Bakedesk/')).toBe(
       `https://baker.github.io/Bakedesk/#/i/${'T'.repeat(32)}`,
     );
   });

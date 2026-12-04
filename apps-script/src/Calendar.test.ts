@@ -58,7 +58,7 @@ describe('calendar.get and calendar.save (CAL-01)', () => {
     const pickup = [...(calendar?.events.values() ?? [])].find((item) => item.key === 'order:o1');
     expect(pickup?.event).toMatchObject({ busy: true, timing: { kind: 'timed', date: '2026-12-03', start: '10:00', minutes: 60 } });
     expect(pickup?.event.description).toContain('2 × Sourdough Loaf');
-    expect(pickup?.event.description).toContain(`${SITE}#/admin/orders/o1`);
+    expect(pickup?.event.description).toContain(`${SITE}admin/order?id=o1`);
     expect(pickup?.event.description).not.toContain('555-0100');
     expect(pickup?.timezone).toBe('America/Denver');
     expect(env.calendars.get(MAIN_CALENDAR)?.events.size).toBe(0);

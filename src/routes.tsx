@@ -1,5 +1,7 @@
 import { Button, Group, Text } from '@mantine/core';
-import { createHashRouter, Link, Navigate, Outlet, useLocation, useParams, useRouteError, useSearchParams, type RouteObject } from 'react-router';
+import { lazy, Suspense } from 'react';
+import { createBrowserRouter, Link, Navigate, Outlet, useLocation, useRouteError, type RouteObject } from 'react-router';
+import { orderTokenFromHash, upgradeHashAddress } from './legacyAddress';
 import { ScreenPlaceholder } from './components/ScreenPlaceholder';
 import { RouteProgress } from './components/RouteProgress';
 import { StandalonePage } from './components/StandalonePage';
@@ -51,20 +53,13 @@ function NotFound() {
   );
 }
 
-/** Goods used to have their own page; old links now open the good's side panel on the storefront (SF-R09). */
-export function OldGoodLink() {
-  const { goodId = '' } = useParams();
-  const [params] = useSearchParams();
-  const next = new URLSearchParams({ good: goodId });
-  const drop = params.get('drop');
-  if (drop) next.set('drop', drop);
-  return <Navigate to={{ pathname: '/', search: `?${next.toString()}` }} replace />;
-}
+const StorefrontScreen = lazy(async () => ({ default: (await import('./storefront/StorefrontScreen')).StorefrontScreen }));
+const InvoiceScreen = lazy(async () => ({ default: (await import('./invoice/InvoiceScreen')).InvoiceScreen }));
 
-/** Drops moved from Settings to Schedule (SC-01); old links and bookmarks still land on the same drop. */
-export function OldDropLink() {
-  const { dropId } = useParams();
-  return <Navigate to={dropId ? `/admin/schedule/drops/${encodeURIComponent(dropId)}` : '/admin/schedule/drops'} replace />;
+/** The home page is the storefront, or a customer's order page when the address ends in `#/i/CODE` (D-136). */
+export function HomeScreen() {
+  const token = orderTokenFromHash(useLocation().hash);
+  return <Suspense fallback={<Loading />}>{token === null ? <StorefrontScreen /> : <InvoiceScreen token={token} />}</Suspense>;
 }
 
 function RootLayout() {
@@ -83,11 +78,7 @@ export const routes: RouteObject[] = [
     HydrateFallback: Loading,
     ErrorBoundary: RouteError,
     children: [
-      {
-        index: true,
-        lazy: async () => ({ Component: (await import('./storefront/StorefrontScreen')).StorefrontScreen }),
-      },
-      { path: 'good/:goodId', Component: OldGoodLink },
+      { index: true, Component: HomeScreen },
       { path: 'request', lazy: async () => ({ Component: (await import('./storefront/RequestScreen')).RequestScreen }) },
       {
         path: 'admin',
@@ -97,17 +88,21 @@ export const routes: RouteObject[] = [
           { path: 'orders', lazy: async () => ({ Component: (await import('./admin/orders/OrdersScreen')).OrdersScreen }) },
           { path: 'orders/new', lazy: async () => ({ Component: (await import('./admin/orders/OrderEditorScreen')).OrderEditorScreen }) },
           {
-            path: 'orders/:orderId/edit',
+            path: 'order/edit',
             lazy: async () => ({ Component: (await import('./admin/orders/OrderEditorScreen')).OrderEditorScreen }),
           },
           {
-            path: 'orders/:orderId',
+            path: 'order',
             lazy: async () => ({ Component: (await import('./admin/orders/OrderDetailScreen')).OrderDetailScreen }),
           },
           { path: 'schedule', lazy: async () => ({ Component: (await import('./admin/schedule/ScheduleScreen')).ScheduleScreen }) },
           { path: 'schedule/drops', lazy: async () => ({ Component: (await import('./admin/drops/DropsScreen')).DropsScreen }) },
           {
-            path: 'schedule/drops/:dropId',
+            path: 'schedule/drops/new',
+            lazy: async () => ({ Component: (await import('./admin/drops/DropEditorScreen')).DropEditorScreen }),
+          },
+          {
+            path: 'schedule/drop',
             lazy: async () => ({ Component: (await import('./admin/drops/DropEditorScreen')).DropEditorScreen }),
           },
           { path: 'goods', lazy: async () => ({ Component: (await import('./admin/goods/GoodsScreen')).GoodsScreen }) },
@@ -118,15 +113,13 @@ export const routes: RouteObject[] = [
           { path: 'goods/bulk', lazy: async () => ({ Component: (await import('./admin/goods/BulkEditScreen')).BulkEditScreen }) },
           { path: 'goods/new', lazy: async () => ({ Component: (await import('./admin/goods/GoodEditorScreen')).GoodEditorScreen }) },
           {
-            path: 'goods/:goodId',
+            path: 'good',
             lazy: async () => ({ Component: (await import('./admin/goods/GoodEditorScreen')).GoodEditorScreen }),
           },
           { path: 'print', lazy: async () => ({ Component: (await import('./admin/print/PrintScreen')).PrintScreen }) },
           { path: 'more', lazy: async () => ({ Component: (await import('./admin/settings/MoreScreen')).MoreScreen }) },
           { path: 'more/messages', lazy: async () => ({ Component: (await import('./admin/messages/MessagesScreen')).MessagesScreen }) },
           { path: 'more/reviews', lazy: async () => ({ Component: (await import('./admin/reviews/ReviewsScreen')).ReviewsScreen }) },
-          { path: 'more/drops', Component: OldDropLink },
-          { path: 'more/drops/:dropId', Component: OldDropLink },
           {
             path: 'more/storefront',
             lazy: async () => ({ Component: (await import('./admin/settings/StorefrontContentScreen')).StorefrontContentScreen }),
@@ -165,14 +158,17 @@ export const routes: RouteObject[] = [
           },
         ],
       },
-      {
-        path: 'i/:token',
-        lazy: async () => ({ Component: (await import('./invoice/InvoiceScreen')).InvoiceScreen }),
-      },
       { path: '*', Component: NotFound },
     ],
   },
 ];
 
-/** Hash routing, because GitHub Pages cannot rewrite paths to index.html. */
-export const createAppRouter = () => createHashRouter(routes);
+/**
+ * Clean addresses (D-136). The build writes a page for each address in `routePaths.ts`, since GitHub Pages can't send
+ * unknown addresses to the app. Old `#/` links are swapped for their clean form first, without a reload.
+ */
+export function createAppRouter() {
+  const next = upgradeHashAddress(window.location.hash);
+  if (next !== null) window.history.replaceState(null, '', `${import.meta.env.BASE_URL.replace(/\/$/, '')}${next}`);
+  return createBrowserRouter(routes, { basename: import.meta.env.BASE_URL });
+}

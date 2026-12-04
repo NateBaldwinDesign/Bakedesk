@@ -6,7 +6,7 @@ One TypeScript codebase produces two outputs: the React site (deployed to GitHub
 | --- | --- | --- |
 | Build and UI | Vite, React 19, TypeScript (strict) | Lazy-load admin, storefront and invoice routes as separate chunks. Mantine 9 requires React 19.2 or later. |
 | UI components | Mantine 9 (`@mantine/core`, `@mantine/hooks`) | Section 14; pin one exact version for every `@mantine/*` package |
-| Routing | React Router in hash mode | Routes `#/` (storefront), `#/i/:token`, `#/admin/...`; GitHub Pages has no server rewrites |
+| Routing | React Router with clean addresses (D-136) | Routes `/` (storefront), `/admin/...`, `/request`; a page about one record takes its ID after `?` (`/admin/order?id=ID`). The build writes a copy of the app page at each address, since GitHub Pages has no server rewrites. Customer order links stay `/#/i/CODE` so the code never reaches the web host. Old `#/` links still work. |
 | Data and cache | TanStack Query with its cache persisted to IndexedDB | Lets the admin app show last-synced data offline |
 | Small app-wide state | `@mantine/store` | Offline flag, install-banner dismissal; never server data (that is TanStack Query's job) |
 | Forms and validation | `@mantine/form` with its built-in `schemaResolver` and Zod | Zod schemas live in `src/logic` and are bundled into the script too, so client and server validate identically. No extra resolver package is needed. |

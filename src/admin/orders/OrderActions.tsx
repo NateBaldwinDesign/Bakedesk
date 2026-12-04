@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { adminPaths } from '../../logic/siteLinks';
 import {
   ActionIcon,
   Alert,
@@ -482,7 +483,7 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
         {primary}
         <Button
           component={Link}
-          to={`/admin/orders/${encodeURIComponent(order.orderId)}/edit`}
+          to={adminPaths.orderEdit(order.orderId)}
           variant="default"
           leftSection={<IconPencil aria-hidden size={18} />}
         >

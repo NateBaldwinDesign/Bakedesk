@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { adminPaths } from '../../logic/siteLinks';
 import {
   ActionIcon,
   Alert,
@@ -21,7 +22,7 @@ import {
 import { useForm, type UseFormReturnType } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconChevronLeft, IconPlus, IconTrash } from '@tabler/icons-react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
 import { useOnline } from '../../components/OfflineBanner';
 import { formatCents } from '../../components/formatMoney';
@@ -271,7 +272,7 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
       void queryClient.invalidateQueries({ queryKey: ordersKey(shopId) });
       const note = emailNote(result.email, 'the updated invoice');
       showSaved(note ? `Order ${result.orderNumber} saved.${note}` : `Order ${result.orderNumber} saved`);
-      void navigate(`/admin/orders/${encodeURIComponent(result.orderId)}`);
+      void navigate(adminPaths.order(result.orderId));
     },
   });
 
@@ -301,7 +302,7 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
       });
       form.resetDirty(values);
       showInstantSaved(`Order ${order.orderNumber} saved`);
-      void navigate(`/admin/orders/${encodeURIComponent(order.orderId)}`);
+      void navigate(adminPaths.order(order.orderId));
     });
 
   const totals = liveTotals(form.values, editor);
@@ -552,7 +553,7 @@ function Back({ orderId }: { orderId: string }) {
   return (
     <Button
       component={Link}
-      to={orderId ? `/admin/orders/${encodeURIComponent(orderId)}` : '/admin/orders'}
+      to={orderId ? adminPaths.order(orderId) : '/admin/orders'}
       variant="subtle"
       leftSection={<IconChevronLeft aria-hidden size={20} />}
       mih={44}
@@ -567,7 +568,7 @@ function Back({ orderId }: { orderId: string }) {
 /** Adds a new order, or edits one when the route has an order ID (plan Section 8). */
 export function OrderEditorScreen() {
   const { shopId } = useAdminContext();
-  const { orderId = '' } = useParams();
+  const orderId = useSearchParams()[0].get('id') ?? '';
   const needsOrder = orderId !== '';
   const editor = useEditorData(shopId, orderId);
   const order = useOrder(shopId, orderId, needsOrder);

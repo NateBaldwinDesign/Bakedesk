@@ -66,7 +66,7 @@ describe('OrdersScreen', () => {
     });
     renderScreen({ colorScheme, accent: '#2255aa' });
     const card = await screen.findByRole('link', { name: 'Order 1001, Ada Baker' });
-    expect(card).toHaveAttribute('href', '/admin/orders/o1');
+    expect(card).toHaveAttribute('href', '/admin/order?id=o1');
     expect(within(card).getByText('Confirmed')).toBeInTheDocument();
     expect(within(card).getByText('Thu, Dec 24 · 2:30 PM')).toBeInTheDocument();
     expect(within(card).getByText('2 × Chocolate Chip +1')).toBeInTheDocument();

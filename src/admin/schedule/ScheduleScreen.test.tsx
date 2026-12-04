@@ -223,7 +223,7 @@ describe('ScheduleScreen', () => {
     renderScreen();
     await userEvent.click(await day('Friday, December 18, 2 orders, drop pickup: Holiday cookie box'));
     const sheet = await screen.findByRole('dialog', { name: 'Friday, December 18' });
-    expect(await within(sheet).findByRole('link', { name: 'Drop pickup: Holiday cookie box' })).toHaveAttribute('href', '/admin/schedule/drops/d1');
+    expect(await within(sheet).findByRole('link', { name: 'Drop pickup: Holiday cookie box' })).toHaveAttribute('href', '/admin/schedule/drop?id=d1');
     expect(await within(sheet).findByText('Ada Baker')).toBeInTheDocument();
     expect(within(sheet).queryByText('Grace Hopper')).not.toBeInTheDocument();
     expect(within(sheet).getByText('Finished orders aren’t listed here.')).toBeInTheDocument();

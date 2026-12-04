@@ -41,7 +41,7 @@ const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[
         <Route element={<Outlet context={{ shopId: SHOP }} />}>
           <Route path="/admin/schedule/drops" element={<DropsScreen />} />
           <Route path="/admin/schedule/drops/new" element={<DropEditorScreen />} />
-          <Route path="/admin/schedule/drops/:dropId" element={<DropEditorScreen />} />
+          <Route path="/admin/schedule/drop" element={<DropEditorScreen />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -110,7 +110,7 @@ describe('Drops (BK-02)', () => {
 
   it('ends an open drop after asking', async () => {
     const shop = stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods), 'drops.save': ok(list()) });
-    renderAt('/admin/schedule/drops/d1');
+    renderAt('/admin/schedule/drop?id=d1');
     await userEvent.click(await screen.findByRole('button', { name: 'End drop now' }));
     await userEvent.click(await screen.findByRole('button', { name: 'End drop' }));
     expect(await screen.findByText('Drop ended')).toBeInTheDocument();
@@ -120,7 +120,7 @@ describe('Drops (BK-02)', () => {
   it('reopens a drop ended early when its close date moves, or with Reopen drop', async () => {
     const ended = { ...drop, ended: true };
     let shop = stubShop({ 'drops.list': ok(list([ended])), 'goods.list': ok(goods), 'drops.save': ok(list([drop])) });
-    const { unmount } = renderAt('/admin/schedule/drops/d1');
+    const { unmount } = renderAt('/admin/schedule/drop?id=d1');
     expect(await screen.findByText(/You ended this drop early/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'End drop now' })).not.toBeInTheDocument();
     const close = screen.getByLabelText('Orders close');
@@ -134,7 +134,7 @@ describe('Drops (BK-02)', () => {
     saveQueue.clear(SHOP);
     notifications.clean();
     shop = stubShop({ 'drops.list': ok(list([ended])), 'goods.list': ok(goods), 'drops.save': ok(list([drop])) });
-    renderAt('/admin/schedule/drops/d1');
+    renderAt('/admin/schedule/drop?id=d1');
     await userEvent.click(await screen.findByRole('button', { name: 'Reopen drop' }));
     expect(await screen.findByText('Drop reopened')).toBeInTheDocument();
     await waitFor(() => expect(sentRequests(shop).find((r) => r.action === 'drops.save')?.payload).toMatchObject({ dropId: 'd1', ended: false }));
@@ -144,7 +144,7 @@ describe('Drops (BK-02)', () => {
     const withPhoto = list([{ ...drop, photoUrl: 'https://lh3.googleusercontent.com/d/abc' }]);
     const shop = stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods), 'drops.uploadPhoto': ok(withPhoto), 'drops.removePhoto': ok(list()) });
     const user = userEvent.setup();
-    const { container } = renderAt('/admin/schedule/drops/d1');
+    const { container } = renderAt('/admin/schedule/drop?id=d1');
     expect(await screen.findByRole('button', { name: 'Add photo' })).toBeInTheDocument();
     await user.upload(container.ownerDocument.querySelector('input[type=file]') as HTMLInputElement, new File(['x'], 'pie.jpg', { type: 'image/jpeg' }));
     expect(await screen.findByRole('img', { name: 'Photo for Holiday pies' })).toBeInTheDocument();
@@ -157,7 +157,7 @@ describe('Drops (BK-02)', () => {
   it('lists an overlap the shop refuses with the changes that didn’t save (DR-01, D-134)', async () => {
     const message = 'These dates overlap “Fall bread”. Run one drop at a time: open this one after that drop’s pickup day.';
     stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods), 'drops.save': fail('CONFLICT', message) });
-    renderAt('/admin/schedule/drops/d1');
+    renderAt('/admin/schedule/drop?id=d1');
     await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), '!');
     await userEvent.click(screen.getByRole('button', { name: 'Save drop' }));
     expect(await screen.findByText('Drop saved')).toBeInTheDocument();
@@ -166,7 +166,7 @@ describe('Drops (BK-02)', () => {
 
   it('saves changes to a drop while offline and holds them to send later', async () => {
     const shop = stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods) });
-    renderAt('/admin/schedule/drops/d1');
+    renderAt('/admin/schedule/drop?id=d1');
     const name = await screen.findByRole('textbox', { name: /^Name/ });
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
@@ -181,7 +181,7 @@ describe('Drops (BK-02)', () => {
 describe('Drop colors in the editor (DR-02)', () => {
   it('loads the color choices only when the switch is on, and saves them', async () => {
     const shop = stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods), 'drops.save': ok(list()) });
-    renderAt('/admin/schedule/drops/d1');
+    renderAt('/admin/schedule/drop?id=d1');
     const colorSwitch = await screen.findByRole('switch', { name: /Use special colors for this drop/ });
     expect(colorSwitch).not.toBeChecked();
     expect(screen.queryByRole('textbox', { name: /^Accent color/ })).not.toBeInTheDocument();
@@ -202,7 +202,7 @@ describe('Drop colors in the editor (DR-02)', () => {
   it('goes back to the shop’s own colors when the switch is turned off', async () => {
     const colored = { ...drop, colors: { accent: '#2A6F4E', tint: 'none' as const, exactLight: false, exactDark: true } };
     const shop = stubShop({ 'drops.list': ok(list([colored])), 'goods.list': ok(goods), 'drops.save': ok(list()) });
-    renderAt('/admin/schedule/drops/d1');
+    renderAt('/admin/schedule/drop?id=d1');
     expect(await screen.findByRole('textbox', { name: /^Accent color/ })).toHaveValue('#2A6F4E');
     await userEvent.click(screen.getByRole('switch', { name: /Use special colors for this drop/ }));
     expect(screen.queryByRole('textbox', { name: /^Accent color/ })).not.toBeInTheDocument();

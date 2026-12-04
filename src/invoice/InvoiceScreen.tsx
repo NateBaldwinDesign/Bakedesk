@@ -1,12 +1,12 @@
 /**
- * The customer's private order page at `#/i/:token` (plan Section 10.2, P5-T03, D-060). No sign-in: the long code
+ * The customer's private order page at `#/i/CODE` (plan Section 10.2, P5-T03, D-060). No sign-in: the long code
  * in the link is the key. Shows the order, what to pay and how, "I sent payment", and cancel while nothing is paid.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Anchor, Badge, Button, CopyButton, Divider, Group, Image, NativeSelect, Stack, Text, Textarea, Title } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router';
+import { Link } from 'react-router';
 import { ApiError, callShop } from '../api/client';
 import { SHOP_ID } from '../config';
 import { NotSetUp } from '../components/NotSetUp';
@@ -381,9 +381,8 @@ export function InvoiceView({ shopId, token }: { shopId: string; token: string }
   );
 }
 
-/** Customer order page at `#/i/:token`. */
-export function InvoiceScreen() {
-  const token = useParams().token ?? '';
+/** Customer order page at `#/i/CODE`; the code stays after the `#` so it never reaches the web host (D-136). */
+export function InvoiceScreen({ token }: { token: string }) {
   return (
     <StandalonePage>
       {!SHOP_ID ? (

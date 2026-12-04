@@ -303,7 +303,7 @@ function DetailsPage({ save, feedback, children }: { save?: EditPageSave; feedba
           <Text c="dimmed">The words customers see on your storefront, besides your goods.</Text>
           <Button
             component="a"
-            href={`${import.meta.env.BASE_URL}#/`}
+            href={import.meta.env.BASE_URL}
             target="_blank"
             rel="noopener"
             variant="light"

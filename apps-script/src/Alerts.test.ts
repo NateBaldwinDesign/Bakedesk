@@ -91,7 +91,7 @@ describe('owner alerts (P6-T01)', () => {
     expect(email?.subject).toBe('Your shop: New order request 2026-0001 for Saturday, December 5');
     expect(email?.body).toContain('Ada Baker');
     expect(email?.body).toContain('4 × Cookies');
-    expect(email?.body).toContain(`${SITE}#/admin/orders/`);
+    expect(email?.body).toContain(`${SITE}admin/order?id=`);
   });
 
   it('alerts once when the customer first opens the invoice, and when they say they sent payment', async () => {
@@ -137,7 +137,7 @@ describe('owner alerts (P6-T01)', () => {
     if (!reply.ok) throw new Error(reply.error.message);
     expect(alertsTestDataSchema.parse(reply.data)).toEqual({ email: 'sent' });
     expect(env.mailbox.at(-1)?.subject).toBe('Your shop: Test alert from BakeDesk');
-    expect(env.mailbox.at(-1)?.body).toContain(`${SITE}#/admin/more/alerts`);
+    expect(env.mailbox.at(-1)?.body).toContain(`${SITE}admin/more/alerts`);
     env.mailQuota = 0;
     expect(alertsTestDataSchema.parse((call('alerts.test') as { data: unknown }).data)).toEqual({ email: 'limit' });
     call('alerts.save', { emailOn: false, siteUrl: SITE });
@@ -159,7 +159,7 @@ describe('sold-out alerts (BK-06)', () => {
     expect(submit(4, 'bo@example.com').ok).toBe(true);
     const soldOut = soldOutEmails(env);
     expect(soldOut.map((email) => email.subject)).toEqual(['Your shop: Cookies sold out']);
-    expect(soldOut[0]?.body).toContain(`${SITE}#/admin/goods`);
+    expect(soldOut[0]?.body).toContain(`${SITE}admin/goods`);
     expect(soldOut[0]?.body).not.toContain('Ada');
 
     // Sold out, so it can't be ordered again until it's restocked; then a new sell-out alerts again.

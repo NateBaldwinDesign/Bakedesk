@@ -9,6 +9,7 @@ import { paymentMethodLabel } from '../../src/logic/orderContracts';
 import { boolCell } from '../../src/logic/sheetCells';
 import type { SettingsData } from '../../src/logic/contracts';
 import type { SoldOut } from '../../src/logic/soldOut';
+import { adminPaths, siteLink } from '../../src/logic/siteLinks';
 import type { ShopEnv } from './Env';
 import { build, emailLook, longDay, money, type Layout } from './Notify';
 import { getSettings, putSettings, readSettings } from './Settings';
@@ -159,19 +160,19 @@ function linkFor(settings: Record<string, string>, alert: OwnerAlert): string {
   if (site === '') return '';
   switch (alert.kind) {
     case 'test':
-      return `${site}#/admin/more/alerts`;
+      return siteLink(site, '/admin/more/alerts');
     case 'remindersWaiting':
-      return `${site}#/admin/orders`;
+      return siteLink(site, '/admin/orders');
     case 'soldOut':
-      return `${site}#/admin/goods`;
+      return siteLink(site, '/admin/goods');
     case 'message':
-      return `${site}#/admin/more/messages`;
+      return siteLink(site, '/admin/more/messages');
     case 'review':
-      return `${site}#/admin/more/reviews`;
+      return siteLink(site, '/admin/more/reviews');
     case 'request':
     case 'viewed':
     case 'paymentSent':
-      return `${site}#/admin/orders/${encodeURIComponent(alert.orderId)}`;
+      return siteLink(site, adminPaths.order(alert.orderId));
   }
 }
 

@@ -2,6 +2,7 @@
 import { Alert, Button, Card, Group, Stack, Text, Title } from '@mantine/core';
 import { IconCalendarEvent, IconChevronRight } from '@tabler/icons-react';
 import { Link } from 'react-router';
+import { adminPaths } from '../../logic/siteLinks';
 import { longDate } from '../../components/dates/formatDate';
 import { addDays } from '../../logic/availability';
 import { ORDER_LIST_LIMIT, type OrderSummary } from '../../logic/orderContracts';
@@ -28,7 +29,7 @@ export interface Upcoming {
 /** A tappable row for a drop picking up that day. */
 export function DropPickupRow({ drop }: { drop: ScheduleDrop }) {
   return (
-    <Card component={Link} to={`/admin/schedule/drops/${encodeURIComponent(drop.dropId)}`} aria-label={`Drop pickup: ${drop.name}`} padding="sm">
+    <Card component={Link} to={adminPaths.drop(drop.dropId)} aria-label={`Drop pickup: ${drop.name}`} padding="sm">
       <Group gap="sm" wrap="nowrap">
         <IconCalendarEvent aria-hidden size={22} className={classes.dropIcon} />
         <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>

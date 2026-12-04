@@ -82,8 +82,8 @@ function renderScreen(path: string, options: Parameters<typeof renderWithProvide
       <Routes>
         <Route element={<Outlet context={{ shopId: SHOP }} />}>
           <Route path="/admin/orders/new" element={<OrderEditorScreen />} />
-          <Route path="/admin/orders/:orderId/edit" element={<OrderEditorScreen />} />
-          <Route path="/admin/orders/:orderId" element={<p>Order page</p>} />
+          <Route path="/admin/order/edit" element={<OrderEditorScreen />} />
+          <Route path="/admin/order" element={<p>Order page</p>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -162,11 +162,11 @@ describe('OrderEditorScreen', () => {
       'orders.get': ok(savedOrder),
       'orders.save': ok({ saved: true, orderId: 'o1', orderNumber: '2026-0007', warnings: [] }),
     });
-    renderScreen('/admin/orders/o1/edit');
+    renderScreen('/admin/order/edit?id=o1');
     const user = userEvent.setup();
 
     expect(await screen.findByRole('heading', { name: 'Edit order 2026-0007' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to the order' })).toHaveAttribute('href', '/admin/orders/o1');
+    expect(screen.getByRole('link', { name: 'Back to the order' })).toHaveAttribute('href', '/admin/order?id=o1');
     expect(screen.getByLabelText(/^Name/, { selector: 'input' })).toHaveValue('Grace Hopper');
     expect(screen.getByRole('textbox', { name: 'Quantity' })).toHaveValue('3');
     expect(screen.queryByRole('radiogroup', { name: 'Payment so far' })).not.toBeInTheDocument();
@@ -196,7 +196,7 @@ describe('OrderEditorScreen', () => {
 
   it('saves an edit while offline and holds it to send later', async () => {
     const shop = stubShop({ 'orders.editorData': ok(editorData()), 'orders.get': ok(savedOrder) });
-    renderScreen('/admin/orders/o1/edit');
+    renderScreen('/admin/order/edit?id=o1');
     const user = userEvent.setup();
     const name = await screen.findByLabelText(/^Name/, { selector: 'input' });
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
@@ -213,7 +213,7 @@ describe('OrderEditorScreen', () => {
       'orders.get': ok(savedOrder),
       'orders.save': ok({ saved: true, orderId: 'o1', orderNumber: '2026-0007', warnings: [] }),
     });
-    renderScreen('/admin/orders/o1/edit');
+    renderScreen('/admin/order/edit?id=o1');
     const user = userEvent.setup();
     const due = await screen.findByLabelText(/Due date/);
     await user.clear(due);
@@ -244,7 +244,7 @@ describe('OrderEditorScreen', () => {
   it('shows the shop’s error when saving fails, keeping what was typed', async () => {
     // Emailing the updated invoice waits for the Sheet, so its error shows here.
     stubShop({ 'orders.editorData': ok(editorData()), 'orders.get': ok(sentOrder), 'orders.save': fail('BAD_REQUEST', 'Item 1 isn’t in your Goods tab.') });
-    renderScreen('/admin/orders/o1/edit');
+    renderScreen('/admin/order/edit?id=o1');
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText(/^Name/, { selector: 'input' }), ' Jr');
     await user.click(screen.getByRole('button', { name: 'Save order' }));
@@ -254,7 +254,7 @@ describe('OrderEditorScreen', () => {
 
   it('says when the order is not found, and offers Try again for other errors', async () => {
     stubShop({ 'orders.editorData': ok(editorData()), 'orders.get': fail('NOT_FOUND', 'No order o1.') });
-    renderScreen('/admin/orders/o1/edit');
+    renderScreen('/admin/order/edit?id=o1');
     expect(await screen.findByText('Order not found')).toBeInTheDocument();
   });
 
@@ -282,7 +282,7 @@ describe('OrderEditorScreen updated invoice email (OR-04)', () => {
       'orders.get': ok(sent),
       'orders.save': ok({ saved: true, orderId: 'o1', orderNumber: '2026-0007', warnings: [], email: 'sent' }),
     });
-    renderScreen('/admin/orders/o1/edit', { colorScheme, accent: '#2255aa' });
+    renderScreen('/admin/order/edit?id=o1', { colorScheme, accent: '#2255aa' });
     const user = userEvent.setup();
     const toggle = await screen.findByRole('switch', { name: /^Email the customer the updated invoice/ });
     expect(toggle).toBeChecked();
@@ -301,7 +301,7 @@ describe('OrderEditorScreen updated invoice email (OR-04)', () => {
       'orders.get': ok(sent),
       'orders.save': ok({ saved: true, orderId: 'o1', orderNumber: '2026-0007', warnings: [], email: 'off' }),
     });
-    const view = renderScreen('/admin/orders/o1/edit');
+    const view = renderScreen('/admin/order/edit?id=o1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('switch', { name: /^Email the customer the updated invoice/ }));
     await user.type(screen.getByLabelText(/^Name/, { selector: 'input' }), ' Jr');
@@ -311,7 +311,7 @@ describe('OrderEditorScreen updated invoice email (OR-04)', () => {
     view.unmount();
 
     stubShop({ 'orders.editorData': ok(editorData()), 'orders.get': ok(savedOrder) });
-    renderScreen('/admin/orders/o1/edit');
+    renderScreen('/admin/order/edit?id=o1');
     expect(await screen.findByRole('heading', { name: 'Edit order 2026-0007' })).toBeInTheDocument();
     expect(screen.queryByRole('switch', { name: /^Email the customer the updated invoice/ })).not.toBeInTheDocument();
   });

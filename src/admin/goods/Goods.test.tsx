@@ -71,7 +71,7 @@ function renderAt(path: string, options: Parameters<typeof renderWithProviders>[
           <Route path="/admin/goods/photo-check" element={<PhotoCheckScreen />} />
           <Route path="/admin/goods/bulk" element={<BulkEditScreen />} />
           <Route path="/admin/goods/new" element={<GoodEditorScreen />} />
-          <Route path="/admin/goods/:goodId" element={<GoodEditorScreen />} />
+          <Route path="/admin/good" element={<GoodEditorScreen />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -100,7 +100,7 @@ describe('GoodsScreen', () => {
     const user = userEvent.setup();
 
     const sourdough = await screen.findByRole('link', { name: 'Sourdough' });
-    expect(sourdough).toHaveAttribute('href', '/admin/goods/g1');
+    expect(sourdough).toHaveAttribute('href', '/admin/good?id=g1');
     expect(within(sourdough).getByText('$12.50 per loaf')).toBeInTheDocument();
     expect(within(sourdough).getByText('Breads')).toBeInTheDocument();
     const frosting = screen.getByRole('link', { name: /Vanilla frosting/ });
@@ -219,7 +219,7 @@ describe('GoodEditorScreen', () => {
 
   it('edits a good at once, and lists the shop’s refusal with the changes that didn’t save (D-134)', async () => {
     const shop = stubShop({ 'goods.list': ok(twoGoods), 'goods.save': fail('BAD_REQUEST', 'Another good is already called Rye.') });
-    renderAt('/admin/goods/g1');
+    renderAt('/admin/good?id=g1');
     const user = userEvent.setup();
 
     expect(await screen.findByRole('heading', { name: 'Edit Sourdough' })).toBeInTheDocument();
@@ -237,7 +237,7 @@ describe('GoodEditorScreen', () => {
 
   it('saves changes to a good while offline and holds them to send later', async () => {
     const shop = stubShop({ 'goods.list': ok(twoGoods) });
-    renderAt('/admin/goods/g1');
+    renderAt('/admin/good?id=g1');
     const user = userEvent.setup();
     const name = await screen.findByRole('textbox', { name: /^Name/ });
     goOffline();
@@ -250,7 +250,7 @@ describe('GoodEditorScreen', () => {
 
   it('clears a category that’s no longer in the Sheet, so the good can still be saved', async () => {
     const shop = stubShop({ 'goods.list': ok(data([good({ categoryId: 'cat-old' })])), 'goods.save': ok({ ...data([good()]), goodId: 'g1' }) });
-    renderAt('/admin/goods/g1');
+    renderAt('/admin/good?id=g1');
     expect(await screen.findByText(/category in your Sheet wasn’t found/)).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Category' })).toHaveValue('');
     await userEvent.click(screen.getByRole('button', { name: 'Save good' }));
@@ -277,7 +277,7 @@ describe('GoodEditorScreen', () => {
       }),
       'goods.save': ok({ ...start, goodId: 'g1' }),
     });
-    renderAt('/admin/goods/g1');
+    renderAt('/admin/good?id=g1');
     const user = userEvent.setup();
     const category = await screen.findByRole('combobox', { name: 'Category' });
     expect(screen.getByRole('checkbox', { name: 'Gluten free' })).toBeChecked();
@@ -315,7 +315,7 @@ describe('GoodEditorScreen', () => {
       'goods.list': ok(data([good({ availableDates: ['2026-12-24'] })])),
       'goods.save': ok({ ...data([good()]), goodId: 'g1' }),
     });
-    renderAt('/admin/goods/g1', { colorScheme: 'dark', accent: '#2255aa' });
+    renderAt('/admin/good?id=g1', { colorScheme: 'dark', accent: '#2255aa' });
     const user = userEvent.setup();
     await user.click(await screen.findByRole('tab', { name: 'Sale settings' }));
     expect(screen.getByRole('combobox', { name: 'Offer it on' })).toHaveValue('dates');
@@ -338,7 +338,7 @@ describe('GoodEditorScreen', () => {
       'goods.list': ok(data([good({ availableWeekdays: [5, 6] })])),
       'goods.save': ok({ ...data([good()]), goodId: 'g1' }),
     });
-    renderAt('/admin/goods/g1');
+    renderAt('/admin/good?id=g1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('tab', { name: 'Sale settings' }));
     expect(screen.getByRole('checkbox', { name: 'Fri' })).toBeChecked();
@@ -354,7 +354,7 @@ describe('GoodEditorScreen', () => {
 
   it('asks for a day of the week before saving (BK-05)', async () => {
     const shop = stubShop({ 'goods.list': ok(data([good()])) });
-    renderAt('/admin/goods/g1');
+    renderAt('/admin/good?id=g1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('tab', { name: 'Sale settings' }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Offer it on' }), 'Certain days of the week');
@@ -365,7 +365,7 @@ describe('GoodEditorScreen', () => {
 
   it('clears every chosen date at once', async () => {
     stubShop({ 'goods.list': ok(data([good({ availableDates: ['2026-12-24', '2026-12-25'] })])) });
-    renderAt('/admin/goods/g1');
+    renderAt('/admin/good?id=g1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('tab', { name: 'Sale settings' }));
     expect(screen.getByText('2 dates chosen')).toBeInTheDocument();
@@ -376,7 +376,7 @@ describe('GoodEditorScreen', () => {
 
   it('says when the good isn’t in the Sheet', async () => {
     stubShop({ 'goods.list': ok(twoGoods) });
-    renderAt('/admin/goods/gone');
+    renderAt('/admin/good?id=gone');
     expect(await screen.findByText('Good not found')).toBeInTheDocument();
   });
 });
@@ -395,7 +395,7 @@ describe('RecipeTab', () => {
 
   it.each(['light', 'dark'] as const)('scales the ingredients by batch (%s)', async (colorScheme) => {
     stubShop({ 'goods.list': ok({ ...withRecipe, ingredients: withRecipe.ingredients.map((item, index) => (index === 2 ? { ...item, goodId: 'g2' } : item)) }) });
-    renderAt('/admin/goods/g1?tab=recipe', { colorScheme, accent: '#2255aa' });
+    renderAt('/admin/good?id=g1&tab=recipe', { colorScheme, accent: '#2255aa' });
     const user = userEvent.setup();
 
     const table = await screen.findByRole('table', { name: 'Ingredients' });
@@ -412,7 +412,7 @@ describe('RecipeTab', () => {
 
   it('edits and saves the ingredients', async () => {
     const shop = stubShop({ 'goods.list': ok(data([good()])), 'goods.saveIngredients': ok({ ...withRecipe, goodId: 'g1' }) });
-    renderAt('/admin/goods/g1?tab=recipe');
+    renderAt('/admin/good?id=g1&tab=recipe');
     const user = userEvent.setup();
 
     expect(await screen.findByRole('button', { name: 'Save good' })).toBeInTheDocument();
@@ -447,7 +447,7 @@ describe('RecipeTab', () => {
       'goods.createRecipeDoc': ok({ ...made, goodId: 'g1' }),
       'goods.recipePreview': ok({ html: '<h1 style="color:red">Sourdough</h1><script>alert(1)</script><p>Mix well.</p>' }),
     });
-    const { container } = renderAt('/admin/goods/g1?tab=recipe', { colorScheme: 'dark', accent: '#2255aa' });
+    const { container } = renderAt('/admin/good?id=g1&tab=recipe', { colorScheme: 'dark', accent: '#2255aa' });
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole('button', { name: 'Make recipe Doc' }));
@@ -468,7 +468,7 @@ describe('RecipeTab', () => {
       'goods.list': ok(data([good({ recipeDocId: DOC_ID, recipeUrl: `https://docs.google.com/document/d/${DOC_ID}/edit` })])),
       'goods.recipePreview': fail('BAD_REQUEST', 'This recipe is too long to preview. Open it in Google Docs.'),
     });
-    renderAt('/admin/goods/g1?tab=recipe');
+    renderAt('/admin/good?id=g1&tab=recipe');
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole('button', { name: 'Show preview' }));
@@ -490,7 +490,7 @@ describe('GoodPhoto', () => {
   it.each(['light', 'dark'] as const)('adds a photo and shows it (%s)', async (colorScheme) => {
     const withPhoto = data([good({ imageUrl: `https://drive.google.com/thumbnail?id=${FILE_ID}&sz=w1000`, imageFileId: FILE_ID })]);
     const shop = stubShop({ 'goods.list': ok(twoGoods), 'goods.uploadImage': ok({ ...withPhoto, goodId: 'g1' }) });
-    const { container } = renderAt('/admin/goods/g1', { colorScheme, accent: '#2255aa' });
+    const { container } = renderAt('/admin/good?id=g1', { colorScheme, accent: '#2255aa' });
     const user = userEvent.setup();
 
     expect(await screen.findByText('No photo yet.')).toBeInTheDocument();
@@ -505,7 +505,7 @@ describe('GoodPhoto', () => {
   it('waits for a just-uploaded photo instead of showing a broken image', async () => {
     const withPhoto = data([good({ imageUrl: `https://drive.google.com/thumbnail?id=${FILE_ID}&sz=w1000`, imageFileId: FILE_ID })]);
     stubShop({ 'goods.list': ok(withPhoto) });
-    renderAt('/admin/goods/g1');
+    renderAt('/admin/good?id=g1');
 
     fireEvent.error(await screen.findByRole('img', { name: 'Photo of Sourdough' }));
     expect(await screen.findByText('Getting your photo ready…')).toBeInTheDocument();
@@ -513,7 +513,7 @@ describe('GoodPhoto', () => {
 
   it('shows the shop’s refusal when the photo can’t be saved', async () => {
     stubShop({ 'goods.list': ok(twoGoods), 'goods.uploadImage': fail('BAD_REQUEST', 'That photo is too big. Try a smaller one.') });
-    const { container } = renderAt('/admin/goods/g1');
+    const { container } = renderAt('/admin/good?id=g1');
     const user = userEvent.setup();
 
     await screen.findByText('No photo yet.');

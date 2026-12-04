@@ -2,6 +2,7 @@
 import { Alert, Badge, Button, Card, Group, Stack, Text } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { Link } from 'react-router';
+import { adminPaths } from '../../logic/siteLinks';
 import { ApiError, friendlyError } from '../../api/client';
 import { shortDate } from '../../components/dates/formatDate';
 import type { DropsListData } from '../../logic/dropContracts';
@@ -35,7 +36,7 @@ function DropCard({ drop, today }: { drop: ListedDrop; today: string }) {
   const badge = STATE_BADGE[state];
   const ordered = Object.values(drop.ordered).reduce((sum, qty) => sum + qty, 0);
   return (
-    <Card component={Link} to={`/admin/schedule/drops/${encodeURIComponent(drop.dropId)}`} aria-label={drop.name}>
+    <Card component={Link} to={adminPaths.drop(drop.dropId)} aria-label={drop.name}>
       <Stack gap={4}>
         <Group justify="space-between" wrap="nowrap" align="flex-start">
           <Text fw={600} style={wrap}>

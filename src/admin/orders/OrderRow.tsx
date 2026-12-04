@@ -2,6 +2,7 @@
 import { Badge, Card, Group, Stack, Text } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
 import { Link } from 'react-router';
+import { adminPaths } from '../../logic/siteLinks';
 import { clockTime, shortDate } from '../../components/dates/formatDate';
 import { formatCents } from '../../components/formatMoney';
 import { balanceOwed } from '../../logic/autoComplete';
@@ -26,7 +27,7 @@ export function OrderRow({ order }: { order: OrderSummary }) {
   return (
     <li className={classes.item}>
       <Link
-        to={`/admin/orders/${encodeURIComponent(order.orderId)}`}
+        to={adminPaths.order(order.orderId)}
         aria-label={`Order ${order.orderNumber}, ${order.customerName}`}
         className={classes.row}
       >

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
-import { OldDropLink, OldGoodLink, RouteError } from './routes';
+import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router';
+import { HomeScreen, RouteError, routes } from './routes';
+import { ROUTE_PATHS } from './routePaths';
 import { renderWithProviders } from '../tests/renderWithProviders';
 
 function Broken(): never {
@@ -23,13 +24,13 @@ const renderBrokenAt = (path: string, colorScheme: 'light' | 'dark' = 'light') =
 
 describe('RouteError', () => {
   it.each(['light', 'dark'] as const)('shows what went wrong so the owner can report it (%s)', async (colorScheme) => {
-    renderBrokenAt('/admin/orders/x', colorScheme);
+    renderBrokenAt('/admin/order?id=x', colorScheme);
     expect(await screen.findByRole('heading', { name: 'Something went wrong' })).toBeInTheDocument();
     expect(screen.getByText(/reading "label"/)).toBeInTheDocument();
   });
 
   it('offers a way out of a broken admin screen, since Reload reopens the same screen', async () => {
-    renderBrokenAt('/admin/orders/x');
+    renderBrokenAt('/admin/order?id=x');
     expect(await screen.findByRole('link', { name: 'Go to More' })).toHaveAttribute('href', '/admin/more');
   });
 
@@ -44,44 +45,30 @@ describe('RouteError', () => {
   });
 });
 
-function Where() {
-  const { pathname, search } = useLocation();
-  return <p>{pathname + search}</p>;
-}
+/** Every address in the route table, without the leading slash; `*` is the not-found page. */
+const addresses = (list: readonly RouteObject[], parent = ''): string[] =>
+  list.flatMap((route) => {
+    const own = route.index === true ? parent : route.path === undefined ? parent : [parent, route.path].filter(Boolean).join('/');
+    const here = route.index === true || route.path !== undefined ? [own] : [];
+    return [...here, ...addresses(route.children ?? [], own)];
+  });
 
-describe('OldGoodLink (SF-R09)', () => {
-  it.each([
-    ['/good/g1', '/?good=g1'],
-    ['/good/p1?drop=d1', '/?good=p1&drop=d1'],
-  ])('opens %s as the good’s panel on the storefront', async (path, expected) => {
-    const router = createMemoryRouter(
-      [
-        { path: '/', Component: Where },
-        { path: '/good/:goodId', Component: OldGoodLink },
-      ],
-      { initialEntries: [path] },
-    );
-    renderWithProviders(<RouterProvider router={router} />);
-    expect(await screen.findByText(expected)).toBeInTheDocument();
+describe('ROUTE_PATHS (D-136)', () => {
+  const found = [...new Set(addresses(routes))].filter((path) => path !== '' && path !== '*');
+
+  it('lists every address, so a reload never hits the web host’s “not found” page', () => {
+    expect([...ROUTE_PATHS].sort()).toEqual(found.sort());
+  });
+
+  it('has no :param addresses, since GitHub Pages serves only fixed ones (IDs go after ?)', () => {
+    expect(found.filter((path) => path.includes(':'))).toEqual([]);
   });
 });
 
-describe('OldDropLink (SC-01)', () => {
-  it.each([
-    ['/admin/more/drops', '/admin/schedule/drops'],
-    ['/admin/more/drops/d1', '/admin/schedule/drops/d1'],
-    ['/admin/more/drops/new', '/admin/schedule/drops/new'],
-  ])('sends %s to the drop under Schedule', async (path, expected) => {
-    const router = createMemoryRouter(
-      [
-        { path: '/admin/schedule/drops', Component: Where },
-        { path: '/admin/schedule/drops/:dropId', Component: Where },
-        { path: '/admin/more/drops', Component: OldDropLink },
-        { path: '/admin/more/drops/:dropId', Component: OldDropLink },
-      ],
-      { initialEntries: [path] },
-    );
+describe('HomeScreen', () => {
+  it('shows the customer’s order page for #/i/CODE', async () => {
+    const router = createMemoryRouter([{ path: '/', Component: HomeScreen }], { initialEntries: ['/#/i/short'] });
     renderWithProviders(<RouterProvider router={router} />);
-    expect(await screen.findByText(expected)).toBeInTheDocument();
+    expect(await screen.findByText(/not set up|couldn’t find|not found/i, {}, { timeout: 5000 })).toBeInTheDocument();
   });
 });
