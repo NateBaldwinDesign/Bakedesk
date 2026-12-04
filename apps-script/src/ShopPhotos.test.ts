@@ -81,29 +81,32 @@ describe('settings.uploadLogo and settings.removeLogo (SF-01)', () => {
   });
 });
 
-describe('settings.uploadHeaderLogo and settings.removeHeaderLogo (SF-HEADER-01)', () => {
-  it('saves a second, public header logo beside the main logo, and removes it without touching the main one', async () => {
+describe.each([
+  ['HeaderLogo', 'header_logo_file_id', 'header-logo.png'],
+  ['HeaderLogo2', 'header_logo_2_file_id', 'header-logo-2.png'],
+] as const)('settings.upload%s and its remove (SF-HEADER-01, SF-HEADER-02)', (name, key, file) => {
+  it('saves a public header logo beside the main logo, and removes it without touching the main one', async () => {
     const { env, call, setting } = await shop();
     call('settings.uploadLogo', { image: PNG });
     env.cache.put(STOREFRONT_CACHE_KEY, 'old', 60);
 
-    expect(errorText(call('settings.uploadHeaderLogo', { image: PNG }))).toBe('');
-    const fileId = setting('header_logo_file_id');
-    expect(env.files.get(fileId)).toMatchObject({ name: 'header-logo.png', parentId: setting('drive_storefront_id'), linkShared: true });
-    expect(env.tabs.readRows('Settings').find((row) => row.key === 'header_logo_file_id')?.public).toMatch(/TRUE/i);
+    expect(errorText(call(`settings.upload${name}`, { image: PNG }))).toBe('');
+    const fileId = setting(key);
+    expect(env.files.get(fileId)).toMatchObject({ name: file, parentId: setting('drive_storefront_id'), linkShared: true });
+    expect(env.tabs.readRows('Settings').find((row) => row.key === key)?.public).toMatch(/TRUE/i);
     expect(env.cache.get(STOREFRONT_CACHE_KEY)).toBeNull();
 
-    expect(errorText(call('settings.removeHeaderLogo', {}))).toBe('');
-    expect(setting('header_logo_file_id')).toBe('');
+    expect(errorText(call(`settings.remove${name}`, {}))).toBe('');
+    expect(setting(key)).toBe('');
     expect(env.files.get(fileId)?.trashed).toBe(true);
     expect(setting('logo_file_id')).not.toBe('');
   });
 
   it('refuses other file types and anonymous callers', async () => {
     const { env, call } = await shop();
-    expect(errorText(call('settings.uploadHeaderLogo', { image: 'R0lGODlhAQABAAAAACw=' }))).toMatch(/^BAD_REQUEST: .*JPEG, PNG or SVG/);
+    expect(errorText(call(`settings.upload${name}`, { image: 'R0lGODlhAQABAAAAACw=' }))).toMatch(/^BAD_REQUEST: .*JPEG, PNG or SVG/);
     const { handleRequest } = await import('./Main');
-    for (const action of ['settings.uploadHeaderLogo', 'settings.removeHeaderLogo']) {
+    for (const action of [`settings.upload${name}`, `settings.remove${name}`]) {
       const anonymous = handleRequest(JSON.stringify({ action, payload: { image: PNG } }), env);
       expect(errorText(anonymous)).toMatch(/^UNAUTHORIZED/);
     }

@@ -119,7 +119,10 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     pub('logo_file_id'),
     /** A second logo just for the storefront header, like a wide wordmark, and which logo the header shows (SF-HEADER-01). */
     pub('header_logo_file_id'),
+    pub('header_logo_2_file_id'),
     pub('header_logo', 'logo'),
+    /** The header logo in dark mode; blank uses the light mode choice (SF-HEADER-02). */
+    pub('header_logo_dark'),
     /** The shop name beside the logo in the storefront header. */
     pub('header_name_on', 'TRUE'),
     pub('cover_file_id'),

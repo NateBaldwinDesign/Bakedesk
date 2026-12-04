@@ -2,7 +2,8 @@
  * The shop's own pictures in the baker's Drive: the logo (`settings.uploadLogo`, `settings.removeLogo`, SF-01) and the
  * storefront hero image (`settings.uploadHero`, `settings.removeHero`, SF-02), saved as `cover_file_id`, and the
  * Our story photo (`settings.uploadAboutPhoto`, `settings.removeAboutPhoto`, SF-R06), saved as `about_image_file_id`, and
- * the storefront header's own logo (`settings.uploadHeaderLogo`, `settings.removeHeaderLogo`, SF-HEADER-01).
+ * the storefront header's own two logos (`settings.uploadHeaderLogo`, `settings.removeHeaderLogo`, SF-HEADER-01, and
+ * `settings.uploadHeaderLogo2`, `settings.removeHeaderLogo2`, SF-HEADER-02), for example a light and a dark version.
  */
 import type { SettingsData } from '../../src/logic/contracts';
 import { settingsUploadAboutPhotoPayload, settingsUploadHeroPayload, settingsUploadLogoPayload } from '../../src/logic/setupContracts';
@@ -13,7 +14,7 @@ import { clearStorefrontCache, getSettings } from './Settings';
 import { appendRow, logLine, parsePayload, updateRow } from './Table';
 
 interface ShopPhoto {
-  key: 'logo_file_id' | 'header_logo_file_id' | 'cover_file_id' | 'about_image_file_id';
+  key: 'logo_file_id' | 'header_logo_file_id' | 'header_logo_2_file_id' | 'cover_file_id' | 'about_image_file_id';
   /** The file name without its extension, and the words for it in the Log tab. */
   file: string;
   label: string;
@@ -21,6 +22,7 @@ interface ShopPhoto {
 
 const LOGO: ShopPhoto = { key: 'logo_file_id', file: 'logo', label: 'logo' };
 const HEADER_LOGO: ShopPhoto = { key: 'header_logo_file_id', file: 'header-logo', label: 'header logo' };
+const HEADER_LOGO_2: ShopPhoto = { key: 'header_logo_2_file_id', file: 'header-logo-2', label: 'second header logo' };
 const HERO: ShopPhoto = { key: 'cover_file_id', file: 'hero', label: 'hero image' };
 const ABOUT: ShopPhoto = { key: 'about_image_file_id', file: 'about', label: 'Our story photo' };
 
@@ -86,6 +88,14 @@ export function uploadHeaderLogo(payload: unknown, env: ShopEnv): SettingsData {
 
 export const removeHeaderLogo = (_payload: unknown, env: ShopEnv): SettingsData =>
   removePhoto(env, HEADER_LOGO, 'settings.removeHeaderLogo');
+
+export function uploadHeaderLogo2(payload: unknown, env: ShopEnv): SettingsData {
+  const { image } = parsePayload(settingsUploadLogoPayload, payload);
+  return uploadPhoto(env, HEADER_LOGO_2, 'settings.uploadHeaderLogo2', image);
+}
+
+export const removeHeaderLogo2 = (_payload: unknown, env: ShopEnv): SettingsData =>
+  removePhoto(env, HEADER_LOGO_2, 'settings.removeHeaderLogo2');
 
 export function uploadHero(payload: unknown, env: ShopEnv): SettingsData {
   const { image } = parsePayload(settingsUploadHeroPayload, payload);

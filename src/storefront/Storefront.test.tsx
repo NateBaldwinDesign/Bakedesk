@@ -290,6 +290,15 @@ describe('Storefront (P5-T01)', () => {
     expect(within(header).queryByText(shop.name)).not.toBeInTheDocument();
   });
 
+  it('sends a separate dark mode header logo to the header (SF-HEADER-02)', async () => {
+    const data = fullShop();
+    show({ ...data, shop: { ...data.shop, logoUrl: 'https://example.com/logo.png', headerLogoUrl: 'https://example.com/wide.png', headerLogoDarkUrl: 'https://example.com/wide-dark.png' } });
+    await screen.findByRole('heading', { level: 1 });
+    const header = screen.getByRole('banner');
+    expect(header.querySelector('img[src="https://example.com/wide.png"]')).toHaveClass('mantine-dark-hidden');
+    expect(header.querySelector('img[src="https://example.com/wide-dark.png"]')).toHaveClass('mantine-light-hidden');
+  });
+
   it('filters the menu by category chip', async () => {
     show(fullShop());
     const menu = await screen.findByRole('region', { name: 'Menu' });

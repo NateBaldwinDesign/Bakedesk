@@ -47,7 +47,7 @@ import classes from './Storefront.module.css';
 import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
 import { usePreloadStorefrontCode } from './usePreloadStorefrontCode';
 import { BakeryLoader } from '../components/BakeryLoader';
-import { DecorSides, decorSides, SectionIcon, Separator, type DecorKey } from './decor';
+import { DecorSides, decorSides, SectionIcon, Separator, useDecorParallax, type DecorKey } from './decor';
 
 const GoodSheet = lazy(() => import('./GoodSheet').then((module) => ({ default: module.GoodSheet })));
 const ReviewForm = lazy(() => import('./ReviewForm').then((module) => ({ default: module.ReviewForm })));
@@ -530,6 +530,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   useShopIcon(data?.shop.logoUrl ?? '');
   useMenuScroll(data !== undefined);
   usePreloadStorefrontCode(data !== undefined);
+  useDecorParallax();
   const goodLink = useGoodLink();
   const sheet = useGoodSheet();
 
@@ -640,6 +641,8 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
         name={shop.name}
         logoUrl={shop.headerLogoUrl ?? shop.logoUrl}
         wide={!!shop.headerLogoUrl && shop.headerLogoUrl !== shop.logoUrl}
+        darkLogoUrl={shop.headerLogoDarkUrl}
+        darkWide={!!shop.headerLogoDarkUrl && shop.headerLogoDarkUrl !== shop.logoUrl}
         showName={shop.headerNameOn}
         links={jumps}
       />

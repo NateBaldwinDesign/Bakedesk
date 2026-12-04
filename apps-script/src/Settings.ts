@@ -81,7 +81,7 @@ export function getSettings(env: ShopEnv): SettingsData {
 /* ---------- settings.save (D-033) ---------- */
 
 /** Keys only the script writes: counters, versions, Drive folders and picked files. */
-const MANAGED = /^(order_counter|script_version|schema_version|site_url|backup_last_at|drive_.*|logo_file_id|header_logo_file_id|cover_file_id|about_image_file_id)$/;
+const MANAGED = /^(order_counter|script_version|schema_version|site_url|backup_last_at|drive_.*|logo_file_id|header_logo_file_id|header_logo_2_file_id|cover_file_id|about_image_file_id)$/;
 
 type Rule = (value: string) => string;
 const refuse = (message: string): never => {
@@ -194,6 +194,7 @@ const RULES: Record<string, Rule> = {
   hero_logo_on: yesNo,
   hero_logo_shape: oneOf(...HERO_LOGO_SHAPES),
   header_logo: oneOf(...HEADER_LOGOS),
+  header_logo_dark: oneOf('', ...HEADER_LOGOS),
   header_name_on: yesNo,
   cta_on: yesNo,
   reviews_on: yesNo,

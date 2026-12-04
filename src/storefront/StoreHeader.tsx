@@ -33,6 +33,25 @@ export function NavLinks({ links, current, onPick, vertical = false }: { links: 
   );
 }
 
+/** One header logo. `name` is its alt text and title, blank when the shop name shows beside it. */
+function HeaderLogoImage({ src, name, wide, darkHidden, lightHidden }: { src: string; name: string; wide: boolean; darkHidden?: boolean; lightHidden?: boolean }) {
+  return (
+    <Image
+      src={src}
+      alt={name}
+      title={name || undefined}
+      w={wide ? 'auto' : 48}
+      h={48}
+      fit="contain"
+      radius="sm"
+      className={wide ? classes.logoWide : classes.logo}
+      data-wide={wide || undefined}
+      darkHidden={darkHidden}
+      lightHidden={lightHidden}
+    />
+  );
+}
+
 /**
  * The storefront's sticky top bar: logo, shop name, links to each section (SF-01) and the display switches (SF-04).
  * Phones get a menu button instead of the links, which opens them in a drawer. Its shadow fades in once the page scrolls.
@@ -42,8 +61,10 @@ export function StoreHeader({
   name,
   logoUrl,
   links,
+  darkLogoUrl,
   showName = true,
   wide = false,
+  darkWide = false,
 }: {
   name: string;
   logoUrl: string;
@@ -51,6 +72,9 @@ export function StoreHeader({
   showName?: boolean;
   /** A separate header logo, which may be wider than it is tall. */
   wide?: boolean;
+  /** A different logo for dark mode (SF-HEADER-02). */
+  darkLogoUrl?: string;
+  darkWide?: boolean;
 }) {
   const nameShown = showName || !logoUrl;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -65,18 +89,9 @@ export function StoreHeader({
         <Group gap="sm" wrap="nowrap" miw={0}>
           {/* The logo is silent beside the visible name, so screen readers hear the name once. */}
           {logoUrl && (
-            <Image
-              src={logoUrl}
-              alt={nameShown ? '' : name}
-              title={nameShown ? undefined : name}
-              w={wide ? 'auto' : 48}
-              h={48}
-              fit="contain"
-              radius="sm"
-              className={wide ? classes.logoWide : classes.logo}
-              data-wide={wide || undefined}
-            />
+            <HeaderLogoImage src={logoUrl} name={nameShown ? '' : name} wide={wide} darkHidden={!!darkLogoUrl} />
           )}
+          {logoUrl && darkLogoUrl && <HeaderLogoImage src={darkLogoUrl} name={nameShown ? '' : name} wide={darkWide} lightHidden />}
           {/* Plain text, not a heading: the hero holds the page's one H1 (D-098). */}
           {nameShown && <Text className={classes.shopName}>{name}</Text>}
         </Group>

@@ -10,7 +10,18 @@ import { useOnline } from '../../components/OfflineBanner';
 import { LOGO_ACCEPT, PhotoError, prepareLogo } from '../../components/photo';
 import type { SettingsData } from '../../logic/contracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
-import { headerLogoUrl, logoUrl, removeHeaderLogo, removeLogo, settingsKey, uploadHeaderLogo, uploadLogo } from './settingsApi';
+import {
+  headerLogo2Url,
+  headerLogoUrl,
+  logoUrl,
+  removeHeaderLogo,
+  removeHeaderLogo2,
+  removeLogo,
+  settingsKey,
+  uploadHeaderLogo,
+  uploadHeaderLogo2,
+  uploadLogo,
+} from './settingsApi';
 import { showSaved } from '../../components/savedToast';
 
 const errorText = (error: unknown) =>
@@ -29,10 +40,19 @@ const KINDS = {
   header: {
     title: 'Header logo',
     name: 'header logo',
-    help: 'Optional. A second logo just for the top of your storefront, like a wide one with your shop name in it. Pick which logo shows there under Storefront content.',
+    help: 'Optional. A logo just for the top of your storefront, like a wide one with your shop name in it. Pick which logo shows there in light and dark mode under Storefront content.',
     url: headerLogoUrl,
     upload: uploadHeaderLogo,
     remove: removeHeaderLogo,
+    size: { w: 192, h: 64 },
+  },
+  header2: {
+    title: 'Second header logo',
+    name: 'second header logo',
+    help: 'Optional. Another header logo, for example a light version that stands out in dark mode.',
+    url: headerLogo2Url,
+    upload: uploadHeaderLogo2,
+    remove: removeHeaderLogo2,
     size: { w: 192, h: 64 },
   },
 } as const;

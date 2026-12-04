@@ -1,4 +1,4 @@
-import { createContext, lazy, Suspense, useContext } from 'react';
+import { createContext, lazy, Suspense, useContext, useEffect } from 'react';
 import {
   IconBook,
   IconChefHat,
@@ -58,10 +58,63 @@ export function SectionIcon({ decorKey }: { decorKey: string | undefined }) {
   if (!decorKey || !side || !isDecorKey(decorKey)) return null;
   const Glyph = DECOR_ICON[decorKey];
   return (
-    <div className={`${classes.decor} ${classes.sectionIcon}`} data-side={side} data-decor={decorKey} aria-hidden>
+    <div className={`${classes.decor} ${classes.sectionIcon}`} data-side={side} data-decor={decorKey} data-parallax aria-hidden>
       <Glyph stroke={1.5} />
     </div>
   );
+}
+
+/** How much slower the icons scroll than the page: 0.25 means they move at three quarters of its speed. */
+export const PARALLAX_RATE = 0.25;
+
+/**
+ * How far down to push an icon so it scrolls slower than its section. Zero until the section first comes on screen
+ * (or at the top of the page, for sections already showing), so each icon starts where it is drawn.
+ */
+export function parallaxOffset({
+  sectionTop,
+  scrollY,
+  viewportHeight,
+  rate = PARALLAX_RATE,
+}: {
+  sectionTop: number;
+  scrollY: number;
+  viewportHeight: number;
+  rate?: number;
+}): number {
+  const start = Math.max(0, sectionTop - viewportHeight);
+  return Math.max(0, scrollY - start) * rate;
+}
+
+/** Moves every `[data-parallax]` icon as the page scrolls. Does nothing when the visitor asks for reduced motion. */
+export function useDecorParallax() {
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const scrollY = window.scrollY;
+      const viewportHeight = window.innerHeight;
+      document.querySelectorAll<HTMLElement>('[data-parallax]').forEach((icon) => {
+        const section = icon.parentElement;
+        if (!section) return;
+        const sectionTop = section.getBoundingClientRect().top + scrollY;
+        const offset = parallaxOffset({ sectionTop, scrollY, viewportHeight });
+        icon.style.setProperty('--bd-parallax', `${offset.toFixed(1)}px`);
+      });
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    return () => {
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
 }
 
 /** A fine double line with a wheat sprig in the middle. */
@@ -79,7 +132,7 @@ export function Separator() {
  */
 export function HeroArc({ size, icons = DEFAULT_HERO_ICONS }: { size: 'wide' | 'narrow'; icons?: HeroIcons }) {
   return (
-    <div className={`${classes.decor} ${classes.heroArc}`} data-arc={size} aria-hidden>
+    <div className={`${classes.decor} ${classes.heroArc}`} data-arc={size} data-parallax aria-hidden>
       <Suspense fallback={null}>
         <HeroArcIcons icons={icons} />
       </Suspense>

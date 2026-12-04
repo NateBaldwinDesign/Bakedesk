@@ -230,9 +230,24 @@ function ordering(env: ShopEnv, settings: Record<string, string>): Ordering {
   };
 }
 
+/** The picked header logo's link; a missing header logo falls back to the main logo (SF-HEADER-01, SF-HEADER-02). */
+function headerLogoUrl(settings: Record<string, string>, choice: string | undefined): string {
+  const main = photoUrl(settings.logo_file_id);
+  switch ((choice ?? '').trim()) {
+    case 'header':
+      return photoUrl(settings.header_logo_file_id) || main;
+    case 'header2':
+      return photoUrl(settings.header_logo_2_file_id) || main;
+    default:
+      return main;
+  }
+}
+
 function buildStorefront(env: ShopEnv): StorefrontData {
   const settings = readSettings(env);
   const today = shopToday(env, settings);
+  const headerLight = headerLogoUrl(settings, settings.header_logo);
+  const headerDark = (settings.header_logo_dark ?? '').trim() ? headerLogoUrl(settings, settings.header_logo_dark) : headerLight;
   const drops = readDrops(env, 'storefront.get');
   const locked = lockedGoodIds(drops, today);
   const rows = readGoods(env, 'storefront.get').rows;
@@ -279,8 +294,8 @@ function buildStorefront(env: ShopEnv): StorefrontData {
       paused: yes(settings.paused),
       currency: settings.currency || 'USD',
       logoUrl: photoUrl(settings.logo_file_id),
-      headerLogoUrl:
-        (settings.header_logo ?? '').trim() === 'header' ? photoUrl(settings.header_logo_file_id) || photoUrl(settings.logo_file_id) : photoUrl(settings.logo_file_id),
+      headerLogoUrl: headerLight,
+      headerLogoDarkUrl: headerDark === headerLight ? undefined : headerDark,
       headerNameOn: notOff(settings.header_name_on),
       coverUrl: photoUrl(settings.cover_file_id),
       aboutText: settings.about_text ?? '',

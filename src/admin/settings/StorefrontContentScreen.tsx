@@ -37,7 +37,7 @@ import { SheetSave } from '../../components/SheetSave';
 import { ShopHero } from './ShopHero';
 import { GallerySection } from './GallerySection';
 import { showInstantSaved, showSaved } from '../../components/savedToast';
-import { HERO_EYEBROW_MAX, HERO_LOCATION_MAX, heroLogoShapeOf } from '../../logic/storefrontContracts';
+import { HEADER_LOGOS, HERO_EYEBROW_MAX, HERO_LOCATION_MAX, heroLogoShapeOf, type HeaderLogo } from '../../logic/storefrontContracts';
 import { BakeryLoader } from '../../components/BakeryLoader';
 import { HeroIconsPicker } from '../../components/HeroIconsPicker';
 import { DEFAULT_HERO_ICONS, heroIconsCell, heroIconsOf, type HeroIcons } from '../../logic/heroIcons';
@@ -57,6 +57,26 @@ function savedLeadTime(value: string | undefined): number | string {
 /** The same words the storefront's quick facts use (StoreHero), so the switch says exactly what customers see. */
 const leadTimeFact = (days: number | string) => (Number(days) === 1 ? 'Order 1 day ahead' : `Order ${days} days ahead`);
 
+/* ---------- Header logo choices (SF-HEADER-01, SF-HEADER-02) ---------- */
+
+const headerLogoOf = (value: string | undefined): HeaderLogo | undefined => HEADER_LOGOS.find((logo) => logo === value?.trim());
+
+const HEADER_LOGO_CHOICES: { value: HeaderLogo; label: string; fileKey?: string }[] = [
+  { value: 'logo', label: 'Main logo' },
+  { value: 'header', label: 'Header logo', fileKey: 'header_logo_file_id' },
+  { value: 'header2', label: 'Second header logo', fileKey: 'header_logo_2_file_id' },
+];
+
+/** A header logo can be picked once it is uploaded under Brand. */
+function HeaderLogoRadios({ settings }: { settings: Record<string, string> }) {
+  return HEADER_LOGO_CHOICES.map(({ value, label, fileKey }) => {
+    const missing = !!fileKey && !settings[fileKey];
+    return (
+      <Radio key={value} value={value} label={label} disabled={missing} description={missing ? `Add a ${label.toLowerCase()} under Brand first.` : undefined} />
+    );
+  });
+}
+
 /* ---------- Top of the storefront, banner, policies, ordering and the special request panel ---------- */
 
 function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
@@ -66,7 +86,8 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   const form = useForm({
     initialValues: {
       headerNameOn: notOff(values.header_name_on),
-      headerLogo: values.header_logo === 'header' ? 'header' : 'logo',
+      headerLogo: headerLogoOf(values.header_logo) ?? 'logo',
+      headerLogoDark: headerLogoOf(values.header_logo_dark) ?? '',
       eyebrow: values.hero_eyebrow ?? '',
       heroIcons: heroIconsOf(values.hero_icons) ?? ([...DEFAULT_HERO_ICONS] as HeroIcons),
       headline: values.tagline ?? '',
@@ -116,6 +137,7 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         announcement_until: details.bannerUntil,
         header_name_on: details.headerNameOn ? 'TRUE' : 'FALSE',
         header_logo: details.headerLogo,
+        header_logo_dark: details.headerLogoDark,
         hero_eyebrow: details.eyebrow.trim(),
         hero_icons: details.heroIcons.join(',') === DEFAULT_HERO_ICONS.join(',') ? '' : heroIconsCell(details.heroIcons),
         tagline: details.headline.trim(),
@@ -158,15 +180,15 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
             description="Turn this off if your logo already spells out your shop name. Your name always shows when there is no logo."
             {...form.getInputProps('headerNameOn', { type: 'checkbox' })}
           />
-          <Radio.Group label="Logo in the header" {...form.getInputProps('headerLogo')}>
+          <Radio.Group label="Logo in light mode" {...form.getInputProps('headerLogo')}>
             <Stack gap="xs" mt="xs">
-              <Radio value="logo" label="Main logo" />
-              <Radio
-                value="header"
-                label="Header logo"
-                description={values.header_logo_file_id ? undefined : 'Add a header logo under Brand first.'}
-                disabled={!values.header_logo_file_id}
-              />
+              <HeaderLogoRadios settings={values} />
+            </Stack>
+          </Radio.Group>
+          <Radio.Group label="Logo in dark mode" {...form.getInputProps('headerLogoDark')}>
+            <Stack gap="xs" mt="xs">
+              <Radio value="" label="Same as light mode" />
+              <HeaderLogoRadios settings={values} />
             </Stack>
           </Radio.Group>
         </Stack>

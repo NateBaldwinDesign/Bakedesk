@@ -37,4 +37,18 @@ describe('StoreHeader', () => {
     renderWithProviders(<StoreHeader name="Crumb & Co" logoUrl="" showName={false} links={[]} />);
     expect(screen.getByText('Crumb & Co')).toBeInTheDocument();
   });
+
+  it.each(['light', 'dark'] as const)('shows the light logo only in light mode and the dark logo only in dark mode (SF-HEADER-02, %s)', (colorScheme) => {
+    renderWithProviders(
+      <StoreHeader name="Crumb & Co" logoUrl="https://example.com/light.png" darkLogoUrl="https://example.com/dark.png" showName={false} wide links={[]} />,
+      { colorScheme },
+    );
+    const banner = screen.getByRole('banner');
+    const light = banner.querySelector('img[src="https://example.com/light.png"]');
+    const dark = banner.querySelector('img[src="https://example.com/dark.png"]');
+    expect(light).toHaveClass('mantine-dark-hidden');
+    expect(dark).toHaveClass('mantine-light-hidden');
+    expect(light).toHaveAttribute('alt', 'Crumb & Co');
+    expect(dark).toHaveAttribute('alt', 'Crumb & Co');
+  });
 });

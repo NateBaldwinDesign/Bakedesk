@@ -127,6 +127,31 @@ describe('storefront.get (P5-T01)', () => {
     expect(env.tabs.readRows('Settings').find((row) => row.key === 'header_name_on')?.public).toMatch(/TRUE/i);
   });
 
+  it('sends a separate dark mode header logo, or none when it matches light mode (SF-HEADER-02)', async () => {
+    const { env, call, visit } = await shop();
+    const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    call('settings.uploadLogo', { image: PNG });
+    call('settings.uploadHeaderLogo', { image: PNG });
+    call('settings.uploadHeaderLogo2', { image: PNG });
+    const id = (key: string) => env.tabs.readRows('Settings').find((row) => row.key === key)?.value ?? '';
+    expect(visit().shop.headerLogoDarkUrl).toBeUndefined();
+
+    expect(call('settings.save', { values: { header_logo: 'header', header_logo_dark: 'header2' } }).ok).toBe(true);
+    expect(visit().shop.headerLogoUrl).toContain(id('header_logo_file_id'));
+    expect(visit().shop.headerLogoDarkUrl).toContain(id('header_logo_2_file_id'));
+
+    expect(call('settings.save', { values: { header_logo: 'header2', header_logo_dark: 'logo' } }).ok).toBe(true);
+    expect(visit().shop.headerLogoUrl).toContain(id('header_logo_2_file_id'));
+    expect(visit().shop.headerLogoDarkUrl).toBe(visit().shop.logoUrl);
+
+    expect(call('settings.save', { values: { header_logo_dark: '' } }).ok).toBe(true);
+    expect(visit().shop.headerLogoDarkUrl).toBeUndefined();
+    expect(call('settings.save', { values: { header_logo_dark: 'header' } }).ok).toBe(true);
+    call('settings.removeHeaderLogo', {});
+    expect(visit().shop.headerLogoDarkUrl).toBe(visit().shop.logoUrl);
+    expect(call('settings.save', { values: { header_logo_dark: 'night' } }).ok).toBe(false);
+  });
+
   it('never sends the baker’s email or phone (D-130)', async () => {
     const { env, call, visit } = await shop();
     expect(call('settings.save', { values: { contact_email: 'hello@crumb.example', contact_phone: '(555) 123-4567' } }).ok).toBe(true);

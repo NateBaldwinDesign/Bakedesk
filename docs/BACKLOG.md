@@ -26,6 +26,13 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Human check:** on iPhone in light and dark: one good per row; View item easy to see; chicken icon faint and cropped inside the colored panel; hero arc icons visible under the words.
 - **Depends on:** SF-C2-01.
 
+### SF-HEADER-02 Light and dark mode header logos ✅ Done
+- **Goal:** the storefront header can show a different logo in dark mode.
+- **Files:** `src/logic/schema.ts`, `storefrontContracts.ts`, `actionKinds.ts`; `apps-script/src/ShopPhotos.ts`, `Settings.ts`, `Storefront.ts`, `Main.ts` (0.71.0); `src/admin/settings/settingsApi.ts`, `ShopLogo.tsx`, `BrandScreen.tsx`, `StorefrontContentScreen.tsx`; `src/storefront/StoreHeader.tsx`, `Storefront.tsx`; tests.
+- **Acceptance:** Brand has **Header logo** and **Second header logo** uploads (`header_logo_2_file_id`, `settings.uploadHeaderLogo2` / `settings.removeHeaderLogo2`, owner only). Storefront content > Header has **Logo in light mode** (`header_logo`: Main, Header or Second header) and **Logo in dark mode** (`header_logo_dark`: blank for Same as light mode, or any of the three); a header logo can only be picked once uploaded. The script sends `headerLogoDarkUrl` only when it differs from the light one, falling back to the main logo when a picked header logo is gone. The header swaps logos with CSS when the display mode changes; each logo keeps the SF-HEADER-01 alt text rule.
+- **Human check:** paste script 0.71.0 and update the deployment. Upload two header logos, pick one for light and the other for dark; switch the storefront between light and dark on iPhone and check the right logo shows.
+- **Depends on:** SF-HEADER-01.
+
 ### SF-HEADER-01 Header logo and shop name choices ✅ Done
 - **Goal:** the baker can hide the shop name in the storefront header and use a separate header logo.
 - **Skills:** apps-script-endpoint, sheet-schema-change, mantine-ui, security-review, release-and-report.

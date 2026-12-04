@@ -1,5 +1,9 @@
 # Changelog
 
+## Shop script 0.71.0
+
+- A second header logo under **Settings > Brand**, and separate header logo choices for light and dark mode under **Settings > Storefront content > Header** (SF-HEADER-02). Dark mode uses the light mode logo unless the baker picks another. Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed: saving adds the settings.
+
 ## Shop script 0.70.0
 
 - The baker can upload a second, header-only logo under **Settings > Brand**, then pick which logo shows at the top of the storefront and whether the shop name shows beside it under **Settings > Storefront content > Header** (SF-HEADER-01). Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed: saving adds the settings.

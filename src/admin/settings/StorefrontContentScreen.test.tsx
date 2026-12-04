@@ -85,6 +85,7 @@ describe('StorefrontContentScreen', () => {
     expect(savedValues(shop)).toEqual({
       header_name_on: 'TRUE',
       header_logo: 'logo',
+      header_logo_dark: '',
       default_pickup_address: '12 Oak St',
       delivery_on: 'TRUE',
       terms_text: 'No refunds after baking.',
@@ -212,22 +213,30 @@ describe('StorefrontContentScreen', () => {
     renderScreen();
     const name = await screen.findByRole('switch', { name: /Show your shop name in the header/ });
     expect(name).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'Main logo' })).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'Header logo' })).toBeDisabled();
+    const light = screen.getByRole('radiogroup', { name: 'Logo in light mode' });
+    const dark = screen.getByRole('radiogroup', { name: 'Logo in dark mode' });
+    expect(within(light).getByRole('radio', { name: 'Main logo' })).toBeChecked();
+    expect(within(light).getByRole('radio', { name: /^Header logo/ })).toBeDisabled();
+    expect(within(light).getByRole('radio', { name: /^Second header logo/ })).toBeDisabled();
+    expect(within(dark).getByRole('radio', { name: 'Same as light mode' })).toBeChecked();
+    expect(within(dark).getByRole('radio', { name: /^Second header logo/ })).toBeDisabled();
     await userEvent.click(name);
     await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
     expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
-    expect(savedValues(shop)).toMatchObject({ header_name_on: 'FALSE', header_logo: 'logo' });
+    expect(savedValues(shop)).toMatchObject({ header_name_on: 'FALSE', header_logo: 'logo', header_logo_dark: '' });
   });
 
-  it('picks the header logo once Brand has one (SF-HEADER-01)', async () => {
-    const withHeaderLogo = settings({ header_logo_file_id: 'header_logo_000000000000000' });
-    const shop = stubShop({ 'settings.get': ok(withHeaderLogo), 'faq.list': ok({ faq: [] }), 'settings.save': ok(withHeaderLogo) });
-    renderScreen();
-    await userEvent.click(await screen.findByRole('radio', { name: 'Header logo' }));
+  it.each(['light', 'dark'] as const)('picks a header logo for light mode and another for dark mode once Brand has them (SF-HEADER-02, %s)', async (colorScheme) => {
+    const withHeaderLogos = settings({ header_logo_file_id: 'header_logo_000000000000000', header_logo_2_file_id: 'header_logo_200000000000000' });
+    const shop = stubShop({ 'settings.get': ok(withHeaderLogos), 'faq.list': ok({ faq: [] }), 'settings.save': ok(withHeaderLogos) });
+    renderScreen({ colorScheme });
+    const light = await screen.findByRole('radiogroup', { name: 'Logo in light mode' });
+    await userEvent.click(within(light).getByRole('radio', { name: 'Header logo' }));
+    const dark = screen.getByRole('radiogroup', { name: 'Logo in dark mode' });
+    await userEvent.click(within(dark).getByRole('radio', { name: 'Second header logo' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
     expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
-    expect(savedValues(shop)).toMatchObject({ header_name_on: 'TRUE', header_logo: 'header' });
+    expect(savedValues(shop)).toMatchObject({ header_name_on: 'TRUE', header_logo: 'header', header_logo_dark: 'header2' });
   });
 
   it('hides the panel words when the special request panel is off, and needs a whole number of days', async () => {

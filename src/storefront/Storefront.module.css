@@ -783,6 +783,9 @@
   pointer-events: none;
   color: var(--bd-color-accent);
   opacity: 0.05;
+  /* Parallax: decor.tsx sets --bd-parallax as the page scrolls. `translate` leaves each icon's tilt alone. */
+  translate: 0 var(--bd-parallax, 0px);
+  will-change: translate;
 }
 
 :global(:where(:root[data-mantine-color-scheme='dark'])) .decor {

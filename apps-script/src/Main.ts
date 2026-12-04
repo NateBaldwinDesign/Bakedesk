@@ -28,10 +28,12 @@ import { getSettings, pingShopName, saveSettings } from './Settings';
 import {
   removeAboutPhoto,
   removeHeaderLogo,
+  removeHeaderLogo2,
   removeHero,
   removeLogo,
   uploadAboutPhoto,
   uploadHeaderLogo,
+  uploadHeaderLogo2,
   uploadHero,
   uploadLogo,
 } from './ShopPhotos';
@@ -61,7 +63,7 @@ import { checkConflict } from './Conflicts';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.70.0';
+export const SCRIPT_VERSION = '0.71.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -99,6 +101,8 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'settings.removeLogo': (payload, env) => removeLogo(payload, env),
   'settings.uploadHeaderLogo': (payload, env) => uploadHeaderLogo(payload, env),
   'settings.removeHeaderLogo': (payload, env) => removeHeaderLogo(payload, env),
+  'settings.uploadHeaderLogo2': (payload, env) => uploadHeaderLogo2(payload, env),
+  'settings.removeHeaderLogo2': (payload, env) => removeHeaderLogo2(payload, env),
   'settings.uploadHero': (payload, env) => uploadHero(payload, env),
   'settings.removeHero': (payload, env) => removeHero(payload, env),
   'settings.uploadAboutPhoto': (payload, env) => uploadAboutPhoto(payload, env),

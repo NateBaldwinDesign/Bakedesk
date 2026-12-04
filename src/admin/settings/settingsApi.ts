@@ -21,6 +21,9 @@ export const logoUrl = (settings: Record<string, string>): string => photoUrl(se
 /** The optional storefront header logo's picture link, or '' when Settings has none (SF-HEADER-01). */
 export const headerLogoUrl = (settings: Record<string, string>): string => photoUrl(settings.header_logo_file_id);
 
+/** The second header logo's picture link, for example a dark mode version (SF-HEADER-02). */
+export const headerLogo2Url = (settings: Record<string, string>): string => photoUrl(settings.header_logo_2_file_id);
+
 /** The storefront hero image's link, or '' when Settings has none (SF-02). It is saved as `cover_file_id`. */
 export const heroUrl = (settings: Record<string, string>): string => photoUrl(settings.cover_file_id);
 
@@ -41,6 +44,12 @@ export const uploadHeaderLogo = async (shopId: string, payload: SettingsUploadLo
 
 export const removeHeaderLogo = async (shopId: string) =>
   (await adminCall(shopId, 'settings.removeHeaderLogo', { schema: settingsDataSchema, payload: {} })).data;
+
+export const uploadHeaderLogo2 = async (shopId: string, payload: SettingsUploadLogoInput) =>
+  (await adminCall(shopId, 'settings.uploadHeaderLogo2', { schema: settingsDataSchema, payload })).data;
+
+export const removeHeaderLogo2 = async (shopId: string) =>
+  (await adminCall(shopId, 'settings.removeHeaderLogo2', { schema: settingsDataSchema, payload: {} })).data;
 
 export const uploadHero = async (shopId: string, payload: SettingsUploadHeroInput) =>
   (await adminCall(shopId, 'settings.uploadHero', { schema: settingsDataSchema, payload })).data;
