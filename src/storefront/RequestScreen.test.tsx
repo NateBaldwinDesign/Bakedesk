@@ -38,7 +38,6 @@ const pie: PublicGood = {
   tagIds: [],
   ingredients: [],
   boxContents: [],
-  lookOnly: false,
   comingSoon: false,
   inBoxes: [],
 };

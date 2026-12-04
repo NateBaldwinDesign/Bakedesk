@@ -10,6 +10,15 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 ## Done
 
+### BOX-03 Boxes open like goods; drops set their goods' visibility ✅ Done
+- **Goal:** a box opens like a good and lists its goods, each with a preview and **Back to box**; goods can stay Hidden and the drop shows and sells them, with the drop's settings shown read-only in the good editor.
+- **Spec files:** Section 10.1 (storefront), Section 7 (Goods); D-137, D-139, D-142.
+- **Skills:** shared-logic-tdd, apps-script-endpoint, storefront-and-invoice, admin-screen, mantine-ui, security-review, release-and-report.
+- **Files:** `src/logic/drops.ts`, `goodsBulk.ts`, `boxes.ts`, `storefrontContracts.ts`; `apps-script/src/Storefront.ts`, `Goods.ts`, `Main.ts`; `src/storefront/GoodSheet.tsx`, `Storefront.tsx`, `goodAction.ts`, `GoodCard.tsx`, `goodLabels.ts`, `Storefront.module.css`; `src/admin/drops/dropsApi.ts`; `src/admin/goods/GoodEditorScreen.tsx`, `BulkEditScreen.tsx`; tests and docs.
+- **Acceptance:** a box card opens its panel with Add to order; **In this box** lists its goods; a good's preview shows no price or Add to order, and **Back to box** keeps the quantity and note. Hidden or not-for-sale goods in an upcoming or open drop show on the storefront; upcoming ones open with no Add to order; archived ones never show. The good editor shows **In a drop** and locks Status, For sale and Offer it on; the script refuses those changes and bulk edit skips them. **Part of a box** cards are gone. Script 0.62.0.
+- **Human check:** paste script 0.62.0 and deploy. On iPhone in light and dark: set the Holiday cookies box and its cookies to Hidden and add the box to a drop; open the storefront, open the box, tap a cookie, check there's no price or Add to order, tap Back to box; open a good in an upcoming drop; in the admin, open a cookie and check the In a drop card and locked fields; try bulk-changing its Status and check it's skipped.
+- **Depends on:** BOX-02, DR-01 (done).
+
 ### BRAND-01 Annathan Farms colors, icon and titles from the first load ✅ Done
 - **Goal:** a first visit to shop.annathanfarms.com shows the shop's own colors and logo icon right away, and tabs say "Shop Annathan Farms" (storefront) and "Annathan Farms - Admin" (admin).
 - **Spec files:** Sections 11 (icons, manifest) and 15 (default theme); D-019, D-135, D-136, D-140.
@@ -300,6 +309,11 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Goal:** fix the findings in `.impeccable/audit/2026-11-30T18-10-13Z__src-admin.md` that fit Phase 1.
 - **Done:** no "Phase N" words in the app; standalone pages have an h1; plainer "This site isn't linked to your shop yet" copy; View storefront moved to the admin header; sign-out asks first; the pairing code has a Copy button and a live countdown; Orders shows a "Getting your shop ready" checklist until the shop script says setup is complete.
 - **Not done, owner decision needed:** "Signed in as (email)". The shop script never sends the owner's email back (security rules), so showing it means changing that rule.
+
+### GOODS-DELETE-01 Delete archived goods and boxes ✅ Done
+- **Problem:** goods and boxes could only be archived, never deleted.
+- **Done:** an archived good or box shows a **Delete** card at the bottom of Sale settings; it asks first, then removes it (D-141). The script (0.61.0, `apps-script/src/DeleteGood.ts`) refuses one still in a box, a drop that isn't over, or an unfinished order, and sends its photo and recipe Doc to the Drive trash. Tests in `DeleteGood.test.ts` and `Goods.test.tsx`.
+- **Owner check:** paste script 0.61.0 and deploy. On iPhone, in light and dark mode: archive a test good, save, delete it, and confirm it leaves Goods and its photo is in the Drive trash.
 
 ### FIX-LEAVE No "Leave without saving?" after Save ✅ Done
 - **Problem:** saving a change to a good, drop or order asked "Leave without saving?" even though the save went through. Save marked the form saved and moved to the list in the same moment, before the leave check caught up.

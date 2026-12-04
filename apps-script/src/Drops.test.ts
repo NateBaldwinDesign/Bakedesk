@@ -235,7 +235,7 @@ describe('storefront.get with drops (BK-02)', () => {
     ]);
   });
 
-  it('shows the goods in a drop’s box to look at, and refuses orders for them (BOX-02)', async () => {
+  it('shows a drop’s box with its goods inside it, and refuses orders for those goods alone (BOX-02, BOX-03)', async () => {
     const { env, saved, order } = await shop();
     env.tabs.appendRows('Goods', [{ good_id: 'b1', name: 'Cookie box', price: '20', kind: 'box', sort: '5' }]);
     env.tabs.appendRows('BoxContents', [
@@ -245,26 +245,44 @@ describe('storefront.get with drops (BK-02)', () => {
     const dropId = saved({ goods: [{ goodId: 'b1', minQty: null, maxQty: null, qty: null }] }).drops[0]?.dropId ?? '';
     const reply = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);
     const drop = reply.ok ? storefrontDataSchema.parse(reply.data).drops?.[0] : undefined;
-    expect(drop?.goods).toEqual([
-      expect.objectContaining({ goodId: 'b1', lookOnly: false, comingSoon: false }),
-      expect.objectContaining({ goodId: 'g1', lookOnly: true, comingSoon: false, inBoxes: ['Cookie box'] }),
-      expect.objectContaining({ goodId: 'g4', lookOnly: true, inBoxes: ['Cookie box'] }),
-    ]);
+    expect(drop?.goods).toEqual([expect.objectContaining({ goodId: 'b1', comingSoon: false })]);
+    expect(drop?.goods[0]?.boxContents.map((item) => item.goodId)).toEqual(['g1', 'g4']);
     expect(order({ dropId, lines: [{ goodId: 'g1', qty: 12, note: '' }] }).ok).toBe(false);
     expect(order({ dropId, lines: [{ goodId: 'b1', qty: 1, note: '' }] }).ok).toBe(true);
   });
 
-  it('shows an upcoming drop as Coming soon, box goods included, without letting anyone order yet', async () => {
+  it('lets the drop decide: Hidden and not-for-sale goods in it show and sell, Archived ones never (BOX-03)', async () => {
+    const { env, saved, order } = await shop();
+    env.tabs.appendRows('Goods', [
+      { good_id: 'b1', name: 'Cookie box', price: '20', kind: 'box', sort: '5', status: 'Hidden' },
+      { good_id: 'g5', name: 'Fudge', price: '4', sort: '6', sellable: 'FALSE' },
+    ]);
+    env.tabs.appendRows('BoxContents', [{ box_id: 'b1', line_no: '1', good_id: 'g4', qty: '2' }]);
+    const dropId =
+      saved({ goods: [{ goodId: 'b1', minQty: null, maxQty: null, qty: null }, { goodId: 'g5', minQty: null, maxQty: null, qty: null }] }).drops[0]?.dropId ?? '';
+    const visit = () => {
+      env.cache.remove(STOREFRONT_CACHE_KEY);
+      const reply = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);
+      return reply.ok ? storefrontDataSchema.parse(reply.data) : null;
+    };
+    expect(visit()?.drops?.[0]?.goods.map((good) => good.goodId)).toEqual(['b1', 'g5']);
+    expect(order({ dropId, lines: [{ goodId: 'b1', qty: 1, note: '' }, { goodId: 'g5', qty: 1, note: '' }] }).ok).toBe(true);
+    // Outside the drop the Hidden box stays off the menu.
+    expect(visit()?.goods.map((good) => good.goodId)).not.toContain('b1');
+    const index = env.tabs.readRows('Goods').findIndex((row) => row.good_id === 'g5');
+    env.tabs.updateCells('Goods', index, { status: 'Archived' });
+    expect(visit()?.drops?.[0]?.goods.map((good) => good.goodId)).toEqual(['b1']);
+    expect(order({ dropId, lines: [{ goodId: 'g5', qty: 1, note: '' }] }).ok).toBe(false);
+  });
+
+  it('shows an upcoming drop as Coming soon, box included, without letting anyone order yet', async () => {
     const { env, saved } = await shop();
     env.tabs.appendRows('Goods', [{ good_id: 'b1', name: 'Cookie box', price: '20', kind: 'box', sort: '5' }]);
     env.tabs.appendRows('BoxContents', [{ box_id: 'b1', line_no: '1', good_id: 'g4', qty: '2' }]);
     saved({ opensOn: '2026-12-01', closesOn: '2026-12-01', pickupDate: '2026-12-03', goods: [{ goodId: 'b1', minQty: null, maxQty: null, qty: null }] });
     const reply = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);
     const data = reply.ok ? storefrontDataSchema.parse(reply.data) : null;
-    expect(data?.drops?.[0]?.goods).toEqual([
-      expect.objectContaining({ goodId: 'b1', comingSoon: true }),
-      expect.objectContaining({ goodId: 'g4', lookOnly: true, comingSoon: true }),
-    ]);
+    expect(data?.drops?.[0]?.goods).toEqual([expect.objectContaining({ goodId: 'b1', comingSoon: true })]);
   });
 
   it('shows an upcoming drop without letting anyone order yet', async () => {

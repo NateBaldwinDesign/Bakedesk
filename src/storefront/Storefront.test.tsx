@@ -6,7 +6,7 @@ import { notifications } from '@mantine/notifications';
 import { renderWithProviders } from '../../tests/renderWithProviders';
 import { fail, ok, sentRequests, stubShop } from '../../tests/fakeShop';
 import { buildShopTheme, DEFAULT_ACCENT } from '../logic/theme';
-import type { PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
+import type { BoxItem, PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
 import { Storefront } from './Storefront';
 import { heroFacts } from './StoreHero';
 import { CartSheet } from './RequestSheets';
@@ -38,7 +38,6 @@ const good = (overrides: Partial<PublicGood>): PublicGood => ({
   tagIds: [],
   ingredients: [],
   boxContents: [],
-  lookOnly: false,
   comingSoon: false,
   inBoxes: [],
   ...overrides,
@@ -725,32 +724,50 @@ describe('Good page details (BK-08)', () => {
     await waitFor(() => expect(screen.getByText('Flour, Butter, Chocolate')).toBeVisible());
   });
 
-  it('shows what is in a box (BOX-01)', async () => {
-    const data = cookieShop();
-    data.goods[0] = { ...data.goods[0]!, boxContents: [{ name: 'Chocolate chip', qty: 4 }, { name: 'Snickerdoodle', qty: 2 }] };
-    show(data, {}, {}, '/?good=g1');
-    const panel = await screen.findByRole('dialog', { name: 'Chocolate Chip' });
-    expect(within(panel).getByText(/In this box:/).parentElement).toHaveTextContent('In this box: 4 Chocolate chip, 2 Snickerdoodle');
+  const boxItem = (goodId: string, name: string, qty: number, more: Partial<BoxItem> = {}): BoxItem => ({
+    goodId,
+    name,
+    qty,
+    imageUrl: '',
+    description: '',
+    tagIds: [],
+    allergens: '',
+    ingredients: [],
+    ...more,
   });
 
   it.each([
     ['light', undefined],
     ['dark', '#2255AA'],
-  ] as const)('shows a box’s flavor to look at, with nothing to order or message (BOX-02, %s mode)', async (colorScheme, accent) => {
+  ] as const)('lists what is in a box and previews each good with Back to box (BOX-03, %s mode)', async (colorScheme, accent) => {
     const data = cookieShop();
-    data.goods[0] = { ...data.goods[0]!, lookOnly: true, inBoxes: ['Cookie box'], ingredients: ['Flour'] };
-    show(data, { colorScheme, accent });
-    const menu = await screen.findByRole('region', { name: 'Menu' });
-    expect(within(menu).getByRole('link', { name: /Chocolate Chip/ })).toHaveTextContent('Part of a box');
-    await userEvent.click(within(menu).getByRole('link', { name: /Chocolate Chip/ }));
+    data.tags = [{ tagId: 't1', name: 'Gluten free' }];
+    data.goods[0] = {
+      ...data.goods[0]!,
+      boxContents: [
+        boxItem('c1', 'Snickerdoodle', 4, { description: 'Cinnamon sugar.', tagIds: ['t1'], allergens: 'Wheat', ingredients: ['Cinnamon'] }),
+        boxItem('c2', 'Gingerbread', 2),
+      ],
+    };
+    show(data, { colorScheme, accent }, {}, '/?good=g1');
     const panel = await screen.findByRole('dialog', { name: 'Chocolate Chip' });
-    expect(within(panel).getByRole('status')).toHaveTextContent('Only sold in the Cookie box');
-    expect(within(panel).getByText(/Comes in:/).parentElement).toHaveTextContent('Comes in: Cookie box');
-    expect(within(panel).queryByText(/Quantity available/)).not.toBeInTheDocument();
-    expect(within(panel).queryByRole('button', { name: /Add to order/ })).not.toBeInTheDocument();
-    expect(within(panel).queryByRole('button', { name: /Message/ })).not.toBeInTheDocument();
-    expect(within(panel).queryByRole('spinbutton')).not.toBeInTheDocument();
-    expect(within(panel).getByRole('button', { name: 'Ingredients' })).toBeInTheDocument();
+    expect(within(panel).getByRole('heading', { name: 'In this box' })).toBeInTheDocument();
+    await userEvent.type(within(panel).getByRole('textbox', { name: 'Note for the baker (optional)' }), 'No nuts');
+    await userEvent.click(within(panel).getByRole('button', { name: '4 Snickerdoodle' }));
+
+    const preview = await screen.findByRole('dialog', { name: 'Snickerdoodle' });
+    expect(within(preview).getByText('Cinnamon sugar.')).toBeInTheDocument();
+    expect(within(within(preview).getByLabelText('Tags')).getByText('Gluten free')).toBeInTheDocument();
+    expect(within(preview).getByText('Wheat')).toBeInTheDocument();
+    expect(within(preview).getByRole('button', { name: 'Ingredients' })).toBeInTheDocument();
+    expect(within(preview).queryByText('$18.00 / dozen')).not.toBeInTheDocument();
+    expect(within(preview).queryByRole('button', { name: /Add to order/ })).not.toBeInTheDocument();
+    expect(within(preview).queryByRole('textbox', { name: /How many/ })).not.toBeInTheDocument();
+
+    await userEvent.click(within(preview).getByRole('button', { name: 'Back to box' }));
+    const box = await screen.findByRole('dialog', { name: 'Chocolate Chip' });
+    expect(within(box).getByRole('textbox', { name: 'Note for the baker (optional)' })).toHaveValue('No nuts');
+    expect(within(box).getByRole('button', { name: /Add to order/ })).toBeInTheDocument();
   });
 
   it('marks a good that starts later Coming soon on its card and panel (BOX-02)', async () => {
@@ -897,7 +914,7 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
     expect(screen.getByRole('group', { name: 'Your cart' })).toBeInTheDocument();
   });
 
-  it('shows an upcoming drop as a Coming soon section under the usual hero, without letting its goods be ordered', async () => {
+  it('shows an upcoming drop as a Coming soon section under the usual hero; its goods open but can’t be ordered yet (BOX-03)', async () => {
     show({ ...noNews(), drops: [drop({ state: 'upcoming', opensOn: '2026-12-02' })] });
     const teaser = await screen.findByRole('region', { name: 'Holiday pies' });
     expect(within(teaser).getByText('Coming soon')).toBeInTheDocument();
@@ -905,11 +922,14 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
     expect(within(teaser).getByText('Orders open Wednesday, December 2 · Pickup Monday, December 7')).toBeInTheDocument();
     expect(within(teaser).getByText('Pies for the holidays!')).toBeInTheDocument();
     expect(within(teaser).getByText('Pecan pie')).toBeInTheDocument();
-    expect(within(teaser).queryByRole('link')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'See what’s coming' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('status', { name: 'News' })).toHaveTextContent('Holiday pies · Orders open Wednesday, December 2');
     expect(within(screen.getByRole('region', { name: 'Menu' })).getByRole('link', { name: /Apple Pie/ })).toBeInTheDocument();
+    await userEvent.click(within(teaser).getByRole('link', { name: /Pecan pie/ }));
+    const panel = await screen.findByRole('dialog', { name: 'Pecan pie' });
+    expect(within(panel).getByRole('status')).toHaveTextContent('Orders open Wednesday, December 2');
+    expect(within(panel).queryByRole('button', { name: /Add to order/ })).not.toBeInTheDocument();
   });
 
   describe.each(['light', 'dark'] as const)('a drop’s own colors in %s mode (DR-02)', (colorScheme) => {

@@ -17,10 +17,15 @@ export function dropDatesProblem(drop: Pick<Drop, 'opensOn' | 'closesOn' | 'pick
   return null;
 }
 
-/** The good as the drop sells it: the drop's min and max win, and it sells on the pickup day whatever its own days. */
-export function dropGood(good: Good, item: DropItem): Good {
+/**
+ * The good as the drop sells it: the drop's min and max win, and it sells on the pickup day whatever its own days.
+ * The drop decides what it sells (BOX-03), so a Hidden or not-for-sale good sells here too; an Archived one never does.
+ */
+export function dropGood<T extends Good>(good: T, item: DropItem): T {
   return {
     ...good,
+    status: good.status === 'Archived' ? 'Archived' : 'Active',
+    sellable: true,
     minQty: item.minQty ?? good.minQty,
     maxQty: item.maxQty ?? good.maxQty,
     availableDates: [],
@@ -36,6 +41,11 @@ export function lockedGoodIds(drops: readonly Drop[], today: string): Set<string
     for (const item of drop.goods) locked.add(item.goodId);
   }
   return locked;
+}
+
+/** The upcoming or open drop that holds a good (BOX-03): it sets the good's status, sale and dates until it's over. */
+export function holdingDrop<D extends Drop>(drops: readonly D[], goodId: string, today: string): D | null {
+  return drops.find((drop) => dropState(drop, today) !== 'closed' && drop.goods.some((item) => item.goodId === goodId)) ?? null;
 }
 
 /** One drop at a time (DR-01): two drops overlap when either opens on or before the other's pickup day. */

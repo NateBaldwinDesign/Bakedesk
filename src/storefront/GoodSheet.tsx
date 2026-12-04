@@ -1,15 +1,18 @@
 /**
  * One good in the side panel (BK-08, SF-R09): photo, price, tags, description, when it's offered, how many are left,
- * allergens and ingredient names, then its quantity and note, with "Add to order" fixed at the bottom. Loaded only
- * when a customer opens a good, so the form parts stay out of the storefront's first load.
+ * allergens and ingredient names, then its quantity and note, with "Add to order" fixed at the bottom. A box lists
+ * what's in it; each item opens a preview with Back to box (BOX-03). Loaded only when a customer opens a good, so the
+ * form parts stay out of the storefront's first load.
  */
 import { useState, type ReactNode } from 'react';
-import { Accordion, AspectRatio, Badge, Button, Group, Image, NumberInput, Stack, Text, Textarea } from '@mantine/core';
+import { Accordion, AspectRatio, Avatar, Badge, Button, Group, Image, NumberInput, Stack, Text, Textarea, Title, UnstyledButton } from '@mantine/core';
+import { IconArrowLeft, IconChevronRight } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import { SidePanel } from '../components/SidePanel';
 import { formatCents } from '../components/formatMoney';
 import { longDate } from '../components/dates/formatDate';
-import type { PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
+import type { BoxItem, PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
+import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
 import { unitPrice } from '../logic/totals';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { qtyRules, snapQty, type CartItem } from './cart';
@@ -33,11 +36,81 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** Why a good can't be added right now (null when it can), and whether the customer may message about it (K5, K15, BOX-02). */
+/** The tag names to show, in the good's order, leaving out tags the storefront doesn't list. */
+function tagNamesOf(tagIds: readonly string[], data: StorefrontData): string[] {
+  const names = new Map(data.tags.map((tag) => [tag.tagId, tag.name]));
+  return tagIds.flatMap((tagId) => names.get(tagId) ?? []);
+}
+
+function Tags({ names }: { names: readonly string[] }) {
+  if (names.length === 0) return null;
+  return (
+    <Group gap="xs" aria-label="Tags">
+      {names.map((name) => (
+        <Badge key={name} variant="outline">
+          {name}
+        </Badge>
+      ))}
+    </Group>
+  );
+}
+
+function Ingredients({ names }: { names: readonly string[] }) {
+  if (names.length === 0) return null;
+  return (
+    <Accordion variant="contained">
+      <Accordion.Item value="ingredients">
+        <Accordion.Control>Ingredients</Accordion.Control>
+        <Accordion.Panel>
+          <Text className={classes.prose}>{names.join(', ')}</Text>
+        </Accordion.Panel>
+      </Accordion.Item>
+    </Accordion>
+  );
+}
+
+/** What's in a box, one row per good; tapping a row opens its preview (BOX-03). */
+function BoxContents({ items, onOpen }: { items: readonly BoxItem[]; onOpen: (goodId: string) => void }) {
+  return (
+    <Stack gap="xs">
+      <Title order={3} size="h5">
+        In this box
+      </Title>
+      {items.map((item) => (
+        <UnstyledButton key={item.goodId} className={classes.boxItem} onClick={() => onOpen(item.goodId)}>
+          <Group gap="sm" wrap="nowrap">
+            <Avatar src={item.imageUrl ? photoAtWidth(item.imageUrl, PHOTO_WIDTH.thumb) : null} alt="" radius="md" size="lg" />
+            <Text fw={600} className={classes.boxItemName}>
+              {item.qty} {item.name}
+            </Text>
+            <IconChevronRight size={20} aria-hidden />
+          </Group>
+        </UnstyledButton>
+      ))}
+    </Stack>
+  );
+}
+
+/** One good from a box, to look at only: no price and nothing to add (BOX-03). */
+function BoxItemPreview({ item, data }: { item: BoxItem; data: StorefrontData }) {
+  return (
+    <Stack gap="md">
+      {item.imageUrl && (
+        <AspectRatio ratio={4 / 3}>
+          <Image src={item.imageUrl} alt={item.name} radius="md" />
+        </AspectRatio>
+      )}
+      <Text c="dimmed">{item.qty} in this box</Text>
+      <Tags names={tagNamesOf(item.tagIds, data)} />
+      {item.description && <Text className={classes.prose}>{item.description}</Text>}
+      <Fact label="Allergens">{item.allergens.trim() || 'None'}</Fact>
+      <Ingredients names={item.ingredients} />
+    </Stack>
+  );
+}
+
+/** Why a good can't be added right now (null when it can), and whether the customer may message about it (K5, K15). */
 function closedReason(good: PublicGood, paused: boolean, action: GoodAction, dropReason: string | null) {
-  if (action === 'look_only') {
-    return { reason: good.inBoxes.length > 0 ? `Only sold in the ${listText(good.inBoxes)}` : 'Only sold in a box', canMessage: false };
-  }
   const rules = qtyRules(good);
   const soldOut = action === 'sold_out' || (rules.max !== null && rules.max < rules.min);
   const canMessage = action === 'message' && !soldOut && dropReason === null;
@@ -102,13 +175,12 @@ function GoodPanel({
   const [qty, setQty] = useState<number>(rules.min);
   const [note, setNote] = useState('');
   const [messaging, setMessaging] = useState(false);
+  const [previewId, setPreviewId] = useState<string | null>(null);
 
-  const action: GoodAction = good.lookOnly ? 'look_only' : drop ? 'order' : goodAction(good, data.ordering);
+  const action: GoodAction = drop ? 'order' : goodAction(good, data.ordering);
   const { reason, canMessage } = closedReason(good, data.shop.paused, action, drop && drop.state !== 'open' ? `Orders open ${longDate(drop.opensOn)}` : null);
   const price = unitPrice(good);
   const badge = goodNote(good, action);
-  const tagNames = new Map(data.tags.map((tag) => [tag.tagId, tag.name]));
-  const tags = good.tagIds.flatMap((tagId) => tagNames.get(tagId) ?? []);
   const offered = drop
     ? `Pickup ${longDate(drop.pickupDate)}. ${drop.state === 'open' ? `Order by ${longDate(drop.closesOn)}` : `Orders open ${longDate(drop.opensOn)}`}.`
     : offeredLabel(good, data.ordering.today, longDate);
@@ -136,6 +208,25 @@ function GoodPanel({
     </Button>
   );
 
+  // The box's quantity and note are kept while a customer looks inside it.
+  const preview = good.boxContents.find((item) => item.goodId === previewId);
+  if (preview) {
+    return (
+      <SidePanel
+        opened={opened}
+        onClose={onClose}
+        title={preview.name}
+        footer={
+          <Button onClick={() => setPreviewId(null)} fullWidth size="lg" variant="default" leftSection={<IconArrowLeft size={20} aria-hidden />}>
+            Back to box
+          </Button>
+        }
+      >
+        <BoxItemPreview item={preview} data={data} />
+      </SidePanel>
+    );
+  }
+
   return (
     <SidePanel opened={opened} onClose={onClose} title={good.name} footer={footer}>
       <Stack gap="section">
@@ -150,39 +241,20 @@ function GoodPanel({
               {priceLabel(good)}
             </Text>
             {badge && (
-              <Badge variant="light" color={badge.tone === 'accent' ? undefined : STATUS_COLOR[badge.tone]}>
+              <Badge variant="light" color={STATUS_COLOR[badge.tone]}>
                 {badge.label}
               </Badge>
             )}
           </Group>
-          {tags.length > 0 && (
-            <Group gap="xs" aria-label="Tags">
-              {tags.map((name) => (
-                <Badge key={name} variant="outline">
-                  {name}
-                </Badge>
-              ))}
-            </Group>
-          )}
+          <Tags names={tagNamesOf(good.tagIds, data)} />
           {good.description && <Text className={classes.prose}>{good.description}</Text>}
-          {good.boxContents.length > 0 && (
-            <Fact label="In this box">{good.boxContents.map((item) => `${item.qty} ${item.name}`).join(', ')}</Fact>
-          )}
           {good.inBoxes.length > 0 && <Fact label="Comes in">{listText(good.inBoxes)}</Fact>}
-          {!good.lookOnly && <Fact label={drop ? drop.name : 'Available'}>{offered}</Fact>}
-          {!good.lookOnly && <Fact label="Quantity available">{amountLabel(good)}</Fact>}
+          <Fact label={drop ? drop.name : 'Available'}>{offered}</Fact>
+          <Fact label="Quantity available">{amountLabel(good)}</Fact>
           <Fact label="Allergens">{good.allergens.trim() || 'None'}</Fact>
-          {good.ingredients.length > 0 && (
-            <Accordion variant="contained">
-              <Accordion.Item value="ingredients">
-                <Accordion.Control>Ingredients</Accordion.Control>
-                <Accordion.Panel>
-                  <Text className={classes.prose}>{good.ingredients.join(', ')}</Text>
-                </Accordion.Panel>
-              </Accordion.Item>
-            </Accordion>
-          )}
+          <Ingredients names={good.ingredients} />
         </Stack>
+        {good.boxContents.length > 0 && <BoxContents items={good.boxContents} onOpen={setPreviewId} />}
         {!reason && (
           <Stack gap="md">
             <NumberInput

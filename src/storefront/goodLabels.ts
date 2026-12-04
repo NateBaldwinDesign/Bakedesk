@@ -28,10 +28,9 @@ export function stockLabel(good: StockFields): string | null {
 }
 
 /** The one note on a good's card and panel, and its tone: why it can't be ordered, Coming soon, or how few are left (BK-03, BOX-02). */
-export function goodNote(good: PublicGood, action: GoodAction): { label: string; tone: 'error' | 'warning' | 'info' | 'accent' } | null {
+export function goodNote(good: PublicGood, action: GoodAction): { label: string; tone: 'error' | 'warning' | 'info' } | null {
   if (action === 'sold_out') return { label: 'Sold out', tone: 'error' };
   if (good.comingSoon) return { label: 'Coming soon', tone: 'info' };
-  if (action === 'look_only') return { label: 'Part of a box', tone: 'accent' };
   if (action === 'message') return { label: 'Message for availability', tone: 'info' };
   const stock = stockLabel(good);
   return stock ? { label: stock, tone: soldOut(good) ? 'error' : 'warning' } : null;

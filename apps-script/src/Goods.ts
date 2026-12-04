@@ -16,11 +16,14 @@ import {
 } from '../../src/logic/goodsContracts';
 import { boolCell, centsToDollars, dateCell, decimalCell, intCell, moneyCell, textCell } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
-import { clearStorefrontCache } from './Settings';
+import { clearStorefrontCache, readSettings } from './Settings';
+import { readDrops } from './Drops';
+import { shopToday } from './Schedule';
+import { holdingDrop } from '../../src/logic/drops';
 import { listCategories, listTags } from './SetupData';
 import { appendRow, logSkipped, newId, parsePayload, readTable, updateRow, type TableRead } from './Table';
 import { renameFolder } from './DriveFolders';
-import { applyBulkChanges } from '../../src/logic/goodsBulk';
+import { applyBulkChanges, dropHoldReason } from '../../src/logic/goodsBulk';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const listOf = (text: string) => text.split(/[,|]/).map((part) => part.trim()).filter((part) => part !== '');
@@ -238,6 +241,26 @@ function goodCells(good: GoodInput, tagIds: string[]) {
   };
 }
 
+const sameList = (a: readonly (string | number)[], b: readonly (string | number)[]) =>
+  [...new Set(a)].sort().join() === [...new Set(b)].sort().join();
+
+/** Status, For sale and Offer it on are the drop's to set until the drop is over (BOX-03, D-142). */
+function dropFieldsChanged(before: GoodRecord, after: Pick<GoodRecord, 'status' | 'sellable' | 'availableDates' | 'availableWeekdays'>): boolean {
+  return (
+    before.status !== after.status ||
+    before.sellable !== after.sellable ||
+    !sameList(before.availableDates, after.availableDates) ||
+    !sameList(before.availableWeekdays, after.availableWeekdays)
+  );
+}
+
+/** The name of the drop holding each good, or null. Closed drops hold nothing. */
+function dropHolds(env: ShopEnv, action: string): (goodId: string) => string | null {
+  const drops = readDrops(env, action);
+  const today = shopToday(env, readSettings(env));
+  return (goodId) => holdingDrop(drops, goodId, today)?.name ?? null;
+}
+
 export function saveGood(payload: unknown, env: ShopEnv): GoodsSaveData {
   const goodId = env.withLock(() => saveGoodLocked(payload, env));
   clearStorefrontCache(env);
@@ -265,6 +288,9 @@ export function saveGoodLocked(payload: unknown, env: ShopEnv): string {
   const tagIds = [...new Set(good.tagIds)].filter((id) => knownTags.has(id));
   const cells = { ...goodCells(good, tagIds), updated_at: stamp };
   if (goodId) {
+    const record = readGoods(env, 'goods.save').rows.find((row) => row.goodId === goodId);
+    const dropName = dropHolds(env, 'goods.save')(goodId);
+    if (record && dropName && dropFieldsChanged(record, good)) throw new ShopError('CONFLICT', dropHoldReason(dropName));
     const before = env.tabs.readRows('Goods').find((row) => (row.good_id ?? '').trim() === goodId);
     updateRow(env, 'Goods', 'good_id', goodId, cells);
     if (before && (before.name ?? '').trim() !== good.name.trim()) {
@@ -365,6 +391,7 @@ export function bulkUpdateGoods(payload: unknown, env: ShopEnv): GoodsBulkUpdate
     const goods = readGoods(env, 'goods.bulkUpdate').rows;
     const rawNames = new Map(env.tabs.readRows('Goods').map((row) => [(row.good_id ?? '').trim(), (row.name ?? '').trim()]));
     const stamp = env.now().toISOString();
+    const heldBy = dropHolds(env, 'goods.bulkUpdate');
     for (const goodId of unique(goodIds)) {
       const good = goods.find((candidate) => candidate.goodId === goodId);
       if (!good) {
@@ -374,7 +401,7 @@ export function bulkUpdateGoods(payload: unknown, env: ShopEnv): GoodsBulkUpdate
         skipped.push({ goodId, name: name ?? '', reason });
         continue;
       }
-      const result = applyBulkChanges(good, cleaned);
+      const result = applyBulkChanges(good, cleaned, heldBy(goodId));
       if (!result.ok) {
         skipped.push({ goodId, name: good.name, reason: result.reason });
         continue;

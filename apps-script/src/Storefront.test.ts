@@ -203,9 +203,10 @@ describe('storefront.get (P5-T01)', () => {
 
   it('sends a box with its goods and their ingredients and allergens together (BOX-01)', async () => {
     const { env, visit } = await shop();
+    env.tabs.appendRows('Tags', [{ tag_id: 'tag_gf', name: 'Gluten free', sort: '1', active: 'TRUE' }]);
     env.tabs.appendRows('Goods', [
-      { good_id: 'c1', name: 'Chocolate chip', sort: '1', allergens: 'Wheat, Milk' },
-      { good_id: 'c2', name: 'Snickerdoodle', sort: '2', status: 'Hidden', allergens: 'Wheat, Eggs' },
+      { good_id: 'c1', name: 'Chocolate chip', sort: '1', allergens: 'Wheat, Milk', description: 'Chewy', image_url: 'https://example.com/c1.jpg', show_ingredients: 'TRUE' },
+      { good_id: 'c2', name: 'Snickerdoodle', sort: '2', status: 'Hidden', allergens: 'Wheat, Eggs', tag_ids: 'tag_gf' },
       { good_id: 'b1', name: 'Cookie box', sort: '3', kind: 'box', allergens: 'Sesame', show_ingredients: 'TRUE' },
     ]);
     env.tabs.appendRows('RecipeIngredients', [
@@ -218,25 +219,26 @@ describe('storefront.get (P5-T01)', () => {
       { box_id: 'b1', line_no: '1', good_id: 'c1', qty: '4' },
     ]);
 
-    const box = visit().goods.find((good) => good.goodId === 'b1');
-    expect(box).toMatchObject({
+    const data = visit();
+    expect(data.goods.find((good) => good.goodId === 'b1')).toMatchObject({
       boxContents: [
-        { name: 'Chocolate chip', qty: 4 },
-        { name: 'Snickerdoodle', qty: 2 },
+        { goodId: 'c1', name: 'Chocolate chip', qty: 4, description: 'Chewy', imageUrl: 'https://example.com/c1.jpg', allergens: 'Wheat, Milk', ingredients: ['Flour'] },
+        // Hidden goods in a box can be looked at inside it (BOX-03); ingredients only when Show ingredients is on.
+        { goodId: 'c2', name: 'Snickerdoodle', qty: 2, tagIds: ['tag_gf'], allergens: 'Wheat, Eggs', ingredients: [] },
       ],
       ingredients: ['Flour', 'Cinnamon'],
       allergens: 'Sesame, Wheat, Milk, Eggs',
     });
-    expect(visit().goods.find((good) => good.goodId === 'c1')).toMatchObject({ boxContents: [] });
+    expect(data.goods.find((good) => good.goodId === 'c1')).toMatchObject({ boxContents: [] });
+    expect(data.tags).toEqual([{ tagId: 'tag_gf', name: 'Gluten free' }]);
   });
 
-  it('shows a box’s goods that aren’t for sale to look at, and Coming soon when the box’s dates haven’t started (BOX-02)', async () => {
+  it('shows a box’s goods only inside the box, and Coming soon when the box’s dates haven’t started (BOX-02, BOX-03)', async () => {
     const { env, visit } = await shop();
     env.tabs.appendRows('Goods', [
       { good_id: 'c1', name: 'Chocolate chip', sort: '1', sellable: 'FALSE' },
       { good_id: 'c2', name: 'Snickerdoodle', sort: '2' },
       { good_id: 'c3', name: 'Secret cookie', sort: '3', sellable: 'FALSE', status: 'Hidden' },
-      { good_id: 'c4', name: 'Oat cookie', sort: '4', sellable: 'FALSE' },
       { good_id: 'b1', name: 'Cookie box', sort: '5', kind: 'box', price: '20', available_dates: '2026-12-20' },
     ]);
     env.tabs.appendRows('BoxContents', [
@@ -246,9 +248,9 @@ describe('storefront.get (P5-T01)', () => {
     ]);
 
     const goods = visit().goods;
-    expect(goods.map((good) => good.goodId)).toEqual(['c2', 'b1', 'c1']);
-    expect(goods.find((good) => good.goodId === 'b1')).toMatchObject({ comingSoon: true, lookOnly: false });
-    expect(goods.find((good) => good.goodId === 'c1')).toMatchObject({ lookOnly: true, comingSoon: true, inBoxes: ['Cookie box'] });
-    expect(goods.find((good) => good.goodId === 'c2')).toMatchObject({ lookOnly: false, comingSoon: false, inBoxes: ['Cookie box'] });
+    expect(goods.map((good) => good.goodId)).toEqual(['c2', 'b1']);
+    expect(goods.find((good) => good.goodId === 'b1')).toMatchObject({ comingSoon: true });
+    expect(goods.find((good) => good.goodId === 'b1')?.boxContents.map((item) => item.goodId)).toEqual(['c1', 'c2', 'c3']);
+    expect(goods.find((good) => good.goodId === 'c2')).toMatchObject({ comingSoon: false, inBoxes: ['Cookie box'] });
   });
 });

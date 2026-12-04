@@ -39,12 +39,6 @@ export function boxAllergens(
   return combineAllergens([box.allergens, ...inside]);
 }
 
-/** The goods inside `boxIds` that aren't in `selling`, in box order, each once: shown to look at, never ordered (BOX-02). */
-export function boxFlavorIds(boxIds: readonly string[], selling: ReadonlySet<string>, lines: readonly Line[]): string[] {
-  const ids = boxIds.flatMap((boxId) => boxContentsOf(boxId, lines).map((line) => line.goodId));
-  return [...new Set(ids)].filter((goodId) => !selling.has(goodId));
-}
-
 /** True when a good is offered only on set dates and none of them has come yet, so it shows as Coming soon (BOX-02). */
 export const startsLater = (good: { availableDates: readonly string[] }, today: string): boolean =>
   good.availableDates.length > 0 && good.availableDates.every((date) => date > today);

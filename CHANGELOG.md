@@ -1,5 +1,13 @@
 # Changelog
 
+## Shop script 0.62.0
+
+- Boxes open on the storefront like any good, and each good in a box has its own preview with **Back to box** (D-142). The **Part of a box** cards are gone. A drop that is upcoming or open shows and sells its goods even when they are Hidden or not for sale, and the script refuses changes to their Status, For sale and Offer it on until the drop is over. Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed.
+
+## Shop script 0.61.0
+
+- Archived goods and boxes can be deleted for good (D-141). The script refuses one still in a box, a drop that isn't over, or an order that isn't finished. Its photo and recipe Doc go to the Drive trash. Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed.
+
 ## Shop script 0.60.0
 
 - Goods inside a box that aren't sold on their own now show on the storefront to look at, marked **Part of a box**, with nothing to order or message (D-139). Goods and boxes whose dates all start later, and every good in an upcoming drop, are marked **Coming soon**. Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed.

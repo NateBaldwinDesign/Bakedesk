@@ -5,6 +5,7 @@ import { notifications } from '@mantine/notifications';
 import { createMemoryRouter, MemoryRouter, Outlet, Route, RouterProvider, Routes } from 'react-router';
 import { renderWithProviders } from '../../../tests/renderWithProviders';
 import { fail, ok, SESSION_TOKEN, sentRequests, stubShop } from '../../../tests/fakeShop';
+import type { DropsListData } from '../../logic/dropContracts';
 import type { GoodRecord, GoodsData } from '../../logic/goodsContracts';
 import { saveSessionToken } from '../auth/session';
 import { saveQueue } from '../sync/saveQueue';
@@ -403,6 +404,52 @@ describe('GoodEditorScreen', () => {
     renderAt('/admin/good?id=gone');
     expect(await screen.findByText('Good not found')).toBeInTheDocument();
   });
+
+  it('offers Delete only once a good is archived (GOODS-DELETE-01)', async () => {
+    stubShop({ 'goods.list': ok(twoGoods) });
+    renderAt('/admin/good?id=g1');
+    expect(await screen.findByText('To delete this good, set its Status to Archived and save first.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete good' })).not.toBeInTheDocument();
+  });
+
+  it('deletes an archived good after asking, then goes back to Goods (GOODS-DELETE-01)', async () => {
+    const archived = data([good({ status: 'Archived' })]);
+    const mock = stubShop({ 'goods.list': ok(archived), 'goods.delete': ok(data([])) });
+    const router = createMemoryRouter(
+      [
+        {
+          element: <Outlet context={{ shopId: SHOP }} />,
+          children: [
+            { path: '/admin/goods', element: <GoodsScreen /> },
+            { path: '/admin/good', element: <GoodEditorScreen /> },
+          ],
+        },
+      ],
+      { initialEntries: ['/admin/good?id=g1'] },
+    );
+    renderWithProviders(<RouterProvider router={router} />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Delete good' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Drive trash/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Delete good' }));
+    expect(await screen.findByRole('link', { name: 'Add a good' })).toBeInTheDocument();
+    expect(sentRequests(mock).find((request) => request.action === 'goods.delete')?.payload).toEqual({ goodId: 'g1' });
+    expect(screen.queryByText('Leave without saving?')).not.toBeInTheDocument();
+  });
+
+  it('shows why the shop refused to delete a good (GOODS-DELETE-01)', async () => {
+    stubShop({
+      'goods.list': ok(data([good({ status: 'Archived' })])),
+      'goods.delete': fail('BAD_REQUEST', 'Sourdough is in Holiday box. Take it out of the box first.'),
+    });
+    renderAt('/admin/good?id=g1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Delete good' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete good' }));
+    expect(await screen.findByText('Couldn’t delete the good')).toBeInTheDocument();
+    expect(screen.getByText(/Take it out of the box first/)).toBeInTheDocument();
+  });
 });
 
 const line = (lineNo: number, ingredient: string, qty: number | null, unit: string, note = '') => ({ goodId: 'g1', lineNo, ingredient, qty, unit, note });
@@ -772,5 +819,59 @@ describe('Boxes (BOX-01)', () => {
     expect(screen.getByText('Nothing in this box yet. Add the goods that go in it.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('textbox', { name: /Chocolate chip/ })).toHaveValue('4');
+  });
+});
+
+describe('Goods in a drop (BOX-03)', () => {
+  const holiday: DropsListData = {
+    today: '2026-11-30',
+    drops: [
+      {
+        dropId: 'd1', name: 'Holiday cookies', message: '', pickupDate: '2026-12-07', opensOn: '2026-11-28', closesOn: '2026-12-05',
+        goods: [{ goodId: 'g2', minQty: null, maxQty: null, qty: null, featured: false }], ended: false, photoUrl: '', colors: null, ordered: {},
+      },
+    ],
+  };
+
+  it.each(['light', 'dark'] as const)('shows the drop and locks the fields it sets, in %s mode', async (colorScheme) => {
+    stubShop({ 'goods.list': ok(twoGoods), 'drops.list': ok(holiday) });
+    renderAt('/admin/good?id=g2', { colorScheme, accent: '#2255aa' });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'Sale settings' }));
+
+    const card = await screen.findByRole('region', { name: 'In a drop' });
+    expect(within(card).getByText('Holiday cookies')).toBeInTheDocument();
+    expect(within(card).getByText('Open')).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'Open the drop' })).toHaveAttribute('href', '/admin/schedule/drop?id=d1');
+    expect(screen.getByRole('switch', { name: /^For sale/ })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: /^Status/ })).toBeDisabled();
+    expect(screen.queryByRole('combobox', { name: 'Offer it on' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('Set by the drop “Holiday cookies” until it’s over.').length).toBeGreaterThan(0);
+  });
+
+  it('leaves a good outside the drop as it was', async () => {
+    stubShop({ 'goods.list': ok(twoGoods), 'drops.list': ok(holiday) });
+    renderAt('/admin/good?id=g1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'Sale settings' }));
+    expect(screen.getByRole('switch', { name: /^For sale/ })).toBeEnabled();
+    expect(screen.queryByRole('region', { name: 'In a drop' })).not.toBeInTheDocument();
+  });
+
+  it('bulk edit skips goods in a drop when the change sets their status', async () => {
+    const shop = stubShop({ 'goods.list': ok(twoGoods), 'drops.list': ok(holiday), 'goods.bulkUpdate': ok({ ...twoGoods, changed: ['g1'], skipped: [] }) });
+    renderAt('/admin/goods', { colorScheme: 'dark', accent: '#2255aa' });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Select' }));
+    const bar = screen.getByRole('region', { name: 'Selected goods' });
+    await user.click(within(bar).getByRole('button', { name: 'Select all shown' }));
+    await user.click(within(bar).getByRole('button', { name: 'Edit selected' }));
+
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Status' }), 'Active');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.click(await screen.findByRole('button', { name: 'Change 2 goods' }));
+    expect(await screen.findByText('Changed 1. 1 couldn’t be changed')).toBeInTheDocument();
+    expect(screen.getByText(/in the drop “Holiday cookies”/)).toBeInTheDocument();
+    await waitFor(() => expect(sentRequests(shop).some((request) => request.action === 'goods.bulkUpdate')).toBe(true));
   });
 });

@@ -67,6 +67,11 @@ export async function saveBox(shopId: string, payload: GoodsSaveBoxInput) {
   return (await adminCall(shopId, 'goods.saveBox', { schema: goodsSaveDataSchema, payload })).data;
 }
 
+/** Deletes an archived good or box for good; the script refuses one still in a box, a drop or an open order (GOODS-DELETE-01). */
+export async function deleteGood(shopId: string, goodId: string) {
+  return (await adminCall(shopId, 'goods.delete', { schema: goodsDataSchema, payload: { goodId } })).data;
+}
+
 export async function createRecipeDoc(shopId: string, goodId: string) {
   return (await adminCall(shopId, 'goods.createRecipeDoc', { schema: goodsSaveDataSchema, payload: { goodId } })).data;
 }

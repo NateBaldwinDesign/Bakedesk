@@ -25,8 +25,18 @@ function offerOn(when: NonNullable<GoodsBulkChanges['offerOn']>): Pick<GoodRecor
   }
 }
 
-/** The good with the changes applied, or the reason it can't take them. Parts left out of `changes` stay as they are. */
-export function applyBulkChanges(good: GoodRecord, changes: GoodsBulkChanges): BulkResult {
+/** Why a good in a drop that isn't over can't have its status, For sale or Offer it on changed (BOX-03, D-142). */
+export const dropHoldReason = (dropName: string) =>
+  `This good is in the drop “${dropName}”, which sets its status, For sale and Offer it on. Change them from the drop, or wait until it is over.`;
+
+/**
+ * The good with the changes applied, or the reason it can't take them. Parts left out of `changes` stay as they are.
+ * `heldBy` names the drop the good is in, if any; that drop sets its status, For sale and Offer it on.
+ */
+export function applyBulkChanges(good: GoodRecord, changes: GoodsBulkChanges, heldBy: string | null = null): BulkResult {
+  if (heldBy !== null && (changes.status !== undefined || changes.sellable !== undefined || changes.offerOn !== undefined)) {
+    return { ok: false, reason: dropHoldReason(heldBy) };
+  }
   const next: GoodRecord = { ...good };
   if (changes.tags) next.tagIds = mergeTags(good.tagIds, changes.tags);
   if (changes.categoryId !== undefined) next.categoryId = changes.categoryId;

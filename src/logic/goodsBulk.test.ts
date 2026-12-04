@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { goodsBulkChangesSchema, type GoodRecord, type GoodsBulkChangesInput } from './goodsContracts';
-import { applyBulkChanges } from './goodsBulk';
+import { applyBulkChanges, dropHoldReason } from './goodsBulk';
 
 const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   kind: 'good',
@@ -99,6 +99,16 @@ describe('applyBulkChanges (GOODS-BULK-01)', () => {
     expect(apply(good({ availableWeekdays: [2] }), { offerOn: { when: 'dates', dates: ['2026-12-31', '2026-12-20'] } })).toMatchObject({
       good: { availableDates: ['2026-12-20', '2026-12-31'], availableWeekdays: [] },
     });
+  });
+
+  it('skips a good held by a drop when the change touches status, For sale or Offer it on (BOX-03)', () => {
+    const changes = goodsBulkChangesSchema.parse({ status: 'Active' });
+    expect(applyBulkChanges(good(), changes, 'Holiday drop')).toEqual({ ok: false, reason: dropHoldReason('Holiday drop') });
+    for (const other of [{ sellable: true }, { offerOn: { when: 'any' } }] as const) {
+      expect(applyBulkChanges(good(), goodsBulkChangesSchema.parse(other), 'Holiday drop')).toMatchObject({ ok: false });
+    }
+    expect(applyBulkChanges(good(), goodsBulkChangesSchema.parse({ featured: true }), 'Holiday drop')).toMatchObject({ ok: true });
+    expect(dropHoldReason('Holiday drop')).toContain('“Holiday drop”');
   });
 
   it('sets the switches', () => {

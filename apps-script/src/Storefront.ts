@@ -4,13 +4,14 @@ import { bannerShowing } from '../../src/logic/banner';
 import { photoUrlFor as photoUrl } from '../../src/logic/drive';
 import { stockLeft } from '../../src/logic/availability';
 import type { Drop } from '../../src/logic/dropContracts';
-import { boxAllergens, boxContentsOf, boxFlavorIds, boxIngredientNames, startsLater } from '../../src/logic/boxes';
+import { boxAllergens, boxContentsOf, boxIngredientNames, startsLater } from '../../src/logic/boxes';
 import { dropGood, lockedGoodIds, showingDrop } from '../../src/logic/drops';
 import type { Order } from '../../src/logic/model';
 import { boolCell } from '../../src/logic/sheetCells';
 import {
   socialLinkSchema,
   storefrontDataSchema,
+  type BoxItem,
   type Ordering,
   type PublicDrop,
   type PublicGood,
@@ -48,7 +49,7 @@ function socialLinks(text: string | undefined) {
 
 /** What a box shows customers instead of a recipe: its goods, and their ingredients and allergens together (BOX-01). */
 interface BoxView {
-  contents: { name: string; qty: number }[];
+  contents: BoxItem[];
   ingredients: string[];
   allergens: string;
 }
@@ -61,12 +62,34 @@ interface GoodExtras {
   lines: readonly BoxLine[];
 }
 
-function boxViews(rows: readonly GoodRecord[], lines: readonly BoxLine[], recipes: readonly Ingredient[]): Map<string, BoxView> {
+/**
+ * Each box's contents with what customers see when they open one from the box (BOX-03), whatever the good's own
+ * status: the box decides. Ingredient names only when the good has Show ingredients on; never amounts or stock.
+ */
+function boxViews(
+  rows: readonly GoodRecord[],
+  lines: readonly BoxLine[],
+  recipes: readonly Ingredient[],
+  names: ReadonlyMap<string, string[]>,
+  activeTags: ReadonlySet<string>,
+): Map<string, BoxView> {
   const views = new Map<string, BoxView>();
   for (const box of rows.filter((good) => good.kind === 'box')) {
-    const contents = boxContentsOf(box.goodId, lines).flatMap((line) => {
-      const name = rows.find((good) => good.goodId === line.goodId)?.name;
-      return name === undefined ? [] : [{ name, qty: line.qty }];
+    const contents = boxContentsOf(box.goodId, lines).flatMap((line): BoxItem[] => {
+      const good = rows.find((row) => row.goodId === line.goodId);
+      if (!good) return [];
+      return [
+        {
+          goodId: good.goodId,
+          name: good.name,
+          qty: line.qty,
+          imageUrl: httpsOnly(good.imageUrl),
+          description: good.description,
+          tagIds: good.tagIds.filter((tagId) => activeTags.has(tagId)),
+          allergens: good.allergens,
+          ingredients: good.showIngredients ? (names.get(good.goodId) ?? []) : [],
+        },
+      ];
     });
     views.set(box.goodId, { contents, ingredients: boxIngredientNames(box.goodId, lines, recipes), allergens: boxAllergens(box, lines, rows) });
   }
@@ -109,34 +132,20 @@ function publicGood(good: GoodRecord, extras: GoodExtras): PublicGood {
     tagIds: good.tagIds.filter((tagId) => extras.activeTags.has(tagId)),
     ingredients: good.showIngredients ? (box ? box.ingredients : (extras.ingredients.get(good.goodId) ?? [])) : [],
     boxContents: box?.contents ?? [],
-    lookOnly: false,
     comingSoon: false,
     inBoxes: [],
   };
 }
 
 /**
- * Adds what boxes need (BOX-02): whether each good is Coming soon, the boxes it comes in, and, to look at only, the
- * goods in those boxes that aren't sold here. Hidden, archived and `skip` goods stay off the page. Orders for look-only
- * goods are still refused, because they aren't for sale or aren't in the drop.
+ * Adds what boxes need (BOX-02): whether each good is Coming soon and the boxes on the page it comes in. A box's
+ * goods show only inside the box (BOX-03), so goods that aren't sold here get no card of their own.
  */
-function withBoxFlavors(
-  sold: readonly PublicGood[],
-  rows: readonly GoodRecord[],
-  extras: GoodExtras,
-  isSoon: (good: PublicGood) => boolean,
-  skip: ReadonlySet<string> = new Set(),
-): PublicGood[] {
+function withBoxes(sold: readonly PublicGood[], extras: GoodExtras, isSoon: (good: PublicGood) => boolean): PublicGood[] {
   const shown = sold.map((good) => ({ ...good, comingSoon: isSoon(good) }));
   const boxes = shown.filter((good) => extras.boxes.has(good.goodId));
   const holders = (goodId: string) => boxes.filter((box) => extras.lines.some((line) => line.boxId === box.goodId && line.goodId === goodId));
-  const flavors = boxFlavorIds(boxes.map((box) => box.goodId), new Set(shown.map((good) => good.goodId)), extras.lines).flatMap((goodId) => {
-    const good = rows.find((row) => row.goodId === goodId && row.status === 'Active' && !skip.has(row.goodId));
-    if (!good) return [];
-    const look: PublicGood = { ...publicGood(good, extras), stockMode: 'none', stockLeft: null, dailyStock: null, lookOnly: true };
-    return [{ ...look, comingSoon: holders(goodId).every((box) => box.comingSoon) }];
-  });
-  return [...shown, ...flavors].map((good) => ({ ...good, inBoxes: holders(good.goodId).map((box) => box.name) }));
+  return shown.map((good) => ({ ...good, inBoxes: holders(good.goodId).map((box) => box.name) }));
 }
 
 /** The goods a drop sells, with its limits; `stockLeft` is the smallest of the good's stock and the drop's own count. */
@@ -157,12 +166,14 @@ function dropGoods(
   });
 }
 
-/** The one drop the storefront is about (DR-01): the open drop, else the next to open, else none. */
+/**
+ * The one drop the storefront is about (DR-01): the open drop, else the next to open, else none. The drop decides what
+ * shows (BOX-03): `goods` holds every good that isn't Archived, whatever its status or For sale.
+ */
 function publicDrops(
   env: ShopEnv,
   drops: readonly Drop[],
   goods: ReadonlyMap<string, GoodRecord>,
-  rows: readonly GoodRecord[],
   today: string,
   extras: GoodExtras,
 ): PublicDrop[] {
@@ -170,7 +181,7 @@ function publicDrops(
   if (!showing) return [];
   const { drop, state } = showing;
   const selling = dropGoods(drop, goods, bookedOrders(env, ''), droppedQty(env).get(drop.dropId) ?? {}, extras);
-  const sold = withBoxFlavors(selling, rows, extras, () => state === 'upcoming');
+  const sold = withBoxes(selling, extras, () => state === 'upcoming');
   const onSale = new Set(selling.map((good) => good.goodId));
   return [
     {
@@ -225,15 +236,16 @@ function buildStorefront(env: ShopEnv): StorefrontData {
   const tags = listTags(env).tags.filter((tag) => tag.active);
   const recipes = readIngredients(env, 'storefront.get');
   const lines = readBoxContents(env, 'storefront.get');
-  const extras: GoodExtras = {
-    ingredients: ingredientNames(recipes),
-    activeTags: new Set(tags.map((tag) => tag.tagId)),
-    boxes: boxViews(rows, lines, recipes),
-    lines,
-  };
+  const names = ingredientNames(recipes);
+  const activeTags = new Set(tags.map((tag) => tag.tagId));
+  const extras: GoodExtras = { ingredients: names, activeTags, boxes: boxViews(rows, lines, recipes, names, activeTags), lines };
   const sold = [...sellable.values()].filter((good) => !locked.has(good.goodId)).map((good) => publicGood(good, extras));
-  const goods = withBoxFlavors(sold, rows, extras, (good) => startsLater(good, today), locked);
-  const used = new Set(goods.flatMap((good) => good.tagIds));
+  const goods = withBoxes(sold, extras, (good) => startsLater(good, today));
+  const inDrops = new Map(rows.filter((good) => good.status !== 'Archived').map((good) => [good.goodId, good]));
+  const shownDrops = publicDrops(env, drops, inDrops, today, extras);
+  const used = new Set(
+    [...goods, ...shownDrops.flatMap((drop) => drop.goods)].flatMap((good) => [...good.tagIds, ...good.boxContents.flatMap((item) => item.tagIds)]),
+  );
   const announcement = bannerShowing(
     {
       on: yes(settings.announcement_on),
@@ -281,7 +293,7 @@ function buildStorefront(env: ShopEnv): StorefrontData {
     gallery: storefrontGallery(env),
     reviews: notOff(settings.reviews_on) ? storefrontReviews(env) : [],
     ordering: ordering(env, settings),
-    drops: publicDrops(env, drops, sellable, rows, today, extras),
+    drops: shownDrops,
   };
 }
 

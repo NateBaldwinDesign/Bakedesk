@@ -11,6 +11,8 @@ import { BakeryLoader } from '../../components/BakeryLoader';
 import { EditPage } from '../../components/EditPage';
 import { showInstantSaved } from '../../components/savedToast';
 import { applyBulkChanges } from '../../logic/goodsBulk';
+import { holdingDrop } from '../../logic/drops';
+import { useDrops } from '../drops/dropsApi';
 import {
   GOOD_STATUSES,
   goodsBulkChangesSchema,
@@ -246,10 +248,14 @@ function BulkFields({ form, data }: { form: Form; data: GoodsData }) {
 type BulkResult = Pick<GoodsBulkUpdateData, 'changed' | 'skipped'>;
 
 /** What `goods.bulkUpdate` will change and skip, worked out the same way the script does. */
-function previewBulk(goods: readonly GoodRecord[], changes: GoodsBulkChanges): BulkResult & { goods: GoodRecord[] } {
+function previewBulk(
+  goods: readonly GoodRecord[],
+  changes: GoodsBulkChanges,
+  heldBy: (goodId: string) => string | null,
+): BulkResult & { goods: GoodRecord[] } {
   const result: BulkResult & { goods: GoodRecord[] } = { changed: [], skipped: [], goods: [] };
   for (const good of goods) {
-    const merged = applyBulkChanges(good, changes);
+    const merged = applyBulkChanges(good, changes, heldBy(good.goodId));
     if (merged.ok) {
       result.changed.push(good.goodId);
       result.goods.push(merged.good);
@@ -289,6 +295,7 @@ function Skipped({ result }: { result: BulkResult }) {
 export function BulkEditScreen() {
   const { shopId } = useAdminContext();
   const goods = useGoods(shopId);
+  const drops = useDrops(shopId);
   const location = useLocation();
   const navigate = useNavigate();
   const saveChange = useInstantSave(shopId);
@@ -309,7 +316,9 @@ export function BulkEditScreen() {
       return;
     }
     const changes = knownTagsOnly(parsed.data, goods.data.tags);
-    const preview = previewBulk(selected, changes);
+    // Goods in a drop that isn't over keep the drop's status, For sale and Offer it on (BOX-03, D-142).
+    const heldBy = (goodId: string) => (drops.data ? (holdingDrop(drops.data.drops, goodId, drops.data.today)?.name ?? null) : null);
+    const preview = previewBulk(selected, changes, heldBy);
     form.resetDirty();
     if (preview.changed.length > 0) {
       const changedGoods = new Map(preview.goods.map((good) => [good.goodId, good]));

@@ -37,7 +37,6 @@ const good = (changes: Partial<PublicGood> = {}): PublicGood => ({
   tagIds: [],
   ingredients: [],
   boxContents: [],
-  lookOnly: false,
   comingSoon: false,
   inBoxes: [],
   ...changes,
@@ -66,11 +65,6 @@ describe('goodAction (BK-03)', () => {
     const bread = good({ goodId: 'bread', stockMode: 'per_date', dailyStock: 2, availableDates: ['2026-12-05'] });
     expect(goodAction(bread, ordering({}, [{ date: '2026-12-05', orders: 1, goods: { bread: 2 } }]))).toBe('sold_out');
     expect(goodAction(bread, ordering({}, [{ date: '2026-12-05', orders: 1, goods: { bread: 1 } }]))).toBe('order');
-  });
-
-  it('offers nothing to order or message for a good shown only because it comes in a box (BOX-02)', () => {
-    expect(goodAction(good({ lookOnly: true }), ordering())).toBe('look_only');
-    expect(goodAction(good({ lookOnly: true }), ordering({ paused: true }))).toBe('look_only');
   });
 
   it('offers only Message to order when the baker takes orders by message outside a drop (DR-01)', () => {

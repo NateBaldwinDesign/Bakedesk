@@ -128,25 +128,25 @@ function AnnouncementStrip({ text, theme }: { text: string; theme: ShopTheme | n
 }
 
 /**
- * A drop's goods (DR-01). An open drop's goods open their page, which adds them to the drop's order;
- * an upcoming drop's goods can be looked at but not ordered yet.
+ * A drop's goods (DR-01). Each opens its panel: an open drop's goods are added to the drop's order there; an upcoming
+ * drop's goods can be looked at, with when orders open (BOX-03).
  */
 function DropGoods({ drop, goods, id, title, eyebrow }: { drop: PublicDrop; goods: readonly PublicGood[]; id: string; title: string; eyebrow?: string }) {
-  const open = drop.state === 'open';
   const goodLink = useGoodLink();
   return (
     <Section id={id} title={title} eyebrow={eyebrow}>
       <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
         {goods.map((good) => (
-          <GoodCard key={good.goodId} good={good} to={open ? goodLink(good.goodId, drop.dropId) : undefined} />
+          <GoodCard key={good.goodId} good={good} to={goodLink(good.goodId, drop.dropId)} />
         ))}
       </SimpleGrid>
     </Section>
   );
 }
 
-/** An upcoming drop (DR-01): what's coming and when, under the shop's own hero. Its goods can't be ordered yet. */
+/** An upcoming drop (DR-01): what's coming and when, under the shop's own hero. Its goods open but can't be ordered yet. */
 function UpcomingDrop({ drop }: { drop: PublicDrop }) {
+  const goodLink = useGoodLink();
   return (
     <Section id={SECTION_IDS.drop} title={drop.name} eyebrow="Coming soon">
       <Text fw={600} className={classes.wrap}>
@@ -156,7 +156,7 @@ function UpcomingDrop({ drop }: { drop: PublicDrop }) {
       {drop.goods.length > 0 && (
         <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
           {drop.goods.map((good) => (
-            <GoodCard key={good.goodId} good={good} />
+            <GoodCard key={good.goodId} good={good} to={goodLink(good.goodId, drop.dropId)} />
           ))}
         </SimpleGrid>
       )}

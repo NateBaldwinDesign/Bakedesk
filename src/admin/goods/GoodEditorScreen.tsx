@@ -2,6 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   Alert,
+  Badge,
   Box,
   Button,
   Chip,
@@ -18,6 +19,7 @@ import {
   TextInput,
   useMatches,
 } from '@mantine/core';
+import { modals } from '@mantine/modals';
 import { useForm, type UseFormReturnType } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconChevronLeft, IconPlus } from '@tabler/icons-react';
@@ -33,7 +35,7 @@ import { GoodPhoto } from './GoodPhoto';
 import { GoodSection as Section } from './GoodSection';
 import { AVAILABLE_WHEN, DatesEditor, OfferOnPicker, WeekdayChips } from './OfferOnFields';
 import { RecipeTab } from './RecipeTab';
-import { goodsKey, saveGood, storeGoods, useGoods } from './goodsApi';
+import { deleteGood, goodsKey, saveGood, storeGoods, useGoods } from './goodsApi';
 import { patch, useInstantSave } from '../sync/useInstantSave';
 import { GOOD_TAB_LABELS, goodsStatusPath, goodTabPath, goodTabsFor, readGoodTab, type GoodTab } from './goodsViewParam';
 import { BoxContentsTab } from './BoxContentsTab';
@@ -44,6 +46,9 @@ import { NameSheet, type NameValues } from '../settings/NameSheet';
 import classes from './GoodEditor.module.css';
 import { showInstantSaved, showSaved } from '../../components/savedToast';
 import { BakeryLoader } from '../../components/BakeryLoader';
+import { shortDate } from '../../components/dates/formatDate';
+import { adminPaths } from '../../logic/siteLinks';
+import { useHoldingDrop, type HeldBy } from '../drops/dropsApi';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
@@ -208,17 +213,54 @@ function StorefrontRecipeFields({ form }: { form: Form }) {
   );
 }
 
-function SaleTab({ form }: { form: Form }) {
+const dropDatesText = (drop: HeldBy['drop']) =>
+  `Orders ${shortDate(drop.opensOn)} to ${shortDate(drop.closesOn)} · Pickup ${shortDate(drop.pickupDate)}`;
+
+/** The drop this good is in (BOX-03, D-142): it shows and sells the good, whatever its own settings, until it's over. */
+function DropHoldSection({ held }: { held: HeldBy }) {
+  return (
+    <Section title="In a drop">
+      <Stack gap={4}>
+        <Group gap="xs" wrap="nowrap" align="flex-start">
+          <Text fw={600} style={wrap}>
+            {held.drop.name}
+          </Text>
+          <Badge variant="light" color={held.state === 'open' ? STATUS_COLOR.success : undefined}>
+            {held.state === 'open' ? 'Open' : 'Upcoming'}
+          </Badge>
+        </Group>
+        <Text size="sm">{dropDatesText(held.drop)}</Text>
+      </Stack>
+      <Text size="sm" c="dimmed">
+        The drop shows this good on your storefront and takes its orders, even when it’s Hidden or not for sale. Its status, For sale and
+        Offer it on are set by the drop until the drop is over.
+      </Text>
+      <Button component={Link} to={adminPaths.drop(held.drop.dropId)} size="compact-sm" variant="default" style={{ alignSelf: 'flex-start' }}>
+        Open the drop
+      </Button>
+    </Section>
+  );
+}
+
+function SaleTab({ form, held }: { form: Form; held: HeldBy | null }) {
   const { values } = form;
   const wide = useMatches({ base: false, sm: true });
+  const setByDrop = held ? `Set by the drop “${held.drop.name}” until it’s over.` : undefined;
   return (
     <div className={classes.sections}>
+      {held && <DropHoldSection held={held} />}
       <Section title="Selling">
-        <Switch label="For sale" description="Turn off for things you only bake for yourself." {...form.getInputProps('sellable', { type: 'checkbox' })} />
+        <Switch
+          label="For sale"
+          description={setByDrop ?? 'Turn off for things you only bake for yourself.'}
+          disabled={held !== null}
+          {...form.getInputProps('sellable', { type: 'checkbox' })}
+        />
         <NativeSelect
           label="Status"
-          description="Hidden goods stay off the storefront. Archived goods are put away, and old orders keep them."
+          description={setByDrop ?? 'Hidden goods stay off the storefront. Archived goods are put away, and old orders keep them.'}
           data={[...GOOD_STATUSES]}
+          disabled={held !== null}
           {...form.getInputProps('status')}
         />
         <Switch
@@ -278,24 +320,37 @@ function SaleTab({ form }: { form: Form }) {
       </Section>
 
       <Section title="When it’s available">
-        <OfferOnPicker
-          data={AVAILABLE_WHEN}
-          value={values.availableWhen}
-          onChange={(when) => form.setFieldValue('availableWhen', when as typeof values.availableWhen)}
-        />
-        {values.availableWhen === 'weekdays' && (
-          <WeekdayChips
-            value={values.availableWeekdays}
-            onChange={(days) => form.setFieldValue('availableWeekdays', days)}
-            error={form.errors.availableWeekdays}
-          />
-        )}
-        {values.availableWhen === 'dates' && (
-          <DatesEditor
-            dates={values.availableDates}
-            onChange={(dates) => form.setFieldValue('availableDates', dates)}
-            error={form.errors.availableDates}
-          />
+        {held ? (
+          <Stack gap={4}>
+            <Text size="sm" style={wrap}>
+              {setByDrop}
+            </Text>
+            <Text size="sm" c="dimmed">
+              {dropDatesText(held.drop)}
+            </Text>
+          </Stack>
+        ) : (
+          <>
+            <OfferOnPicker
+              data={AVAILABLE_WHEN}
+              value={values.availableWhen}
+              onChange={(when) => form.setFieldValue('availableWhen', when as typeof values.availableWhen)}
+            />
+            {values.availableWhen === 'weekdays' && (
+              <WeekdayChips
+                value={values.availableWeekdays}
+                onChange={(days) => form.setFieldValue('availableWeekdays', days)}
+                error={form.errors.availableWeekdays}
+              />
+            )}
+            {values.availableWhen === 'dates' && (
+              <DatesEditor
+                dates={values.availableDates}
+                onChange={(dates) => form.setFieldValue('availableDates', dates)}
+                error={form.errors.availableDates}
+              />
+            )}
+          </>
         )}
       </Section>
 
@@ -319,6 +374,51 @@ function SaleTab({ form }: { form: Form }) {
   );
 }
 
+/** Deleting for good, offered only once the saved good is archived (GOODS-DELETE-01, D-141). */
+function DeleteSection({
+  good,
+  noun,
+  online,
+  deleting,
+  onDelete,
+}: {
+  good: GoodRecord;
+  noun: string;
+  online: boolean;
+  deleting: boolean;
+  onDelete: () => void;
+}) {
+  const confirm = () =>
+    modals.openConfirmModal({
+      title: `Delete ${good.name}?`,
+      children: (
+        <Text size="sm" style={wrap}>
+          {`It’s removed from your Sheet for good. Its photo and recipe Doc go to your Drive trash, where you can restore them for 30 days. Past orders keep its name.`}
+        </Text>
+      ),
+      labels: { confirm: `Delete ${noun}`, cancel: 'Keep it' },
+      confirmProps: { color: STATUS_COLOR.error },
+      onConfirm: onDelete,
+    });
+  if (good.status !== 'Archived') {
+    return (
+      <Section title={`Delete ${noun}`}>
+        <Text size="sm" c="dimmed">
+          {`To delete this ${noun}, set its Status to Archived and save first.`}
+        </Text>
+      </Section>
+    );
+  }
+  return (
+    <Section title={`Delete ${noun}`}>
+      <Text size="sm">{`Removes this ${noun} for good. It can’t be in a box, a drop that isn’t over, or an order that isn’t finished.`}</Text>
+      <Button variant="light" color={STATUS_COLOR.error} onClick={confirm} loading={deleting} disabled={!online} style={{ alignSelf: 'flex-start' }}>
+        {`Delete ${noun}`}
+      </Button>
+    </Section>
+  );
+}
+
 function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; good: GoodRecord | undefined }) {
   const online = useOnline();
   const navigate = useNavigate();
@@ -335,6 +435,7 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
   const listPath = goodsStatusPath('all', isBox ? 'boxes' : 'goods');
   const setTab = (next: GoodTab) => void navigate(goodTabPath(location, next), { replace: true });
   const [editingIngredients, setEditingIngredients] = useState(false);
+  const held = useHoldingDrop(shopId, good?.goodId);
   const form = useForm<GoodFormValues>({
     initialValues: good ? { ...goodValues(good), categoryId: matchCategory(good.categoryId, data.categories) } : blankGood(kind),
     validate: goodRules,
@@ -363,6 +464,15 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
       // The order form lists goods too.
       void queryClient.invalidateQueries({ queryKey: ordersKey(shopId) });
       showSaved(`${values.name.trim()} saved`);
+      void navigate(listPath, AFTER_SAVE);
+    },
+  });
+  const remove = useMutation({
+    mutationFn: (goodId: string) => deleteGood(shopId, goodId),
+    onSuccess: (result) => {
+      storeGoods(queryClient, shopId, result);
+      void queryClient.invalidateQueries({ queryKey: ordersKey(shopId) });
+      showSaved(`${good?.name ?? `The ${noun}`} deleted`);
       void navigate(listPath, AFTER_SAVE);
     },
   });
@@ -400,7 +510,7 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
   );
   return (
     <Box pos="relative">
-      <ContentBusy visible={create.isPending} label={`Saving the ${noun}`} />
+      <ContentBusy visible={create.isPending || remove.isPending} label={remove.isPending ? `Deleting the ${noun}` : `Saving the ${noun}`} />
       <Tabs value={tab} onChange={(value) => setTab(tabs.find((option) => option === value) ?? 'sale')}>
         <EditPage
           back={<Back box={isBox} />}
@@ -415,6 +525,13 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
           }}
           feedback={
             <>
+              {remove.isError && (
+                <Alert color={STATUS_COLOR.error} title={`Couldn’t delete the ${noun}`}>
+                  <Text size="sm" style={wrap}>
+                    {errorText(remove.error)}
+                  </Text>
+                </Alert>
+              )}
               {create.isError && (
                 <Alert color={STATUS_COLOR.error} title={`Couldn’t save the ${noun}`}>
                   <Text size="sm" style={wrap}>
@@ -468,7 +585,12 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
                 ))}
               </Tabs.List>
               <Tabs.Panel value="sale" pt="lg">
-                <SaleTab form={form} />
+                <Stack gap="section">
+                  <SaleTab form={form} held={held} />
+                  {good && (
+                    <DeleteSection good={good} noun={noun} online={online} deleting={remove.isPending} onDelete={() => remove.mutate(good.goodId)} />
+                  )}
+                </Stack>
               </Tabs.Panel>
               {(tab === 'recipe' || tab === 'contents') && (
                 <div className={classes.recipeFields}>

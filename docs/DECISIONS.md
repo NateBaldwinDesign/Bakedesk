@@ -1155,6 +1155,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Date:** 2026-12-06
 
 ## D-139 Look-only box goods and an automatic Coming soon (BOX-02)
+- **Replaced in part by D-142:** the **Part of a box** cards are gone; a box's goods now show inside the box's own panel.
 - **Context:** The baker will sell a cookie box during a drop. Customers should still see each flavor in it, with its ingredients, but not order the flavors on their own. Before this, a good not for sale (or not in the open drop) disappeared from the storefront.
 - **Decision:** A good that is **Active** with **For sale** off, and sits in a box that is on the menu (or in a drop), shows as its own card marked **Part of a box**. Its panel shows the photo, description, allergens, ingredients and **Comes in: Cookie box**, with **Only sold in the Cookie box** instead of a quantity, Add to order or Message. Hidden and archived goods never show. **Coming soon** is not a status the baker picks: the script sets it when all of a good's set dates are later than today, for every good in an upcoming drop, and for a box's flavors when every box holding them is coming soon. A coming-soon good that can already be ordered for its future dates keeps its Add to order.
 - **Owner approval:** this is an exception to K15 ("every good offers Order, Sold out or Message"); the owner asked for no Message on these goods.
@@ -1171,3 +1172,21 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
   - `displayName` in `package.json` is now **Annathan Farms**: the Home Screen name, install banner and app text that used to say BakeDesk. Names already made in Google keep "BakeDesk": the separate calendar, the Drive folder, backup file names, email footers and recipe Doc text (owner choice, so no duplicates are left behind).
 - **Consequences:** Changing the brand later means editing `SITE_THEME_INPUT`, `src/siteBrand.ts`, `displayName` or `brand/icon-source.png`, then running `npm run theme:default` and `npm run icons`; tests fail if the generated files are stale. Phones that already added the app to the Home Screen keep the old icon and name until it is removed and added again.
 - **Date:** 2026-12-04
+
+## D-141 Deleting archived goods and boxes (GOODS-DELETE-01)
+- **Context:** Archiving put a good or box away, but the baker also needs to remove ones made by mistake or no longer wanted.
+- **Decision:** A good or box can be deleted only once it is saved as **Archived**, one at a time, from a **Delete good** (or **Delete box**) card at the bottom of its Sale settings tab, after a confirm prompt. There is no bulk delete. The script refuses while the good is in a box, in a drop that isn't over, or in an order that isn't Complete or Canceled, and says which one. It removes the Goods row, its recipe lines and (for a box) its contents list. Its Drive folder, photo and recipe Doc go to the Drive trash, where the baker can restore them for 30 days; if a file can't be trashed, the delete still happens and the Log says so. Past orders, messages and gallery photos keep the good's name, and past drops show "A good that was removed".
+- **Why:** archiving first and the refusals keep a single tap from breaking an open order, drop or box. The Drive trash keeps photos and recipes recoverable.
+- **Compatibility:** Script 0.61.0: paste and deploy, no `setup`. With an older script, Delete says the shop doesn't know the action.
+- **Date:** 2026-12-06
+
+## D-142 Boxes open like goods, and a drop sets its goods' visibility (BOX-03)
+- **Context:** The baker's "Holiday cookies" box couldn't be opened on the storefront, and to show its cookies she had to mark them Active, which made each cookie look orderable on its own. She wants to leave goods Hidden and let the drop decide when they show.
+- **Decision:**
+  - A box opens the same panel as any good, with quantity, note and Add to order. Its panel lists **In this box**; tapping a good opens a preview of it (photo, how many in the box, tags, description, allergens, and ingredients when Show ingredients is on) with no price or Add to order, and **Back to box** returns without losing the quantity or note. The separate **Part of a box** cards (D-139) are removed.
+  - A drop that is upcoming or open shows and sells every good in it, even one that is **Hidden** or has **For sale** off. **Archived** goods never show. Goods in an upcoming drop can be opened to look at, with no Add to order until the drop opens.
+  - While a drop isn't over, the good editor shows an **In a drop** card (name, Open or Upcoming, dates, Open the drop) and locks **Status**, **For sale** and **Offer it on**. The script refuses those changes (`CONFLICT`), and bulk edit skips those goods with the reason. Other fields stay editable. When the drop is over, the good's own settings apply again.
+- **Owner approval:** changes K5, K14 and K15 as asked (BOX-03).
+- **Safety:** the script still checks every order. Outside a drop, a good in an upcoming or open drop is refused; inside it, the drop's numbers and dates apply.
+- **Compatibility:** Script 0.62.0: paste and deploy, no `setup`. With an older script, boxes still open but goods held by a drop aren't locked, and Hidden goods in a drop stay off the storefront.
+- **Date:** 2026-12-07

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boxAllergens, boxContentsOf, boxFlavorIds, boxIngredientNames, startsLater } from './boxes';
+import { boxAllergens, boxContentsOf, boxIngredientNames, startsLater } from './boxes';
 
 const lines = [
   { boxId: 'box', lineNo: 2, goodId: 'snick', qty: 4 },
@@ -36,13 +36,7 @@ describe('boxes (BOX-01)', () => {
   });
 });
 
-describe('look-only box goods (BOX-02)', () => {
-  it('lists the goods in the shown boxes that aren’t sold on their own, in box order, each once', () => {
-    const more = [...lines, { boxId: 'other', lineNo: 2, goodId: 'choc', qty: 2 }];
-    expect(boxFlavorIds(['box', 'other'], new Set(['snick']), more)).toEqual(['choc', 'pecan']);
-    expect(boxFlavorIds([], new Set(), more)).toEqual([]);
-  });
-
+describe('coming soon (BOX-02)', () => {
   it('starts later only when every one of the good’s dates is still to come', () => {
     expect(startsLater({ availableDates: ['2026-12-20', '2026-12-24'] }, '2026-12-03')).toBe(true);
     expect(startsLater({ availableDates: ['2026-12-03', '2026-12-24'] }, '2026-12-03')).toBe(false);

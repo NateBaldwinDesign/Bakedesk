@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { seed } from '../../tests/seed';
 import type { Good } from './model';
 import type { Drop } from './dropContracts';
-import { dropDatesProblem, dropGood, dropsOverlap, dropState, lockedGoodIds, showingDrop } from './drops';
+import { dropDatesProblem, dropGood, dropsOverlap, dropState, holdingDrop, lockedGoodIds, showingDrop } from './drops';
 
 const drop = (over: Partial<Drop> = {}): Drop => ({
   dropId: 'd1',
@@ -51,6 +51,22 @@ describe('dropGood', () => {
 
   it('keeps the good’s own limits when the drop sets none', () => {
     expect(dropGood(limited, { goodId: 'choc', minQty: null, maxQty: null, qty: null, featured: false })).toMatchObject({ minQty: 2, maxQty: 12 });
+  });
+
+  it('sells a Hidden or not-for-sale good through the drop, but never an Archived one (BOX-03)', () => {
+    const item = { goodId: 'choc', minQty: null, maxQty: null, qty: null, featured: false };
+    expect(dropGood({ ...choc, status: 'Hidden', sellable: false }, item)).toMatchObject({ status: 'Active', sellable: true });
+    expect(dropGood({ ...choc, status: 'Archived' }, item)).toMatchObject({ status: 'Archived' });
+  });
+});
+
+describe('holdingDrop (BOX-03)', () => {
+  it('is the upcoming or open drop a good is in, and none once that drop is over', () => {
+    const drops = [drop({ dropId: 'old', ended: true }), drop()];
+    expect(holdingDrop(drops, 'choc', '2026-12-01')?.dropId).toBe('d1');
+    expect(holdingDrop(drops, 'choc', '2026-12-15')?.dropId).toBe('d1');
+    expect(holdingDrop(drops, 'choc', '2026-12-16')).toBeNull();
+    expect(holdingDrop(drops, 'lemon', '2026-12-10')).toBeNull();
   });
 });
 

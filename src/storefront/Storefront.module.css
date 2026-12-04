@@ -161,6 +161,26 @@
   }
 }
 
+/* A box's contents in its panel (BOX-03): full-width rows, at least 44 px tall. */
+.boxItem {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--mantine-spacing-xs);
+  background: var(--bd-card-nested);
+  border-radius: var(--mantine-radius-md);
+}
+
+.boxItem:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.boxItemName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* Good cards (SF-R01): square photo with the stock note on it, then name, a short description and the price at the bottom. */
 .goodCard {
   height: 100%;

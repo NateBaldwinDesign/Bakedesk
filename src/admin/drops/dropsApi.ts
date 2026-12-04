@@ -1,7 +1,8 @@
 /** Drops, read and saved through the shop script (BK-02). */
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
-import { dropsListDataSchema, type DropsSaveInput, type DropsUploadPhotoInput } from '../../logic/dropContracts';
+import { dropsListDataSchema, type DropsListData, type DropsSaveInput, type DropsUploadPhotoInput } from '../../logic/dropContracts';
+import { dropState, holdingDrop, type DropState } from '../../logic/drops';
 import { adminCall } from '../auth/authApi';
 
 export const dropsKey = (shopId: string) => ['drops', shopId] as const;
@@ -18,6 +19,22 @@ export const dropsQuery = (shopId: string) =>
 
 export function useDrops(shopId: string) {
   return useQuery(dropsQuery(shopId));
+}
+
+export interface HeldBy {
+  drop: DropsListData['drops'][number];
+  state: Exclude<DropState, 'closed'>;
+}
+
+/** The drop that sets this good's status, For sale and Offer it on until it's over, or null (BOX-03, D-142). */
+export function useHoldingDrop(shopId: string, goodId: string | undefined): HeldBy | null {
+  const drops = useDrops(shopId);
+  if (!goodId || !drops.data) return null;
+  const { today } = drops.data;
+  const drop = holdingDrop(drops.data.drops, goodId, today);
+  if (!drop) return null;
+  const state = dropState(drop, today);
+  return state === 'closed' ? null : { drop, state };
 }
 
 /** Replies with the whole list, so the screens update without loading it again. */

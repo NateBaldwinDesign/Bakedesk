@@ -9,16 +9,16 @@ import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
 
 /**
  * One good in the storefront grid: square photo, name, a short description, price and a note when it's low, sold out
- * message-only, Coming soon or part of a box (BK-03, SF-R01, BOX-02). The note sits on the photo when there is one.
- * Tapping it opens the good's side panel at `to` (BK-08, SF-R09). Without `to` it can only be looked at (an upcoming drop's goods, BK-02).
+ * message-only or Coming soon (BK-03, SF-R01, BOX-02). The note sits on the photo when there is one.
+ * Tapping it opens the good's side panel at `to` (BK-08, SF-R09). Without `to` it can only be looked at.
  */
 export function GoodCard({ good, action = 'order', to }: { good: PublicGood; action?: GoodAction; to?: To }) {
-  const note = goodNote(good, good.lookOnly ? 'look_only' : action);
+  const note = goodNote(good, action);
   const badge = (onPhoto: boolean) =>
     note && (
       <Badge
         variant={onPhoto ? 'filled' : 'light'}
-        color={note.tone === 'accent' ? undefined : STATUS_COLOR[note.tone]}
+        color={STATUS_COLOR[note.tone]}
         className={onPhoto ? classes.goodBadge : undefined}
       >
         {note.label}

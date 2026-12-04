@@ -283,3 +283,58 @@ describe('goods.bulkUpdate (GOODS-BULK-01)', () => {
     expect(env.tabs.readRows('Goods')[0]?.featured ?? '').toBe('');
   });
 });
+
+describe('goods in a drop (BOX-03)', () => {
+  // The test clock reads 2026-11-30.
+  async function shopWithDrop(ended = false) {
+    const shop = await signedInShop();
+    shop.env.tabs.appendRows('Goods', [
+      { good_id: 'a', name: 'Oat Cookies', price: '3', sort: '1', status: 'Hidden', sellable: 'FALSE' },
+      { good_id: 'b', name: 'Scones', price: '4', sort: '2' },
+    ]);
+    const drop = {
+      dropId: '',
+      name: 'Holiday drop',
+      message: '',
+      pickupDate: '2026-12-10',
+      opensOn: '2026-12-01',
+      closesOn: '2026-12-08',
+      goods: [{ goodId: 'a', minQty: null, maxQty: null, qty: null }],
+      ended: false,
+    };
+    const reply = shop.call('drops.save', drop);
+    if (!reply.ok) throw new Error(reply.error.message);
+    if (ended) {
+      const dropId = shop.env.tabs.readRows('Drops')[0]?.drop_id ?? '';
+      shop.call('drops.save', { ...drop, dropId, ended: true });
+    }
+    const good = goodsDataSchema.parse((shop.call('goods.list') as { data: unknown }).data).goods.find((item) => item.goodId === 'a');
+    if (!good) throw new Error('missing good');
+    return { ...shop, good };
+  }
+
+  it('keeps the drop in charge of status, For sale and Offer it on until the drop is over', async () => {
+    const { env, call, good } = await shopWithDrop();
+    const base = { ...good, price: good.price ?? 300 };
+    expect(errorText(call('goods.save', { good: { ...base, status: 'Active' } }))).toMatch(/CONFLICT: .*Holiday drop/);
+    expect(errorText(call('goods.save', { good: { ...base, sellable: true } }))).toMatch(/CONFLICT/);
+    expect(errorText(call('goods.save', { good: { ...base, availableWeekdays: [5] } }))).toMatch(/CONFLICT/);
+    expect(errorText(call('goods.save', { good: { ...base, description: 'Now with oats' } }))).toBe('');
+    expect(env.tabs.readRows('Goods')[0]).toMatchObject({ status: 'Hidden', sellable: 'FALSE', description: 'Now with oats' });
+  });
+
+  it('frees them once the drop is over', async () => {
+    const { call, good } = await shopWithDrop(true);
+    expect(errorText(call('goods.save', { good: { ...good, price: good.price ?? 300, status: 'Active', sellable: true } }))).toBe('');
+  });
+
+  it('skips them in a bulk edit of those settings, but not of others', async () => {
+    const { env, call } = await shopWithDrop();
+    const bulk = (changes: object) => goodsBulkUpdateDataSchema.parse((call('goods.bulkUpdate', { goodIds: ['a', 'b'], changes }) as { data: unknown }).data);
+    const data = bulk({ status: 'Active' });
+    expect(data.changed).toEqual(['b']);
+    expect(data.skipped).toEqual([{ goodId: 'a', name: 'Oat Cookies', reason: expect.stringMatching(/Holiday drop/) }]);
+    expect(bulk({ featured: true }).changed).toEqual(['a', 'b']);
+    expect(env.tabs.readRows('Goods')[0]).toMatchObject({ status: 'Hidden', featured: 'TRUE' });
+  });
+});

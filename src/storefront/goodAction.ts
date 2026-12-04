@@ -1,6 +1,6 @@
 /**
  * What a good's card and sheet offer (BK-03, D-083): **order** it, **sold out**, or **message** the baker for
- * availability. A good shown only because it comes in a box is **look only** (BOX-02): nothing to order or message.
+ * availability.
  * Goods always show on the storefront; only this changes. The script still checks every request.
  */
 import { addDays, addMonths, checkDate, checkGood } from '../logic/availability';
@@ -8,7 +8,7 @@ import type { Good, Order } from '../logic/model';
 import type { Ordering, PublicGood } from '../logic/storefrontContracts';
 import { qtyRules } from './cart';
 
-export type GoodAction = 'order' | 'sold_out' | 'message' | 'look_only';
+export type GoodAction = 'order' | 'sold_out' | 'message';
 
 /** The storefront's booked days as stand-in orders, so the shared availability rules can count them. */
 export function bookedOrders(ordering: Ordering): Order[] {
@@ -48,7 +48,6 @@ export const asGood = (good: PublicGood): Good => ({
  * but none is left; `message` when the shop is paused, takes orders by message outside drops (DR-01), or no open day offers it. Pass `orders` to reuse them across goods.
  */
 export function goodAction(good: PublicGood, ordering: Ordering, orders: readonly Order[] = bookedOrders(ordering)): GoodAction {
-  if (good.lookOnly) return 'look_only';
   const { today, rules } = ordering;
   if (rules.paused || !ordering.requestsOn) return 'message';
   const qty = qtyRules(good);

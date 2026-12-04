@@ -124,6 +124,8 @@ export const goodsSaveDataSchema = goodsDataSchema.extend({ goodId: z.string() }
 export const goodsReorderPayload = z.object({ goodIds: z.array(z.string().trim().min(1)).max(500) });
 
 export const goodsSetFeaturedPayload = z.object({ goodId: z.string().trim().min(1), featured: z.boolean() });
+/** Deletes an archived good or box for good (GOODS-DELETE-01). */
+export const goodsDeletePayload = z.object({ goodId: z.string().trim().min(1) });
 export type GoodsSaveData = z.infer<typeof goodsSaveDataSchema>;
 
 /** The most goods one bulk edit changes (GOODS-BULK-01). */

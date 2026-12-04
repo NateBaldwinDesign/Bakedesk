@@ -14,6 +14,22 @@ import { publicReviewSchema } from './reviewContracts';
 /** "Only N left" shows at this many or fewer. */
 export const LOW_STOCK = 5;
 
+/**
+ * One good inside a box, to look at from the box's panel (BOX-03): never priced or ordered alone. The extra details
+ * default to empty for older shop scripts. Ingredients are names only, and only when Show ingredients is on.
+ */
+export const boxItemSchema = z.object({
+  goodId: z.string().default(''),
+  name: z.string(),
+  qty: z.number().int().positive(),
+  imageUrl: z.string().default(''),
+  description: z.string().default(''),
+  tagIds: z.array(z.string()).default([]),
+  allergens: z.string().default(''),
+  ingredients: z.array(z.string()).default([]),
+});
+export type BoxItem = z.infer<typeof boxItemSchema>;
+
 /** A good as customers see it. `stockLeft` is set only for goods with one running total of stock. */
 export const publicGoodSchema = goodSchema
   .omit({ status: true, sellable: true, stock: true, piecesPerUnit: true })
@@ -30,10 +46,8 @@ export const publicGoodSchema = goodSchema
     tagIds: z.array(z.string()).default([]),
     /** Ingredient names only, and only when the baker turned on Show ingredients (BK-08). */
     ingredients: z.array(z.string()).default([]),
-    /** What's in a box, like 4 Chocolate chip (BOX-01). Empty for other goods and from older shop scripts. */
-    boxContents: z.array(z.object({ name: z.string(), qty: z.number().int().positive() })).default([]),
-    /** Shown only to look at because it comes in a box on the page: no ordering and no messages (BOX-02). */
-    lookOnly: z.boolean().default(false),
+    /** What's in a box, like 4 Chocolate chip, with what customers see when they open each one (BOX-01, BOX-03). */
+    boxContents: z.array(boxItemSchema).default([]),
     /** Its dates, its box's dates or its drop haven't started yet (BOX-02). */
     comingSoon: z.boolean().default(false),
     /** The names of the boxes on the page that it comes in (BOX-02). */
