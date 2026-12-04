@@ -67,6 +67,9 @@ export function SectionIcon({ decorKey }: { decorKey: string | undefined }) {
 /** How much slower the icons scroll than the page: 0.25 means they move at three quarters of its speed. */
 export const PARALLAX_RATE = 0.25;
 
+/** The hero icons drift much less, so they scroll almost as fast as the page. */
+export const HERO_PARALLAX_RATE = 0.08;
+
 /** Screens this wide or narrower count as phones, matching the 37.5em breakpoint in Storefront.module.css. */
 const PHONE_MAX_WIDTH = 600;
 
@@ -112,7 +115,8 @@ export function useDecorParallax() {
         // offsetTop ignores the drift and tilt, so this is where the icon is drawn. The section may crop it (the hero arc).
         const visibleBottom = Math.min(sectionTop + icon.offsetTop + icon.offsetHeight, sectionTop + box.height);
         const start = parallaxStart({ sectionTop, visibleBottom, viewportHeight, phone });
-        const offset = parallaxOffset({ start, scrollY });
+        const rate = icon.dataset.parallax === 'hero' ? HERO_PARALLAX_RATE : PARALLAX_RATE;
+        const offset = parallaxOffset({ start, scrollY, rate });
         icon.style.setProperty('--bd-parallax', `${offset.toFixed(1)}px`);
       });
     };
@@ -145,7 +149,7 @@ export function Separator() {
  */
 export function HeroArc({ size, icons = DEFAULT_HERO_ICONS }: { size: 'wide' | 'narrow'; icons?: HeroIcons }) {
   return (
-    <div className={`${classes.decor} ${classes.heroArc}`} data-arc={size} data-parallax aria-hidden>
+    <div className={`${classes.decor} ${classes.heroArc}`} data-arc={size} data-parallax="hero" aria-hidden>
       <Suspense fallback={null}>
         <HeroArcIcons icons={icons} />
       </Suspense>

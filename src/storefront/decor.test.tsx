@@ -35,6 +35,7 @@ function Page() {
   return (
     <section>
       <div data-parallax data-testid="icon" />
+      <div data-parallax="hero" data-testid="hero-icon" />
     </section>
   );
 }
@@ -62,6 +63,8 @@ describe('useDecorParallax', () => {
     vi.spyOn(icon.parentElement as HTMLElement, 'getBoundingClientRect').mockReturnValue({ top: -400 } as DOMRect);
     window.dispatchEvent(new Event('scroll'));
     expect(icon.style.getPropertyValue('--bd-parallax')).toBe('100.0px');
+    // The hero icons drift much less, so they scroll almost as fast as the page.
+    expect(getByTestId('hero-icon').style.getPropertyValue('--bd-parallax')).toBe('32.0px');
   });
 
   it('on a phone-width screen, waits until the icon is fully on screen, then drifts', () => {
