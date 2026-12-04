@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
-import { parallaxOffset, parallaxStart, useDecorParallax } from './decor';
+import { HERO_PHONE_START, parallaxOffset, parallaxStart, useDecorParallax } from './decor';
 import { readFileSync } from 'node:fs';
 
 const css = readFileSync('src/storefront/Storefront.module.css', 'utf8');
@@ -22,6 +22,12 @@ describe('parallax start and offset', () => {
 
   it('on phones, waits until the icon’s visible bottom is on screen, so it is seen where it is drawn', () => {
     expect(parallaxStart({ ...wide, phone: true })).toBe(1300);
+  });
+
+  it('on phones, holds the hero icons until their bottom is 60% of the way down the screen', () => {
+    // Bottom at 700 px on an 800 px screen: already showing, but it waits 220 px until it reaches 480 px.
+    expect(parallaxStart({ sectionTop: 0, visibleBottom: 700, viewportHeight: 800, phone: true, startAt: HERO_PHONE_START })).toBe(220);
+    expect(parallaxStart({ sectionTop: 0, visibleBottom: 700, viewportHeight: 800, phone: false, startAt: HERO_PHONE_START })).toBe(0);
   });
 
   it('starts from the top of the page for icons already showing', () => {

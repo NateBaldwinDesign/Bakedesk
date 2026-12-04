@@ -70,26 +70,32 @@ export const PARALLAX_RATE = 0.25;
 /** The hero icons drift much less, so they scroll almost as fast as the page. */
 export const HERO_PARALLAX_RATE = 0.08;
 
+/** On phones the hero icons wait until their visible bottom is 60% of the way down the screen. */
+export const HERO_PHONE_START = 0.6;
+
 /** Screens this wide or narrower count as phones, matching the 37.5em breakpoint in Storefront.module.css. */
 const PHONE_MAX_WIDTH = 600;
 
 /**
  * The scroll position where an icon starts to drift (never before the top of the page). Wide screens start as soon as
  * the section comes on screen. Phones wait until the icon's visible bottom is on screen, so the icon is seen where it
- * is drawn first instead of already sinking out of view (SF-C2-03).
+ * is drawn first instead of already sinking out of view (SF-C2-03). `startAt` moves that line up the screen: 0.6 waits
+ * until the icon's bottom is 60% of the way down (the hero icons on phones).
  */
 export function parallaxStart({
   sectionTop,
   visibleBottom,
   viewportHeight,
   phone,
+  startAt = 1,
 }: {
   sectionTop: number;
   visibleBottom: number;
   viewportHeight: number;
   phone: boolean;
+  startAt?: number;
 }): number {
-  return Math.max(0, (phone ? visibleBottom : sectionTop) - viewportHeight);
+  return Math.max(0, phone ? visibleBottom - viewportHeight * startAt : sectionTop - viewportHeight);
 }
 
 /** How far down to push an icon so it scrolls slower than its section: zero until `start`, so it starts where it is drawn. */
@@ -114,8 +120,10 @@ export function useDecorParallax() {
         const sectionTop = box.top + scrollY;
         // offsetTop ignores the drift and tilt, so this is where the icon is drawn. The section may crop it (the hero arc).
         const visibleBottom = Math.min(sectionTop + icon.offsetTop + icon.offsetHeight, sectionTop + box.height);
-        const start = parallaxStart({ sectionTop, visibleBottom, viewportHeight, phone });
-        const rate = icon.dataset.parallax === 'hero' ? HERO_PARALLAX_RATE : PARALLAX_RATE;
+        const hero = icon.dataset.parallax === 'hero';
+        const startAt = hero ? HERO_PHONE_START : 1;
+        const start = parallaxStart({ sectionTop, visibleBottom, viewportHeight, phone, startAt });
+        const rate = hero ? HERO_PARALLAX_RATE : PARALLAX_RATE;
         const offset = parallaxOffset({ start, scrollY, rate });
         icon.style.setProperty('--bd-parallax', `${offset.toFixed(1)}px`);
       });

@@ -29,7 +29,7 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 ### SF-C2-03 Later start for the icon drift on phones ✅ Done
 - **Goal:** on phones, the faint section icons show where they're drawn before they start scrolling slower than the page.
 - **Files:** `src/storefront/decor.tsx`, `decor.test.tsx`.
-- **Acceptance:** on screens 600 px wide or narrower, each icon (section icons and the hero arc) stays put until the bottom of the part you can see is on screen, then drifts at the usual quarter speed. The hero arc counts only the part its block doesn't crop. The hero icons drift at 8% of the scroll (`HERO_PARALLAX_RATE`), so they scroll almost as fast as the page. Wider screens still start when the section comes on screen. Reduced motion still turns the drift off.
+- **Acceptance:** on screens 600 px wide or narrower, each icon (section icons and the hero arc) stays put until the bottom of the part you can see is on screen, then drifts at the usual quarter speed. The hero arc counts only the part its block doesn't crop. The hero icons drift at 8% of the scroll (`HERO_PARALLAX_RATE`), so they scroll almost as fast as the page; on phones they wait until their visible bottom is 60% of the way down the screen (`HERO_PHONE_START`). Wider screens still start when the section comes on screen. Reduced motion still turns the drift off.
 - **Human check:** on iPhone, scroll slowly down the storefront and check that each section's icon comes into view near its section's top, not already sunk below it.
 - **Depends on:** SF-C2-02.
 
