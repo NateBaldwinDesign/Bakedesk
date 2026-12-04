@@ -10,6 +10,15 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 ## Done
 
+### FAVICON-01 Wheat default browser icon
+- **Goal:** replace the blank-circle browser favicon with the Wheat icon used by the bakery loader.
+- **Spec files:** Sections 11 (icons) and 15 (default-theme colors); D-135.
+- **Skills:** mantine-ui, theming-and-color, release-and-report.
+- **Files:** `index.html`, `public/icons/favicon.svg`, `tools/build-icons.ts`, `tools/build-icons.test.ts`, `src/components/useShopIcon.test.ts`; related docs.
+- **Acceptance:** the default browser icon uses the loader's exact Wheat artwork and the existing generated default-theme roles. A custom shop logo still replaces it, and removing the logo restores Wheat. Home Screen/app icons and the override hook are unchanged.
+- **Human check:** after publishing, check the tab icon without a shop logo, with a logo and after removing it; check light and dark browser appearances. Existing Home Screen icons should not change.
+- **Depends on:** P1-T05, SF-01 (done).
+
 ### SYNC-01 Instant saves and the bakery loader everywhere
 - **Goal:** changes in the admin show at once and reach the Sheet in the background, without a reload; every spinner becomes the bakery loader.
 - **Spec files:** Sections 4 (shop script actions), 5 (security), 11 (PWA and offline), 14 (UI).

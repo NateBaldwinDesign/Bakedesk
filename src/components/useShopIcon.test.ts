@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useShopIcon } from './useShopIcon';
@@ -10,8 +11,8 @@ const iconLinks = () => ({
 });
 
 beforeEach(() => {
-  document.head.innerHTML =
-    '<link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png" /><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />';
+  const html = new DOMParser().parseFromString(readFileSync('index.html', 'utf8'), 'text/html');
+  document.head.innerHTML = html.head.innerHTML;
 });
 afterEach(() => {
   document.head.innerHTML = '';
@@ -29,7 +30,8 @@ describe('useShopIcon (SF-01)', () => {
 
   it('keeps the BakeDesk icons when there is no logo', () => {
     renderHook(() => useShopIcon(''));
-    expect(iconLinks().icon?.getAttribute('href')).toBe('icons/icon-192.png');
+    expect(iconLinks().icon?.getAttribute('href')).toBe('icons/favicon.svg');
+    expect(iconLinks().icon?.getAttribute('type')).toBe('image/svg+xml');
     expect(iconLinks().apple?.getAttribute('href')).toBe('icons/apple-touch-icon-180.png');
   });
 
@@ -37,9 +39,9 @@ describe('useShopIcon (SF-01)', () => {
     const { rerender } = renderHook(({ url }) => useShopIcon(url), { initialProps: { url: LOGO } });
     rerender({ url: '' });
     const { icon, apple } = iconLinks();
-    expect(icon?.getAttribute('href')).toBe('icons/icon-192.png');
-    expect(icon?.getAttribute('type')).toBe('image/png');
-    expect(icon?.getAttribute('sizes')).toBe('192x192');
+    expect(icon?.getAttribute('href')).toBe('icons/favicon.svg');
+    expect(icon?.getAttribute('type')).toBe('image/svg+xml');
+    expect(icon?.hasAttribute('sizes')).toBe(false);
     expect(apple?.getAttribute('href')).toBe('icons/apple-touch-icon-180.png');
   });
 });

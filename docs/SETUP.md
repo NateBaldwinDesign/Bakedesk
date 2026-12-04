@@ -22,7 +22,7 @@ Already cloned without the submodule? Run `git submodule update --init`.
 | `npm run verify` | Typecheck, lint, color check, package check, tests, script bundle, site build, bundle budget |
 | `npm run build:script` | Bundles the shop script to `dist-script/shop.gs` (and `public/script/shop.gs`, which the site serves for you to copy) |
 | `npm run theme:default` | Regenerates `src/theme/generated/defaultTheme.ts` from Chromagentic. Run after changing the theme generator or the submodule |
-| `npm run icons` | Redraws the placeholder app icons from the default theme |
+| `npm run icons` | Redraws the default Wheat browser favicon and placeholder app icons from the default theme |
 | `npm run spec:split` | Copies `docs/BUILD_PLAN.md` into `docs/spec/`. Run after editing the plan |
 
 ## Site settings (GitHub repository variables)

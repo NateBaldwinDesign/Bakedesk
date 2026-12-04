@@ -1121,3 +1121,10 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Compatibility:** Script 0.57.0: paste and deploy, no `setup`. An older script ignores `seenAt`, so instant saves still work without the conflict check. No Sheet columns, permissions or packages change.
 - **Date:** 2026-12-05
 
+## D-135 Wheat as the default browser favicon (FAVICON-01)
+- **Context:** The owner wants the loader's Wheat icon instead of the blank-circle default favicon, without changing custom shop-logo overrides.
+- **Decision:** Generate `public/icons/favicon.svg` from the existing Tabler `IconWheat`, using the generated default theme's light `accent` and `textOnAccent` roles. Point only the browser favicon link in `index.html` to it. The existing `useShopIcon` hook is unchanged: a shop logo replaces the favicon, and cleanup restores the SVG and its type.
+- **Scope:** Browser tab only. The owner was unavailable for a scope clarification, so follow the explicitly requested favicon scope and leave the existing Home Screen and manifest PNG assets unchanged. `npm run icons` also regenerates the SVG for future default-theme changes. No new package, color decision, browser runtime import or shop script update.
+- **Verification:** Generator tests compare the SVG paths with the loader's Wheat component and check the committed asset against the default theme. Override tests read the actual HTML head and cover default, custom logo and restoration.
+- **Date:** 2026-12-03
+

@@ -1,6 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { crc32, drawIcon } from './build-icons';
+import { BAKERY_ICONS } from '../src/components/bakeryIcons';
+import { DEFAULT_SHOP_THEME } from '../src/theme/generated/defaultTheme';
+import { crc32, drawFavicon, drawIcon } from './build-icons';
 
 /** Splits a PNG into its chunks, checking each chunk's checksum. */
 function readChunks(png: Buffer) {
@@ -17,6 +22,21 @@ function readChunks(png: Buffer) {
 }
 
 describe('build-icons', () => {
+  it('draws the loader Wheat artwork with the supplied default colors', () => {
+    const svg = drawFavicon('#4f5d2f', '#ffffff');
+    const wheat = renderToStaticMarkup(createElement(BAKERY_ICONS[1]));
+    expect(svg.match(/<path\b[^>]*>/g)).toEqual(wheat.match(/<path\b[^>]*>/g));
+    expect(svg).toContain('fill="#4f5d2f"');
+    expect(svg).toContain('stroke="#ffffff"');
+    expect(svg).toContain('xmlns="http://www.w3.org/2000/svg"');
+  });
+
+  it('keeps the published default favicon in sync with the generator and default theme', () => {
+    const { accent, textOnAccent } = DEFAULT_SHOP_THEME.roles.light;
+    expect(readFileSync(new URL('../public/icons/favicon.svg', import.meta.url), 'utf8'))
+      .toBe(drawFavicon(accent, textOnAccent));
+  });
+
   it('computes the standard CRC-32', () => {
     expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926);
   });

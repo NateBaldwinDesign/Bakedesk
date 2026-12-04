@@ -1,11 +1,13 @@
 /**
- * Draws the placeholder app icons from the default theme: an on-accent disc on the olive accent.
- * Full-bleed and opaque, so one design works for iOS, Android and maskable icons.
- * Run with `npm run icons` after the default theme changes. Replace with real artwork later.
+ * Draws the default-theme icons: Wheat for the browser tab, discs for the existing app icons.
+ * Run with `npm run icons` after the default theme changes.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { IconWheat } from '@tabler/icons-react';
 import { DEFAULT_SHOP_THEME } from '../src/theme/generated/defaultTheme';
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
@@ -50,6 +52,14 @@ export function encodePng(width: number, height: number, rgb: Uint8Array): Buffe
 
 const hexToRgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
 
+export function drawFavicon(background: string, foreground: string): string {
+  return renderToStaticMarkup(createElement('svg', {
+    xmlns: 'http://www.w3.org/2000/svg', width: 32, height: 32, viewBox: '0 0 32 32',
+  },
+  createElement('rect', { width: 32, height: 32, fill: background }),
+  createElement(IconWheat, { x: 4, y: 4, size: 24, color: foreground, stroke: 2 }))) + '\n';
+}
+
 /** A centered disc, 4x4 supersampled for smooth edges. It stays inside the maskable safe zone. */
 export function drawIcon(size: number, background: string, foreground: string): Buffer {
   const bg = hexToRgb(background);
@@ -86,5 +96,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const dir = new URL('../public/icons/', import.meta.url);
   mkdirSync(dir, { recursive: true });
   for (const { file, size } of ICONS) writeFileSync(new URL(file, dir), drawIcon(size, accent, textOnAccent));
-  console.log(`Wrote ${ICONS.length} icons to public/icons/`);
+  writeFileSync(new URL('favicon.svg', dir), drawFavicon(accent, textOnAccent));
+  console.log(`Wrote ${ICONS.length} app icons and the Wheat favicon to public/icons/`);
 }
