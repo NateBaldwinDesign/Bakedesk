@@ -26,6 +26,13 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Human check:** on iPhone in light and dark: one good per row; View item easy to see; chicken icon faint and cropped inside the colored panel; hero arc icons visible under the words.
 - **Depends on:** SF-C2-01.
 
+### SF-C2-03 Later start for the icon drift on phones ✅ Done
+- **Goal:** on phones, the faint section icons show where they're drawn before they start scrolling slower than the page.
+- **Files:** `src/storefront/decor.tsx`, `decor.test.tsx`.
+- **Acceptance:** on screens 600 px wide or narrower, an icon stays put until its section's top is 40% of the way down the screen (`PHONE_PARALLAX_START`), then drifts at the usual quarter speed. Wider screens still start when the section comes on screen. Reduced motion still turns the drift off.
+- **Human check:** on iPhone, scroll slowly down the storefront and check that each section's icon comes into view near its section's top, not already sunk below it.
+- **Depends on:** SF-C2-02.
+
 ### SF-HEADER-03 One color for an SVG header logo ✅ Done
 - **Goal:** when the header logo is an SVG, the baker can pick its color for light mode and for dark mode.
 - **Files:** `src/logic/headerLogo.ts` (new), `schema.ts`, `setupContracts.ts`, `storefrontContracts.ts`; `apps-script/src/ShopPhotos.ts`, `Settings.ts`, `Storefront.ts`, `Main.ts` (0.72.0); `src/components/photo.ts`; `src/admin/settings/ShopLogo.tsx`, `StorefrontContentScreen.tsx`; `src/storefront/StoreHeader.tsx`, `Storefront.tsx`, `Storefront.module.css`; tests.

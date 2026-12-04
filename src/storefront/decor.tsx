@@ -68,21 +68,33 @@ export function SectionIcon({ decorKey }: { decorKey: string | undefined }) {
 export const PARALLAX_RATE = 0.25;
 
 /**
- * How far down to push an icon so it scrolls slower than its section. Zero until the section first comes on screen
- * (or at the top of the page, for sections already showing), so each icon starts where it is drawn.
+ * On phones the icons wait until their section's top is 40% of the way down the screen. Otherwise they have already
+ * drifted below their spot by the time they come into view.
+ */
+export const PHONE_PARALLAX_START = 0.4;
+
+/** Screens this wide or narrower count as phones, matching the 37.5em breakpoint in Storefront.module.css. */
+const PHONE_MAX_WIDTH = 600;
+
+/**
+ * How far down to push an icon so it scrolls slower than its section. Zero until the section's top reaches `startAt`
+ * of the way down the screen (1 means the bottom edge; at the top of the page, for sections already showing), so each
+ * icon starts where it is drawn.
  */
 export function parallaxOffset({
   sectionTop,
   scrollY,
   viewportHeight,
   rate = PARALLAX_RATE,
+  startAt = 1,
 }: {
   sectionTop: number;
   scrollY: number;
   viewportHeight: number;
   rate?: number;
+  startAt?: number;
 }): number {
-  const start = Math.max(0, sectionTop - viewportHeight);
+  const start = Math.max(0, sectionTop - viewportHeight * startAt);
   return Math.max(0, scrollY - start) * rate;
 }
 
@@ -95,11 +107,12 @@ export function useDecorParallax() {
       frame = 0;
       const scrollY = window.scrollY;
       const viewportHeight = window.innerHeight;
+      const startAt = window.innerWidth <= PHONE_MAX_WIDTH ? PHONE_PARALLAX_START : 1;
       document.querySelectorAll<HTMLElement>('[data-parallax]').forEach((icon) => {
         const section = icon.parentElement;
         if (!section) return;
         const sectionTop = section.getBoundingClientRect().top + scrollY;
-        const offset = parallaxOffset({ sectionTop, scrollY, viewportHeight });
+        const offset = parallaxOffset({ sectionTop, scrollY, viewportHeight, startAt });
         icon.style.setProperty('--bd-parallax', `${offset.toFixed(1)}px`);
       });
     };

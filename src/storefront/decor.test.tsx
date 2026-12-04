@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
-import { parallaxOffset, useDecorParallax } from './decor';
+import { PHONE_PARALLAX_START, parallaxOffset, useDecorParallax } from './decor';
 import { readFileSync } from 'node:fs';
 
 const css = readFileSync('src/storefront/Storefront.module.css', 'utf8');
@@ -17,6 +17,13 @@ describe('parallaxOffset', () => {
   it('starts from the top of the page for sections already showing', () => {
     expect(parallaxOffset({ sectionTop: 300, scrollY: 0, viewportHeight: 800 })).toBe(0);
     expect(parallaxOffset({ sectionTop: 300, scrollY: 400, viewportHeight: 800 })).toBe(100);
+  });
+
+  it('on phones, waits until the section’s top is 40% down the screen, so each icon shows where it is drawn first', () => {
+    const phone = { sectionTop: 2000, viewportHeight: 800, startAt: PHONE_PARALLAX_START };
+    expect(parallaxOffset({ ...phone, scrollY: 1600 })).toBe(0);
+    expect(parallaxOffset({ ...phone, scrollY: 1680 })).toBe(0);
+    expect(parallaxOffset({ ...phone, scrollY: 2080 })).toBe(100);
   });
 });
 
@@ -52,6 +59,23 @@ describe('useDecorParallax', () => {
     vi.spyOn(icon.parentElement as HTMLElement, 'getBoundingClientRect').mockReturnValue({ top: -400 } as DOMRect);
     window.dispatchEvent(new Event('scroll'));
     expect(icon.style.getPropertyValue('--bd-parallax')).toBe('100.0px');
+  });
+
+  it('starts the drift later on a phone-width screen', () => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0);
+      return 0;
+    });
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    const { getByTestId } = render(<Page />);
+    const icon = getByTestId('icon');
+
+    // The section's top is 500 px down the screen: on screen, but not yet 40% of the way up.
+    scrollTo(1500);
+    vi.spyOn(icon.parentElement as HTMLElement, 'getBoundingClientRect').mockReturnValue({ top: 500 } as DOMRect);
+    window.dispatchEvent(new Event('scroll'));
+    expect(icon.style.getPropertyValue('--bd-parallax')).toBe('0.0px');
   });
 
   it('leaves the icons still for visitors who ask for reduced motion', () => {
