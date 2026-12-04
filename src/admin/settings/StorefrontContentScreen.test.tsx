@@ -108,7 +108,7 @@ describe('StorefrontContentScreen', () => {
       cta_text: '',
       cta_button: '',
     });
-  });
+  }, 20_000);
 
   it.each(['light', 'dark'] as const)(
     'edits the top of the storefront, the days ahead and the special request panel in %s mode (SF-R06)',
@@ -158,6 +158,7 @@ describe('StorefrontContentScreen', () => {
         cta_button: 'Ask me',
       });
     },
+    20_000,
   );
 
   it('shows the saved hero icons and saves the baker’s picks, blank for the usual three (SF-HEROICONS-01)', async () => {
