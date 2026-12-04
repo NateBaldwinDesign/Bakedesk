@@ -1,29 +1,32 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
-import { PHONE_PARALLAX_START, parallaxOffset, useDecorParallax } from './decor';
+import { parallaxOffset, parallaxStart, useDecorParallax } from './decor';
 import { readFileSync } from 'node:fs';
 
 const css = readFileSync('src/storefront/Storefront.module.css', 'utf8');
 
-describe('parallaxOffset', () => {
-  it('keeps an icon where it is drawn until its section comes on screen', () => {
-    expect(parallaxOffset({ sectionTop: 2000, scrollY: 1000, viewportHeight: 800 })).toBe(0);
+describe('parallax start and offset', () => {
+  const wide = { sectionTop: 2000, visibleBottom: 2100, viewportHeight: 800, phone: false };
+
+  it('keeps an icon where it is drawn until the scroll reaches its start', () => {
+    expect(parallaxOffset({ start: 1200, scrollY: 1000 })).toBe(0);
   });
 
-  it('drifts down at a quarter of the scroll once the section is showing, so it scrolls slower', () => {
-    expect(parallaxOffset({ sectionTop: 2000, scrollY: 1600, viewportHeight: 800 })).toBe(100);
+  it('drifts down at a quarter of the scroll after the start, so it scrolls slower', () => {
+    expect(parallaxOffset({ start: 1200, scrollY: 1600 })).toBe(100);
   });
 
-  it('starts from the top of the page for sections already showing', () => {
-    expect(parallaxOffset({ sectionTop: 300, scrollY: 0, viewportHeight: 800 })).toBe(0);
-    expect(parallaxOffset({ sectionTop: 300, scrollY: 400, viewportHeight: 800 })).toBe(100);
+  it('on wide screens, starts as soon as the section comes on screen', () => {
+    expect(parallaxStart(wide)).toBe(1200);
   });
 
-  it('on phones, waits until the section’s top is 40% down the screen, so each icon shows where it is drawn first', () => {
-    const phone = { sectionTop: 2000, viewportHeight: 800, startAt: PHONE_PARALLAX_START };
-    expect(parallaxOffset({ ...phone, scrollY: 1600 })).toBe(0);
-    expect(parallaxOffset({ ...phone, scrollY: 1680 })).toBe(0);
-    expect(parallaxOffset({ ...phone, scrollY: 2080 })).toBe(100);
+  it('on phones, waits until the icon’s visible bottom is on screen, so it is seen where it is drawn', () => {
+    expect(parallaxStart({ ...wide, phone: true })).toBe(1300);
+  });
+
+  it('starts from the top of the page for icons already showing', () => {
+    expect(parallaxStart({ sectionTop: 300, visibleBottom: 700, viewportHeight: 800, phone: true })).toBe(0);
+    expect(parallaxStart({ sectionTop: 300, visibleBottom: 700, viewportHeight: 800, phone: false })).toBe(0);
   });
 });
 
@@ -61,21 +64,32 @@ describe('useDecorParallax', () => {
     expect(icon.style.getPropertyValue('--bd-parallax')).toBe('100.0px');
   });
 
-  it('starts the drift later on a phone-width screen', () => {
+  it('on a phone-width screen, waits until the icon is fully on screen, then drifts', () => {
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
       callback(0);
       return 0;
     });
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
     vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockReturnValue(-50);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200);
     const { getByTestId } = render(<Page />);
     const icon = getByTestId('icon');
+    const section = icon.parentElement as HTMLElement;
+    const placeSection = (top: number) =>
+      vi.spyOn(section, 'getBoundingClientRect').mockReturnValue({ top, height: 1000 } as DOMRect);
 
-    // The section's top is 500 px down the screen: on screen, but not yet 40% of the way up.
-    scrollTo(1500);
-    vi.spyOn(icon.parentElement as HTMLElement, 'getBoundingClientRect').mockReturnValue({ top: 500 } as DOMRect);
+    // The section's top is 700 px down the screen: the icon's bottom (850 px) is still below the screen's bottom.
+    scrollTo(1300);
+    placeSection(700);
     window.dispatchEvent(new Event('scroll'));
     expect(icon.style.getPropertyValue('--bd-parallax')).toBe('0.0px');
+
+    // 400 px further on, the icon has been fully on screen for 350 px.
+    scrollTo(1700);
+    placeSection(300);
+    window.dispatchEvent(new Event('scroll'));
+    expect(icon.style.getPropertyValue('--bd-parallax')).toBe('87.5px');
   });
 
   it('leaves the icons still for visitors who ask for reduced motion', () => {
