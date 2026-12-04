@@ -10,6 +10,13 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 ## Done
 
+### SF-C2-04 Storefront bands always take turns ✅ Done
+- **Goal:** neighboring storefront bands never share a background, whichever sections the baker hides.
+- **Files:** `src/storefront/Storefront.tsx`, `Storefront.test.tsx`; D-154.
+- **Acceptance:** after the hero, bands go shaded, plain, shaded… down to the footer, with hidden sections left out of the count.
+- **Human check:** on iPhone in light and dark, hide Featured items or About and check every band, including the special request panel and the footer, differs from the one above it.
+- **Depends on:** SF-C2-01.
+
 ### SF-C2-01 Warmer storefront: label fonts, section icons, separators ✅ Done
 - **Goal:** give the storefront more character, from the farm-stand labels, without changing how existing parts lay out.
 - **Spec files:** Section 10.1; D-144, D-145, D-150; the C2 mockup brief.
@@ -25,6 +32,13 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Acceptance:** wider separator gap (`clamp(3rem, 5vw, 14rem)`); Featured, Menu and drop goods show 1 per row on phones, 2 above 556 px, 3 above 840 px; good photos reach the card's top edge; each good card shows a View item button (the card stays one link); the special request panel crops its own chicken icon; the hero arc sits higher so its icons show (on phones the hero has no bottom padding, the words get 120 px below them and the arc is about 12% smaller).
 - **Human check:** on iPhone in light and dark: one good per row; View item easy to see; chicken icon faint and cropped inside the colored panel; hero arc icons visible under the words.
 - **Depends on:** SF-C2-01.
+
+### BRAND-02 Annathan Farms logo as the tab and Home Screen icon ✅ Done
+- **Goal:** the browser tab and the saved iPhone Home Screen app always show the round Annathan Farms logo.
+- **Files:** `src/storefront/Storefront.tsx`, `src/admin/shell/AdminShell.tsx`; removed `src/components/useShopIcon.ts` and its test; `tools/build-icons.test.ts`.
+- **Acceptance:** the pages no longer swap the tab icon and Home Screen icon for the shop logo's Drive link (iPhone saved a blank icon from it). The built-in icons from `brand/icon-source.png` (`npm run icons`) stay on every page. A test fails if app code rewrites them again.
+- **Human check:** after the site deploys, delete the old Home Screen app on iPhone, open the site in Safari, then **Share > Add to Home Screen**: the round logo shows in the preview and on the Home Screen. Check the browser tab icon on a computer.
+- **Depends on:** BRAND-01.
 
 ### SF-C2-03 Later start for the icon drift on phones ✅ Done
 - **Goal:** on phones, the faint section icons show where they're drawn before they start scrolling slower than the page.

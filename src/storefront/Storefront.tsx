@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import {
   Accordion,
   Divider,
@@ -433,15 +433,18 @@ function FooterLine({ name, component }: { name: string; component?: 'footer' })
 export function StorefrontFooter({
   name,
   band = false,
+  raised = true,
   contact,
 }: {
   name: string;
   band?: boolean;
+  /** The footer band's shade, so it differs from the band above it. */
+  raised?: boolean;
   contact?: StorefrontData['shop'];
 }) {
   if (band) {
     return (
-      <Band raised component="footer">
+      <Band raised={raised} component="footer">
         {contact && (
           <>
             <Contact shop={contact} />
@@ -634,6 +637,70 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   if (hasFaq) shownDecor.add('faq');
   if (hasCta) shownDecor.add('cta');
 
+  const bands = [
+    (hasNotices || upcomingDrop || featuredGoods) && (
+      <div key="top" className={classes.sections}>
+        {!online && (
+          <Alert color={STATUS_COLOR.warning} title="You’re offline" role="status">
+            This is the menu from your last visit. It may have changed.
+          </Alert>
+        )}
+        {shop.paused && (
+          <Alert color={STATUS_COLOR.info} title="Not taking orders right now" role="status">
+            You can still look at the menu and message the baker about any good.
+          </Alert>
+        )}
+        {upcomingDrop && <UpcomingDrop drop={upcomingDrop} categories={data.categories} />}
+        {featuredGoods}
+      </div>
+    ),
+    <Fragment key="menu">
+      {openDrop
+        ? openDrop.goods.length > 0
+          ? <Menu data={data} actions={actions} drop={openDrop} />
+          : emptyMenu('The drop’s menu is being baked. Check back soon.')
+        : data.goods.length > 0
+          ? <Menu data={data} actions={actions} />
+          : emptyMenu('The menu is being baked. Check back soon.')}
+    </Fragment>,
+    hasAbout && (
+      <Section key="about" id={SECTION_IDS.about} title="About" eyebrow="Our story">
+        <div className={shop.aboutImageUrl ? classes.about : undefined}>
+          {shop.aboutImageUrl && <Image src={shop.aboutImageUrl} alt="" radius="lg" loading="lazy" />}
+          <div className={classes.readable}>
+            <Prose lead>{shop.aboutText}</Prose>
+          </div>
+        </div>
+      </Section>
+    ),
+    shop.reviewsOn && <Reviews key="reviews" shopId={shopId} reviews={data.reviews} />,
+    data.gallery.length > 0 && <Gallery key="gallery" photos={data.gallery} />,
+    hasPolicies && (
+      <Section key="policies" title="Policies">
+        <div className={classes.readable}>
+          <Prose>{shop.policiesText}</Prose>
+        </div>
+      </Section>
+    ),
+    hasFaq && (
+      <Section key="faq" id={SECTION_IDS.faq} title="FAQ" eyebrow="Good to know">
+        <Accordion classNames={{ control: classes.faqControl }}>
+          {data.faq.map((item) => (
+            <Accordion.Item key={item.faqId} value={item.faqId}>
+              <Accordion.Control>
+                <span className={`${classes.wrap} ${classes.faqQuestion}`}>{item.question}</span>
+              </Accordion.Control>
+              <Accordion.Panel>
+                <Prose>{item.answer}</Prose>
+              </Accordion.Panel>
+            </Accordion.Item>
+          ))}
+        </Accordion>
+      </Section>
+    ),
+    hasCta && <ContactPanel key="cta" shop={shop} />,
+  ].filter((section) => section !== false);
+
   return (
     <DecorSides.Provider value={decorSides(shownDecor)}>
       {news && <AnnouncementStrip text={news} theme={drop?.state === 'upcoming' ? drop.theme : null} />}
@@ -667,85 +734,15 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
           aboutId={hasAbout ? SECTION_IDS.about : undefined}
         />
       )}
-      {(hasNotices || upcomingDrop || featuredGoods) && (
-        <Band raised separator>
-          <div className={classes.sections}>
-            {!online && (
-              <Alert color={STATUS_COLOR.warning} title="You’re offline" role="status">
-                This is the menu from your last visit. It may have changed.
-              </Alert>
-            )}
-            {shop.paused && (
-              <Alert color={STATUS_COLOR.info} title="Not taking orders right now" role="status">
-                You can still look at the menu and message the baker about any good.
-              </Alert>
-            )}
-            {upcomingDrop && <UpcomingDrop drop={upcomingDrop} categories={data.categories} />}
-            {featuredGoods}
-          </div>
+      {/* Every band after the (plain) hero takes turns, raised first, whichever sections are hidden. */}
+      {bands.map((section, index) => (
+        <Band key={section.key} raised={index % 2 === 0} separator>
+          {section}
         </Band>
-      )}
-      <Band separator>
-        {openDrop
-          ? openDrop.goods.length > 0
-            ? <Menu data={data} actions={actions} drop={openDrop} />
-            : emptyMenu('The drop’s menu is being baked. Check back soon.')
-          : data.goods.length > 0
-            ? <Menu data={data} actions={actions} />
-            : emptyMenu('The menu is being baked. Check back soon.')}
-      </Band>
-      {[
-        hasAbout && (
-          <Section key="about" id={SECTION_IDS.about} title="About" eyebrow="Our story">
-            <div className={shop.aboutImageUrl ? classes.about : undefined}>
-              {shop.aboutImageUrl && <Image src={shop.aboutImageUrl} alt="" radius="lg" loading="lazy" />}
-              <div className={classes.readable}>
-                <Prose lead>{shop.aboutText}</Prose>
-              </div>
-            </div>
-          </Section>
-        ),
-        shop.reviewsOn && <Reviews key="reviews" shopId={shopId} reviews={data.reviews} />,
-        data.gallery.length > 0 && <Gallery key="gallery" photos={data.gallery} />,
-        hasPolicies && (
-          <Section key="policies" title="Policies">
-            <div className={classes.readable}>
-              <Prose>{shop.policiesText}</Prose>
-            </div>
-          </Section>
-        ),
-        hasFaq && (
-          <Section key="faq" id={SECTION_IDS.faq} title="FAQ" eyebrow="Good to know">
-            <Accordion classNames={{ control: classes.faqControl }}>
-              {data.faq.map((item) => (
-                <Accordion.Item key={item.faqId} value={item.faqId}>
-                  <Accordion.Control>
-                    <span className={`${classes.wrap} ${classes.faqQuestion}`}>{item.question}</span>
-                  </Accordion.Control>
-                  <Accordion.Panel>
-                    <Prose>{item.answer}</Prose>
-                  </Accordion.Panel>
-                </Accordion.Item>
-              ))}
-            </Accordion>
-          </Section>
-        ),
-      ]
-        .filter((section) => section !== false)
-        // The bands after the menu take turns between the raised and plain surface.
-        .map((section, index) => (
-          <Band key={section.key} raised={index % 2 === 0} separator>
-            {section}
-          </Band>
-        ))}
-      {hasCta && (
-        <Band separator>
-          <ContactPanel shop={shop} />
-        </Band>
-      )}
+      ))}
       <RequestBar data={data} cart={cart} onCartChange={setCart} dropCart={dropCart} onDropCartChange={setDropCart} />
       {goodSheet}
-      <StorefrontFooter name={shop.name} band contact={hasContact ? shop : undefined} />
+      <StorefrontFooter name={shop.name} band raised={bands.length % 2 === 0} contact={hasContact ? shop : undefined} />
     </DecorSides.Provider>
   );
 }

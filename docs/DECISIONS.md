@@ -1209,6 +1209,17 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Compatibility:** Script 0.63.0, then run `setup`. Older scripts and cached themes have no secondary color, so labels stay gray. `THEME_GENERATOR_VERSION` 7, `schema_version` 12.
 - **Date:** 2026-12-07
 
+## D-154 Storefront bands always take turns (SF-C2-04)
+- **Context:** Only the bands after the menu took turns. The top band (notices, Coming soon, Featured items) was always shaded, the menu and the special request panel were always plain, and the footer was always shaded. Hiding a section left two bands of the same color touching, with nothing setting them apart.
+- **Decision (owner):** every band after the hero takes turns, the same way the section icons do (D-150). The first band after the plain hero is shaded (raised), the next plain, and so on through the menu, About, Reviews, Gallery, Policies, FAQ, the special request panel and the footer. Hidden sections drop out of the count.
+- **Date:** 2026-12-09
+
+## D-153 The tab and Home Screen icons stay the built-in logo (BRAND-02)
+- **Context:** Since SF-01, each page swapped the tab icon and the iPhone Home Screen icon for the shop logo's Google Drive link. Drive links redirect, and iPhone saved a blank Home Screen icon from it. The owner wants the round Annathan Farms logo for both.
+- **Decision:** remove the swap (`useShopIcon`). The icons from `index.html` and the web app manifest, drawn from `brand/icon-source.png` by `npm run icons` (D-140), stay on every page. The site serves one shop (D-019), so a built-in icon is enough. Changing the logo under **Settings > Brand** no longer changes these icons; replace `brand/icon-source.png` and run `npm run icons` instead.
+- **Supersedes:** the icon part of SF-01.
+- **Date:** 2026-12-04
+
 ## D-152 An SVG header logo in the baker's color (SF-HEADER-03)
 - **Context:** The owner wanted to pick a light and a dark mode color for the header logo when it's an SVG. The app turns SVG logos into PNG before upload, and the storefront can't use raw SVG markup (only RecipePreview may set HTML).
 - **Decision:**

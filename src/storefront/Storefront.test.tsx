@@ -1231,6 +1231,22 @@ describe('Reviews and Gallery (SF-R10, SF-R03)', () => {
     ]);
   });
 
+  it.each([
+    ['every section shown', (data: ReturnType<typeof reviewShop>) => data],
+    ['Featured, About and Gallery hidden', (data: ReturnType<typeof reviewShop>) => {
+      data.goods = data.goods.map((good) => ({ ...good, featured: false }));
+      data.shop = { ...data.shop, aboutText: '' };
+      data.gallery = [];
+      return data;
+    }],
+  ])('shades every other band after the hero, ending with the footer, with %s (SF-C2-04)', async (_, change) => {
+    const { container } = show(change(reviewShop()));
+    await screen.findByRole('region', { name: 'Menu' });
+    const bands = [...container.querySelectorAll('[data-separator]:has(> div), footer')];
+    expect(bands.length).toBeGreaterThan(3);
+    expect(bands.map((band) => band.hasAttribute('data-raised'))).toEqual(bands.map((_, index) => index % 2 === 0));
+  });
+
   it('opens each band after the hero with one hidden wheat separator, but not the footer (SF-C2-01)', async () => {
     const { container } = show(reviewShop());
     await screen.findByRole('region', { name: 'Menu' });
