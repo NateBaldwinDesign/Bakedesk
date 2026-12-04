@@ -26,6 +26,12 @@ describe('StoreHeader', () => {
     expect(screen.getByRole('banner').querySelector('img')).toHaveAttribute('alt', '');
   });
 
+  it('shows the header logo with square corners', () => {
+    renderWithProviders(<StoreHeader name="Crumb & Co" logoUrl="https://example.com/logo.png" links={[]} />);
+    const radius = (screen.getByRole('banner').querySelector('img') as HTMLElement).style.getPropertyValue('--image-radius');
+    expect(radius).toMatch(/^0(px|rem)?$/);
+  });
+
   it.each(['light', 'dark'] as const)('hides the shop name and names the logo after the shop instead (SF-HEADER-01, %s)', (colorScheme) => {
     renderWithProviders(<StoreHeader name="Crumb & Co" logoUrl="https://example.com/logo.png" showName={false} wide links={[]} />, { colorScheme });
     expect(screen.queryByText('Crumb & Co')).not.toBeInTheDocument();

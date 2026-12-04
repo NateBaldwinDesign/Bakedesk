@@ -85,7 +85,7 @@ function HeaderLogoImage({
       w={wide ? 'auto' : 48}
       h={48}
       fit="contain"
-      radius="sm"
+      radius={0}
       className={wide ? classes.logoWide : classes.logo}
       data-wide={wide || undefined}
       darkHidden={darkHidden}
