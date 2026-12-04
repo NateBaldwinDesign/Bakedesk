@@ -46,6 +46,23 @@ describe('ShopLogo (SF-01)', () => {
     expect(sentRequests(shop).find((r) => r.action === 'settings.uploadLogo')?.payload).toEqual({ image: PNG });
   });
 
+  it('uploads and removes the separate header logo (SF-HEADER-01)', async () => {
+    const saved: SettingsData = { ...data(), settings: { header_logo_file_id: LOGO_ID } };
+    const shop = stubShop({ 'settings.uploadHeaderLogo': ok(saved), 'settings.removeHeaderLogo': ok(data()) });
+    const first = renderWithProviders(<ShopLogo shopId={SHOP} data={data()} kind="header" />);
+    expect(screen.getByRole('heading', { name: 'Header logo' })).toBeInTheDocument();
+    expect(screen.getByText('No header logo yet.')).toBeInTheDocument();
+    await userEvent.upload(document.querySelector('input[type="file"]') as HTMLInputElement, new File(['png'], 'wide.png', { type: 'image/png' }));
+    expect(await screen.findByText('Header logo saved')).toBeInTheDocument();
+    expect(sentRequests(shop).find((r) => r.action === 'settings.uploadHeaderLogo')?.payload).toEqual({ image: PNG });
+
+    first.unmount();
+    renderWithProviders(<ShopLogo shopId={SHOP} data={saved} kind="header" />);
+    expect(screen.getByRole('img', { name: 'Your header logo' })).toHaveAttribute('src', expect.stringContaining(LOGO_ID));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove header logo' }));
+    expect(await screen.findByText('Header logo removed')).toBeInTheDocument();
+  });
+
   it('shows the saved logo, removes it, and explains a failure', async () => {
     const shop = stubShop({ 'settings.removeLogo': fail('SERVER', 'Drive is busy. Try again.') });
     renderWithProviders(<ShopLogo shopId={SHOP} data={data(LOGO_ID)} />);

@@ -65,6 +65,8 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   const values = data.settings;
   const form = useForm({
     initialValues: {
+      headerNameOn: notOff(values.header_name_on),
+      headerLogo: values.header_logo === 'header' ? 'header' : 'logo',
       eyebrow: values.hero_eyebrow ?? '',
       heroIcons: heroIconsOf(values.hero_icons) ?? ([...DEFAULT_HERO_ICONS] as HeroIcons),
       headline: values.tagline ?? '',
@@ -112,6 +114,8 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         announcement_on: details.bannerOn ? 'TRUE' : 'FALSE',
         announcement_from: details.bannerFrom,
         announcement_until: details.bannerUntil,
+        header_name_on: details.headerNameOn ? 'TRUE' : 'FALSE',
+        header_logo: details.headerLogo,
         hero_eyebrow: details.eyebrow.trim(),
         hero_icons: details.heroIcons.join(',') === DEFAULT_HERO_ICONS.join(',') ? '' : heroIconsCell(details.heroIcons),
         tagline: details.headline.trim(),
@@ -145,6 +149,27 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       }}
     >
       <Stack gap="section">
+        <Stack gap="sm" component="section" aria-label="Header">
+          <Title order={2} size="h4">
+            Header
+          </Title>
+          <Switch
+            label="Show your shop name in the header"
+            description="Turn this off if your logo already spells out your shop name. Your name always shows when there is no logo."
+            {...form.getInputProps('headerNameOn', { type: 'checkbox' })}
+          />
+          <Radio.Group label="Logo in the header" {...form.getInputProps('headerLogo')}>
+            <Stack gap="xs" mt="xs">
+              <Radio value="logo" label="Main logo" />
+              <Radio
+                value="header"
+                label="Header logo"
+                description={values.header_logo_file_id ? undefined : 'Add a header logo under Brand first.'}
+                disabled={!values.header_logo_file_id}
+              />
+            </Stack>
+          </Radio.Group>
+        </Stack>
         <Stack gap="sm" component="section" aria-label="Top of your storefront">
           <Title order={2} size="h4">
             Top of your storefront

@@ -62,6 +62,13 @@
   flex-shrink: 0;
 }
 
+/* A wide header logo keeps its shape but leaves room for the links and switches (SF-HEADER-01). */
+.logoWide {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: min(13.75rem, 50vw);
+}
+
 /* Long shop names shrink to one line in the bar rather than pushing the links off screen. */
 .shopName {
   min-width: 0;
@@ -774,7 +781,11 @@
   position: absolute;
   z-index: -1;
   pointer-events: none;
-  color: var(--bd-color-label-text);
+  color: var(--bd-color-accent);
+  opacity: 0.05;
+}
+
+:global(:where(:root[data-mantine-color-scheme='dark'])) .decor {
   opacity: 0.09;
 }
 

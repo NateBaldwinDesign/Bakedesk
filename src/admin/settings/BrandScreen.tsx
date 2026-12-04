@@ -87,6 +87,7 @@ function BrandForm({ shopId, data }: { shopId: string; data: SettingsData }) {
     >
       <Stack gap="section">
         <ShopLogo shopId={shopId} data={data} />
+        <ShopLogo shopId={shopId} data={data} kind="header" />
         <TextInput
           label="Shop name"
           description="Shown on your storefront, invoices, emails and printouts, and at the top of these admin pages."

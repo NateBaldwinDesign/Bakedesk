@@ -19,4 +19,22 @@ describe('StoreHeader', () => {
     });
     expect(header).not.toHaveAttribute('data-scrolled');
   });
+
+  it('shows the shop name beside a decorative logo, so screen readers hear the name once', () => {
+    renderWithProviders(<StoreHeader name="Crumb & Co" logoUrl="https://example.com/logo.png" links={[]} />);
+    expect(screen.getByText('Crumb & Co')).toBeInTheDocument();
+    expect(screen.getByRole('banner').querySelector('img')).toHaveAttribute('alt', '');
+  });
+
+  it.each(['light', 'dark'] as const)('hides the shop name and names the logo after the shop instead (SF-HEADER-01, %s)', (colorScheme) => {
+    renderWithProviders(<StoreHeader name="Crumb & Co" logoUrl="https://example.com/logo.png" showName={false} wide links={[]} />, { colorScheme });
+    expect(screen.queryByText('Crumb & Co')).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Crumb & Co' })).toHaveAttribute('title', 'Crumb & Co');
+    expect(screen.getByRole('img', { name: 'Crumb & Co' })).toHaveAttribute('data-wide');
+  });
+
+  it('keeps the shop name when there is no logo to show', () => {
+    renderWithProviders(<StoreHeader name="Crumb & Co" logoUrl="" showName={false} links={[]} />);
+    expect(screen.getByText('Crumb & Co')).toBeInTheDocument();
+  });
 });

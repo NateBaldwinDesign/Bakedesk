@@ -106,6 +106,27 @@ describe('storefront.get (P5-T01)', () => {
     expect(visit().shop.heroLogoShape).toBeNull();
   });
 
+  it('sends the header logo the baker picked and whether the shop name shows beside it (SF-HEADER-01)', async () => {
+    const { env, call, visit } = await shop();
+    const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    expect(visit().shop).toMatchObject({ headerLogoUrl: '', headerNameOn: true });
+    call('settings.uploadLogo', { image: PNG });
+    const main = visit().shop.logoUrl;
+    expect(visit().shop.headerLogoUrl).toBe(main);
+
+    expect(call('settings.save', { values: { header_logo: 'header', header_name_on: false } }).ok).toBe(true);
+    expect(visit().shop).toMatchObject({ headerLogoUrl: main, headerNameOn: false });
+    call('settings.uploadHeaderLogo', { image: PNG });
+    const header = visit().shop.headerLogoUrl;
+    expect(header).not.toBe(main);
+    expect(header).toContain(env.tabs.readRows('Settings').find((row) => row.key === 'header_logo_file_id')?.value);
+
+    expect(call('settings.save', { values: { header_logo: 'logo' } }).ok).toBe(true);
+    expect(visit().shop.headerLogoUrl).toBe(main);
+    expect(call('settings.save', { values: { header_logo: 'banner' } }).ok).toBe(false);
+    expect(env.tabs.readRows('Settings').find((row) => row.key === 'header_name_on')?.public).toMatch(/TRUE/i);
+  });
+
   it('never sends the baker’s email or phone (D-130)', async () => {
     const { env, call, visit } = await shop();
     expect(call('settings.save', { values: { contact_email: 'hello@crumb.example', contact_phone: '(555) 123-4567' } }).ok).toBe(true);

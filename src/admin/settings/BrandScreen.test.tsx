@@ -60,6 +60,7 @@ describe('BrandScreen', () => {
     expect(screen.getByRole('heading', { name: 'Brand' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to Settings' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Logo' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Header logo' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Our story photo' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Our story' })).toHaveValue('Small-batch sourdough from my home kitchen.');
     expect(screen.getByRole('textbox', { name: 'Email to show customers' })).toHaveValue('hello@crumb.example');

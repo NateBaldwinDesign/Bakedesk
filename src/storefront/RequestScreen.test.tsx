@@ -46,6 +46,7 @@ const pie: PublicGood = {
 const shop = (changes: Partial<StorefrontData['ordering']> = {}, paused = false): StorefrontData => ({
   shop: {
     name: 'Crumb & Co',
+    headerNameOn: true,
     tagline: '',
     heroEyebrow: '',
     heroText: '',

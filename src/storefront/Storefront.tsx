@@ -636,7 +636,13 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   return (
     <DecorSides.Provider value={decorSides(shownDecor)}>
       {news && <AnnouncementStrip text={news} theme={drop?.state === 'upcoming' ? drop.theme : null} />}
-      <StoreHeader name={shop.name} logoUrl={shop.logoUrl} links={jumps} />
+      <StoreHeader
+        name={shop.name}
+        logoUrl={shop.headerLogoUrl ?? shop.logoUrl}
+        wide={!!shop.headerLogoUrl && shop.headerLogoUrl !== shop.logoUrl}
+        showName={shop.headerNameOn}
+        links={jumps}
+      />
       {openDrop ? (
         <DropHero
           drop={openDrop}

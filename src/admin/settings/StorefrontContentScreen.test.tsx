@@ -83,6 +83,8 @@ describe('StorefrontContentScreen', () => {
 
     expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
     expect(savedValues(shop)).toEqual({
+      header_name_on: 'TRUE',
+      header_logo: 'logo',
       default_pickup_address: '12 Oak St',
       delivery_on: 'TRUE',
       terms_text: 'No refunds after baking.',
@@ -203,6 +205,29 @@ describe('StorefrontContentScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
     expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
     expect(savedValues(shop)).toMatchObject({ hero_logo_on: 'TRUE', hero_logo_shape: 'rounded' });
+  });
+
+  it('hides the shop name in the header and picks the header logo (SF-HEADER-01)', async () => {
+    const shop = stubShop({ 'settings.get': ok(settings()), 'faq.list': ok({ faq: [] }), 'settings.save': ok(settings()) });
+    renderScreen();
+    const name = await screen.findByRole('switch', { name: /Show your shop name in the header/ });
+    expect(name).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Main logo' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Header logo' })).toBeDisabled();
+    await userEvent.click(name);
+    await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
+    expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
+    expect(savedValues(shop)).toMatchObject({ header_name_on: 'FALSE', header_logo: 'logo' });
+  });
+
+  it('picks the header logo once Brand has one (SF-HEADER-01)', async () => {
+    const withHeaderLogo = settings({ header_logo_file_id: 'header_logo_000000000000000' });
+    const shop = stubShop({ 'settings.get': ok(withHeaderLogo), 'faq.list': ok({ faq: [] }), 'settings.save': ok(withHeaderLogo) });
+    renderScreen();
+    await userEvent.click(await screen.findByRole('radio', { name: 'Header logo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
+    expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
+    expect(savedValues(shop)).toMatchObject({ header_name_on: 'TRUE', header_logo: 'header' });
   });
 
   it('hides the panel words when the special request panel is off, and needs a whole number of days', async () => {

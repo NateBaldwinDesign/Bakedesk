@@ -36,8 +36,23 @@ export function NavLinks({ links, current, onPick, vertical = false }: { links: 
 /**
  * The storefront's sticky top bar: logo, shop name, links to each section (SF-01) and the display switches (SF-04).
  * Phones get a menu button instead of the links, which opens them in a drawer. Its shadow fades in once the page scrolls.
+ * The baker can hide the shop name when the logo already spells it out (SF-HEADER-01); the logo then carries the name.
  */
-export function StoreHeader({ name, logoUrl, links }: { name: string; logoUrl: string; links: NavLink[] }) {
+export function StoreHeader({
+  name,
+  logoUrl,
+  links,
+  showName = true,
+  wide = false,
+}: {
+  name: string;
+  logoUrl: string;
+  links: NavLink[];
+  showName?: boolean;
+  /** A separate header logo, which may be wider than it is tall. */
+  wide?: boolean;
+}) {
+  const nameShown = showName || !logoUrl;
   const [menuOpen, setMenuOpen] = useState(false);
   const spy = useScrollSpy({ selector: `[${NAV_TARGET}]`, offset: SPY_OFFSET, getValue: (element) => element.id });
   const current = spy.initialized ? spy.data[spy.active]?.id : undefined;
@@ -48,11 +63,22 @@ export function StoreHeader({ name, logoUrl, links }: { name: string; logoUrl: s
     <header className={classes.header} data-scrolled={scroll.y > 0 || undefined}>
       <Group className={classes.headerInner} gap="md" wrap="nowrap" justify="space-between">
         <Group gap="sm" wrap="nowrap" miw={0}>
-          {logoUrl && <Image src={logoUrl} alt="" w={48} h={48} fit="contain" radius="sm" className={classes.logo} />}
+          {/* The logo is silent beside the visible name, so screen readers hear the name once. */}
+          {logoUrl && (
+            <Image
+              src={logoUrl}
+              alt={nameShown ? '' : name}
+              title={nameShown ? undefined : name}
+              w={wide ? 'auto' : 48}
+              h={48}
+              fit="contain"
+              radius="sm"
+              className={wide ? classes.logoWide : classes.logo}
+              data-wide={wide || undefined}
+            />
+          )}
           {/* Plain text, not a heading: the hero holds the page's one H1 (D-098). */}
-          <Text className={classes.shopName}>
-            {name}
-          </Text>
+          {nameShown && <Text className={classes.shopName}>{name}</Text>}
         </Group>
         <Group gap="xs" wrap="nowrap" flex="none">
           {showNav && (

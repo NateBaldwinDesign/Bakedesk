@@ -26,6 +26,14 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Human check:** on iPhone in light and dark: one good per row; View item easy to see; chicken icon faint and cropped inside the colored panel; hero arc icons visible under the words.
 - **Depends on:** SF-C2-01.
 
+### SF-HEADER-01 Header logo and shop name choices ✅ Done
+- **Goal:** the baker can hide the shop name in the storefront header and use a separate header logo.
+- **Skills:** apps-script-endpoint, sheet-schema-change, mantine-ui, security-review, release-and-report.
+- **Files:** `src/logic/schema.ts`, `storefrontContracts.ts`, `actionKinds.ts`; `apps-script/src/ShopPhotos.ts`, `Settings.ts`, `Storefront.ts`, `Main.ts` (0.70.0); `src/admin/settings/settingsApi.ts`, `ShopLogo.tsx`, `BrandScreen.tsx`, `StorefrontContentScreen.tsx`; `src/storefront/StoreHeader.tsx`, `Storefront.tsx`, `Storefront.module.css`; tests.
+- **Acceptance:** Brand has a second **Header logo** upload (`header_logo_file_id`, `settings.uploadHeaderLogo` / `settings.removeHeaderLogo`, owner only); Storefront content has a **Header** section with **Show your shop name in the header** (`header_name_on`, on by default) and **Logo in the header** (`header_logo`: main or header; header needs an upload first). The script falls back to the main logo when the header logo is missing. When the name is hidden, the logo's alt text and title are the shop name; when the name shows, the logo stays silent so screen readers hear the name once. The name always shows when there is no logo. The favicon keeps the main logo.
+- **Human check:** paste script 0.70.0 and update the deployment. Upload a wide header logo, pick it, turn the name off; check the header on iPhone in light and dark, and with VoiceOver (it should read the shop name once).
+- **Depends on:** SF-01.
+
 ### SF-HEROICONS-02 More hero icon choices ✅ Done
 - **Goal:** more holiday, food, sports and celebration icons for the hero arc.
 - **Files:** `src/logic/heroIcons.ts`, `src/components/heroIconGlyphs.ts`, `src/storefront/decor.tsx`, `HeroArcIcons.tsx` (new); tests; `apps-script/src/Main.ts` (0.69.1).

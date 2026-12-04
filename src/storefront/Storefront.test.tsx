@@ -46,6 +46,7 @@ const good = (overrides: Partial<PublicGood>): PublicGood => ({
 const emptyShop = (): StorefrontData => ({
   shop: {
     name: 'Crumb & Co',
+    headerNameOn: true,
     tagline: '',
     heroEyebrow: '',
     heroText: '',
@@ -277,6 +278,16 @@ describe('Storefront (P5-T01)', () => {
     const noLogo = show({ ...data, shop: { ...shop, logoUrl: '', heroLogoShape: 'circle' } });
     await screen.findByRole('heading', { level: 1 });
     expect(noLogo.container.querySelector('[data-hero-logo]')).toBeNull();
+  });
+
+  it('shows the header logo the baker picked, named after the shop when the name is hidden (SF-HEADER-01)', async () => {
+    const data = fullShop();
+    const shop = { ...data.shop, logoUrl: 'https://example.com/logo.png', headerLogoUrl: 'https://example.com/wide.png', headerNameOn: false };
+    show({ ...data, shop });
+    await screen.findByRole('heading', { level: 1 });
+    const header = screen.getByRole('banner');
+    expect(within(header).getByRole('img', { name: shop.name })).toHaveAttribute('src', 'https://example.com/wide.png');
+    expect(within(header).queryByText(shop.name)).not.toBeInTheDocument();
   });
 
   it('filters the menu by category chip', async () => {

@@ -1,5 +1,9 @@
 # Changelog
 
+## Shop script 0.70.0
+
+- The baker can upload a second, header-only logo under **Settings > Brand**, then pick which logo shows at the top of the storefront and whether the shop name shows beside it under **Settings > Storefront content > Header** (SF-HEADER-01). Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed: saving adds the settings.
+
 ## Shop script 0.69.1
 
 - 31 more hero icons to pick from, such as a Christmas tree, gift, menorah, wood and sports balls (SF-HEROICONS-02). Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed.

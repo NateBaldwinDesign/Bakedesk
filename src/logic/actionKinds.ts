@@ -17,6 +17,8 @@ export const ADMIN_ACTION_KINDS: Readonly<Record<string, ActionKind>> = {
   'settings.save': 'storefront',
   'settings.uploadLogo': 'storefront',
   'settings.removeLogo': 'storefront',
+  'settings.uploadHeaderLogo': 'storefront',
+  'settings.removeHeaderLogo': 'storefront',
   'settings.uploadHero': 'storefront',
   'settings.removeHero': 'storefront',
   'settings.uploadAboutPhoto': 'storefront',

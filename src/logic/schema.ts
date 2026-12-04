@@ -117,6 +117,11 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     pub('timezone', timezone),
     pub('currency', 'USD'),
     pub('logo_file_id'),
+    /** A second logo just for the storefront header, like a wide wordmark, and which logo the header shows (SF-HEADER-01). */
+    pub('header_logo_file_id'),
+    pub('header_logo', 'logo'),
+    /** The shop name beside the logo in the storefront header. */
+    pub('header_name_on', 'TRUE'),
     pub('cover_file_id'),
     pub('accent_color', DEFAULT_ACCENT),
     /** A barely visible hue for the grays, chosen apart from the accent, or `none` (D-097). */

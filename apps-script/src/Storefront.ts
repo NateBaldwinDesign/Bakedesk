@@ -279,6 +279,9 @@ function buildStorefront(env: ShopEnv): StorefrontData {
       paused: yes(settings.paused),
       currency: settings.currency || 'USD',
       logoUrl: photoUrl(settings.logo_file_id),
+      headerLogoUrl:
+        (settings.header_logo ?? '').trim() === 'header' ? photoUrl(settings.header_logo_file_id) || photoUrl(settings.logo_file_id) : photoUrl(settings.logo_file_id),
+      headerNameOn: notOff(settings.header_name_on),
       coverUrl: photoUrl(settings.cover_file_id),
       aboutText: settings.about_text ?? '',
       aboutImageUrl: photoUrl(settings.about_image_file_id),

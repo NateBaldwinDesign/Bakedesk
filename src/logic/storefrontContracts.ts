@@ -117,6 +117,10 @@ export function heroLogoShapeOf(value: string | undefined): HeroLogoShape {
   return HERO_LOGO_SHAPES.find((shape) => shape === trimmed) ?? 'circle';
 }
 
+/** Which logo the storefront header shows: the main logo from Brand, or the separate header logo (SF-HEADER-01). */
+export const HEADER_LOGOS = ['logo', 'header'] as const;
+export type HeaderLogo = (typeof HEADER_LOGOS)[number];
+
 export const socialLinkSchema = z.object({ label: z.string(), url: z.string() });
 
 export const storefrontDataSchema = z.object({
@@ -146,6 +150,10 @@ export const storefrontDataSchema = z.object({
     paused: z.boolean(),
     currency: z.string(),
     logoUrl: z.string(),
+    /** The logo in the storefront header; missing from older shop scripts, which show logoUrl (SF-HEADER-01). */
+    headerLogoUrl: z.string().optional(),
+    /** Whether the shop name shows beside the header logo (SF-HEADER-01). */
+    headerNameOn: z.boolean().default(true),
     coverUrl: z.string(),
     aboutText: z.string(),
     aboutImageUrl: z.string(),
