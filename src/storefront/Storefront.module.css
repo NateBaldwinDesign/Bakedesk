@@ -69,6 +69,17 @@
   max-width: min(13.75rem, 50vw);
 }
 
+/* An SVG logo in the baker's one color: its outline filled with that color (SF-HEADER-03). */
+.logoTinted {
+  display: block;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: min(13.75rem, 50vw);
+  background-color: var(--bd-logo-tint);
+  mask: var(--bd-logo-mask) center / contain no-repeat;
+  -webkit-mask: var(--bd-logo-mask) center / contain no-repeat;
+}
+
 /* Long shop names shrink to one line in the bar rather than pushing the links off screen. */
 .shopName {
   min-width: 0;
@@ -362,7 +373,6 @@
 
 .eyebrowAccent {
   font-size: 2.3rem;
-  color: var(--bd-color-accent-text);
 }
 
 @media (max-width: 37.5em) {
@@ -762,7 +772,7 @@
   gap: 14px;
   height: 32px;
   margin-bottom: var(--bd-separator-gap);
-  color: color-mix(in srgb, var(--bd-color-label-text) 70%, transparent);
+  color: color-mix(in srgb, var(--bd-color-accent) 70%, transparent);
 }
 
 .separator::before,
@@ -770,7 +780,7 @@
   content: '';
   flex: 1;
   height: 4px;
-  border-block: 1px solid color-mix(in srgb, var(--bd-color-border) 70%, transparent);
+  border-block: 1px solid color-mix(in srgb, var(--bd-color-border) 40%, transparent);
 }
 
 .separator svg {
@@ -846,6 +856,11 @@
 
 .ctaPanel .sectionIcon[data-side='right'] {
   right: var(--off);
+}
+
+/* The hen faces the panel's words. */
+.ctaPanel .sectionIcon svg {
+  transform: scaleX(-1);
 }
 
 /* Three icons in an arc, cropped by the bottom of the hero. On phones it sits under the hero's words. */

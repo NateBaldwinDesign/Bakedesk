@@ -21,6 +21,28 @@ const drop = (changes: Partial<PublicDrop> = {}): PublicDrop => ({
 });
 
 describe('drop hero (DR-01, SF-R08)', () => {
+  it('puts the shop logo on the drop photo when the baker turned it on, and leaves it off otherwise', () => {
+    const on = renderWithProviders(
+      <DropHero
+        drop={drop({ photoUrl: 'https://lh3.googleusercontent.com/d/pies' })}
+        coverUrl=""
+        menuId="menu"
+        logoUrl="https://example.com/logo.png"
+        heroLogoShape="rounded"
+      />,
+    );
+    const logo = on.container.querySelector('[data-hero-logo]');
+    expect(logo).toHaveAttribute('data-hero-logo', 'rounded');
+    expect(logo?.querySelector('img')).toHaveAttribute('src', 'https://example.com/logo.png');
+    on.unmount();
+    const off = renderWithProviders(
+      <DropHero drop={drop()} coverUrl="https://example.com/cover.jpg" menuId="menu" logoUrl="https://example.com/logo.png" heroLogoShape={null} />,
+    );
+    expect(off.container.querySelector('[data-hero-logo]')).toBeNull();
+    off.unmount();
+    const noPhoto = renderWithProviders(<DropHero drop={drop()} coverUrl="" menuId="menu" logoUrl="https://example.com/logo.png" heroLogoShape="circle" />);
+    expect(noPhoto.container.querySelector('[data-hero-logo]')).toBeNull();
+  });
   it.each(['light', 'dark'] as const)('leads with an open drop’s name, message, dates and a button to its goods, in %s mode', async (colorScheme) => {
     const { container } = renderWithProviders(
       <>

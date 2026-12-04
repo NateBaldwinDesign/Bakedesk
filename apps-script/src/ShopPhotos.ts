@@ -18,19 +18,25 @@ interface ShopPhoto {
   /** The file name without its extension, and the words for it in the Log tab. */
   file: string;
   label: string;
+  /** Logos only: where an SVG logo's outline is saved (SF-HEADER-03). */
+  mask?: 'logo_mask' | 'header_logo_mask' | 'header_logo_2_mask';
 }
 
-const LOGO: ShopPhoto = { key: 'logo_file_id', file: 'logo', label: 'logo' };
-const HEADER_LOGO: ShopPhoto = { key: 'header_logo_file_id', file: 'header-logo', label: 'header logo' };
-const HEADER_LOGO_2: ShopPhoto = { key: 'header_logo_2_file_id', file: 'header-logo-2', label: 'second header logo' };
+const LOGO: ShopPhoto = { key: 'logo_file_id', file: 'logo', label: 'logo', mask: 'logo_mask' };
+const HEADER_LOGO: ShopPhoto = { key: 'header_logo_file_id', file: 'header-logo', label: 'header logo', mask: 'header_logo_mask' };
+const HEADER_LOGO_2: ShopPhoto = { key: 'header_logo_2_file_id', file: 'header-logo-2', label: 'second header logo', mask: 'header_logo_2_mask' };
 const HERO: ShopPhoto = { key: 'cover_file_id', file: 'hero', label: 'hero image' };
 const ABOUT: ShopPhoto = { key: 'about_image_file_id', file: 'about', label: 'Our story photo' };
 
 /** All the pictures are public: the storefront (and the invoice, for the logo) show them. */
-function setPhoto(env: ShopEnv, photo: ShopPhoto, fileId: string): void {
-  if (!updateRow(env, 'Settings', 'key', photo.key, { value: fileId })) {
-    appendRow(env, 'Settings', { key: photo.key, value: fileId, public: 'TRUE' });
-  }
+function setPublic(env: ShopEnv, key: string, value: string): void {
+  if (!updateRow(env, 'Settings', 'key', key, { value })) appendRow(env, 'Settings', { key, value, public: 'TRUE' });
+}
+
+/** Saves the file ID, and for a logo its SVG outline ('' when it isn't an SVG) so an old outline never outlives its logo. */
+function setPhoto(env: ShopEnv, photo: ShopPhoto, fileId: string, mask = ''): void {
+  setPublic(env, photo.key, fileId);
+  if (photo.mask) setPublic(env, photo.mask, mask);
 }
 
 function trashOld(env: ShopEnv, photo: ShopPhoto, action: string, fileId: string): void {
@@ -44,7 +50,7 @@ function trashOld(env: ShopEnv, photo: ShopPhoto, action: string, fileId: string
 }
 
 /** Saves the picture in the shop's Drive folder, points Settings at it and trashes the one it replaced. */
-function uploadPhoto(env: ShopEnv, photo: ShopPhoto, action: string, image: string): SettingsData {
+function uploadPhoto(env: ShopEnv, photo: ShopPhoto, action: string, image: string, mask = ''): SettingsData {
   const png = PNG_BASE64.test(image);
   const folderId = env.withLock(() => shopFolder(env, 'storefront'));
   const fileId = env.drive.saveImage(folderId, `${photo.file}.${png ? 'png' : 'jpg'}`, image, png ? 'image/png' : 'image/jpeg');
@@ -52,7 +58,7 @@ function uploadPhoto(env: ShopEnv, photo: ShopPhoto, action: string, image: stri
   try {
     env.withLock(() => {
       oldFileId = readSetting(env, photo.key);
-      setPhoto(env, photo, fileId);
+      setPhoto(env, photo, fileId, mask);
     });
   } catch (error) {
     env.drive.trash(fileId);
@@ -75,23 +81,23 @@ function removePhoto(env: ShopEnv, photo: ShopPhoto, action: string): SettingsDa
 }
 
 export function uploadLogo(payload: unknown, env: ShopEnv): SettingsData {
-  const { image } = parsePayload(settingsUploadLogoPayload, payload);
-  return uploadPhoto(env, LOGO, 'settings.uploadLogo', image);
+  const { image, mask } = parsePayload(settingsUploadLogoPayload, payload);
+  return uploadPhoto(env, LOGO, 'settings.uploadLogo', image, mask);
 }
 
 export const removeLogo = (_payload: unknown, env: ShopEnv): SettingsData => removePhoto(env, LOGO, 'settings.removeLogo');
 
 export function uploadHeaderLogo(payload: unknown, env: ShopEnv): SettingsData {
-  const { image } = parsePayload(settingsUploadLogoPayload, payload);
-  return uploadPhoto(env, HEADER_LOGO, 'settings.uploadHeaderLogo', image);
+  const { image, mask } = parsePayload(settingsUploadLogoPayload, payload);
+  return uploadPhoto(env, HEADER_LOGO, 'settings.uploadHeaderLogo', image, mask);
 }
 
 export const removeHeaderLogo = (_payload: unknown, env: ShopEnv): SettingsData =>
   removePhoto(env, HEADER_LOGO, 'settings.removeHeaderLogo');
 
 export function uploadHeaderLogo2(payload: unknown, env: ShopEnv): SettingsData {
-  const { image } = parsePayload(settingsUploadLogoPayload, payload);
-  return uploadPhoto(env, HEADER_LOGO_2, 'settings.uploadHeaderLogo2', image);
+  const { image, mask } = parsePayload(settingsUploadLogoPayload, payload);
+  return uploadPhoto(env, HEADER_LOGO_2, 'settings.uploadHeaderLogo2', image, mask);
 }
 
 export const removeHeaderLogo2 = (_payload: unknown, env: ShopEnv): SettingsData =>

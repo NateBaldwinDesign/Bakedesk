@@ -4,6 +4,7 @@
  * don't download them (D-033).
  */
 import { z } from 'zod';
+import { logoMaskSchema } from './headerLogo';
 import { base64Length, JPEG_BASE64, PNG_BASE64 } from './drive';
 import { MAX_PHOTO_BYTES } from './goodsContracts';
 
@@ -139,6 +140,8 @@ export const settingsUploadLogoPayload = z.object({
     .string()
     .max(base64Length(MAX_LOGO_BYTES), 'That logo is too big. Try a smaller one.')
     .refine((image) => JPEG_BASE64.test(image) || PNG_BASE64.test(image), 'The logo must be a JPEG, PNG or SVG image.'),
+  /** For an SVG logo, a small see-through PNG of its shape, so the header can show it in one color (SF-HEADER-03). */
+  mask: logoMaskSchema.optional(),
 });
 export type SettingsUploadLogoInput = z.infer<typeof settingsUploadLogoPayload>;
 

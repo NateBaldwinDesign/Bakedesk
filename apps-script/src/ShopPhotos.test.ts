@@ -82,9 +82,22 @@ describe('settings.uploadLogo and settings.removeLogo (SF-01)', () => {
 });
 
 describe.each([
-  ['HeaderLogo', 'header_logo_file_id', 'header-logo.png'],
-  ['HeaderLogo2', 'header_logo_2_file_id', 'header-logo-2.png'],
-] as const)('settings.upload%s and its remove (SF-HEADER-01, SF-HEADER-02)', (name, key, file) => {
+  ['HeaderLogo', 'header_logo_file_id', 'header-logo.png', 'header_logo_mask'],
+  ['HeaderLogo2', 'header_logo_2_file_id', 'header-logo-2.png', 'header_logo_2_mask'],
+] as const)('settings.upload%s and its remove (SF-HEADER-01, SF-HEADER-02)', (name, key, file, maskKey) => {
+  it('keeps an SVG logo’s outline with it, and clears the outline when a PNG replaces it or the logo is removed (SF-HEADER-03)', async () => {
+    const { call, setting } = await shop();
+    expect(errorText(call(`settings.upload${name}`, { image: PNG, mask: PNG }))).toBe('');
+    expect(setting(maskKey)).toBe(PNG);
+    expect(errorText(call(`settings.upload${name}`, { image: PNG }))).toBe('');
+    expect(setting(maskKey)).toBe('');
+    call(`settings.upload${name}`, { image: PNG, mask: PNG });
+    expect(errorText(call(`settings.remove${name}`, {}))).toBe('');
+    expect(setting(maskKey)).toBe('');
+    expect(errorText(call(`settings.upload${name}`, { image: PNG, mask: '=IMPORTXML("x")' }))).toMatch(/^BAD_REQUEST/);
+    expect(errorText(call('settings.save', { values: { [maskKey]: PNG } }))).not.toBe('');
+  });
+
   it('saves a public header logo beside the main logo, and removes it without touching the main one', async () => {
     const { env, call, setting } = await shop();
     call('settings.uploadLogo', { image: PNG });

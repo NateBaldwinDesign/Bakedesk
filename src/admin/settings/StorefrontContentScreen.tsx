@@ -6,6 +6,8 @@ import {
   Box,
   Button,
   Card,
+  ColorPicker,
+  ColorSwatch,
   Drawer,
   Group,
   NumberInput,
@@ -18,7 +20,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { useForm } from '@mantine/form';
+import { useForm, type UseFormReturnType } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconArrowDown, IconArrowUp, IconExternalLink, IconPlus } from '@tabler/icons-react';
 import { ApiError, friendlyError } from '../../api/client';
@@ -38,6 +40,7 @@ import { ShopHero } from './ShopHero';
 import { GallerySection } from './GallerySection';
 import { showInstantSaved, showSaved } from '../../components/savedToast';
 import { HEADER_LOGOS, HERO_EYEBROW_MAX, HERO_LOCATION_MAX, heroLogoShapeOf, type HeaderLogo } from '../../logic/storefrontContracts';
+import { headerLogoMask, isLogoColor } from '../../logic/headerLogo';
 import { BakeryLoader } from '../../components/BakeryLoader';
 import { HeroIconsPicker } from '../../components/HeroIconsPicker';
 import { DEFAULT_HERO_ICONS, heroIconsCell, heroIconsOf, type HeroIcons } from '../../logic/heroIcons';
@@ -77,6 +80,81 @@ function HeaderLogoRadios({ settings }: { settings: Record<string, string> }) {
   });
 }
 
+/** The form's starting values, from the saved Settings. */
+function detailsValues(data: SettingsData) {
+  const values = data.settings;
+  return {
+    headerNameOn: notOff(values.header_name_on),
+    headerLogo: headerLogoOf(values.header_logo) ?? 'logo',
+    headerLogoDark: headerLogoOf(values.header_logo_dark) ?? '',
+    headerColorOn: isLogoColor(values.header_logo_color),
+    headerColor: isLogoColor(values.header_logo_color) ? (values.header_logo_color ?? '').trim() : data.accentColor,
+    headerColorDarkOn: isLogoColor(values.header_logo_color_dark),
+    headerColorDark: isLogoColor(values.header_logo_color_dark) ? (values.header_logo_color_dark ?? '').trim() : data.accentColor,
+    eyebrow: values.hero_eyebrow ?? '',
+    heroIcons: heroIconsOf(values.hero_icons) ?? ([...DEFAULT_HERO_ICONS] as HeroIcons),
+    headline: values.tagline ?? '',
+    heroText: values.hero_text ?? '',
+    showLeadTime: notOff(values.hero_show_lead_time),
+    showHandoff: notOff(values.hero_show_handoff),
+    showLocation: values.hero_show_location === 'TRUE',
+    location: values.hero_location ?? '',
+    heroLogoOn: values.hero_logo_on === 'TRUE',
+    heroLogoShape: heroLogoShapeOf(values.hero_logo_shape),
+    leadTimeDays: savedLeadTime(values.lead_time_days),
+    ctaOn: notOff(values.cta_on),
+    ctaTitle: values.cta_title ?? '',
+    ctaText: values.cta_text ?? '',
+    ctaButton: values.cta_button ?? '',
+    policies: values.policies_text ?? '',
+    pickupAddress: values.default_pickup_address ?? '',
+    deliveryOn: values.delivery_on === 'TRUE',
+    terms: values.terms_text ?? '',
+    termsRequired: values.terms_required === 'TRUE',
+    bannerText: values.announcement_text ?? '',
+    bannerOn: values.announcement_on === 'TRUE',
+    bannerFrom: values.announcement_from ?? '',
+    bannerUntil: values.announcement_until ?? '',
+  };
+}
+
+type DetailsFormApi = UseFormReturnType<ReturnType<typeof detailsValues>>;
+
+/** One color for an SVG header logo in one mode (SF-HEADER-03). */
+function LogoColorChoice({ mode, form }: { mode: 'light' | 'dark'; form: DetailsFormApi }) {
+  const on = mode === 'light' ? 'headerColorOn' : 'headerColorDarkOn';
+  const color = mode === 'light' ? 'headerColor' : 'headerColorDark';
+  const value = form.values[color];
+  return (
+    <Stack gap="xs">
+      <Switch
+        label={`Show the ${mode} mode logo in one color`}
+        description="Your logo is an SVG, so it can take a color you pick. Every part of it turns that one color."
+        {...form.getInputProps(on, { type: 'checkbox' })}
+      />
+      {form.values[on] && (
+        <>
+          <ColorPicker
+            format="hex"
+            value={isLogoColor(value) ? value.trim() : form.getInitialValues()[color]}
+            onChange={(next) => form.setFieldValue(color, next.toUpperCase())}
+            fullWidth
+            aria-label={`${mode === 'light' ? 'Light' : 'Dark'} mode logo color picker`}
+          />
+          <TextInput
+            label={`${mode === 'light' ? 'Light' : 'Dark'} mode logo color`}
+            description="Pick a color above, or type its code: # and six letters or numbers."
+            leftSection={isLogoColor(value) ? <ColorSwatch color={value.trim()} size={20} /> : null}
+            autoComplete="off"
+            spellCheck={false}
+            {...form.getInputProps(color)}
+          />
+        </>
+      )}
+    </Stack>
+  );
+}
+
 /* ---------- Top of the storefront, banner, policies, ordering and the special request panel ---------- */
 
 function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
@@ -84,36 +162,10 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   const saveSettings = useInstantSettings(shopId);
   const values = data.settings;
   const form = useForm({
-    initialValues: {
-      headerNameOn: notOff(values.header_name_on),
-      headerLogo: headerLogoOf(values.header_logo) ?? 'logo',
-      headerLogoDark: headerLogoOf(values.header_logo_dark) ?? '',
-      eyebrow: values.hero_eyebrow ?? '',
-      heroIcons: heroIconsOf(values.hero_icons) ?? ([...DEFAULT_HERO_ICONS] as HeroIcons),
-      headline: values.tagline ?? '',
-      heroText: values.hero_text ?? '',
-      showLeadTime: notOff(values.hero_show_lead_time),
-      showHandoff: notOff(values.hero_show_handoff),
-      showLocation: values.hero_show_location === 'TRUE',
-      location: values.hero_location ?? '',
-      heroLogoOn: values.hero_logo_on === 'TRUE',
-      heroLogoShape: heroLogoShapeOf(values.hero_logo_shape),
-      leadTimeDays: savedLeadTime(values.lead_time_days),
-      ctaOn: notOff(values.cta_on),
-      ctaTitle: values.cta_title ?? '',
-      ctaText: values.cta_text ?? '',
-      ctaButton: values.cta_button ?? '',
-      policies: values.policies_text ?? '',
-      pickupAddress: values.default_pickup_address ?? '',
-      deliveryOn: values.delivery_on === 'TRUE',
-      terms: values.terms_text ?? '',
-      termsRequired: values.terms_required === 'TRUE',
-      bannerText: values.announcement_text ?? '',
-      bannerOn: values.announcement_on === 'TRUE',
-      bannerFrom: values.announcement_from ?? '',
-      bannerUntil: values.announcement_until ?? '',
-    },
+    initialValues: detailsValues(data),
     validate: {
+      headerColor: (value, all) => (all.headerColorOn && !isLogoColor(value) ? 'Use # and six letters or numbers.' : null),
+      headerColorDark: (value, all) => (all.headerColorDarkOn && !isLogoColor(value) ? 'Use # and six letters or numbers.' : null),
       leadTimeDays: (value) =>
         typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 365 ? null : 'Add a number of days, 0 or more',
       location: (value, all) => (all.showLocation && value.trim() === '' ? 'Add your town, or turn the location off' : null),
@@ -121,6 +173,9 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       bannerText: (value, all) => (all.bannerOn && value.trim() === '' ? 'Add the banner text, or turn the banner off' : null),
     },
   });
+
+  const lightSvg = !!headerLogoMask(values, form.values.headerLogo);
+  const darkSvg = !!headerLogoMask(values, form.values.headerLogoDark || form.values.headerLogo);
 
   const save = (details: typeof form.values) => {
     form.resetDirty(details);
@@ -138,6 +193,8 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         header_name_on: details.headerNameOn ? 'TRUE' : 'FALSE',
         header_logo: details.headerLogo,
         header_logo_dark: details.headerLogoDark,
+        header_logo_color: details.headerColorOn ? details.headerColor.trim().toUpperCase() : '',
+        header_logo_color_dark: details.headerColorDarkOn ? details.headerColorDark.trim().toUpperCase() : '',
         hero_eyebrow: details.eyebrow.trim(),
         hero_icons: details.heroIcons.join(',') === DEFAULT_HERO_ICONS.join(',') ? '' : heroIconsCell(details.heroIcons),
         tagline: details.headline.trim(),
@@ -191,6 +248,13 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
               <HeaderLogoRadios settings={values} />
             </Stack>
           </Radio.Group>
+          {lightSvg && <LogoColorChoice mode="light" form={form} />}
+          {darkSvg && <LogoColorChoice mode="dark" form={form} />}
+          {!lightSvg && !darkSvg && (
+            <Text size="sm" c="dimmed">
+              An SVG logo can be shown in a color you pick. Added your SVG logo before this option existed? Add it again under Brand.
+            </Text>
+          )}
         </Stack>
         <Stack gap="sm" component="section" aria-label="Top of your storefront">
           <Title order={2} size="h4">

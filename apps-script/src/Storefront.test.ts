@@ -152,6 +152,26 @@ describe('storefront.get (P5-T01)', () => {
     expect(call('settings.save', { values: { header_logo_dark: 'night' } }).ok).toBe(false);
   });
 
+  it('sends an SVG header logo’s outline and the picked color for each mode (SF-HEADER-03)', async () => {
+    const { call, visit } = await shop();
+    const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    call('settings.uploadLogo', { image: PNG, mask: PNG });
+    expect(call('settings.save', { values: { header_logo_color: '#a4462a' } }).ok).toBe(true);
+    expect(visit().shop).toMatchObject({ headerLogoMask: PNG, headerLogoColor: '#A4462A', headerLogoDarkMask: undefined, headerLogoDarkColor: undefined });
+    // Dark mode keeps the logo's own colors until the baker picks one.
+    expect(visit().shop.headerLogoDarkUrl).toBe(visit().shop.headerLogoUrl);
+
+    expect(call('settings.save', { values: { header_logo_color_dark: '#F4EDE4' } }).ok).toBe(true);
+    expect(visit().shop).toMatchObject({ headerLogoDarkMask: PNG, headerLogoDarkColor: '#F4EDE4' });
+    expect(call('settings.save', { values: { header_logo_color_dark: '#A4462A' } }).ok).toBe(true);
+    expect(visit().shop.headerLogoDarkUrl).toBeUndefined();
+
+    // A PNG logo has no outline, so it keeps its colors whatever is saved.
+    call('settings.uploadLogo', { image: PNG });
+    expect(visit().shop).toMatchObject({ headerLogoMask: undefined, headerLogoColor: undefined, headerLogoDarkUrl: undefined });
+    expect(call('settings.save', { values: { header_logo_color: 'red' } }).ok).toBe(false);
+  });
+
   it('never sends the baker’s email or phone (D-130)', async () => {
     const { env, call, visit } = await shop();
     expect(call('settings.save', { values: { contact_email: 'hello@crumb.example', contact_phone: '(555) 123-4567' } }).ok).toBe(true);

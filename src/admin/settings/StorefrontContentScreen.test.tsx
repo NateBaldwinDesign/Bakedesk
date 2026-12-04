@@ -86,6 +86,8 @@ describe('StorefrontContentScreen', () => {
       header_name_on: 'TRUE',
       header_logo: 'logo',
       header_logo_dark: '',
+      header_logo_color: '',
+      header_logo_color_dark: '',
       default_pickup_address: '12 Oak St',
       delivery_on: 'TRUE',
       terms_text: 'No refunds after baking.',
@@ -237,6 +239,36 @@ describe('StorefrontContentScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
     expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
     expect(savedValues(shop)).toMatchObject({ header_name_on: 'TRUE', header_logo: 'header', header_logo_dark: 'header2' });
+  });
+
+  it('picks a light and a dark color only for an SVG header logo (SF-HEADER-03)', async () => {
+    const PNG = 'iVBORw0KGgoAAAANSUhEUg==';
+    const svgHeader = settings({ logo_file_id: 'logo_file_00000000000000', header_logo_file_id: 'header_logo_000000000000000', header_logo_mask: PNG });
+    const shop = stubShop({ 'settings.get': ok(svgHeader), 'faq.list': ok({ faq: [] }), 'settings.save': ok(svgHeader) });
+    renderScreen();
+    const light = await screen.findByRole('radiogroup', { name: 'Logo in light mode' });
+    // The main logo isn't an SVG, so there's nothing to color yet.
+    expect(screen.queryByRole('switch', { name: /logo in one color/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/Add it again under Brand/)).toBeInTheDocument();
+
+    await userEvent.click(within(light).getByRole('radio', { name: 'Header logo' }));
+    await userEvent.click(screen.getByRole('switch', { name: /Show the light mode logo in one color/ }));
+    const lightColor = screen.getByRole('textbox', { name: 'Light mode logo color' });
+    await userEvent.clear(lightColor);
+    await userEvent.type(lightColor, '#3a2e1f');
+    await userEvent.click(screen.getByRole('switch', { name: /Show the dark mode logo in one color/ }));
+    const darkColor = screen.getByRole('textbox', { name: 'Dark mode logo color' });
+    await userEvent.clear(darkColor);
+    await userEvent.type(darkColor, 'cream');
+    await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
+    expect(await screen.findByText('Use # and six letters or numbers.')).toBeInTheDocument();
+    expect(sentRequests(shop).some((r) => r.action === 'settings.save')).toBe(false);
+
+    await userEvent.clear(darkColor);
+    await userEvent.type(darkColor, '#f4ede4');
+    await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
+    expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
+    expect(savedValues(shop)).toMatchObject({ header_logo: 'header', header_logo_color: '#3A2E1F', header_logo_color_dark: '#F4EDE4' });
   });
 
   it('hides the panel words when the special request panel is off, and needs a whole number of days', async () => {

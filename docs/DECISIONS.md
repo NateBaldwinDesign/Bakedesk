@@ -1209,6 +1209,17 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Compatibility:** Script 0.63.0, then run `setup`. Older scripts and cached themes have no secondary color, so labels stay gray. `THEME_GENERATOR_VERSION` 7, `schema_version` 12.
 - **Date:** 2026-12-07
 
+## D-152 An SVG header logo in the baker's color (SF-HEADER-03)
+- **Context:** The owner wanted to pick a light and a dark mode color for the header logo when it's an SVG. The app turns SVG logos into PNG before upload, and the storefront can't use raw SVG markup (only RecipePreview may set HTML).
+- **Decision:**
+  - On upload, the app draws the SVG a second time as a small see-through PNG (at most 96 px tall and 4 times as wide; 48 px tall if that's over 20,000 characters, otherwise none). The script saves it in the Sheet beside the logo's file ID (`logo_mask`, `header_logo_mask`, `header_logo_2_mask`).
+  - The storefront uses that outline as a CSS mask filled with the picked color. It comes inside the storefront reply as a `data:` link, so nothing is fetched from Drive and no markup is added to the page. A Drive link as the mask was rejected: browsers fetch masks with cross-site rules we couldn't confirm Drive allows.
+  - `header_logo_color` and `header_logo_color_dark` are separate; blank keeps the logo's own colors in that mode. The script sends the outline and color only when the picked logo has an outline and the color is valid.
+  - The whole logo turns one color; a many-colored logo becomes a single-color silhouette.
+- **Security:** only the signed-in baker can upload; the outline must be PNG base64 within 20,000 characters, and colors must be `#RRGGBB`. The logo is already public.
+- **Compatibility:** Script 0.72.0, no `setup`. SVG logos uploaded earlier have no outline, so the color option shows only after adding them again. Older scripts send no outline, so the header shows the logo as before.
+- **Date:** 2026-12-09
+
 ## D-151 The baker picks the hero icons, for the shop and for each drop (SF-HEROICONS-01)
 - **Context:** The new arc of three faint icons behind the storefront hero (D-150) uses an apple, wheat and a carrot. The owner wanted the baker to choose them, and a drop to have its own, like a pumpkin for a fall drop.
 - **Decision:**
@@ -1225,9 +1236,9 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 ## D-150 A warmer storefront: label fonts, faint section icons and wheat separators (SF-C2-01)
 - **Context:** The client found the storefront "too sterile". The owner compared three mockups and picked the "Quiet blend" (C2), taking its type from the farm-stand labels.
 - **Decision (owner):**
-  - **Type:** storefront shop name, good names and section headings (including the special request panel heading) use **Fraunces** (soft variable file, weight 600 for names and 500 for headings, `--bd-font-display`). Section labels (eyebrows) use **Parisienne** script in normal case, larger than before, in the secondary color or else the accent text color (`--bd-color-label-text`). The small icon beside each label is gone (updates D-144). The admin keeps Caladea and Source Sans 3 (D-071); only storefront CSS classes use the new fonts.
+  - **Type:** storefront shop name, good names and section headings (including the special request panel heading) use **Fraunces** (soft variable file, weight 600 for names and 500 for headings, `--bd-font-display`). Section labels (eyebrows) use **Parisienne** script in normal case, larger than before, in the secondary color or else the accent text color (`--bd-color-label-text`); this includes the hero eyebrow on the default hero and the drop hero. The small icon beside each label is gone (updates D-144). The admin keeps Caladea and Source Sans 3 (D-071); only storefront CSS classes use the new fonts.
   - **Section icons:** each shown section gets one large faint icon (9% opacity, 320 px, 200 px on phones) cropped by the page edge, taking turns left and right down the page whatever sections are hidden (`decorSides`). Coming soon cookie man, Featured heart, Menu chef hat, Our story book, Reviews message, Gallery photo, FAQ help circle, special request panel chicken. About 35% sits off-screen on wide screens and about 55% on phones (`vw` offsets).
-  - **Separators:** a wheat icon between two short double rules at the top of each content band, with the same space above and below it. Not in the hero, the footer or the error state.
+  - **Separators:** a wheat icon in the accent (primary) color between two short double rules at the top of each content band, with the same space above and below it. Not in the hero, the footer or the error state.
   - **Hero arc:** three faint icons in an arc behind the hero words, cropped by the hero's bottom edge (D-151 lets the baker pick them). On phones the hero words get 48 px more space below so the arc shows.
   - Bands and the hero use `overflow: clip` on both sides so the decoration never makes the page scroll sideways.
   - All decoration is hidden from screen readers.

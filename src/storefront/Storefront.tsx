@@ -643,6 +643,8 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
         wide={!!shop.headerLogoUrl && shop.headerLogoUrl !== shop.logoUrl}
         darkLogoUrl={shop.headerLogoDarkUrl}
         darkWide={!!shop.headerLogoDarkUrl && shop.headerLogoDarkUrl !== shop.logoUrl}
+        tint={shop.headerLogoMask && shop.headerLogoColor ? { mask: shop.headerLogoMask, color: shop.headerLogoColor } : undefined}
+        darkTint={shop.headerLogoDarkMask && shop.headerLogoDarkColor ? { mask: shop.headerLogoDarkMask, color: shop.headerLogoDarkColor } : undefined}
         showName={shop.headerNameOn}
         links={jumps}
       />
@@ -654,6 +656,8 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
           aboutId={hasAbout ? SECTION_IDS.about : undefined}
           location={shop.location}
           shopHeroIcons={shop.heroIcons}
+          logoUrl={shop.logoUrl}
+          heroLogoShape={shop.heroLogoShape}
         />
       ) : (
         <StoreHero

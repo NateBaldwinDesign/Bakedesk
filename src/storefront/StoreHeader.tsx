@@ -1,5 +1,6 @@
-import { lazy, Suspense, useState } from 'react';
-import { Burger, Group, Image, Text, UnstyledButton } from '@mantine/core';
+import { lazy, Suspense, useState, type CSSProperties } from 'react';
+import { Box, Burger, Group, Image, Text, UnstyledButton } from '@mantine/core';
+import { pngSize } from '../logic/headerLogo';
 import { useScrollSpy, useWindowScroll } from '@mantine/hooks';
 import { DisplayToggles } from './DisplayToggles';
 import classes from './Storefront.module.css';
@@ -33,8 +34,49 @@ export function NavLinks({ links, current, onPick, vertical = false }: { links: 
   );
 }
 
+/** An SVG logo shown in one color: its saved outline filled with the baker's color (SF-HEADER-03). */
+export interface LogoTint {
+  mask: string;
+  color: string;
+}
+
+const LOGO_HEIGHT = 48;
+
 /** One header logo. `name` is its alt text and title, blank when the shop name shows beside it. */
-function HeaderLogoImage({ src, name, wide, darkHidden, lightHidden }: { src: string; name: string; wide: boolean; darkHidden?: boolean; lightHidden?: boolean }) {
+function HeaderLogoImage({
+  src,
+  name,
+  wide,
+  tint,
+  darkHidden,
+  lightHidden,
+}: {
+  src: string;
+  name: string;
+  wide: boolean;
+  tint?: LogoTint;
+  darkHidden?: boolean;
+  lightHidden?: boolean;
+}) {
+  const size = tint && pngSize(tint.mask);
+  if (tint && size) {
+    const width = wide ? Math.round((LOGO_HEIGHT * size.width) / size.height) : LOGO_HEIGHT;
+    // The color is the baker's own choice, passed in as a CSS variable; the outline is a PNG from the Sheet, not markup.
+    const style = { '--bd-logo-tint': tint.color, '--bd-logo-mask': `url("data:image/png;base64,${tint.mask}")`, width, height: LOGO_HEIGHT } as CSSProperties;
+    return (
+      <Box
+        component="span"
+        role={name ? 'img' : undefined}
+        aria-label={name || undefined}
+        aria-hidden={name ? undefined : true}
+        title={name || undefined}
+        className={classes.logoTinted}
+        style={style}
+        darkHidden={darkHidden}
+        lightHidden={lightHidden}
+      />
+    );
+  }
   return (
     <Image
       src={src}
@@ -62,6 +104,8 @@ export function StoreHeader({
   logoUrl,
   links,
   darkLogoUrl,
+  tint,
+  darkTint,
   showName = true,
   wide = false,
   darkWide = false,
@@ -75,6 +119,8 @@ export function StoreHeader({
   /** A different logo for dark mode (SF-HEADER-02). */
   darkLogoUrl?: string;
   darkWide?: boolean;
+  tint?: LogoTint;
+  darkTint?: LogoTint;
 }) {
   const nameShown = showName || !logoUrl;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -89,9 +135,9 @@ export function StoreHeader({
         <Group gap="sm" wrap="nowrap" miw={0}>
           {/* The logo is silent beside the visible name, so screen readers hear the name once. */}
           {logoUrl && (
-            <HeaderLogoImage src={logoUrl} name={nameShown ? '' : name} wide={wide} darkHidden={!!darkLogoUrl} />
+            <HeaderLogoImage src={logoUrl} name={nameShown ? '' : name} wide={wide} tint={tint} darkHidden={!!darkLogoUrl} />
           )}
-          {logoUrl && darkLogoUrl && <HeaderLogoImage src={darkLogoUrl} name={nameShown ? '' : name} wide={darkWide} lightHidden />}
+          {logoUrl && darkLogoUrl && <HeaderLogoImage src={darkLogoUrl} name={nameShown ? '' : name} wide={darkWide} tint={darkTint} lightHidden />}
           {/* Plain text, not a heading: the hero holds the page's one H1 (D-098). */}
           {nameShown && <Text className={classes.shopName}>{name}</Text>}
         </Group>

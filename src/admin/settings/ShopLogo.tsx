@@ -70,7 +70,7 @@ export function ShopLogo({ shopId, data, kind = 'main' }: { shopId: string; data
     showSaved(message);
   };
   const upload = useMutation({
-    mutationFn: async (file: File) => copy.upload(shopId, { image: await prepareLogo(file) }),
+    mutationFn: async (file: File) => copy.upload(shopId, await prepareLogo(file)),
     onSuccess: (saved) => onSuccess(saved, `${Name} saved`),
     onSettled: () => reset.current?.(),
   });

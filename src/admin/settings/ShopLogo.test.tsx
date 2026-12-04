@@ -8,11 +8,12 @@ import type { SettingsData } from '../../logic/contracts';
 import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
 import { saveSessionToken } from '../auth/session';
 import { ShopLogo } from './ShopLogo';
+import { prepareLogo } from '../../components/photo';
 
 const PNG = 'iVBORw0KGgoAAAANSUhEUg==';
 vi.mock('../../components/photo', async (original) => ({
   ...(await original<typeof import('../../components/photo')>()),
-  prepareLogo: vi.fn(async () => PNG),
+  prepareLogo: vi.fn(async () => ({ image: PNG })),
 }));
 
 const SHOP = `AKfycb${'f'.repeat(60)}`;
@@ -35,6 +36,8 @@ afterEach(() => {
 describe('ShopLogo (SF-01)', () => {
   it.each(['light', 'dark'] as const)('uploads a logo and sends it to the shop script in %s mode', async (colorScheme) => {
     const shop = stubShop({ 'settings.uploadLogo': ok(data(LOGO_ID)) });
+    // An SVG comes with its outline, so the header can show it in one color (SF-HEADER-03).
+    vi.mocked(prepareLogo).mockResolvedValueOnce({ image: PNG, mask: PNG });
     renderWithProviders(<ShopLogo shopId={SHOP} data={data()} />, { colorScheme, accent: '#2255aa' });
     expect(screen.getByText('No logo yet.')).toBeInTheDocument();
 
@@ -43,7 +46,7 @@ describe('ShopLogo (SF-01)', () => {
     await userEvent.upload(input, new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' }));
 
     expect(await screen.findByText('Logo saved')).toBeInTheDocument();
-    expect(sentRequests(shop).find((r) => r.action === 'settings.uploadLogo')?.payload).toEqual({ image: PNG });
+    expect(sentRequests(shop).find((r) => r.action === 'settings.uploadLogo')?.payload).toEqual({ image: PNG, mask: PNG });
   });
 
   it.each([

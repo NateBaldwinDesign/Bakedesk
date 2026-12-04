@@ -3,6 +3,8 @@
  * for goods photos, or the size passed in (1,280 px for customers' inspiration photos).
  */
 
+import { LOGO_MASK_MAX_CHARS } from '../logic/headerLogo';
+
 export const PHOTO_MAX_SIDE = 1600;
 const JPEG_QUALITY = 0.8;
 
@@ -64,10 +66,27 @@ export function logoSize(width: number, height: number): { width: number; height
   return fitWithin(width, height, LOGO_MAX_SIDE);
 }
 
+/** The header shows logos 48 px tall, so a 96 px outline stays sharp on iPhone screens (SF-HEADER-03). */
+export const LOGO_MASK_HEIGHT = 96;
+
+/** The outline's size: 96 px tall at most and no more than 4 times as wide, keeping the shape. */
+export function logoMaskSize(width: number, height: number, maxHeight = LOGO_MASK_HEIGHT): { width: number; height: number } {
+  if (width <= 0 || height <= 0) return { width: maxHeight, height: maxHeight };
+  const scale = Math.min(1, maxHeight / height, (maxHeight * 4) / width);
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
 /** The logo as JPEG or PNG base64 without the `data:` prefix. SVG logos are drawn into a PNG here. */
-export async function prepareLogo(file: Blob): Promise<string> {
+export async function prepareLogo(file: Blob): Promise<{ image: string; mask?: string }> {
   const type = logoOutputType(file.type);
   if (!type) throw new PhotoError('The logo must be a JPEG, PNG or SVG image.');
   const image = await loadImage(file);
-  return drawAsBase64(image, logoSize(image.naturalWidth, image.naturalHeight), type);
+  const base64 = drawAsBase64(image, logoSize(image.naturalWidth, image.naturalHeight), type);
+  if (file.type !== 'image/svg+xml') return { image: base64 };
+  // An SVG also gets a small see-through outline, so the header can show it in one color.
+  for (const height of [LOGO_MASK_HEIGHT, LOGO_MASK_HEIGHT / 2]) {
+    const mask = drawAsBase64(image, logoMaskSize(image.naturalWidth, image.naturalHeight, height), 'image/png');
+    if (mask.length <= LOGO_MASK_MAX_CHARS) return { image: base64, mask };
+  }
+  return { image: base64 };
 }

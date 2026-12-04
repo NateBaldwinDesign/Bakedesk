@@ -6,7 +6,7 @@
 import { Button, Group, Text, Title } from '@mantine/core';
 import { IconClock, IconMapPin, IconShoppingBag } from '@tabler/icons-react';
 import { longDate } from '../components/dates/formatDate';
-import type { PublicDrop } from '../logic/storefrontContracts';
+import type { HeroLogoShape, PublicDrop } from '../logic/storefrontContracts';
 import { jumpTo } from './StoreHeader';
 import classes from './Storefront.module.css';
 import { HeroArc } from './decor';
@@ -33,6 +33,8 @@ export function DropHero({
   aboutId,
   location = '',
   shopHeroIcons,
+  logoUrl = '',
+  heroLogoShape = null,
 }: {
   drop: PublicDrop;
   /** The shop's town, blank when the baker doesn't show it. */
@@ -44,9 +46,13 @@ export function DropHero({
   aboutId?: string;
   /** The shop's own hero icons, used when the drop has none of its own. */
   shopHeroIcons?: HeroIcons | null;
+  /** The shop logo and its shape, shown on the photo when the baker turned on the logo for her cover photo. */
+  logoUrl?: string;
+  heroLogoShape?: HeroLogoShape | null;
 }) {
   const heroIcons = shownHeroIcons(drop.heroIcons, shopHeroIcons);
   const photo = drop.photoUrl || coverUrl;
+  const logoShape = photo && logoUrl ? heroLogoShape : null;
   const facts = [
     { key: 'order', icon: IconClock, text: `Order by ${longDate(drop.closesOn)}` },
     { key: 'pickup', icon: IconShoppingBag, text: `Pickup ${longDate(drop.pickupDate)}` },
@@ -83,8 +89,13 @@ export function DropHero({
             </ul>
           </div>
           {photo && (
-            <div className={classes.heroPhoto}>
+            <div className={classes.heroPhoto} data-logo={logoShape ? '' : undefined}>
               <img src={photo} alt="" />
+              {logoShape && (
+                <div className={classes.heroLogo} data-hero-logo={logoShape}>
+                  <img src={logoUrl} alt="" />
+                </div>
+              )}
             </div>
           )}
         </div>

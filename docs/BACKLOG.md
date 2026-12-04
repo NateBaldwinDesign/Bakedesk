@@ -26,6 +26,13 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Human check:** on iPhone in light and dark: one good per row; View item easy to see; chicken icon faint and cropped inside the colored panel; hero arc icons visible under the words.
 - **Depends on:** SF-C2-01.
 
+### SF-HEADER-03 One color for an SVG header logo ✅ Done
+- **Goal:** when the header logo is an SVG, the baker can pick its color for light mode and for dark mode.
+- **Files:** `src/logic/headerLogo.ts` (new), `schema.ts`, `setupContracts.ts`, `storefrontContracts.ts`; `apps-script/src/ShopPhotos.ts`, `Settings.ts`, `Storefront.ts`, `Main.ts` (0.72.0); `src/components/photo.ts`; `src/admin/settings/ShopLogo.tsx`, `StorefrontContentScreen.tsx`; `src/storefront/StoreHeader.tsx`, `Storefront.tsx`, `Storefront.module.css`; tests.
+- **Acceptance:** uploading an SVG logo (main, header or second header) also sends a small see-through PNG of its shape, saved as `logo_mask`, `header_logo_mask` or `header_logo_2_mask` (managed; cleared when a JPEG or PNG replaces it or the logo is removed). Storefront content > Header shows **Show the light mode logo in one color** and **Show the dark mode logo in one color**, each with a color picker and code field, only when the logo picked for that mode has an outline. Colors save as `header_logo_color` and `header_logo_color_dark` (`#RRGGBB` or blank for the logo's own colors; the script refuses anything else). The storefront fills the outline with the color through a CSS mask; the logo keeps the SF-HEADER-01 name rule. Every part of the logo turns that one color.
+- **Human check:** paste script 0.72.0 and update the deployment. Upload an SVG header logo, pick it, set a dark brown for light mode and a cream for dark mode; check the header on iPhone in both modes, including a wide logo.
+- **Depends on:** SF-HEADER-02.
+
 ### SF-HEADER-02 Light and dark mode header logos ✅ Done
 - **Goal:** the storefront header can show a different logo in dark mode.
 - **Files:** `src/logic/schema.ts`, `storefrontContracts.ts`, `actionKinds.ts`; `apps-script/src/ShopPhotos.ts`, `Settings.ts`, `Storefront.ts`, `Main.ts` (0.71.0); `src/admin/settings/settingsApi.ts`, `ShopLogo.tsx`, `BrandScreen.tsx`, `StorefrontContentScreen.tsx`; `src/storefront/StoreHeader.tsx`, `Storefront.tsx`; tests.

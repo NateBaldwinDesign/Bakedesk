@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { parallaxOffset, useDecorParallax } from './decor';
+import { readFileSync } from 'node:fs';
+
+const css = readFileSync('src/storefront/Storefront.module.css', 'utf8');
 
 describe('parallaxOffset', () => {
   it('keeps an icon where it is drawn until its section comes on screen', () => {
@@ -55,5 +58,22 @@ describe('useDecorParallax', () => {
     vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
     const { getByTestId } = render(<Page />);
     expect(getByTestId('icon').style.getPropertyValue('--bd-parallax')).toBe('');
+  });
+});
+
+describe('storefront label and separator colors', () => {
+  const ruleFor = (selector: string) => {
+    const match = new RegExp(`\\n${selector.replace('.', '\\.')} \\{([^}]*)\\}`).exec(css);
+    return match?.[1] ?? '';
+  };
+
+  it('keeps hero eyebrows in the label color (secondary color when chosen), like other eyebrows', () => {
+    expect(ruleFor('.eyebrow')).toContain('var(--bd-color-label-text)');
+    expect(ruleFor('.eyebrowAccent')).not.toContain('color:');
+  });
+
+  it('draws the separator wheat in the accent (primary) color', () => {
+    expect(ruleFor('.separator')).toContain('var(--bd-color-accent)');
+    expect(ruleFor('.separator')).not.toContain('label-text');
   });
 });

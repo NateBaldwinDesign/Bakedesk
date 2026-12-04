@@ -1,5 +1,9 @@
 # Changelog
 
+## Shop script 0.72.0
+
+- An SVG header logo can be shown in one color the baker picks, one for light mode and one for dark mode, under **Settings > Storefront content > Header** (SF-HEADER-03, D-152). The app saves a small outline of each SVG logo when it's uploaded, so add an SVG logo again under **Settings > Brand** if it was added before this update. Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed: saving adds the settings.
+
 ## Shop script 0.71.0
 
 - A second header logo under **Settings > Brand**, and separate header logo choices for light and dark mode under **Settings > Storefront content > Header** (SF-HEADER-02). Dark mode uses the light mode logo unless the baker picks another. Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed: saving adds the settings.

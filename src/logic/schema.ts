@@ -123,6 +123,12 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     pub('header_logo', 'logo'),
     /** The header logo in dark mode; blank uses the light mode choice (SF-HEADER-02). */
     pub('header_logo_dark'),
+    /** An SVG logo's outline, and the one color the header shows it in per mode; blank keeps its colors (SF-HEADER-03). */
+    pub('logo_mask'),
+    pub('header_logo_mask'),
+    pub('header_logo_2_mask'),
+    pub('header_logo_color'),
+    pub('header_logo_color_dark'),
     /** The shop name beside the logo in the storefront header. */
     pub('header_name_on', 'TRUE'),
     pub('cover_file_id'),

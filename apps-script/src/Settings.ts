@@ -5,6 +5,7 @@ import { defaultSettings } from '../../src/logic/schema';
 import { settingsSavePayload } from '../../src/logic/setupContracts';
 import { centsToDollars, textCell, toCell } from '../../src/logic/sheetCells';
 import { BACKGROUND_LIMITS, DEFAULT_ACCENT, resolveBackground, resolveExactButtons, resolveSecondary, resolveTint, SECONDARY_NONE } from '../../src/logic/theme';
+import { isLogoColor } from '../../src/logic/headerLogo';
 import { EMAIL_BUTTON_COLORS, EMAIL_HEADER_COLORS, EMAIL_HEADER_STYLES, EMAIL_SIGNOFF_MAX, isEmailBackground, oneLine } from '../../src/logic/email';
 import { ShopError, type ShopEnv } from './Env';
 import { heroIconsCell, heroIconsOf } from '../../src/logic/heroIcons';
@@ -81,7 +82,7 @@ export function getSettings(env: ShopEnv): SettingsData {
 /* ---------- settings.save (D-033) ---------- */
 
 /** Keys only the script writes: counters, versions, Drive folders and picked files. */
-const MANAGED = /^(order_counter|script_version|schema_version|site_url|backup_last_at|drive_.*|logo_file_id|header_logo_file_id|header_logo_2_file_id|cover_file_id|about_image_file_id)$/;
+const MANAGED = /^(order_counter|script_version|schema_version|site_url|backup_last_at|drive_.*|logo_file_id|header_logo_file_id|header_logo_2_file_id|logo_mask|header_logo_mask|header_logo_2_mask|cover_file_id|about_image_file_id)$/;
 
 type Rule = (value: string) => string;
 const refuse = (message: string): never => {
@@ -113,6 +114,12 @@ const wholeNumber = (min: number, max: number, blankOk = false): Rule => (value)
 const oneOf = (...choices: string[]): Rule => (value) => {
   const trimmed = value.trim();
   return choices.includes(trimmed) ? trimmed : refuse(`use one of: ${choices.join(', ')}.`);
+};
+
+/** A header logo color (SF-HEADER-03); blank keeps the logo's own colors. */
+const logoColor: Rule = (value) => {
+  const trimmed = value.trim().toUpperCase();
+  return trimmed === '' || isLogoColor(trimmed) ? trimmed : refuse('use a color like #A4462A, or leave it blank.');
 };
 
 const dateOrBlank: Rule = (value) => {
@@ -196,6 +203,8 @@ const RULES: Record<string, Rule> = {
   header_logo: oneOf(...HEADER_LOGOS),
   header_logo_dark: oneOf('', ...HEADER_LOGOS),
   header_name_on: yesNo,
+  header_logo_color: logoColor,
+  header_logo_color_dark: logoColor,
   cta_on: yesNo,
   reviews_on: yesNo,
   notify_email_on: yesNo,

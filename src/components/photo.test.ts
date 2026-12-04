@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitWithin, LOGO_MAX_SIDE, logoOutputType, logoSize } from './photo';
+import { fitWithin, LOGO_MAX_SIDE, logoMaskSize, logoOutputType, logoSize } from './photo';
 
 describe('fitWithin', () => {
   it('shrinks the longer side to the limit and keeps the shape', () => {
@@ -24,5 +24,14 @@ describe('logo files (SF-01)', () => {
   it('fits big logos in 512 px and draws an SVG with no size as a square', () => {
     expect(logoSize(2000, 1000)).toEqual({ width: LOGO_MAX_SIDE, height: 256 });
     expect(logoSize(0, 0)).toEqual({ width: LOGO_MAX_SIDE, height: LOGO_MAX_SIDE });
+  });
+});
+
+describe('logoMaskSize (SF-HEADER-03)', () => {
+  it('keeps the outline 96 px tall and at most 4 times as wide, never enlarging', () => {
+    expect(logoMaskSize(512, 128)).toEqual({ width: 384, height: 96 });
+    expect(logoMaskSize(2000, 100)).toEqual({ width: 384, height: 19 });
+    expect(logoMaskSize(40, 40)).toEqual({ width: 40, height: 40 });
+    expect(logoMaskSize(0, 0, 48)).toEqual({ width: 48, height: 48 });
   });
 });
