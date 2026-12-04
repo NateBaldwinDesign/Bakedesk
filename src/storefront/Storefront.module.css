@@ -194,8 +194,41 @@
   height: 100%;
 }
 
+/* The card's content arrives as one fragment, so Mantine can't mark the photo as the first section; pull it up to the card's top edge. */
 .goodPhoto {
   position: relative;
+  margin-top: calc(var(--card-padding) * -1);
+}
+
+/* Featured, Menu and drop goods: one per row on phones, two above 556 px, three above 840 px. */
+.goodGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mantine-spacing-sm);
+}
+
+@media (min-width: 34.75em) {
+  .goodGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: $mantine-breakpoint-sm) {
+  .goodGrid {
+    gap: var(--mantine-spacing-lg);
+  }
+}
+
+@media (min-width: 52.5em) {
+  .goodGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: $mantine-breakpoint-lg) {
+  .goodGrid {
+    gap: var(--mantine-spacing-xl);
+  }
 }
 
 .goodBadge {
@@ -278,7 +311,7 @@
  * Text-heavy parts keep a comfortable reading width inside it.
  */
 .band {
-  --bd-separator-gap: clamp(1.75rem, 4vw, 2.5rem);
+  --bd-separator-gap: clamp(3rem, 5vw, 14rem);
   position: relative;
   isolation: isolate;
   /* The large section icons hang off the edges; clip (not hidden) keeps the sticky header and jump links working. */
@@ -562,8 +595,11 @@
   line-height: 1.3;
 }
 
-/* The accent call-to-action panel before the FAQ and contact details. */
+/* The accent call-to-action panel before the FAQ and contact details. It crops its own large icon. */
 .ctaPanel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -782,6 +818,21 @@
   }
 }
 
+/* Inside the special request panel the icon hangs off the panel's own edge, in the panel's text color. */
+.ctaPanel .sectionIcon {
+  top: -24px;
+  color: var(--bd-color-text-on-accent);
+  opacity: 0.12;
+}
+
+.ctaPanel .sectionIcon[data-side='left'] {
+  left: var(--off);
+}
+
+.ctaPanel .sectionIcon[data-side='right'] {
+  right: var(--off);
+}
+
 /* Three icons in an arc, cropped by the bottom of the hero. On phones it sits under the hero's words. */
 .heroArc {
   display: flex;
@@ -837,7 +888,8 @@
   .heroArc[data-arc='wide'] {
     display: flex;
     left: max(var(--mantine-spacing-xl), env(safe-area-inset-left));
-    bottom: calc(-150px - clamp(2rem, 6vw, 5.5rem));
+    /* Measured from the inner column's bottom, so the hero's padding is added back; about 170 px of the arc shows. */
+    bottom: calc(-60px - clamp(2rem, 6vw, 5.5rem));
     width: min(100% - 40px, 30rem);
     height: 230px;
   }

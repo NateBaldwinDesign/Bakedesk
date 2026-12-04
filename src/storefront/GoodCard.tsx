@@ -1,4 +1,4 @@
-import { AspectRatio, Badge, Card, Image, Stack, Text } from '@mantine/core';
+import { AspectRatio, Badge, Button, Card, Image, Stack, Text } from '@mantine/core';
 import { Link, useSearchParams, type To } from 'react-router';
 import type { PublicGood } from '../logic/storefrontContracts';
 import type { GoodAction } from './goodAction';
@@ -57,6 +57,12 @@ export function GoodCard({
           {priceLabel(good)}
         </Text>
       </Stack>
+      {to && (
+        // A look-alike button: the whole card is already the link, so this only shows people they can open it.
+        <Button component="span" variant="light" size="sm" fullWidth mt="sm" aria-hidden>
+          View item
+        </Button>
+      )}
     </>
   );
   return to ? (

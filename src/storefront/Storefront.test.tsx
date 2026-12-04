@@ -1147,6 +1147,15 @@ describe('Reviews and Gallery (SF-R10, SF-R03)', () => {
     ]);
   });
 
+  it('shows a View item button on each good card, while the whole card stays the one link', async () => {
+    show(reviewShop());
+    const featured = await screen.findByRole('region', { name: 'Featured items' });
+    const card = within(featured).getAllByRole('link')[0];
+    expect(within(card).getByText('View item')).toBeInTheDocument();
+    expect(within(card).queryByRole('button')).toBeNull();
+    expect(card).not.toHaveAccessibleName(/View item/);
+  });
+
   it.each([
     ['light', undefined],
     ['dark', '#2255AA'],
@@ -1172,6 +1181,8 @@ describe('Reviews and Gallery (SF-R10, SF-R03)', () => {
     const cta = container.querySelector('[data-decor="cta"]');
     expect(cta?.querySelector('svg')).toHaveClass('tabler-icon-chicken');
     expect(cta).toHaveAttribute('data-side', 'left');
+    // The special request panel's icon sits inside the colored panel, so the panel crops it.
+    expect(cta?.parentElement).toHaveAccessibleName('Have something special in mind?');
     // The footer's Contact has no large icon.
     expect(screen.getByRole('region', { name: 'Contact' }).querySelector('[data-decor]')).toBeNull();
   });

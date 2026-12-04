@@ -19,6 +19,13 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Human check:** on iPhone in light and dark: no sideways scroll on the storefront; section icons about half off-screen; even space above and below each wheat; script labels readable with larger text; check offline and with an open drop.
 - **Depends on:** none.
 
+### SF-C2-02 Storefront polish after C2 ✅ Done
+- **Goal:** owner's follow-up tweaks to the C2 look.
+- **Files:** `src/storefront/Storefront.tsx`, `Storefront.module.css`, `GoodCard.tsx`; `Storefront.test.tsx`.
+- **Acceptance:** wider separator gap (`clamp(3rem, 5vw, 14rem)`); Featured, Menu and drop goods show 1 per row on phones, 2 above 556 px, 3 above 840 px; good photos reach the card's top edge; each good card shows a View item button (the card stays one link); the special request panel crops its own chicken icon; the hero arc sits higher so its icons show.
+- **Human check:** on iPhone in light and dark: one good per row; View item easy to see; chicken icon faint and cropped inside the colored panel; hero arc icons visible under the words.
+- **Depends on:** SF-C2-01.
+
 ### SF-HEROICONS-01 The baker picks the hero icons ✅ Done
 - **Goal:** the baker chooses the three hero arc icons for the shop, and a drop can have its own.
 - **Spec files:** D-150, D-151.

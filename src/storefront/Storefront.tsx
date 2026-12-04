@@ -3,6 +3,7 @@ import {
   Accordion,
   Divider,
   Alert,
+  Box,
   Anchor,
   Button,
   Chip,
@@ -108,7 +109,7 @@ export function Band({
   );
 }
 
-const GOOD_COLS = { base: 2, sm: 3 };
+/** Goods grids (Featured, Menu, drops) use `.goodGrid`; the review and gallery grids keep these gaps. */
 const GOOD_SPACING = { base: 'sm', sm: 'lg', lg: 'xl' };
 
 function Prose({ children, lead = false }: { children: string; lead?: boolean }) {
@@ -169,11 +170,11 @@ function DropGoods({
   const goodLink = useGoodLink();
   return (
     <Section id={id} title={title} eyebrow={eyebrow}>
-      <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
+      <Box className={classes.goodGrid}>
         {goods.map((good) => (
           <GoodCard key={good.goodId} good={good} iconKind={iconKindOf(good, categories)} to={goodLink(good.goodId, drop.dropId)} />
         ))}
-      </SimpleGrid>
+      </Box>
     </Section>
   );
 }
@@ -188,11 +189,11 @@ function UpcomingDrop({ drop, categories }: { drop: PublicDrop; categories: Stor
       </Text>
       {drop.message && <Prose lead>{drop.message}</Prose>}
       {drop.goods.length > 0 && (
-        <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
+        <Box className={classes.goodGrid}>
           {drop.goods.map((good) => (
             <GoodCard key={good.goodId} good={good} iconKind={iconKindOf(good, categories)} to={goodLink(good.goodId, drop.dropId)} />
           ))}
-        </SimpleGrid>
+        </Box>
       )}
     </Section>
   );
@@ -324,7 +325,7 @@ function Menu({
         <Stack key={section.categoryId || 'more'} gap="xs" mt="md">
           {sections.length > 1 && <Title order={3}>{section.name}</Title>}
           {section.description && <Prose>{section.description}</Prose>}
-          <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING} mt="xs">
+          <Box className={classes.goodGrid} mt="xs">
             {section.goods.map((good) => (
               <GoodCard
                 key={good.goodId}
@@ -334,7 +335,7 @@ function Menu({
                 to={goodLink(good.goodId, drop?.dropId)}
               />
             ))}
-          </SimpleGrid>
+          </Box>
         </Stack>
       ))}
     </Section>
@@ -468,8 +469,8 @@ export function StorefrontFooter({
 function ContactPanel({ shop }: { shop: StorefrontData['shop'] }) {
   return (
     <div className={classes.section}>
-      <SectionIcon decorKey="cta" />
       <section className={classes.ctaPanel} aria-labelledby="cta-title">
+        <SectionIcon decorKey="cta" />
         <Title order={2} id="cta-title" className={`${classes.display} ${classes.ctaTitle}`}>
           {shop.ctaTitle.trim() || 'Have something special in mind?'}
         </Title>
@@ -588,7 +589,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
       <DropGoods drop={openDrop} goods={featured} categories={data.categories} id={SECTION_IDS.featured} title="Featured items" eyebrow="Baker’s picks" />
     ) : (
       <Section id={SECTION_IDS.featured} title="Featured items" eyebrow="Baker’s picks">
-        <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
+        <Box className={classes.goodGrid}>
           {featured.map((good) => (
             <GoodCard
               key={good.goodId}
@@ -598,7 +599,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
               to={goodLink(good.goodId)}
             />
           ))}
-        </SimpleGrid>
+        </Box>
       </Section>
     ));
   const goodSheet = sheet.shown && (
