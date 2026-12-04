@@ -86,19 +86,77 @@ const STEPS = {
  * earlier 2.3's increase (3.6); 3 is Chromagentic's maximum, and it passes the color-blind check (D-104).
  */
 const HIGH_CONTRAST_MULTIPLIER = 3;
-/** OKLCH page lightness, chosen by the owner: 0.99 light, 0.15 dark. */
-const MODES = {
-  light: { backgroundLightness: 0.99 },
-  dark: { backgroundLightness: 0.15 },
-  // Increased contrast (`prefers-contrast: more`, or the storefront's switch).
-  'light-high-contrast': { backgroundLightness: 0.99, contrastMultiplier: HIGH_CONTRAST_MULTIPLIER },
-  'dark-high-contrast': { backgroundLightness: 0.15, contrastMultiplier: HIGH_CONTRAST_MULTIPLIER },
+/**
+ * How light the page is (OKLCH lightness, as a whole percent) in each mode, and how far cards (raised) and
+ * dialogs, sheets and menus (floating) step from the layer below (contrast 1 + n/100). The baker sets these on
+ * Appearance; the standard values are the owner's: 99 light, 15 dark, 1.05 contrast (D-147).
+ */
+export interface BackgroundLevels {
+  light: number;
+  dark: number;
+  contrast: number;
+}
+
+export const DEFAULT_BACKGROUND: BackgroundLevels = { light: 99, dark: 15, contrast: 5 };
+
+/** Inside Chromagentic's advice (about 97 to 100 light, 12 to 20 dark), widened a little; darker than 10 looks black. */
+export const BACKGROUND_LIMITS: Record<keyof BackgroundLevels, { min: number; max: number }> = {
+  light: { min: 90, max: 100 },
+  dark: { min: 10, max: 25 },
+  // Past 15, increased-contrast mode pushes dialogs so far from the page that text can no longer reach 4.5:1.
+  contrast: { min: 0, max: 15 },
 };
-/** Cards (raised) and dialogs, sheets and menus (floating), each measured against the layer below. Owner's test values. */
-const SURFACES = {
-  raised: { contrast: 1.05, reference: 'parent' },
-  floating: { contrast: 1.05, reference: 'parent' },
-} as const;
+
+/** True for a whole number inside that level's limits. */
+export function isBackgroundLevel(name: keyof BackgroundLevels, value: unknown): value is number {
+  const { min, max } = BACKGROUND_LIMITS[name];
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
+}
+
+/** Reads `background_light`, `background_dark` and `card_contrast` from Settings; blank or unreadable means standard. */
+export function resolveBackground(settings: Record<string, string | undefined>): BackgroundLevels {
+  const read = (name: keyof BackgroundLevels, raw: string | undefined) => {
+    const text = (raw ?? '').trim();
+    const value = text === '' ? Number.NaN : Number(text);
+    return isBackgroundLevel(name, value) ? value : DEFAULT_BACKGROUND[name];
+  };
+  return {
+    light: read('light', settings.background_light),
+    dark: read('dark', settings.background_dark),
+    contrast: read('contrast', settings.card_contrast),
+  };
+}
+
+/** True when every level is the standard one, so the theme is the same as before D-147. */
+export const isStandardBackground = (levels: BackgroundLevels) =>
+  levels.light === DEFAULT_BACKGROUND.light && levels.dark === DEFAULT_BACKGROUND.dark && levels.contrast === DEFAULT_BACKGROUND.contrast;
+
+/** Any level outside its limits goes back to standard. */
+function cleanBackground(input: unknown): BackgroundLevels {
+  const levels = (typeof input === 'object' && input !== null ? input : {}) as Partial<Record<keyof BackgroundLevels, unknown>>;
+  const pick = (name: keyof BackgroundLevels) => (isBackgroundLevel(name, levels[name]) ? levels[name] : DEFAULT_BACKGROUND[name]);
+  return { light: pick('light'), dark: pick('dark'), contrast: pick('contrast') };
+}
+
+/** Light, dark and increased-contrast modes at the chosen page lightness. */
+function engineModes(background: BackgroundLevels) {
+  const light = background.light / 100;
+  const dark = background.dark / 100;
+  return {
+    light: { backgroundLightness: light },
+    dark: { backgroundLightness: dark },
+    // Increased contrast (`prefers-contrast: more`, or the storefront's switch).
+    'light-high-contrast': { backgroundLightness: light, contrastMultiplier: HIGH_CONTRAST_MULTIPLIER },
+    'dark-high-contrast': { backgroundLightness: dark, contrastMultiplier: HIGH_CONTRAST_MULTIPLIER },
+  };
+}
+
+/** Cards (raised) and dialogs, sheets and menus (floating), each measured against the layer below. */
+function engineSurfaces(background: BackgroundLevels) {
+  const step = { contrast: 1 + background.contrast / 100, reference: 'parent' } as const;
+  return { raised: step, floating: step };
+}
+
 /** WCAG contrast of heading text against the page background. */
 const HEADING_CONTRAST = 12;
 // Still needed in 1.0: without it, status colors drop below 4.5:1 on their own tinted background.
@@ -205,7 +263,7 @@ export function neutralKeys(tint: string): string[] {
   return NEUTRAL_KEYS.map(({ l, c }) => (hue === null ? `oklch(${l} 0 0)` : `oklch(${l} ${c} ${hue})`));
 }
 
-function engineSettings(accent: string, tint: string, withSteps: boolean): ThemeConfig {
+function engineSettings(accent: string, tint: string, withSteps: boolean, background: BackgroundLevels): ThemeConfig {
   // Status colors matched to the accent, passed in by name so both runs share them
   // and the status border roles can draw from them.
   const feedback = harmonizeFeedback(accent, [...FEEDBACK_NAMES]);
@@ -223,9 +281,9 @@ function engineSettings(accent: string, tint: string, withSteps: boolean): Theme
       blue: key('info'),
     },
     background: { color: 'neutral' },
-    surfaces: SURFACES,
+    surfaces: engineSurfaces(background),
     status: STATUS,
-    modes: MODES,
+    modes: engineModes(background),
     output: { gamut: 'srgb', format: 'hex' },
     formula: 'wcag2',
     // Chromagentic (0.3 to 1.0 beta) mis-generates accent states when `steps` and `roles` are combined,
@@ -288,25 +346,35 @@ function withAccentTints(roles: EngineRoles, outward: string[]): ModeRoles {
   return { ...roles, accentTint, accentTintHover, accentText };
 }
 
-/** OKLCH lightness step used while nudging the secondary color until it reads well. */
-const SECONDARY_STEP = 0.01;
+/** OKLCH lightness step used while nudging a text color until it reads well. */
+const NUDGE_STEP = 0.01;
 
 /**
- * The secondary color as text that reaches `min` contrast on the page, cards and menus. Kept as chosen when it
- * already does; otherwise its lightness moves away from the page (darker in light mode, lighter in dark mode).
+ * A text color that reaches `min` contrast on the page, cards and menus. Kept as it is when it already does;
+ * otherwise its lightness moves away from the page (darker in light mode, lighter in dark mode).
  */
-function secondaryText(secondary: string, roles: EngineRoles, darkMode: boolean, min: number): string {
+function readableText(color: string, roles: EngineRoles, darkMode: boolean, min: number): string {
   const surfaces = [roles.background, roles.raised, roles.floating];
   const reads = (hex: string) => surfaces.every((surface) => contrast(hex, surface) >= min);
-  let hex = secondary;
-  for (let step = 1; !reads(hex) && step <= 1 / SECONDARY_STEP; step += 1) {
-    hex = shiftOklch(secondary, (darkMode ? 1 : -1) * step * SECONDARY_STEP);
+  let hex = color;
+  for (let step = 1; !reads(hex) && step <= 1 / NUDGE_STEP; step += 1) {
+    hex = shiftOklch(color, (darkMode ? 1 : -1) * step * NUDGE_STEP);
   }
   return reads(hex) ? hex : darkMode ? '#FFFFFF' : '#000000';
 }
 
 function withSecondary(roles: ModeRoles, secondary: string, darkMode: boolean, min: number): ModeRoles {
-  return secondary === SECONDARY_NONE ? roles : { ...roles, secondaryText: secondaryText(secondary, roles, darkMode, min) };
+  return secondary === SECONDARY_NONE ? roles : { ...roles, secondaryText: readableText(secondary, roles, darkMode, min) };
+}
+
+/**
+ * Chromagentic measures status colors against the page only. With strong card contrast (D-147) a dialog can sit far
+ * enough from the page that an error message on it drops below 4.5:1, so those colors are nudged until they read.
+ */
+function withReadableStatus(roles: ModeRoles, darkMode: boolean, background: BackgroundLevels): ModeRoles {
+  if (isStandardBackground(background)) return roles;
+  const nudged = Object.fromEntries(FEEDBACK_NAMES.map((name) => [name, readableText(roles[name], roles, darkMode, TEXT_CONTRAST)]));
+  return { ...roles, ...nudged };
 }
 
 function scale(theme: Theme, mode: string, name: string): string[] {
@@ -410,13 +478,13 @@ const ENGINE_MODE = {
 type SchemeMode = keyof typeof ENGINE_MODE;
 const SCHEME_MODES = Object.keys(ENGINE_MODE) as SchemeMode[];
 
-function engineRoles(accent: string, tint: string): { modes: EngineModes; warnings: string[] } {
-  const theme = generateTheme(engineSettings(accent, tint, false));
+function engineRoles(accent: string, tint: string, background: BackgroundLevels): { modes: EngineModes; warnings: string[] } {
+  const theme = generateTheme(engineSettings(accent, tint, false, background));
   const modes = Object.fromEntries(
     SCHEME_MODES.map((mode) => [mode, modeRoles(theme.modes[ENGINE_MODE[mode]] as ThemeMode)]),
   ) as EngineModes;
   if (tint === TINT_NONE) return { modes, warnings: theme.warnings };
-  const gray = engineRoles(accent, TINT_NONE).modes;
+  const gray = engineRoles(accent, TINT_NONE, background).modes;
   return {
     modes: Object.fromEntries(
       SCHEME_MODES.map((mode) => [mode, untintedButtons(modes[mode], gray[mode], gray[mode].background)]),
@@ -428,28 +496,28 @@ function engineRoles(accent: string, tint: string): { modes: EngineModes; warnin
 /** Increased contrast holds secondary text to WCAG AAA. */
 const HIGH_CONTRAST_TEXT = 7;
 
-function build(accent: string, tint: string, exact: ExactButtons, secondary: string): ShopTheme {
-  const roleTheme = engineRoles(accent, tint);
+function build(accent: string, tint: string, exact: ExactButtons, secondary: string, background: BackgroundLevels): ShopTheme {
+  const roleTheme = engineRoles(accent, tint, background);
   for (const mode of ['light', 'dark'] as const) {
     if (exact[mode]) roleTheme.modes[mode] = exactButtonRoles(roleTheme.modes[mode], accent, mode === 'dark') ?? roleTheme.modes[mode];
   }
-  const scaleTheme = generateTheme(engineSettings(accent, tint, true));
+  const scaleTheme = generateTheme(engineSettings(accent, tint, true, background));
   const accentLight = scale(scaleTheme, 'light', 'brand');
   // Dark-mode scales run dark to light (background outward); Mantine wants lightest first.
   const accentDarkOutward = scale(scaleTheme, 'dark', 'brand');
   const accentDark = [...accentDarkOutward].reverse();
 
-  const light = withSecondary(withAccentTints(roleTheme.modes.light, accentLight), secondary, false, TEXT_CONTRAST);
-  const dark = withSecondary(withAccentTints(roleTheme.modes.dark, accentDarkOutward), secondary, true, TEXT_CONTRAST);
+  const light = withSecondary(withReadableStatus(withAccentTints(roleTheme.modes.light, accentLight), false, background), secondary, false, TEXT_CONTRAST);
+  const dark = withSecondary(withReadableStatus(withAccentTints(roleTheme.modes.dark, accentDarkOutward), true, background), secondary, true, TEXT_CONTRAST);
   const highContrast = {
     light: withSecondary(
-      withAccentTints(roleTheme.modes.lightHighContrast, scale(scaleTheme, ENGINE_MODE.lightHighContrast, 'brand')),
+      withReadableStatus(withAccentTints(roleTheme.modes.lightHighContrast, scale(scaleTheme, ENGINE_MODE.lightHighContrast, 'brand')), false, background),
       secondary,
       false,
       HIGH_CONTRAST_TEXT,
     ),
     dark: withSecondary(
-      withAccentTints(roleTheme.modes.darkHighContrast, scale(scaleTheme, ENGINE_MODE.darkHighContrast, 'brand')),
+      withReadableStatus(withAccentTints(roleTheme.modes.darkHighContrast, scale(scaleTheme, ENGINE_MODE.darkHighContrast, 'brand')), true, background),
       secondary,
       true,
       HIGH_CONTRAST_TEXT,
@@ -505,25 +573,28 @@ function build(accent: string, tint: string, exact: ExactButtons, secondary: str
  * color the engine cannot use, returns the default theme with `fallback: true`. An unreadable tint quietly
  * uses the warm default. `exact` keeps the baker's own accent for buttons in light or dark mode. An optional
  * secondary color adds `secondaryText` for storefront section labels; unreadable or `none` adds nothing.
+ * `background` sets the page lightness and card contrast; anything out of range uses the standard value.
  */
 export function buildShopTheme(
   accentInput: unknown,
   tintInput: unknown = DEFAULT_TINT,
   exact: ExactButtons = ADJUSTED_BUTTONS,
   secondaryInput: unknown = SECONDARY_NONE,
+  backgroundInput: unknown = DEFAULT_BACKGROUND,
 ): ShopTheme {
   const accent = normalizeAccent(accentInput);
   const tint = normalizeTint(tintInput) ?? DEFAULT_TINT;
   const secondary = normalizeTint(secondaryInput) ?? SECONDARY_NONE;
+  const background = cleanBackground(backgroundInput);
   if (accent !== null) {
     try {
-      return build(accent, tint, exact, secondary);
+      return build(accent, tint, exact, secondary, background);
     } catch {
       // Fall through to the default theme.
     }
   }
   return {
-    ...build(DEFAULT_ACCENT, tint, ADJUSTED_BUTTONS, secondary),
+    ...build(DEFAULT_ACCENT, tint, ADJUSTED_BUTTONS, secondary, background),
     fallback: true,
     warnings: ["We couldn't read that color, so the default olive green is used."],
   };

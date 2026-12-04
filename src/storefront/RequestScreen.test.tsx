@@ -51,6 +51,7 @@ const shop = (changes: Partial<StorefrontData['ordering']> = {}, paused = false)
     showLeadTime: true,
     showHandoff: true,
     location: '',
+    heroLogoShape: null,
     ctaOn: true,
     reviewsOn: false,
     ctaTitle: '',

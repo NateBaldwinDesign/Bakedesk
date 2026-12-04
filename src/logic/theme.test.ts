@@ -5,6 +5,8 @@ import { shopThemeSchema, type ModeRoles, type ShopTheme } from './contracts';
 import {
   ACCENT_PRESETS,
   DEFAULT_ACCENT,
+  BACKGROUND_LIMITS,
+  DEFAULT_BACKGROUND,
   DEFAULT_TINT,
   SECONDARY_NONE,
   TINT_NONE,
@@ -13,6 +15,7 @@ import {
   neutralKeys,
   normalizeAccent,
   normalizeTint,
+  resolveBackground,
   resolveExactButtons,
   resolveSecondary,
   resolveTint,
@@ -310,6 +313,57 @@ describe('the secondary color', () => {
     const withSecondary = buildShopTheme(DEFAULT_ACCENT, DEFAULT_TINT, undefined, '#4F5D2F');
     expect({ ...withSecondary.roles.light, secondaryText: undefined }).toEqual({ ...plain.roles.light, secondaryText: undefined });
     expect(withSecondary.palettes).toEqual(plain.palettes);
+  });
+});
+
+describe('background lightness and card contrast', () => {
+  const lightness = (hex: string) => Number(new Color(hex).to('oklch').coords[0]);
+
+  it('reads blank, unreadable or out-of-range Settings as the standard values', () => {
+    expect(resolveBackground({})).toEqual(DEFAULT_BACKGROUND);
+    expect(DEFAULT_BACKGROUND).toEqual({ light: 99, dark: 15, contrast: 5 });
+    expect(resolveBackground({ background_light: '94', background_dark: '20', card_contrast: '12' })).toEqual({ light: 94, dark: 20, contrast: 12 });
+    expect(resolveBackground({ background_light: '80', background_dark: 'dark', card_contrast: '16' })).toEqual(DEFAULT_BACKGROUND);
+  });
+
+  it('builds the same theme as before at the standard values', () => {
+    expect(buildShopTheme(DEFAULT_ACCENT, DEFAULT_TINT, undefined, undefined, DEFAULT_BACKGROUND)).toEqual(theme(DEFAULT_ACCENT));
+  });
+
+  it('sets the page lightness for each mode', () => {
+    const built = buildShopTheme(DEFAULT_ACCENT, DEFAULT_TINT, undefined, undefined, { light: 92, dark: 22, contrast: 5 });
+    expect(lightness(built.roles.light.background)).toBeCloseTo(0.92, 1);
+    expect(lightness(built.roles.dark.background)).toBeCloseTo(0.22, 1);
+  });
+
+  it('moves cards and dialogs further from the page as contrast rises', () => {
+    const flat = buildShopTheme(DEFAULT_ACCENT, DEFAULT_TINT, undefined, undefined, { ...DEFAULT_BACKGROUND, contrast: 0 });
+    const strong = buildShopTheme(DEFAULT_ACCENT, DEFAULT_TINT, undefined, undefined, { ...DEFAULT_BACKGROUND, contrast: 15 });
+    for (const mode of ['light', 'dark'] as const) {
+      expect(contrast(flat.roles[mode].raised, flat.roles[mode].background)).toBeCloseTo(1, 1);
+      expect(contrast(strong.roles[mode].raised, strong.roles[mode].background)).toBeGreaterThanOrEqual(1.14);
+    }
+  });
+
+  const { light, dark, contrast: cards } = BACKGROUND_LIMITS;
+  describe.each([
+    { light: light.min, dark: dark.min, contrast: cards.max },
+    { light: light.max, dark: dark.max, contrast: cards.max },
+    { light: light.min, dark: dark.max, contrast: cards.min },
+  ])('at the limits %j', (levels) => {
+    it.each(['#A4462A', '#FFFF00', '#0000FF', '#808080'])('keeps text, borders and status colors readable for %s', (accent) => {
+      const built = buildShopTheme(accent, DEFAULT_TINT, undefined, '#4F5D2F', levels);
+      for (const r of [...Object.values(built.roles), ...Object.values(built.highContrast ?? {})]) {
+        for (const surface of [r.background, r.raised, r.floating]) {
+          for (const text of [r.text, r.textSubtle, r.accentText, r.secondaryText as string]) atLeast(text, surface, 4.5);
+          for (const name of FEEDBACK) atLeast(r[name], surface, 4.5);
+        }
+        atLeast(r.borderStrong, r.raised, 3);
+        atLeast(r.borderStrong, r.floating, 3);
+        for (const state of [r.accent, r.accentHover, r.accentActive]) atLeast(r.textOnAccent, state, 4.5);
+        for (const name of FEEDBACK) atLeast(r[`textOn${name[0]?.toUpperCase()}${name.slice(1)}` as 'textOnError'], r[name], 4.5);
+      }
+    });
   });
 });
 

@@ -104,6 +104,16 @@ export const HERO_LOCATION_MAX = 60;
 /** Longest hero eyebrow, the small line above the headline (D-145). */
 export const HERO_EYEBROW_MAX = 60;
 
+/** How the logo on the hero's cover photo is cut (HERO-LOGO-01). Circle is the default. */
+export const HERO_LOGO_SHAPES = ['circle', 'rounded', 'square'] as const;
+export type HeroLogoShape = (typeof HERO_LOGO_SHAPES)[number];
+
+/** The saved shape, or a circle when the cell is blank or was typed into the Sheet wrong. */
+export function heroLogoShapeOf(value: string | undefined): HeroLogoShape {
+  const trimmed = (value ?? '').trim().toLowerCase();
+  return HERO_LOGO_SHAPES.find((shape) => shape === trimmed) ?? 'circle';
+}
+
 export const socialLinkSchema = z.object({ label: z.string(), url: z.string() });
 
 export const storefrontDataSchema = z.object({
@@ -118,6 +128,8 @@ export const storefrontDataSchema = z.object({
     showHandoff: z.boolean().default(true),
     /** The town the baker shows with a map pin in the hero; blank when that fact is off. */
     location: z.string().default(''),
+    /** The logo's shape on the cover photo; null when the baker has it off, and for older shop scripts (HERO-LOGO-01). */
+    heroLogoShape: z.enum(HERO_LOGO_SHAPES).nullable().default(null),
     ctaOn: z.boolean().default(true),
     ctaTitle: z.string().default(''),
     ctaText: z.string().default(''),

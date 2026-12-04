@@ -1,7 +1,7 @@
 /**
  * The storefront's opening (SF-R01, D-098): the shop name as a small label over the tagline as the page's big H1,
  * the baker's short description, buttons to the menu and the shop's story, a few quick facts (each can be turned off,
- * SF-R06), and the cover photo beside the words.
+ * SF-R06), and the cover photo beside the words. The baker can put the shop logo on the photo's bottom edge (HERO-LOGO-01).
  * An open drop shows its own hero instead (DR-01).
  */
 import { Button, Group, Text, Title } from '@mantine/core';
@@ -48,6 +48,7 @@ export function StoreHero({
   const heroText = shop.heroText.trim();
   const eyebrow = shop.heroEyebrow.trim() || (tagline ? shop.name : '');
   const facts = heroFacts(shop, ordering);
+  const logoShape = shop.coverUrl && shop.logoUrl ? shop.heroLogoShape : null;
   return (
     <section className={classes.hero} aria-labelledby="store-hero-title">
       <div className={classes.inner}>
@@ -86,8 +87,13 @@ export function StoreHero({
             )}
           </div>
           {shop.coverUrl && (
-            <div className={classes.heroPhoto}>
+            <div className={classes.heroPhoto} data-logo={logoShape ? '' : undefined}>
               <img src={shop.coverUrl} alt="" />
+              {logoShape && (
+                <div className={classes.heroLogo} data-hero-logo={logoShape}>
+                  <img src={shop.logoUrl} alt="" />
+                </div>
+              )}
             </div>
           )}
         </div>

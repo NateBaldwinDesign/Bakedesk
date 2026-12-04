@@ -309,7 +309,7 @@
 .eyebrowWithIcon {
   display: flex;
   align-items: center;
-  gap: var(--mantine-spacing-xs);
+  gap: calc(var(--mantine-spacing-xs) * 2);
 }
 
 .eyebrowIcon {
@@ -397,11 +397,17 @@
 }
 
 .heroPhoto {
+  --hero-logo-size: 6rem;
+  position: relative;
   order: -1;
   aspect-ratio: 4 / 5;
   max-height: 26rem;
-  overflow: hidden;
   border-radius: var(--mantine-radius-lg);
+}
+
+/* Room under the photo for the half of the logo that hangs below it (HERO-LOGO-01). */
+.hero .heroPhoto[data-logo] {
+  margin-bottom: calc(var(--hero-logo-size) / 2);
 }
 
 /*
@@ -425,7 +431,43 @@
   }
 }
 
-.heroPhoto img {
+.heroPhoto > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+/*
+ * The shop logo centered on the cover photo's bottom edge, half on and half below it (HERO-LOGO-01, D-146).
+ * The shadow uses the theme's shadow color at 20%, close to black in light mode.
+ */
+.heroLogo {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: var(--hero-logo-size);
+  height: var(--hero-logo-size);
+  overflow: hidden;
+  transform: translate(-50%, 50%);
+  background: var(--bd-color-surface-background);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--bd-shadow-color) 20%, transparent);
+}
+
+.heroLogo[data-hero-logo='circle'] {
+  border-radius: 50%;
+}
+
+.heroLogo[data-hero-logo='rounded'] {
+  border-radius: var(--mantine-radius-lg);
+}
+
+.heroLogo[data-hero-logo='square'] {
+  border-radius: 0;
+}
+
+.heroLogo img {
   display: block;
   width: 100%;
   height: 100%;
@@ -535,6 +577,7 @@
   }
 
   .heroPhoto {
+    --hero-logo-size: 8.5rem;
     order: 0;
     max-height: none;
   }

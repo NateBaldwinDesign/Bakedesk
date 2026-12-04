@@ -1,5 +1,13 @@
 # Changelog
 
+## Shop script 0.66.0
+
+- The baker can set how light the background is in light and dark mode, and how much cards stand out from it, under **Settings > Appearance > Background** (D-147). Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed: saving adds the settings.
+
+## Shop script 0.65.0
+
+- The baker can show the shop logo on the bottom edge of the storefront cover photo, as a circle, rounded square or square (D-146). Set it under **Settings > Storefront content**. Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed: saving adds the settings.
+
 ## Shop script 0.64.0
 
 - The small line above the storefront headline (the **Eyebrow**) can be the baker's own words, set under **Settings > Storefront content** (D-145). Blank keeps the shop name. Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed: saving adds the setting.

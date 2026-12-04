@@ -52,6 +52,7 @@ const emptyShop = (): StorefrontData => ({
     showLeadTime: true,
     showHandoff: true,
     location: '',
+    heroLogoShape: null,
     ctaOn: true,
     reviewsOn: false,
     ctaTitle: '',
@@ -244,6 +245,38 @@ describe('Storefront (P5-T01)', () => {
     expect(cover?.closest('section')).toBe(hero);
     expect(within(screen.getByRole('region', { name: 'About' })).getByText(/Baking since 2019/)).toBeInTheDocument();
     expect(container.querySelector('img[src="https://example.com/about.jpg"]')?.closest('section')).toBe(screen.getByRole('region', { name: 'About' }));
+  });
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('puts the logo on the cover photo in the shape the baker picked (HERO-LOGO-01, %s mode)', async (colorScheme, accent) => {
+    const data = fullShop();
+    const shop = { ...data.shop, coverUrl: 'https://example.com/cover.jpg', logoUrl: 'https://example.com/logo.png' };
+    const { container } = show({ ...data, shop: { ...shop, heroLogoShape: 'rounded' } }, { colorScheme, accent });
+    const hero = (await screen.findByRole('heading', { level: 1 })).closest('section')!;
+    const cover = hero.querySelector('img[src="https://example.com/cover.jpg"]')!;
+    const logo = hero.querySelector('[data-hero-logo]');
+    expect(logo).toHaveAttribute('data-hero-logo', 'rounded');
+    expect(logo?.querySelector('img[src="https://example.com/logo.png"]')).not.toBeNull();
+    expect(cover.parentElement).toBe(logo?.parentElement);
+    expect(container.querySelectorAll('[data-hero-logo]')).toHaveLength(1);
+  });
+
+  it('leaves the logo off the hero when it is off or there is no cover photo or logo (HERO-LOGO-01)', async () => {
+    const data = fullShop();
+    const shop = { ...data.shop, coverUrl: 'https://example.com/cover.jpg', logoUrl: 'https://example.com/logo.png' };
+    const off = show({ ...data, shop: { ...shop, heroLogoShape: null } });
+    await screen.findByRole('heading', { level: 1 });
+    expect(off.container.querySelector('[data-hero-logo]')).toBeNull();
+    off.unmount();
+    const noCover = show({ ...data, shop: { ...shop, coverUrl: '', heroLogoShape: 'circle' } });
+    await screen.findByRole('heading', { level: 1 });
+    expect(noCover.container.querySelector('[data-hero-logo]')).toBeNull();
+    noCover.unmount();
+    const noLogo = show({ ...data, shop: { ...shop, logoUrl: '', heroLogoShape: 'circle' } });
+    await screen.findByRole('heading', { level: 1 });
+    expect(noLogo.container.querySelector('[data-hero-logo]')).toBeNull();
   });
 
   it('filters the menu by category chip', async () => {

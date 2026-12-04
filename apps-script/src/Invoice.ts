@@ -43,7 +43,7 @@ function openDropTheme(env: ShopEnv, settings: Record<string, string>): InvoiceD
   if (env.tabs.headers('Drops') === null) return null;
   const showing = showingDrop(readDrops(env, 'invoice.get'), shopToday(env, settings));
   if (showing?.state !== 'open') return null;
-  const theme = dropTheme(env, showing.drop);
+  const theme = dropTheme(env, showing.drop, settings);
   return theme ? { theme, closesOn: showing.drop.closesOn } : null;
 }
 

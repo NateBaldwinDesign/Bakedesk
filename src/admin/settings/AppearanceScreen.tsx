@@ -6,14 +6,17 @@ import type { SettingsData } from '../../logic/contracts';
 // This screen is its own lazy chunk, so Chromagentic loads only here (D-034).
 import {
   DEFAULT_ACCENT,
+  DEFAULT_BACKGROUND,
   DEFAULT_TINT,
   SECONDARY_NONE,
   buildShopTheme,
   normalizeAccent,
   normalizeTint,
+  resolveBackground,
   resolveExactButtons,
   resolveSecondary,
   resolveTint,
+  type BackgroundLevels,
   type ExactButtons,
 } from '../../logic/theme';
 import { saveShopTheme } from '../../theme/ShopThemeProvider';
@@ -58,6 +61,12 @@ function ColorSchemeChoice() {
 
 const yesNo = (value: boolean) => (value ? 'TRUE' : 'FALSE');
 
+/** A blank cell means standard, so the Sheet shows only what the baker changed. */
+const backgroundValues = (background: BackgroundLevels) => {
+  const cell = (level: keyof BackgroundLevels) => (background[level] === DEFAULT_BACKGROUND[level] ? '' : String(background[level]));
+  return { background_light: cell('light'), background_dark: cell('dark'), card_contrast: cell('contrast') };
+};
+
 function AccentEditor({ shopId, settings }: { shopId: string; settings: SettingsData }) {
   const saveSettings = useInstantSettings(shopId);
   const saved = settings.accentColor;
@@ -68,6 +77,8 @@ function AccentEditor({ shopId, settings }: { shopId: string; settings: Settings
   const [exactDraft, setExactDraft] = useState<ExactButtons>(savedExact);
   const savedSecondary = resolveSecondary(settings.settings.secondary_color ?? '');
   const [secondaryDraft, setSecondaryDraft] = useState(savedSecondary.secondary);
+  const savedBackground = resolveBackground(settings.settings);
+  const [backgroundDraft, setBackgroundDraft] = useState<BackgroundLevels>(savedBackground);
 
   const chosen = normalizeAccent(draft);
   const chosenTint = normalizeTint(tintDraft);
@@ -77,7 +88,10 @@ function AccentEditor({ shopId, settings }: { shopId: string; settings: Settings
     (chosen !== null && chosen !== saved) ||
     (chosenTint !== null && chosenTint !== savedTint.tint) ||
     exactDraft.light !== savedExact.light ||
-    exactDraft.dark !== savedExact.dark;
+    exactDraft.dark !== savedExact.dark ||
+    backgroundDraft.light !== savedBackground.light ||
+    backgroundDraft.dark !== savedBackground.dark ||
+    backgroundDraft.contrast !== savedBackground.contrast;
 
   /** Builds the theme the shop script will send back, so the whole admin changes color at once. */
   const save = (values: Record<string, string>, label: string) => {
@@ -88,6 +102,7 @@ function AccentEditor({ shopId, settings }: { shopId: string; settings: Settings
       resolveTint(next.tint_color).tint,
       resolveExactButtons(next),
       resolveSecondary(next.secondary_color).secondary,
+      resolveBackground(next),
     );
     void saveSettings(values, label, () => ({ accentColor, accentInvalid: false, theme }));
     saveShopTheme(shopId, theme);
@@ -108,6 +123,7 @@ function AccentEditor({ shopId, settings }: { shopId: string; settings: Settings
                 exact_buttons_light: yesNo(exactDraft.light),
                 exact_buttons_dark: yesNo(exactDraft.dark),
                 secondary_color: chosenSecondary === SECONDARY_NONE ? '' : chosenSecondary,
+                ...backgroundValues(backgroundDraft),
               },
               'Save colors',
             );
@@ -149,6 +165,8 @@ function AccentEditor({ shopId, settings }: { shopId: string; settings: Settings
           onSecondaryChange={setSecondaryDraft}
           fallbackAccent={saved}
           fallbackTint={savedTint.tint}
+          background={backgroundDraft}
+          onBackgroundChange={setBackgroundDraft}
         />
         <Group>
           <Button

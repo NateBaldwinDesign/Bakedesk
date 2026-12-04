@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dropsListDataSchema, type DropsSaveInput } from '../../src/logic/dropContracts';
 import { invoiceDataSchema } from '../../src/logic/invoiceContracts';
+import { buildShopTheme } from '../../src/logic/theme';
 import { orderSubmitDataSchema, storefrontDataSchema, type OrderSubmitInput } from '../../src/logic/storefrontContracts';
 import { handleRequest } from './Main';
 import { STOREFRONT_CACHE_KEY } from './Settings';
@@ -349,6 +350,19 @@ describe('drop colors (DR-02)', () => {
     expect(storefrontDrop()).toMatchObject({ state: 'open', theme: expect.objectContaining({ accent: '#2F5D8A' }) });
     saved({ dropId, colors: null });
     expect(storefrontDrop()?.theme).toBeNull();
+  });
+
+  it('keeps the shop’s background lightness and card contrast in a drop’s own colors', async () => {
+    const { env, saved } = await shop();
+    setSetting(env, 'background_light', '93');
+    setSetting(env, 'card_contrast', '12');
+    saved({ colors });
+    const reply = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);
+    const data = reply.ok ? storefrontDataSchema.parse(reply.data) : undefined;
+    const theme = data?.drops?.[0]?.theme;
+    expect(theme?.accent).toBe('#2F5D8A');
+    const expected = buildShopTheme('#2F5D8A', 'none', { light: true, dark: false }, 'none', { light: 93, dark: 15, contrast: 12 });
+    expect(theme?.roles).toEqual(expected.roles);
   });
 
   it('gives the order page the open drop’s colors until the drop ends', async () => {

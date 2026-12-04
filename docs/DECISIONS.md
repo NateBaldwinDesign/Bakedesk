@@ -1207,6 +1207,24 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Compatibility:** Script 0.63.0, then run `setup`. Older scripts and cached themes have no secondary color, so labels stay gray. `THEME_GENERATOR_VERSION` 7, `schema_version` 12.
 - **Date:** 2026-12-07
 
+## D-147 Background lightness and card contrast (APPEARANCE-BG-01)
+- **Context:** The owner wanted the baker to choose how light the background is and how much the cards (raised) and pop-ups (floating) stand out from it.
+- **Decision:** a **Background** section on **Settings > Appearance** with three sliders, saved as public settings that are blank when standard:
+  - **Light mode background** `background_light`, 90 to 100 (standard 99): the page's lightness in percent.
+  - **Dark mode background** `background_dark`, 10 to 25 (standard 15). Below 10 looks black and leaves no room for darker cards.
+  - **Card contrast** `card_contrast`, 0 to 15 (standard 5, meaning a 1.05 step). Above 15, increased-contrast mode (which triples the steps) can't keep text readable.
+  - `buildShopTheme` takes the levels as a 5th argument and passes them to Chromagentic's modes and surfaces. Text is still measured by the engine. Because the engine measures status colors (error, success, warning, info) against the page only, the theme nudges them to 4.5:1 on cards and pop-ups too, but only when the background isn't standard. A test checks every limit with four accents in all four modes.
+  - The standard values give exactly the same theme as before, so `THEME_GENERATOR_VERSION` stays 7 and only changed backgrounds add a part to the theme cache key.
+  - A drop with its own colors keeps the shop's background settings, and the drop editor's preview shows them.
+- **Compatibility:** Script 0.66.0: paste and deploy, no `setup` (saving adds the Settings rows). With an older script, the save is refused.
+- **Date:** 2026-12-07
+
+## D-146 The shop logo on the hero cover photo (HERO-LOGO-01)
+- **Context:** The owner wanted the shop logo to sit over the bottom edge of the storefront cover photo, in a shape they choose.
+- **Decision:** a **Show your logo on your cover photo** switch in **Settings > Storefront content** (public setting `hero_logo_on`, off by default) with a **Logo shape** choice of Circle (default), Rounded square or Square (`hero_logo_shape`). The storefront shows the Brand logo centered on the photo's bottom edge, half hanging below it, only when the switch is on and the shop has both a logo and a cover photo. It has a shadow 4 px down with a 16 px blur. The shadow color is the theme's shadow color at 20% (close to black in light mode) because color literals aren't allowed outside the theme files. An open drop's own hero doesn't show it.
+- **Compatibility:** Script 0.65.0: paste and deploy, no `setup` (saving adds the Settings rows). With an older script, the logo doesn't show.
+- **Date:** 2026-12-07
+
 ## D-145 The baker writes the hero eyebrow (SF-EYEBROW-01)
 - **Context:** The small line above the storefront headline always showed the shop name. The owner wanted to choose those words.
 - **Decision:** a new **Eyebrow** field above **Headline** in **Settings > Storefront content**, saved as the public setting `hero_eyebrow` (up to 60 characters). When it's blank, the hero works as before: the shop name shows above a headline, and nothing shows when there is no headline. When it's set, it shows even without a headline (over the shop name). It keeps the accent color. A drop's own hero is unchanged.

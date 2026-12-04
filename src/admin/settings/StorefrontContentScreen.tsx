@@ -9,6 +9,7 @@ import {
   Drawer,
   Group,
   NumberInput,
+  Radio,
   Skeleton,
   Stack,
   Switch,
@@ -36,7 +37,7 @@ import { SheetSave } from '../../components/SheetSave';
 import { ShopHero } from './ShopHero';
 import { GallerySection } from './GallerySection';
 import { showInstantSaved, showSaved } from '../../components/savedToast';
-import { HERO_EYEBROW_MAX, HERO_LOCATION_MAX } from '../../logic/storefrontContracts';
+import { HERO_EYEBROW_MAX, HERO_LOCATION_MAX, heroLogoShapeOf } from '../../logic/storefrontContracts';
 import { BakeryLoader } from '../../components/BakeryLoader';
 
 /** The shop's own message when it explains the problem, otherwise a friendly one. */
@@ -69,6 +70,8 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       showHandoff: notOff(values.hero_show_handoff),
       showLocation: values.hero_show_location === 'TRUE',
       location: values.hero_location ?? '',
+      heroLogoOn: values.hero_logo_on === 'TRUE',
+      heroLogoShape: heroLogoShapeOf(values.hero_logo_shape),
       leadTimeDays: savedLeadTime(values.lead_time_days),
       ctaOn: notOff(values.cta_on),
       ctaTitle: values.cta_title ?? '',
@@ -113,6 +116,8 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         hero_show_handoff: details.showHandoff ? 'TRUE' : 'FALSE',
         hero_show_location: details.showLocation ? 'TRUE' : 'FALSE',
         hero_location: details.location.trim(),
+        hero_logo_on: details.heroLogoOn ? 'TRUE' : 'FALSE',
+        hero_logo_shape: details.heroLogoShape,
         lead_time_days: String(details.leadTimeDays),
         cta_on: details.ctaOn ? 'TRUE' : 'FALSE',
         cta_title: details.ctaTitle.trim(),
@@ -189,6 +194,20 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
               maxLength={HERO_LOCATION_MAX}
               {...form.getInputProps('location')}
             />
+          )}
+          <Switch
+            label="Show your logo on your cover photo"
+            description="Uses the logo from Brand. It shows once you have a logo and a cover photo."
+            {...form.getInputProps('heroLogoOn', { type: 'checkbox' })}
+          />
+          {form.values.heroLogoOn && (
+            <Radio.Group label="Logo shape" {...form.getInputProps('heroLogoShape')}>
+              <Stack gap="xs" mt="xs">
+                <Radio value="circle" label="Circle" />
+                <Radio value="rounded" label="Rounded square" />
+                <Radio value="square" label="Square" />
+              </Stack>
+            </Radio.Group>
           )}
         </Stack>
         <ShopHero shopId={shopId} data={data} />

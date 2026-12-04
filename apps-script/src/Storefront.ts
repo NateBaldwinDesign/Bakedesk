@@ -9,6 +9,7 @@ import { dropGood, lockedGoodIds, showingDrop } from '../../src/logic/drops';
 import type { Order } from '../../src/logic/model';
 import { boolCell } from '../../src/logic/sheetCells';
 import {
+  heroLogoShapeOf,
   socialLinkSchema,
   storefrontDataSchema,
   type BoxItem,
@@ -176,6 +177,7 @@ function publicDrops(
   goods: ReadonlyMap<string, GoodRecord>,
   today: string,
   extras: GoodExtras,
+  settings: Record<string, string>,
 ): PublicDrop[] {
   const showing = showingDrop(drops, today);
   if (!showing) return [];
@@ -195,7 +197,7 @@ function publicDrops(
       goods: sold,
       photoUrl: drop.photoUrl,
       featured: drop.goods.filter((item) => item.featured && onSale.has(item.goodId)).map((item) => item.goodId),
-      theme: dropTheme(env, drop),
+      theme: dropTheme(env, drop, settings),
     },
   ];
 }
@@ -242,7 +244,7 @@ function buildStorefront(env: ShopEnv): StorefrontData {
   const sold = [...sellable.values()].filter((good) => !locked.has(good.goodId)).map((good) => publicGood(good, extras));
   const goods = withBoxes(sold, extras, (good) => startsLater(good, today));
   const inDrops = new Map(rows.filter((good) => good.status !== 'Archived').map((good) => [good.goodId, good]));
-  const shownDrops = publicDrops(env, drops, inDrops, today, extras);
+  const shownDrops = publicDrops(env, drops, inDrops, today, extras, settings);
   const used = new Set(
     [...goods, ...shownDrops.flatMap((drop) => drop.goods)].flatMap((good) => [...good.tagIds, ...good.boxContents.flatMap((item) => item.tagIds)]),
   );
@@ -264,6 +266,7 @@ function buildStorefront(env: ShopEnv): StorefrontData {
       showLeadTime: notOff(settings.hero_show_lead_time),
       showHandoff: notOff(settings.hero_show_handoff),
       location: yes(settings.hero_show_location) ? (settings.hero_location ?? '').trim() : '',
+      heroLogoShape: yes(settings.hero_logo_on) ? heroLogoShapeOf(settings.hero_logo_shape) : null,
       ctaOn: notOff(settings.cta_on),
       ctaTitle: settings.cta_title ?? '',
       ctaText: settings.cta_text ?? '',

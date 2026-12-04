@@ -4,10 +4,10 @@ import type { SettingsData } from '../../src/logic/contracts';
 import { defaultSettings } from '../../src/logic/schema';
 import { settingsSavePayload } from '../../src/logic/setupContracts';
 import { centsToDollars, textCell, toCell } from '../../src/logic/sheetCells';
-import { DEFAULT_ACCENT, resolveExactButtons, resolveSecondary, resolveTint, SECONDARY_NONE } from '../../src/logic/theme';
+import { BACKGROUND_LIMITS, DEFAULT_ACCENT, resolveBackground, resolveExactButtons, resolveSecondary, resolveTint, SECONDARY_NONE } from '../../src/logic/theme';
 import { EMAIL_BUTTON_COLORS, EMAIL_HEADER_COLORS, EMAIL_HEADER_STYLES, EMAIL_SIGNOFF_MAX, isEmailBackground, oneLine } from '../../src/logic/email';
 import { ShopError, type ShopEnv } from './Env';
-import { HERO_EYEBROW_MAX, HERO_LOCATION_MAX } from '../../src/logic/storefrontContracts';
+import { HERO_EYEBROW_MAX, HERO_LOCATION_MAX, HERO_LOGO_SHAPES } from '../../src/logic/storefrontContracts';
 import { appendRow, readTable, logLine, logSkipped, parsePayload } from './Table';
 import { readSetting, renameFolder, rootFolderName } from './DriveFolders';
 import { normalizeAccent, normalizeTint, shopTheme as themeFor, themeCacheKey, THEME_CACHE_SECONDS } from './Theme';
@@ -54,7 +54,12 @@ export function shopAccent(env: ShopEnv, settings: Record<string, string>): { ac
 
 /** Everything the theme is built from, apart from the accent. */
 function themeInputs(settings: Record<string, string>) {
-  return [resolveTint(settings.tint_color).tint, resolveExactButtons(settings), resolveSecondary(settings.secondary_color).secondary] as const;
+  return [
+    resolveTint(settings.tint_color).tint,
+    resolveExactButtons(settings),
+    resolveSecondary(settings.secondary_color).secondary,
+    resolveBackground(settings),
+  ] as const;
 }
 
 /** The shop's theme from its Settings: the accent plus the background tint (blank or unreadable means warm, D-097). */
@@ -171,6 +176,9 @@ const RULES: Record<string, Rule> = {
   },
   exact_buttons_light: yesNo,
   exact_buttons_dark: yesNo,
+  background_light: wholeNumber(BACKGROUND_LIMITS.light.min, BACKGROUND_LIMITS.light.max, true),
+  background_dark: wholeNumber(BACKGROUND_LIMITS.dark.min, BACKGROUND_LIMITS.dark.max, true),
+  card_contrast: wholeNumber(BACKGROUND_LIMITS.contrast.min, BACKGROUND_LIMITS.contrast.max, true),
   announcement_on: yesNo,
   announcement_from: dateOrBlank,
   announcement_until: dateOrBlank,
@@ -181,6 +189,8 @@ const RULES: Record<string, Rule> = {
   hero_show_handoff: yesNo,
   hero_show_location: yesNo,
   hero_location: (value) => oneLine(text(HERO_LOCATION_MAX)(value)),
+  hero_logo_on: yesNo,
+  hero_logo_shape: oneOf(...HERO_LOGO_SHAPES),
   cta_on: yesNo,
   reviews_on: yesNo,
   notify_email_on: yesNo,

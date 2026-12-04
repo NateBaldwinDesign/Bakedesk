@@ -143,6 +143,42 @@ describe('AppearanceScreen', () => {
     await waitFor(() => expect(sentRequests(shop).at(-1)).toMatchObject({ payload: { values: { secondary_color: '' } } }));
   });
 
+  it.each(['light', 'dark'] as const)('sets background lightness and card contrast and saves them in %s mode', async (colorScheme) => {
+    const shop = stubShop({ 'settings.get': ok(settingsFor(TERRACOTTA)), 'settings.save': ok(settingsFor(TERRACOTTA)) });
+    renderScreen({ colorScheme, accent: TERRACOTTA });
+    const contrast = await screen.findByRole('slider', { name: 'Card contrast' });
+    expect(contrast).toHaveAttribute('aria-valuenow', '5');
+    expect(screen.getByRole('slider', { name: 'Light mode background' })).toHaveAttribute('aria-valuenow', '99');
+    expect(screen.getByRole('slider', { name: 'Dark mode background' })).toHaveAttribute('aria-valuenow', '15');
+    expect(screen.getByRole('button', { name: 'Use the standard background' })).toBeDisabled();
+
+    contrast.focus();
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+    screen.getByRole('slider', { name: 'Dark mode background' }).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await userEvent.click(screen.getByRole('button', { name: 'Save colors' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).at(-1)).toMatchObject({
+        payload: { values: { background_light: '', background_dark: '16', card_contrast: '7' } },
+      }),
+    );
+  });
+
+  it('puts a changed background back to standard', async () => {
+    const levels = { accent_color: DEFAULT_ACCENT, tint_color: '', background_light: '94', background_dark: '20', card_contrast: '12' };
+    const saved = { ...settingsFor(DEFAULT_ACCENT), settings: levels };
+    const shop = stubShop({ 'settings.get': ok(saved), 'settings.save': ok(settingsFor(DEFAULT_ACCENT)) });
+    renderScreen();
+    expect(await screen.findByRole('slider', { name: 'Card contrast' })).toHaveAttribute('aria-valuenow', '12');
+    expect(screen.getByRole('button', { name: 'Save colors' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Use the standard background' }));
+    expect(screen.getByRole('slider', { name: 'Light mode background' })).toHaveAttribute('aria-valuenow', '99');
+    await userEvent.click(screen.getByRole('button', { name: 'Save colors' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).at(-1)).toMatchObject({ payload: { values: { background_light: '', background_dark: '', card_contrast: '' } } }),
+    );
+  });
+
   it("explains when the Sheet's secondary color couldn't be read", async () => {
     const saved = { ...settingsFor(DEFAULT_ACCENT), settings: { accent_color: DEFAULT_ACCENT, tint_color: '', secondary_color: 'plum' } };
     stubShop({ 'settings.get': ok(saved) });

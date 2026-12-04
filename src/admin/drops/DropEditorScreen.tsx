@@ -222,7 +222,7 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
           {form.values.colorsOn && (
             <Suspense fallback={<Skeleton height={320} aria-label="Loading colors" />}>
               <Stack gap="section">
-                <DropColorChoices form={form} />
+                <DropColorChoices shopId={shopId} form={form} />
               </Stack>
             </Suspense>
           )}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { shopThemeSchema } from '../../src/logic/contracts';
-import { DEFAULT_ACCENT, DEFAULT_TINT, THEME_GENERATOR_VERSION, TINT_NONE } from '../../src/logic/theme';
+import { DEFAULT_ACCENT, DEFAULT_BACKGROUND, DEFAULT_TINT, THEME_GENERATOR_VERSION, TINT_NONE } from '../../src/logic/theme';
 import { normalizeAccent, shopTheme, themeCacheKey } from './Theme';
 import { makeTestEnv } from './testEnv';
 
@@ -37,6 +37,17 @@ describe('shopTheme', () => {
     expect(key).toBe(`theme:#B5462F:none:secondary-#4F5D2F:${THEME_GENERATOR_VERSION}`);
     const built = shopTheme(env, '#B5462F', TINT_NONE, undefined, '#4F5D2F');
     expect(built.roles.light.secondaryText).toBe('#4F5D2F');
+    expect(env.store.get(key)).toBe(JSON.stringify(built));
+  });
+
+  it('keeps a changed background in its own cache entry, leaving the usual key unchanged', () => {
+    const env = makeTestEnv();
+    expect(themeCacheKey('#B5462F', TINT_NONE, undefined, undefined, DEFAULT_BACKGROUND)).toBe(themeCacheKey('#B5462F', TINT_NONE));
+    const levels = { light: 94, dark: 20, contrast: 12 };
+    const key = themeCacheKey('#B5462F', TINT_NONE, undefined, undefined, levels);
+    expect(key).toBe(`theme:#B5462F:none:background-94-20-12:${THEME_GENERATOR_VERSION}`);
+    const built = shopTheme(env, '#B5462F', TINT_NONE, undefined, undefined, levels);
+    expect(built.roles.light.background).not.toBe(shopTheme(env, '#B5462F', TINT_NONE).roles.light.background);
     expect(env.store.get(key)).toBe(JSON.stringify(built));
   });
 

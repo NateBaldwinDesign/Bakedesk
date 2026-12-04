@@ -99,6 +99,8 @@ describe('StorefrontContentScreen', () => {
       hero_show_handoff: 'TRUE',
       hero_show_location: 'FALSE',
       hero_location: '',
+      hero_logo_on: 'FALSE',
+      hero_logo_shape: 'circle',
       lead_time_days: '3',
       cta_on: 'TRUE',
       cta_title: '',
@@ -172,6 +174,21 @@ describe('StorefrontContentScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
     expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
     expect(savedValues(shop)).toMatchObject({ hero_show_location: 'TRUE', hero_location: 'Prescott Valley, AZ' });
+  });
+
+  it.each(['light', 'dark'] as const)('turns on the logo on the cover photo and picks its shape in %s mode (HERO-LOGO-01)', async (colorScheme) => {
+    const shop = stubShop({ 'settings.get': ok(settings()), 'faq.list': ok({ faq: [] }), 'settings.save': ok(settings()) });
+    renderScreen({ colorScheme, accent: '#2255aa' });
+    const logo = await screen.findByRole('switch', { name: /Show your logo on your cover photo/ });
+    expect(logo).not.toBeChecked();
+    expect(screen.queryByRole('radiogroup', { name: 'Logo shape' })).not.toBeInTheDocument();
+
+    await userEvent.click(logo);
+    expect(screen.getByRole('radio', { name: 'Circle' })).toBeChecked();
+    await userEvent.click(screen.getByRole('radio', { name: 'Rounded square' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
+    expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
+    expect(savedValues(shop)).toMatchObject({ hero_logo_on: 'TRUE', hero_logo_shape: 'rounded' });
   });
 
   it('hides the panel words when the special request panel is off, and needs a whole number of days', async () => {

@@ -10,6 +10,24 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 ## Done
 
+### APPEARANCE-BG-01 Background lightness and card contrast ✅ Done
+- **Goal:** the baker can set the background's lightness and how much cards and pop-ups stand out from it.
+- **Spec files:** Section 15 (theming); D-147.
+- **Skills:** theming-and-color, shared-logic-tdd, apps-script-endpoint, sheet-schema-change, mantine-ui, release-and-report.
+- **Files:** `src/logic/theme.ts`, `schema.ts`; `apps-script/src/Theme.ts`, `Settings.ts`, `Drops.ts`, `Storefront.ts`, `Invoice.ts`, `Main.ts`; `src/admin/settings/ColorChoices.tsx`, `AppearanceScreen.tsx`; `src/admin/drops/DropColorChoices.tsx`, `DropEditorScreen.tsx`; tests and docs.
+- **Acceptance:** three sliders (light 90 to 100, dark 10 to 25, card contrast 0 to 15) preview live and save `background_light`, `background_dark`, `card_contrast` (blank when standard); text and status colors stay at least 4.5:1 on every surface at every limit; the standard values give the same theme as before. Script 0.66.0, no `setup`.
+- **Human check:** paste script 0.66.0 and deploy. On iPhone in light and dark: move each slider to both ends, save, and check the storefront, the admin, a dialog and an open drop with its own colors. Also check with **Increase Contrast** on.
+- **Depends on:** none.
+
+### HERO-LOGO-01 Logo on the hero cover photo ✅ Done
+- **Goal:** the baker can show the shop logo over the bottom edge of the storefront cover photo, as a circle, rounded square or square.
+- **Spec files:** Section 10.1 (storefront); D-146.
+- **Skills:** storefront-and-invoice, sheet-schema-change, apps-script-endpoint, mantine-ui, release-and-report.
+- **Files:** `src/logic/schema.ts`, `storefrontContracts.ts`; `apps-script/src/Settings.ts`, `Storefront.ts`, `Main.ts`; `src/admin/settings/StorefrontContentScreen.tsx`; `src/storefront/StoreHero.tsx`, `Storefront.module.css`; tests and docs.
+- **Acceptance:** a switch and a Logo shape choice save `hero_logo_on` and `hero_logo_shape`; the storefront hero shows the logo in that shape with a soft shadow when there is a logo and a cover photo. Script 0.65.0, no `setup`.
+- **Human check:** paste script 0.65.0 and deploy. On iPhone in light and dark: turn the logo on, try each shape, and check it doesn't cover the headline; check a wide screen too.
+- **Depends on:** none.
+
 ### SF-EYEBROW-01 Editable hero eyebrow ✅ Done
 - **Goal:** the baker can write the small line above the storefront headline, set in Storefront content above **Headline**.
 - **Spec files:** Section 10.1 (storefront); D-145.

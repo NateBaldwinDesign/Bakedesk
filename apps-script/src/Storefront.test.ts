@@ -78,6 +78,22 @@ describe('storefront.get (P5-T01)', () => {
     expect(call('settings.save', { values: { hero_location: 'x'.repeat(61) } }).ok).toBe(false);
   });
 
+  it('sends the hero logo shape only while the baker has it turned on (HERO-LOGO-01)', async () => {
+    const { env, call, visit } = await shop();
+    expect(visit().shop.heroLogoShape).toBeNull();
+    expect(call('settings.save', { values: { hero_logo_on: true } }).ok).toBe(true);
+    expect(visit().shop.heroLogoShape).toBe('circle');
+    expect(call('settings.save', { values: { hero_logo_shape: 'rounded' } }).ok).toBe(true);
+    expect(visit().shop.heroLogoShape).toBe('rounded');
+    expect(call('settings.save', { values: { hero_logo_shape: 'star' } }).ok).toBe(false);
+    setSetting(env, 'hero_logo_shape', 'star');
+    env.cache.remove(STOREFRONT_CACHE_KEY);
+    expect(visit().shop.heroLogoShape).toBe('circle');
+    expect(env.tabs.readRows('Settings').find((row) => row.key === 'hero_logo_shape')?.public).toMatch(/TRUE/i);
+    expect(call('settings.save', { values: { hero_logo_on: false } }).ok).toBe(true);
+    expect(visit().shop.heroLogoShape).toBeNull();
+  });
+
   it('never sends the baker’s email or phone (D-130)', async () => {
     const { env, call, visit } = await shop();
     expect(call('settings.save', { values: { contact_email: 'hello@crumb.example', contact_phone: '(555) 123-4567' } }).ok).toBe(true);

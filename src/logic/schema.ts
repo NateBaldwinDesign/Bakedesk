@@ -97,6 +97,9 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     /** A map pin and the town, like Prescott Valley, AZ, in the hero's quick facts; off until the baker turns it on. */
     pub('hero_show_location', 'FALSE'),
     pub('hero_location'),
+    /** The shop logo on the bottom edge of the hero's cover photo, and its shape (HERO-LOGO-01). */
+    pub('hero_logo_on', 'FALSE'),
+    pub('hero_logo_shape', 'circle'),
     pub('about_text'),
     pub('about_image_file_id'),
     pub('policies_text'),
@@ -121,6 +124,10 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     pub('exact_buttons_dark', 'FALSE'),
     /** Storefront section labels and their icons; blank means none, so they stay the subtle text color. */
     pub('secondary_color'),
+    /** Page lightness in light (90 to 100) and dark (10 to 25) mode, and card contrast (0 to 15); blank means standard (D-147). */
+    pub('background_light'),
+    pub('background_dark'),
+    pub('card_contrast'),
     pub('announcement_text'),
     pub('announcement_on', 'FALSE'),
     pub('announcement_from'),

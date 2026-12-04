@@ -23,6 +23,7 @@ import { itemsByOrder, orderRow } from './Orders';
 import { shopToday } from './Schedule';
 import { clearStorefrontCache, readSettings } from './Settings';
 import { shopFolder } from './DriveFolders';
+import { resolveBackground } from '../../src/logic/theme';
 import { normalizeAccent, normalizeTint, shopTheme } from './Theme';
 import { appendRow, logLine, logSkipped, newId, parsePayload, readTable, updateRow } from './Table';
 
@@ -62,10 +63,12 @@ function rowColors(row: z.infer<typeof dropRow>): DropColors | null {
   return { accent, tint: normalizeTint(row.tint_color) ?? 'none', exactLight: row.exact_buttons_light, exactDark: row.exact_buttons_dark, secondary: normalizeTint(row.secondary_color) ?? 'none' };
 }
 
-/** The theme built from a drop's own colors, or null when it uses the shop's (DR-02). */
-export function dropTheme(env: ShopEnv, drop: Drop): ShopTheme | null {
+/** The theme built from a drop's own colors, or null when it uses the shop's (DR-02). It keeps the shop's background lightness and card contrast (D-147). */
+export function dropTheme(env: ShopEnv, drop: Drop, settings: Record<string, string>): ShopTheme | null {
   const colors = drop.colors;
-  return colors ? shopTheme(env, colors.accent, colors.tint, { light: colors.exactLight, dark: colors.exactDark }, colors.secondary) : null;
+  if (!colors) return null;
+  const exact = { light: colors.exactLight, dark: colors.exactDark };
+  return shopTheme(env, colors.accent, colors.tint, exact, colors.secondary, resolveBackground(settings));
 }
 
 /** Every drop the Sheet holds, newest pickup first. Rows BakeDesk can't read are noted in the Log. */

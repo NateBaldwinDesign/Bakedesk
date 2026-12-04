@@ -140,6 +140,26 @@ describe('settings.save', () => {
     expect(refused.ok ? 'saved' : refused.error.message).toBe('secondary_color: use a color like #4F5D2F, or leave it blank for none.');
   });
 
+  it('saves background lightness and card contrast, rebuilds the theme, and refuses numbers out of range', async () => {
+    const { call } = await signedInShop();
+    const got = call('settings.get');
+    const before = settingsDataSchema.parse(got.ok && got.data);
+    expect([before.settings.background_light, before.settings.background_dark, before.settings.card_contrast]).toEqual(['', '', '']);
+
+    const reply = call('settings.save', { values: { background_light: '94', background_dark: '20', card_contrast: '12' } });
+    const result = settingsDataSchema.parse(reply.ok && reply.data);
+    expect(result.settings.background_light).toBe('94');
+    expect(result.theme.roles.light.background).not.toBe(before.theme.roles.light.background);
+    expect(result.theme.roles.dark.background).not.toBe(before.theme.roles.dark.background);
+
+    const cleared = call('settings.save', { values: { background_light: '', background_dark: '', card_contrast: '' } });
+    expect(settingsDataSchema.parse(cleared.ok && cleared.data).theme.roles).toEqual(before.theme.roles);
+    const refused = call('settings.save', { values: { background_dark: '5' } });
+    expect(refused.ok ? 'saved' : refused.error.message).toBe('background_dark: use a number between 10 and 25.');
+    const refusedContrast = call('settings.save', { values: { card_contrast: '1.1' } });
+    expect(refusedContrast.ok ? 'saved' : refusedContrast.error.message).toBe('card_contrast: use a whole number.');
+  });
+
   it('keeps the exact accent on light-mode buttons when the baker turns it on', async () => {
     const { env, call } = await signedInShop();
     call('settings.save', { values: { accent_color: '#F4C430' } });
