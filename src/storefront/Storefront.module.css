@@ -763,7 +763,7 @@
   content: '';
   flex: 1;
   height: 4px;
-  border-block: 1px solid color-mix(in srgb, var(--bd-color-accent-text) 45%, transparent);
+  border-block: 1px solid color-mix(in srgb, var(--bd-color-border) 70%, transparent);
 }
 
 .separator svg {
