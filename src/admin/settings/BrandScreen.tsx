@@ -89,7 +89,7 @@ function BrandForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         <ShopLogo shopId={shopId} data={data} />
         <TextInput
           label="Shop name"
-          description="Shown on your storefront, invoices, emails and printouts, and at the top of BakeDesk."
+          description="Shown on your storefront, invoices, emails and printouts, and at the top of these admin pages."
           required
           maxLength={80}
           {...form.getInputProps('shopName')}

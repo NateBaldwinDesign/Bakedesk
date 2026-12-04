@@ -1,3 +1,4 @@
+import { APP_NAME } from '../../config';
 /** The header button and its list of changes; loaded only when there's something to show (D-134). */
 import { Alert, Button, Group, Loader, Popover, Stack, Text } from '@mantine/core';
 import { IconAlertTriangle, IconCloudOff } from '@tabler/icons-react';
@@ -17,7 +18,7 @@ function explain({ phase, pending }: QueueStatus): string {
     case 'retrying':
       return `Your shop didn’t answer, so the app is trying again. ${changes} waiting.`;
     case 'elsewhere':
-      return `Another open BakeDesk tab is sending ${plural(pending.length, 'change', 'changes')} to your Sheet.`;
+      return `Another open ${APP_NAME} tab is sending ${plural(pending.length, 'change', 'changes')} to your Sheet.`;
     case 'idle':
     case 'sending':
       return `Sending ${plural(pending.length, 'change', 'changes')} to your Sheet. You can keep working.`;

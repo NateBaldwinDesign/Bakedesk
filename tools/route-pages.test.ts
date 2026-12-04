@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { pageTitle } from '../src/siteBrand';
 import { writeRoutePages } from './route-pages';
 
 let outDir = '';
@@ -10,12 +11,20 @@ afterEach(async () => {
 });
 
 describe('writeRoutePages (D-136)', () => {
-  it('puts a copy of the app page at each address', async () => {
+  it('puts a copy of the app page at each address, with that address’s title', async () => {
     outDir = await mkdtemp(join(tmpdir(), 'bakedesk-route-pages-'));
-    await writeFile(join(outDir, 'index.html'), '<p>app</p>');
-    await writeRoutePages(outDir, ['request', 'admin', 'admin/more/alerts']);
-    for (const path of ['request', 'admin', 'admin/more/alerts']) {
-      expect(await readFile(join(outDir, path, 'index.html'), 'utf8')).toBe('<p>app</p>');
+    await writeFile(join(outDir, 'index.html'), '<title>Shop</title><p>app</p>');
+    await writeRoutePages(outDir, ['request', 'admin', 'admin/more/alerts'], pageTitle);
+    expect(await readFile(join(outDir, 'request', 'index.html'), 'utf8')).toBe('<title>Shop Annathan Farms</title><p>app</p>');
+    for (const path of ['admin', 'admin/more/alerts']) {
+      expect(await readFile(join(outDir, path, 'index.html'), 'utf8')).toBe('<title>Annathan Farms - Admin</title><p>app</p>');
     }
+  });
+
+  it('escapes the title', async () => {
+    outDir = await mkdtemp(join(tmpdir(), 'bakedesk-route-pages-'));
+    await writeFile(join(outDir, 'index.html'), '<title>Shop</title>');
+    await writeRoutePages(outDir, ['admin'], () => 'Bread & <Butter>');
+    expect(await readFile(join(outDir, 'admin', 'index.html'), 'utf8')).toBe('<title>Bread &amp; &lt;Butter&gt;</title>');
   });
 });

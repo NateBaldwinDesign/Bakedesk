@@ -1,3 +1,4 @@
+import { APP_NAME } from '../../config';
 /** Photo link test: shows each good's photo in both link styles so the baker can tell which one loads on the iPhone (spike P0-S5). */
 import { useState } from 'react';
 import { Alert, Badge, Button, Card, Group, Image, SimpleGrid, Stack, Text, Title } from '@mantine/core';
@@ -100,7 +101,7 @@ export function PhotoCheckScreen() {
         </Button>
         <Title order={1}>Test photo links</Title>
         <Text size="sm">
-          Open this page in the BakeDesk app on your Home Screen. Wait a few seconds, then tell us which style shows the photos:
+          Open this page in the {APP_NAME} app on your Home Screen. Wait a few seconds, then tell us which style shows the photos:
           Style A, Style B, both or neither.
         </Text>
       </Stack>

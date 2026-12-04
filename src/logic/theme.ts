@@ -168,6 +168,17 @@ export interface ExactButtons {
 
 export const ADJUSTED_BUTTONS: ExactButtons = { light: false, dark: false };
 
+/**
+ * The colors this site is built in: the first paint, browser toolbar and app icons before the Sheet's own
+ * Appearance settings arrive (D-140). Keep them the same as Appearance. Run `npm run theme:default` and
+ * `npm run icons` after changing them.
+ */
+export const SITE_THEME_INPUT: { accent: string; tint: string; exact: ExactButtons } = {
+  accent: '#667849',
+  tint: '#E3D9B6',
+  exact: { light: false, dark: true },
+};
+
 /** Reads `exact_buttons_light` and `exact_buttons_dark` (TRUE or FALSE) from Settings; anything else means adjusted. */
 export function resolveExactButtons(settings: Record<string, string | undefined>): ExactButtons {
   const yes = (value: string | undefined) => (value ?? '').trim().toUpperCase() === 'TRUE';

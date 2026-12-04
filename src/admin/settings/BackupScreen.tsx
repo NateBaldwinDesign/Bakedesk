@@ -1,3 +1,4 @@
+import { APP_NAME } from '../../config';
 import { Alert, Anchor, Button, Group, Stack, Text, Title } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError } from '../../api/client';
@@ -73,7 +74,7 @@ export function BackupScreen() {
         Backups
       </Title>
       <Text c="dimmed">
-        Every Sunday night, BakeDesk saves a copy of your Sheet in the Backups folder of your Drive and keeps the latest 4. Older copies go to
+        Every Sunday night, {APP_NAME} saves a copy of your Sheet in the Backups folder of your Drive and keeps the latest 4. Older copies go to
         the Drive trash.
       </Text>
       {settings.isPending && (

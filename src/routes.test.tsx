@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router';
-import { HomeScreen, RouteError, routes } from './routes';
+import { HomeScreen, RootLayout, RouteError, routes } from './routes';
 import { ROUTE_PATHS } from './routePaths';
 import { renderWithProviders } from '../tests/renderWithProviders';
 
@@ -42,6 +42,22 @@ describe('RouteError', () => {
   it('sends customers back to the shop', async () => {
     renderBrokenAt('/request');
     expect(await screen.findByRole('link', { name: 'Go to the shop' })).toHaveAttribute('href', '/');
+  });
+});
+
+describe('RootLayout', () => {
+  it('names the tab for the shop on customer pages and for the admin on admin pages', async () => {
+    const router = createMemoryRouter(
+      [{ Component: RootLayout, children: [{ path: '/', element: <p>Shop</p> }, { path: '/admin/orders', element: <p>Orders</p> }] }],
+      { initialEntries: ['/'] },
+    );
+    renderWithProviders(<RouterProvider router={router} />);
+    expect(await screen.findByText('Shop')).toBeInTheDocument();
+    expect(document.title).toBe('Shop Annathan Farms');
+    await act(() => router.navigate('/admin/orders'));
+    expect(document.title).toBe('Annathan Farms - Admin');
+    await act(() => router.navigate('/'));
+    expect(document.title).toBe('Shop Annathan Farms');
   });
 });
 

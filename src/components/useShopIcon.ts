@@ -4,7 +4,7 @@ const ICON_SELECTORS = ['link[rel="icon"]', 'link[rel="apple-touch-icon"]'];
 
 /**
  * Shows the shop's logo as the browser tab icon and the iPhone Home Screen icon (SF-01).
- * With no logo, the BakeDesk icons from index.html stay. The installed-app icon on Android and
+ * With no logo, the built-in icons from index.html (made from brand/icon-source.png) stay. The installed-app icon on Android and
  * desktop comes from the web app manifest, which is fixed when the site is built, so it can't follow the logo.
  */
 export function useShopIcon(logoUrl: string) {

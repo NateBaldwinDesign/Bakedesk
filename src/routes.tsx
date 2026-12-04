@@ -1,11 +1,12 @@
 import { Button, Group, Text } from '@mantine/core';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { createBrowserRouter, Link, Navigate, Outlet, useLocation, useRouteError, type RouteObject } from 'react-router';
 import { orderTokenFromHash, upgradeHashAddress } from './legacyAddress';
 import { ScreenPlaceholder } from './components/ScreenPlaceholder';
 import { RouteProgress } from './components/RouteProgress';
 import { StandalonePage } from './components/StandalonePage';
 import { BakeryLoader } from './components/BakeryLoader';
+import { pageTitle } from './siteBrand';
 
 function Loading() {
   return <BakeryLoader fullScreen name="Loading" />;
@@ -62,7 +63,12 @@ export function HomeScreen() {
   return <Suspense fallback={<Loading />}>{token === null ? <StorefrontScreen /> : <InvoiceScreen token={token} />}</Suspense>;
 }
 
-function RootLayout() {
+/** Keeps the browser tab title in step with the page: the shop's on customer pages, the admin's on admin pages. */
+export function RootLayout() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    document.title = pageTitle(pathname);
+  }, [pathname]);
   return (
     <>
       <RouteProgress />

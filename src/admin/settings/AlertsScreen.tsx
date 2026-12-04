@@ -1,3 +1,4 @@
+import { APP_NAME } from '../../config';
 import { Alert, Button, Group, Stack, Switch, Text, Title } from '@mantine/core';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
@@ -105,7 +106,7 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
             Customer reminders
           </Title>
           <Text size="sm" c="dimmed">
-            BakeDesk emails these at 8 am. Orders with no email show “Needs reminder” so you can text the customer.
+            {APP_NAME} emails these at 8 am. Orders with no email show “Needs reminder” so you can text the customer.
           </Text>
           <Switch
             label="Balance reminders"

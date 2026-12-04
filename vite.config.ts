@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { DEFAULT_SHOP_THEME } from './src/theme/generated/defaultTheme.ts';
 import { ROUTE_PATHS } from './src/routePaths.ts';
 import { routePages } from './tools/route-pages.ts';
+import { STOREFRONT_TITLE, pageTitle } from './src/siteBrand.ts';
 
 const chromagentic = fileURLToPath(new URL('./vendor/chromagentic/src/index.ts', import.meta.url));
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
@@ -20,6 +21,7 @@ const htmlValues = (): Plugin => ({
   transformIndexHtml: (html) =>
     html
       .replaceAll('%BD_APP_NAME%', pkg.displayName)
+      .replaceAll('%BD_STOREFRONT_TITLE%', STOREFRONT_TITLE)
       .replaceAll('%BD_LIGHT_BACKGROUND%', light.background)
       .replaceAll('%BD_DARK_BACKGROUND%', dark.background),
 });
@@ -42,11 +44,12 @@ export default defineConfig({
   plugins: [
     react(),
     htmlValues(),
-    routePages(ROUTE_PATHS),
+    routePages(ROUTE_PATHS, pageTitle),
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['icons/apple-touch-icon-180.png'],
+      includeManifestIcons: false,
       manifest: {
         id: './',
         name: pkg.displayName,
@@ -65,7 +68,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
         // Address pages are copies of index.html; the service worker serves index.html for them.
-        globIgnores: ['script/**', '*/**/index.html'],
+        // The large app icons are only read when the app is installed, so they aren't kept for offline use.
+        globIgnores: ['script/**', '*/**/index.html', 'icons/icon-512*.png'],
         navigateFallback: 'index.html',
         // The shop script files are for the baker to open and copy, not app pages.
         navigateFallbackDenylist: [/\/script\//],

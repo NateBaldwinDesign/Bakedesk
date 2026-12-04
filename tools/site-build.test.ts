@@ -51,7 +51,8 @@ describe('custom-domain production build', () => {
       const manifest = manifestSchema.parse(JSON.parse(await readFile(join(outDir, 'manifest.webmanifest'), 'utf8')));
       expect(new URL(manifest.id, origin).href).toBe(origin);
       expect(new URL(manifest.start_url, origin).href).toBe(`${origin}admin/`);
-      await access(join(outDir, 'admin/order/edit/index.html'));
+      expect(html).toContain('<title>Shop Annathan Farms</title>');
+      expect(await readFile(join(outDir, 'admin/order/edit/index.html'), 'utf8')).toContain('<title>Annathan Farms - Admin</title>');
       expect(new URL(manifest.scope, origin).href).toBe(origin);
       for (const icon of manifest.icons) await access(join(outDir, new URL(icon.src, origin).pathname));
       await access(join(outDir, 'sw.js'));

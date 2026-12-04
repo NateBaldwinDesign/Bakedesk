@@ -10,6 +10,15 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 ## Done
 
+### BRAND-01 Annathan Farms colors, icon and titles from the first load ✅ Done
+- **Goal:** a first visit to shop.annathanfarms.com shows the shop's own colors and logo icon right away, and tabs say "Shop Annathan Farms" (storefront) and "Annathan Farms - Admin" (admin).
+- **Spec files:** Sections 11 (icons, manifest) and 15 (default theme); D-019, D-135, D-136, D-140.
+- **Skills:** theming-and-color, ios-pwa-check, mantine-ui, release-and-report.
+- **Files:** `src/logic/theme.ts`, `src/siteBrand.ts`, `src/routes.tsx`, `package.json`, `index.html`, `vite.config.ts`, `brand/icon-source.png`, `public/icons/`, `tools/build-default-theme.ts`, `tools/build-icons.ts`, `tools/route-pages.ts`, admin screens that said BakeDesk; tests and docs.
+- **Acceptance:** the built page paints in accent `#667849` with the cream background; the tab icon and Home Screen icons are the Annathan Farms logo; titles are right on first load and after moving between shop and admin; the Home Screen name is Annathan Farms; Google-side names are unchanged.
+- **Human check:** after publishing, on iPhone in light and dark: open the shop in a private Safari tab and check the colors from the first moment, the tab icon and title; open `/admin` and check its title; remove and re-add the Home Screen app to see the new icon and name.
+- **Depends on:** FAVICON-01, URL-01 (done).
+
 ### BOX-02 Box flavors to look at, and Coming soon ✅ Done
 - **Goal:** customers can see each flavor in a box, with its ingredients, without ordering it on its own, even during a box-only drop; goods that start later say **Coming soon**.
 - **Spec files:** Section 10.1 (storefront); D-137, D-139.

@@ -1,11 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { BAKERY_ICONS } from '../src/components/bakeryIcons';
-import { DEFAULT_SHOP_THEME } from '../src/theme/generated/defaultTheme';
-import { crc32, drawFavicon, drawIcon } from './build-icons';
+import { ICON_SOURCE, ICONS, crc32, decodePng, drawLogoIcon, encodePng, renderIcons, shrink, type Image } from './build-icons';
 
 /** Splits a PNG into its chunks, checking each chunk's checksum. */
 function readChunks(png: Buffer) {
@@ -21,37 +17,69 @@ function readChunks(png: Buffer) {
   return chunks;
 }
 
+/** A see-through square with an opaque square of `color` in the middle half. */
+function logo(size: number, color: [number, number, number]): Image {
+  const rgba = new Uint8Array(size * size * 4);
+  for (let y = size / 4; y < (size * 3) / 4; y++) {
+    for (let x = size / 4; x < (size * 3) / 4; x++) rgba.set([...color, 255], (y * size + x) * 4);
+  }
+  return { width: size, height: size, rgba };
+}
+
+const pixel = (image: Image, x: number, y: number) => [...image.rgba.subarray((y * image.width + x) * 4, (y * image.width + x) * 4 + 4)];
+
 describe('build-icons', () => {
-  it('draws the loader Wheat artwork with the supplied default colors', () => {
-    const svg = drawFavicon('#4f5d2f', '#ffffff');
-    const wheat = renderToStaticMarkup(createElement(BAKERY_ICONS[1]));
-    expect(svg.match(/<path\b[^>]*>/g)).toEqual(wheat.match(/<path\b[^>]*>/g));
-    expect(svg).toContain('fill="#4f5d2f"');
-    expect(svg).toContain('stroke="#ffffff"');
-    expect(svg).toContain('xmlns="http://www.w3.org/2000/svg"');
-  });
-
-  it('keeps the published default favicon in sync with the generator and default theme', () => {
-    const { accent, textOnAccent } = DEFAULT_SHOP_THEME.roles.light;
-    expect(readFileSync(new URL('../public/icons/favicon.svg', import.meta.url), 'utf8'))
-      .toBe(drawFavicon(accent, textOnAccent));
-  });
-
   it('computes the standard CRC-32', () => {
     expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926);
   });
 
-  it('draws a valid PNG with the background at the edge and the disc in the middle', () => {
-    const { IHDR, IDAT, IEND } = readChunks(drawIcon(20, '#4f5d2f', '#ffffff'));
-    expect(IHDR!.readUInt32BE(0)).toBe(20);
-    expect(IHDR!.readUInt32BE(4)).toBe(20);
-    expect(IEND).toBeDefined();
+  it('reads back the PNGs it writes, with and without see-through parts', () => {
+    const image = logo(8, [10, 200, 30]);
+    expect(decodePng(encodePng(image, false))).toEqual(image);
+    const opaque = decodePng(encodePng(image, true));
+    expect(pixel(opaque, 0, 0)).toEqual([0, 0, 0, 255]);
+    expect(pixel(opaque, 4, 4)).toEqual([10, 200, 30, 255]);
+  });
 
-    const raw = inflateSync(IDAT!);
-    const row = 20 * 3 + 1;
-    const pixel = (x: number, y: number) => [...raw.subarray(y * row + 1 + x * 3, y * row + 4 + x * 3)];
-    expect(raw.length).toBe(row * 20);
-    expect(pixel(0, 0)).toEqual([0x4f, 0x5d, 0x2f]);
-    expect(pixel(10, 10)).toEqual([255, 255, 255]);
+  it('rejects files it cannot read', () => {
+    expect(() => decodePng(new Uint8Array([1, 2, 3]))).toThrow('not a PNG');
+  });
+
+  it('shrinks by averaging, so edges blend instead of going jagged', () => {
+    const small = shrink(logo(8, [10, 200, 30]), 4, 4);
+    expect(pixel(small, 0, 0)).toEqual([0, 0, 0, 0]);
+    expect(pixel(small, 2, 2)).toEqual([10, 200, 30, 255]);
+    const odd = shrink(logo(8, [10, 200, 30]), 3, 3);
+    expect(pixel(odd, 0, 0)[3]).toBeGreaterThan(0);
+    expect(pixel(odd, 0, 0)[3]).toBeLessThan(255);
+    expect(pixel(odd, 0, 0).slice(0, 3)).toEqual([10, 200, 30]);
+  });
+
+  it('puts the logo on a solid background for Home Screen icons, sized to the fill', () => {
+    const png = drawLogoIcon(logo(40, [10, 200, 30]), 20, 0.8, '#fefcf3');
+    expect(readChunks(png).IHDR![9]).toBe(2);
+    const icon = decodePng(png);
+    expect(icon.width).toBe(20);
+    expect(pixel(icon, 0, 0)).toEqual([0xfe, 0xfc, 0xf3, 255]);
+    expect(pixel(icon, 10, 10)).toEqual([10, 200, 30, 255]);
+    // The logo is 16 px wide, so its green middle half runs from 6 to 13.
+    expect(pixel(icon, 5, 10)).toEqual([0xfe, 0xfc, 0xf3, 255]);
+    expect(pixel(icon, 6, 10)).toEqual([10, 200, 30, 255]);
+  });
+
+  it('keeps the tab icon see-through', () => {
+    const png = drawLogoIcon(logo(40, [10, 200, 30]), 20, 1, null);
+    expect(readChunks(png).IHDR![9]).toBe(6);
+    expect(pixel(decodePng(png), 0, 0)[3]).toBe(0);
+    expect(inflateSync(readChunks(png).IDAT!).length).toBe((20 * 4 + 1) * 20);
+  });
+
+  it('keeps the published icons in sync with the logo and the default theme (run `npm run icons`)', () => {
+    const source = decodePng(readFileSync(ICON_SOURCE));
+    const icons = renderIcons(source);
+    expect(icons.map(({ file }) => file)).toEqual(ICONS.map(({ file }) => file));
+    for (const { file, png } of icons) {
+      expect(readFileSync(new URL(`../public/icons/${file}`, import.meta.url)).equals(png), file).toBe(true);
+    }
   });
 });

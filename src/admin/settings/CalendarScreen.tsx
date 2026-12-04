@@ -1,3 +1,4 @@
+import { APP_NAME } from '../../config';
 import { Alert, Button, Group, Radio, Stack, Switch, Text, Title } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
@@ -35,7 +36,7 @@ export function syncResultText({ added, removed, more }: Pick<CalendarSyncData, 
   const events = (count: number) => `${count} event${count === 1 ? '' : 's'}`;
   const parts = [added > 0 && `added ${events(added)}`, removed > 0 && `removed ${events(removed)}`].filter(Boolean);
   const done = parts.length > 0 ? `Calendar updated: ${parts.join(', ')}.` : 'Your calendar is already up to date.';
-  return more ? `${done} There’s more to do; BakeDesk finishes it with your next change or sync.` : done;
+  return more ? `${done} There’s more to do; ${APP_NAME} finishes it with your next change or sync.` : done;
 }
 
 function CalendarForm({ shopId, data }: { shopId: string; data: CalendarData }) {
@@ -94,7 +95,7 @@ function CalendarForm({ shopId, data }: { shopId: string; data: CalendarData }) 
           />
           {!on && data.on && (
             <Text size="sm" role="status">
-              Saving with this off removes BakeDesk’s events from your calendar.
+              Saving with this off removes the events {APP_NAME} added to your calendar.
             </Text>
           )}
           <Radio.Group
@@ -116,7 +117,7 @@ function CalendarForm({ shopId, data }: { shopId: string; data: CalendarData }) 
             Sync
           </Title>
           <Text size="sm" c="dimmed">
-            BakeDesk updates your calendar each time you change an order or a drop, and again every morning. Events use your calendar’s
+            {APP_NAME} updates your calendar each time you change an order or a drop, and again every morning. Events use your calendar’s
             usual alerts.
           </Text>
           <Text size="sm">{syncedText(data.syncedAt)}</Text>

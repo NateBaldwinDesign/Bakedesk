@@ -151,7 +151,7 @@ function AppearancePage({ save, feedback, children }: { save?: EditPageSave; fee
     <EditPage
       back={<BackToMore />}
       title="Appearance"
-      description="Choose an accent color and a background tint. BakeDesk makes the rest of your shop's colors from them."
+      description="Choose an accent color and a background tint. The rest of your shop's colors are made from them."
       save={save}
       feedback={feedback}
     >

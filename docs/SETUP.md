@@ -22,7 +22,7 @@ Already cloned without the submodule? Run `git submodule update --init`.
 | `npm run verify` | Typecheck, lint, color check, package check, tests, script bundle, site build, bundle budget |
 | `npm run build:script` | Bundles the shop script to `dist-script/shop.gs` (and `public/script/shop.gs`, which the site serves for you to copy) |
 | `npm run theme:default` | Regenerates `src/theme/generated/defaultTheme.ts` from Chromagentic. Run after changing the theme generator or the submodule |
-| `npm run icons` | Redraws the default Wheat browser favicon and placeholder app icons from the default theme |
+| `npm run icons` | Redraws the browser tab icon and the Home Screen and app icons from the logo in `brand/icon-source.png` |
 | `npm run spec:split` | Copies `docs/BUILD_PLAN.md` into `docs/spec/`. Run after editing the plan |
 
 ## Site settings (GitHub repository variables)
@@ -202,6 +202,12 @@ Use this to move from a test shop to the real one (for example, from the owner's
 10. When the new shop works, delete the old test Sheet and its "BakeDesk - …" folder in the old account's Drive.
 
 The app name comes from `displayName` in `package.json`.
+
+**Changing the site's built-in look (D-140).** The site shows your shop's colors, logo and titles before your Sheet loads. To change them:
+- Colors: edit `SITE_THEME_INPUT` in `src/logic/theme.ts` to match **Settings > Appearance**, then run `npm run theme:default` and `npm run icons`.
+- Icon: replace `brand/icon-source.png` with a square PNG of your logo (512 px is plenty), then run `npm run icons`.
+- Tab titles: edit `src/siteBrand.ts`. Home Screen name: `displayName` in `package.json`.
+- Publish. On iPhone, remove the Home Screen app and add it again to see a new icon or name.
 
 ## Deploy
 

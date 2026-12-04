@@ -1,3 +1,4 @@
+import { APP_NAME } from '../../config';
 import type { ReactNode } from 'react';
 import { Alert, Anchor, Badge, Button, Card, CopyButton, Group, Stack, Text, Title } from '@mantine/core';
 import { IconChevronLeft } from '@tabler/icons-react';
@@ -183,7 +184,7 @@ function ReminderNeeded({ shopId, order }: { shopId: string; order: OrderDetail 
     <Alert color={STATUS_COLOR.warning} title="Needs reminder">
       <Stack gap="sm">
         <Text size="sm">
-          This order has no email, so BakeDesk can’t send the reminder. {canText ? 'Text the customer instead.' : 'Call the customer, then mark it done.'}
+          This order has no email, so {APP_NAME} can’t send the reminder. {canText ? 'Text the customer instead.' : 'Call the customer, then mark it done.'}
         </Text>
         {canText ? (
           <Button component="a" variant="light" w="fit-content" href={smsLink(order.customerPhone, reminderText(order))} onClick={done}>

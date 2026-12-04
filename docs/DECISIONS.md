@@ -1122,6 +1122,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Date:** 2026-12-05
 
 ## D-135 Wheat as the default browser favicon (FAVICON-01)
+- **Superseded by D-140:** the tab icon is now drawn from the shop logo.
 - **Context:** The owner wants the loader's Wheat icon instead of the blank-circle default favicon, without changing custom shop-logo overrides.
 - **Decision:** Generate `public/icons/favicon.svg` from the existing Tabler `IconWheat`, using the generated default theme's light `accent` and `textOnAccent` roles. Point only the browser favicon link in `index.html` to it. The existing `useShopIcon` hook is unchanged: a shop logo replaces the favicon, and cleanup restores the SVG and its type.
 - **Scope:** Browser tab only. The owner was unavailable for a scope clarification, so follow the explicitly requested favicon scope and leave the existing Home Screen and manifest PNG assets unchanged. `npm run icons` also regenerates the SVG for future default-theme changes. No new package, color decision, browser runtime import or shop script update.
@@ -1160,3 +1161,13 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Safety:** the script still refuses any order for a good that isn't Active and For sale, or isn't in the drop. Look-only goods are sent with no stock numbers.
 - **Compatibility:** Script 0.60.0: paste and deploy, no `setup`. Older scripts send no look-only goods, and the app reads the new fields as off.
 - **Date:** 2026-12-06
+
+## D-140 Annathan Farms brand built into the site (BRAND-01)
+- **Context:** On a first visit to shop.annathanfarms.com the page painted in the built-in rust red with the BakeDesk icon, and every tab said "BakeDesk". The shop's real colors and logo live in the Sheet and Drive, so they only arrived after loading. The site serves one shop (D-019), so the owner asked for that shop's look to be the default.
+- **Decision:**
+  - `SITE_THEME_INPUT` in `src/logic/theme.ts` holds the site's built-in colors: accent `#667849`, tint `#E3D9B6`, exact buttons in dark mode only (the same as Appearance). `npm run theme:default` builds the default theme from it, so the first paint, the no-white-flash background, the browser toolbar color and the Home Screen app colors all match the shop. `DEFAULT_ACCENT` and `DEFAULT_TINT` keep their old meaning (a new shop's starting accent and the Warm tint preset) and the Sheet's Appearance settings still win once loaded.
+  - The logo is kept at `brand/icon-source.png` (512 px). `npm run icons` reads it with a small built-in PNG reader (no new package) and draws the see-through browser tab icon (`favicon.png`, 64 px) and the Home Screen and app icons on the default light background (cream), because iPhone turns see-through parts of Home Screen icons black. The maskable icon keeps the round logo inside Android's 80% safe circle. The Wheat favicon (D-135) and disc icons are retired. The 512 px app icons are no longer kept for offline use; the browser fetches them when installing.
+  - Page titles come from `src/siteBrand.ts`: **Shop Annathan Farms** on the storefront, request and customer order pages, **Annathan Farms - Admin** on admin pages. The build writes the right title into each address's page copy (D-136), and the app keeps the tab title right as you move between them.
+  - `displayName` in `package.json` is now **Annathan Farms**: the Home Screen name, install banner and app text that used to say BakeDesk. Names already made in Google keep "BakeDesk": the separate calendar, the Drive folder, backup file names, email footers and recipe Doc text (owner choice, so no duplicates are left behind).
+- **Consequences:** Changing the brand later means editing `SITE_THEME_INPUT`, `src/siteBrand.ts`, `displayName` or `brand/icon-source.png`, then running `npm run theme:default` and `npm run icons`; tests fail if the generated files are stale. Phones that already added the app to the Home Screen keep the old icon and name until it is removed and added again.
+- **Date:** 2026-12-04

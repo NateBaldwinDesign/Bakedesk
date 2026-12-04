@@ -88,7 +88,7 @@ describe('CalendarScreen', () => {
     expect(sentRequests(shop).some((r) => r.action === 'calendar.sync')).toBe(true);
     expect(screen.getByText(/^Last synced/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('switch', { name: /Add orders and drops/ }));
-    expect(screen.getByText(/removes BakeDesk’s events from your calendar/)).toBeInTheDocument();
+    expect(screen.getByText(/removes the events Annathan Farms added to your calendar/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sync now' })).toBeDisabled();
   });
 
@@ -103,7 +103,7 @@ describe('CalendarScreen', () => {
 describe('syncResultText', () => {
   it('says what changed and when more is left', () => {
     expect(syncResultText({ added: 1, removed: 2, more: true })).toBe(
-      'Calendar updated: added 1 event, removed 2 events. There’s more to do; BakeDesk finishes it with your next change or sync.',
+      'Calendar updated: added 1 event, removed 2 events. There’s more to do; Annathan Farms finishes it with your next change or sync.',
     );
   });
 });
