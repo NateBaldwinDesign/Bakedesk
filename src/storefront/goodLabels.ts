@@ -1,6 +1,7 @@
 /** Short labels on a good's card (plan Section 10.1). */
 import { formatCents } from '../components/formatMoney';
-import { LOW_STOCK, type PublicGood } from '../logic/storefrontContracts';
+import { LOW_STOCK, type PublicGood, type StorefrontData } from '../logic/storefrontContracts';
+import { goodIconKind, type GoodIconKind } from '../logic/goodIcon';
 import type { GoodAction } from './goodAction';
 import { qtyRules } from './qtyRules';
 
@@ -66,4 +67,10 @@ export function amountLabel(good: StockFields & Pick<PublicGood, 'dailyStock'>):
   if (soldOut(good)) return 'Sold out';
   if (good.stockLeft !== null) return `${good.stockLeft} left`;
   return good.dailyStock !== null ? `Up to ${good.dailyStock} a day` : null;
+}
+
+/** The icon shown when a good has no photo, from its category's name, its own name, or whether it's a box (PHOTO-ICON-01). */
+export function iconKindOf(good: Pick<PublicGood, 'categoryId' | 'name' | 'boxContents'>, categories: StorefrontData['categories']): GoodIconKind {
+  const category = categories.find((each) => each.categoryId === good.categoryId);
+  return goodIconKind(category?.name ?? '', good.name, good.boxContents.length > 0);
 }

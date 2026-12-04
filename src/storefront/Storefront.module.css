@@ -175,6 +175,11 @@
   background: var(--mantine-color-default-hover);
 }
 
+.thumbStandIn,
+.panelStandIn {
+  border-radius: var(--mantine-radius-md);
+}
+
 .boxItemName {
   flex: 1;
   min-width: 0;

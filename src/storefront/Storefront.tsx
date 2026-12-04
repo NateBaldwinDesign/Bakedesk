@@ -34,6 +34,7 @@ import { RequestBar } from './RequestBar';
 import { useCart } from './useCart';
 import { addToCart, addToDropCart } from './cart';
 import { GoodCard, useGoodLink } from './GoodCard';
+import { iconKindOf } from './goodLabels';
 import type { GoodChoice } from './GoodSheet';
 import { bookedOrders, goodAction, type GoodAction } from './goodAction';
 import { countMatches, filterMenu, menuSections, type MenuFilter } from './menu';
@@ -131,13 +132,27 @@ function AnnouncementStrip({ text, theme }: { text: string; theme: ShopTheme | n
  * A drop's goods (DR-01). Each opens its panel: an open drop's goods are added to the drop's order there; an upcoming
  * drop's goods can be looked at, with when orders open (BOX-03).
  */
-function DropGoods({ drop, goods, id, title, eyebrow }: { drop: PublicDrop; goods: readonly PublicGood[]; id: string; title: string; eyebrow?: string }) {
+function DropGoods({
+  drop,
+  goods,
+  categories,
+  id,
+  title,
+  eyebrow,
+}: {
+  drop: PublicDrop;
+  goods: readonly PublicGood[];
+  categories: StorefrontData['categories'];
+  id: string;
+  title: string;
+  eyebrow?: string;
+}) {
   const goodLink = useGoodLink();
   return (
     <Section id={id} title={title} eyebrow={eyebrow}>
       <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
         {goods.map((good) => (
-          <GoodCard key={good.goodId} good={good} to={goodLink(good.goodId, drop.dropId)} />
+          <GoodCard key={good.goodId} good={good} iconKind={iconKindOf(good, categories)} to={goodLink(good.goodId, drop.dropId)} />
         ))}
       </SimpleGrid>
     </Section>
@@ -145,7 +160,7 @@ function DropGoods({ drop, goods, id, title, eyebrow }: { drop: PublicDrop; good
 }
 
 /** An upcoming drop (DR-01): what's coming and when, under the shop's own hero. Its goods open but can't be ordered yet. */
-function UpcomingDrop({ drop }: { drop: PublicDrop }) {
+function UpcomingDrop({ drop, categories }: { drop: PublicDrop; categories: StorefrontData['categories'] }) {
   const goodLink = useGoodLink();
   return (
     <Section id={SECTION_IDS.drop} title={drop.name} eyebrow="Coming soon">
@@ -156,7 +171,7 @@ function UpcomingDrop({ drop }: { drop: PublicDrop }) {
       {drop.goods.length > 0 && (
         <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
           {drop.goods.map((good) => (
-            <GoodCard key={good.goodId} good={good} to={goodLink(good.goodId, drop.dropId)} />
+            <GoodCard key={good.goodId} good={good} iconKind={iconKindOf(good, categories)} to={goodLink(good.goodId, drop.dropId)} />
           ))}
         </SimpleGrid>
       )}
@@ -295,6 +310,7 @@ function Menu({
               <GoodCard
                 key={good.goodId}
                 good={good}
+                iconKind={iconKindOf(good, data.categories)}
                 action={drop ? undefined : actions.get(good.goodId)}
                 to={goodLink(good.goodId, drop?.dropId)}
               />
@@ -546,12 +562,18 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const featuredGoods =
     featured.length > 0 &&
     (openDrop ? (
-      <DropGoods drop={openDrop} goods={featured} id={SECTION_IDS.featured} title="Featured items" eyebrow="Baker’s picks" />
+      <DropGoods drop={openDrop} goods={featured} categories={data.categories} id={SECTION_IDS.featured} title="Featured items" eyebrow="Baker’s picks" />
     ) : (
       <Section id={SECTION_IDS.featured} title="Featured items" eyebrow="Baker’s picks">
         <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
           {featured.map((good) => (
-            <GoodCard key={good.goodId} good={good} action={actions.get(good.goodId)} to={goodLink(good.goodId)} />
+            <GoodCard
+              key={good.goodId}
+              good={good}
+              iconKind={iconKindOf(good, data.categories)}
+              action={actions.get(good.goodId)}
+              to={goodLink(good.goodId)}
+            />
           ))}
         </SimpleGrid>
       </Section>
@@ -611,7 +633,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
                 You can still look at the menu and message the baker about any good.
               </Alert>
             )}
-            {upcomingDrop && <UpcomingDrop drop={upcomingDrop} />}
+            {upcomingDrop && <UpcomingDrop drop={upcomingDrop} categories={data.categories} />}
             {featuredGoods}
           </div>
         </Band>

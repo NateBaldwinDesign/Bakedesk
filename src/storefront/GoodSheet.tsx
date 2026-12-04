@@ -5,7 +5,7 @@
  * form parts stay out of the storefront's first load.
  */
 import { useState, type ReactNode } from 'react';
-import { Accordion, AspectRatio, Avatar, Badge, Button, Group, Image, NumberInput, Stack, Text, Textarea, Title, UnstyledButton } from '@mantine/core';
+import { Accordion, AspectRatio, Badge, Button, Group, Image, NumberInput, Stack, Text, Textarea, Title, UnstyledButton } from '@mantine/core';
 import { IconArrowLeft, IconChevronRight } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import { SidePanel } from '../components/SidePanel';
@@ -17,7 +17,9 @@ import { unitPrice } from '../logic/totals';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { qtyRules, snapQty, type CartItem } from './cart';
 import { goodAction, type GoodAction } from './goodAction';
-import { amountLabel, goodNote, listText, offeredLabel, priceLabel } from './goodLabels';
+import { amountLabel, goodNote, iconKindOf, listText, offeredLabel, priceLabel } from './goodLabels';
+import { GoodPhotoStandIn } from '../components/GoodPhotoStandIn';
+import { goodIconKind } from '../logic/goodIcon';
 import { MessageForm } from './MessageForm';
 import classes from './Storefront.module.css';
 
@@ -79,7 +81,11 @@ function BoxContents({ items, onOpen }: { items: readonly BoxItem[]; onOpen: (go
       {items.map((item) => (
         <UnstyledButton key={item.goodId} className={classes.boxItem} onClick={() => onOpen(item.goodId)}>
           <Group gap="sm" wrap="nowrap">
-            <Avatar src={item.imageUrl ? photoAtWidth(item.imageUrl, PHOTO_WIDTH.thumb) : null} alt="" radius="md" size="lg" />
+            {item.imageUrl ? (
+              <Image src={photoAtWidth(item.imageUrl, PHOTO_WIDTH.thumb)} alt="" w={56} h={56} fit="cover" radius="md" flex="none" />
+            ) : (
+              <GoodPhotoStandIn kind={goodIconKind('', item.name)} iconSize={28} w={56} h={56} flex="none" className={classes.thumbStandIn} />
+            )}
             <Text fw={600} className={classes.boxItemName}>
               {item.qty} {item.name}
             </Text>
@@ -95,11 +101,13 @@ function BoxContents({ items, onOpen }: { items: readonly BoxItem[]; onOpen: (go
 function BoxItemPreview({ item, data }: { item: BoxItem; data: StorefrontData }) {
   return (
     <Stack gap="md">
-      {item.imageUrl && (
-        <AspectRatio ratio={4 / 3}>
+      <AspectRatio ratio={4 / 3}>
+        {item.imageUrl ? (
           <Image src={item.imageUrl} alt={item.name} radius="md" />
-        </AspectRatio>
-      )}
+        ) : (
+          <GoodPhotoStandIn kind={goodIconKind('', item.name)} iconSize={80} className={classes.panelStandIn} />
+        )}
+      </AspectRatio>
       <Text c="dimmed">{item.qty} in this box</Text>
       <Tags names={tagNamesOf(item.tagIds, data)} />
       {item.description && <Text className={classes.prose}>{item.description}</Text>}
@@ -231,11 +239,13 @@ function GoodPanel({
     <SidePanel opened={opened} onClose={onClose} title={good.name} footer={footer}>
       <Stack gap="section">
         <Stack gap="md">
-          {good.imageUrl && (
-            <AspectRatio ratio={4 / 3}>
+          <AspectRatio ratio={4 / 3}>
+            {good.imageUrl ? (
               <Image src={good.imageUrl} alt={good.name} radius="md" />
-            </AspectRatio>
-          )}
+            ) : (
+              <GoodPhotoStandIn kind={iconKindOf(good, data.categories)} iconSize={80} className={classes.panelStandIn} />
+            )}
+          </AspectRatio>
           <Group gap="sm">
             <Text fw={600} size="lg">
               {priceLabel(good)}

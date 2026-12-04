@@ -6,36 +6,45 @@ import { STATUS_COLOR } from '../theme/shopTheme';
 import { goodNote, priceLabel } from './goodLabels';
 import classes from './Storefront.module.css';
 import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
+import { GoodPhotoStandIn } from '../components/GoodPhotoStandIn';
+import type { GoodIconKind } from '../logic/goodIcon';
 
 /**
  * One good in the storefront grid: square photo, name, a short description, price and a note when it's low, sold out
- * message-only or Coming soon (BK-03, SF-R01, BOX-02). The note sits on the photo when there is one.
+ * message-only or Coming soon (BK-03, SF-R01, BOX-02). The note sits on the photo. Without a photo, an icon for its kind
+ * (`iconKind`) takes the photo's place (PHOTO-ICON-01).
  * Tapping it opens the good's side panel at `to` (BK-08, SF-R09). Without `to` it can only be looked at.
  */
-export function GoodCard({ good, action = 'order', to }: { good: PublicGood; action?: GoodAction; to?: To }) {
+export function GoodCard({
+  good,
+  iconKind,
+  action = 'order',
+  to,
+}: {
+  good: PublicGood;
+  iconKind: GoodIconKind;
+  action?: GoodAction;
+  to?: To;
+}) {
   const note = goodNote(good, action);
-  const badge = (onPhoto: boolean) =>
-    note && (
-      <Badge
-        variant={onPhoto ? 'filled' : 'light'}
-        color={STATUS_COLOR[note.tone]}
-        className={onPhoto ? classes.goodBadge : undefined}
-      >
-        {note.label}
-      </Badge>
-    );
+  const badge = note && (
+    <Badge variant="filled" color={STATUS_COLOR[note.tone]} className={classes.goodBadge}>
+      {note.label}
+    </Badge>
+  );
   const card = (
     <>
-      {good.imageUrl && (
-        <Card.Section className={classes.goodPhoto}>
-          <AspectRatio ratio={1}>
+      <Card.Section className={classes.goodPhoto}>
+        <AspectRatio ratio={1}>
+          {good.imageUrl ? (
             <Image src={photoAtWidth(good.imageUrl, PHOTO_WIDTH.card)} alt={good.name} loading="lazy" />
-          </AspectRatio>
-          {badge(true)}
-        </Card.Section>
-      )}
-      <Stack gap={6} mt={good.imageUrl ? 'sm' : 0} className={classes.goodBody}>
-        {!good.imageUrl && badge(false)}
+          ) : (
+            <GoodPhotoStandIn kind={iconKind} iconSize={64} />
+          )}
+        </AspectRatio>
+        {badge}
+      </Card.Section>
+      <Stack gap={6} mt="sm" className={classes.goodBody}>
         <Text ff="heading" fw={700} className={classes.goodName}>
           {good.name}
         </Text>

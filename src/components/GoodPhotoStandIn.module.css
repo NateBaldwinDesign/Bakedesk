@@ -1,0 +1,7 @@
+/* Fills the photo's space with a soft accent tint so a good without a photo still looks finished (PHOTO-ICON-01). */
+.standIn {
+  width: 100%;
+  height: 100%;
+  background: var(--mantine-primary-color-light);
+  color: var(--mantine-primary-color-light-color);
+}

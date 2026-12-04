@@ -770,6 +770,32 @@ describe('Good page details (BK-08)', () => {
     expect(within(box).getByRole('button', { name: /Add to order/ })).toBeInTheDocument();
   });
 
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('shows an icon for its kind where a good has no photo (PHOTO-ICON-01, %s mode)', async (colorScheme, accent) => {
+    const data = cookieShop();
+    data.goods[0] = { ...data.goods[0]!, boxContents: [boxItem('c2', 'Gingerbread', 2), boxItem('c3', 'Mystery treat', 1, { imageUrl: 'https://lh3.googleusercontent.com/d/m' })] };
+    show(data, { colorScheme, accent }, {}, '/?good=g1');
+    const menu = await screen.findByRole('region', { name: 'Menu' });
+    const card = (name: RegExp) => within(menu).getByRole('link', { name });
+    expect(card(/Apple Pie/).querySelector('[data-stand-in="pie"]')).toBeInTheDocument();
+    expect(card(/Apple Pie/)).toHaveTextContent('Only 2 left');
+    expect(card(/Chocolate Chip/).querySelector('[data-stand-in="box"]')).toBeInTheDocument();
+
+    const panel = await screen.findByRole('dialog', { name: 'Chocolate Chip' });
+    expect(panel.querySelector('[data-stand-in="box"]')).toBeInTheDocument();
+    const gingerbread = within(panel).getByRole('button', { name: '2 Gingerbread' });
+    expect(gingerbread.querySelector('[data-stand-in="cookie"]')).toBeInTheDocument();
+    const mystery = within(panel).getByRole('button', { name: '1 Mystery treat' });
+    expect(mystery.querySelector('[data-stand-in]')).not.toBeInTheDocument();
+    expect(mystery.querySelector('img')).toBeInTheDocument();
+
+    await userEvent.click(gingerbread);
+    const preview = await screen.findByRole('dialog', { name: 'Gingerbread' });
+    expect(preview.querySelector('[data-stand-in="cookie"]')).toBeInTheDocument();
+  });
+
   it('marks a good that starts later Coming soon on its card and panel (BOX-02)', async () => {
     const data = cookieShop();
     data.goods[0] = { ...data.goods[0]!, comingSoon: true, availableDates: ['2026-12-20'] };

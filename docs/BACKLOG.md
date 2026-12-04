@@ -10,6 +10,15 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 ## Done
 
+### PHOTO-ICON-01 An icon for goods without a photo ✅ Done
+- **Goal:** goods with no photo show an icon that matches their kind (cookie, bread, cake, ...) instead of nothing or an empty avatar, on storefront and admin cards.
+- **Spec files:** Section 10.1 (storefront), Section 7 (Goods); D-143.
+- **Skills:** shared-logic-tdd, mantine-ui, theming-and-color, storefront-and-invoice, release-and-report.
+- **Files:** `src/logic/goodIcon.ts`; `src/components/GoodPhotoStandIn.tsx` and `.module.css`; `src/storefront/GoodCard.tsx`, `GoodSheet.tsx`, `Storefront.tsx`, `goodLabels.ts`, `Storefront.module.css`; `src/admin/goods/GoodsScreen.tsx`; tests and docs.
+- **Acceptance:** a card without a photo shows the stand-in in the photo's place, with the stock note on it; boxes show a gift box; the box panel's rows and previews show stand-ins instead of an empty avatar; admin cards show the stand-in at the photo's height. No script change.
+- **Human check:** on iPhone in light and dark: look at a good with no photo on the storefront menu and in its panel, open a box and check its rows, and check the admin Goods and Boxes tabs.
+- **Depends on:** BOX-03 (done).
+
 ### BOX-03 Boxes open like goods; drops set their goods' visibility ✅ Done
 - **Goal:** a box opens like a good and lists its goods, each with a preview and **Back to box**; goods can stay Hidden and the drop shows and sells them, with the drop's settings shown read-only in the good editor.
 - **Spec files:** Section 10.1 (storefront), Section 7 (Goods); D-137, D-139, D-142.

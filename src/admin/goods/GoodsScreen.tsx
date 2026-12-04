@@ -26,6 +26,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { adminPaths } from '../../logic/siteLinks';
 import { ApiError, friendlyError } from '../../api/client';
 import { DrivePhoto } from '../../components/DrivePhoto';
+import { GoodPhotoStandIn } from '../../components/GoodPhotoStandIn';
+import { goodIconKind } from '../../logic/goodIcon';
 import { formatCents } from '../../components/formatMoney';
 import type { GoodRecord, GoodsData, GoodStatus } from '../../logic/goodsContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
@@ -130,12 +132,14 @@ function GoodSummary({ good, category }: { good: GoodRecord; category: string })
   const badge = STATUS_BADGE[good.status];
   return (
     <>
-      {good.imageUrl && (
-        <Card.Section>
+      <Card.Section>
+        {good.imageUrl ? (
           <DrivePhoto src={photoAtWidth(good.imageUrl, PHOTO_WIDTH.card)} alt="" h={140} fit="cover" loading="lazy" />
-        </Card.Section>
-      )}
-      <Stack gap={4} mt={good.imageUrl ? 'sm' : 0}>
+        ) : (
+          <GoodPhotoStandIn kind={goodIconKind(category, good.name, good.kind === 'box')} h={140} />
+        )}
+      </Card.Section>
+      <Stack gap={4} mt="sm">
         <Group justify="space-between" wrap="nowrap" align="flex-start">
           <Text fw={600} style={wrap}>
             {good.name}

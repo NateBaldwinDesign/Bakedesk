@@ -105,6 +105,7 @@ describe('GoodsScreen', () => {
     expect(sourdough).toHaveAttribute('href', '/admin/good?id=g1');
     expect(within(sourdough).getByText('$12.50 per loaf')).toBeInTheDocument();
     expect(within(sourdough).getByText('Breads')).toBeInTheDocument();
+    expect(sourdough.querySelector('[data-stand-in="bread"]')).toBeInTheDocument();
     const frosting = screen.getByRole('link', { name: /Vanilla frosting/ });
     expect(within(frosting).getByText('Hidden')).toBeInTheDocument();
     expect(within(frosting).getByText('Not for sale')).toBeInTheDocument();
@@ -748,7 +749,8 @@ describe('Boxes (BOX-01)', () => {
     expect(await screen.findByRole('link', { name: 'Chocolate chip' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Cookie box' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Boxes' }));
-    expect(await screen.findByRole('link', { name: 'Cookie box' })).toBeInTheDocument();
+    const boxCard = await screen.findByRole('link', { name: 'Cookie box' });
+    expect(boxCard.querySelector('[data-stand-in="box"]')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Chocolate chip' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Add a box' })).toHaveAttribute('href', '/admin/goods/new?kind=box');
   });

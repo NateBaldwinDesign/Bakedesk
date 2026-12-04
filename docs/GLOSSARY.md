@@ -17,6 +17,7 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Good** | Something the shop sells, such as "Chocolate Chip Cookies". One row in the Goods tab, with an optional Drive photo and recipe Doc. | `Good`, `goodId` |
 | **Box** | A good made of other goods at set numbers, like a cookie box with 4 of each kind (also called a flight or sampler). Listed on the Goods screen's **Boxes** tab. Its ingredients and allergens come from the goods in it (BOX-01, D-137). | `kind: 'box'`, `goods.saveBox` |
 | **Box preview** | Tapping a good in a box's **In this box** list opens a look at that good (photo, description, tags, allergens, ingredients) with no price or Add to order, and **Back to box** returns to the box (BOX-03, D-142). | `BoxItemPreview`, `BoxItem` |
+| **Photo stand-in** | The icon shown where a good has no photo: a gift box for a box, otherwise picked from its category or name, like a cookie or a loaf (PHOTO-ICON-01, D-143). | `GoodPhotoStandIn`, `goodIconKind` |
 | **Coming soon** | Set automatically, not picked: a good or box whose dates all start later, every good in an upcoming drop, (D-139). | `comingSoon` |
 | **Box contents** | Which goods go in a box and how many single pieces of each. One row per good on the BoxContents tab. | `BoxLine`, `boxContents` |
 | **Auto allergens** | Allergens the shop finds in a good's ingredient names and adds to its Allergens field when the ingredients are saved, without repeats (ALLERGEN-01, D-138). | `detectAllergens`, `mergeAllergens` |

@@ -1190,3 +1190,10 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Safety:** the script still checks every order. Outside a drop, a good in an upcoming or open drop is refused; inside it, the drop's numbers and dates apply.
 - **Compatibility:** Script 0.62.0: paste and deploy, no `setup`. With an older script, boxes still open but goods held by a drop aren't locked, and Hidden goods in a drop stay off the storefront.
 - **Date:** 2026-12-07
+
+## D-143 An icon for its kind stands in for a missing photo (PHOTO-ICON-01)
+- **Context:** Goods without a photo showed nothing on storefront and admin cards, and a box's **In this box** rows showed an empty avatar circle, which looked unfinished.
+- **Decision:** where a good has no photo, its card, panel and box rows show an icon on a soft accent tint (the **Photo stand-in**). A box always shows a gift box. Otherwise the baker's category name decides, then the good's name: cookie (cookie, biscuit, shortbread, brownie, ...), cake, pie (shown as cherries, since there's no pie icon), bread, candy, pizza; anything else shows a chef's hat. Words are checked in that order, so "Shortbread" is a cookie, not bread. Goods inside a box are matched by their own name, because box items don't carry a category; adding one would need a script update.
+- **Where:** storefront good cards (the stock note sits on the stand-in like on a photo), the good panel, box rows and box previews, and admin good cards. The cart rows and the editor's Photo section are unchanged.
+- **Colors:** theme variables only (`--mantine-primary-color-light` background, `-light-color` icon), so it follows the shop accent in light and dark. The icon is decorative (`aria-hidden`).
+- **Date:** 2026-12-07
