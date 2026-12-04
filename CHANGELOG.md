@@ -1,5 +1,13 @@
 # Changelog
 
+## Shop script 0.68.0
+
+- Keeps a ready copy of your storefront in your own free Firebase database, so customers see the menu at once instead of waiting about 3 seconds for the script to start (STORE-FAST-01, D-149). It refreshes after every save and new order, and every 10 minutes for edits made straight in the Sheet, writing only when something changed. New `publishStorefront` runs it by hand. Paste the script, run `authorize` once (it turns on the 10-minute check), and update the deployment (**Deploy > Manage deployments > Edit > New version**). Set up Firebase first: see **Make the storefront load fast** in the setup guide. Without the `FIREBASE_PROJECT_ID` script property, nothing changes.
+
+## Shop script 0.67.0
+
+- Adds `checkFirestore`, a one-time test for a faster storefront (STORE-FAST-01, D-149): it checks that the script can save a copy of the menu in your own free Firebase project, and that customers' phones can read it. The new `appsscript.json` adds permission to use Firestore, so paste the script and the manifest, run `authorize` and approve it, then update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed.
+
 ## Shop script 0.66.0
 
 - The baker can set how light the background is in light and dark mode, and how much cards stand out from it, under **Settings > Appearance > Background** (D-147). Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed: saving adds the settings.

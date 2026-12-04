@@ -12,4 +12,6 @@ interface ImportMetaEnv {
   readonly VITE_SHOP_URL?: string;
   /** OAuth Web client ID (GitHub variable `GOOGLE_CLIENT_ID`). */
   readonly VITE_GOOGLE_CLIENT_ID?: string;
+  /** Optional: Firebase project with the published menu copy (STORE-FAST-01). */
+  readonly VITE_FIREBASE_PROJECT_ID?: string;
 }

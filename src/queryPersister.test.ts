@@ -26,10 +26,11 @@ describe('query persister', () => {
     expect(await createQueryPersister().restoreClient()).toBeUndefined();
   });
 
-  it('saves finished queries but never the session check', async () => {
+  it('saves finished queries but never the session check, and leaves the storefront to its own copy', async () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(['ping', 'shop'], { shopName: 'Crumb & Co' });
     queryClient.setQueryData(['session', 'shop', 'secret-token'], { expiresAt: 'later' });
+    queryClient.setQueryData(['storefront', 'shop'], { shop: {} });
     const saved = queryClient
       .getQueryCache()
       .getAll()

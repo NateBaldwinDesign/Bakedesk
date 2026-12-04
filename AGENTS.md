@@ -93,7 +93,7 @@ docs/             BUILD_PLAN.md, spec/, DECISIONS.md, BACKLOG.md, GLOSSARY.md, S
 - Customer data never leaves the baker's Google account. No shared server, database or analytics.
 - Let React escape text. `dangerouslySetInnerHTML` only in `RecipePreview`, after DOMPurify.
 - Sheet values starting with `=`, `+`, `-` or `@` get an apostrophe prefix (formula injection).
-- Only call shop URLs of the exact form `https://script.google.com/macros/s/ID/exec` with a validated shop ID.
+- Only call shop URLs of the exact form `https://script.google.com/macros/s/ID/exec` with a validated shop ID. The one other address is the published menu copy from `publishedMenuUrl` (D-149).
 - Invoice tokens are 24 or more random characters. Never return the owner's email, session data, or other customers' data.
 - For every public action ask: "What can an anonymous caller do here?"
 
@@ -155,6 +155,7 @@ If blocked otherwise, use the documented fallback, log it in `docs/DECISIONS.md`
 | `.claude/skills/print-report/SKILL.md` | The Print Center, Open Orders sheet, Bake List, receipts, `print.css`, CSV |
 | `.claude/skills/drive-and-docs-assets/SKILL.md` | Photos, recipe Docs, receipts or backups in Drive |
 | `.claude/skills/recipe-image-import/SKILL.md` | Turning recipe images into reviewed Goods, ingredient rows and private recipe Docs |
+| `.claude/skills/custom-icon/SKILL.md` | Drawing or changing a custom icon so it matches Tabler (`src/components/icons/`) |
 | `.claude/skills/security-review/SKILL.md` | Before finishing any change to sign-in, public actions, Sheet writes, sharing or customer data |
 | `.claude/skills/onboarding-docs/SKILL.md` | The setup guide, in-app setup help and script update steps |
 | `vendor/chromagentic/skills/chromagentic/` | Any color decision (the engine's own guidance) |

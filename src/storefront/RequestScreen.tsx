@@ -86,7 +86,7 @@ export function RequestScreen() {
 }
 
 export function RequestPage({ shopId }: { shopId: string }) {
-  const { data, error, isPending, refetch, isFetching } = useStorefront(shopId);
+  const { data, error, isPending, refetch, isFetching, liveChecked } = useStorefront(shopId);
   const [params] = useSearchParams();
   const dropId = params.get('drop');
   const [requestCart, setRequestCart] = useCart(shopId);
@@ -138,6 +138,7 @@ export function RequestPage({ shopId }: { shopId: string }) {
         data={data}
         drop={drop}
         cart={cart}
+        liveChecked={liveChecked}
         onSent={(result, values) => {
           setCart([]);
           setSent({ result, values });
@@ -192,6 +193,7 @@ function RequestForm({
   data,
   drop,
   cart,
+  liveChecked,
   onSent,
 }: {
   shopId: string;
@@ -199,6 +201,8 @@ function RequestForm({
   /** Set for a drop order: the drop's day and pickup are used, and it's paid straight away (BK-02). */
   drop: PublicDrop | null;
   cart: CartItem[];
+  /** False while only a saved copy of the menu is showing; sending waits for the live one. */
+  liveChecked: boolean;
   onSent: (result: OrderSubmitData, values: RequestValues) => void;
 }) {
   const { ordering } = data;
@@ -448,9 +452,9 @@ function RequestForm({
                 submit.mutate();
               }}
               loading={submit.isPending}
-              disabled={!online}
+              disabled={!online || !liveChecked}
             >
-              {drop ? 'Place order' : 'Submit order'}
+              {liveChecked ? (drop ? 'Place order' : 'Submit order') : 'Checking today’s menu…'}
             </Button>
           ) : (
             <Button onClick={next}>Next</Button>

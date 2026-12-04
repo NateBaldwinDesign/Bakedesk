@@ -27,12 +27,13 @@ Already cloned without the submodule? Run `git submodule update --init`.
 
 ## Site settings (GitHub repository variables)
 
-The site reads two public values when it builds. They are not secrets, and they never go in the code.
+The site reads up to three public values when it builds. They are not secrets, and they never go in the code.
 
 | Variable | What it is | Example shape |
 | --- | --- | --- |
 | `SHOP_URL` | Your shop script's web app link (Section "Set up your shop" below) | `https://script.google.com/macros/s/AKfyc.../exec` |
 | `GOOGLE_CLIENT_ID` | Lets you sign in to admin with Google (next section) | `1234567890-abc123.apps.googleusercontent.com` |
+| `FIREBASE_PROJECT_ID` | Optional: makes the storefront load fast (see **Make the storefront load fast**) | `bakedesk-1a2b3` |
 
 **To set them:** on GitHub open the repository, then **Settings > Secrets and variables > Actions**, choose the **Variables** tab (not Secrets), and click **New repository variable** for each. Then open **Actions > Verify and deploy > Run workflow** so the site rebuilds with them.
 
@@ -109,6 +110,8 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
    Script 0.55.0 needs only steps 1 and 4: your email and phone no longer go out with the storefront's public data (D-130). The website already hides them; this version stops sending them.
    Script 0.56.0 needs steps 1 and 4, then run `setup` once (step 5): it adds four color columns to the **Drops** tab, so a drop can have its own colors (**Use special colors for this drop** in the drop editor, D-131).
    Script 0.57.0 needs only steps 1 and 4: with instant saves, the script turns down a change to something that was changed on another device in the meantime, so one device can't quietly undo another's work (D-134).
+   Script 0.68.0 needs steps 1 and 4, then run `authorize` once more so the 10-minute menu check is turned on. It keeps the fast menu copy up to date (see **Make the storefront load fast** below, D-149).
+   Script 0.67.0 needs steps 1 to 4: the new `appsscript.json` adds permission to use Firestore, so run `authorize` and approve it. It adds `checkFirestore`, a one-time test for the faster storefront (D-149); nothing changes for customers yet.
    Script 0.66.0 needs only steps 1 and 4: it adds **Background** to **Settings > Appearance**, to set how light your pages are and how much cards stand out (D-147).
    Script 0.64.0 needs only steps 1 and 4: it adds the **Eyebrow** under **Settings > Storefront content**, the small words above your headline (D-145).
    Script 0.63.0 needs steps 1 and 4, then run `setup` once (step 5): it adds the `secondary_color` setting and a `secondary_color` column on **Drops**, for the optional **Secondary color** on Appearance (D-144). Until you run it, section labels stay gray.
@@ -127,9 +130,42 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 
 **Instant saves:** most changes in the app show at once and are sent to your Sheet in the background. The top of the app says **Saving…** while they go, **N unsent** while you're offline (they're sent when you're back), and **N didn't save** if one couldn't be saved; tap it to see why and try again. Wait for **Saving…** to finish before you sign out. New items, emails, invoices and photos still wait for your Sheet (D-134).
 
-**When changes show up:** a save in the app shows on your other open tabs and on the storefront right away. The saved message says **Updating your storefront…** and then **Your storefront is up to date.** once customers see it (D-114). An open storefront on another device checks for changes every 30 seconds. Changes typed straight into the Sheet can take up to about a minute, because the script keeps a 1-minute copy of the storefront.
+**When changes show up:** a save in the app shows on your other open tabs and on the storefront right away. The saved message says **Updating your storefront…** and then **Your storefront is up to date.** once customers see it (D-114). An open storefront on another device checks for changes every 30 seconds. Changes typed straight into the Sheet can take up to about a minute, because the script keeps a 1-minute copy of the storefront. With the fast menu copy turned on, a customer who opens the storefront sees the copy first and the live menu a few seconds later; Sheet edits reach the copy within 10 minutes.
 
 **If the app says "unexpected problem (reference ABC123)":** open your script in Apps Script. In the function menu at the top (next to **Debug**), choose `showProblems` and click **Run**. The log at the bottom lists the newest problems, each starting with the time and its reference. Copy the one with your reference. Only you can see these; customers only ever see the reference. (Google’s **Executions** page doesn’t keep logs for runs that come from the web app, so the details aren’t there.)
+
+### 🔧 Make the storefront load fast (free, optional)
+
+Google takes about 3 seconds to start your shop script, every time. To skip that wait, the script keeps a ready copy of your storefront in your own free Firebase database, and customers see it straight away. The live menu replaces it a few seconds later, and **Submit order** waits for the live menu, so nobody can order something that's gone (D-149). Firebase's free Spark plan needs no card; BakeDesk uses one read per visit, well under its 50,000 a day.
+
+Use the same Google account that owns your shop's Sheet for every step.
+
+1. Open `https://console.firebase.google.com/` and click **Create a project**. Name it (for example "Bakedesk"), and you can turn off Google Analytics. Leave it on the free **Spark** plan.
+2. In the left menu, open **Build > Firestore Database** and click **Create database**. Pick a location near you, choose **Start in production mode**, and click **Create**.
+3. Open the **Rules** tab, replace everything in the box with this, and click **Publish**. It lets anyone read only the storefront copy, and nobody can write from a browser:
+   ```
+   rules_version = '2';
+   service cloud.firestore {
+     match /databases/{database}/documents {
+       match /storefront/current {
+         allow get: if true;
+       }
+     }
+   }
+   ```
+4. Click the gear next to **Project Overview**, then **Project settings**. Copy the **Project ID** (lowercase, like `bakedesk-1a2b3`, not the project name).
+5. In Apps Script, open **Project Settings** (the gear on the left), scroll to **Script properties**, click **Add script property**, and add `FIREBASE_PROJECT_ID` with your Project ID. Click **Save script properties**.
+6. In the function menu at the top of the editor, choose `authorize` and click **Run**. Approve the Firestore permission if Google asks. This also turns on a check every 10 minutes that keeps the copy up to date.
+7. Choose `publishStorefront` and click **Run**. The log should say **Published the menu.**
+8. On GitHub, add the repository variable `FIREBASE_PROJECT_ID` with the same Project ID (see **Site settings** above), then run **Actions > Verify and deploy > Run workflow**.
+
+From then on, every save in the app and every new order refreshes the copy (it writes only when something changed).
+
+**Having trouble?**
+- **"Missing or insufficient permissions" (403):** the Google account running the script isn't a member of the Firebase project. In Firebase, open **Project settings > Users and permissions**, add that account as **Owner**, then run `publishStorefront` again.
+- **"Publishing failed":** run `showProblems` to see why. To test everything at once, run `checkFirestore`; it says whether the script can write and whether anyone can read.
+- **The storefront still waits:** check the GitHub variable is the Project ID (not the name) and that the site was rebuilt.
+- **To turn it off:** delete the `FIREBASE_PROJECT_ID` GitHub variable and rebuild. Customers go back to waiting for the live menu.
 
 ### Import recipe images with an agent
 

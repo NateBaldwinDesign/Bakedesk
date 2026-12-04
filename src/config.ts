@@ -3,6 +3,7 @@
  * repository variables at build time (docs/SETUP.md). Never put a secret here: this file ships to browsers.
  */
 import { parseGoogleClientId, parseShopId } from './api/shop';
+import { isFirebaseProjectId } from './logic/publishedMenu';
 
 /** Rename the app in package.json `displayName` (plan: `{{APP_NAME}}`). */
 export const APP_NAME = __APP_NAME__;
@@ -14,13 +15,17 @@ export const MIN_SCRIPT_VERSION = '0.3.0';
 export interface SiteEnv {
   VITE_SHOP_URL?: string;
   VITE_GOOGLE_CLIENT_ID?: string;
+  VITE_FIREBASE_PROJECT_ID?: string;
 }
+
+const parseFirebaseProjectId = (value: string) => (isFirebaseProjectId(value.trim()) ? value.trim() : null);
 
 /** Reads the build settings; a missing or malformed value becomes null so the site shows "not set up yet". */
 export function readSiteConfig(env: SiteEnv) {
   return {
     shopId: parseShopId(env.VITE_SHOP_URL ?? ''),
     googleClientId: parseGoogleClientId(env.VITE_GOOGLE_CLIENT_ID ?? ''),
+    firebaseProjectId: parseFirebaseProjectId(env.VITE_FIREBASE_PROJECT_ID ?? ''),
   };
 }
 
@@ -29,3 +34,5 @@ const site = readSiteConfig(import.meta.env);
 export const SHOP_ID: string | null = site.shopId;
 /** OAuth 2.0 Web client ID for admin sign-in (plan Section 5.2), or null before setup. */
 export const GOOGLE_CLIENT_ID: string | null = site.googleClientId;
+/** The baker's Firebase project holding the published menu copy (STORE-FAST-01), or null when it isn't set up. */
+export const FIREBASE_PROJECT_ID: string | null = site.firebaseProjectId;

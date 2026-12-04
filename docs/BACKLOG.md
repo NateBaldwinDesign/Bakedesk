@@ -10,6 +10,24 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 ## Done
 
+### STORE-FAST-01 Faster storefront for customers ✅ Done
+- **Goal:** customers see the menu in about 1 second instead of 5 to 10, while saves still show up quickly and orders are always checked live.
+- **Spec files:** Section 10.1; D-114, D-149.
+- **Skills:** storefront-and-invoice, apps-script-endpoint, security-review, onboarding-docs, release-and-report.
+- **Files:** `src/storefront/storefrontApi.ts`, `RequestScreen.tsx`; `src/api/client.ts`; `src/config.ts`; `src/queryPersister.ts`; `src/logic/publishedMenu.ts`; `apps-script/src/PublishedMenu.ts`, `Google.ts`, `Main.ts`, `appsscript.json`; `tools/build-script.ts`; `.github/workflows/deploy.yml`; tests and docs.
+- **Acceptance:** a return visit shows the menu saved on the device at once; a first visit shows the published Firestore copy when set up; the live menu replaces either; **Submit order** waits for the live menu; the script publishes after saves, orders and every 10 minutes, only on change. Script 0.68.0.
+- **Human check:** follow **Make the storefront load fast** in `docs/SETUP.md`. On iPhone in light and dark, in a private Safari tab, open the storefront: the menu should show in about a second. Change a good's name in the app, reopen: the new name shows. Start a request and check the button reads "Checking today's menu…" for a few seconds before it can be sent.
+- **Depends on:** none.
+
+### ICON-01 Custom icon skill and a hen in the loader ✅ Done
+- **Goal:** a skill for drawing custom icons that match Tabler and follow its settings, and a first custom icon, a hen, at the start of the bakery loader.
+- **Spec files:** D-025, D-117, D-123; D-148.
+- **Skills:** custom-icon (new), mantine-ui, release-and-report.
+- **Files:** `.claude/skills/custom-icon/SKILL.md`, `AGENTS.md`; `src/components/icons/IconChicken.ts`, `customIcons.test.tsx`; `tests/iconBounds.ts`; `src/components/bakeryIcons.ts`, `BakeryLoader.test.tsx`.
+- **Acceptance:** `IconChicken` and `IconChickenFilled` render the same svg settings as Tabler icons for any `size`, `stroke` and `color`, and stay inside the 2 px margin; the loader starts with the hen.
+- **Human check:** on iPhone in light and dark, open the admin with no saved data (or tap Save on a slow connection) and check the hen looks at home next to the carrot, wheat, egg, bread and cake.
+- **Depends on:** none.
+
 ### APPEARANCE-BG-01 Background lightness and card contrast ✅ Done
 - **Goal:** the baker can set the background's lightness and how much cards and pop-ups stand out from it.
 - **Spec files:** Section 15 (theming); D-147.

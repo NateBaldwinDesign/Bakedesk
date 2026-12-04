@@ -38,5 +38,7 @@ export function createQueryPersister(delayMs = 1000): Persister {
   };
 }
 
-/** Save only finished queries, and never the session check (its key holds the token). */
-export const shouldSaveQuery = (query: Query) => query.state.status === 'success' && query.queryKey[0] !== 'session';
+/** Save only finished queries, and never the session check (its key holds the token).
+ * The storefront keeps its own copy that survives site updates (`saveStorefrontCopy`). */
+export const shouldSaveQuery = (query: Query) =>
+  query.state.status === 'success' && !['session', 'storefront', 'storefront-published'].includes(String(query.queryKey[0]));

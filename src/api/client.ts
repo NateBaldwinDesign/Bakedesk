@@ -5,6 +5,7 @@
 import type { ZodType } from 'zod';
 import { apiResponseSchema, pingDataSchema, type ErrorCode, type PingData } from '../logic/contracts';
 import { shopUrl } from './shop';
+import { publishedMenuUrl, readPublishedMenu } from '../logic/publishedMenu';
 
 export type ClientErrorCode = ErrorCode | 'NETWORK' | 'BAD_RESPONSE';
 
@@ -112,6 +113,27 @@ export async function callShop<T>(shopId: string, action: string, options: CallO
 
 export const ping = (shopId: string, options: Omit<CallOptions<PingData>, 'schema'> = {}) =>
   callShop(shopId, 'ping', { ...options, schema: pingDataSchema });
+
+/**
+ * The menu copy the shop script published to the baker's Firestore (STORE-FAST-01): one public read,
+ * no sign-in. Returns null on any problem, because the live shop answer follows anyway.
+ */
+export async function fetchPublishedMenu<T>(
+  projectId: string,
+  schema: ZodType<T>,
+  { signal, fetchImpl = fetch }: { signal?: AbortSignal; fetchImpl?: typeof fetch } = {},
+): Promise<{ publishedAt: number; data: T } | null> {
+  try {
+    const response = await fetchImpl(publishedMenuUrl(projectId), { credentials: 'omit', signal });
+    if (!response.ok) return null;
+    const menu = readPublishedMenu(await response.json());
+    if (!menu) return null;
+    const data = schema.safeParse(JSON.parse(menu.dataJson));
+    return data.success ? { publishedAt: menu.publishedAt, data: data.data } : null;
+  } catch {
+    return null;
+  }
+}
 
 /** The message to show for any thrown value. */
 export function friendlyError(error: unknown): string {

@@ -5,9 +5,10 @@ import { MemoryRouter } from 'react-router';
 import { renderWithProviders } from '../../tests/renderWithProviders';
 import { fail, ok, sentRequests, stubShop, type FakeReply } from '../../tests/fakeShop';
 import { buildShopTheme, DEFAULT_ACCENT } from '../logic/theme';
-import type { PublicGood, StorefrontData } from '../logic/storefrontContracts';
+import { storefrontDataSchema, type PublicGood, type StorefrontData } from '../logic/storefrontContracts';
 import { writeSessionJson } from '../storage';
 import { RequestPage } from './RequestScreen';
+import { saveStorefrontCopy } from './storefrontApi';
 
 const shrink = vi.hoisted(() => vi.fn((file: Blob) => Promise.resolve(`/9j/${(file as File).name}`)));
 vi.mock('../components/photo', async (original) => ({ ...(await original<object>()), shrinkPhoto: shrink }));
@@ -335,5 +336,24 @@ describe('RequestPage for a drop (BK-02)', () => {
   it('says so when the drop has closed', async () => {
     openDrop({ ...shop(), drops: [] });
     expect(await screen.findByRole('heading', { level: 1, name: 'This drop isn’t taking orders' })).toBeInTheDocument();
+  });
+});
+
+describe('RequestPage with a saved menu (STORE-FAST-01)', () => {
+  it('fills in from the menu saved on the device, but sending waits for the live menu', async () => {
+    saveStorefrontCopy(SHOP, storefrontDataSchema.parse(shop()), Date.now());
+    let answer: (reply: Response) => void = () => undefined;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
+    renderWithProviders(
+      <MemoryRouter>
+        <RequestPage shopId={SHOP} />
+      </MemoryRouter>,
+    );
+    await fillIn();
+    const waiting = screen.getByRole('button', { name: 'Checking today’s menu…' });
+    expect(waiting).toBeDisabled();
+
+    answer(Response.json({ ...ok(shop()), version: '0.2.0', serverTime: '2026-11-30T12:00:00Z' }));
+    expect(await screen.findByRole('button', { name: 'Submit order' })).toBeEnabled();
   });
 });

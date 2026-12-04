@@ -101,7 +101,7 @@ declare const MailApp: {
 declare const UrlFetchApp: {
   fetch(
     url: string,
-    options: { muteHttpExceptions: boolean; headers?: Record<string, string>; method?: 'get' | 'post'; contentType?: string; payload?: string },
+    options: { muteHttpExceptions: boolean; headers?: Record<string, string>; method?: 'get' | 'post' | 'patch'; contentType?: string; payload?: string },
   ): { getResponseCode(): number; getContentText(): string };
 };
 
@@ -128,6 +128,7 @@ interface TimeTriggerBuilder {
   onWeekDay(day: unknown): TimeTriggerBuilder;
   everyDays(days: number): TimeTriggerBuilder;
   atHour(hour: number): TimeTriggerBuilder;
+  everyMinutes(minutes: number): TimeTriggerBuilder;
   everyDays(days: number): TimeTriggerBuilder;
   inTimezone(timezone: string): TimeTriggerBuilder;
   create(): unknown;

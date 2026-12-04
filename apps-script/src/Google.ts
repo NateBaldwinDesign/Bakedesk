@@ -15,6 +15,10 @@ import { runAutoComplete, runReminders } from './Reminders';
 import { syncCalendarQuietly } from './Calendar';
 import { routeKey } from '../../src/logic/route';
 import { importRecipeBatch as runRecipeImport } from './RecipeImport';
+import { firestoreCheckReport, planPublish, type FirestoreAnswer } from './PublishedMenu';
+import { isFirebaseProjectId, publishedMenuUrl } from '../../src/logic/publishedMenu';
+import { STOREFRONT_CACHE_KEY } from './Settings';
+import { getStorefront } from './Storefront';
 
 const SESSION_COLUMNS = TABS.Sessions;
 
@@ -271,6 +275,9 @@ const googleCalendar: ShopEnv['calendar'] = {
   removeEvent: (calendarId, eventId) => openCalendar(calendarId).getEventById(eventId)?.deleteEvent(),
 };
 
+/** Set when a request changed what customers see, so the published copy is refreshed after it (STORE-FAST-01). */
+let storefrontChanged = false;
+
 const googleEnv: ShopEnv = {
   setupComplete: () => PropertiesService.getScriptProperties().getProperty('setup_complete') === 'true',
   timezone: () => shopBook().getSpreadsheetTimeZone(),
@@ -337,7 +344,10 @@ const googleEnv: ShopEnv = {
   cache: {
     get: (key) => CacheService.getScriptCache().get(key),
     put: (key, value, seconds) => CacheService.getScriptCache().put(key, value, seconds),
-    remove: (key) => CacheService.getScriptCache().remove(key),
+    remove: (key) => {
+      if (key === STOREFRONT_CACHE_KEY) storefrontChanged = true;
+      CacheService.getScriptCache().remove(key);
+    },
   },
   drive: driveFiles,
   calendar: googleCalendar,
@@ -358,7 +368,68 @@ const reply = (envelope: ApiResponse) =>
   ContentService.createTextOutput(JSON.stringify(envelope)).setMimeType(ContentService.MimeType.JSON);
 
 export function doPost(event: GoogleAppsScript.Events.DoPost) {
-  return reply(handleRequest(event?.postData?.contents ?? '', googleEnv));
+  storefrontChanged = false;
+  const envelope = handleRequest(event?.postData?.contents ?? '', googleEnv);
+  if (storefrontChanged) publishStorefrontQuietly();
+  return reply(envelope);
+}
+
+const PUBLISHED_HASH_PROPERTY = 'published_menu_hash';
+
+function firebaseProjectId(): string | null {
+  const saved = PropertiesService.getScriptProperties().getProperty('FIREBASE_PROJECT_ID')?.trim() ?? '';
+  return isFirebaseProjectId(saved) ? saved : null;
+}
+
+/**
+ * Saves the storefront to the baker's Firestore so customers see it at once (STORE-FAST-01).
+ * Writes only when the menu changed. Never throws: a failed copy must not fail the save that caused it.
+ */
+function publishStorefrontQuietly(): string {
+  const projectId = firebaseProjectId();
+  if (!projectId) return 'No FIREBASE_PROJECT_ID script property, so nothing was published.';
+  try {
+    const properties = PropertiesService.getScriptProperties();
+    const plan = planPublish(
+      JSON.stringify(getStorefront(googleEnv)),
+      properties.getProperty(PUBLISHED_HASH_PROPERTY),
+      googleEnv.sha256Hex,
+      new Date(),
+    );
+    switch (plan.kind) {
+      case 'unchanged':
+        return 'The published menu is already up to date.';
+      case 'too-big':
+        googleEnv.logError('The menu is too big to publish to Firestore; customers wait for the live shop instead.');
+        return 'The menu is too big to publish.';
+      case 'write': {
+        const response = UrlFetchApp.fetch(publishedMenuUrl(projectId), {
+          method: 'patch',
+          contentType: 'application/json',
+          headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` },
+          payload: plan.body,
+          muteHttpExceptions: true,
+        });
+        const status = response.getResponseCode();
+        if (status >= 300) {
+          googleEnv.logError(`Publishing the menu to Firestore failed: ${status} ${response.getContentText().slice(0, 300)}`);
+          return `Publishing failed (${status}). Run showProblems for details.`;
+        }
+        properties.setProperty(PUBLISHED_HASH_PROPERTY, plan.hash);
+        return 'Published the menu.';
+      }
+    }
+  } catch (error) {
+    googleEnv.logError(`Publishing the menu to Firestore failed: ${error instanceof Error ? error.message : String(error)}`);
+    return 'Publishing failed. Run showProblems for details.';
+  }
+}
+
+/** Run by the 10-minute trigger, or from the editor: catches edits made straight in the Sheet and the change of day. */
+export function publishStorefront(): string {
+  const report = publishStorefrontQuietly();
+  Logger.log(report);
+  return report;
 }
 
 /** Only called from a private file in the bound Apps Script editor, never from an HTTP action. */
@@ -391,7 +462,11 @@ function installJobs(): string {
   if (!have.has('dailyReminders')) {
     ScriptApp.newTrigger('dailyReminders').timeBased().everyDays(1).atHour(8).inTimezone(googleEnv.timezone()).create();
   }
-  return 'Weekly backups are on (Sunday nights). Customer reminders go out daily at 8 am, and orders whose date has passed are marked Complete.';
+  const publishing = firebaseProjectId() !== null;
+  if (publishing && !have.has('publishStorefront')) {
+    ScriptApp.newTrigger('publishStorefront').timeBased().everyMinutes(10).create();
+  }
+  return `Weekly backups are on (Sunday nights). Customer reminders go out daily at 8 am, and orders whose date has passed are marked Complete.${publishing ? ' The fast menu copy is checked every 10 minutes.' : ''}`;
 }
 
 /**
@@ -438,6 +513,38 @@ export function checkTheme(): string {
 
   const matches = googleEnv.sha256Hex(json) === __THEME_CHECK_HASH__;
   const report = `Theme check. Same colors as on your computer: ${matches ? 'yes' : 'NO'}. First build: ${coldMs} ms (goal: under 1000 ms). From cache: ${cachedMs} ms.`;
+  Logger.log(report);
+  return report;
+}
+
+/**
+ * Spike STORE-FAST-01, run from the Apps Script editor: can this script write the storefront copy to the
+ * baker's Firestore with its own sign-in, and can anyone read it back? The answer is printed in the execution log.
+ */
+export function checkFirestore(): string {
+  const saved = PropertiesService.getScriptProperties().getProperty('FIREBASE_PROJECT_ID')?.trim() ?? '';
+  const projectId = isFirebaseProjectId(saved) ? saved : null;
+  let write: FirestoreAnswer | null = null;
+  let withProject: FirestoreAnswer | null = null;
+  let publicRead: FirestoreAnswer | null = null;
+  if (projectId) {
+    const url = publishedMenuUrl(projectId);
+    const send = (headers: Record<string, string>): FirestoreAnswer => {
+      const response = UrlFetchApp.fetch(url, {
+        method: 'patch',
+        contentType: 'application/json',
+        headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}`, ...headers },
+        payload: JSON.stringify({ fields: { check: { stringValue: `BakeDesk test ${new Date().toISOString()}` } } }),
+        muteHttpExceptions: true,
+      });
+      return { status: response.getResponseCode(), text: response.getContentText() };
+    };
+    write = send({});
+    if (write.status >= 300) withProject = send({ 'x-goog-user-project': projectId });
+    const read = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    publicRead = { status: read.getResponseCode(), text: read.getContentText() };
+  }
+  const report = firestoreCheckReport(projectId, write, withProject, publicRead);
   Logger.log(report);
   return report;
 }

@@ -5,6 +5,7 @@ import BakeryLoader, { BAKERY_ICON_MS, BAKERY_ICONS } from './BakeryLoader';
 import { renderWithProviders } from '../../tests/renderWithProviders';
 
 const step = () => screen.getByRole('status').querySelector('[data-step]')?.getAttribute('data-step');
+const shownIcon = () => screen.getByRole('status').querySelector('[data-step] svg')?.getAttribute('class');
 
 const preferReducedMotion = (reduce: boolean) =>
   vi.spyOn(window, 'matchMedia').mockImplementation(
@@ -27,13 +28,17 @@ afterEach(() => {
 });
 
 describe('BakeryLoader', () => {
-  it.each(['light', 'dark'] as const)('cycles from carrot to cake and back, with a readable label (%s)', (colorScheme) => {
+  it.each(['light', 'dark'] as const)('cycles from chicken to cake and back, with a readable label (%s)', (colorScheme) => {
     vi.useFakeTimers();
     preferReducedMotion(false);
     renderWithProviders(<BakeryLoader fullScreen label="Getting your shop ready…" />, { colorScheme, accent: '#2255aa' });
     expect(screen.getByRole('status')).toHaveTextContent('Getting your shop ready…');
     expect(step()).toBe('0');
-    act(() => vi.advanceTimersByTime(BAKERY_ICON_MS * (BAKERY_ICONS.length - 1)));
+    expect(shownIcon()).toContain('tabler-icon-chicken');
+    act(() => vi.advanceTimersByTime(BAKERY_ICON_MS));
+    expect(shownIcon()).toContain('tabler-icon-carrot');
+    act(() => vi.advanceTimersByTime(BAKERY_ICON_MS * (BAKERY_ICONS.length - 2)));
+    expect(shownIcon()).toContain('tabler-icon-cake');
     expect(step()).toBe(String(BAKERY_ICONS.length - 1));
     act(() => vi.advanceTimersByTime(BAKERY_ICON_MS));
     expect(step()).toBe('0');

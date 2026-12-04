@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { ApiError, callShop, friendlyError, onShopAnswer, ping } from './client';
+import { ApiError, callShop, fetchPublishedMenu, friendlyError, onShopAnswer, ping } from './client';
+import { publishedMenuBody } from '../logic/publishedMenu';
 
 const SHOP = `AKfycb${'a'.repeat(60)}`;
 const json = (body: unknown, status = 200) =>
@@ -84,5 +85,38 @@ describe('friendlyError', () => {
   it('gives plain-English messages', () => {
     expect(friendlyError(new ApiError('NETWORK'))).toMatch(/check your connection/i);
     expect(friendlyError(new Error('boom'))).toMatch(/try again/i);
+  });
+});
+
+describe('fetchPublishedMenu (STORE-FAST-01)', () => {
+  const schema = z.object({ name: z.string() });
+  const answer = (body: string, status = 200) => vi.fn(async () => new Response(body, { status })) as unknown as typeof fetch;
+  const at = new Date('2026-12-04T17:00:00Z');
+
+  it('reads the published copy from the one Firestore address, without cookies', async () => {
+    const fetchImpl = answer(JSON.stringify({ name: 'x', ...JSON.parse(publishedMenuBody('{"name":"Annathan"}', at)) }));
+    await expect(fetchPublishedMenu('bakedesk-374e2', schema, { fetchImpl })).resolves.toEqual({
+      publishedAt: at.getTime(),
+      data: { name: 'Annathan' },
+    });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      'https://firestore.googleapis.com/v1/projects/bakedesk-374e2/databases/(default)/documents/storefront/current',
+      expect.objectContaining({ credentials: 'omit' }),
+    );
+  });
+
+  it.each([
+    ['a missing copy', answer('{"error":{}}', 404)],
+    ['a copy in the wrong shape', answer(publishedMenuBody('{"name":5}', at))],
+    ['broken JSON inside', answer(publishedMenuBody('{', at))],
+    ['no connection', vi.fn(async () => { throw new TypeError('offline'); }) as unknown as typeof fetch],
+  ])('gives null for %s', async (_name, fetchImpl) => {
+    await expect(fetchPublishedMenu('bakedesk-374e2', schema, { fetchImpl })).resolves.toBeNull();
+  });
+
+  it('never calls anything for a bad project ID', async () => {
+    const fetchImpl = answer('{}');
+    await expect(fetchPublishedMenu('evil.example/x', schema, { fetchImpl })).resolves.toBeNull();
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
