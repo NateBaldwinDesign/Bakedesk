@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Alert, Anchor, Badge, Button, Card, CopyButton, Group, Stack, Text, Title } from '@mantine/core';
 import { IconChevronLeft } from '@tabler/icons-react';
 import { Link, useParams } from 'react-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { ApiError, friendlyError, ping } from '../../api/client';
 import { clockTime, longDate, todayDate } from '../../components/dates/formatDate';
 import { formatCents } from '../../components/formatMoney';
@@ -14,9 +14,9 @@ import { paymentMethodLabel, type OrderDetail } from '../../logic/orderContracts
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
 import { InspirationPhotos } from './InspirationPhotos';
-import { useOrderActions } from './OrderActions';
+import { useOrderActions, useSaveOrder } from './OrderActions';
 import { OrderStatusBadge } from './OrderStatusBadge';
-import { markReminded, ordersKey, useOrder } from './ordersApi';
+import { useOrder } from './ordersApi';
 import classes from './OrderDetailScreen.module.css';
 import { BakeryLoader } from '../../components/BakeryLoader';
 
@@ -169,11 +169,15 @@ export function reminderText(order: OrderDetail): string {
 }
 
 function ReminderNeeded({ shopId, order }: { shopId: string; order: OrderDetail }) {
-  const queryClient = useQueryClient();
-  const done = useMutation({
-    mutationFn: () => markReminded(shopId, order.orderId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ordersKey(shopId) }),
-  });
+  const saveOrder = useSaveOrder(shopId);
+  const done = () =>
+    void saveOrder({
+      action: 'orders.markReminded',
+      payload: { orderId: order.orderId },
+      label: `Mark order ${order.orderNumber} as reminded`,
+      order,
+      next: { ...order, needsReminder: [] },
+    });
   const canText = /\d/.test(order.customerPhone);
   return (
     <Alert color={STATUS_COLOR.warning} title="Needs reminder">
@@ -181,17 +185,12 @@ function ReminderNeeded({ shopId, order }: { shopId: string; order: OrderDetail 
         <Text size="sm">
           This order has no email, so BakeDesk can’t send the reminder. {canText ? 'Text the customer instead.' : 'Call the customer, then mark it done.'}
         </Text>
-        {done.isError && (
-          <Text size="sm" c={STATUS_COLOR.error}>
-            {errorText(done.error)}
-          </Text>
-        )}
         {canText ? (
-          <Button component="a" variant="light" w="fit-content" href={smsLink(order.customerPhone, reminderText(order))} onClick={() => done.mutate()}>
+          <Button component="a" variant="light" w="fit-content" href={smsLink(order.customerPhone, reminderText(order))} onClick={done}>
             Text reminder
           </Button>
         ) : (
-          <Button variant="light" w="fit-content" loading={done.isPending} onClick={() => done.mutate()}>
+          <Button variant="light" w="fit-content" onClick={done}>
             Mark as reminded
           </Button>
         )}

@@ -1,30 +1,39 @@
 /** Reorder mode on the Goods screen: Move up and Move down set the storefront order (plan Section 7, P3-T07). */
 import { useState } from 'react';
-import { ActionIcon, Alert, Button, Card, Group, Stack, Text } from '@mantine/core';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ActionIcon, Button, Card, Group, Stack, Text } from '@mantine/core';
 import { IconArrowDown, IconArrowUp } from '@tabler/icons-react';
-import { ApiError, friendlyError } from '../../api/client';
-import { useOnline } from '../../components/OfflineBanner';
-import type { GoodRecord } from '../../logic/goodsContracts';
-import { STATUS_COLOR } from '../../theme/shopTheme';
+import type { GoodRecord, GoodsData } from '../../logic/goodsContracts';
 import { moveItem, onStorefront } from './goodForm';
-import { reorderGoods, storeGoods } from './goodsApi';
-import { showSaved } from '../../components/savedToast';
+import { goodsKey } from './goodsApi';
+import { showInstantSaved } from '../../components/savedToast';
+import { patch, useInstantSave } from '../sync/useInstantSave';
 
 const wrap = { overflowWrap: 'anywhere' } as const;
 
+/** What `goods.reorder` writes: the storefront goods first in the new order, then the rest, numbered from 1. */
+export function inStorefrontOrder(goods: readonly GoodRecord[], goodIds: readonly string[]): GoodRecord[] {
+  const byId = new Map(goods.map((good) => [good.goodId, good]));
+  const first = goodIds.flatMap((id) => byId.get(id) ?? []);
+  const rest = goods.filter((good) => !goodIds.includes(good.goodId));
+  return [...first, ...rest].map((good, index) => ({ ...good, sort: index + 1 }));
+}
+
 export function ReorderGoods({ shopId, goods, onDone }: { shopId: string; goods: readonly GoodRecord[]; onDone: () => void }) {
-  const queryClient = useQueryClient();
-  const online = useOnline();
+  const saveChange = useInstantSave(shopId);
   const [order, setOrder] = useState(() => onStorefront(goods));
-  const save = useMutation({
-    mutationFn: () => reorderGoods(shopId, order.map((good) => good.goodId)),
-    onSuccess: (result) => {
-      storeGoods(queryClient, shopId, result);
-      showSaved('Storefront order saved');
-      onDone();
-    },
-  });
+  const save = () => {
+    const goodIds = order.map((good) => good.goodId);
+    void saveChange({
+      action: 'goods.reorder',
+      payload: { goodIds },
+      label: 'Change the storefront order',
+      // The script can renumber every good, the ones off the storefront too.
+      items: goods.map((good) => `goods:${good.goodId}`),
+      patches: [patch<GoodsData>(goodsKey(shopId), (old) => ({ ...old, goods: inStorefrontOrder(old.goods, goodIds) }))],
+    });
+    showInstantSaved('Storefront order saved');
+    onDone();
+  };
 
   if (order.length === 0) {
     return (
@@ -52,7 +61,7 @@ export function ReorderGoods({ shopId, goods, onDone }: { shopId: string; goods:
                   variant="default"
                   size={44}
                   aria-label={`Move ${good.name} up`}
-                  disabled={index === 0 || save.isPending}
+                  disabled={index === 0}
                   onClick={() => setOrder((current) => moveItem(current, index, -1))}
                 >
                   <IconArrowUp aria-hidden size={20} />
@@ -61,7 +70,7 @@ export function ReorderGoods({ shopId, goods, onDone }: { shopId: string; goods:
                   variant="default"
                   size={44}
                   aria-label={`Move ${good.name} down`}
-                  disabled={index === order.length - 1 || save.isPending}
+                  disabled={index === order.length - 1}
                   onClick={() => setOrder((current) => moveItem(current, index, 1))}
                 >
                   <IconArrowDown aria-hidden size={20} />
@@ -71,16 +80,11 @@ export function ReorderGoods({ shopId, goods, onDone }: { shopId: string; goods:
           </Card>
         ))}
       </Stack>
-      {save.isError && (
-        <Alert color={STATUS_COLOR.error} title="Couldn’t save the order">
-          <Text size="sm">{save.error instanceof ApiError ? save.error.message : friendlyError(save.error)}</Text>
-        </Alert>
-      )}
       <Group gap="sm">
-        <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!online}>
+        <Button onClick={save}>
           Save order
         </Button>
-        <Button variant="default" onClick={onDone} disabled={save.isPending}>
+        <Button variant="default" onClick={onDone}>
           Cancel
         </Button>
       </Group>

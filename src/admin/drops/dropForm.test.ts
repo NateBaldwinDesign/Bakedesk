@@ -17,7 +17,7 @@ describe('drop form (BK-02)', () => {
   });
 
   it('reads a saved drop back into the form', () => {
-    const drop = { dropId: 'd1', name: 'Pies', message: 'Hi', pickupDate: '2026-12-07', opensOn: '2026-12-01', closesOn: '2026-12-05', goods: [{ goodId: 'g1', minQty: null, maxQty: 3, qty: null, featured: false }], ended: false, photoUrl: '' };
+    const drop = { dropId: 'd1', name: 'Pies', message: 'Hi', pickupDate: '2026-12-07', opensOn: '2026-12-01', closesOn: '2026-12-05', goods: [{ goodId: 'g1', minQty: null, maxQty: 3, qty: null, featured: false }], ended: false, photoUrl: '', colors: null };
     expect(dropFormValues(drop).items).toEqual([{ goodId: 'g1', minQty: '', maxQty: '3', qty: '', featured: false }]);
   });
 
@@ -32,7 +32,7 @@ describe('drop form (BK-02)', () => {
   });
 
   it('keeps a drop ended early only until its order dates change', () => {
-    const drop = { dropId: 'd1', name: 'Pies', message: '', pickupDate: '2026-12-07', opensOn: '2026-12-01', closesOn: '2026-12-05', goods: [], ended: true, photoUrl: '' };
+    const drop = { dropId: 'd1', name: 'Pies', message: '', pickupDate: '2026-12-07', opensOn: '2026-12-01', closesOn: '2026-12-05', goods: [], ended: true, photoUrl: '', colors: null };
     const values = dropFormValues(drop);
     expect(staysEnded(drop, values)).toBe(true);
     expect(staysEnded(drop, { ...values, name: 'New name' })).toBe(true);
@@ -40,5 +40,32 @@ describe('drop form (BK-02)', () => {
     expect(staysEnded(drop, { ...values, opensOn: '2026-12-02' })).toBe(false);
     expect(staysEnded({ ...drop, ended: false }, values)).toBe(false);
     expect(staysEnded(undefined, values)).toBe(false);
+  });
+});
+
+describe('drop colors in the form (DR-02)', () => {
+  const ready = { ...newDropValues('2026-11-30'), name: 'Pies', items: [{ goodId: 'g1', minQty: '', maxQty: '', qty: '', featured: false }] };
+
+  it('starts with the shop’s own colors and saves none', () => {
+    expect(ready.colorsOn).toBe(false);
+    expect(dropPayload('', { ...ready, accent: '#123456' }, false).colors).toBeNull();
+  });
+
+  it('saves the drop’s own colors when they’re turned on', () => {
+    const values = { ...ready, colorsOn: true, accent: ' #2a6f4e ', tint: 'None', exactLight: true, exactDark: false };
+    expect(dropPayload('', values, false).colors).toEqual({ accent: '#2A6F4E', tint: 'none', exactLight: true, exactDark: false });
+    expect(dropPayload('', { ...values, accent: '#abc', tint: '#a37640' }, false).colors).toMatchObject({ accent: '#AABBCC', tint: '#A37640' });
+  });
+
+  it('reads saved colors back into the form', () => {
+    const drop = { dropId: 'd1', name: 'Pies', message: '', pickupDate: '2026-12-07', opensOn: '2026-12-01', closesOn: '2026-12-05', goods: [], ended: false, photoUrl: '', colors: { accent: '#2A6F4E', tint: 'none', exactLight: false, exactDark: true } };
+    expect(dropFormValues(drop)).toMatchObject({ colorsOn: true, accent: '#2A6F4E', tint: 'none', exactLight: false, exactDark: true });
+  });
+
+  it('asks for readable colors only when they’re turned on', () => {
+    expect(dropFormProblem({ ...ready, accent: 'red' })).toBeNull();
+    expect(dropFormProblem({ ...ready, colorsOn: true, accent: 'red', tint: 'none' })).toMatch(/accent color/);
+    expect(dropFormProblem({ ...ready, colorsOn: true, accent: '#2A6F4E', tint: 'warm' })).toMatch(/tint/);
+    expect(dropFormProblem({ ...ready, colorsOn: true, accent: '#2A6F4E', tint: 'none' })).toBeNull();
   });
 });

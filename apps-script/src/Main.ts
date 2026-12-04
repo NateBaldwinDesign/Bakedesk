@@ -45,11 +45,12 @@ import { getStorefront } from './Storefront';
 import { cancelOrder, getInvoice, markSent } from './Invoice';
 import { runBackup } from './Backups';
 import { markReminded } from './Reminders';
+import { checkConflict } from './Conflicts';
 
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.54.0';
+export const SCRIPT_VERSION = '0.57.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -176,7 +177,7 @@ export function handleRequest(body: string, env: ShopEnv): ApiResponse {
   const request = apiRequestSchema.safeParse(parsed);
   if (!request.success) return fail('BAD_REQUEST', 'The request needs an action.');
 
-  const { action, payload, token } = request.data;
+  const { action, payload, token, seenAt } = request.data;
   const publicHandler = own(PUBLIC_ACTIONS, action);
   const adminHandler = own(ADMIN_ACTIONS, action);
   if (!publicHandler && !adminHandler) {
@@ -184,9 +185,13 @@ export function handleRequest(body: string, env: ShopEnv): ApiResponse {
   }
 
   try {
-    const data = publicHandler
-      ? publicHandler(payload, env)
-      : adminHandler?.(payload, env, requireSession(token, env));
+    let data: unknown;
+    if (publicHandler) data = publicHandler(payload, env);
+    else if (adminHandler) {
+      const session = requireSession(token, env);
+      checkConflict(action, payload, seenAt, env);
+      data = adminHandler(payload, env, session);
+    }
     if (CALENDAR_ACTIONS.has(action)) syncCalendarQuietly(env, action);
     return { ok: true, data, version: SCRIPT_VERSION, serverTime: env.now().toISOString() };
   } catch (error) {

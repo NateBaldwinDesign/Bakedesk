@@ -34,7 +34,7 @@ Read the engine's own guidance in `vendor/chromagentic/skills/chromagentic/` bef
 
 ## Don't
 - Add another color library (lint blocks it) or write color literals outside `src/theme/generated/`, `src/logic/theme.ts` and `print.css`.
-- Load Chromagentic on storefront or invoice routes; on admin, only on the Appearance screen.
+- Load Chromagentic on storefront or invoice routes; on admin, only on the Appearance screen and the drop editor's **Drop colors** once its switch is on (both lazy, through `ColorChoices`, D-131).
 - Change the default accent, the neutral rules or the role-to-Mantine mapping without asking the owner (stop-and-ask).
 
 ## Template

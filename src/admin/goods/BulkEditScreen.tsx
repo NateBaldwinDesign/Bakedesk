@@ -3,23 +3,29 @@ import { useEffect, useState } from 'react';
 import { Alert, Box, Button, Checkbox, Chip, Group, Input, List, NativeSelect, NumberInput, SegmentedControl, Stack, Text, TextInput } from '@mantine/core';
 import { useForm, type UseFormReturnType } from '@mantine/form';
 import { modals } from '@mantine/modals';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconChevronLeft } from '@tabler/icons-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
 import { ApiError, friendlyError } from '../../api/client';
 import { BakeryLoader } from '../../components/BakeryLoader';
-import { ContentBusy } from '../../components/ContentBusy';
 import { EditPage } from '../../components/EditPage';
-import { useOnline } from '../../components/OfflineBanner';
-import { showSaved } from '../../components/savedToast';
-import { GOOD_STATUSES, type GoodsBulkUpdateData, type GoodsData } from '../../logic/goodsContracts';
+import { showInstantSaved } from '../../components/savedToast';
+import { applyBulkChanges } from '../../logic/goodsBulk';
+import {
+  GOOD_STATUSES,
+  goodsBulkChangesSchema,
+  type GoodRecord,
+  type GoodsBulkChanges,
+  type GoodsBulkUpdateData,
+  type GoodsData,
+} from '../../logic/goodsContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { needsScriptUpdate } from '../drops/dropsApi';
 import { useAdminContext } from '../shell/AdminShell';
 import { blankBulk, bulkProblem, hasBulkChanges, KEEP, toBulkChanges, type BulkFormValues, type OnOff } from './bulkForm';
 import { GoodSection as Section } from './GoodSection';
-import { bulkUpdateGoods, storeGoods, useGoods } from './goodsApi';
+import { goodsKey, useGoods } from './goodsApi';
+import { patch, useInstantSave } from '../sync/useInstantSave';
 import { AVAILABLE_WHEN, DatesEditor, OfferOnPicker, WeekdayChips } from './OfferOnFields';
 import classes from './GoodEditor.module.css';
 
@@ -237,7 +243,33 @@ function BulkFields({ form, data }: { form: Form; data: GoodsData }) {
   );
 }
 
-function Skipped({ result }: { result: GoodsBulkUpdateData }) {
+type BulkResult = Pick<GoodsBulkUpdateData, 'changed' | 'skipped'>;
+
+/** What `goods.bulkUpdate` will change and skip, worked out the same way the script does. */
+function previewBulk(goods: readonly GoodRecord[], changes: GoodsBulkChanges): BulkResult & { goods: GoodRecord[] } {
+  const result: BulkResult & { goods: GoodRecord[] } = { changed: [], skipped: [], goods: [] };
+  for (const good of goods) {
+    const merged = applyBulkChanges(good, changes);
+    if (merged.ok) {
+      result.changed.push(good.goodId);
+      result.goods.push(merged.good);
+    } else {
+      result.skipped.push({ goodId: good.goodId, name: good.name, reason: merged.reason });
+    }
+  }
+  return result;
+}
+
+/** Tags taken out of the Sheet are dropped rather than added, like the script does. */
+function knownTagsOnly(changes: GoodsBulkChanges, tags: GoodsData['tags']): GoodsBulkChanges {
+  const known = new Set(tags.map((tag) => tag.tagId));
+  const keep = (ids: string[]) => ids.filter((id) => known.has(id));
+  if (changes.tags?.mode === 'replace') return { ...changes, tags: { mode: 'replace', tagIds: keep(changes.tags.tagIds) } };
+  if (changes.tags?.mode === 'addRemove') return { ...changes, tags: { ...changes.tags, add: keep(changes.tags.add) } };
+  return changes;
+}
+
+function Skipped({ result }: { result: BulkResult }) {
   return (
     <Alert color={STATUS_COLOR.warning} title={`Changed ${result.changed.length}. ${result.skipped.length} couldn’t be changed`}>
       <List size="sm" spacing={4}>
@@ -259,30 +291,52 @@ export function BulkEditScreen() {
   const goods = useGoods(shopId);
   const location = useLocation();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const online = useOnline();
-  const [result, setResult] = useState<GoodsBulkUpdateData | null>(null);
-  // Set after a save with nothing skipped; the page then goes back once Save is no longer waiting.
+  const saveChange = useInstantSave(shopId);
+  const [result, setResult] = useState<BulkResult | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  // Set after a save with nothing skipped; the page then goes back.
   const [done, setDone] = useState(false);
   const form = useForm<BulkFormValues>({ initialValues: blankBulk() });
 
   const asked = routeState.safeParse(location.state);
   const selected = goods.data && asked.success ? goods.data.goods.filter((good) => asked.data.goodIds.includes(good.goodId)) : [];
 
-  const save = useMutation({
-    mutationFn: () => bulkUpdateGoods(shopId, selected.map((good) => good.goodId), toBulkChanges(form.values)),
-    onSuccess: (reply) => {
-      storeGoods(queryClient, shopId, reply);
-      form.resetDirty();
-      const count = `${reply.changed.length} ${reply.changed.length === 1 ? 'good' : 'goods'}`;
-      if (reply.skipped.length === 0) {
-        showSaved(`${count} changed`);
-        setDone(true);
-      } else {
-        setResult(reply);
-      }
-    },
-  });
+  const save = () => {
+    const sent = toBulkChanges(form.values);
+    const parsed = goodsBulkChangesSchema.safeParse(sent);
+    if (!parsed.success || !goods.data) {
+      setProblem(parsed.error?.issues[0]?.message ?? 'Choose something to change.');
+      return;
+    }
+    const changes = knownTagsOnly(parsed.data, goods.data.tags);
+    const preview = previewBulk(selected, changes);
+    form.resetDirty();
+    if (preview.changed.length > 0) {
+      const changedGoods = new Map(preview.goods.map((good) => [good.goodId, good]));
+      void saveChange({
+        action: 'goods.bulkUpdate',
+        payload: { goodIds: selected.map((good) => good.goodId), changes: sent },
+        label: `Change ${preview.changed.length} ${preview.changed.length === 1 ? 'good' : 'goods'}`,
+        items: preview.changed.map((goodId) => `goods:${goodId}`),
+        patches: [
+          patch<GoodsData>(goodsKey(shopId), (old) => ({
+            ...old,
+            goods: old.goods.map((good) => {
+              const merged = changedGoods.has(good.goodId) ? applyBulkChanges(good, changes) : null;
+              return merged?.ok ? merged.good : good;
+            }),
+          })),
+        ],
+      });
+    }
+    const count = `${preview.changed.length} ${preview.changed.length === 1 ? 'good' : 'goods'}`;
+    if (preview.skipped.length === 0) {
+      showInstantSaved(`${count} changed`);
+      setDone(true);
+    } else {
+      setResult(preview);
+    }
+  };
 
   useEffect(() => {
     if (done) void navigate('/admin/goods');
@@ -315,9 +369,10 @@ export function BulkEditScreen() {
 
   const submit = form.onSubmit((values) => {
     setResult(null);
-    const problem = bulkProblem(values);
-    if (problem) {
-      form.setFieldError(problem.field, problem.message);
+    setProblem(null);
+    const fieldProblem = bulkProblem(values);
+    if (fieldProblem) {
+      form.setFieldError(fieldProblem.field, fieldProblem.message);
       return;
     }
     const count = `${selected.length} ${selected.length === 1 ? 'good' : 'goods'}`;
@@ -325,13 +380,12 @@ export function BulkEditScreen() {
       title: `Change ${count}?`,
       children: <Text size="sm">Fields you left as is stay the same on each good.</Text>,
       labels: { confirm: `Change ${count}`, cancel: 'Keep editing' },
-      onConfirm: () => save.mutate(),
+      onConfirm: save,
     });
   });
 
   return (
     <Box pos="relative">
-      <ContentBusy visible={save.isPending} label="Changing the goods" />
       <EditPage
         back={<Back />}
         title={`Editing ${selected.length} ${selected.length === 1 ? 'good' : 'goods'}`}
@@ -340,22 +394,17 @@ export function BulkEditScreen() {
             {selected.map((good) => good.name).join(', ')}
           </Text>
         }
-        save={{ label: 'Save changes', onSubmit: submit, dirty: !done && hasBulkChanges(form.values), saving: save.isPending, disabled: !online }}
+        save={{ label: 'Save changes', onSubmit: submit, dirty: !done && hasBulkChanges(form.values), saving: false }}
         feedback={
           <>
-            {save.isError && (
+            {problem && (
               <Alert color={STATUS_COLOR.error} title="Couldn’t change the goods">
                 <Text size="sm" style={wrap}>
-                  {errorText(save.error)}
+                  {problem}
                 </Text>
               </Alert>
             )}
             {result && <Skipped result={result} />}
-            {!online && (
-              <Text size="sm" c="dimmed">
-                You’re offline. Saving works again when you’re back online.
-              </Text>
-            )}
           </>
         }
       >

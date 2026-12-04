@@ -73,6 +73,15 @@ describe('storefront.get (P5-T01)', () => {
     expect(call('settings.save', { values: { hero_location: 'x'.repeat(61) } }).ok).toBe(false);
   });
 
+  it('never sends the baker’s email or phone (D-130)', async () => {
+    const { env, call, visit } = await shop();
+    expect(call('settings.save', { values: { contact_email: 'hello@crumb.example', contact_phone: '(555) 123-4567' } }).ok).toBe(true);
+    env.cache.remove(STOREFRONT_CACHE_KEY);
+    const data = visit();
+    expect(data.shop).toMatchObject({ contactEmail: '', contactPhone: '' });
+    expect(JSON.stringify(data)).not.toMatch(/crumb\.example|123-4567/);
+  });
+
   it('needs no sign-in and shows only what customers may see', async () => {
     const { env, visit } = await shop();
     setSetting(env, 'tagline', 'Small-batch bakes');

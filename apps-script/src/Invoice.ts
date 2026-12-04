@@ -9,6 +9,9 @@ import { amountDueNow, customerCanCancel, LINK_METHODS, METHOD_SETTING } from '.
 import { invoiceCancelPayload, invoiceGetPayload, invoiceMarkSentPayload, type InvoiceData } from '../../src/logic/invoiceContracts';
 import { paymentMethodLabel } from '../../src/logic/orderContracts';
 import { DRIVE_FILE_ID, drivePhotoUrl } from '../../src/logic/drive';
+import { showingDrop } from '../../src/logic/drops';
+import { dropTheme, readDrops } from './Drops';
+import { shopToday } from './Schedule';
 import { ShopError, type ShopEnv } from './Env';
 import { adjustmentsJson, itemsByOrder, lenientJson, orderRow, paymentRow, type OrderRow } from './Orders';
 import { paidSoFar, writeOrder } from './Payments';
@@ -35,6 +38,15 @@ const paymentHandles = (settings: Record<string, string>): InvoiceData['paymentM
     return handle === '' ? [] : [{ method, handle }];
   });
 
+/** The open drop's own colors, so the order page matches the storefront while a drop is on (DR-02). */
+function openDropTheme(env: ShopEnv, settings: Record<string, string>): InvoiceData['dropTheme'] {
+  if (env.tabs.headers('Drops') === null) return null;
+  const showing = showingDrop(readDrops(env, 'invoice.get'), shopToday(env, settings));
+  if (showing?.state !== 'open') return null;
+  const theme = dropTheme(env, showing.drop);
+  return theme ? { theme, closesOn: showing.drop.closesOn } : null;
+}
+
 function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
   const settings = readSettings(env);
   const paid = order.amount_paid ?? 0;
@@ -52,6 +64,7 @@ function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
       contactPhone: settings.contact_phone ?? '',
     },
     theme: shopTheme(env, settings),
+    dropTheme: openDropTheme(env, settings),
     order: {
       orderNumber: order.order_number,
       status: order.status,

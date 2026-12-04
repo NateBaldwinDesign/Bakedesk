@@ -293,7 +293,7 @@ describe('RequestPage inspiration photos (P5-T01 part 4)', () => {
 
 
 describe('RequestPage for a drop (BK-02)', () => {
-  const drop = { dropId: 'd1', name: 'Holiday pies', message: '', state: 'open' as const, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07', goods: [pie], photoUrl: '', featured: [] };
+  const drop = { dropId: 'd1', name: 'Holiday pies', message: '', state: 'open' as const, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07', goods: [pie], photoUrl: '', featured: [], theme: null };
   const openDrop = (data: StorefrontData, submit: FakeReply = ok({ orderNumber: '1043', total: 6000, orderToken: 'D'.repeat(32) })) => {
     writeSessionJson(`cart:${SHOP}:drop`, [{ goodId: 'pie', qty: 2, itemNote: '' }]);
     const mock = stubShop({ 'storefront.get': ok(data), 'order.submit': submit });

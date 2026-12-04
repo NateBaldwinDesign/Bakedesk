@@ -24,18 +24,18 @@ import { ApiError, friendlyError } from '../../api/client';
 import { EditPage, type EditPageSave } from '../../components/EditPage';
 import { useOnline } from '../../components/OfflineBanner';
 import type { SettingsData } from '../../logic/contracts';
-import type { FaqRecord } from '../../logic/setupContracts';
+import type { FaqData, FaqRecord } from '../../logic/setupContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
 import { BackToMore } from './BackToMore';
-import { faqKey, reorderFaq, saveFaq, useFaq, type FaqChange } from './faqApi';
-import { saveSettings, settingsKey, useShopSettings } from './settingsApi';
+import { faqKey, saveFaq, useFaq, type FaqChange } from './faqApi';
+import { useInstantSettings, useShopSettings } from './settingsApi';
+import { patch, useInstantSave } from '../sync/useInstantSave';
 import { scheduleKey } from '../schedule/scheduleApi';
-import { ContentBusy } from '../../components/ContentBusy';
 import { SheetSave } from '../../components/SheetSave';
 import { ShopHero } from './ShopHero';
 import { GallerySection } from './GallerySection';
-import { showSaved } from '../../components/savedToast';
+import { showInstantSaved, showSaved } from '../../components/savedToast';
 import { HERO_LOCATION_MAX } from '../../logic/storefrontContracts';
 import { BakeryLoader } from '../../components/BakeryLoader';
 
@@ -58,7 +58,7 @@ const leadTimeFact = (days: number | string) => (Number(days) === 1 ? 'Order 1 d
 
 function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   const queryClient = useQueryClient();
-  const online = useOnline();
+  const saveSettings = useInstantSettings(shopId);
   const values = data.settings;
   const form = useForm({
     initialValues: {
@@ -92,9 +92,10 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
     },
   });
 
-  const save = useMutation({
-    mutationFn: (details: typeof form.values) =>
-      saveSettings(shopId, {
+  const save = (details: typeof form.values) => {
+    form.resetDirty(details);
+    void saveSettings(
+      {
         policies_text: details.policies,
         default_pickup_address: details.pickupAddress.trim(),
         delivery_on: details.deliveryOn ? 'TRUE' : 'FALSE',
@@ -115,35 +116,22 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         cta_title: details.ctaTitle.trim(),
         cta_text: details.ctaText.trim(),
         cta_button: details.ctaButton.trim(),
-      }),
-    onSuccess: (saved, details) => {
-      form.resetDirty(details);
-      queryClient.setQueryData(settingsKey(shopId), saved);
-      // The Schedule screen shows which days are too soon, so it needs the new notice period.
-      void queryClient.invalidateQueries({ queryKey: scheduleKey(shopId) });
-      showSaved('Storefront details saved');
-    },
-  });
+      },
+      'Save storefront details',
+    );
+    // The Schedule screen shows which days are too soon, so it needs the new notice period. Its reload waits for the save.
+    void queryClient.invalidateQueries({ queryKey: scheduleKey(shopId) });
+    showInstantSaved('Storefront details saved');
+  };
 
   return (
     <DetailsPage
       save={{
         label: 'Save storefront details',
-        onSubmit: form.onSubmit((submitted) => save.mutate(submitted)),
+        onSubmit: form.onSubmit(save),
         dirty: form.isDirty(),
-        saving: save.isPending,
-        disabled: !online,
+        saving: false,
       }}
-      feedback={
-        <>
-          {save.isError && (
-            <Alert color={STATUS_COLOR.error} title="Couldn’t save your storefront details">
-              {errorText(save.error)}
-            </Alert>
-          )}
-          {!online && <Text size="sm">You’re offline. Connect to the internet to save changes.</Text>}
-        </>
-      }
     >
       <Stack gap="section">
         <Stack gap="sm" component="section" aria-label="Top of your storefront">
@@ -345,7 +333,9 @@ function FaqForm({ shopId, item, onDone }: { shopId: string; item: FaqRecord | n
       answer: (value) => (value.trim() === '' ? 'Add the answer.' : null),
     },
   });
-  const save = useMutation({
+  const saveInstantly = useInstantSave(shopId);
+  // A new question waits for the Sheet, which gives it its ID.
+  const add = useMutation({
     mutationFn: (change: FaqChange) => saveFaq(shopId, change),
     onSuccess: (data) => {
       queryClient.setQueryData(faqKey(shopId), data);
@@ -353,18 +343,30 @@ function FaqForm({ shopId, item, onDone }: { shopId: string; item: FaqRecord | n
       onDone();
     },
   });
+  const submit = (values: typeof form.values) => {
+    const change = { question: values.question.trim(), answer: values.answer.trim(), active: values.active };
+    if (!item) {
+      add.mutate(change);
+      return;
+    }
+    void saveInstantly({
+      action: 'faq.save',
+      payload: { faq: { faqId: item.faqId, ...change } },
+      label: `Edit question “${change.question}”`,
+      items: [`faq:${item.faqId}`],
+      patches: [
+        patch<FaqData>(faqKey(shopId), (old) => ({
+          ...old,
+          faq: old.faq.map((f) => (f.faqId === item.faqId ? { ...f, ...change } : f)),
+        })),
+      ],
+    });
+    showInstantSaved('Question saved');
+    onDone();
+  };
+  const offlineAdd = !item && !online;
   return (
-    <form
-      onSubmit={form.onSubmit((values) =>
-        save.mutate({
-          ...(item ? { faqId: item.faqId } : {}),
-          question: values.question.trim(),
-          answer: values.answer.trim(),
-          active: values.active,
-        }),
-      )}
-      noValidate
-    >
+    <form onSubmit={form.onSubmit(submit)} noValidate>
       <Stack gap="md">
         <TextInput label="Question" maxLength={200} {...form.getInputProps('question')} />
         <Textarea label="Answer" autosize minRows={3} maxLength={2000} {...form.getInputProps('answer')} />
@@ -373,38 +375,43 @@ function FaqForm({ shopId, item, onDone }: { shopId: string; item: FaqRecord | n
           description="Turn off to hide this question without deleting it."
           {...form.getInputProps('active', { type: 'checkbox' })}
         />
-        {save.isError && (
+        {add.isError && (
           <Alert color={STATUS_COLOR.error} title="Couldn’t save the question">
-            {errorText(save.error)}
+            {errorText(add.error)}
           </Alert>
         )}
-        {!online && <Text size="sm">You’re offline. Connect to the internet to save questions.</Text>}
-        <SheetSave label="Save question" saving={save.isPending} disabled={!online} />
+        {offlineAdd && <Text size="sm">You’re offline. Connect to the internet to add a question.</Text>}
+        <SheetSave label="Save question" saving={add.isPending} disabled={offlineAdd} />
       </Stack>
     </form>
   );
 }
 
 function FaqSection({ shopId }: { shopId: string }) {
-  const queryClient = useQueryClient();
   const online = useOnline();
+  const save = useInstantSave(shopId);
   const faq = useFaq(shopId);
   // undefined: sheet closed; null: adding a new question.
   const [editing, setEditing] = useState<FaqRecord | null | undefined>(undefined);
-  const reorder = useMutation({
-    mutationFn: (faqIds: string[]) => reorderFaq(shopId, faqIds),
-    onSuccess: (data) => {
-      queryClient.setQueryData(faqKey(shopId), data);
-      showSaved('Order saved');
-    },
-  });
   const items = faq.data?.faq ?? [];
   const move = (index: number, by: -1 | 1) => {
     const ids = items.map((item) => item.faqId);
     const [moved] = ids.splice(index, 1);
     if (moved === undefined) return;
     ids.splice(index + by, 0, moved);
-    reorder.mutate(ids);
+    const question = items[index]?.question ?? '';
+    void save({
+      action: 'faq.reorder',
+      payload: { faqIds: ids },
+      label: `Move question “${question}” ${by < 0 ? 'up' : 'down'}`,
+      items: ids.map((id) => `faq:${id}`),
+      patches: [
+        patch<FaqData>(faqKey(shopId), (old) => ({
+          ...old,
+          faq: ids.flatMap((id, sort) => old.faq.filter((f) => f.faqId === id).map((f) => ({ ...f, sort: sort + 1 }))),
+        })),
+      ],
+    });    showInstantSaved('Order saved');
   };
 
   return (
@@ -434,8 +441,7 @@ function FaqSection({ shopId }: { shopId: string }) {
         </Text>
       )}
       {items.length > 0 && (
-        <Box pos="relative">
-          <ContentBusy visible={reorder.isPending} label="Saving the new order" />
+        <Box>
           <Stack component="ul" gap="sm" p={0} m={0} style={{ listStyle: 'none' }}>
             {items.map((item, index) => (
               <Card component="li" key={item.faqId} withBorder padding="sm">
@@ -462,7 +468,7 @@ function FaqSection({ shopId }: { shopId: string }) {
                         variant="default"
                         size={44}
                         aria-label={`Move “${item.question}” up`}
-                        disabled={!online || index === 0}
+                        disabled={index === 0}
                         onClick={() => move(index, -1)}
                       >
                         <IconArrowUp aria-hidden size={20} />
@@ -471,7 +477,7 @@ function FaqSection({ shopId }: { shopId: string }) {
                         variant="default"
                         size={44}
                         aria-label={`Move “${item.question}” down`}
-                        disabled={!online || index === items.length - 1}
+                        disabled={index === items.length - 1}
                         onClick={() => move(index, 1)}
                       >
                         <IconArrowDown aria-hidden size={20} />
@@ -484,11 +490,6 @@ function FaqSection({ shopId }: { shopId: string }) {
           </Stack>
         </Box>
       )}
-      {reorder.isError && (
-        <Alert color={STATUS_COLOR.error} title="Couldn’t save the new order">
-          {errorText(reorder.error)}
-        </Alert>
-      )}
       {faq.data && (
         <Button
           variant="default"
@@ -500,7 +501,7 @@ function FaqSection({ shopId }: { shopId: string }) {
           Add a question
         </Button>
       )}
-      {faq.data && !online && <Text size="sm">You’re offline. Connect to the internet to change questions.</Text>}
+      {faq.data && !online && <Text size="sm">You’re offline. Connect to the internet to add a question.</Text>}
 
       <Drawer
         opened={editing !== undefined}

@@ -1,0 +1,61 @@
+import { execFile } from 'node:child_process';
+import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+const exec = promisify(execFile);
+const root = fileURLToPath(new URL('../', import.meta.url));
+const origin = 'https://shop.annathanfarms.com/';
+const manifestSchema = z.object({
+  id: z.string(),
+  start_url: z.string(),
+  scope: z.string(),
+  icons: z.array(z.object({ src: z.string() })),
+});
+
+describe('custom-domain production build', () => {
+  it('serves deployed assets and the Home Screen app from the domain root', async () => {
+    const workflow = await readFile(join(root, '.github/workflows/deploy.yml'), 'utf8');
+    const base = /^[ \t]+VITE_BASE:[ \t]*([^\r\n]+)$/m.exec(workflow)?.[1]?.trim();
+    if (!base) throw new Error('The deployment workflow must specify VITE_BASE.');
+
+    const outDir = await mkdtemp(join(tmpdir(), 'bakedesk-site-build-'));
+    try {
+      await exec(process.execPath, [
+        join(root, 'node_modules/vite/bin/vite.js'),
+        'build', '--outDir', outDir, '--emptyOutDir', '--logLevel', 'error',
+      ], {
+        cwd: root,
+        env: { ...process.env, NODE_ENV: 'production', VITE_BASE: base.replace('${{ github.event.repository.name }}', 'Bakedesk') },
+        timeout: 90_000,
+      });
+
+      const html = await readFile(join(outDir, 'index.html'), 'utf8');
+      const assets = [...html.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="([^"]+)"/g)]
+        .map((match) => match[1]!);
+      expect(assets).toEqual(expect.arrayContaining([
+        expect.stringMatching(/^\/assets\/.+\.js$/),
+        expect.stringMatching(/^\/assets\/.+\.css$/),
+        '/manifest.webmanifest',
+      ]));
+      for (const asset of assets) {
+        const url = new URL(asset, origin);
+        expect(url.origin).toBe(new URL(origin).origin);
+        await access(join(outDir, url.pathname));
+      }
+
+      const manifest = manifestSchema.parse(JSON.parse(await readFile(join(outDir, 'manifest.webmanifest'), 'utf8')));
+      expect(new URL(manifest.id, origin).href).toBe(origin);
+      expect(new URL(manifest.start_url, origin).href).toBe(`${origin}#/admin`);
+      expect(new URL(manifest.scope, origin).href).toBe(origin);
+      for (const icon of manifest.icons) await access(join(outDir, new URL(icon.src, origin).pathname));
+      await access(join(outDir, 'sw.js'));
+    } finally {
+      await rm(outDir, { recursive: true, force: true });
+    }
+  }, 120_000);
+});

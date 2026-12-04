@@ -9,6 +9,7 @@ import type { SettingsData } from '../../logic/contracts';
 import { buildShopTheme, DEFAULT_ACCENT, DEFAULT_TINT } from '../../logic/theme';
 import { resolveShopTheme } from '../../theme/ShopThemeProvider';
 import { saveSessionToken } from '../auth/session';
+import { saveQueue } from '../sync/saveQueue';
 import { AppearanceScreen } from './AppearanceScreen';
 
 const SHOP = `AKfycb${'b'.repeat(60)}`;
@@ -37,7 +38,11 @@ const screenAtRoute = (
 const renderScreen = (options: Parameters<typeof renderWithProviders>[1] = {}) => renderWithProviders(screenAtRoute, options);
 
 beforeEach(() => saveSessionToken(SHOP, SESSION_TOKEN));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  saveQueue.clear(SHOP);
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('AppearanceScreen', () => {
   it.each(['light', 'dark'] as const)('shows the saved color with a light and dark preview in %s mode', async (colorScheme) => {
@@ -60,12 +65,14 @@ describe('AppearanceScreen', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Save colors' }));
     expect(await screen.findByText('Colors saved')).toBeInTheDocument();
-    expect(sentRequests(shop).at(-1)).toMatchObject({
-      action: 'settings.save',
-      token: SESSION_TOKEN,
-      payload: { values: { accent_color: WHEAT } },
-    });
     expect(resolveShopTheme(undefined, SHOP).accent).toBe(WHEAT);
+    await waitFor(() =>
+      expect(sentRequests(shop).at(-1)).toMatchObject({
+        action: 'settings.save',
+        token: SESSION_TOKEN,
+        payload: { values: { accent_color: WHEAT } },
+      }),
+    );
   });
 
   it.each(['light', 'dark'] as const)('picks a background tint apart from the accent and saves both in %s mode', async (colorScheme) => {
@@ -158,17 +165,6 @@ describe('AppearanceScreen', () => {
     expect(await screen.findByText("Your Sheet's color couldn't be read")).toBeInTheDocument();
   });
 
-  it("shows the shop's own message when saving fails", async () => {
-    stubShop({
-      'settings.get': ok(settingsFor(DEFAULT_ACCENT)),
-      'settings.save': fail('BAD_REQUEST', 'accent_color: use a color like #4F5D2F.'),
-    });
-    renderScreen();
-    await userEvent.click(await screen.findByRole('button', { name: 'Use Terracotta' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save colors' }));
-    expect(await screen.findByText('accent_color: use a color like #4F5D2F.')).toBeInTheDocument();
-  });
-
   it('says when the shop script is out of date, with a way to try again', async () => {
     stubShop({ 'settings.get': fail('NOT_FOUND', 'This shop does not know that action. The shop script may be out of date.') });
     renderScreen();
@@ -176,14 +172,17 @@ describe('AppearanceScreen', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  it('keeps saving off while offline', async () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    stubShop({ 'settings.get': ok(settingsFor(DEFAULT_ACCENT)) });
+  it('saves colors while offline, changes the theme at once and holds the change to send later (D-134)', async () => {
+    const shop = stubShop({ 'settings.get': ok(settingsFor(DEFAULT_ACCENT)) });
     renderScreen();
     await userEvent.click(await screen.findByRole('button', { name: 'Use Terracotta' }));
-    expect(screen.getByText("You're offline. Connect to the internet to save your colors.")).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save colors' })).toBeDisabled();
-    vi.restoreAllMocks();
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Save colors' }));
+    expect(await screen.findByText('Colors saved')).toBeInTheDocument();
+    expect(resolveShopTheme(undefined, SHOP).accent).toBe(TERRACOTTA);
+    expect(screen.getByRole('button', { name: 'Reset to rust red' })).toBeEnabled();
+    expect(saveQueue.status(SHOP).pending[0]).toMatchObject({ action: 'settings.save', payload: { values: { accent_color: TERRACOTTA } } });
+    expect(sentRequests(shop).some((r) => r.action === 'settings.save')).toBe(false);
   });
 
   it("lets this device choose light, dark or the phone's own setting", async () => {

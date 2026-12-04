@@ -28,12 +28,18 @@ import {
   PAYMENT_METHODS,
   type EmailResult,
   type OrderDetail,
+  type OrdersListData,
   type OrderStatusData,
+  type OrderSummary,
   type PaymentMethod,
 } from '../../logic/orderContracts';
+import { statusAfterPayments } from '../../logic/payments';
+import { balanceDue } from '../../logic/totals';
 import { STATUS_COLOR } from '../../theme/shopTheme';
-import { addPayment, deletePayment, emailNote, ordersKey, paymentNotReceived, sendInvoice, setOrderStatus, siteUrl } from './ordersApi';
+import { addPayment, emailNote, ordersKey, paymentNotReceived, sendInvoice, siteUrl } from './ordersApi';
 import { SheetSave } from '../../components/SheetSave';
+import { patch, useInstantSave, type CachePatch } from '../sync/useInstantSave';
+import { editedSummary } from './orderForm';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 
@@ -44,6 +50,75 @@ interface Change {
   done: (status: OrderStatus) => string;
   /** What the customer email holds, for the notice. Defaults to the invoice. */
   emailed?: string;
+}
+
+export const orderDetailKey = (shopId: string, orderId: string) => [...ordersKey(shopId), 'detail', orderId];
+
+/** A payment shown before the Sheet gives it an ID; it can't be removed until the order reloads. */
+const UNSAVED_PAYMENT = 'unsaved-';
+
+interface OrderSave {
+  action: string;
+  payload: unknown;
+  label: string;
+  order: OrderDetail;
+  /** The order as the Sheet will hold it. */
+  next: OrderDetail;
+  /** Other items the script changes, such as goods whose stock moves. */
+  alsoChanges?: string[];
+}
+
+/**
+ * Saves a change to one order at once (D-134): the order page and every loaded Orders list show `next` now,
+ * and the save list sends it to the Sheet. Moving between list segments waits for the reload after it saves.
+ */
+export function useSaveOrder(shopId: string) {
+  const client = useQueryClient();
+  const save = useInstantSave(shopId);
+  return ({ action, payload, label, order, next, alsoChanges = [] }: OrderSave) => {
+    const requests = (next.status === 'Request' ? 1 : 0) - (order.status === 'Request' ? 1 : 0);
+    const summary = (old: OrderSummary): OrderSummary => ({
+      ...editedSummary(old, next),
+      status: next.status,
+      customerMarkedPaid: next.customerMarkedPaidAt !== '',
+      canceledByCustomer: next.canceledByCustomerAt !== '',
+      needsReminder: next.needsReminder,
+    });
+    const lists: CachePatch[] = client
+      .getQueryCache()
+      .findAll({ queryKey: [...ordersKey(shopId), 'list'] })
+      .map(({ queryKey }) =>
+        patch<OrdersListData>(queryKey, (old) => ({
+          ...old,
+          requestCount: Math.max(0, old.requestCount + requests),
+          orders: old.orders.map((row) => (row.orderId === order.orderId ? summary(row) : row)),
+        })),
+      );
+    return save({
+      action,
+      payload,
+      label,
+      items: [`orders:${order.orderId}`, ...alsoChanges.map((goodId) => `goods:${goodId}`)],
+      patches: [patch<OrderDetail>(orderDetailKey(shopId, order.orderId), () => next), ...lists],
+    });
+  };
+}
+
+/** The order after its payments change, with the status the shop script will work out. */
+function withPayments(order: OrderDetail, payments: OrderDetail['payments']): OrderDetail {
+  const sum = (list: OrderDetail['payments']) => list.reduce((total, payment) => total + payment.amount, 0);
+  // Like the script, count the Payments rows rather than the order's saved amount paid.
+  const before = sum(order.payments);
+  const after = sum(payments);
+  const status = statusAfterPayments(order.status, { total: order.total, deposit: order.depositRequired, before, after });
+  return { ...order, payments, amountPaid: after, balanceDue: balanceDue(order.total, after), status };
+}
+
+/** The script's warning about paying more than is owed; checked here so a payment can save at once. */
+function overpayWarnings(order: OrderDetail, cents: number): string[] {
+  if (order.total === null) return [];
+  const left = order.total - order.payments.reduce((sum, payment) => sum + payment.amount, 0);
+  return cents > left ? [`${formatCents(cents)} is more than the ${formatCents(Math.max(left, 0))} balance.`] : [];
 }
 
 /** Runs one change to the order, then reloads it and says what happened. */
@@ -63,7 +138,12 @@ function useOrderChange(shopId: string) {
     setNotice(message);
     refresh();
   };
-  return { change, notice, report };
+  // Instant saves already show the change, and the reload follows once the save list is empty.
+  const say = (message: string) => {
+    change.reset();
+    setNotice(message);
+  };
+  return { change, notice, report, say };
 }
 
 /** What's still owed toward the deposit or the total, for the amount field. */
@@ -81,9 +161,11 @@ function PaymentForm({
   shopId: string;
   order: OrderDetail;
   kind: PaymentKind;
+  /** `email` is undefined for a payment saved at once, which needs no reload. */
   onSaved: (status: OrderStatus, email: EmailResult | undefined) => void;
 }) {
   const online = useOnline();
+  const saveOrder = useSaveOrder(shopId);
   const owed = amountOwed(order, kind);
   const [amount, setAmount] = useState<string | number>(owed > 0 ? owed / 100 : '');
   const [method, setMethod] = useState<PaymentMethod>('venmo');
@@ -92,24 +174,47 @@ function PaymentForm({
   const canEmail = order.customerEmail !== '';
   const [email, setEmail] = useState(canEmail);
   const [amountError, setAmountError] = useState('');
+  const [localWarnings, setLocalWarnings] = useState<string[]>([]);
   const cents = Math.round(Number(amount) * 100);
+  // A receipt email waits for the Sheet; without one, the payment saves at once (D-134).
+  const emailing = email && canEmail;
+  const payload = (override: boolean) => ({
+    orderId: order.orderId,
+    amount: cents,
+    method,
+    date,
+    note: note.trim(),
+    override,
+    email: emailing,
+    siteUrl: siteUrl(),
+  });
   const save = useMutation({
-    mutationFn: (override: boolean) =>
-      addPayment(shopId, {
-        orderId: order.orderId,
-        amount: cents,
-        method,
-        date,
-        note: note.trim(),
-        override,
-        email: email && canEmail,
-        siteUrl: siteUrl(),
-      }),
+    mutationFn: (override: boolean) => addPayment(shopId, payload(override)),
     onSuccess: (result) => {
-      if (result.saved) onSaved(result.status, result.email);
+      if (result.saved) onSaved(result.status, result.email ?? 'off');
     },
   });
-  const warnings = save.data && !save.data.saved ? save.data.warnings : [];
+  const warnings = emailing ? (save.data && !save.data.saved ? save.data.warnings : []) : localWarnings;
+
+  const record = (override: boolean) => {
+    if (emailing) {
+      save.mutate(override);
+      return;
+    }
+    const found = override ? [] : overpayWarnings(order, cents);
+    setLocalWarnings(found);
+    if (found.length > 0) return;
+    const payment = { paymentId: `${UNSAVED_PAYMENT}${Date.now()}`, date: date || todayDate(), amount: cents, method, note: note.trim() };
+    const next = { ...withPayments(order, [...order.payments, payment]), customerMarkedPaidAt: '' };
+    void saveOrder({
+      action: 'orders.addPayment',
+      payload: payload(override),
+      label: `Record a ${formatCents(cents)} payment on order ${order.orderNumber}`,
+      order,
+      next,
+    });
+    onSaved(next.status, undefined);
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -118,7 +223,7 @@ function PaymentForm({
       return;
     }
     setAmountError('');
-    save.mutate(false);
+    record(false);
   };
 
   return (
@@ -136,6 +241,7 @@ function PaymentForm({
           onChange={(value) => {
             setAmount(value);
             save.reset();
+            setLocalWarnings([]);
           }}
           error={amountError || undefined}
         />
@@ -162,7 +268,7 @@ function PaymentForm({
                   {warning}
                 </Text>
               ))}
-              <Button variant="light" loading={save.isPending} disabled={!online} onClick={() => save.mutate(true)}>
+              <Button variant="light" loading={save.isPending} disabled={emailing && !online} onClick={() => record(true)}>
                 Save anyway
               </Button>
             </Stack>
@@ -173,7 +279,10 @@ function PaymentForm({
             {errorText(save.error)}
           </Alert>
         )}
-        <SheetSave label="Save payment" saving={save.isPending} disabled={!online} />
+        {emailing && !online && (
+          <Text size="sm">You’re offline. Turn off the receipt email to save the payment now, or save it when you’re back online.</Text>
+        )}
+        <SheetSave label="Save payment" saving={save.isPending} disabled={emailing && !online} />
       </Stack>
     </form>
   );
@@ -205,7 +314,8 @@ const nowStatus = (status: OrderStatus) => `The order is now ${status}.`;
  */
 export function useOrderActions(shopId: string, order: OrderDetail) {
   const online = useOnline();
-  const { change, notice, report } = useOrderChange(shopId);
+  const { change, notice, report, say } = useOrderChange(shopId);
+  const saveOrder = useSaveOrder(shopId);
   const [paying, setPaying] = useState<PaymentKind>();
   const [changingStatus, setChangingStatus] = useState(false);
   // A bottom sheet rather than a dropdown Menu: Menu's positioning code would add 12 KB to the admin's first load.
@@ -285,8 +395,20 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
     </Button>
   );
 
-  const setStatus = (status: OrderStatus) =>
-    change.mutate({ run: () => setOrderStatus(shopId, order.orderId, status), done: nowStatus });
+  const setStatus = (status: OrderStatus) => {
+    const restoring = status !== 'Canceled' && order.status === 'Canceled';
+    const canceling = status === 'Canceled' && order.status !== 'Canceled';
+    void saveOrder({
+      action: 'orders.setStatus',
+      payload: { orderId: order.orderId, status },
+      label: `Change order ${order.orderNumber} to ${status}`,
+      order,
+      next: { ...order, status, ...(restoring ? { canceledByCustomerAt: '' } : {}) },
+      // Canceling gives the order's goods back to stock, and restoring takes them again.
+      alsoChanges: canceling || restoring ? order.lines.flatMap((line) => line.goodId ?? []) : [],
+    });
+    say(nowStatus(status));
+  };
 
   const confirmCancel = () =>
     modals.openConfirmModal({
@@ -303,8 +425,20 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
       children: <Text size="sm">{`The ${formatCents(amount)} payment comes off the order, and the status moves back if it no longer covers the deposit or total.`}</Text>,
       labels: { confirm: 'Remove payment', cancel: 'Keep it' },
       confirmProps: { color: STATUS_COLOR.error },
-      onConfirm: () =>
-        change.mutate({ run: () => deletePayment(shopId, order.orderId, paymentId), done: (status) => `Payment removed. ${nowStatus(status)}` }),
+      onConfirm: () => {
+        const next = withPayments(
+          order,
+          order.payments.filter((payment) => payment.paymentId !== paymentId),
+        );
+        void saveOrder({
+          action: 'orders.deletePayment',
+          payload: { orderId: order.orderId, paymentId },
+          label: `Remove the ${formatCents(amount)} payment from order ${order.orderNumber}`,
+          order,
+          next,
+        });
+        say(`Payment removed. ${nowStatus(next.status)}`);
+      },
     });
 
   const primary = (() => {
@@ -320,19 +454,19 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
         );
       case 'Pending Deposit':
         return (
-          <Button onClick={() => setPaying('Record deposit')} disabled={!online}>
+          <Button onClick={() => setPaying('Record deposit')}>
             Record deposit
           </Button>
         );
       case 'Confirmed':
         return (
-          <Button onClick={() => setPaying('Mark as paid')} disabled={!online}>
+          <Button onClick={() => setPaying('Mark as paid')}>
             Mark as paid
           </Button>
         );
       case 'Paid':
         return (
-          <Button onClick={() => setStatus('Complete')} disabled={!online} loading={busy}>
+          <Button onClick={() => setStatus('Complete')}>
             Mark complete
           </Button>
         );
@@ -363,7 +497,6 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
           {order.status === 'Pending Deposit' && (
             <Button
               variant="default"
-              disabled={!online}
               onClick={() => {
                 setMoreOpen(false);
                 setPaying('Mark as paid');
@@ -374,7 +507,6 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
           )}
           <Button
             variant="default"
-            disabled={!online}
             onClick={() => {
               setMoreOpen(false);
               setChangingStatus(true);
@@ -386,7 +518,6 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
             <Button
               variant="light"
               color={STATUS_COLOR.error}
-              disabled={!online}
               onClick={() => {
                 setMoreOpen(false);
                 confirmCancel();
@@ -397,7 +528,9 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
           )}
         </Stack>
       </Drawer>
-      {!online && <Text size="sm">You’re offline. Connect to the internet to record payments or change the status.</Text>}
+      {!online && (order.status === 'Request' || order.customerMarkedPaidAt) && (
+        <Text size="sm">You’re offline. Sending the invoice and customer emails waits until you’re back online.</Text>
+      )}
       {notice && (
         <Alert color={STATUS_COLOR.success} role="status">
           {notice}
@@ -416,7 +549,9 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
             kind={paying}
             onSaved={(status, email) => {
               setPaying(undefined);
-              report(`Payment recorded. ${nowStatus(status)}${emailNote(email, 'a receipt')}`);
+              const message = `Payment recorded. ${nowStatus(status)}${emailNote(email, 'a receipt')}`;
+              if (email === undefined) say(message);
+              else report(message);
             }}
           />
         )}
@@ -438,7 +573,7 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
       variant="subtle"
       size={44}
       aria-label={`Remove the ${formatCents(amount)} payment`}
-      disabled={!online || busy}
+      disabled={paymentId.startsWith(UNSAVED_PAYMENT)}
       onClick={() => confirmRemovePayment(paymentId, amount)}
     >
       <IconTrash aria-hidden size={20} />

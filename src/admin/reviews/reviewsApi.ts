@@ -1,4 +1,4 @@
-/** Customer reviews (SF-R10), read, shown and deleted through the shop script. */
+/** Customer reviews (SF-R10), read through the shop script. Showing and deleting go on the save list (D-134). */
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
 import { reviewsListDataSchema } from '../../logic/reviewContracts';
@@ -19,10 +19,3 @@ export const reviewsQuery = (shopId: string) =>
 export function useReviews(shopId: string) {
   return useQuery(reviewsQuery(shopId));
 }
-
-/** Each replies with the whole list, best stars first. */
-export const showReview = async (shopId: string, reviewId: string, shown: boolean) =>
-  (await adminCall(shopId, 'reviews.show', { schema: reviewsListDataSchema, payload: { reviewId, shown } })).data;
-
-export const deleteReview = async (shopId: string, reviewId: string) =>
-  (await adminCall(shopId, 'reviews.delete', { schema: reviewsListDataSchema, payload: { reviewId } })).data;

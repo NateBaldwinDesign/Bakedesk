@@ -3,7 +3,6 @@ import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
 import { ApiError } from '../../api/client';
 import { routeDataSchema } from '../../logic/routeContracts';
 import { scheduleDataSchema } from '../../logic/scheduleContracts';
-import { blockedDataSchema } from '../../logic/setupContracts';
 import { adminCall } from '../auth/authApi';
 
 export const scheduleKey = (shopId: string, month?: string) => (month ? ['schedule', shopId, month] : ['schedule', shopId]);
@@ -38,9 +37,6 @@ export interface BlockChange {
   reason: string;
   remove: boolean;
 }
-
-export const saveBlockedDate = async (shopId: string, change: BlockChange) =>
-  (await adminCall(shopId, 'blocked.save', { schema: blockedDataSchema, payload: change })).data;
 
 export const routeKey = (shopId: string, date: string) => ['route', shopId, date] as const;
 

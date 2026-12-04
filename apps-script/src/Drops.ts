@@ -10,8 +10,10 @@ import {
   dropsSavePayload,
   dropsUploadPhotoPayload,
   type Drop,
+  type DropColors,
   type DropsListData,
 } from '../../src/logic/dropContracts';
+import type { ShopTheme } from '../../src/logic/contracts';
 import { dropDatesProblem, dropsOverlap, dropState } from '../../src/logic/drops';
 import { photoUrlFor } from '../../src/logic/drive';
 import { boolCell, dateCell, textCell } from '../../src/logic/sheetCells';
@@ -21,6 +23,7 @@ import { itemsByOrder, orderRow } from './Orders';
 import { shopToday } from './Schedule';
 import { clearStorefrontCache, readSettings } from './Settings';
 import { shopFolder } from './DriveFolders';
+import { normalizeAccent, normalizeTint, shopTheme } from './Theme';
 import { appendRow, logLine, logSkipped, newId, parsePayload, readTable, updateRow } from './Table';
 
 const goodsCell = textCell.transform((text, ctx) => {
@@ -44,7 +47,24 @@ const dropRow = z.object({
   goods_json: goodsCell,
   ended: boolCell,
   photo_file_id: textCell,
+  accent_color: textCell,
+  tint_color: textCell,
+  exact_buttons_light: boolCell,
+  exact_buttons_dark: boolCell,
 });
+
+/** The drop's own colors from its row (DR-02). A blank or unreadable accent means the shop's colors. */
+function rowColors(row: z.infer<typeof dropRow>): DropColors | null {
+  const accent = normalizeAccent(row.accent_color);
+  if (accent === null) return null;
+  return { accent, tint: normalizeTint(row.tint_color) ?? 'none', exactLight: row.exact_buttons_light, exactDark: row.exact_buttons_dark };
+}
+
+/** The theme built from a drop's own colors, or null when it uses the shop's (DR-02). */
+export function dropTheme(env: ShopEnv, drop: Drop): ShopTheme | null {
+  const colors = drop.colors;
+  return colors ? shopTheme(env, colors.accent, colors.tint, { light: colors.exactLight, dark: colors.exactDark }) : null;
+}
 
 /** Every drop the Sheet holds, newest pickup first. Rows BakeDesk can't read are noted in the Log. */
 export function readDrops(env: ShopEnv, action: string): Drop[] {
@@ -61,6 +81,7 @@ export function readDrops(env: ShopEnv, action: string): Drop[] {
       goods: row.goods_json,
       ended: row.ended,
       photoUrl: photoUrlFor(row.photo_file_id),
+      colors: rowColors(row),
     }))
     .sort((a, b) => b.pickupDate.localeCompare(a.pickupDate));
 }
@@ -134,6 +155,10 @@ export function saveDrop(payload: unknown, env: ShopEnv): DropsListData {
       closes_on: input.closesOn,
       goods_json: JSON.stringify(input.goods),
       ended: input.ended,
+      accent_color: input.colors ? (normalizeAccent(input.colors.accent) ?? '') : '',
+      tint_color: input.colors ? (normalizeTint(input.colors.tint) ?? '') : '',
+      exact_buttons_light: input.colors?.exactLight ?? false,
+      exact_buttons_dark: input.colors?.exactDark ?? false,
       updated_at: now,
     };
     if (existing) updateRow(env, 'Drops', 'drop_id', existing.dropId, values);

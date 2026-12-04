@@ -9,6 +9,7 @@ import type { SettingsData } from '../../logic/contracts';
 import type { Review } from '../../logic/reviewContracts';
 import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
 import { saveSessionToken } from '../auth/session';
+import { saveQueue } from '../sync/saveQueue';
 import { ReviewsScreen } from './ReviewsScreen';
 
 const SHOP = `AKfycb${'r'.repeat(60)}`;
@@ -42,6 +43,7 @@ beforeEach(() => {
   saveSessionToken(SHOP, SESSION_TOKEN);
 });
 afterEach(() => {
+  saveQueue.clear(SHOP);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -70,8 +72,9 @@ describe('Reviews (SF-R10)', () => {
     });
     renderAt();
     await userEvent.click(await screen.findByRole('switch', { name: 'Show on storefront' }));
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Show on storefront' })).toBeChecked());
-    expect(sentRequests(mock).find((r) => r.action === 'reviews.show')?.payload).toEqual({ reviewId: 'r1', shown: true });
+    expect(screen.getByRole('switch', { name: 'Show on storefront' })).toBeChecked();
+    expect(screen.getByText(/1 of 6 shown/)).toBeInTheDocument();
+    await waitFor(() => expect(sentRequests(mock).find((r) => r.action === 'reviews.show')?.payload).toEqual({ reviewId: 'r1', shown: true }));
   });
 
   it('stops a 7th review being shown', async () => {
@@ -94,7 +97,8 @@ describe('Reviews (SF-R10)', () => {
     expect(sentRequests(mock).some((r) => r.action === 'reviews.delete')).toBe(false);
     await userEvent.click(await screen.findByRole('button', { name: 'Delete review' }));
     expect(await screen.findByText(/No reviews yet/)).toBeInTheDocument();
-    expect(sentRequests(mock).find((r) => r.action === 'reviews.delete')?.payload).toEqual({ reviewId: 'r1' });
+    expect(screen.getByText('Review deleted')).toBeInTheDocument();
+    await waitFor(() => expect(sentRequests(mock).find((r) => r.action === 'reviews.delete')?.payload).toEqual({ reviewId: 'r1' }));
   });
 
   it('turns taking reviews off', async () => {
@@ -107,8 +111,8 @@ describe('Reviews (SF-R10)', () => {
     const toggle = await screen.findByRole('switch', { name: /Take reviews/ });
     expect(toggle).toBeChecked();
     await userEvent.click(toggle);
-    await waitFor(() => expect(screen.getByRole('switch', { name: /Take reviews/ })).not.toBeChecked());
-    expect(sentRequests(mock).find((r) => r.action === 'settings.save')?.payload).toEqual({ values: { reviews_on: 'FALSE' } });
+    expect(screen.getByRole('switch', { name: /Take reviews/ })).not.toBeChecked();
+    await waitFor(() => expect(sentRequests(mock).find((r) => r.action === 'settings.save')?.payload).toEqual({ values: { reviews_on: 'FALSE' } }));
   });
 
   it('shows loading, then a friendly error with Try again', async () => {
@@ -119,12 +123,14 @@ describe('Reviews (SF-R10)', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  it('disables changes when offline', async () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    stubShop({ 'settings.get': ok(settings()), 'reviews.list': ok({ reviews: [review()] }) });
+  it('shows a review while offline and holds the change to send later (D-134)', async () => {
+    const mock = stubShop({ 'settings.get': ok(settings()), 'reviews.list': ok({ reviews: [review()] }) });
     renderAt();
-    expect(await screen.findByText(/You’re offline/)).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Show on storefront' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
+    const toggle = await screen.findByRole('switch', { name: 'Show on storefront' });
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await userEvent.click(toggle);
+    expect(screen.getByRole('switch', { name: 'Show on storefront' })).toBeChecked();
+    expect(saveQueue.status(SHOP).pending[0]).toMatchObject({ action: 'reviews.show', payload: { reviewId: 'r1', shown: true }, items: ['reviews:r1'] });
+    expect(sentRequests(mock).some((r) => r.action === 'reviews.show')).toBe(false);
   });
 });

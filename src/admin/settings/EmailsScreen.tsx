@@ -12,7 +12,7 @@ import {
   Title,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ApiError, friendlyError } from '../../api/client';
 import { EditPage, type EditPageSave } from '../../components/EditPage';
@@ -34,8 +34,9 @@ import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
 import { BackToMore } from './BackToMore';
 import classes from './EmailsScreen.module.css';
-import { saveSettings, sendTestEmail, settingsKey, useShopSettings } from './settingsApi';
-import { showSaved } from '../../components/savedToast';
+import { sendTestEmail, useInstantSettings, useShopSettings } from './settingsApi';
+import { showInstantSaved } from '../../components/savedToast';
+import { saveQueue } from '../sync/saveQueue';
 import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => {
@@ -171,7 +172,7 @@ function EmailPreview({ data, values }: { data: SettingsData; values: EmailValue
 }
 
 function EmailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
-  const queryClient = useQueryClient();
+  const saveSettings = useInstantSettings(shopId);
   const online = useOnline();
   const saved = emailChoices(data.settings);
   const form = useForm<EmailValues>({
@@ -186,37 +187,33 @@ function EmailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
     },
     validate: { customColor: (value, values) => (values.background === 'custom' && !validColor(value) ? 'Use # and six letters or numbers.' : null) },
   });
-  const save = useMutation({
-    mutationFn: (values: EmailValues) =>
-      saveSettings(shopId, {
+  const save = (values: EmailValues) => {
+    form.resetDirty(values);
+    void saveSettings(
+      {
         email_header_style: values.headerStyle,
         email_header_color: values.headerColor,
         email_button_color: values.buttonColor,
         email_signoff: values.signoff.trim(),
         email_background: backgroundSetting(values),
-      }),
-    onSuccess: (result, values) => {
-      form.resetDirty(values);
-      queryClient.setQueryData(settingsKey(shopId), result);
-      showSaved('Emails saved');
+      },
+      'Save emails',
+    );
+    showInstantSaved('Emails saved');
+  };
+  const test = useMutation({
+    mutationFn: async () => {
+      // The test uses the saved look, so send any waiting changes first.
+      await saveQueue.waitUntilSent(shopId);
+      return sendTestEmail(shopId);
     },
   });
-  const test = useMutation({ mutationFn: () => sendTestEmail(shopId) });
   const dirty = form.isDirty();
 
   return (
     <EmailsPage
-      save={{ label: 'Save emails', onSubmit: form.onSubmit((values) => save.mutate(values)), dirty, saving: save.isPending, disabled: !online }}
-      feedback={
-        <>
-          {save.isError && (
-            <Alert color={STATUS_COLOR.error} title="Couldn’t save your emails">
-              {errorText(save.error)}
-            </Alert>
-          )}
-          {!online && <Text size="sm">You’re offline. Connect to the internet to save changes or send a test.</Text>}
-        </>
-      }
+      save={{ label: 'Save emails', onSubmit: form.onSubmit(save), dirty, saving: false }}
+      feedback={!online && <Text size="sm">You’re offline. Connect to the internet to send a test email.</Text>}
     >
       <Stack gap="section">
         <Stack gap="lg">

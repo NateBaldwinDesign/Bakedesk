@@ -46,7 +46,7 @@ GH_TOKEN="$(gh auth token --user NateBaldwinDesign)" sh -c 'printf "VITE_SHOP_UR
 
 The finished file has two lines: `VITE_SHOP_URL=` followed by your full shop link (about 110 characters, no `...` in it), and `VITE_GOOGLE_CLIENT_ID=` followed by your full client ID. The example values in the table above are only shapes; pasting them in shows "This site isn't linked to your shop yet".
 
-The site lives at `https://natebaldw.in/Bakedesk/` (your custom domain), so Google needs the origin `https://natebaldw.in`, not a `github.io` address.
+Before the custom-domain cutover below, the site lives at `https://natebaldw.in/Bakedesk/`, so Google needs the origin `https://natebaldw.in`, not a `github.io` address. After the cutover, also authorize `https://shop.annathanfarms.com`. Keep the old origin and your local origins.
 
 ### 🔧 Get the Google client ID (free, no billing)
 
@@ -106,16 +106,22 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
    Script 0.51.0 needs steps 1 to 4: the new `appsscript.json` adds permission to manage your calendars, so run `authorize` and approve it. Then turn on **Settings > Google Calendar** to put confirmed orders and drops on your calendar (D-122). For delivery routes, set your **Pickup address** under **Settings > Storefront content**; routes start and end there.
    Script 0.52.0 needs steps 1 and 4, then run `setup` once: it adds the `admin_emails` row to your Settings tab, so a second Google account can sign in (see **Let a second person sign in** below). Up to 6 devices now stay signed in (D-124).
    Script 0.54.0 needs only steps 1 and 4: on **Goods**, tap **Select** to pick several goods and change them all at once (D-129).
+   Script 0.55.0 needs only steps 1 and 4: your email and phone no longer go out with the storefront's public data (D-130). The website already hides them; this version stops sending them.
+   Script 0.56.0 needs steps 1 and 4, then run `setup` once (step 5): it adds four color columns to the **Drops** tab, so a drop can have its own colors (**Use special colors for this drop** in the drop editor, D-131).
+   Script 0.57.0 needs only steps 1 and 4: with instant saves, the script turns down a change to something that was changed on another device in the meantime, so one device can't quietly undo another's work (D-134).
 5. Run `setup` once (or tap **Set up my Sheet** if the app shows it), so your Sheet gets any new tabs or columns.
    Script 0.27.0 needs this step: `setup` adds two Orders columns and turns on the daily customer reminders (8 am). Choose which reminders to send under **Settings > Alerts > Customer reminders**.
    Script 0.32.0 needs this step too: `setup` adds the **Drops** tab and a `drop_id` column on Orders. Until you run it, the script stops with a message about a missing tab.
    Script 0.33.0 needs this step too: `setup` adds the **Messages** tab for customers' messages (Settings > Messages).
    Script 0.35.0 needs this step too: `setup` adds the **Tags** tab and two Goods columns (`tag_ids`, `show_ingredients`) for **Settings > Categories and tags**. Until you run it, the script stops with a message about a missing tab or column.
    Script 0.37.0 needs this step too: `setup` adds a `photo_file_id` column on **Drops** (for the drop photo) and the `storefront_requests` setting. From this version, one drop runs at a time and leads the storefront, and outside a drop customers order by message. Until you run it, the script stops with a message about a missing column.
+   Script 0.56.0 needs this step too: `setup` adds `accent_color`, `tint_color`, `exact_buttons_light` and `exact_buttons_dark` on **Drops**, for a drop's own colors. Until you run it, drops keep your shop's colors.
 
 **Alerts (optional):** in the app, open **Settings > Alerts**. Turn on **Email me**, then tap **Save alerts** (this also stores the site address the alert links use; tap it again if the site moves). Then tap **Send a test alert**. Alerts come by email only (D-113). To text a customer, open their order and tap **Text a reminder** or **Text**; it opens Messages on your phone with the text filled in.
 
 **Print from your Sheet (optional):** `setup` adds two tabs, **Report: Open Orders** and **Report: Bake List**. Each one shows the next 7 days. To see other dates, type them in B3 (From) and B4 (To); type TRUE in B5 or B6 to include requests or complete orders. Then use **File > Print** in Google Sheets. If a report tab stops working, delete it and run `setup` again for a fresh copy. The app's **Print** tab does the same with more options.
+
+**Instant saves:** most changes in the app show at once and are sent to your Sheet in the background. The top of the app says **Saving…** while they go, **N unsent** while you're offline (they're sent when you're back), and **N didn't save** if one couldn't be saved; tap it to see why and try again. Wait for **Saving…** to finish before you sign out. New items, emails, invoices and photos still wait for your Sheet (D-134).
 
 **When changes show up:** a save in the app shows on your other open tabs and on the storefront right away. The saved message says **Updating your storefront…** and then **Your storefront is up to date.** once customers see it (D-114). An open storefront on another device checks for changes every 30 seconds. Changes typed straight into the Sheet can take up to about a minute, because the script keeps a 1-minute copy of the storefront.
 
@@ -198,5 +204,58 @@ The app name comes from `displayName` in `package.json`.
 
 ## Deploy
 
-1. 🔧 In the GitHub repository, open Settings > Pages and set Source to "GitHub Actions". (Done.)
-2. Merge to `main`. `.github/workflows/deploy.yml` runs `npm run verify` and publishes `dist/` to `https://natebaldw.in/Bakedesk/`. Pull requests run the same checks without deploying.
+1. In the GitHub repository, open **Settings > Pages** and set **Source** to **GitHub Actions**. (Done.)
+2. Publish changes to `main`. `.github/workflows/deploy.yml` runs `npm run verify` and publishes `dist/` to the address configured in **Settings > Pages**. Pull requests run the same checks without deploying.
+
+### Move BakeDesk to shop.annathanfarms.com (owner cutover pending)
+
+The local deployment change is prepared for `https://shop.annathanfarms.com/`, with no `/Bakedesk/` after the domain. It has not been committed, pushed or deployed, and no account settings have been changed. The workflow now uses `VITE_BASE: /`. Until you complete this cutover, the published site stays at its existing address.
+
+Use a GitHub Pages custom domain, not GoDaddy forwarding or URL masking. The new address stays in the address bar because it serves BakeDesk directly. This uses the existing free GitHub Pages hosting; no new service or package is needed. Leave the separate personal site's repository settings and all DNS records for `natebaldw.in` alone. Leave `annathanfarms.com`'s root, `www`, email records and nameservers alone too.
+
+**Before starting:** the checkout contains other unfinished changes. Review the domain-related changes in `.github/workflows/deploy.yml`, `tools/site-build.test.ts` and these docs separately; do not publish unrelated work by accident. Run `npm run verify` on the version you intend to publish and resolve any failures before changing the live domain. Changing the repository's domain and publishing the root-path build are one cutover: either change on its own can temporarily leave BakeDesk unavailable. Do not publish the root-path build and leave the existing `/Bakedesk/` deployment in place.
+
+1. Open **Google Cloud > Google Auth Platform > Clients** and select the existing BakeDesk web client.
+2. Under **Authorized JavaScript origins**, add `https://shop.annathanfarms.com`.
+3. Click **Save**. Keep all existing origins; leave the client ID, client secret and redirect URI settings alone.
+   **Having trouble?** Enter only the origin: no trailing path, `/Bakedesk/` or `#/admin`. This needs no new client ID or shop script update.
+4. Before assigning the domain, follow [GitHub's domain verification instructions](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/verifying-your-custom-domain-for-github-pages) for `shop.annathanfarms.com`, using the account that owns the BakeDesk repository. Add the exact TXT name and value GitHub supplies in GoDaddy, and keep that record afterward. Do not invent the verification value or verify a different account's domain.
+5. Open [BakeDesk's Pages settings](https://github.com/NateBaldwinDesign/Bakedesk/settings/pages).
+6. Under **Custom domain**, enter `shop.annathanfarms.com` and click **Save**.
+   **Having trouble?** The DNS check can fail until you add the next record. Change only this repository, not the personal website repository. This project deploys with GitHub Actions, so no repository `CNAME` file is needed.
+7. Commit the reviewed domain preparation with `DOMAIN-01` first in the message.
+8. Push that commit to `main` to start **Verify and deploy**.
+9. In GoDaddy, open **Domain Portfolio > annathanfarms.com > DNS**.
+10. Select **Add New Record** and enter:
+
+    | Field | Value |
+    | --- | --- |
+    | Type | `CNAME` |
+    | Name | `shop` |
+    | Value | `natebaldwindesign.github.io` |
+    | TTL | Default / 1 hour |
+
+11. Click **Save**.
+    **Having trouble?** The value is a hostname only: no `https://`, repository name or path. If a record or forwarding rule already uses `shop`, review and replace only that conflicting entry. Do not add wildcard records or change nameservers. If GoDaddy says another provider manages the DNS, add this same record at that provider instead.
+12. Open **GitHub > Actions > Verify and deploy** and confirm the run for your commit succeeds.
+    **Having trouble?** A failed run has not published the prepared build. Open the failed job's log and fix the reported problem before continuing.
+13. Return to **BakeDesk > Settings > Pages** and wait for the DNS check and HTTPS certificate to become ready.
+    **Having trouble?** DNS changes can take up to 48 hours to reach everyone. HTTPS may not be ready immediately. Confirm the record is for `shop`, points directly to `natebaldwindesign.github.io`, and has no conflicting forwarding rule.
+14. Select **Enforce HTTPS**.
+15. Open `https://shop.annathanfarms.com/` in Safari and check that the storefront, photos and links load without a certificate warning.
+16. Open `https://shop.annathanfarms.com/#/admin` and sign in again.
+    **Having trouble?** Sign-in and cart data do not transfer from the old domain. An origin error means the new origin was not saved on the same Google client whose ID is in `GOOGLE_CLIENT_ID`.
+17. Open **Settings > Alerts** and save the existing choices again. This updates the stored site address for future alerts and reminders.
+18. If Google Calendar is enabled, open **Settings > Google Calendar** and save its existing choices again to refresh the calendar links too.
+19. On iPhone, open the new admin address in Safari and use **Share > Add to Home Screen** for a new installation. The old installation stays tied to the old address; its sign-in, cached data and settings do not move.
+
+**After the cutover:** use these script downloads instead of the old `natebaldw.in/Bakedesk/script/` links elsewhere in this guide:
+
+- `https://shop.annathanfarms.com/script/shop.gs`
+- `https://shop.annathanfarms.com/script/appsscript.json`
+
+The domain change alone does not require replacing your Apps Script code, running `setup`, changing `SHOP_URL`, or moving any Sheet or Drive data.
+
+**Owner checks:** check the storefront, an existing customer order link and baker sign-in in Safari and the new iPhone Home Screen app, in light and dark mode. Check larger text and the notch/home-bar spacing. Confirm `https://natebaldw.in/` still shows the personal website. Check new alert and calendar links use the shop domain; old links already sent to customers are not rewritten by this change.
+
+Sources: [GitHub project-specific custom domains](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/about-custom-domains-and-github-pages), [GitHub domain and HTTPS setup](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site), [GoDaddy CNAME records](https://www.godaddy.com/help/add-a-cname-record-19236).

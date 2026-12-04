@@ -99,7 +99,7 @@ describe('cartLines and cartEstimate', () => {
 
 describe('the drop order (BK-02)', () => {
   const drop = (dropId: string, goodIds: string[]) => ({
-    dropId, name: dropId, message: '', state: 'open' as const, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07', photoUrl: '', featured: [],
+    dropId, name: dropId, message: '', state: 'open' as const, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07', photoUrl: '', featured: [], theme: null,
     goods: goodIds.map((goodId) => good({ goodId })),
   });
   const drops = [drop('d1', ['g1', 'g2']), drop('d2', ['g3'])];

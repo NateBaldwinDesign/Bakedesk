@@ -1,5 +1,13 @@
 # Changelog
 
+## Shop script 0.57.0
+
+- Instant saves (D-134): the script refuses a change to something that was changed on another device after this one loaded it, and says so. Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed.
+
+## Shop script 0.56.0
+
+- A drop can have its own colors (D-131). Adds four columns to the **Drops** tab. Paste the new script, update the deployment (**Deploy > Manage deployments > Edit > New version**), then run `setup` once.
+
 ## Shop script 0.53.4
 
 - Allow an independently confirmed destination on recipe preview, checked before reading shop rows. Existing unpinned preview remains compatible.

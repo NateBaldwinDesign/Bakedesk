@@ -3,10 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
 import { alertsTestDataSchema, emailsTestDataSchema, type AlertsSaveInput } from '../../logic/alertContracts';
 import { backupRunDataSchema } from '../../logic/backupContracts';
-import { settingsDataSchema } from '../../logic/contracts';
+import { settingsDataSchema, type SettingsData } from '../../logic/contracts';
 import { DRIVE_FILE_ID, drivePhotoUrl } from '../../logic/drive';
 import type { SettingsUploadHeroInput, SettingsUploadLogoInput } from '../../logic/setupContracts';
 import { adminCall } from '../auth/authApi';
+import { patch, useInstantSave } from '../sync/useInstantSave';
 
 export const settingsKey = (shopId: string) => ['settings', shopId] as const;
 
@@ -72,3 +73,19 @@ export const runBackup = async (shopId: string) =>
 
 export const sendTestEmail = async (shopId: string) =>
   (await adminCall(shopId, 'emails.test', { schema: emailsTestDataSchema, payload: {} })).data;
+
+/**
+ * Saves Settings values on the save list (D-134): the screen shows them at once and the Sheet gets them in the background.
+ * `extra` changes other saved data that follows from these values, such as the theme's accent.
+ */
+export function useInstantSettings(shopId: string) {
+  const save = useInstantSave(shopId);
+  return (values: Record<string, string>, label: string, extra: (old: SettingsData) => Partial<SettingsData> = () => ({})) =>
+    save({
+      action: 'settings.save',
+      payload: { values },
+      label,
+      items: Object.keys(values).map((key) => `settings:${key}`),
+      patches: [patch<SettingsData>(settingsKey(shopId), (old) => ({ ...old, ...extra(old), settings: { ...old.settings, ...values } }))],
+    });
+}

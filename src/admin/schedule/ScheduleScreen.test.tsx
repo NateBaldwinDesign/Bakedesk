@@ -10,6 +10,7 @@ import type { OrderSummary, OrdersListData } from '../../logic/orderContracts';
 import type { ScheduleData } from '../../logic/scheduleContracts';
 import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
 import { saveSessionToken } from '../auth/session';
+import { saveQueue } from '../sync/saveQueue';
 import { ScheduleScreen } from './ScheduleScreen';
 
 const SHOP = `AKfycb${'s'.repeat(60)}`;
@@ -54,8 +55,8 @@ const ordersList = (orders: OrderSummary[], truncated = false): OrdersListData =
 const dropsList: DropsListData = {
   today: '2026-12-10',
   drops: [
-    { dropId: 'd1', name: 'Holiday cookie box', message: '', pickupDate: '2026-12-18', opensOn: '2026-12-01', closesOn: '2026-12-15', goods: [], ended: false, photoUrl: '', ordered: {} },
-    { dropId: 'd0', name: 'Fall pies', message: '', pickupDate: '2026-11-20', opensOn: '2026-11-01', closesOn: '2026-11-15', goods: [], ended: true, photoUrl: '', ordered: {} },
+    { dropId: 'd1', name: 'Holiday cookie box', message: '', pickupDate: '2026-12-18', opensOn: '2026-12-01', closesOn: '2026-12-15', goods: [], ended: false, photoUrl: '', colors: null, ordered: {} },
+    { dropId: 'd0', name: 'Fall pies', message: '', pickupDate: '2026-11-20', opensOn: '2026-11-01', closesOn: '2026-11-15', goods: [], ended: true, photoUrl: '', colors: null, ordered: {} },
   ],
 };
 
@@ -79,6 +80,7 @@ beforeEach(() => {
   saveSessionToken(SHOP, SESSION_TOKEN);
 });
 afterEach(() => {
+  saveQueue.clear(SHOP);
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -108,10 +110,12 @@ describe('ScheduleScreen', () => {
     await userEvent.type(within(sheet).getByLabelText('Reason (optional)'), 'Farmers market');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Block this day' }));
     expect(await screen.findByText('Day blocked')).toBeInTheDocument();
-    expect(sentRequests(shop).find((r) => r.action === 'blocked.save')).toMatchObject({
-      payload: { date: '2026-12-18', reason: 'Farmers market', remove: false },
-    });
-    expect(sentRequests(shop).filter((r) => r.action === 'schedule.get').length).toBeGreaterThan(1);
+    expect(within(sheet).getByText('Blocked: Farmers market')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(sentRequests(shop).find((r) => r.action === 'blocked.save')).toMatchObject({
+        payload: { date: '2026-12-18', reason: 'Farmers market', remove: false },
+      }),
+    );
   });
 
   it('shows why a blocked day is closed and unblocks it', async () => {
@@ -122,9 +126,12 @@ describe('ScheduleScreen', () => {
     expect(within(sheet).getByText('Blocked: Christmas with family')).toBeInTheDocument();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Unblock this day' }));
     expect(await screen.findByText('Day unblocked')).toBeInTheDocument();
-    expect(sentRequests(shop).find((r) => r.action === 'blocked.save')).toMatchObject({
-      payload: { date: '2026-12-25', remove: true },
-    });
+    expect(within(sheet).getByRole('button', { name: 'Block this day' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(sentRequests(shop).find((r) => r.action === 'blocked.save')).toMatchObject({
+        payload: { date: '2026-12-25', remove: true },
+      }),
+    );
   });
 
   it('explains days that are too soon or have passed, without a block control on past days', async () => {
@@ -155,10 +162,10 @@ describe('ScheduleScreen', () => {
     renderScreen();
     await userEvent.click(await screen.findByRole('switch', { name: /Pause orders/ }));
     expect(await screen.findByText('Orders paused')).toBeInTheDocument();
-    expect(sentRequests(shop).find((r) => r.action === 'settings.save')).toMatchObject({ payload: { values: { paused: 'TRUE' } } });
+    await waitFor(() => expect(sentRequests(shop).find((r) => r.action === 'settings.save')).toMatchObject({ payload: { values: { paused: 'TRUE' } } }));
   });
 
-  it('covers the pause switch with a loading overlay while saving, instead of turning it off', async () => {
+  it('shows orders as paused at once, while the change is still sending (D-134)', async () => {
     const shop = stubShop({ 'schedule.get': ok(schedule()), 'settings.save': ok(settings) });
     const answer = shop.getMockImplementation()!;
     let release = () => {};
@@ -170,12 +177,13 @@ describe('ScheduleScreen', () => {
     renderScreen();
     const toggle = await screen.findByRole('switch', { name: /Pause orders/ });
     await userEvent.click(toggle);
-    expect(await screen.findByRole('status', { name: 'Saving the pause switch' })).toBeInTheDocument();
+    expect(await screen.findByText('Orders paused')).toBeInTheDocument();
     expect(toggle).toBeEnabled();
     expect(toggle).toBeChecked();
+    expect(screen.getByText('Orders are paused')).toBeInTheDocument();
     release();
-    expect(await screen.findByText('Orders paused')).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole('status', { name: 'Saving the pause switch' })).not.toBeInTheDocument());
+    await waitFor(() => expect(saveQueue.status(SHOP).pending).toEqual([]));
+    expect(toggle).toBeChecked();
   });
 
   it('says when orders are paused', async () => {
@@ -193,15 +201,17 @@ describe('ScheduleScreen', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  it('turns off changes while offline', async () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    stubShop({ 'schedule.get': ok(schedule()) });
+  it('blocks a day while offline and holds the change (D-134)', async () => {
+    const shop = stubShop({ 'schedule.get': ok(schedule()) });
     renderScreen();
-    expect(await screen.findByRole('switch', { name: /Pause orders/ })).toBeDisabled();
     await userEvent.click(await day('Friday, December 18'));
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const sheet = await screen.findByRole('dialog');
-    expect(within(sheet).getByRole('button', { name: 'Block this day' })).toBeDisabled();
-    expect(within(sheet).getByText('You’re offline. Connect to the internet to block or unblock days.')).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Block this day' }));
+    expect(await screen.findByText('Day blocked')).toBeInTheDocument();
+    expect(within(sheet).getByText('Blocked. Customers can’t request this day.')).toBeInTheDocument();
+    expect(saveQueue.status(SHOP).pending[0]).toMatchObject({ action: 'blocked.save', payload: { date: '2026-12-18', remove: false } });
+    expect(sentRequests(shop).some((r) => r.action === 'blocked.save')).toBe(false);
   });
 
   it("marks a drop's pickup day and lists that day's orders and drop in its sheet", async () => {

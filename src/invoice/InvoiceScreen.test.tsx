@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { renderWithProviders } from '../../tests/renderWithProviders';
@@ -16,6 +16,7 @@ type OrderPart = Partial<InvoiceData['order']>;
 const invoice = (order: OrderPart = {}, rest: Partial<Omit<InvoiceData, 'order'>> = {}): InvoiceData => ({
   shop: { name: 'Crumb & Co', logoUrl: '', contactEmail: 'hi@crumb.test', contactPhone: '(555) 010-2000' },
   theme: buildShopTheme(DEFAULT_ACCENT),
+  dropTheme: null,
   order: {
     orderNumber: 'BD-1042',
     status: 'Pending Deposit',
@@ -206,5 +207,15 @@ describe('Customer order page (P5-T03)', () => {
     expect(await screen.findByText(`For ${LONG}`)).toBeInTheDocument();
     expect(screen.getByText(`1 × ${LONG}`)).toBeInTheDocument();
     expect(screen.getByText('To be priced')).toBeInTheDocument();
+  });
+});
+
+describe('A drop’s own colors on the order page (DR-02)', () => {
+  it.each(['light', 'dark'] as const)('uses the open drop’s colors in %s mode', async (colorScheme) => {
+    const dropTheme = buildShopTheme('#2F5D8A');
+    show(ok(invoice({}, { dropTheme: { theme: dropTheme, closesOn: '2099-12-31' } })), {}, { colorScheme, shopId: SHOP });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Order BD-1042' })).toBeInTheDocument();
+    const css = () => [...document.querySelectorAll('style')].map((style) => style.textContent).join('\n');
+    await waitFor(() => expect(css()).toContain(`--bd-color-accent: ${dropTheme.roles[colorScheme].accent}`));
   });
 });

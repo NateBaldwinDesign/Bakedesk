@@ -1,15 +1,18 @@
 /** The order editor's form values and how they turn into a save (plan Section 8). */
-import { checkDate } from '../../logic/availability';
+import { checkDate, checkGood } from '../../logic/availability';
 import type { Good } from '../../logic/model';
 import {
   dateProblemText,
+  goodProblemText,
+  itemSummary,
   type EditorData,
   type OrderDetail,
   type OrdersSavePayload,
+  type OrderSummary,
   type PaidSoFar,
   type PaymentMethod,
 } from '../../logic/orderContracts';
-import { orderTotals, unitPrice, type OrderTotals } from '../../logic/totals';
+import { balanceDue, orderTotals, unitPrice, type OrderTotals } from '../../logic/totals';
 
 export interface LineValues {
   /** Keeps React keys steady while lines are added and removed. */
@@ -217,3 +220,97 @@ export function toPayload(values: OrderFormValues, editor: EditorData, orderId: 
     override,
   };
 }
+
+/** Goods whose stock depends on other orders the editor doesn't load, so only the shop script can check them. */
+export const needsScriptCheck = (values: OrderFormValues, editor: EditorData): boolean =>
+  values.lines.some((line) => findGood(editor, line.goodId)?.stockMode === 'per_date');
+
+/** How many of each good the saved order holds, which counts as available while it's edited. */
+function heldByOrder(order: OrderDetail): Map<string, number> {
+  const held = new Map<string, number>();
+  if (order.status === 'Canceled') return held;
+  for (const line of order.lines) if (line.goodId) held.set(line.goodId, (held.get(line.goodId) ?? 0) + line.qty);
+  return held;
+}
+
+/**
+ * The warnings the shop script gives when an edited order breaks the shop's rules, worked out here so an edit can
+ * save at once (D-134). Per-date stock needs other orders, so `needsScriptCheck` sends those edits to wait instead.
+ */
+export function editWarnings(values: OrderFormValues, editor: EditorData, order: OrderDetail): string[] {
+  const warnings: string[] = [];
+  if (values.dueDate !== (order.dueDate ?? '')) {
+    const hint = dateHint(values.dueDate, editor);
+    if (hint) warnings.push(hint);
+  }
+  const held = heldByOrder(order);
+  for (const line of values.lines) {
+    const good = findGood(editor, line.goodId);
+    if (!good) continue;
+    const own = good.stockMode === 'total' ? (held.get(good.goodId) ?? 0) : 0;
+    const problem = checkGood(own > 0 ? { ...good, stock: (good.stock ?? 0) + own } : good, { date: values.dueDate, qty: quantity(line.qty) }, []);
+    if (problem) warnings.push(goodProblemText(problem, good));
+  }
+  return warnings;
+}
+
+/** The goods whose total stock an edit changes, so the save list knows this device changed them. */
+export function stockGoods(values: OrderFormValues, editor: EditorData, order: OrderDetail): string[] {
+  if (order.status === 'Canceled') return [];
+  const ids = new Set([...values.lines.map((line) => line.goodId), ...order.lines.map((line) => line.goodId)]);
+  return [...ids].filter((id) => findGood(editor, id)?.stockMode === 'total') as string[];
+}
+
+/** The order as the shop script will save it, for showing an edit at once. The script re-prices it all again. */
+export function editedOrder(order: OrderDetail, values: OrderFormValues, editor: EditorData): OrderDetail {
+  const totals = liveTotals(values, editor);
+  const lines = values.lines.map((line, index) => {
+    const good = findGood(editor, line.goodId);
+    const qty = quantity(line.qty);
+    const price = linePrice(line, editor);
+    return {
+      lineNo: index + 1,
+      goodId: good ? good.goodId : null,
+      goodName: good ? good.name : line.name.trim(),
+      variant: good ? line.variant : '',
+      qty,
+      unitPrice: price,
+      lineTotal: price === null ? null : price * qty,
+      itemNote: line.itemNote.trim(),
+    };
+  });
+  const total = totals?.total ?? null;
+  return {
+    ...order,
+    customerName: values.name.trim(),
+    customerEmail: values.email.trim(),
+    customerPhone: values.phone.trim(),
+    dueDate: values.dueDate || null,
+    dueTime: values.dueTime || null,
+    fulfillment: values.fulfillment,
+    address: values.fulfillment === 'delivery' ? values.address.trim() : '',
+    answers: Object.entries(values.answers)
+      .map(([label, value]) => ({ label, value: value.trim() }))
+      .filter((answer) => answer.value !== ''),
+    customerNotes: values.customerNotes.trim(),
+    internalNotes: values.internalNotes.trim(),
+    lines,
+    subtotal: totals?.subtotal ?? null,
+    adjustments: totals?.applied ?? [],
+    total,
+    depositRequired: totals?.depositRequired ?? null,
+    balanceDue: balanceDue(total, order.amountPaid),
+  };
+}
+
+/** The Orders list row for an order, after it changed on screen. */
+export const editedSummary = (summary: OrderSummary, order: OrderDetail): OrderSummary => ({
+  ...summary,
+  customerName: order.customerName,
+  dueDate: order.dueDate,
+  dueTime: order.dueTime,
+  itemSummary: itemSummary(order.lines),
+  total: order.total,
+  balanceDue: order.balanceDue,
+  delivery: order.fulfillment === 'delivery',
+});

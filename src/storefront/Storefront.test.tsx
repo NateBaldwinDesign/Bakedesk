@@ -197,7 +197,6 @@ describe('Storefront (P5-T01)', () => {
     ]);
     const footer = screen.getByRole('contentinfo');
     expect(within(footer).getByRole('region', { name: 'Contact' })).toBeInTheDocument();
-    expect(within(footer).getByRole('link', { name: 'hello@crumb.example' })).toBeInTheDocument();
     const featured = screen.getByRole('region', { name: 'Featured items' });
     expect(within(featured).getByText('$18.00 / dozen')).toBeInTheDocument();
 
@@ -210,8 +209,9 @@ describe('Storefront (P5-T01)', () => {
     expect(within(menu).getByText('Ask the baker')).toBeInTheDocument();
     expect(within(menu).getByText(LONG)).toBeInTheDocument();
 
-    expect(screen.getByRole('link', { name: 'hello@crumb.example' })).toHaveAttribute('href', 'mailto:hello@crumb.example');
-    expect(screen.getByRole('link', { name: '(555) 123-4567' })).toHaveAttribute('href', 'tel:5551234567');
+    // The baker's email and phone stay off the storefront (D-130).
+    expect(screen.queryByText('hello@crumb.example')).not.toBeInTheDocument();
+    expect(screen.queryByText('(555) 123-4567')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Instagram' })).toHaveAttribute('rel', 'noopener noreferrer');
     expect(within(screen.getByRole('contentinfo')).getByText('Crumb & Co')).toBeInTheDocument();
     expect(within(screen.getByRole('navigation', { name: 'On this page' })).getAllByRole('button').map((b) => b.textContent)).toEqual([
@@ -808,7 +808,7 @@ describe('Gallery and Message to order (BK-03)', () => {
 describe('Drops on the storefront (BK-02, DR-01)', () => {
   const drop = (changes: Partial<PublicDrop>): PublicDrop => ({
     dropId: 'd1', name: 'Holiday pies', message: 'Pies for the holidays!', state: 'open', opensOn: '2026-11-28', closesOn: '2026-12-05',
-    pickupDate: '2026-12-07', goods: [good({ goodId: 'p1', name: 'Pecan pie', price: 2600 })], photoUrl: '', featured: [], ...changes,
+    pickupDate: '2026-12-07', goods: [good({ goodId: 'p1', name: 'Pecan pie', price: 2600 })], photoUrl: '', featured: [], theme: null, ...changes,
   });
   /** The cookie shop without its own News, so the automatic drop line shows. */
   const noNews = (): StorefrontData => {
@@ -869,6 +869,27 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('status', { name: 'News' })).toHaveTextContent('Holiday pies · Orders open Wednesday, December 2');
     expect(within(screen.getByRole('region', { name: 'Menu' })).getByRole('link', { name: /Apple Pie/ })).toBeInTheDocument();
+  });
+
+  describe.each(['light', 'dark'] as const)('a drop’s own colors in %s mode (DR-02)', (colorScheme) => {
+    const dropColors = buildShopTheme('#2F5D8A');
+    const css = () => [...document.querySelectorAll('style')].map((style) => style.textContent).join('\n');
+
+    it('colors only the top strip before the drop opens, even with the baker’s own News', async () => {
+      const data = cookieShop();
+      show({ ...data, drops: [drop({ state: 'upcoming', opensOn: '2026-12-02', theme: dropColors })] }, { colorScheme, shopId: SHOP });
+      const strip = await screen.findByRole('status', { name: 'News' });
+      expect(strip.style.getPropertyValue('--bd-color-accent')).toBe(dropColors.roles[colorScheme].accent);
+      expect(strip.style.getPropertyValue('--bd-color-text-on-accent')).toBe(dropColors.roles[colorScheme].textOnAccent);
+      expect(css()).not.toContain(`--bd-color-accent: ${dropColors.roles[colorScheme].accent}`);
+    });
+
+    it('paints the whole page in the drop’s colors while it is open', async () => {
+      show({ ...noNews(), drops: [drop({ theme: dropColors })] }, { colorScheme, shopId: SHOP });
+      const strip = await screen.findByRole('status', { name: 'News' });
+      expect(strip.style.getPropertyValue('--bd-color-accent')).toBe('');
+      await waitFor(() => expect(css()).toContain(`--bd-color-accent: ${dropColors.roles[colorScheme].accent}`));
+    });
   });
 
   it('keeps the baker’s own News banner over the automatic drop line', async () => {

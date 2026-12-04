@@ -32,20 +32,25 @@ import { useAdminContext } from '../shell/AdminShell';
 import {
   blankOrder,
   dateHint,
+  editedOrder,
+  editWarnings,
   findGood,
   linePrice,
   liveTotals,
+  needsScriptCheck,
   newCustomLine,
   newGoodLine,
   orderValues,
   pricedByHand,
+  stockGoods,
   toPayload,
   type OrderFormValues,
 } from './orderForm';
 import { emailNote, ordersKey, saveOrder, siteUrl, useEditorData, useOrder } from './ordersApi';
 import { ContentBusy } from '../../components/ContentBusy';
 import { EditPage } from '../../components/EditPage';
-import { showSaved } from '../../components/savedToast';
+import { showInstantSaved, showSaved } from '../../components/savedToast';
+import { useSaveOrder } from './OrderActions';
 import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
@@ -213,6 +218,13 @@ function Questions({ form, editor }: { form: Form; editor: EditorData }) {
   );
 }
 
+/** Why an offline save has to wait, and what the baker can do about it. */
+function offlineNote(emailing: boolean, editing: boolean): string {
+  if (emailing) return 'You’re offline. Turn off the updated invoice email to save now, or save when you’re back online.';
+  if (editing) return 'You’re offline. Your Sheet checks the daily stock of these goods, so saving waits until you’re back online.';
+  return 'You’re offline. Saving works again when you’re back online.';
+}
+
 function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorData; order?: OrderDetail }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -222,6 +234,7 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
   // Only orders whose invoice already went out get the updated one (OR-04).
   const canEmailUpdate = order !== undefined && order.invoiceSentAt !== '' && order.status !== 'Canceled';
   const [emailUpdate, setEmailUpdate] = useState(true);
+  const saveEdit = useSaveOrder(shopId);
   const form = useForm<OrderFormValues>({
     initialValues: order ? orderValues(order, editor) : blankOrder(editor),
     validate: {
@@ -238,13 +251,17 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
     },
   });
 
+  const emailsUpdate = (values: OrderFormValues) => canEmailUpdate && emailUpdate && values.email.trim() !== '';
+  // New orders, the updated-invoice email and per-date stock wait for the Sheet; other edits save at once (D-134).
+  const waitsForSheet = (values: OrderFormValues) => !order || emailsUpdate(values) || needsScriptCheck(values, editor);
+  const payloadFor = (values: OrderFormValues, override: boolean) => ({
+    ...toPayload(values, editor, order?.orderId, override),
+    email: emailsUpdate(values),
+    siteUrl: siteUrl(),
+  });
+
   const save = useMutation({
-    mutationFn: ({ values, override }: { values: OrderFormValues; override: boolean }) =>
-      saveOrder(shopId, {
-        ...toPayload(values, editor, order?.orderId, override),
-        email: canEmailUpdate && emailUpdate && values.email.trim() !== '',
-        siteUrl: siteUrl(),
-      }),
+    mutationFn: ({ values, override }: { values: OrderFormValues; override: boolean }) => saveOrder(shopId, payloadFor(values, override)),
     onSuccess: (result) => {
       if (!result.saved) {
         setWarnings(result.warnings);
@@ -265,13 +282,33 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
         form.setFieldError('lines', 'Add at least one item');
         return;
       }
-      save.mutate({ values, override });
+      if (waitsForSheet(values) || !order) {
+        save.mutate({ values, override });
+        return;
+      }
+      const found = override ? [] : editWarnings(values, editor, order);
+      if (found.length > 0) {
+        setWarnings(found);
+        return;
+      }
+      void saveEdit({
+        action: 'orders.save',
+        payload: payloadFor(values, override),
+        label: `Edit order ${order.orderNumber}`,
+        order,
+        next: editedOrder(order, values, editor),
+        alsoChanges: stockGoods(values, editor, order),
+      });
+      form.resetDirty(values);
+      showInstantSaved(`Order ${order.orderNumber} saved`);
+      void navigate(`/admin/orders/${encodeURIComponent(order.orderId)}`);
     });
 
   const totals = liveTotals(form.values, editor);
   const hint = form.values.dueDate !== order?.dueDate ? dateHint(form.values.dueDate, editor) : null;
   const customerNames = [...new Set(editor.customers.map((customer) => customer.name).filter(Boolean))];
-  const writeBlocked = !online || save.isPending;
+  const waits = waitsForSheet(form.values);
+  const writeBlocked = (waits && !online) || save.isPending;
 
   // Picking a saved customer's name from the suggestions fills in their email and phone.
   const changeName = (name: string) => {
@@ -291,7 +328,7 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
       <EditPage
         back={<Back orderId={order?.orderId ?? ''} />}
         title={order ? `Edit order ${order.orderNumber}` : 'New order'}
-        save={{ label: 'Save order', onSubmit: submit(false), dirty: form.isDirty(), saving: save.isPending, disabled: !online }}
+        save={{ label: 'Save order', onSubmit: submit(false), dirty: form.isDirty(), saving: save.isPending, disabled: waits && !online }}
         feedback={
           <>
             {warnings.length > 0 && (
@@ -313,9 +350,9 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
                 {errorText(save.error)}
               </Alert>
             )}
-            {!online && (
+            {waits && !online && (
               <Text size="sm" c="dimmed">
-                You’re offline. Saving works again when you’re back online.
+                {offlineNote(order !== undefined && emailsUpdate(form.values), order !== undefined)}
               </Text>
             )}
           </>

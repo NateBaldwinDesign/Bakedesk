@@ -53,3 +53,9 @@ export function setSavedPhase(phase: SavedPhase): void {
   state.phase = phase;
   render();
 }
+
+/** An instant save (D-134): the screen already shows the change and the save list sends it, so start a fresh toast. */
+export function showInstantSaved(title: string): void {
+  startSave('saved');
+  showSaved(title);
+}

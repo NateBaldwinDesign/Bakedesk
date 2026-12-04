@@ -8,14 +8,20 @@ import {
   sessionDataSchema,
   setupReportSchema,
 } from '../../logic/contracts';
+import { actionKind } from '../../logic/actionKinds';
+import { saveQueue } from '../sync/saveQueue';
 import { clearSessionToken, readSessionToken } from './session';
 
-/** Calls an admin action with this device's token. A refused token is removed, which shows the sign-in screen. */
+/**
+ * Calls an admin action with this device's token. A refused token is removed, which shows the sign-in screen.
+ * Reads wait for the save list first (D-134), so a reload never shows data from before the baker's own changes.
+ */
 export async function adminCall<T>(
   shopId: string,
   action: string,
   options: Omit<CallOptions<T>, 'token'> & { schema: ZodType<T> },
 ): Promise<ShopResult<T>> {
+  if (actionKind(action) === 'read') await saveQueue.waitUntilSent(shopId);
   const token = readSessionToken(shopId);
   if (!token) throw new ApiError('UNAUTHORIZED');
   try {

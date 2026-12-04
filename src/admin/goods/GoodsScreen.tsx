@@ -20,20 +20,18 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconArrowsSort, IconChecks, IconPlus, IconRefresh, IconSearch, IconStar, IconStarFilled } from '@tabler/icons-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
 import { DrivePhoto } from '../../components/DrivePhoto';
-import { useOnline } from '../../components/OfflineBanner';
 import { formatCents } from '../../components/formatMoney';
-import type { GoodRecord, GoodStatus } from '../../logic/goodsContracts';
+import type { GoodRecord, GoodsData, GoodStatus } from '../../logic/goodsContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
 import { useIsWideScreen } from '../shell/useIsWideScreen';
 import { filterGoods, priceText, type GoodsFilter } from './goodForm';
-import { setGoodFeatured, storeGoods, useGoods } from './goodsApi';
+import { goodsKey, useGoods } from './goodsApi';
+import { patch, useInstantSave } from '../sync/useInstantSave';
 import { ReorderGoods } from './ReorderGoods';
 import { GOODS_STATUS_LABELS, GOODS_STATUS_TITLES, GOODS_STATUS_VIEWS, readGoodsStatus, type GoodsStatusView } from './goodsViewParam';
 import { PHOTO_WIDTH, photoAtWidth } from '../../logic/drive';
@@ -50,14 +48,22 @@ const STATUS_BADGE: Record<GoodStatus, { color?: string; variant: 'light' | 'out
 };
 
 function FeatureStar({ shopId, good }: { shopId: string; good: GoodRecord }) {
-  const queryClient = useQueryClient();
-  const online = useOnline();
-  const feature = useMutation({
-    mutationFn: () => setGoodFeatured(shopId, good.goodId, !good.featured),
-    onSuccess: (result) => storeGoods(queryClient, shopId, result),
-    onError: (error) =>
-      notifications.show({ color: STATUS_COLOR.error, message: error instanceof ApiError ? error.message : friendlyError(error) }),
-  });
+  const save = useInstantSave(shopId);
+  const feature = () => {
+    const featured = !good.featured;
+    void save({
+      action: 'goods.setFeatured',
+      payload: { goodId: good.goodId, featured },
+      label: `${featured ? 'Feature' : 'Stop featuring'} ${good.name}`,
+      items: [`goods:${good.goodId}`],
+      patches: [
+        patch<GoodsData>(goodsKey(shopId), (old) => ({
+          ...old,
+          goods: old.goods.map((g) => (g.goodId === good.goodId ? { ...g, featured } : g)),
+        })),
+      ],
+    });
+  };
   const hint = good.featured ? 'In Featured items on your storefront. Tap to take it out.' : 'Add to Featured items on your storefront';
   return (
     <Tooltip label={hint} position="left" multiline w={220}>
@@ -66,9 +72,7 @@ function FeatureStar({ shopId, good }: { shopId: string; good: GoodRecord }) {
         size={44}
         aria-label={`Feature ${good.name}`}
         aria-pressed={good.featured}
-        loading={feature.isPending}
-        disabled={!online}
-        onClick={() => feature.mutate()}
+        onClick={feature}
         pos="absolute"
         bottom={8}
         right={8}

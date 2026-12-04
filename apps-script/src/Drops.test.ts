@@ -256,3 +256,53 @@ describe('storefront.get with drops (BK-02)', () => {
     expect(data?.ordering.requestsOn).toBe(true);
   });
 });
+
+describe('drop colors (DR-02)', () => {
+  const colors = { accent: '#2f5d8a', tint: 'none', exactLight: true, exactDark: false };
+
+  it('saves and lists the drop’s own colors, and clears them back to the shop’s', async () => {
+    const { env, saved } = await shop();
+    const list = saved({ colors });
+    expect(list.drops[0]?.colors).toEqual({ accent: '#2F5D8A', tint: 'none', exactLight: true, exactDark: false });
+    expect(env.tabs.readRows('Drops')[0]).toMatchObject({ accent_color: '#2F5D8A', tint_color: 'none', exact_buttons_light: 'TRUE', exact_buttons_dark: 'FALSE' });
+    const cleared = saved({ dropId: list.drops[0]?.dropId ?? '', colors: null });
+    expect(cleared.drops[0]?.colors).toBeNull();
+    expect(env.tabs.readRows('Drops')[0]?.accent_color).toBe('');
+  });
+
+  it('refuses a color that isn’t #RRGGBB', async () => {
+    const { save } = await shop();
+    expect(save({ colors: { ...colors, accent: 'blue' } })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+  });
+
+  it('gives the storefront the drop’s colors before and while it is open, and none without colors', async () => {
+    const { env, saved } = await shop();
+    const storefrontDrop = () => {
+      const reply = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);
+      return reply.ok ? storefrontDataSchema.parse(reply.data).drops?.[0] : undefined;
+    };
+    const dropId = saved({ opensOn: '2026-12-01', closesOn: '2026-12-01', pickupDate: '2026-12-03', colors }).drops[0]?.dropId ?? '';
+    const upcoming = storefrontDrop();
+    expect(upcoming?.state).toBe('upcoming');
+    expect(upcoming?.theme?.accent).toBe('#2F5D8A');
+    saved({ dropId, colors });
+    expect(storefrontDrop()).toMatchObject({ state: 'open', theme: expect.objectContaining({ accent: '#2F5D8A' }) });
+    saved({ dropId, colors: null });
+    expect(storefrontDrop()?.theme).toBeNull();
+  });
+
+  it('gives the order page the open drop’s colors until the drop ends', async () => {
+    const { env, saved, order } = await shop();
+    const dropId = saved({ colors }).drops[0]?.dropId ?? '';
+    const reply = order({ dropId });
+    const token = reply.ok ? orderSubmitDataSchema.parse(reply.data).orderToken : '';
+    const shown = () => {
+      const invoice = handleRequest(JSON.stringify({ action: 'invoice.get', payload: { token } }), env);
+      return invoice.ok ? invoiceDataSchema.parse(invoice.data) : null;
+    };
+    expect(shown()?.dropTheme).toMatchObject({ closesOn: '2026-11-30', theme: expect.objectContaining({ accent: '#2F5D8A' }) });
+    expect(shown()?.theme.accent).not.toBe('#2F5D8A');
+    saved({ dropId, colors, ended: true });
+    expect(shown()?.dropTheme).toBeNull();
+  });
+});

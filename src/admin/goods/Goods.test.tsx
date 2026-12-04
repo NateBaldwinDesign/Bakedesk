@@ -7,6 +7,7 @@ import { renderWithProviders } from '../../../tests/renderWithProviders';
 import { fail, ok, SESSION_TOKEN, sentRequests, stubShop } from '../../../tests/fakeShop';
 import type { GoodRecord, GoodsData } from '../../logic/goodsContracts';
 import { saveSessionToken } from '../auth/session';
+import { saveQueue } from '../sync/saveQueue';
 import { BulkEditScreen } from './BulkEditScreen';
 import { GoodEditorScreen } from './GoodEditorScreen';
 import { GoodsScreen } from './GoodsScreen';
@@ -79,7 +80,14 @@ function renderAt(path: string, options: Parameters<typeof renderWithProviders>[
 }
 
 beforeEach(() => saveSessionToken(SHOP, SESSION_TOKEN));
+
+/** Like a phone with no signal: the browser says it's offline and every request fails. */
+function goOffline() {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+}
 afterEach(() => {
+  saveQueue.clear(SHOP);
   notifications.clean();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -105,16 +113,29 @@ describe('GoodsScreen', () => {
     expect(screen.getByText('No goods match these filters.')).toBeInTheDocument();
   });
 
-  it('features a good with the star', async () => {
+  it('features a good with the star at once and sends it in the background (D-134)', async () => {
     const shop = stubShop({ 'goods.list': ok(twoGoods), 'goods.setFeatured': ok(data([good({ featured: true }), twoGoods.goods[1] as GoodRecord])) });
     renderAt('/admin/goods');
     const user = userEvent.setup();
     const star = await screen.findByRole('button', { name: 'Feature Sourdough' });
     expect(star).toHaveAttribute('aria-pressed', 'false');
     await user.click(star);
-    expect(await screen.findByRole('button', { name: 'Feature Sourdough', pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Feature Sourdough', pressed: true })).toBeInTheDocument();
     expect(within(screen.getByRole('link', { name: 'Sourdough' })).getByText('Featured')).toBeInTheDocument();
-    expect(sentRequests(shop).find((request) => request.action === 'goods.setFeatured')?.payload).toEqual({ goodId: 'g1', featured: true });
+    await waitFor(() =>
+      expect(sentRequests(shop).find((request) => request.action === 'goods.setFeatured')?.payload).toEqual({ goodId: 'g1', featured: true }),
+    );
+  });
+
+  it('features a good while offline and holds the change to send later', async () => {
+    const shop = stubShop({ 'goods.list': ok(twoGoods) });
+    renderAt('/admin/goods');
+    const star = await screen.findByRole('button', { name: 'Feature Sourdough' });
+    goOffline();
+    await userEvent.click(star);
+    expect(screen.getByRole('button', { name: 'Feature Sourdough', pressed: true })).toBeInTheDocument();
+    expect(saveQueue.status(SHOP).pending).toMatchObject([{ action: 'goods.setFeatured', items: ['goods:g1'] }]);
+    expect(sentRequests(shop).some((request) => request.action === 'goods.setFeatured')).toBe(false);
   });
 
   it('reorders the storefront goods with Move up and Move down', async () => {
@@ -131,7 +152,13 @@ describe('GoodsScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Save order' }));
     expect(await screen.findByText('Storefront order saved')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Storefront order' })).not.toBeInTheDocument();
-    expect(sentRequests(shop).find((request) => request.action === 'goods.reorder')?.payload).toEqual({ goodIds: ['g3', 'g1'] });
+    // Rye now comes first on the Goods screen too, before the Sheet answers.
+    expect(screen.getAllByRole('link', { name: /Sourdough|Rye/ }).map((link) => link.getAttribute('aria-label'))).toEqual(['Rye', 'Sourdough']);
+    await waitFor(() =>
+      expect(sentRequests(shop).find((request) => request.action === 'goods.reorder')?.payload).toEqual({ goodIds: ['g3', 'g1'] }),
+    );
+    // The script can renumber every good, so the change names them all.
+    expect(saveQueue.status(SHOP).failed).toEqual([]);
   });
 
   it('invites the baker to add the first good', async () => {
@@ -190,7 +217,7 @@ describe('GoodEditorScreen', () => {
     });
   });
 
-  it('edits a good and shows the shop’s refusal, keeping what was typed', async () => {
+  it('edits a good at once, and lists the shop’s refusal with the changes that didn’t save (D-134)', async () => {
     const shop = stubShop({ 'goods.list': ok(twoGoods), 'goods.save': fail('BAD_REQUEST', 'Another good is already called Rye.') });
     renderAt('/admin/goods/g1');
     const user = userEvent.setup();
@@ -200,11 +227,25 @@ describe('GoodEditorScreen', () => {
     await user.clear(name);
     await user.type(name, 'Rye');
     await user.click(screen.getByRole('button', { name: 'Save good' }));
-    expect(await screen.findByText('Another good is already called Rye.', {}, { timeout: 4000 })).toBeInTheDocument();
-    expect(name).toHaveValue('Rye');
+    expect(await screen.findByRole('heading', { name: 'Goods' })).toBeInTheDocument();
+    expect(screen.getByText('Rye saved')).toBeInTheDocument();
+    await waitFor(() => expect(saveQueue.status(SHOP).failed).toMatchObject([{ label: 'Save Rye', message: 'Another good is already called Rye.' }]));
     expect(sentRequests(shop).find((request) => request.action === 'goods.save')?.payload).toMatchObject({
-      good: { goodId: 'g1', categoryId: 'bread', allergens: 'Wheat', price: 1250 },
+      good: { goodId: 'g1', name: 'Rye', categoryId: 'bread', allergens: 'Wheat', price: 1250 },
     });
+  });
+
+  it('saves changes to a good while offline and holds them to send later', async () => {
+    const shop = stubShop({ 'goods.list': ok(twoGoods) });
+    renderAt('/admin/goods/g1');
+    const user = userEvent.setup();
+    const name = await screen.findByRole('textbox', { name: /^Name/ });
+    goOffline();
+    await user.type(name, ' loaf');
+    await user.click(screen.getByRole('button', { name: 'Save good' }));
+    expect(await screen.findByRole('link', { name: 'Sourdough loaf' })).toBeInTheDocument();
+    expect(saveQueue.status(SHOP).pending).toMatchObject([{ action: 'goods.save', items: ['goods:g1'] }]);
+    expect(sentRequests(shop).some((request) => request.action === 'goods.save')).toBe(false);
   });
 
   it('clears a category that’s no longer in the Sheet, so the good can still be saved', async () => {
@@ -554,41 +595,53 @@ describe('Bulk edit (GOODS-BULK-01)', () => {
     await user.click(await screen.findByRole('button', { name: 'Change 2 goods' }));
     expect(await screen.findByText('2 goods changed')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Select' })).toBeInTheDocument();
-    expect(sentRequests(shop).find((request) => request.action === 'goods.bulkUpdate')?.payload).toEqual({
-      goodIds: ['g1', 'g2'],
-      changes: { tags: { mode: 'addRemove', add: ['gf'], remove: [] }, categoryId: 'bread', featured: true, qtyStep: 2 },
-    });
+    await waitFor(() =>
+      expect(sentRequests(shop).find((request) => request.action === 'goods.bulkUpdate')?.payload).toEqual({
+        goodIds: ['g1', 'g2'],
+        changes: { tags: { mode: 'addRemove', add: ['gf'], remove: [] }, categoryId: 'bread', featured: true, qtyStep: 2 },
+      }),
+    );
+    expect(saveQueue.status(SHOP).failed).toEqual([]);
   });
 
-  it('asks for a missing price before saving, then lists goods that were skipped', async () => {
-    stubShop({
-      'goods.list': ok(tagged),
+  it('asks for a missing price before saving, then lists goods that can’t take the change', async () => {
+    const withMinimum: GoodsData = { ...tagged, goods: [good(), { ...(tagged.goods[1] as GoodRecord), minQty: 6 }] };
+    const shop = stubShop({
+      'goods.list': ok(withMinimum),
       'goods.bulkUpdate': bulkReply([{ goodId: 'g2', name: 'Vanilla frosting', reason: 'Its smallest order (6) would be more than its largest order (4).' }]),
     });
     renderAt('/admin/goods');
     const user = userEvent.setup();
     await pickBoth(user);
     await user.selectOptions(await screen.findByRole('combobox', { name: 'How it’s priced' }), 'Fixed price');
+    await user.type(screen.getByRole('textbox', { name: 'Largest order' }), '4');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('Add a price, or choose “Set per order”.')).toBeInTheDocument();
 
     await user.type(screen.getByRole('textbox', { name: 'Price' }), '4');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await user.click(await screen.findByRole('button', { name: 'Change 2 goods' }));
-    expect(await screen.findByText('Changed 1. 1 couldn’t be changed')).toBeInTheDocument();
-    expect(screen.getByText(/would be more than its largest order/)).toBeInTheDocument();
+    expect(screen.getByText('Changed 1. 1 couldn’t be changed')).toBeInTheDocument();
+    expect(screen.getByText(/smallest order \(6\) would be more than its largest order \(4\)/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Editing 2 goods' })).toBeInTheDocument();
+    await waitFor(() => expect(sentRequests(shop).some((request) => request.action === 'goods.bulkUpdate')).toBe(true));
+    expect(saveQueue.status(SHOP).pending).toEqual([]);
   });
 
-  it('asks to update the shop script when it doesn’t know bulk edits', async () => {
-    stubShop({ 'goods.list': ok(tagged), 'goods.bulkUpdate': fail('NOT_FOUND', 'Unknown action.') });
+  it('changes many goods while offline and holds the change to send later', async () => {
+    const shop = stubShop({ 'goods.list': ok(tagged) });
     renderAt('/admin/goods');
     const user = userEvent.setup();
     await pickBoth(user);
-    await user.click(within(await screen.findByRole('radiogroup', { name: 'For sale' })).getByRole('radio', { name: 'Off' }));
+    const forSale = await screen.findByRole('radiogroup', { name: 'For sale' });
+    goOffline();
+    await user.click(within(forSale).getByRole('radio', { name: 'Off' }));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await user.click(await screen.findByRole('button', { name: 'Change 2 goods' }));
-    expect(await screen.findByText(/Update your shop script to the newest version/)).toBeInTheDocument();
+    expect(await screen.findByText('2 goods changed')).toBeInTheDocument();
+    expect(within(await screen.findByRole('link', { name: 'Sourdough' })).getByText('Not for sale')).toBeInTheDocument();
+    expect(saveQueue.status(SHOP).pending).toMatchObject([{ action: 'goods.bulkUpdate', items: ['goods:g1', 'goods:g2'] }]);
+    expect(sentRequests(shop).some((request) => request.action === 'goods.bulkUpdate')).toBe(false);
   });
 
   it('says when no goods were selected', async () => {

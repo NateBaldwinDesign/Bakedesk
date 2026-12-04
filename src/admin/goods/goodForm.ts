@@ -166,6 +166,39 @@ export function toGoodPayload(values: GoodFormValues, goodId: string | undefined
   };
 }
 
+/** The good as `goods.save` writes it, for showing an edit before the Sheet answers (D-134). Photo, recipe and sort stay. */
+export function withSavedGood(good: GoodRecord, saved: GoodsSaveInput): GoodRecord {
+  const unique = <T,>(items: readonly T[] = []) => [...new Set(items)];
+  const priceType = saved.priceType ?? 'fixed';
+  const stockMode = saved.stockMode ?? 'none';
+  return {
+    ...good,
+    name: saved.name,
+    description: saved.description ?? '',
+    categoryId: saved.categoryId ?? '',
+    tagIds: unique(saved.tagIds),
+    allergens: saved.allergens ?? '',
+    internalNotes: saved.internalNotes ?? '',
+    sellable: saved.sellable ?? true,
+    status: saved.status ?? 'Active',
+    priceType,
+    price: priceType === 'fixed' ? (saved.price ?? null) : null,
+    unitLabel: saved.unitLabel ?? '',
+    piecesPerUnit: saved.piecesPerUnit ?? null,
+    minQty: saved.minQty ?? null,
+    maxQty: saved.maxQty ?? null,
+    qtyStep: saved.qtyStep ?? null,
+    availableDates: unique(saved.availableDates).sort(),
+    availableWeekdays: unique(saved.availableWeekdays).sort((a, b) => a - b),
+    stockMode,
+    stock: stockMode === 'none' ? null : (saved.stock ?? null),
+    instantInvoice: saved.instantInvoice ?? false,
+    allowInspirationPhotos: saved.allowInspirationPhotos ?? false,
+    showIngredients: saved.showIngredients ?? false,
+    featured: saved.featured ?? good.featured,
+  };
+}
+
 /** The same checks the shop script makes, shown next to the field (the script still checks on save). */
 export const goodRules = {
   name: (value: string) => (value.trim() === '' ? 'Add a name.' : null),

@@ -1,11 +1,8 @@
-import { useEffect, useState } from 'react';
 import { Stack, Text } from '@mantine/core';
-import { useReducedMotion } from '@mantine/hooks';
-import { IconBread, IconCake, IconCarrot, IconEgg, IconWheat } from '@tabler/icons-react';
+import { BAKERY_ICONS, useBakeryStep } from './bakeryIcons';
 import classes from './BakeryLoader.module.css';
 
-export const BAKERY_ICONS = [IconCarrot, IconWheat, IconEgg, IconBread, IconCake] as const;
-export const BAKERY_ICON_MS = 700;
+export { BAKERY_ICON_MS, BAKERY_ICONS } from './bakeryIcons';
 
 /**
  * The loader for a whole page or screen: ingredients turning into baked goods (D-117, D-123).
@@ -22,15 +19,7 @@ export default function BakeryLoader({
   name?: string;
   fullScreen?: boolean;
 }) {
-  const still = useReducedMotion();
-  const [step, setStep] = useState(0);
-
-  useEffect(() => {
-    if (still) return;
-    const timer = setInterval(() => setStep((current) => (current + 1) % BAKERY_ICONS.length), BAKERY_ICON_MS);
-    return () => clearInterval(timer);
-  }, [still]);
-
+  const step = useBakeryStep();
   const Icon = BAKERY_ICONS[step];
   return (
     <div className={classes.screen} data-full={fullScreen ? '' : undefined} role="status" aria-busy="true" aria-label={name}>

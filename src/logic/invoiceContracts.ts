@@ -1,6 +1,6 @@
 /** Requests and replies for the customer's private order page (plan Section 10.2, P5-T03, D-060). */
 import { z } from 'zod';
-import { shopThemeSchema } from './contracts';
+import { dropThemeSchema, shopThemeSchema } from './contracts';
 import { ORDER_STATUSES } from './model';
 import { LINK_METHODS } from './invoice';
 import { PAYMENT_METHODS } from './orderContracts';
@@ -27,6 +27,8 @@ export const invoiceDataSchema = z.object({
     contactPhone: z.string(),
   }),
   theme: shopThemeSchema,
+  /** The open drop's own colors and its last order day, while one is open with colors (DR-02). */
+  dropTheme: dropThemeSchema.nullable().default(null),
   order: z.object({
     orderNumber: z.string(),
     status: z.enum(ORDER_STATUSES),

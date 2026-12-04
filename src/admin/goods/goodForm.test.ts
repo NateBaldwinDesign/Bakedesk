@@ -12,6 +12,7 @@ import {
   onStorefront,
   priceText,
   toGoodPayload,
+  withSavedGood,
 } from './goodForm';
 
 const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
@@ -47,6 +48,31 @@ const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   tagIds: [],
   showIngredients: false,
   ...changes,
+});
+
+describe('withSavedGood (D-134)', () => {
+  it('shows a saved good the way the shop script writes it', () => {
+    const saved = withSavedGood(good({ featured: true, imageUrl: 'photo' }), {
+      ...toGoodPayload(goodValues(good()), 'g1'),
+      name: 'Rye',
+      priceType: 'variable',
+      price: 900,
+      availableDates: ['2026-12-31', '2026-12-24', '2026-12-31'],
+      availableWeekdays: [5, 1, 5],
+      stockMode: 'none',
+      stock: 3,
+      featured: undefined,
+    });
+    expect(saved).toMatchObject({
+      name: 'Rye',
+      price: null,
+      availableDates: ['2026-12-24', '2026-12-31'],
+      availableWeekdays: [1, 5],
+      stock: null,
+      featured: true,
+      imageUrl: 'photo',
+    });
+  });
 });
 
 describe('featured and reorder (P3-T07)', () => {

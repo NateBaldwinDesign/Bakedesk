@@ -1,6 +1,6 @@
 /** Create or change a drop: name, message, photo, dates and goods with their limits and featured flag (BK-02, DR-01). */
-import { useState } from 'react';
-import { ActionIcon, Alert, Button, Card, Group, NativeSelect, SimpleGrid, Stack, Switch, Text, TextInput, Textarea } from '@mantine/core';
+import { lazy, Suspense, useState } from 'react';
+import { ActionIcon, Alert, Button, Card, Group, NativeSelect, SimpleGrid, Skeleton, Stack, Switch, Text, TextInput, Textarea } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { modals } from '@mantine/modals';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -8,7 +8,7 @@ import { IconChevronLeft, IconTrash } from '@tabler/icons-react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { EditPage } from '../../components/EditPage';
 import { useOnline } from '../../components/OfflineBanner';
-import { DROP_LIMITS, type DropsListData } from '../../logic/dropContracts';
+import { DROP_LIMITS, type DropsListData, type DropsSaveInput } from '../../logic/dropContracts';
 import { dropState } from '../../logic/drops';
 import type { GoodRecord } from '../../logic/goodsContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
@@ -18,8 +18,11 @@ import { dropFormProblem, dropFormValues, dropPayload, newDropValues, staysEnded
 import { dropsKey, saveDrop, useDrops } from './dropsApi';
 import { DropPhoto } from './DropPhoto';
 import { dropsErrorText } from './DropsScreen';
-import { showSaved } from '../../components/savedToast';
+import { showInstantSaved, showSaved } from '../../components/savedToast';
+import { patch, useInstantSave } from '../sync/useInstantSave';
 import { BakeryLoader } from '../../components/BakeryLoader';
+
+const DropColorChoices = lazy(async () => ({ default: (await import('./DropColorChoices')).DropColorChoices }));
 
 const wrap = { overflowWrap: 'anywhere' } as const;
 
@@ -29,6 +32,26 @@ function BackToDrops() {
       Back to Drops
     </Button>
   );
+}
+
+/** The list as `drops.save` leaves it after changing a saved drop: newest pickup first. Its photo and orders stay. */
+function withSavedDrop(old: DropsListData, drop: DropsSaveInput): DropsListData {
+  const drops = old.drops.map((current) =>
+    current.dropId === drop.dropId
+      ? {
+          ...current,
+          name: drop.name,
+          message: drop.message,
+          pickupDate: drop.pickupDate,
+          opensOn: drop.opensOn,
+          closesOn: drop.closesOn,
+          goods: drop.goods.map((item) => ({ ...item, featured: item.featured ?? false })),
+          ended: drop.ended,
+          colors: drop.colors ?? null,
+        }
+      : current,
+  );
+  return { ...old, drops: drops.sort((a, b) => b.pickupDate.localeCompare(a.pickupDate)) };
 }
 
 /** Goods a drop can sell: active, with a set price, since customers pay when they order. */
@@ -42,20 +65,42 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
   const form = useForm<DropFormValues>({ initialValues: saved ? dropFormValues(saved) : newDropValues(data.today) });
   const [problem, setProblem] = useState<string | null>(null);
   const names = new Map(goods.map((good) => [good.goodId, good.name]));
-  const save = useMutation({
+  const doneMessage = (ended: boolean) =>
+    ended && !saved?.ended ? 'Drop ended' : !ended && saved?.ended && !form.isDirty() ? 'Drop reopened' : 'Drop saved';
+  // A new drop waits for the Sheet to give it an ID; changes to a saved drop show at once (D-134).
+  const create = useMutation({
     mutationFn: (ended: boolean) => saveDrop(shopId, dropPayload(dropId, form.values, ended)),
     onSuccess: (list, ended) => {
-      const message = ended && !saved?.ended ? 'Drop ended' : !ended && saved?.ended && !form.isDirty() ? 'Drop reopened' : 'Drop saved';
+      const message = doneMessage(ended);
       queryClient.setQueryData(dropsKey(shopId), list);
       form.resetDirty();
       showSaved(message);
       void navigate('/admin/schedule/drops');
     },
   });
+  const saveChange = useInstantSave(shopId);
+  const save = (ended: boolean) => {
+    if (!saved) {
+      create.mutate(ended);
+      return;
+    }
+    const message = doneMessage(ended);
+    const payload = dropPayload(saved.dropId, form.values, ended);
+    form.resetDirty();
+    void saveChange({
+      action: 'drops.save',
+      payload,
+      label: `${message === 'Drop ended' ? 'End' : message === 'Drop reopened' ? 'Reopen' : 'Save'} drop ${payload.name}`,
+      items: [`drops:${saved.dropId}`],
+      patches: [patch<DropsListData>(dropsKey(shopId), (old) => withSavedDrop(old, payload))],
+    });
+    showInstantSaved(message);
+    void navigate('/admin/schedule/drops');
+  };
   const submit = (ended: boolean) => {
     const found = dropFormProblem(form.values);
     setProblem(found);
-    if (!found) save.mutate(ended);
+    if (!found) save(ended);
   };
   const confirmEnd = () =>
     modals.openConfirmModal({
@@ -78,18 +123,18 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
           submit(staysEnded(saved, form.values));
         },
         dirty: form.isDirty(),
-        saving: save.isPending,
-        disabled: !online,
+        saving: create.isPending,
+        disabled: !saved && !online,
       }}
       feedback={
         <>
           {problem && <Alert color={STATUS_COLOR.error}>{problem}</Alert>}
-          {save.isError && (
+          {create.isError && (
             <Alert color={STATUS_COLOR.error} title="Couldn’t save the drop">
-              {dropsErrorText(save.error)}
+              {dropsErrorText(create.error)}
             </Alert>
           )}
-          {!online && <Text size="sm">You’re offline. Connect to the internet to save changes.</Text>}
+          {!online && !saved && <Text size="sm">You’re offline. Connect to the internet to save changes.</Text>}
         </>
       }
     >
@@ -98,7 +143,7 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
           <Alert title="You ended this drop early">
             <Stack gap="sm" align="flex-start">
               <Text size="sm">Customers can’t order from it. Change when orders open or close and save to let its dates decide again, or reopen it now.</Text>
-              <Button variant="default" size="compact-sm" onClick={() => submit(false)} disabled={!online || save.isPending}>
+              <Button variant="default" size="compact-sm" onClick={() => submit(false)}>
                 Reopen drop
               </Button>
             </Stack>
@@ -168,8 +213,22 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
             }}
           />
         </Stack>
+        <Stack gap="lg">
+          <Switch
+            label="Use special colors for this drop"
+            description="Before it opens, the banner at the top of your shop uses them. While it’s open, your whole shop and invoices use them. After it closes, your own colors come back. Emails and your admin keep your own colors."
+            {...form.getInputProps('colorsOn', { type: 'checkbox' })}
+          />
+          {form.values.colorsOn && (
+            <Suspense fallback={<Skeleton height={320} aria-label="Loading colors" />}>
+              <Stack gap="section">
+                <DropColorChoices form={form} />
+              </Stack>
+            </Suspense>
+          )}
+        </Stack>
         {isOpen && (
-          <Button variant="default" color={STATUS_COLOR.error} onClick={confirmEnd} disabled={!online || save.isPending} style={{ alignSelf: 'flex-start' }}>
+          <Button variant="default" color={STATUS_COLOR.error} onClick={confirmEnd} style={{ alignSelf: 'flex-start' }}>
             End drop now
           </Button>
         )}

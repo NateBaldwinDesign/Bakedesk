@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { notifications } from '@mantine/notifications';
@@ -9,6 +9,7 @@ import type { SettingsData } from '../../logic/contracts';
 import type { FaqRecord } from '../../logic/setupContracts';
 import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
 import { saveSessionToken } from '../auth/session';
+import { saveQueue } from '../sync/saveQueue';
 import { StorefrontContentScreen } from './StorefrontContentScreen';
 
 const SHOP = `AKfycb${'f'.repeat(60)}`;
@@ -57,6 +58,7 @@ beforeEach(() => {
   saveSessionToken(SHOP, SESSION_TOKEN);
 });
 afterEach(() => {
+  saveQueue.clear(SHOP);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -260,16 +262,20 @@ describe('StorefrontContentScreen', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Move “Do you deliver?” down' }));
     expect(await screen.findByText('Order saved')).toBeInTheDocument();
-    expect(sentRequests(shop).find((r) => r.action === 'faq.reorder')?.payload).toEqual({ faqIds: ['faq_2', 'faq_1'] });
+    expect(screen.getAllByRole('listitem').map((li) => within(li).getAllByText(/\?$/)[0]?.textContent)).toEqual(['Gluten free?', 'Do you deliver?']);
+    await waitFor(() => expect(sentRequests(shop).find((r) => r.action === 'faq.reorder')?.payload).toEqual({ faqIds: ['faq_2', 'faq_1'] }));
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit “Gluten free?”' }));
     const sheet = await screen.findByRole('dialog');
     await userEvent.click(within(sheet).getByRole('switch', { name: /Show on storefront/ }));
     await userEvent.click(within(sheet).getByRole('button', { name: 'Save question' }));
     expect(await screen.findByText('Question saved')).toBeInTheDocument();
-    expect(sentRequests(shop).find((r) => r.action === 'faq.save')?.payload).toEqual({
-      faq: { faqId: 'faq_2', question: 'Gluten free?', answer: 'Yes.', active: true },
-    });
+    await waitFor(() => expect(within(screen.getByText('Gluten free?').closest('li')!).queryByText('Hidden')).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(sentRequests(shop).find((r) => r.action === 'faq.save')?.payload).toEqual({
+        faq: { faqId: 'faq_2', question: 'Gluten free?', answer: 'Yes.', active: true },
+      }),
+    );
   });
 
   it("shows the shop's own message and Try again when the FAQ can't load", async () => {
@@ -284,14 +290,22 @@ describe('StorefrontContentScreen', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  it('turns off saving while offline', async () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    stubShop({ 'settings.get': ok(settings()), 'faq.list': ok({ faq: [faq('faq_1', 'Do you deliver?')] }) });
+  it('saves details and moves questions while offline, holding the changes; adding a question waits (D-134)', async () => {
+    const list = [faq('faq_1', 'Do you deliver?'), faq('faq_2', 'Gluten free?', { sort: 2 })];
+    const shop = stubShop({ 'settings.get': ok(settings()), 'faq.list': ok({ faq: list }) });
     renderScreen();
-    expect(await screen.findByRole('button', { name: 'Save storefront details' })).toBeDisabled();
-    expect(await screen.findByRole('button', { name: 'Add a question' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Move “Do you deliver?” down' })).toBeDisabled();
-    expect(screen.getAllByText(/You’re offline/).length).toBeGreaterThan(0);
+    const down = await screen.findByRole('button', { name: 'Move “Do you deliver?” down' });
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    act(() => void window.dispatchEvent(new Event('offline')));
+    expect(screen.getByRole('button', { name: 'Add a question' })).toBeDisabled();
+    await userEvent.click(down);
+    expect(screen.getByRole('button', { name: 'Move “Do you deliver?” up' })).toBeEnabled();
+    await userEvent.type(screen.getByRole('textbox', { name: /Policies/ }), ' Thanks!');
+    await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
+    expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
+    expect(saveQueue.status(SHOP).pending.map((c) => c.action)).toEqual(['faq.reorder', 'settings.save']);
+    expect(saveQueue.status(SHOP).pending[0]).toMatchObject({ payload: { faqIds: ['faq_2', 'faq_1'] }, items: ['faq:faq_2', 'faq:faq_1'] });
+    expect(sentRequests(shop).some((r) => r.action === 'faq.reorder' || r.action === 'settings.save')).toBe(false);
   });
 
   it('links to the storefront', async () => {

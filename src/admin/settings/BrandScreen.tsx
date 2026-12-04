@@ -1,17 +1,15 @@
 import type { ReactNode } from 'react';
 import { ActionIcon, Alert, Button, Card, Group, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { notifications } from '@mantine/notifications';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { ApiError, friendlyError } from '../../api/client';
 import { EditPage, type EditPageSave } from '../../components/EditPage';
-import { useOnline } from '../../components/OfflineBanner';
 import type { SettingsData } from '../../logic/contracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
 import { BackToMore } from './BackToMore';
-import { saveSettings, settingsKey, useShopSettings } from './settingsApi';
+import { useInstantSettings, useShopSettings } from './settingsApi';
+import { showInstantSaved } from '../../components/savedToast';
 import { ShopAboutPhoto } from './ShopHero';
 import { ShopLogo } from './ShopLogo';
 import { BakeryLoader } from '../../components/BakeryLoader';
@@ -43,8 +41,7 @@ export function readSocialLinks(json: string | undefined): SocialLink[] {
 const looksLikeEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
 function BrandForm({ shopId, data }: { shopId: string; data: SettingsData }) {
-  const queryClient = useQueryClient();
-  const online = useOnline();
+  const saveSettings = useInstantSettings(shopId);
   const values = data.settings;
   const form = useForm({
     initialValues: {
@@ -64,43 +61,29 @@ function BrandForm({ shopId, data }: { shopId: string; data: SettingsData }) {
     },
   });
 
-  const save = useMutation({
-    mutationFn: (brand: typeof form.values) =>
-      saveSettings(shopId, {
+  const save = (brand: typeof form.values) => {
+    form.resetDirty(brand);
+    void saveSettings(
+      {
         business_name: brand.shopName.trim(),
         about_text: brand.story,
         contact_email: brand.email.trim(),
         contact_phone: brand.phone.trim(),
         social_links_json: JSON.stringify(brand.links.map((link) => ({ label: link.label.trim(), url: link.url.trim() }))),
-      }),
-    onSuccess: (saved, brand) => {
-      form.resetDirty(brand);
-      queryClient.setQueryData(settingsKey(shopId), saved);
-      // The admin header and prints show the shop name from ping.
-      void queryClient.invalidateQueries({ queryKey: ['ping', shopId] });
-      notifications.show({ color: STATUS_COLOR.success, message: 'Brand saved' });
-    },
-  });
+      },
+      'Save brand',
+    );
+    showInstantSaved('Brand saved');
+  };
 
   return (
     <BrandPage
       save={{
         label: 'Save brand',
-        onSubmit: form.onSubmit((submitted) => save.mutate(submitted)),
+        onSubmit: form.onSubmit(save),
         dirty: form.isDirty(),
-        saving: save.isPending,
-        disabled: !online,
+        saving: false,
       }}
-      feedback={
-        <>
-          {save.isError && (
-            <Alert color={STATUS_COLOR.error} title="Couldn’t save your brand">
-              {errorText(save.error)}
-            </Alert>
-          )}
-          {!online && <Text size="sm">You’re offline. Connect to the internet to save changes.</Text>}
-        </>
-      }
     >
       <Stack gap="section">
         <ShopLogo shopId={shopId} data={data} />
@@ -134,8 +117,22 @@ function BrandForm({ shopId, data }: { shopId: string; data: SettingsData }) {
           <Text size="sm" c="dimmed">
             Shown at the bottom of your storefront. Leave blank to keep them private.
           </Text>
-          <TextInput label="Email to show customers" type="email" autoComplete="email" maxLength={254} {...form.getInputProps('email')} />
-          <TextInput label="Phone to show customers" type="tel" autoComplete="tel" maxLength={40} {...form.getInputProps('phone')} />
+          <TextInput
+            label="Email to show customers"
+            description="Shown on invoices and in emails. Not on your storefront."
+            type="email"
+            autoComplete="email"
+            maxLength={254}
+            {...form.getInputProps('email')}
+          />
+          <TextInput
+            label="Phone to show customers"
+            description="Shown on invoices and in emails. Not on your storefront."
+            type="tel"
+            autoComplete="tel"
+            maxLength={40}
+            {...form.getInputProps('phone')}
+          />
         </Stack>
 
         <Stack gap="sm">

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { notifications } from '@mantine/notifications';
@@ -8,6 +8,7 @@ import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/
 import type { SettingsData } from '../../logic/contracts';
 import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
 import { saveSessionToken } from '../auth/session';
+import { saveQueue } from '../sync/saveQueue';
 import { EmailsScreen } from './EmailsScreen';
 
 const SHOP = `AKfycb${'a'.repeat(60)}`;
@@ -40,6 +41,7 @@ beforeEach(() => {
   saveSessionToken(SHOP, SESSION_TOKEN);
 });
 afterEach(() => {
+  saveQueue.clear(SHOP);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -83,11 +85,14 @@ describe('EmailsScreen (EM-01)', () => {
     expect(screen.getByRole('button', { name: 'Send me a test email' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Save emails' }));
     expect(await screen.findByText('Emails saved')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Send me a test email' }));
+    expect(await screen.findByText('Test email sent. Check your inbox.')).toBeInTheDocument();
     expect(payloadOf(shop, 'settings.save')).toEqual({
       values: { email_header_style: 'band', email_header_color: 'soft', email_button_color: 'contrast', email_signoff: 'Warmly, Anna', email_background: 'page' },
     });
-    await userEvent.click(screen.getByRole('button', { name: 'Send me a test email' }));
-    expect(await screen.findByText('Test email sent. Check your inbox.')).toBeInTheDocument();
+    // The test email goes out only after the saved look reaches the Sheet.
+    const actions = sentRequests(shop).map((r) => r.action);
+    expect(actions.indexOf('settings.save')).toBeLessThan(actions.indexOf('emails.test'));
   });
 
   it('lets the baker pick a theme background or type a custom one, and saves it', async () => {
@@ -109,7 +114,7 @@ describe('EmailsScreen (EM-01)', () => {
     expect(previewHtml()).toContain('background-color:#C8E0F0');
     await userEvent.click(screen.getByRole('button', { name: 'Save emails' }));
     expect(await screen.findByText('Emails saved')).toBeInTheDocument();
-    expect(payloadOf(shop, 'settings.save')).toMatchObject({ values: { email_background: '#C8E0F0' } });
+    await waitFor(() => expect(payloadOf(shop, 'settings.save')).toMatchObject({ values: { email_background: '#C8E0F0' } }));
   });
 
   it('opens a saved custom background on Custom color', async () => {
@@ -147,5 +152,20 @@ describe('EmailsScreen (EM-01)', () => {
     renderScreen();
     await screen.findByTitle('Email preview');
     expect(previewHtml()).toContain('word-break');
+  });
+
+  it('saves while offline and holds the change, but waits to send a test email (D-134)', async () => {
+    const shop = stubShop({ 'settings.get': ok(settings()) });
+    renderScreen();
+    const signoff = await screen.findByRole('textbox', { name: /Sign-off/ });
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await userEvent.clear(signoff);
+    await userEvent.type(signoff, 'Warmly');
+    await userEvent.click(screen.getByRole('button', { name: 'Save emails' }));
+    expect(await screen.findByText('Emails saved')).toBeInTheDocument();
+    expect(saveQueue.status(SHOP).pending[0]).toMatchObject({ action: 'settings.save', payload: { values: { email_signoff: 'Warmly' } } });
+    expect(sentRequests(shop).some((r) => r.action === 'settings.save')).toBe(false);
+    act(() => void window.dispatchEvent(new Event('offline')));
+    expect(screen.getByRole('button', { name: 'Send me a test email' })).toBeDisabled();
   });
 });

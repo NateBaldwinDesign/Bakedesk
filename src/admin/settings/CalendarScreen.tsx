@@ -4,13 +4,15 @@ import { useState, type ReactNode } from 'react';
 import { ApiError, friendlyError } from '../../api/client';
 import { EditPage, type EditPageSave } from '../../components/EditPage';
 import { useOnline } from '../../components/OfflineBanner';
-import { showSaved } from '../../components/savedToast';
+import { showInstantSaved } from '../../components/savedToast';
 import { CALENDAR_TARGETS, type CalendarData, type CalendarSyncData, type CalendarTarget } from '../../logic/calendarContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { siteUrl } from '../orders/ordersApi';
 import { useAdminContext } from '../shell/AdminShell';
 import { BackToMore } from './BackToMore';
-import { calendarKey, saveCalendar, syncCalendar, useCalendar } from './calendarApi';
+import { calendarKey, syncCalendar, useCalendar } from './calendarApi';
+import { saveQueue } from '../sync/saveQueue';
+import { patch, useInstantSave } from '../sync/useInstantSave';
 import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => {
@@ -38,6 +40,7 @@ export function syncResultText({ added, removed, more }: Pick<CalendarSyncData, 
 
 function CalendarForm({ shopId, data }: { shopId: string; data: CalendarData }) {
   const queryClient = useQueryClient();
+  const saveInstantly = useInstantSave(shopId);
   const online = useOnline();
   const [on, setOn] = useState(data.on);
   const [target, setTarget] = useState<CalendarTarget>(data.target);
@@ -47,14 +50,25 @@ function CalendarForm({ shopId, data }: { shopId: string; data: CalendarData }) 
     queryClient.setQueryData(calendarKey(shopId), { on: synced.on, target: synced.target, syncedAt: synced.syncedAt });
     setResult(synced);
   };
-  const save = useMutation({
-    mutationFn: () => saveCalendar(shopId, { on, target, siteUrl: siteUrl() }),
-    onSuccess: (synced) => {
-      keep(synced);
-      showSaved('Calendar settings saved');
+  // The shop script updates Google Calendar when this change reaches it; Sync now shows what changed.
+  const save = () => {
+    void saveInstantly({
+      action: 'calendar.save',
+      payload: { on, target, siteUrl: siteUrl() },
+      label: on ? 'Save calendar settings' : 'Turn off Google Calendar',
+      items: ['settings:calendar_on', 'settings:calendar_target', 'settings:site_url'],
+      patches: [patch<CalendarData>(calendarKey(shopId), (old) => ({ ...old, on, target }))],
+    });
+    setResult(null);
+    showInstantSaved('Calendar settings saved');
+  };
+  const sync = useMutation({
+    mutationFn: async () => {
+      await saveQueue.waitUntilSent(shopId);
+      return syncCalendar(shopId);
     },
+    onSuccess: keep,
   });
-  const sync = useMutation({ mutationFn: () => syncCalendar(shopId), onSuccess: keep });
   const dirty = on !== data.on || target !== data.target;
 
   return (
@@ -63,22 +77,12 @@ function CalendarForm({ shopId, data }: { shopId: string; data: CalendarData }) 
         label: 'Save calendar',
         onSubmit: (event) => {
           event.preventDefault();
-          save.mutate();
+          save();
         },
         dirty,
-        saving: save.isPending,
-        disabled: !online,
+        saving: false,
       }}
-      feedback={
-        <>
-          {save.isError && (
-            <Alert color={STATUS_COLOR.error} title="Couldn’t save your calendar settings">
-              {errorText(save.error)}
-            </Alert>
-          )}
-          {!online && <Text size="sm">You’re offline. Connect to the internet to save changes or sync.</Text>}
-        </>
-      }
+      feedback={!online && <Text size="sm">You’re offline. Connect to the internet to sync.</Text>}
     >
       <Stack gap="section">
         <Stack gap="lg">

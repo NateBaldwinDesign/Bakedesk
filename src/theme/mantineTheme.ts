@@ -3,7 +3,8 @@
  * No color values here; colors come from the shop theme (src/theme/shopTheme.ts).
  */
 // Type-only imports: `Component.extend()` would pull every themed component into the first-load bundle.
-import { createTheme, getFontSize, getSize, type MantineSize, type MantineThemeComponent } from '@mantine/core';
+import { createTheme, defaultLoaders, getFontSize, getSize, type MantineSize, type MantineThemeComponent } from '@mantine/core';
+import { BakeryMiniLoader } from '../components/BakeryMiniLoader';
 import classes from './components.module.css';
 import controls from './parts/controls.module.css';
 import surfaces from './parts/surfaces.module.css';
@@ -78,6 +79,8 @@ export const mantineTheme = createTheme({
   primaryColor: 'accent',
   autoContrast: false,
   components: {
+    // Every loader (buttons, icon buttons, overlays) swaps bakery icons instead of spinning.
+    Loader: { defaultProps: { type: 'bakery', loaders: { ...defaultLoaders, bakery: BakeryMiniLoader } } },
     // `variant: 'filled'` sends the default look through the shop's variantColorResolver,
     // so text on the accent uses Chromagentic's on-accent color instead of Mantine's fixed white.
     Button: {

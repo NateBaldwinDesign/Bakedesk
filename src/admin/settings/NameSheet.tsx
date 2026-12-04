@@ -73,8 +73,9 @@ function NameForm({ noun, item, withDescription = false, saving, error, onSave }
             {error instanceof ApiError ? error.message : friendlyError(error)}
           </Alert>
         )}
-        {!online && <Text size="sm">You’re offline. Connect to the internet to save.</Text>}
-        <SheetSave label={`Save ${noun}`} saving={saving} disabled={!online} />
+        {/* A new one needs the shop script to give it an ID; changes to one already saved go out later (D-134). */}
+        {!online && item === null && <Text size="sm">You’re offline. Connect to the internet to add a {noun}.</Text>}
+        <SheetSave label={`Save ${noun}`} saving={saving} disabled={!online && item === null} />
       </Stack>
     </form>
   );

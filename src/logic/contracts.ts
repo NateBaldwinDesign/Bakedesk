@@ -76,6 +76,10 @@ export const shopThemeSchema = z.object({
   }),
 });
 export type ShopTheme = z.infer<typeof shopThemeSchema>;
+
+/** A drop's own colors and its last order day (DR-02): customer pages use them while the drop is open. */
+export const dropThemeSchema = z.object({ theme: shopThemeSchema, closesOn: z.string() });
+export type DropTheme = z.infer<typeof dropThemeSchema>;
 export type ColorSchemeName = keyof ShopTheme['roles'];
 
 /* ---------- API envelope (plan Section 6) ---------- */
@@ -96,6 +100,8 @@ export const apiRequestSchema = z.object({
   action: z.string().min(1).max(64),
   token: z.string().max(256).optional(),
   payload: z.unknown().optional(),
+  /** When the app last read this item (server time). The script refuses the change if the item changed after that. */
+  seenAt: z.string().max(40).optional(),
 });
 export type ApiRequest = z.infer<typeof apiRequestSchema>;
 

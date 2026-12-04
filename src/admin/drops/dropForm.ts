@@ -1,6 +1,6 @@
 /** The drop editor's form values and what they become when saved (BK-02). */
 import { addDays } from '../../logic/availability';
-import type { Drop, DropsSaveInput } from '../../logic/dropContracts';
+import type { Drop, DropColors, DropsSaveInput } from '../../logic/dropContracts';
 import { dropDatesProblem } from '../../logic/drops';
 
 export interface DropItemValues {
@@ -20,13 +20,39 @@ export interface DropFormValues {
   opensOn: string;
   closesOn: string;
   items: DropItemValues[];
+  /** The drop's own colors (DR-02); off means the shop's own. Text as typed, checked on save. */
+  colorsOn: boolean;
+  accent: string;
+  tint: string;
+  exactLight: boolean;
+  exactDark: boolean;
 }
+
+const NO_COLORS = { colorsOn: false, accent: '', tint: '', exactLight: false, exactDark: false };
 
 const limitText = (value: number | null) => (value === null ? '' : String(value));
 const limit = (text: string) => (text.trim() === '' ? null : Math.max(1, Math.round(Number(text))));
 
+/** A typed color as #RRGGBB, or null. Kept here so the form doesn't load the color engine. */
+function hexColor(text: string): string | null {
+  const value = text.trim();
+  const short = /^#?([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(value);
+  if (short) return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`.toUpperCase();
+  const long = /^#?([0-9a-f]{6})$/i.exec(value);
+  return long ? `#${long[1]}`.toUpperCase() : null;
+}
+
+const tintColor = (text: string) => (text.trim().toLowerCase() === 'none' ? 'none' : hexColor(text));
+
+function dropColors(values: DropFormValues): DropColors | null {
+  const accent = hexColor(values.accent);
+  const tint = tintColor(values.tint);
+  if (!values.colorsOn || !accent || !tint) return null;
+  return { accent, tint, exactLight: values.exactLight, exactDark: values.exactDark };
+}
+
 export function newDropValues(today: string): DropFormValues {
-  return { name: '', message: '', opensOn: today, closesOn: addDays(today, 6), pickupDate: addDays(today, 7), items: [] };
+  return { name: '', message: '', opensOn: today, closesOn: addDays(today, 6), pickupDate: addDays(today, 7), items: [], ...NO_COLORS };
 }
 
 export function dropFormValues(drop: Drop): DropFormValues {
@@ -37,6 +63,7 @@ export function dropFormValues(drop: Drop): DropFormValues {
     opensOn: drop.opensOn,
     closesOn: drop.closesOn,
     items: drop.goods.map((item) => ({ goodId: item.goodId, minQty: limitText(item.minQty), maxQty: limitText(item.maxQty), qty: limitText(item.qty), featured: item.featured })),
+    ...(drop.colors ? { colorsOn: true, ...drop.colors } : NO_COLORS),
   };
 }
 
@@ -50,6 +77,7 @@ export function dropPayload(dropId: string, values: DropFormValues, ended: boole
     closesOn: values.closesOn,
     goods: values.items.map((item) => ({ goodId: item.goodId, minQty: limit(item.minQty), maxQty: limit(item.maxQty), qty: limit(item.qty), featured: item.featured })),
     ended,
+    colors: dropColors(values),
   };
 }
 
@@ -71,5 +99,7 @@ export function dropFormProblem(values: DropFormValues): string | null {
     const max = limit(item.maxQty);
     if (min !== null && max !== null && min > max) return 'The most a customer can order can’t be less than the least.';
   }
+  if (values.colorsOn && !hexColor(values.accent)) return 'Choose an accent color for the drop’s colors.';
+  if (values.colorsOn && !tintColor(values.tint)) return 'Choose a background tint for the drop’s colors, or No tint.';
   return dropDatesProblem(values);
 }

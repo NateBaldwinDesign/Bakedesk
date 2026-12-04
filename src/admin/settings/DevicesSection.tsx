@@ -5,6 +5,8 @@ import { modals } from '@mantine/modals';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { friendlyError } from '../../api/client';
 import { useOnline } from '../../components/OfflineBanner';
+import { saveQueue } from '../sync/saveQueue';
+import { useUnsentChanges } from '../sync/useInstantSave';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { createPairCode, signOut } from '../auth/authApi';
 import { clearSessionToken } from '../auth/session';
@@ -65,15 +67,26 @@ export function DevicesSection({ shopId }: { shopId: string }) {
     // Sign this device out even if the shop can't be reached; the old session then runs out on its own.
     onSettled: () => {
       queryClient.clear();
+      saveQueue.clear(shopId);
       clearSessionToken(shopId);
     },
   });
+  const unsent = useUnsentChanges(shopId).pending.length;
 
   const confirmSignOut = () =>
     modals.openConfirmModal({
       title: 'Sign out of this device?',
-      children: <Text>You'll need to sign in with Google again, or use a pairing code, to manage your shop here.</Text>,
-      labels: { confirm: 'Sign out', cancel: 'Stay signed in' },
+      children: (
+        <Stack gap="sm">
+          {unsent > 0 && (
+            <Alert color={STATUS_COLOR.warning} title={`${unsent} ${unsent === 1 ? 'change hasn’t' : 'changes haven’t'} reached your Sheet yet`}>
+              Signing out now throws {unsent === 1 ? 'it' : 'them'} away. Stay signed in until the header stops saying Saving.
+            </Alert>
+          )}
+          <Text>You'll need to sign in with Google again, or use a pairing code, to manage your shop here.</Text>
+        </Stack>
+      ),
+      labels: { confirm: unsent > 0 ? 'Sign out and lose changes' : 'Sign out', cancel: 'Stay signed in' },
       onConfirm: () => leave.mutate(),
     });
 

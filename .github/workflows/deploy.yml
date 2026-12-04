@@ -28,7 +28,7 @@ jobs:
       - run: npm ci
       - run: npm run verify
         env:
-          VITE_BASE: /${{ github.event.repository.name }}/
+          VITE_BASE: /
           # Repository variables (Settings > Secrets and variables > Actions > Variables); see docs/SETUP.md.
           VITE_SHOP_URL: ${{ vars.SHOP_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}

@@ -3,6 +3,7 @@
  * paid straight away instead of being reviewed as a request.
  */
 import { z } from 'zod';
+import { hexColorSchema } from './contracts';
 import { base64Length, JPEG_BASE64 } from './drive';
 import { MAX_PHOTO_BYTES } from './goodsContracts';
 
@@ -24,6 +25,18 @@ export type DropItem = z.infer<typeof dropItemSchema>;
 
 export const DROP_LIMITS = { name: 80, message: 500, goods: 30 } as const;
 
+/**
+ * A drop's own colors (DR-02): the same choices as Appearance. Customer pages use them while the drop is open, and
+ * the storefront's top strip uses them before it opens. Null means the shop's colors.
+ */
+export const dropColorsSchema = z.object({
+  accent: hexColorSchema,
+  tint: z.union([hexColorSchema, z.literal('none')]),
+  exactLight: z.boolean(),
+  exactDark: z.boolean(),
+});
+export type DropColors = z.infer<typeof dropColorsSchema>;
+
 export const dropSchema = z.object({
   dropId: z.string(),
   name: z.string(),
@@ -36,6 +49,7 @@ export const dropSchema = z.object({
   ended: z.boolean(),
   /** The drop photo behind its hero on the storefront (DR-01), or ''. */
   photoUrl: z.string().default(''),
+  colors: dropColorsSchema.nullable().default(null),
 });
 export type Drop = z.infer<typeof dropSchema>;
 
@@ -56,6 +70,7 @@ export const dropsSavePayload = z.object({
   closesOn: dateText,
   goods: z.array(dropItemSchema).min(1, 'Add at least one good.').max(DROP_LIMITS.goods),
   ended: z.boolean(),
+  colors: dropColorsSchema.nullable().default(null),
 });
 export type DropsSaveInput = z.input<typeof dropsSavePayload>;
 

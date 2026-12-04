@@ -9,6 +9,8 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Storefront** | The customer-facing home page (`#/`): menu, About, Policies and FAQ, contact, and the order form. Its footer has the 'Baker sign-in' link. | `src/storefront/` |
 | **Admin** | The baker's private app at `#/admin`, locked behind Google sign-in. | `src/admin/` |
 | **Session** | One signed-in device. The device keeps a random session token; the shop keeps only its hash in the Sessions tab. Lasts 30 days from last use; at most 3. | `src/admin/auth/session.ts`, `apps-script/src/Auth.ts` |
+| **Save list** | Changes made in the admin that are on screen but not yet in the Sheet. The device sends them in the background, keeps them while offline and after the app closes, and shows them in the header as **Saving…**, **N unsent** or **N didn't save** (D-134). Use "unsent changes" in UI copy. | `saveQueue`, `useInstantSave`, `UnsentChanges` |
+| **Instant save** | A change that shows on screen at once and goes on the save list, rather than waiting for the Sheet. New items, emails, invoices and photos are not instant saves (D-134). | `useInstantSave`, `useInstantSettings` |
 | **Pairing code** | An 8-character, one-time code (5 minutes) made under Settings on a signed-in device, used to sign in another device such as the Home Screen app. | `auth.pairCreate`, `auth.pairRedeem` |
 | **Site settings** | Values the site is built with, stored as GitHub repository variables (`SHOP_URL`, `GOOGLE_CLIENT_ID`), never in code. | `readSiteConfig` |
 | **Shop script** | The Apps Script code running in a shop's Google account. It alone reads and writes the Sheet, Drive and email. | `apps-script/` |
@@ -34,6 +36,7 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Button color** | Whether buttons use the accent as adjusted for easy spotting (**Adjusted**) or the baker's exact color (**My color**), chosen separately for light and dark mode. | `exact_buttons_light`, `exact_buttons_dark` |
 | **Color scheme** | Light or dark. Follows the phone's setting unless the person picks one on that device. | `ColorSchemeName` |
 | **Drop** | A planned bake the baker opens for ordering: chosen goods, a pickup date and an order window. Drop orders skip review and are paid straight away. | `Drop`, `dropId` |
+| **Drop colors** | A drop's own accent, background tint and button colors, chosen in the drop editor. Before the drop opens only the storefront's top strip uses them; while it's open every customer page does; afterward the shop's colors return. The admin and emails keep the shop's colors. | `DropColors`, `colors`, `dropTheme`, `useDropTheme` |
 | **Drop photo** | The optional picture behind a drop's name at the top of the storefront while the drop is showing. Saved in Drive under Storefront/Drops. | `photoUrl`, `photo_file_id` |
 | **Hero image** | The optional wide photo across the top of the storefront. It shows whenever no drop is open; an open drop's **Drop hero** takes its place. Set on Settings > Storefront content and saved in the shop's Drive folder (SF-02). | `heroUrl`, `coverUrl`, `cover_file_id` |
 | **Drop hero** | The top of the storefront while a drop is open or coming up: the drop's name, dates, message and photo, with **Shop the drop**. | `DropHero` |

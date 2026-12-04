@@ -17,6 +17,7 @@ import {
   Text,
   TextInput,
   Title,
+  useComputedColorScheme,
 } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
 import { z } from 'zod';
@@ -25,7 +26,9 @@ import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } fr
 import { ApiError } from '../api/client';
 import { readSessionJson, writeSessionJson } from '../storage';
 import type { PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
-import { STATUS_COLOR } from '../theme/shopTheme';
+import type { ShopTheme } from '../logic/contracts';
+import { useHighContrast } from '../theme/contrast';
+import { bakedeskVariables, STATUS_COLOR } from '../theme/shopTheme';
 import { DropHero, dropDates, dropNews } from './DropHero';
 import { RequestBar } from './RequestBar';
 import { useCart } from './useCart';
@@ -98,8 +101,12 @@ const NEWS_CLOSED_KEY = 'newsClosed';
  * The News banner (K4): a thin accent strip across the very top of the page that scrolls away with it (D-098).
  * Customers can close it; it slides shut so the page doesn't jump, and stays closed for that text in this tab (SF-07).
  */
-function AnnouncementStrip({ text }: { text: string }) {
+function AnnouncementStrip({ text, theme }: { text: string; theme: ShopTheme | null }) {
   const [closed, setClosed] = useState(() => readSessionJson(NEWS_CLOSED_KEY, z.string()) === text);
+  const scheme = useComputedColorScheme('light');
+  const [highContrast] = useHighContrast();
+  // Before a drop opens, only this strip wears the drop's own colors (DR-02); high contrast keeps the shop's.
+  const style = theme && !highContrast ? bakedeskVariables(theme.roles[scheme]) : undefined;
   const [gone, setGone] = useState(closed);
   if (gone) return null;
   const close = () => {
@@ -108,7 +115,7 @@ function AnnouncementStrip({ text }: { text: string }) {
   };
   return (
     <Collapse expanded={!closed} transitionDuration={250} onTransitionEnd={() => closed && setGone(true)}>
-      <div className={classes.strip} role="status" aria-label="News">
+      <div className={classes.strip} style={style} role="status" aria-label="News">
         <Group className={classes.inner} gap="sm" wrap="nowrap" justify="space-between">
           <Text size="sm" className={classes.stripText}>
             {text}
@@ -360,8 +367,6 @@ function Contact({ shop }: { shop: StorefrontData['shop'] }) {
   return (
     <Section id={SECTION_IDS.contact} title="Contact" eyebrow="Say hello">
       <Stack gap="xs">
-        {shop.contactEmail && <Anchor href={`mailto:${shop.contactEmail}`}>{shop.contactEmail}</Anchor>}
-        {shop.contactPhone && <Anchor href={`tel:${shop.contactPhone.replace(/[^\d+]/g, '')}`}>{shop.contactPhone}</Anchor>}
         {shop.socialLinks.map((link) => (
           <Anchor key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">
             {link.label}
@@ -521,7 +526,8 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const menuCount = openDrop ? openDrop.goods.length : data.goods.length;
   const booked = bookedOrders(data.ordering);
   const actions = new Map(data.goods.map((good) => [good.goodId, goodAction(good, data.ordering, booked)]));
-  const hasContact = shop.contactEmail !== '' || shop.contactPhone !== '' || shop.socialLinks.length > 0;
+  // The baker's email and phone stay off the public page (D-130); only social links show.
+  const hasContact = shop.socialLinks.length > 0;
   const jumps = [
     { id: SECTION_IDS.drop, label: 'Coming soon', show: upcomingDrop !== undefined },
     { id: SECTION_IDS.featured, label: 'Featured items', show: featured.length > 0 },
@@ -574,7 +580,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
 
   return (
     <>
-      {news && <AnnouncementStrip text={news} />}
+      {news && <AnnouncementStrip text={news} theme={drop?.state === 'upcoming' ? drop.theme : null} />}
       <StoreHeader name={shop.name} logoUrl={shop.logoUrl} links={jumps} />
       {openDrop ? (
         <DropHero

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, screen } from '@testing-library/react';
+import { Button } from '@mantine/core';
 import BakeryLoader, { BAKERY_ICON_MS, BAKERY_ICONS } from './BakeryLoader';
 import { renderWithProviders } from '../../tests/renderWithProviders';
 
@@ -56,5 +57,26 @@ describe('BakeryLoader', () => {
   it('covers the whole screen when asked', () => {
     renderWithProviders(<BakeryLoader fullScreen label="Getting the menu ready…" />);
     expect(screen.getByRole('status')).toHaveAttribute('data-full');
+  });
+});
+
+describe('the small loader in buttons', () => {
+  const buttonStep = () => screen.getByRole('button').querySelector('[data-step]')?.getAttribute('data-step');
+
+  it.each(['light', 'dark'] as const)('replaces the spinner in a busy button and swaps icons (%s)', (colorScheme) => {
+    vi.useFakeTimers();
+    preferReducedMotion(false);
+    renderWithProviders(<Button loading>Save</Button>, { colorScheme, accent: '#2255aa' });
+    expect(buttonStep()).toBe('0');
+    act(() => vi.advanceTimersByTime(BAKERY_ICON_MS));
+    expect(buttonStep()).toBe('1');
+  });
+
+  it('holds still when the phone asks for less motion', () => {
+    vi.useFakeTimers();
+    preferReducedMotion(true);
+    renderWithProviders(<Button loading>Save</Button>);
+    act(() => vi.advanceTimersByTime(BAKERY_ICON_MS * 3));
+    expect(buttonStep()).toBe('0');
   });
 });

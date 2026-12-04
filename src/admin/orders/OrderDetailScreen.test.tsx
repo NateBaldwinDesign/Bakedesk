@@ -7,6 +7,7 @@ import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/
 import { todayDate } from '../../components/dates/formatDate';
 import type { OrderDetail } from '../../logic/orderContracts';
 import { saveSessionToken } from '../auth/session';
+import { saveQueue } from '../sync/saveQueue';
 import { addDays } from '../../logic/availability';
 import { customerLink, manualReminderText, OrderDetailScreen, reminderText } from './OrderDetailScreen';
 
@@ -61,6 +62,7 @@ const renderScreen = (options: Parameters<typeof renderWithProviders>[1] = {}) =
 
 beforeEach(() => saveSessionToken(SHOP, SESSION_TOKEN));
 afterEach(() => {
+  saveQueue.clear(SHOP);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -167,6 +169,7 @@ describe('OrderDetailScreen', () => {
     expect(decodeURIComponent(href.split('&body=')[1] ?? '')).toBe(reminderText(detail({ needsReminder: ['balance', 'pickup'] })));
     link.addEventListener('click', (event) => event.preventDefault());
     await userEvent.click(link);
+    expect(screen.queryByText('Needs reminder')).not.toBeInTheDocument();
     await waitFor(() => expect(sentRequests(mock).map((r) => r.action)).toContain('orders.markReminded'));
     expect(sentRequests(mock).find((r) => r.action === 'orders.markReminded')?.payload).toEqual({ orderId: 'o1' });
   });
@@ -308,6 +311,8 @@ describe('OrderDetailScreen payments and status (P3-T03)', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Record deposit' });
     await user.click(within(sheet).getByRole('checkbox', { name: 'Email a receipt to ada@example.com' }));
     await user.click(within(sheet).getByRole('button', { name: 'Save payment' }));
+    // Without a receipt the payment shows at once and the save list sends it (D-134).
+    expect(screen.getByText('Payment recorded. The order is now Confirmed.')).toBeInTheDocument();
     await waitFor(() => expect(lastRequest(shop, 'orders.addPayment')?.payload).toMatchObject({ email: false }));
     view.unmount();
 
@@ -318,6 +323,28 @@ describe('OrderDetailScreen payments and status (P3-T03)', () => {
   });
 
   it('warns about paying more than the balance and saves anyway when asked', async () => {
+    const user = userEvent.setup();
+    const shop = stubShop({
+      'orders.get': ok(detail({ status: 'Confirmed' })),
+      'orders.addPayment': ok({ saved: true, status: 'Paid', warnings: [] }),
+    });
+    renderScreen();
+    await user.click(await screen.findByRole('button', { name: 'Mark as paid' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Mark as paid' });
+    await user.click(within(sheet).getByRole('checkbox', { name: 'Email a receipt to ada@example.com' }));
+    await user.clear(within(sheet).getByLabelText('Amount'));
+    await user.type(within(sheet).getByLabelText('Amount'), '50');
+    await user.click(within(sheet).getByRole('button', { name: 'Save payment' }));
+    // Without a receipt email the warning is worked out here, before anything is sent.
+    expect(await within(sheet).findByText('$50.00 is more than the $20.00 balance.')).toBeInTheDocument();
+    expect(lastRequest(shop, 'orders.addPayment')).toBeUndefined();
+    await user.click(within(sheet).getByRole('button', { name: 'Save anyway' }));
+    expect(screen.getByText('Payment recorded. The order is now Paid.')).toBeInTheDocument();
+    await waitFor(() => expect(lastRequest(shop, 'orders.addPayment')?.payload).toMatchObject({ amount: 5000, override: true, email: false }));
+    expect(sentRequests(shop).filter((request) => request.action === 'orders.addPayment')).toHaveLength(1);
+  });
+
+  it('shows the shop’s overpay warning when the receipt email is on', async () => {
     const user = userEvent.setup();
     let tries = 0;
     const shop = stubShop({
@@ -390,7 +417,21 @@ describe('OrderDetailScreen payments and status (P3-T03)', () => {
     const shop = stubShop({ 'orders.get': ok(detail({ status: 'Paid' })), 'orders.setStatus': ok({ status: 'Complete' }) });
     renderScreen();
     await user.click(await screen.findByRole('button', { name: 'Mark complete' }));
+    expect(screen.getByText('The order is now Complete.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark complete' })).not.toBeInTheDocument();
     await waitFor(() => expect(lastRequest(shop, 'orders.setStatus')?.payload).toEqual({ orderId: 'o1', status: 'Complete' }));
+  });
+
+  it('changes the status while offline and holds it to send later', async () => {
+    const user = userEvent.setup();
+    const shop = stubShop({ 'orders.get': ok(detail({ status: 'Paid' })) });
+    renderScreen();
+    const button = await screen.findByRole('button', { name: 'Mark complete' });
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await user.click(button);
+    expect(screen.getByText('The order is now Complete.')).toBeInTheDocument();
+    expect(saveQueue.status(SHOP).pending).toHaveLength(1);
+    expect(lastRequest(shop, 'orders.setStatus')).toBeUndefined();
   });
 
   it('hides the main button once complete, and cancels from the menu', async () => {
@@ -427,6 +468,7 @@ describe('OrderDetailScreen payments and status (P3-T03)', () => {
     renderScreen();
     await user.click(await screen.findByRole('button', { name: 'Remove the $10.00 payment' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Remove this payment?' })).getByRole('button', { name: 'Remove payment' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove the $10.00 payment' })).not.toBeInTheDocument());
     await waitFor(() => expect(lastRequest(shop, 'orders.deletePayment')?.payload).toEqual({ orderId: 'o1', paymentId: 'p1' }));
   });
 });

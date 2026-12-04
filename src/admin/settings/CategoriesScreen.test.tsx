@@ -7,6 +7,7 @@ import { renderWithProviders } from '../../../tests/renderWithProviders';
 import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/fakeShop';
 import type { CategoryRecord, TagRecord } from '../../logic/setupContracts';
 import { saveSessionToken } from '../auth/session';
+import { saveQueue } from '../sync/saveQueue';
 import { CategoriesScreen } from './CategoriesScreen';
 
 const SHOP = `AKfycb${'c'.repeat(60)}`;
@@ -38,6 +39,7 @@ beforeEach(() => {
   saveSessionToken(SHOP, SESSION_TOKEN);
 });
 afterEach(() => {
+  saveQueue.clear(SHOP);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -99,19 +101,41 @@ describe('CategoriesScreen (BK-07)', () => {
     renderScreen();
     await userEvent.click(await screen.findByRole('button', { name: 'Move “Vegan” up' }));
     expect(await screen.findByText('Order saved')).toBeInTheDocument();
-    expect(sentRequests(shop).find((r) => r.action === 'tags.reorder')?.payload).toEqual({ tagIds: ['tag_2', 'tag_1'] });
+    const tags = within(screen.getByRole('region', { name: 'Tags' }));
+    expect(tags.getAllByRole('listitem').map((item) => item.textContent)).toEqual([expect.stringMatching(/^Vegan/), expect.stringMatching(/^Gluten free/)]);
+    await waitFor(() => expect(sentRequests(shop).find((r) => r.action === 'tags.reorder')?.payload).toEqual({ tagIds: ['tag_2', 'tag_1'] }));
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit “Gluten free”' }));
     const sheet = await screen.findByRole('dialog');
     await userEvent.click(within(sheet).getByRole('switch', { name: /Show on storefront/ }));
     await userEvent.click(within(sheet).getByRole('button', { name: 'Save tag' }));
     expect(await screen.findByText('Gluten free saved')).toBeInTheDocument();
-    expect(sentRequests(shop).find((r) => r.action === 'tags.save')?.payload).toEqual({
-      tag: { tagId: 'tag_1', name: 'Gluten free', active: false },
-    });
+    expect(within(screen.getByText('Gluten free').closest('li')!).getByText('Hidden')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(sentRequests(shop).find((r) => r.action === 'tags.save')?.payload).toEqual({
+        tag: { tagId: 'tag_1', name: 'Gluten free', active: false },
+      }),
+    );
   });
 
-  it("shows the shop's message and Try again when a list can't load, and turns off changes offline", async () => {
+  it('says so when an edit would give a category the name of another', async () => {
+    const shop = stubShop({
+      'categories.list': ok({ categories: [category('cat_1', 'Pies'), category('cat_2', 'Cookies', { sort: 2 })] }),
+      'tags.list': ok({ tags: [] }),
+    });
+    renderScreen();
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit “Cookies”' }));
+    const sheet = await screen.findByRole('dialog');
+    const name = within(sheet).getByRole('textbox', { name: 'Name' });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'pies');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Save category' }));
+    expect(await within(sheet).findByText('There is already a category called pies.')).toBeInTheDocument();
+    expect(saveQueue.status(SHOP).pending).toEqual([]);
+    expect(sentRequests(shop).some((r) => r.action === 'categories.save')).toBe(false);
+  });
+
+  it("shows the shop's message and Try again when a list can't load, and waits to add while offline", async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     stubShop({
       'categories.list': ok({ categories: [category('cat_1', 'Pies')] }),
@@ -123,5 +147,24 @@ describe('CategoriesScreen (BK-07)', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Add a category' })).toBeDisabled();
     expect(screen.getByText(/You’re offline/)).toBeInTheDocument();
+  });
+
+  it('changes a category while offline and holds the change (D-134)', async () => {
+    const shop = stubShop({ 'categories.list': ok({ categories: [category('cat_1', 'Pies')] }), 'tags.list': ok({ tags: [] }) });
+    renderScreen();
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit “Pies”' }));
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const sheet = await screen.findByRole('dialog');
+    const name = within(sheet).getByRole('textbox', { name: 'Name' });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Fruit pies');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Save category' }));
+    expect(await screen.findByText('Fruit pies saved')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit “Fruit pies”' })).toBeInTheDocument();
+    expect(saveQueue.status(SHOP).pending[0]).toMatchObject({
+      action: 'categories.save',
+      payload: { category: { categoryId: 'cat_1', name: 'Fruit pies' } },
+    });
+    expect(sentRequests(shop).some((r) => r.action === 'categories.save')).toBe(false);
   });
 });

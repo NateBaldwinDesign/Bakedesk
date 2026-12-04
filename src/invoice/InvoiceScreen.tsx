@@ -18,7 +18,7 @@ import { paymentLink, type LinkMethod } from '../logic/invoice';
 import { INVOICE_TOKEN, invoiceDataSchema, type InvoiceData } from '../logic/invoiceContracts';
 import type { OrderStatus } from '../logic/model';
 import { PAYMENT_METHOD_LABELS, type PaymentMethod } from '../logic/orderContracts';
-import { saveShopTheme } from '../theme/ShopThemeProvider';
+import { saveShopTheme, useDropTheme } from '../theme/ShopThemeProvider';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { BakeryLoader } from '../components/BakeryLoader';
 
@@ -53,6 +53,7 @@ function useInvoice(shopId: string, token: string) {
   useEffect(() => {
     if (theme) saveShopTheme(shopId, theme);
   }, [shopId, theme]);
+  useDropTheme(shopId, query.data ? query.data.dropTheme : undefined);
   return query;
 }
 

@@ -1,16 +1,14 @@
 import { Alert, Button, Radio, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError } from '../../api/client';
 import { EditPage } from '../../components/EditPage';
-import { useOnline } from '../../components/OfflineBanner';
 import type { SettingsData } from '../../logic/contracts';
 import { bareHandle } from '../../logic/invoice';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
 import { BackToMore } from './BackToMore';
-import { saveSettings, settingsKey, useShopSettings } from './settingsApi';
-import { showSaved } from '../../components/savedToast';
+import { useInstantSettings, useShopSettings } from './settingsApi';
+import { showInstantSaved } from '../../components/savedToast';
 import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
@@ -37,8 +35,7 @@ const LINK_FIELDS = [
 ] as const;
 
 function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
-  const queryClient = useQueryClient();
-  const online = useOnline();
+  const saveSettings = useInstantSettings(shopId);
   const values = data.settings;
   const form = useForm({
     initialValues: {
@@ -55,9 +52,10 @@ function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
     },
   });
 
-  const save = useMutation({
-    mutationFn: (entered: typeof form.values) =>
-      saveSettings(shopId, {
+  const save = (entered: typeof form.values) => {
+    form.resetDirty(entered);
+    void saveSettings(
+      {
         deposit_mode: entered.depositMode,
         deposit_value: entered.depositValue.trim().replace(/^\$/, ''),
         venmo_handle: entered.venmo.trim(),
@@ -65,34 +63,21 @@ function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         paypal_handle: entered.paypal.trim(),
         zelle_contact: entered.zelle.trim(),
         payment_notes: entered.notes.trim(),
-      }),
-    onSuccess: (saved, entered) => {
-      form.resetDirty(entered);
-      queryClient.setQueryData(settingsKey(shopId), saved);
-      showSaved('Payment settings saved');
-    },
-  });
+      },
+      'Save payment settings',
+    );
+    showInstantSaved('Payment settings saved');
+  };
   const mode = form.values.depositMode;
 
   return (
     <PaymentPage
       save={{
         label: 'Save payment settings',
-        onSubmit: form.onSubmit((submitted) => save.mutate(submitted)),
+        onSubmit: form.onSubmit(save),
         dirty: form.isDirty(),
-        saving: save.isPending,
-        disabled: !online,
+        saving: false,
       }}
-      feedback={
-        <>
-          {save.isError && (
-            <Alert color={STATUS_COLOR.error} title="Couldn’t save your payment settings">
-              {errorText(save.error)}
-            </Alert>
-          )}
-          {!online && <Text size="sm">You’re offline. Connect to the internet to save changes.</Text>}
-        </>
-      }
     >
       <Stack gap="section">
         <Stack gap="sm">

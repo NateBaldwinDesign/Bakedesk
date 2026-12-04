@@ -8,6 +8,7 @@ import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/
 import type { SettingsData } from '../../logic/contracts';
 import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
 import { saveSessionToken } from '../auth/session';
+import { saveQueue } from '../sync/saveQueue';
 import { BrandScreen } from './BrandScreen';
 
 const SHOP = `AKfycb${'f'.repeat(60)}`;
@@ -46,6 +47,7 @@ beforeEach(() => {
   saveSessionToken(SHOP, SESSION_TOKEN);
 });
 afterEach(() => {
+  saveQueue.clear(SHOP);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -137,11 +139,16 @@ describe('BrandScreen', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  it('turns off saving while offline', async () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    stubShop({ 'settings.get': ok(settings()) });
+  it('saves while offline and holds the change to send later (D-134)', async () => {
+    const mock = stubShop({ 'settings.get': ok(settings()) });
     renderScreen();
-    expect(await screen.findByRole('button', { name: 'Save brand' })).toBeDisabled();
-    expect(screen.getAllByText(/You’re offline/).length).toBeGreaterThan(0);
+    const name = await screen.findByLabelText(/Shop name/);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Crumb Two');
+    await userEvent.click(screen.getByRole('button', { name: 'Save brand' }));
+    expect(await screen.findByText('Brand saved')).toBeInTheDocument();
+    expect(saveQueue.status(SHOP).pending[0]).toMatchObject({ action: 'settings.save', payload: { values: { business_name: 'Crumb Two' } } });
+    expect(sentRequests(mock).some((request) => request.action === 'settings.save')).toBe(false);
   });
 });

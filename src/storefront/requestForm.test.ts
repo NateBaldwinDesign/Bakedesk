@@ -190,7 +190,7 @@ describe('stepProblem', () => {
 });
 
 describe('drop orders (BK-02)', () => {
-  const drop = { dropId: 'd1', name: 'Pies', message: '', state: 'open' as const, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07', goods: [], photoUrl: '', featured: [] };
+  const drop = { dropId: 'd1', name: 'Pies', message: '', state: 'open' as const, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07', goods: [], photoUrl: '', featured: [], theme: null };
 
   it('skips the day and pickup steps, since the drop sets them', () => {
     expect(stepsFor(drop)).toEqual(['details', 'contact', 'review']);

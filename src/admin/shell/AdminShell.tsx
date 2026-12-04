@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { AppShell, Button, Center, Image, Loader, Text, UnstyledButton } from '@mantine/core';
+import { AppShell, Button, Image, Text, UnstyledButton } from '@mantine/core';
 import { ModalsProvider } from '@mantine/modals';
 import { useQuery } from '@tanstack/react-query';
 import { IconBread, IconCalendar, IconPrinter, IconReceipt, IconSettings } from '@tabler/icons-react';
@@ -19,6 +19,7 @@ import { useIsWideScreen } from './useIsWideScreen';
 import { usePrefetchAdminData } from './usePrefetchAdminData';
 import classes from './AdminShell.module.css';
 import { LiveUpdates } from './LiveUpdates';
+import { UnsentChanges } from '../sync/UnsentChanges';
 import { BakeryLoader } from '../../components/BakeryLoader';
 
 // Signed-in bakers never see it, so it loads only when needed (admin bundle budget, plan Section 11).
@@ -65,9 +66,7 @@ function AdminGate({ shopId }: { shopId: string }) {
       <StandalonePage>
         <Suspense
           fallback={
-            <Center mih="50vh">
-              <Loader aria-label="Loading sign-in" />
-            </Center>
+            <BakeryLoader name="Loading sign-in" />
           }
         >
           <SignInScreen shopId={shopId} googleClientId={GOOGLE_CLIENT_ID} />
@@ -125,6 +124,7 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
         <Text ff="heading" fw={700} fz="var(--mantine-h4-font-size)" className={classes.title}>
           {shopName}
         </Text>
+        <UnsentChanges shopId={shopId} />
         <Button component={Link} to="/" variant="subtle" size="compact-md" mih={44}>
           View storefront
         </Button>

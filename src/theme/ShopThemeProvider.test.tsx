@@ -21,7 +21,8 @@ import { renderWithProviders } from '../../tests/renderWithProviders';
 import { AppProviders } from '../AppProviders';
 import { buildShopTheme } from '../logic/theme';
 import { DEFAULT_SHOP_THEME } from './generated/defaultTheme';
-import { resolveShopTheme, saveShopTheme } from './ShopThemeProvider';
+import type { DropTheme } from '../logic/contracts';
+import { resolveShopTheme, saveShopTheme, useDropTheme } from './ShopThemeProvider';
 import { STATUS_COLOR } from './shopTheme';
 
 const ACCENT = '#B5552F';
@@ -196,5 +197,54 @@ describe('saveShopTheme', () => {
     act(() => saveShopTheme('shop-3', shop));
     expect(injectedCss()).toContain(`--bd-color-accent: ${shop.roles.dark.accent}`);
     expect(resolveShopTheme(undefined, 'shop-3')).toEqual(shop);
+  });
+});
+
+describe('useDropTheme (DR-02)', () => {
+  const dropColors = buildShopTheme('#2F5D8A');
+  function DropPage({ value }: { value: DropTheme | null | undefined }) {
+    useDropTheme('shop-4', value);
+    return null;
+  }
+  const page = (value: DropTheme | null | undefined, scheme: 'light' | 'dark' = 'light') => (
+    <AppProviders shopTheme={shop} shopId="shop-4" forceColorScheme={scheme}>
+      <DropPage value={value} />
+    </AppProviders>
+  );
+  const shows = (theme: typeof shop, scheme: 'light' | 'dark' = 'light') => {
+    const other = theme === shop ? dropColors : shop;
+    expect(injectedCss()).toContain(`--bd-color-accent: ${theme.roles[scheme].accent}`);
+    expect(injectedCss()).not.toContain(`--bd-color-accent: ${other.roles[scheme].accent}`);
+  };
+
+  it.each(['light', 'dark'] as const)('paints the page in the open drop’s colors in %s mode, and the shop’s again when it ends', (scheme) => {
+    const { rerender } = render(page({ theme: dropColors, closesOn: '2999-01-01' }, scheme));
+    shows(dropColors, scheme);
+    rerender(page(null, scheme));
+    shows(shop, scheme);
+    expect(window.localStorage.getItem('bakedesk:drop-theme:shop-4')).toBeNull();
+  });
+
+  it('keeps the drop’s colors out of the shop’s saved theme, and lets go when the page closes', () => {
+    const { unmount } = render(page({ theme: dropColors, closesOn: '2999-01-01' }));
+    unmount();
+    expect(resolveShopTheme(undefined, 'shop-4')).toEqual(shop);
+    render(
+      <AppProviders shopTheme={shop} shopId="shop-4" forceColorScheme="light">
+        <div />
+      </AppProviders>,
+    );
+    shows(shop);
+  });
+
+  it('paints from the copy on this device while loading, unless the drop’s last day has passed', () => {
+    window.localStorage.setItem('bakedesk:drop-theme:shop-4', JSON.stringify({ theme: dropColors, closesOn: '2999-01-01' }));
+    const { unmount } = render(page(undefined));
+    shows(dropColors);
+    unmount();
+    window.localStorage.setItem('bakedesk:drop-theme:shop-4', JSON.stringify({ theme: dropColors, closesOn: '2000-01-01' }));
+    render(page(undefined));
+    shows(shop);
+    expect(window.localStorage.getItem('bakedesk:drop-theme:shop-4')).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { MantineProvider, mergeThemeOverrides, useComputedColorScheme, type MantineColorScheme } from '@mantine/core';
-import { shopThemeSchema, type ShopTheme } from '../logic/contracts';
-import { readJson, writeJson } from '../storage';
+import { dropThemeSchema, shopThemeSchema, type DropTheme, type ShopTheme } from '../logic/contracts';
+import { readJson, removeItem, writeJson } from '../storage';
 import { createColorSchemeManager } from './colorScheme';
 import { ContrastAttribute } from './contrast';
 import { DEFAULT_SHOP_THEME } from './generated/defaultTheme';
@@ -26,6 +26,49 @@ export function saveShopTheme(shopId: string, theme: ShopTheme): void {
   writeJson(cacheKey(shopId), theme);
   savedThemes.set(shopId, theme);
   listeners.forEach((listener) => listener());
+}
+
+const dropCacheKey = (shopId: string) => `drop-theme:${shopId}`;
+const dropThemes = new Map<string, ShopTheme>();
+
+function showDropTheme(shopId: string, theme: ShopTheme | null): void {
+  if ((dropThemes.get(shopId) ?? null) === theme) return;
+  if (theme) dropThemes.set(shopId, theme);
+  else dropThemes.delete(shopId);
+  listeners.forEach((listener) => listener());
+}
+
+/** The device's own date as YYYY-MM-DD; close enough for the first paint, and fresh data corrects it. */
+const deviceToday = () => new Date().toLocaleDateString('en-CA');
+
+/** The drop colors saved on this device, while the drop's last order day hasn't passed. */
+function cachedDropTheme(shopId: string): ShopTheme | null {
+  const cached = readJson(dropCacheKey(shopId), dropThemeSchema);
+  if (cached && deviceToday() <= cached.closesOn) return cached.theme;
+  if (cached) removeItem(dropCacheKey(shopId));
+  return null;
+}
+
+/**
+ * Paints the customer pages in an open drop's own colors (DR-02), and back in the shop's when it ends or the
+ * page closes. `undefined` means the data is still loading: the copy saved on this device is used meanwhile.
+ * Admin pages never call this, and the drop's colors never go in the shop's own saved theme.
+ */
+export function useDropTheme(shopId: string, value: DropTheme | null | undefined): void {
+  const theme = value?.theme;
+  const closesOn = value?.closesOn;
+  const loading = value === undefined;
+  useLayoutEffect(() => {
+    if (loading) showDropTheme(shopId, cachedDropTheme(shopId));
+    else if (theme && closesOn) {
+      writeJson(dropCacheKey(shopId), { theme, closesOn });
+      showDropTheme(shopId, theme);
+    } else {
+      removeItem(dropCacheKey(shopId));
+      showDropTheme(shopId, null);
+    }
+  }, [shopId, theme, closesOn, loading]);
+  useLayoutEffect(() => () => showDropTheme(shopId, null), [shopId]);
 }
 
 /**
@@ -63,7 +106,8 @@ interface ShopThemeProviderProps {
 /** The app's only MantineProvider (plan Section 14.1). */
 export function ShopThemeProvider({ children, shopTheme, shopId, forceColorScheme }: ShopThemeProviderProps) {
   const saved = useSyncExternalStore(subscribeToSaves, () => (shopId ? savedThemes.get(shopId) : undefined));
-  const active = useMemo(() => resolveShopTheme(shopTheme ?? saved, shopId), [shopTheme, saved, shopId]);
+  const dropTheme = useSyncExternalStore(subscribeToSaves, () => (shopId ? dropThemes.get(shopId) : undefined));
+  const active = useMemo(() => dropTheme ?? resolveShopTheme(shopTheme ?? saved, shopId), [dropTheme, shopTheme, saved, shopId]);
 
   useEffect(() => {
     if (shopTheme && shopId) writeJson(cacheKey(shopId), shopTheme);

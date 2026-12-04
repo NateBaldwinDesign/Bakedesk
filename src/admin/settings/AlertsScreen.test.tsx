@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { notifications } from '@mantine/notifications';
@@ -8,6 +8,7 @@ import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/
 import type { SettingsData } from '../../logic/contracts';
 import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
 import { saveSessionToken } from '../auth/session';
+import { saveQueue } from '../sync/saveQueue';
 import { AlertsScreen } from './AlertsScreen';
 
 const SHOP = `AKfycb${'a'.repeat(60)}`;
@@ -38,6 +39,7 @@ beforeEach(() => {
   saveSessionToken(SHOP, SESSION_TOKEN);
 });
 afterEach(() => {
+  saveQueue.clear(SHOP);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -53,13 +55,16 @@ describe('AlertsScreen', () => {
     await userEvent.click(email);
     await userEvent.click(screen.getByRole('button', { name: 'Save alerts' }));
     expect(await screen.findByText('Alerts saved')).toBeInTheDocument();
-    expect(payloadOf(shop, 'alerts.save')).toEqual({
-      emailOn: false,
-      siteUrl: `${window.location.origin}${window.location.pathname}`,
-      reminderBalance: true,
-      reminderPickup: true,
-      soldOut: true,
-    });
+    expect(screen.getByRole('button', { name: 'Save alerts' })).toBeDisabled();
+    await waitFor(() =>
+      expect(payloadOf(shop, 'alerts.save')).toEqual({
+        emailOn: false,
+        siteUrl: `${window.location.origin}${window.location.pathname}`,
+        reminderBalance: true,
+        reminderPickup: true,
+        soldOut: true,
+      }),
+    );
   });
 
   it('shows the saved sold-out choice and saves a change (BK-06)', async () => {
@@ -95,11 +100,9 @@ describe('AlertsScreen', () => {
   });
 
   it('asks for a shop script update when the script doesn’t know alerts yet', async () => {
-    stubShop({ 'settings.get': ok(settings()), 'alerts.save': fail('NOT_FOUND', 'Unknown action: alerts.save') });
+    stubShop({ 'settings.get': ok(settings()), 'alerts.test': fail('NOT_FOUND', 'Unknown action: alerts.test') });
     renderScreen();
-    await userEvent.click(await screen.findByRole('switch', { name: /Sold-out alerts/ }));
-    expect(screen.getByRole('button', { name: 'Save alerts' })).toBeEnabled();
-    await userEvent.click(screen.getByRole('button', { name: 'Save alerts' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Send a test alert' }));
     expect(await screen.findByText(/Update your shop script/)).toBeInTheDocument();
   });
 
@@ -110,12 +113,18 @@ describe('AlertsScreen', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  it('turns off saving and testing while offline', async () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    stubShop({ 'settings.get': ok(settings()) });
+  it('saves while offline and holds the change, but waits to send a test alert (D-134)', async () => {
+    const shop = stubShop({ 'settings.get': ok(settings()) });
     renderScreen();
-    expect(await screen.findByRole('button', { name: 'Save alerts' })).toBeDisabled();
+    const soldOut = await screen.findByRole('switch', { name: /^Sold-out alerts/ });
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    act(() => void window.dispatchEvent(new Event('offline')));
     expect(screen.getByRole('button', { name: 'Send a test alert' })).toBeDisabled();
-    expect(screen.getByText(/You’re offline/)).toBeInTheDocument();
+    await userEvent.click(soldOut);
+    await userEvent.click(screen.getByRole('button', { name: 'Save alerts' }));
+    expect(await screen.findByText('Alerts saved')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: /^Sold-out alerts/ })).not.toBeChecked();
+    expect(saveQueue.status(SHOP).pending[0]).toMatchObject({ action: 'alerts.save', payload: { soldOut: false } });
+    expect(payloadOf(shop, 'alerts.save')).toBeUndefined();
   });
 });

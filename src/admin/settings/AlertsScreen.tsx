@@ -1,5 +1,5 @@
 import { Alert, Button, Group, Stack, Switch, Text, Title } from '@mantine/core';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { ApiError, friendlyError } from '../../api/client';
 import { EditPage, type EditPageSave } from '../../components/EditPage';
@@ -10,8 +10,10 @@ import { STATUS_COLOR } from '../../theme/shopTheme';
 import { siteUrl } from '../orders/ordersApi';
 import { useAdminContext } from '../shell/AdminShell';
 import { BackToMore } from './BackToMore';
-import { saveAlerts, sendTestAlert, settingsKey, useShopSettings } from './settingsApi';
-import { showSaved } from '../../components/savedToast';
+import { sendTestAlert, settingsKey, useShopSettings } from './settingsApi';
+import { showInstantSaved } from '../../components/savedToast';
+import { saveQueue } from '../sync/saveQueue';
+import { patch, useInstantSave } from '../sync/useInstantSave';
 import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => {
@@ -28,7 +30,7 @@ const EMAIL_RESULT: Record<AlertsTestData['email'], string> = {
   failed: 'Email: didn’t send. Try again in a few minutes.',
 };
 function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
-  const queryClient = useQueryClient();
+  const saveInstantly = useInstantSave(shopId);
   const online = useOnline();
   const saved = data.settings;
   const [emailOn, setEmailOn] = useState(saved.notify_email_on !== 'FALSE');
@@ -36,14 +38,33 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   const [reminderPickup, setReminderPickup] = useState(saved.reminder_pickup_on !== 'FALSE');
   const [soldOut, setSoldOut] = useState(saved.notify_sold_out_on !== 'FALSE');
 
-  const save = useMutation({
-    mutationFn: () => saveAlerts(shopId, { emailOn, siteUrl: siteUrl(), reminderBalance, reminderPickup, soldOut }),
-    onSuccess: (result) => {
-      queryClient.setQueryData(settingsKey(shopId), result);
-      showSaved('Alerts saved');
+  const save = () => {
+    const url = siteUrl();
+    const yesNo = (on: boolean) => (on ? 'TRUE' : 'FALSE');
+    // The same Settings the shop script writes for alerts.save.
+    const values = {
+      notify_email_on: yesNo(emailOn),
+      site_url: url,
+      reminder_balance_on: yesNo(reminderBalance),
+      reminder_pickup_on: yesNo(reminderPickup),
+      notify_sold_out_on: yesNo(soldOut),
+    };
+    void saveInstantly({
+      action: 'alerts.save',
+      payload: { emailOn, siteUrl: url, reminderBalance, reminderPickup, soldOut },
+      label: 'Save alerts',
+      items: Object.keys(values).map((key) => `settings:${key}`),
+      patches: [patch<SettingsData>(settingsKey(shopId), (old) => ({ ...old, settings: { ...old.settings, ...values } }))],
+    });
+    showInstantSaved('Alerts saved');
+  };
+  const test = useMutation({
+    mutationFn: async () => {
+      // The test uses the saved choices, so send any waiting changes first.
+      await saveQueue.waitUntilSent(shopId);
+      return sendTestAlert(shopId);
     },
   });
-  const test = useMutation({ mutationFn: () => sendTestAlert(shopId) });
   const dirty =
     emailOn !== (saved.notify_email_on !== 'FALSE') ||
     reminderBalance !== (saved.reminder_balance_on !== 'FALSE') ||
@@ -56,22 +77,12 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         label: 'Save alerts',
         onSubmit: (event) => {
           event.preventDefault();
-          save.mutate();
+          save();
         },
         dirty,
-        saving: save.isPending,
-        disabled: !online,
+        saving: false,
       }}
-      feedback={
-        <>
-          {save.isError && (
-            <Alert color={STATUS_COLOR.error} title="Couldn’t save your alerts">
-              {errorText(save.error)}
-            </Alert>
-          )}
-          {!online && <Text size="sm">You’re offline. Connect to the internet to save changes or send a test.</Text>}
-        </>
-      }
+      feedback={!online && <Text size="sm">You’re offline. Connect to the internet to send a test alert.</Text>}
     >
       <Stack gap="section">
         <Stack gap="lg">

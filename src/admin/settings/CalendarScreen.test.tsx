@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { notifications } from '@mantine/notifications';
@@ -7,6 +7,7 @@ import { renderWithProviders } from '../../../tests/renderWithProviders';
 import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/fakeShop';
 import type { CalendarData, CalendarSyncData } from '../../logic/calendarContracts';
 import { saveSessionToken } from '../auth/session';
+import { saveQueue } from '../sync/saveQueue';
 import { CalendarScreen, syncResultText } from './CalendarScreen';
 
 const SHOP = `AKfycb${'a'.repeat(60)}`;
@@ -40,6 +41,7 @@ beforeEach(() => {
   saveSessionToken(SHOP, SESSION_TOKEN);
 });
 afterEach(() => {
+  saveQueue.clear(SHOP);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -56,12 +58,26 @@ describe('CalendarScreen', () => {
     await userEvent.click(screen.getByRole('radio', { name: /My main calendar/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Save calendar' }));
     expect(await screen.findByText('Calendar settings saved')).toBeInTheDocument();
-    expect(screen.getByText('Calendar updated: added 3 events.')).toBeInTheDocument();
-    expect(payloadOf(shop, 'calendar.save')).toEqual({
-      on: true,
-      target: 'main',
-      siteUrl: `${window.location.origin}${window.location.pathname}`,
-    });
+    expect(screen.getByRole('button', { name: 'Sync now' })).toBeEnabled();
+    await waitFor(() =>
+      expect(payloadOf(shop, 'calendar.save')).toEqual({
+        on: true,
+        target: 'main',
+        siteUrl: `${window.location.origin}${window.location.pathname}`,
+      }),
+    );
+  });
+
+  it('saves while offline and holds the change (D-134)', async () => {
+    const shop = stubShop({ 'calendar.get': ok(OFF) });
+    renderScreen();
+    const toggle = await screen.findByRole('switch', { name: /Add orders and drops/ });
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await userEvent.click(toggle);
+    await userEvent.click(screen.getByRole('button', { name: 'Save calendar' }));
+    expect(await screen.findByText('Calendar settings saved')).toBeInTheDocument();
+    expect(saveQueue.status(SHOP).pending[0]).toMatchObject({ action: 'calendar.save', payload: { on: true } });
+    expect(payloadOf(shop, 'calendar.save')).toBeUndefined();
   });
 
   it('warns that turning it off removes the events, and syncs on request', async () => {

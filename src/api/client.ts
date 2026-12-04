@@ -47,13 +47,23 @@ export interface CallOptions<T> {
   token?: string;
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
+  /** Server time when the app last read the item; the script refuses the change if it changed since (D-134). */
+  seenAt?: string;
+  /** Sent by the save list (D-134): the list itself refreshes the screens once it has sent everything. */
+  background?: boolean;
 }
 
 /** A successful signed-in call. The admin's `LiveUpdates` decides whether it was a save (D-114). */
 export interface ShopAnswer {
   shopId: string;
   action: string;
+  background: boolean;
 }
+
+let clockOffset = 0;
+
+/** How far the shop's clock is ahead of this device's, in milliseconds, from the last answer. */
+export const serverClockOffset = () => clockOffset;
 
 type AnswerListener = (answer: ShopAnswer) => void;
 const answerListeners = new Set<AnswerListener>();
@@ -65,13 +75,13 @@ export function onShopAnswer(listener: AnswerListener): () => void {
 }
 
 export async function callShop<T>(shopId: string, action: string, options: CallOptions<T>): Promise<ShopResult<T>> {
-  const { schema, payload, token, signal, fetchImpl = fetch } = options;
+  const { schema, payload, token, signal, seenAt, background = false, fetchImpl = fetch } = options;
   let response: Response;
   try {
     response = await fetchImpl(shopUrl(shopId), {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action, token, payload }),
+      body: JSON.stringify({ action, token, payload, seenAt }),
       redirect: 'follow',
       credentials: 'omit',
       signal,
@@ -94,7 +104,9 @@ export async function callShop<T>(shopId: string, action: string, options: CallO
 
   const data = schema.safeParse(envelope.data.data);
   if (!data.success) throw new ApiError('BAD_RESPONSE');
-  if (token) for (const listener of [...answerListeners]) listener({ shopId, action });
+  const serverMs = Date.parse(envelope.data.serverTime);
+  if (!Number.isNaN(serverMs)) clockOffset = serverMs - Date.now();
+  if (token) for (const listener of [...answerListeners]) listener({ shopId, action, background });
   return { data: data.data, version: envelope.data.version, serverTime: envelope.data.serverTime };
 }
 

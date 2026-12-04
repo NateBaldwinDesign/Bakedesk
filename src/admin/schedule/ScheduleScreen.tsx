@@ -1,19 +1,19 @@
 import { useState, type ReactNode } from 'react';
 import { IconCalendar, IconList, IconPrinter } from '@tabler/icons-react';
 import { Link, useSearchParams } from 'react-router';
-import { Alert, Box, Button, Center, Drawer, SegmentedControl, Skeleton, Stack, Switch, Text, TextInput, VisuallyHidden } from '@mantine/core';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Alert, Button, Center, Drawer, SegmentedControl, Skeleton, Stack, Switch, Text, TextInput, VisuallyHidden } from '@mantine/core';
+import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError } from '../../api/client';
-import { useOnline } from '../../components/OfflineBanner';
 import { longDate } from '../../components/dates/formatDate';
 import { MonthCalendar, type CalendarDay } from '../../components/dates/MonthCalendar';
 import { addDays, addMonths } from '../../logic/availability';
 import type { ScheduleData } from '../../logic/scheduleContracts';
+import type { SettingsData } from '../../logic/contracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
-import { saveSettings, settingsKey } from '../settings/settingsApi';
+import { settingsKey } from '../settings/settingsApi';
+import { patch, useInstantSave, type CachePatch } from '../sync/useInstantSave';
 import { useAdminContext } from '../shell/AdminShell';
-import { saveBlockedDate, scheduleKey, thisMonthOnDevice, useSchedule, type BlockChange } from './scheduleApi';
-import { ContentBusy } from '../../components/ContentBusy';
+import { scheduleKey, thisMonthOnDevice, useSchedule, type BlockChange } from './scheduleApi';
 import { useDrops } from '../drops/dropsApi';
 import { OrderRows } from '../orders/OrderRow';
 import { useOrders } from '../orders/ordersApi';
@@ -21,7 +21,7 @@ import { ScheduleHeader } from './ScheduleHeader';
 import { DeliveryRoute } from './DeliveryRoute';
 import { DropPickupRow, ordersText, ScheduleList, type Upcoming } from './ScheduleList';
 import { ordersDueOn, type ScheduleDrop } from './scheduleGroups';
-import { showSaved } from '../../components/savedToast';
+import { showInstantSaved } from '../../components/savedToast';
 import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
@@ -109,55 +109,63 @@ function calendarDay(info: DayInfo, drops: ScheduleDrop[]): CalendarDay {
 
 const dropsOn = (drops: ScheduleDrop[], date: string) => drops.filter((drop) => drop.pickupDate === date);
 
-function PauseSwitch({ shopId, paused }: { shopId: string; paused: boolean }) {
+/** The same change to every month of the Schedule already loaded, so each shows it at once. */
+function useScheduleMonths(shopId: string) {
   const queryClient = useQueryClient();
-  const online = useOnline();
-  const save = useMutation({
-    mutationFn: (next: boolean) => saveSettings(shopId, { paused: next ? 'TRUE' : 'FALSE' }),
-    onSuccess: async (data, next) => {
-      queryClient.setQueryData(settingsKey(shopId), data);
-      await queryClient.invalidateQueries({ queryKey: scheduleKey(shopId) });
-      showSaved(next ? 'Orders paused' : 'Orders turned back on');
-    },
-  });
-  const shown = save.isPending ? (save.variables ?? paused) : paused;
+  return (update: (old: ScheduleData) => ScheduleData): CachePatch[] =>
+    queryClient.getQueriesData<ScheduleData>({ queryKey: scheduleKey(shopId) }).map(([queryKey]) => patch<ScheduleData>(queryKey, update));
+}
+
+function PauseSwitch({ shopId, paused }: { shopId: string; paused: boolean }) {
+  const saveInstantly = useInstantSave(shopId);
+  const scheduleMonths = useScheduleMonths(shopId);
+  const save = (next: boolean) => {
+    const values = { paused: next ? 'TRUE' : 'FALSE' };
+    void saveInstantly({
+      action: 'settings.save',
+      payload: { values },
+      label: next ? 'Pause orders' : 'Turn orders back on',
+      items: ['settings:paused'],
+      patches: [
+        patch<SettingsData>(settingsKey(shopId), (old) => ({ ...old, settings: { ...old.settings, ...values } })),
+        ...scheduleMonths((old) => ({ ...old, paused: next })),
+      ],
+    });
+    showInstantSaved(next ? 'Orders paused' : 'Orders turned back on');
+  };
   return (
-    <Stack gap="xs">
-      <Box pos="relative">
-        <ContentBusy visible={save.isPending} label="Saving the pause switch" />
-        <Switch
-          label="Pause orders"
-          description={shown ? 'Customers can’t send new requests until you turn this off.' : 'Turn on to stop new requests for a while.'}
-          checked={shown}
-          disabled={!online}
-          onChange={(event) => save.mutate(event.currentTarget.checked)}
-        />
-      </Box>
-      {save.isError && (
-        <Alert color={STATUS_COLOR.error} title="Couldn’t change the pause switch">
-          {errorText(save.error)}
-        </Alert>
-      )}
-    </Stack>
+    <Switch
+      label="Pause orders"
+      description={paused ? 'Customers can’t send new requests until you turn this off.' : 'Turn on to stop new requests for a while.'}
+      checked={paused}
+      onChange={(event) => save(event.currentTarget.checked)}
+    />
   );
 }
 
 function DayDetails({ shopId, date, data, upcoming }: { shopId: string; date: string; data: ScheduleData; upcoming: Upcoming }) {
-  const queryClient = useQueryClient();
-  const online = useOnline();
+  const saveInstantly = useInstantSave(shopId);
+  const scheduleMonths = useScheduleMonths(shopId);
   const info = dayInfo(date, data);
   const [reason, setReason] = useState('');
-  const save = useMutation({
-    mutationFn: (change: BlockChange) => saveBlockedDate(shopId, change),
-    onSuccess: async (_data, change) => {
-      await queryClient.invalidateQueries({ queryKey: scheduleKey(shopId) });
-      showSaved(change.remove ? 'Day unblocked' : 'Day blocked');
-    },
-  });
+  // Blocked dates are kept by date, so blocking needs no new ID from the shop script and shows at once (D-134).
+  const save = (change: BlockChange) => {
+    const others = (old: ScheduleData) => old.blockedDates.filter((entry) => entry.date !== change.date);
+    void saveInstantly({
+      action: 'blocked.save',
+      payload: change,
+      label: `${change.remove ? 'Unblock' : 'Block'} ${longDate(change.date)}`,
+      items: [`blocked:${change.date}`],
+      patches: scheduleMonths((old) => ({
+        ...old,
+        blockedDates: change.remove ? others(old) : [...others(old), { date: change.date, reason: change.reason.trim() }],
+      })),
+    });
+    showInstantSaved(change.remove ? 'Day unblocked' : 'Day blocked');
+  };
   const blocked = info.state === 'blocked';
   const dayOrders = ordersDueOn(upcoming.orders, date);
   const dayDrops = dropsOn(upcoming.drops, date);
-  const writeBlocked = !online || save.isPending;
 
   return (
     <Stack gap="section">
@@ -195,7 +203,7 @@ function DayDetails({ shopId, date, data, upcoming }: { shopId: string; date: st
       </Stack>
       <Stack gap="md">
         {blocked ? (
-          <Button variant="default" onClick={() => save.mutate({ date, reason: '', remove: true })} disabled={writeBlocked} loading={save.isPending}>
+          <Button variant="default" onClick={() => save({ date, reason: '', remove: true })}>
             Unblock this day
           </Button>
         ) : (
@@ -208,18 +216,12 @@ function DayDetails({ shopId, date, data, upcoming }: { shopId: string; date: st
                 onChange={(event) => setReason(event.currentTarget.value)}
                 maxLength={200}
               />
-              <Button onClick={() => save.mutate({ date, reason, remove: false })} disabled={writeBlocked} loading={save.isPending}>
+              <Button onClick={() => save({ date, reason, remove: false })}>
                 Block this day
               </Button>
             </Stack>
           )
         )}
-        {save.isError && (
-          <Alert color={STATUS_COLOR.error} title="Couldn’t save this day">
-            {errorText(save.error)}
-          </Alert>
-        )}
-        {!online && <Text size="sm">You’re offline. Connect to the internet to block or unblock days.</Text>}
         <Button component={Link} to={`/admin/print?from=${date}&to=${date}`} variant="default" leftSection={<IconPrinter aria-hidden size={20} />}>
           Print this day
         </Button>

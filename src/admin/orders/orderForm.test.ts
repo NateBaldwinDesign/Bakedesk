@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { EditorData, OrderDetail } from '../../logic/orderContracts';
 import type { Good } from '../../logic/model';
-import { blankOrder, dateHint, liveTotals, newCustomLine, newGoodLine, orderValues, toPayload } from './orderForm';
+import {
+  blankOrder,
+  dateHint,
+  editedOrder,
+  editWarnings,
+  liveTotals,
+  needsScriptCheck,
+  newCustomLine,
+  newGoodLine,
+  orderValues,
+  stockGoods,
+  toPayload,
+} from './orderForm';
 
 const good = (changes: Partial<Good>): Good => ({
   goodId: 'choc',
@@ -124,5 +136,62 @@ describe('order form helpers', () => {
     ]);
     expect(toPayload(values, EDITOR, 'o1', false).lines.map((line) => line.variant)).toEqual(['Size: 8 inch', '']);
     expect(orderValues({ ...order, depositRequired: 2750 }, EDITOR).depositOn).toBe(false);
+  });
+
+  describe('saving an edit at once (D-134)', () => {
+    const STOCKED = good({ goodId: 'buns', name: 'Buns', price: 500, stockMode: 'total', stock: 1 });
+    const editor = { ...EDITOR, goods: [...EDITOR.goods, STOCKED] };
+    const order = {
+      orderId: 'o1',
+      status: 'Confirmed',
+      customerName: 'Ada',
+      customerEmail: '',
+      customerPhone: '',
+      dueDate: '2026-12-11',
+      dueTime: null,
+      fulfillment: 'pickup',
+      address: '',
+      answers: [],
+      adjustments: [],
+      depositRequired: 500,
+      amountPaid: 500,
+      customerNotes: '',
+      internalNotes: '',
+      lines: [{ lineNo: 1, goodId: 'buns', goodName: 'Buns', variant: '', qty: 2, unitPrice: 500, lineTotal: 1000, itemNote: '' }],
+    } as unknown as OrderDetail;
+
+    it('counts the order’s own held stock, and warns about a new date only when it changed', () => {
+      const values = orderValues(order, editor);
+      expect(editWarnings(values, editor, order)).toEqual([]);
+      values.lines = [{ ...values.lines[0]!, qty: 4 }];
+      values.dueDate = '2026-12-01';
+      expect(editWarnings(values, editor, order)).toEqual([
+        'That day is sooner than your lead time of 3 days.',
+        'Buns doesn’t have that many left.',
+      ]);
+      expect(stockGoods(values, editor, order)).toEqual(['buns']);
+      expect(stockGoods(values, editor, { ...order, status: 'Canceled' })).toEqual([]);
+    });
+
+    it('leaves per-date stock for the shop script to check', () => {
+      const values = orderValues(order, editor);
+      expect(needsScriptCheck(values, editor)).toBe(false);
+      const perDate = { ...editor, goods: [{ ...STOCKED, stockMode: 'per_date' as const }] };
+      expect(needsScriptCheck(values, perDate)).toBe(true);
+    });
+
+    it('shows the edited order with new lines, totals and balance', () => {
+      const values = orderValues(order, editor);
+      values.name = '  Ada Lovelace ';
+      values.lines = [...values.lines, { ...newCustomLine(), name: ' Candles ', price: 2.5, qty: 2 }];
+      const next = editedOrder(order, values, editor);
+      expect(next.customerName).toBe('Ada Lovelace');
+      expect(next.lines.map((line) => [line.goodName, line.qty, line.lineTotal])).toEqual([
+        ['Buns', 2, 1000],
+        ['Candles', 2, 500],
+      ]);
+      expect(next.total).toBe(liveTotals(values, editor)?.total);
+      expect(next.balanceDue).toBe((next.total ?? 0) - 500);
+    });
   });
 });

@@ -25,14 +25,8 @@ export interface TagChange {
 export const saveCategory = async (shopId: string, category: CategoryChange) =>
   (await adminCall(shopId, 'categories.save', { schema: categoriesDataSchema, payload: { category } })).data;
 
-export const reorderCategories = async (shopId: string, categoryIds: string[]) =>
-  (await adminCall(shopId, 'categories.reorder', { schema: categoriesDataSchema, payload: { categoryIds } })).data;
-
 export const saveTag = async (shopId: string, tag: TagChange) =>
   (await adminCall(shopId, 'tags.save', { schema: tagsDataSchema, payload: { tag } })).data;
-
-export const reorderTags = async (shopId: string, tagIds: string[]) =>
-  (await adminCall(shopId, 'tags.reorder', { schema: tagsDataSchema, payload: { tagIds } })).data;
 
 const worthRetrying = (failures: number, error: unknown) =>
   !(error instanceof ApiError && (error.code === 'NOT_FOUND' || error.code === 'UNAUTHORIZED')) && failures < 1;

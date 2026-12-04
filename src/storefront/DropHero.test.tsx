@@ -16,6 +16,7 @@ const drop = (changes: Partial<PublicDrop> = {}): PublicDrop => ({
   goods: [],
   photoUrl: '',
   featured: [],
+  theme: null,
   ...changes,
 });
 

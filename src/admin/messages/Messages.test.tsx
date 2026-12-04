@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { notifications } from '@mantine/notifications';
@@ -7,6 +7,7 @@ import { renderWithProviders } from '../../../tests/renderWithProviders';
 import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/fakeShop';
 import type { ShopMessage } from '../../logic/messageContracts';
 import { saveSessionToken } from '../auth/session';
+import { saveQueue } from '../sync/saveQueue';
 import { MessagesScreen } from './MessagesScreen';
 
 const SHOP = `AKfycb${'m'.repeat(60)}`;
@@ -34,6 +35,7 @@ beforeEach(() => {
   saveSessionToken(SHOP, SESSION_TOKEN);
 });
 afterEach(() => {
+  saveQueue.clear(SHOP);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -51,16 +53,29 @@ describe('Messages (BK-03)', () => {
     expect(screen.getByRole('link', { name: /Settings/ })).toBeInTheDocument();
   });
 
-  it('marks a message answered', async () => {
+  it('marks a message answered at once and sends it in the background (D-134)', async () => {
     const mock = stubShop({
       'messages.list': ok({ messages: [message()] }),
       'messages.answer': ok({ messages: [message({ answered: true })] }),
     });
     renderAt();
     await userEvent.click(await screen.findByRole('button', { name: 'Mark answered' }));
-    expect(await screen.findByText('Answered')).toBeInTheDocument();
+    expect(screen.getByText('Answered')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mark as new' })).toBeInTheDocument();
-    expect(sentRequests(mock).at(-1)).toMatchObject({ action: 'messages.answer', payload: { messageId: 'm1', answered: true } });
+    await waitFor(() =>
+      expect(sentRequests(mock).at(-1)).toMatchObject({ action: 'messages.answer', payload: { messageId: 'm1', answered: true } }),
+    );
+  });
+
+  it('keeps the change on screen while offline and holds it to send later', async () => {
+    const mock = stubShop({ 'messages.list': ok({ messages: [message()] }) });
+    renderAt();
+    const button = await screen.findByRole('button', { name: 'Mark answered' });
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await userEvent.click(button);
+    expect(screen.getByText('Answered')).toBeInTheDocument();
+    expect(saveQueue.status(SHOP).pending).toHaveLength(1);
+    expect(sentRequests(mock).some((request) => request.action === 'messages.answer')).toBe(false);
   });
 
   it('says when there are no messages yet', async () => {

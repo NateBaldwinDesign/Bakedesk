@@ -7,7 +7,6 @@ import {
   orderDetailSchema,
   ordersAddPaymentDataSchema,
   ordersListDataSchema,
-  ordersMarkRemindedDataSchema,
   ordersSaveDataSchema,
   orderStatusDataSchema,
   type OrdersAddPaymentPayload,
@@ -18,7 +17,6 @@ import {
   type OrdersSavePayload,
   type OrderView,
 } from '../../logic/orderContracts';
-import type { OrderStatus } from '../../logic/model';
 import { adminCall } from '../auth/authApi';
 
 export const ordersKey = (shopId: string) => ['orders', shopId];
@@ -89,24 +87,12 @@ export async function addPayment(shopId: string, payload: OrdersAddPaymentPayloa
   return (await adminCall(shopId, 'orders.addPayment', { schema: ordersAddPaymentDataSchema, payload })).data;
 }
 
-export async function deletePayment(shopId: string, orderId: string, paymentId: string) {
-  return (await adminCall(shopId, 'orders.deletePayment', { schema: orderStatusDataSchema, payload: { orderId, paymentId } })).data;
-}
-
-export async function setOrderStatus(shopId: string, orderId: string, status: OrderStatus) {
-  return (await adminCall(shopId, 'orders.setStatus', { schema: orderStatusDataSchema, payload: { orderId, status } })).data;
-}
-
 export async function sendInvoice(shopId: string, payload: OrdersSendInvoicePayload) {
   return (await adminCall(shopId, 'orders.sendInvoice', { schema: orderStatusDataSchema, payload })).data;
 }
 
 export async function paymentNotReceived(shopId: string, payload: OrdersPaymentNotReceivedPayload) {
   return (await adminCall(shopId, 'orders.paymentNotReceived', { schema: orderStatusDataSchema, payload })).data;
-}
-
-export async function markReminded(shopId: string, orderId: string) {
-  return (await adminCall(shopId, 'orders.markReminded', { schema: ordersMarkRemindedDataSchema, payload: { orderId } })).data;
 }
 
 /** What to add to the notice about the customer email. Older shop scripts don't say, which reads as 'off'. */

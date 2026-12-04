@@ -7,12 +7,14 @@ import { ApiError, friendlyError } from '../../api/client';
 import { ContentBusy } from '../../components/ContentBusy';
 import { useOnline } from '../../components/OfflineBanner';
 import { PhotoError, shrinkPhoto } from '../../components/photo';
-import { showSaved } from '../../components/savedToast';
+import { showInstantSaved, showSaved } from '../../components/savedToast';
 import { SheetSave } from '../../components/SheetSave';
 import { GALLERY_MAX, GALLERY_MIN, type GalleryItem, type GalleryListData } from '../../logic/galleryContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useGoods } from '../goods/goodsApi';
-import { addGalleryPhoto, galleryKey, removeGalleryPhoto, reorderGallery, useGallery } from './galleryApi';
+import { addGalleryPhoto, galleryKey, removeGalleryPhoto, useGallery } from './galleryApi';
+import { saveQueue } from '../sync/saveQueue';
+import { patch, useInstantSave } from '../sync/useInstantSave';
 import { PHOTO_WIDTH, photoAtWidth } from '../../logic/drive';
 
 const wrap = { overflowWrap: 'anywhere' } as const;
@@ -148,10 +150,10 @@ function GalleryCard({ item, index, count, online, onMove, onRemove }: {
               Remove
             </Button>
             <Group gap="xs">
-              <ActionIcon variant="default" size={44} aria-label={`Move ${name} up`} disabled={!online || index === 0} onClick={() => onMove(-1)}>
+              <ActionIcon variant="default" size={44} aria-label={`Move ${name} up`} disabled={index === 0} onClick={() => onMove(-1)}>
                 <IconArrowUp aria-hidden size={20} />
               </ActionIcon>
-              <ActionIcon variant="default" size={44} aria-label={`Move ${name} down`} disabled={!online || index === count - 1} onClick={() => onMove(1)}>
+              <ActionIcon variant="default" size={44} aria-label={`Move ${name} down`} disabled={index === count - 1} onClick={() => onMove(1)}>
                 <IconArrowDown aria-hidden size={20} />
               </ActionIcon>
             </Group>
@@ -164,15 +166,37 @@ function GalleryCard({ item, index, count, online, onMove, onRemove }: {
 
 export function GallerySection({ shopId }: { shopId: string }) {
   const queryClient = useQueryClient();
+  const saveInstantly = useInstantSave(shopId);
   const online = useOnline();
   const gallery = useGallery(shopId);
   const [adding, setAdding] = useState(false);
-  const done = (data: GalleryListData, message: string) => {
-    queryClient.setQueryData(galleryKey(shopId), data);
-    showSaved(message);
+  // Removing also moves the photo file to the Drive trash, so it waits for the shop script (D-134).
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      // A new order still waiting to send must reach the shop script before the photo goes.
+      await saveQueue.waitUntilSent(shopId);
+      return removeGalleryPhoto(shopId, id);
+    },
+    onSuccess: (data: GalleryListData) => {
+      queryClient.setQueryData(galleryKey(shopId), data);
+      showSaved('Photo removed');
+    },
+  });
+  const reorder = (galleryIds: string[]) => {
+    void saveInstantly({
+      action: 'gallery.reorder',
+      payload: { galleryIds },
+      label: 'Reorder gallery photos',
+      items: galleryIds.map((id) => `gallery:${id}`),
+      patches: [
+        patch<GalleryListData>(galleryKey(shopId), (old) => ({
+          ...old,
+          items: galleryIds.flatMap((id) => old.items.filter((item) => item.galleryId === id)),
+        })),
+      ],
+    });
+    showInstantSaved('Order saved');
   };
-  const reorder = useMutation({ mutationFn: (ids: string[]) => reorderGallery(shopId, ids), onSuccess: (data) => done(data, 'Order saved') });
-  const remove = useMutation({ mutationFn: (id: string) => removeGalleryPhoto(shopId, id), onSuccess: (data) => done(data, 'Photo removed') });
   const items = gallery.data?.items ?? [];
   const showing = items.filter((item) => item.goodName !== '' && item.imageUrl !== '').length;
   const move = (index: number, by: -1 | 1) => {
@@ -180,9 +204,8 @@ export function GallerySection({ shopId }: { shopId: string }) {
     const [moved] = ids.splice(index, 1);
     if (moved === undefined) return;
     ids.splice(index + by, 0, moved);
-    reorder.mutate(ids);
+    reorder(ids);
   };
-  const failed = reorder.error ?? remove.error;
 
   return (
     <Stack gap="sm" component="section" aria-labelledby="gallery-title">
@@ -221,7 +244,7 @@ export function GallerySection({ shopId }: { shopId: string }) {
       )}
       {items.length > 0 && (
         <Box pos="relative">
-          <ContentBusy visible={reorder.isPending || remove.isPending} label={remove.isPending ? 'Removing the photo' : 'Saving the new order'} />
+          <ContentBusy visible={remove.isPending} label="Removing the photo" />
           <Stack component="ul" gap="sm" p={0} m={0} style={{ listStyle: 'none' }}>
             {items.map((item, index) => (
               <GalleryCard
@@ -237,9 +260,9 @@ export function GallerySection({ shopId }: { shopId: string }) {
           </Stack>
         </Box>
       )}
-      {failed && (
-        <Alert color={STATUS_COLOR.error} title="Couldn’t change the gallery">
-          {errorText(failed)}
+      {remove.isError && (
+        <Alert color={STATUS_COLOR.error} title="Couldn’t remove the photo">
+          {errorText(remove.error)}
         </Alert>
       )}
       {gallery.data && (
@@ -259,7 +282,7 @@ export function GallerySection({ shopId }: { shopId: string }) {
           )}
         </Group>
       )}
-      {gallery.data && !online && <Text size="sm">You’re offline. Connect to the internet to change the gallery.</Text>}
+      {gallery.data && !online && <Text size="sm">You’re offline. Connect to the internet to add or remove photos.</Text>}
       <Drawer opened={adding} onClose={() => setAdding(false)} position="bottom" title="Add a gallery photo">
         {adding && <AddPhotoForm shopId={shopId} onDone={() => setAdding(false)} />}
       </Drawer>

@@ -26,6 +26,3 @@ export const addGalleryPhoto = async (shopId: string, payload: GalleryAddInput) 
 
 export const removeGalleryPhoto = async (shopId: string, galleryId: string) =>
   (await adminCall(shopId, 'gallery.remove', { schema: galleryListDataSchema, payload: { galleryId } })).data;
-
-export const reorderGallery = async (shopId: string, galleryIds: string[]) =>
-  (await adminCall(shopId, 'gallery.reorder', { schema: galleryListDataSchema, payload: { galleryIds } })).data;

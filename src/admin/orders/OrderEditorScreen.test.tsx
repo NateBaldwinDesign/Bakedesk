@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { notifications } from '@mantine/notifications';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
@@ -7,6 +7,7 @@ import { renderWithProviders } from '../../../tests/renderWithProviders';
 import { fail, ok, SESSION_TOKEN, sentRequests, stubShop, type FakeReply } from '../../../tests/fakeShop';
 import type { EditorData, OrderDetail } from '../../logic/orderContracts';
 import { saveSessionToken } from '../auth/session';
+import { saveQueue } from '../sync/saveQueue';
 import { OrderEditorScreen } from './OrderEditorScreen';
 
 const SHOP = `AKfycb${'e'.repeat(60)}`;
@@ -73,6 +74,7 @@ const savedOrder = {
   invoiceToken: '',
   needsReminder: [],
 } satisfies OrderDetail;
+const sentOrder = { ...savedOrder, customerEmail: 'grace@example.com', invoiceSentAt: '2026-12-01T10:00:00Z' };
 
 function renderScreen(path: string, options: Parameters<typeof renderWithProviders>[1] = {}) {
   return renderWithProviders(
@@ -91,6 +93,7 @@ function renderScreen(path: string, options: Parameters<typeof renderWithProvide
 
 beforeEach(() => saveSessionToken(SHOP, SESSION_TOKEN));
 afterEach(() => {
+  saveQueue.clear(SHOP);
   notifications.clean();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -177,12 +180,54 @@ describe('OrderEditorScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Add a custom item' }));
     await user.type(screen.getByRole('textbox', { name: 'Item name' }), 'Gift box');
     await user.click(screen.getByRole('button', { name: 'Save order' }));
+    // The edit saves at once and the save list sends it (D-134).
     expect(await screen.findByText('Order page')).toBeInTheDocument();
-    expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).toMatchObject({
-      orderId: 'o1',
-      lines: [{ goodId: null, name: 'Gift box', qty: 1, unitPrice: null }],
-      internalNotes: 'Blue box',
+    expect(screen.getByText('Order 2026-0007 saved')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).toMatchObject({
+        orderId: 'o1',
+        lines: [{ goodId: null, name: 'Gift box', qty: 1, unitPrice: null }],
+        internalNotes: 'Blue box',
+        override: false,
+        email: false,
+      }),
+    );
+  });
+
+  it('saves an edit while offline and holds it to send later', async () => {
+    const shop = stubShop({ 'orders.editorData': ok(editorData()), 'orders.get': ok(savedOrder) });
+    renderScreen('/admin/orders/o1/edit');
+    const user = userEvent.setup();
+    const name = await screen.findByLabelText(/^Name/, { selector: 'input' });
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await user.type(name, ' Jr');
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
+    expect(await screen.findByText('Order page')).toBeInTheDocument();
+    expect(saveQueue.status(SHOP).pending).toHaveLength(1);
+    expect(sentRequests(shop).some((request) => request.action === 'orders.save')).toBe(false);
+  });
+
+  it('warns before saving an edit that breaks the shop’s rules, then saves anyway', async () => {
+    const shop = stubShop({
+      'orders.editorData': ok(editorData()),
+      'orders.get': ok(savedOrder),
+      'orders.save': ok({ saved: true, orderId: 'o1', orderNumber: '2026-0007', warnings: [] }),
     });
+    renderScreen('/admin/orders/o1/edit');
+    const user = userEvent.setup();
+    const due = await screen.findByLabelText(/Due date/);
+    await user.clear(due);
+    await user.type(due, '2026-12-01');
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
+    expect(await screen.findByText('This order breaks your shop’s rules')).toBeInTheDocument();
+    expect(saveQueue.status(SHOP).pending).toHaveLength(0);
+    expect(sentRequests(shop).some((request) => request.action === 'orders.save')).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: 'Save anyway' }));
+    expect(await screen.findByText('Order page')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).toMatchObject({ dueDate: '2026-12-01', override: true }),
+    );
   });
 
   it('shows a question for certain goods once one of them is in the order (P5-T02)', async () => {
@@ -197,7 +242,8 @@ describe('OrderEditorScreen', () => {
   });
 
   it('shows the shop’s error when saving fails, keeping what was typed', async () => {
-    stubShop({ 'orders.editorData': ok(editorData()), 'orders.get': ok(savedOrder), 'orders.save': fail('BAD_REQUEST', 'Item 1 isn’t in your Goods tab.') });
+    // Emailing the updated invoice waits for the Sheet, so its error shows here.
+    stubShop({ 'orders.editorData': ok(editorData()), 'orders.get': ok(sentOrder), 'orders.save': fail('BAD_REQUEST', 'Item 1 isn’t in your Goods tab.') });
     renderScreen('/admin/orders/o1/edit');
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText(/^Name/, { selector: 'input' }), ' Jr');
@@ -228,7 +274,7 @@ describe('OrderEditorScreen', () => {
 });
 
 describe('OrderEditorScreen updated invoice email (OR-04)', () => {
-  const sent = { ...savedOrder, customerEmail: 'grace@example.com', invoiceSentAt: '2026-12-01T10:00:00Z' };
+  const sent = sentOrder;
 
   it.each(['light', 'dark'] as const)('emails the updated invoice after editing a sent order, unless switched off (%s)', async (colorScheme) => {
     const shop = stubShop({
@@ -261,7 +307,7 @@ describe('OrderEditorScreen updated invoice email (OR-04)', () => {
     await user.type(screen.getByLabelText(/^Name/, { selector: 'input' }), ' Jr');
     await user.click(screen.getByRole('button', { name: 'Save order' }));
     expect(await screen.findByText('Order page')).toBeInTheDocument();
-    expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).toMatchObject({ email: false });
+    await waitFor(() => expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).toMatchObject({ email: false }));
     view.unmount();
 
     stubShop({ 'orders.editorData': ok(editorData()), 'orders.get': ok(savedOrder) });

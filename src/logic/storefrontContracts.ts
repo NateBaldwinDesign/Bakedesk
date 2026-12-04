@@ -71,6 +71,8 @@ export const publicDropSchema = z.object({
   photoUrl: z.string().default(''),
   /** The goods the drop features while it's open, in the drop's order (DR-01). */
   featured: z.array(z.string()).default([]),
+  /** The drop's own colors, built by the shop script, or null for the shop's (DR-02). */
+  theme: shopThemeSchema.nullable().default(null),
 });
 export type PublicDrop = z.infer<typeof publicDropSchema>;
 

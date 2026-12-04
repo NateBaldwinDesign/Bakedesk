@@ -1,16 +1,14 @@
 /** Settings > Messages: customers' messages to order, newest first (BK-03, D-083). */
 import { Alert, Anchor, Badge, Button, Card, Group, Stack, Text } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError } from '../../api/client';
 import { EditPage } from '../../components/EditPage';
-import { useOnline } from '../../components/OfflineBanner';
 import { shortDate } from '../../components/dates/formatDate';
-import type { ShopMessage } from '../../logic/messageContracts';
+import type { MessagesListData, ShopMessage } from '../../logic/messageContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { BackToMore } from '../settings/BackToMore';
 import { useAdminContext } from '../shell/AdminShell';
-import { answerMessage, messagesKey, useMessages } from './messagesApi';
+import { messagesKey, useMessages } from './messagesApi';
+import { patch, useInstantSave } from '../sync/useInstantSave';
 import { BakeryLoader } from '../../components/BakeryLoader';
 
 const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
@@ -21,7 +19,7 @@ function errorText(error: unknown): string {
     : friendlyError(error);
 }
 
-function MessageCard({ message, onAnswer, busy, online }: { message: ShopMessage; onAnswer: (answered: boolean) => void; busy: boolean; online: boolean }) {
+function MessageCard({ message, onAnswer }: { message: ShopMessage; onAnswer: (answered: boolean) => void }) {
   return (
     <Card aria-label={`Message from ${message.name}`}>
       <Stack gap="xs">
@@ -46,7 +44,7 @@ function MessageCard({ message, onAnswer, busy, online }: { message: ShopMessage
           )}
           {message.phone && <Anchor href={`tel:${message.phone.replace(/[^\d+]/g, '')}`}>{message.phone}</Anchor>}
         </Group>
-        <Button variant="light" onClick={() => onAnswer(!message.answered)} loading={busy} disabled={!online} style={{ alignSelf: 'flex-start' }}>
+        <Button variant="light" onClick={() => onAnswer(!message.answered)} style={{ alignSelf: 'flex-start' }}>
           {message.answered ? 'Mark as new' : 'Mark answered'}
         </Button>
       </Stack>
@@ -57,13 +55,20 @@ function MessageCard({ message, onAnswer, busy, online }: { message: ShopMessage
 export function MessagesScreen() {
   const { shopId } = useAdminContext();
   const messages = useMessages(shopId);
-  const online = useOnline();
-  const queryClient = useQueryClient();
-  const answer = useMutation({
-    mutationFn: ({ messageId, answered }: { messageId: string; answered: boolean }) => answerMessage(shopId, messageId, answered),
-    onSuccess: (data) => queryClient.setQueryData(messagesKey(shopId), data),
-    onError: (error) => notifications.show({ color: STATUS_COLOR.error, message: friendlyError(error) }),
-  });
+  const save = useInstantSave(shopId);
+  const answer = (message: ShopMessage, answered: boolean) =>
+    void save({
+      action: 'messages.answer',
+      payload: { messageId: message.messageId, answered },
+      label: `${answered ? 'Mark answered' : 'Mark as new'}: message from ${message.name}`,
+      items: [`messages:${message.messageId}`],
+      patches: [
+        patch<MessagesListData>(messagesKey(shopId), (old) => ({
+          ...old,
+          messages: old.messages.map((m) => (m.messageId === message.messageId ? { ...m, answered } : m)),
+        })),
+      ],
+    });
 
   let body;
   if (messages.isPending) {
@@ -86,18 +91,11 @@ export function MessagesScreen() {
   } else {
     body = (
       <Stack gap="sm">
-        {!online && (
-          <Alert color={STATUS_COLOR.warning} role="status">
-            You’re offline. Marking messages works again when you’re back online.
-          </Alert>
-        )}
         {messages.data.messages.map((message) => (
           <MessageCard
             key={message.messageId}
             message={message}
-            online={online}
-            busy={answer.isPending && answer.variables.messageId === message.messageId}
-            onAnswer={(answered) => answer.mutate({ messageId: message.messageId, answered })}
+            onAnswer={(answered) => answer(message, answered)}
           />
         ))}
       </Stack>

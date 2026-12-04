@@ -12,7 +12,7 @@ describe('OfflineBanner', () => {
     setOnline(false);
     renderWithProviders(<OfflineBanner />, { colorScheme });
     expect(screen.getByText("You're offline")).toBeInTheDocument();
-    expect(screen.getByText(/Changes are turned off/)).toBeInTheDocument();
+    expect(screen.getByText(/sent to your Sheet when/)).toBeInTheDocument();
   });
 
   it('shows nothing while online', () => {

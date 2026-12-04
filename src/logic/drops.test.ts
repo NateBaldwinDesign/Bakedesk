@@ -14,6 +14,7 @@ const drop = (over: Partial<Drop> = {}): Drop => ({
   goods: [{ goodId: 'choc', minQty: null, maxQty: null, qty: null, featured: false }],
   ended: false,
   photoUrl: '',
+  colors: null,
   ...over,
 });
 

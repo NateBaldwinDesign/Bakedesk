@@ -28,19 +28,20 @@ import { GOOD_STATUSES, type GoodRecord, type GoodsData } from '../../logic/good
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { ordersKey } from '../orders/ordersApi';
 import { useAdminContext } from '../shell/AdminShell';
-import { blankGood, goodRules, goodValues, matchCategory, toGoodPayload, type GoodFormValues } from './goodForm';
+import { blankGood, goodRules, goodValues, matchCategory, toGoodPayload, withSavedGood, type GoodFormValues } from './goodForm';
 import { GoodPhoto } from './GoodPhoto';
 import { GoodSection as Section } from './GoodSection';
 import { AVAILABLE_WHEN, DatesEditor, OfferOnPicker, WeekdayChips } from './OfferOnFields';
 import { RecipeTab } from './RecipeTab';
-import { saveGood, storeGoods, useGoods } from './goodsApi';
+import { goodsKey, saveGood, storeGoods, useGoods } from './goodsApi';
+import { patch, useInstantSave } from '../sync/useInstantSave';
 import { GOOD_TAB_LABELS, GOOD_TABS, goodTabPath, readGoodTab, type GoodTab } from './goodsViewParam';
 import { ContentBusy } from '../../components/ContentBusy';
 import { EditPage } from '../../components/EditPage';
 import { findByName, saveCategory, saveTag, storeCategories, storeTags } from '../settings/categoriesApi';
 import { NameSheet, type NameValues } from '../settings/NameSheet';
 import classes from './GoodEditor.module.css';
-import { showSaved } from '../../components/savedToast';
+import { showInstantSaved, showSaved } from '../../components/savedToast';
 import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
@@ -322,8 +323,9 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
   const lostCategory = good !== undefined && good.categoryId.trim() !== '' && matchCategory(good.categoryId, data.categories) === '';
   const recipeBusy = tab === 'recipe' && editingIngredients;
 
-  const save = useMutation({
-    mutationFn: (values: GoodFormValues) => saveGood(shopId, toGoodPayload(values, good?.goodId)),
+  // A new good waits for the Sheet to give it an ID; changes to a saved good show at once (D-134).
+  const create = useMutation({
+    mutationFn: (values: GoodFormValues) => saveGood(shopId, toGoodPayload(values, undefined)),
     onSuccess: (result, values) => {
       form.resetDirty(values);
       storeGoods(queryClient, shopId, result);
@@ -333,9 +335,32 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
       void navigate('/admin/goods');
     },
   });
+  const saveChange = useInstantSave(shopId);
+  const save = (values: GoodFormValues) => {
+    if (!good) {
+      create.mutate(values);
+      return;
+    }
+    const payload = toGoodPayload(values, good.goodId);
+    form.resetDirty(values);
+    void saveChange({
+      action: 'goods.save',
+      payload: { good: payload },
+      label: `Save ${payload.name}`,
+      items: [`goods:${good.goodId}`],
+      patches: [
+        patch<GoodsData>(goodsKey(shopId), (old) => ({
+          ...old,
+          goods: old.goods.map((g) => (g.goodId === good.goodId ? withSavedGood(g, payload) : g)),
+        })),
+      ],
+    });
+    showInstantSaved(`${payload.name} saved`);
+    void navigate('/admin/goods');
+  };
 
   const submit = form.onSubmit(
-    (values) => save.mutate(values),
+    save,
     (errors) => {
       const fields = Object.keys(errors);
       if (fields.some((field) => RECIPE_FIELDS.includes(field))) setTab('recipe');
@@ -344,7 +369,7 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
   );
   return (
     <Box pos="relative">
-      <ContentBusy visible={save.isPending} label="Saving the good" />
+      <ContentBusy visible={create.isPending} label="Saving the good" />
       <Tabs value={tab} onChange={(value) => setTab(GOOD_TABS.find((option) => option === value) ?? 'sale')}>
         <EditPage
           back={<Back />}
@@ -354,19 +379,19 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
             label: 'Save good',
             onSubmit: submit,
             dirty: form.isDirty() || lostCategory,
-            saving: save.isPending,
-            disabled: !online || recipeBusy,
+            saving: create.isPending,
+            disabled: (!good && !online) || recipeBusy,
           }}
           feedback={
             <>
-              {save.isError && (
+              {create.isError && (
                 <Alert color={STATUS_COLOR.error} title="Couldn’t save the good">
                   <Text size="sm" style={wrap}>
-                    {errorText(save.error)}
+                    {errorText(create.error)}
                   </Text>
                 </Alert>
               )}
-              {!online && (
+              {!online && !good && (
                 <Text size="sm" c="dimmed">
                   You’re offline. Saving works again when you’re back online.
                 </Text>

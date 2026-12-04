@@ -18,7 +18,7 @@ import {
 import type { GoodRecord } from '../../src/logic/goodsContracts';
 import type { ShopEnv } from './Env';
 import { readGoods, readIngredients } from './Goods';
-import { droppedQty, readDrops } from './Drops';
+import { droppedQty, dropTheme, readDrops } from './Drops';
 import { bookedOrders, readQuestions } from './OrderEditor';
 import { readRules, shopToday } from './Schedule';
 import { readSettings, shopDisplayName, shopTheme, STOREFRONT_CACHE_KEY } from './Settings';
@@ -125,6 +125,7 @@ function publicDrops(env: ShopEnv, drops: readonly Drop[], goods: ReadonlyMap<st
       goods: sold,
       photoUrl: drop.photoUrl,
       featured: drop.goods.filter((item) => item.featured && selling.has(item.goodId)).map((item) => item.goodId),
+      theme: dropTheme(env, drop),
     },
   ];
 }
@@ -199,8 +200,9 @@ function buildStorefront(env: ShopEnv): StorefrontData {
       aboutText: settings.about_text ?? '',
       aboutImageUrl: photoUrl(settings.about_image_file_id),
       policiesText: settings.policies_text ?? '',
-      contactEmail: settings.contact_email ?? '',
-      contactPhone: settings.contact_phone ?? '',
+      // Kept off the public storefront so the baker's email and phone aren't exposed (D-130).
+      contactEmail: '',
+      contactPhone: '',
       socialLinks: socialLinks(settings.social_links_json),
     },
     theme: shopTheme(env, settings),

@@ -140,4 +140,14 @@ describe('LiveUpdates (D-114)', () => {
     });
     expect(invalidate).toHaveBeenCalled();
   });
+
+  it('waits for the save list to finish before it reloads (D-134)', async () => {
+    const { invalidate } = renderApp();
+    await act(() =>
+      callShop(SHOP, 'messages.answer', { schema: z.unknown(), token: 'secret', background: true, fetchImpl: vi.fn(async () => okReply()) }),
+    );
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+    expect(Object.keys(window.localStorage).some((key) => key.endsWith('shop-changed'))).toBe(true);
+  });
 });

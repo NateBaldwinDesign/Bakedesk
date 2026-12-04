@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { notifications } from '@mantine/notifications';
@@ -8,6 +8,7 @@ import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/
 import type { SettingsData } from '../../logic/contracts';
 import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
 import { saveSessionToken } from '../auth/session';
+import { saveQueue } from '../sync/saveQueue';
 import { PaymentMethodsScreen } from './PaymentMethodsScreen';
 
 const SHOP = `AKfycb${'p'.repeat(60)}`;
@@ -48,6 +49,7 @@ beforeEach(() => {
   saveSessionToken(SHOP, SESSION_TOKEN);
 });
 afterEach(() => {
+  saveQueue.clear(SHOP);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -71,6 +73,7 @@ describe('PaymentMethodsScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save payment settings' }));
 
     expect(await screen.findByText('Payment settings saved')).toBeInTheDocument();
+    await waitFor(() => expect(savedValues(shop)).toBeDefined());
     expect(savedValues(shop)).toEqual({
       deposit_mode: 'flat',
       deposit_value: '20',
@@ -89,7 +92,7 @@ describe('PaymentMethodsScreen', () => {
     expect(screen.queryByRole('textbox', { name: /Deposit percent|Deposit amount/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save payment settings' }));
     expect(await screen.findByText('Payment settings saved')).toBeInTheDocument();
-    expect(savedValues(shop)).toMatchObject({ deposit_mode: 'none', deposit_value: '50' });
+    await waitFor(() => expect(savedValues(shop)).toMatchObject({ deposit_mode: 'none', deposit_value: '50' }));
   });
 
   it('warns when a username won’t make a Pay button, but still saves', async () => {
@@ -100,7 +103,7 @@ describe('PaymentMethodsScreen', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Payment notes' }), 'Thanks!');
     await userEvent.click(screen.getByRole('button', { name: 'Save payment settings' }));
     expect(await screen.findByText('Payment settings saved')).toBeInTheDocument();
-    expect(savedValues(shop)).toMatchObject({ paypal_handle: 'my paypal' });
+    await waitFor(() => expect(savedValues(shop)).toMatchObject({ paypal_handle: 'my paypal' }));
   });
 
   it('asks for a sensible deposit before saving', async () => {
@@ -111,18 +114,6 @@ describe('PaymentMethodsScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save payment settings' }));
     expect(await screen.findByText('Use a percent from 0 to 100.')).toBeInTheDocument();
     expect(savedValues(shop)).toBeUndefined();
-  });
-
-  it("shows the shop's message when saving fails", async () => {
-    stubShop({
-      'settings.get': ok(settings()),
-      'settings.save': fail('BAD_REQUEST', 'deposit_value: use a number.'),
-    });
-    renderScreen();
-    await userEvent.type(await screen.findByRole('textbox', { name: 'Payment notes' }), 'Thanks!');
-    await userEvent.click(screen.getByRole('button', { name: 'Save payment settings' }));
-    expect(await screen.findByText('Couldn’t save your payment settings')).toBeInTheDocument();
-    expect(screen.getByText('deposit_value: use a number.')).toBeInTheDocument();
   });
 
   it('shows Try again when the settings can’t load', async () => {
@@ -140,11 +131,15 @@ describe('PaymentMethodsScreen', () => {
     expect(screen.getByRole('button', { name: 'Save payment settings' })).toBeEnabled();
   });
 
-  it('turns off saving while offline', async () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    stubShop({ 'settings.get': ok(settings()) });
+  it('saves while offline and holds the change to send later (D-134)', async () => {
+    const shop = stubShop({ 'settings.get': ok(settings()) });
     renderScreen();
-    expect(await screen.findByRole('button', { name: 'Save payment settings' })).toBeDisabled();
-    expect(screen.getByText(/You’re offline/)).toBeInTheDocument();
+    const notes = await screen.findByRole('textbox', { name: 'Payment notes' });
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await userEvent.type(notes, 'Thanks!');
+    await userEvent.click(screen.getByRole('button', { name: 'Save payment settings' }));
+    expect(await screen.findByText('Payment settings saved')).toBeInTheDocument();
+    expect(saveQueue.status(SHOP).pending[0]).toMatchObject({ action: 'settings.save', payload: { values: { payment_notes: 'Thanks!' } } });
+    expect(savedValues(shop)).toBeUndefined();
   });
 });

@@ -2,8 +2,9 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, callShop } from '../api/client';
+import type { DropTheme } from '../logic/contracts';
 import { storefrontDataSchema, type StorefrontData } from '../logic/storefrontContracts';
-import { saveShopTheme } from '../theme/ShopThemeProvider';
+import { saveShopTheme, useDropTheme } from '../theme/ShopThemeProvider';
 
 export const storefrontKey = (shopId: string) => ['storefront', shopId];
 
@@ -17,6 +18,12 @@ export const STOREFRONT_REFRESH_MS = 30_000;
 
 export const fetchStorefront = async (shopId: string, signal?: AbortSignal) =>
   (await callShop(shopId, 'storefront.get', { schema: storefrontDataSchema, signal })).data;
+
+/** The open drop's own colors, or null when no drop with its own colors is open (DR-02). */
+export function openDropTheme(data: StorefrontData): DropTheme | null {
+  const drop = data.drops?.[0];
+  return drop?.state === 'open' && drop.theme ? { theme: drop.theme, closesOn: drop.closesOn } : null;
+}
 
 export function useStorefront(shopId: string) {
   const query = useQuery({
@@ -33,5 +40,6 @@ export function useStorefront(shopId: string) {
   useEffect(() => {
     if (theme) saveShopTheme(shopId, theme);
   }, [shopId, theme]);
+  useDropTheme(shopId, query.data ? openDropTheme(query.data) : undefined);
   return query;
 }

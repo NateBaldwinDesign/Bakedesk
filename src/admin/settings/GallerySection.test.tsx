@@ -7,6 +7,7 @@ import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/
 import type { GalleryItem } from '../../logic/galleryContracts';
 import type { GoodRecord, GoodsData } from '../../logic/goodsContracts';
 import { saveSessionToken } from '../auth/session';
+import { saveQueue } from '../sync/saveQueue';
 import { GallerySection } from './GallerySection';
 
 const SHOP = `AKfycb${'g'.repeat(60)}`;
@@ -33,6 +34,7 @@ beforeEach(() => {
   saveSessionToken(SHOP, SESSION_TOKEN);
 });
 afterEach(() => {
+  saveQueue.clear(SHOP);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -49,6 +51,11 @@ describe('Gallery in Storefront content (SF-R03)', () => {
     expect(screen.getByText('Hidden: not on your menu')).toBeInTheDocument();
     expect(screen.getByText(/add 1 more to show the gallery/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Move Loaf 1 down' }));
+    expect(screen.getAllByRole('listitem').map((card) => card.getAttribute('aria-label'))).toEqual([
+      `Gallery photo: ${LONG}`,
+      'Gallery photo: Loaf 1',
+      'Gallery photo: A good that’s no longer on your menu',
+    ]);
     await waitFor(() => expect(sentRequests(mock).find((r) => r.action === 'gallery.reorder')?.payload).toEqual({ galleryIds: ['p2', 'p1', 'p3'] }));
   });
 
@@ -95,11 +102,16 @@ describe('Gallery in Storefront content (SF-R03)', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  it('disables changes when offline', async () => {
+  it('waits to add or remove photos while offline, but still moves them (D-134)', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    stubShop({ 'gallery.list': ok({ items: [item(1)] }) });
+    const mock = stubShop({ 'gallery.list': ok({ items: [item(1), item(2)] }) });
     renderSection();
     expect(await screen.findByRole('button', { name: 'Add a photo' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Remove' })).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: 'Remove' })[0]).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Move Loaf 2 up' }));
+    expect(await screen.findByText('Order saved')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')[0]).toHaveAccessibleName('Gallery photo: Loaf 2');
+    expect(saveQueue.status(SHOP).pending[0]).toMatchObject({ action: 'gallery.reorder', payload: { galleryIds: ['p2', 'p1'] } });
+    expect(sentRequests(mock).some((r) => r.action === 'gallery.reorder')).toBe(false);
   });
 });
