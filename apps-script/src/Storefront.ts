@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { bannerShowing } from '../../src/logic/banner';
 import { photoUrlFor as photoUrl } from '../../src/logic/drive';
+import { heroIconsOf } from '../../src/logic/heroIcons';
 import { stockLeft } from '../../src/logic/availability';
 import type { Drop } from '../../src/logic/dropContracts';
 import { boxAllergens, boxContentsOf, boxIngredientNames, startsLater } from '../../src/logic/boxes';
@@ -198,6 +199,7 @@ function publicDrops(
       photoUrl: drop.photoUrl,
       featured: drop.goods.filter((item) => item.featured && onSale.has(item.goodId)).map((item) => item.goodId),
       theme: dropTheme(env, drop, settings),
+      heroIcons: drop.heroIcons,
     },
   ];
 }
@@ -263,6 +265,7 @@ function buildStorefront(env: ShopEnv): StorefrontData {
       tagline: settings.tagline ?? '',
       heroText: settings.hero_text ?? '',
       heroEyebrow: settings.hero_eyebrow ?? '',
+      heroIcons: heroIconsOf(settings.hero_icons),
       showLeadTime: notOff(settings.hero_show_lead_time),
       showHandoff: notOff(settings.hero_show_handoff),
       location: yes(settings.hero_show_location) ? (settings.hero_location ?? '').trim() : '',

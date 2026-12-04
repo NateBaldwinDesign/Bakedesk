@@ -2,6 +2,7 @@
  * The public storefront reply (plan Section 10.1, P5-T01): `storefront.get`. Anyone can call it, so it
  * carries only what customers may see: never internal notes, recipes, payment handles or other customers.
  */
+import { heroIconsSchema } from './heroIcons';
 import { z } from 'zod';
 import type { DateProblem } from './availability';
 import { shopThemeSchema } from './contracts';
@@ -95,6 +96,8 @@ export const publicDropSchema = z.object({
   featured: z.array(z.string()).default([]),
   /** The drop's own colors, built by the shop script, or null for the shop's (DR-02). */
   theme: shopThemeSchema.nullable().default(null),
+  /** The drop's own hero icons, or null for the shop's (SF-HEROICONS-01). */
+  heroIcons: heroIconsSchema.nullish().catch(null),
 });
 export type PublicDrop = z.infer<typeof publicDropSchema>;
 
@@ -124,6 +127,8 @@ export const storefrontDataSchema = z.object({
     heroText: z.string().default(''),
     /** The baker's own small line above the headline; blank shows the shop name (D-145). */
     heroEyebrow: z.string().default(''),
+    /** The three icons in the hero's arc; null shows the defaults, also for older shop scripts (SF-HEROICONS-01). */
+    heroIcons: heroIconsSchema.nullish().catch(null),
     showLeadTime: z.boolean().default(true),
     showHandoff: z.boolean().default(true),
     /** The town the baker shows with a map pin in the hero; blank when that fact is off. */

@@ -39,6 +39,8 @@ import { GallerySection } from './GallerySection';
 import { showInstantSaved, showSaved } from '../../components/savedToast';
 import { HERO_EYEBROW_MAX, HERO_LOCATION_MAX, heroLogoShapeOf } from '../../logic/storefrontContracts';
 import { BakeryLoader } from '../../components/BakeryLoader';
+import { HeroIconsPicker } from '../../components/HeroIconsPicker';
+import { DEFAULT_HERO_ICONS, heroIconsCell, heroIconsOf, type HeroIcons } from '../../logic/heroIcons';
 
 /** The shop's own message when it explains the problem, otherwise a friendly one. */
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
@@ -64,6 +66,7 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   const form = useForm({
     initialValues: {
       eyebrow: values.hero_eyebrow ?? '',
+      heroIcons: heroIconsOf(values.hero_icons) ?? ([...DEFAULT_HERO_ICONS] as HeroIcons),
       headline: values.tagline ?? '',
       heroText: values.hero_text ?? '',
       showLeadTime: notOff(values.hero_show_lead_time),
@@ -110,6 +113,7 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         announcement_from: details.bannerFrom,
         announcement_until: details.bannerUntil,
         hero_eyebrow: details.eyebrow.trim(),
+        hero_icons: details.heroIcons.join(',') === DEFAULT_HERO_ICONS.join(',') ? '' : heroIconsCell(details.heroIcons),
         tagline: details.headline.trim(),
         hero_text: details.heroText.trim(),
         hero_show_lead_time: details.showLeadTime ? 'TRUE' : 'FALSE',
@@ -209,6 +213,11 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
               </Stack>
             </Radio.Group>
           )}
+          <HeroIconsPicker
+            description="Three faint icons in an arc behind the top of your storefront, left to right."
+            value={form.values.heroIcons}
+            onChange={(icons) => form.setFieldValue('heroIcons', icons)}
+          />
         </Stack>
         <ShopHero shopId={shopId} data={data} />
         <Stack gap="sm">

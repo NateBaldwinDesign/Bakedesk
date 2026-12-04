@@ -50,7 +50,7 @@ export function StoreHeader({ name, logoUrl, links }: { name: string; logoUrl: s
         <Group gap="sm" wrap="nowrap" miw={0}>
           {logoUrl && <Image src={logoUrl} alt="" w={48} h={48} fit="contain" radius="sm" className={classes.logo} />}
           {/* Plain text, not a heading: the hero holds the page's one H1 (D-098). */}
-          <Text ff="heading" fw={600} className={classes.shopName}>
+          <Text className={classes.shopName}>
             {name}
           </Text>
         </Group>

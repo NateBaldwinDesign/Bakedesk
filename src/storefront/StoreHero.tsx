@@ -9,6 +9,8 @@ import { IconClock, IconMapPin, IconShoppingBag, IconTruckDelivery } from '@tabl
 import type { StorefrontData } from '../logic/storefrontContracts';
 import { jumpTo } from './StoreHeader';
 import classes from './Storefront.module.css';
+import { HeroArc } from './decor';
+import { shownHeroIcons } from '../logic/heroIcons';
 
 interface Fact {
   key: string;
@@ -48,12 +50,14 @@ export function StoreHero({
   const heroText = shop.heroText.trim();
   const eyebrow = shop.heroEyebrow.trim() || (tagline ? shop.name : '');
   const facts = heroFacts(shop, ordering);
+  const heroIcons = shownHeroIcons(null, shop.heroIcons);
   const logoShape = shop.coverUrl && shop.logoUrl ? shop.heroLogoShape : null;
   return (
     <section className={classes.hero} aria-labelledby="store-hero-title">
       <div className={classes.inner}>
         <div className={classes.heroGrid} data-photo={shop.coverUrl ? '' : undefined}>
           <div className={classes.heroWords}>
+            <HeroArc size="narrow" icons={heroIcons} />
             {eyebrow && <Text className={`${classes.eyebrow} ${classes.eyebrowAccent}`}>{eyebrow}</Text>}
             <Title order={1} id="store-hero-title" className={`${classes.display} ${classes.heroTitle}`}>
               {tagline || shop.name}
@@ -97,6 +101,7 @@ export function StoreHero({
             </div>
           )}
         </div>
+        <HeroArc size="wide" icons={heroIcons} />
       </div>
     </section>
   );

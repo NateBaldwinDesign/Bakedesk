@@ -67,6 +67,18 @@ describe('storefront.get (P5-T01)', () => {
     expect(rows.find((row) => row.key === 'cta_on')?.public).toMatch(/TRUE/i);
   });
 
+  it('sends the baker’s hero icons, null for blank, and refuses icons it doesn’t know (SF-HEROICONS-01)', async () => {
+    const { env, call, visit } = await shop();
+    expect(visit().shop.heroIcons).toBeNull();
+    expect(call('settings.save', { values: { hero_icons: ' Cake, cookie,lemon ' } }).ok).toBe(true);
+    expect(visit().shop.heroIcons).toEqual(['cake', 'cookie', 'lemon']);
+    expect(env.tabs.readRows('Settings').find((row) => row.key === 'hero_icons')).toMatchObject({ value: 'cake,cookie,lemon', public: expect.stringMatching(/TRUE/i) });
+    const refused = call('settings.save', { values: { hero_icons: 'cake,rocket,lemon' } });
+    expect(refused.ok ? 'saved' : refused.error.message).toBe('hero_icons: pick three icons from the list.');
+    expect(call('settings.save', { values: { hero_icons: '' } }).ok).toBe(true);
+    expect(visit().shop.heroIcons).toBeNull();
+  });
+
   it('sends the shop location only while the baker has it turned on', async () => {
     const { env, call, visit } = await shop();
     expect(visit().shop.location).toBe('');

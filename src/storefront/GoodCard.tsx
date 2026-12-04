@@ -45,7 +45,7 @@ export function GoodCard({
         {badge}
       </Card.Section>
       <Stack gap={6} mt="sm" className={classes.goodBody}>
-        <Text ff="heading" fw={700} className={classes.goodName}>
+        <Text className={classes.goodName}>
           {good.name}
         </Text>
         {good.description && (

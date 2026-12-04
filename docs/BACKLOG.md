@@ -10,6 +10,24 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 ## Done
 
+### SF-C2-01 Warmer storefront: label fonts, section icons, separators ✅ Done
+- **Goal:** give the storefront more character, from the farm-stand labels, without changing how existing parts lay out.
+- **Spec files:** Section 10.1; D-144, D-145, D-150; the C2 mockup brief.
+- **Skills:** storefront-and-invoice, mantine-ui, theming-and-color, frontend-design, ios-pwa-check, release-and-report.
+- **Files:** `package.json`; `src/theme/fonts.css`, `design.css`, `shopTheme.ts`; `src/storefront/decor.tsx` (new), `Storefront.tsx`, `Storefront.module.css`, `StoreHero.tsx`, `DropHero.tsx`, `StoreHeader.tsx`, `GoodCard.tsx`; tests and docs.
+- **Acceptance:** Fraunces names and headings; script eyebrows with no icons; one faint icon per shown section, zigzagging left and right whatever is hidden; one wheat separator per band (not hero or footer); the hero arc on the shop and drop heroes; all decoration hidden from screen readers; no sideways scroll.
+- **Human check:** on iPhone in light and dark: no sideways scroll on the storefront; section icons about half off-screen; even space above and below each wheat; script labels readable with larger text; check offline and with an open drop.
+- **Depends on:** none.
+
+### SF-HEROICONS-01 The baker picks the hero icons ✅ Done
+- **Goal:** the baker chooses the three hero arc icons for the shop, and a drop can have its own.
+- **Spec files:** D-150, D-151.
+- **Skills:** shared-logic-tdd, apps-script-endpoint, sheet-schema-change, mantine-ui, admin-screen, security-review, release-and-report.
+- **Files:** `src/logic/heroIcons.ts` (new), `schema.ts`, `storefrontContracts.ts`, `dropContracts.ts`; `apps-script/src/Settings.ts`, `Storefront.ts`, `Drops.ts`, `Main.ts`; `src/components/heroIconGlyphs.ts`, `HeroIconsPicker.tsx` (new); `src/admin/settings/StorefrontContentScreen.tsx`; `src/admin/drops/dropForm.ts`, `DropEditorScreen.tsx`; `src/storefront/decor.tsx`, `StoreHero.tsx`, `DropHero.tsx`; tests and docs.
+- **Acceptance:** three pickers save `hero_icons` (blank for the usual three); a drop switch saves the drop's own; the storefront shows the drop's, then the shop's, then the usual icons; the script refuses unknown names. Script 0.69.0, then `setup`.
+- **Human check:** paste script 0.69.0, update the deployment and run `setup`. Pick new icons in **Settings > Storefront content** and check the storefront. Give a drop its own icons, open it, and check its hero, in light and dark.
+- **Depends on:** SF-C2-01.
+
 ### STORE-FAST-01 Faster storefront for customers ✅ Done
 - **Goal:** customers see the menu in about 1 second instead of 5 to 10, while saves still show up quickly and orders are always checked live.
 - **Spec files:** Section 10.1; D-114, D-149.

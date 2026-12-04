@@ -9,6 +9,8 @@ import { longDate } from '../components/dates/formatDate';
 import type { PublicDrop } from '../logic/storefrontContracts';
 import { jumpTo } from './StoreHeader';
 import classes from './Storefront.module.css';
+import { HeroArc } from './decor';
+import { shownHeroIcons, type HeroIcons } from '../logic/heroIcons';
 
 /** One line about a drop's dates, for the upcoming drop's section. */
 export function dropDates(drop: PublicDrop): string {
@@ -30,6 +32,7 @@ export function DropHero({
   menuId,
   aboutId,
   location = '',
+  shopHeroIcons,
 }: {
   drop: PublicDrop;
   /** The shop's town, blank when the baker doesn't show it. */
@@ -39,7 +42,10 @@ export function DropHero({
   /** Section ids the buttons jump to; `aboutId` is left out when the shop has no story. */
   menuId: string;
   aboutId?: string;
+  /** The shop's own hero icons, used when the drop has none of its own. */
+  shopHeroIcons?: HeroIcons | null;
 }) {
+  const heroIcons = shownHeroIcons(drop.heroIcons, shopHeroIcons);
   const photo = drop.photoUrl || coverUrl;
   const facts = [
     { key: 'order', icon: IconClock, text: `Order by ${longDate(drop.closesOn)}` },
@@ -51,6 +57,7 @@ export function DropHero({
       <div className={classes.inner}>
         <div className={classes.heroGrid} data-photo={photo ? '' : undefined}>
           <div className={classes.heroWords}>
+            <HeroArc size="narrow" icons={heroIcons} />
             <Text className={`${classes.eyebrow} ${classes.eyebrowAccent}`}>Now taking orders</Text>
             <Title order={1} id="drop-hero-title" className={`${classes.display} ${classes.heroTitle}`}>
               {drop.name}
@@ -81,6 +88,7 @@ export function DropHero({
             </div>
           )}
         </div>
+        <HeroArc size="wide" icons={heroIcons} />
       </div>
     </section>
   );

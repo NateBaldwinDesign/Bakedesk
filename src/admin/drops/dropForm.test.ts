@@ -72,3 +72,19 @@ describe('drop colors in the form (DR-02)', () => {
     expect(dropFormProblem({ ...ready, colorsOn: true, accent: '#2A6F4E', tint: 'none', secondary: 'plum' })).toMatch(/secondary color/);
   });
 });
+
+describe('drop hero icons in the form (SF-HEROICONS-01)', () => {
+  const ready = { ...newDropValues('2026-11-30'), name: 'Pies', items: [{ goodId: 'g1', minQty: '', maxQty: '', qty: '', featured: false }] };
+  const drop = { dropId: 'd1', name: 'Pies', message: '', pickupDate: '2026-12-07', opensOn: '2026-12-01', closesOn: '2026-12-05', goods: [], ended: false, photoUrl: '', colors: null };
+
+  it('uses the shop’s icons until the baker turns the drop’s own on', () => {
+    expect(ready.heroIconsOn).toBe(false);
+    expect(dropPayload('', { ...ready, heroIcons: ['star', 'star', 'star'] }, false).heroIcons).toBeNull();
+    expect(dropPayload('', { ...ready, heroIconsOn: true, heroIcons: ['star', 'heart', 'star'] }, false).heroIcons).toEqual(['star', 'heart', 'star']);
+  });
+
+  it('reads saved icons back into the form', () => {
+    expect(dropFormValues({ ...drop, heroIcons: ['pumpkin-scary', 'leaf', 'pumpkin-scary'] })).toMatchObject({ heroIconsOn: true, heroIcons: ['pumpkin-scary', 'leaf', 'pumpkin-scary'] });
+    expect(dropFormValues({ ...drop, heroIcons: null })).toMatchObject({ heroIconsOn: false, heroIcons: ['apple', 'wheat', 'carrot'] });
+  });
+});

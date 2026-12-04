@@ -10,6 +10,8 @@
   --bd-shadow-color: var(--bd-color-text);
   /* Dividers are a whisper of the border color; inputs keep the full 3:1 border. */
   --bd-divider: color-mix(in srgb, var(--bd-color-border) 22%, transparent);
+  /* The storefront's display serif (SF-C2-01). The admin keeps Caladea through Mantine's heading font. */
+  --bd-font-display: 'Fraunces', Cambria, Georgia, serif;
 }
 
 :root[data-mantine-color-scheme='dark'] {

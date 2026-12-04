@@ -65,6 +65,9 @@
 /* Long shop names shrink to one line in the bar rather than pushing the links off screen. */
 .shopName {
   min-width: 0;
+  font-family: var(--bd-font-display);
+  font-weight: 600;
+  font-variation-settings: 'SOFT' 60, 'WONK' 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -207,6 +210,9 @@
 }
 
 .goodName {
+  font-family: var(--bd-font-display);
+  font-weight: 600;
+  font-variation-settings: 'SOFT' 60, 'WONK' 0;
   font-size: 1.125rem;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -272,7 +278,17 @@
  * Text-heavy parts keep a comfortable reading width inside it.
  */
 .band {
+  --bd-separator-gap: clamp(1.75rem, 4vw, 2.5rem);
+  position: relative;
+  isolation: isolate;
+  /* The large section icons hang off the edges; clip (not hidden) keeps the sticky header and jump links working. */
+  overflow: clip;
   padding-block: clamp(3.5rem, 8vw, 7rem);
+}
+
+/* A band that opens with a separator: the same space above the separator as below it (SF-C2-01). */
+.band[data-separator] {
+  padding-top: var(--bd-separator-gap);
 }
 
 .band[data-raised] {
@@ -291,37 +307,38 @@
 }
 
 /*
- * Storefront display type (SF-R01, D-098): a small spaced-out capital label over a large regular-weight heading.
- * Sizes use rem at the low end, so they still grow with larger iOS text sizes.
+ * Storefront display type (SF-R01, D-098, SF-C2-01): a script label over a large soft serif heading.
+ * Sizes use rem, so they still grow with larger iOS text sizes. A long label the baker writes may wrap.
  */
 .eyebrow {
   margin: 0;
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--bd-color-secondary-text);
+  font-family: 'Parisienne', cursive;
+  font-size: 1.9rem;
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--bd-color-label-text);
   overflow-wrap: anywhere;
 }
 
-/* Section labels: the icon sits before the words and takes the same secondary color. */
-.eyebrowWithIcon {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--mantine-spacing-xs) * 2);
-}
-
-.eyebrowIcon {
-  flex-shrink: 0;
-}
-
 .eyebrowAccent {
+  font-size: 2.3rem;
   color: var(--bd-color-accent-text);
 }
 
+@media (max-width: 37.5em) {
+  .eyebrow {
+    font-size: 1.6rem;
+  }
+
+  .eyebrowAccent {
+    font-size: 1.55rem;
+  }
+}
+
 .display {
-  font-weight: 400;
+  font-family: var(--bd-font-display);
+  font-weight: 500;
+  font-variation-settings: 'SOFT' 60, 'WONK' 0;
   letter-spacing: -0.01em;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -380,6 +397,9 @@
 
 /* The store hero: words first, then the cover photo; on phones the photo sits on top. */
 .hero {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
   padding-block: clamp(2rem, 6vw, 5.5rem);
 }
 
@@ -686,4 +706,143 @@
 .galleryCaption {
   font-family: var(--mantine-font-family-headings);
   font-weight: 700;
+}
+
+/*
+ * Storefront decoration (SF-C2-01). All of it is hidden from screen readers and sits behind the words.
+ * Separator: a fine double line with a wheat sprig in the middle, at the top of a band.
+ */
+.separator {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 32px;
+  margin-bottom: var(--bd-separator-gap);
+  color: color-mix(in srgb, var(--bd-color-label-text) 70%, transparent);
+}
+
+.separator::before,
+.separator::after {
+  content: '';
+  flex: 1;
+  height: 4px;
+  border-block: 1px solid color-mix(in srgb, var(--bd-color-accent-text) 45%, transparent);
+}
+
+.separator svg {
+  flex: none;
+}
+
+.decor {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  color: var(--bd-color-label-text);
+  opacity: 0.09;
+}
+
+.sectionIcon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/*
+ * One large icon per section, taking turns left and right. It hangs off the screen edge, more as the screen narrows:
+ * about 36% off on a wide screen, 48% at 600 px, then 50% to 60% on phones. `100% - 100vw` reaches from the
+ * section's edge to the screen's edge. The top is measured from the band's top, above the separator.
+ */
+.section {
+  position: relative;
+}
+
+.sectionIcon {
+  --size: 320px;
+  --off: clamp(-154px, calc(6.5vw - 193px), -115px);
+  top: calc(72px - 2 * var(--bd-separator-gap) - 32px);
+  width: var(--size);
+  height: var(--size);
+}
+
+.sectionIcon[data-side='left'] {
+  left: calc((100% - 100vw) / 2 + var(--off));
+  transform: rotate(-10deg);
+}
+
+.sectionIcon[data-side='right'] {
+  right: calc((100% - 100vw) / 2 + var(--off));
+  transform: rotate(10deg);
+}
+
+@media (max-width: 37.5em) {
+  .sectionIcon {
+    --size: 200px;
+    --off: clamp(-120px, calc(7.15vw - 143px), -100px);
+    top: calc(56px - 2 * var(--bd-separator-gap) - 32px);
+  }
+}
+
+/* Three icons in an arc, cropped by the bottom of the hero. On phones it sits under the hero's words. */
+.heroArc {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.heroArc > * {
+  width: 32%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.heroArc > :nth-child(1) {
+  transform: translateY(28px) rotate(-16deg);
+}
+
+.heroArc > :nth-child(2) {
+  transform: translateY(-14px);
+}
+
+.heroArc > :nth-child(3) {
+  transform: translateY(28px) rotate(16deg);
+}
+
+.heroArc[data-arc='wide'] {
+  display: none;
+}
+
+.heroArc[data-arc='narrow'] {
+  left: 0;
+  bottom: -48px;
+  width: 100%;
+  height: 170px;
+}
+
+.heroWords {
+  position: relative;
+  overflow-y: clip;
+  padding-bottom: 48px;
+}
+
+@media (min-width: $mantine-breakpoint-sm) {
+  .heroWords {
+    overflow-y: visible;
+    padding-bottom: 0;
+  }
+
+  .heroArc[data-arc='narrow'] {
+    display: none;
+  }
+
+  .heroArc[data-arc='wide'] {
+    display: flex;
+    left: max(var(--mantine-spacing-xl), env(safe-area-inset-left));
+    bottom: calc(-150px - clamp(2rem, 6vw, 5.5rem));
+    width: min(100% - 40px, 30rem);
+    height: 230px;
+  }
+
+  .hero .inner {
+    position: relative;
+  }
 }

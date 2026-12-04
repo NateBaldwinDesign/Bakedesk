@@ -21,18 +21,7 @@ import {
 } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
 import { z } from 'zod';
-import {
-  IconBook,
-  IconCalendar,
-  IconChefHat,
-  IconHandFingerRight,
-  IconHeart,
-  IconHelpCircle,
-  IconMessage,
-  IconPhoto,
-  IconSearch,
-  type Icon,
-} from '@tabler/icons-react';
+import { IconSearch } from '@tabler/icons-react';
 import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { readSessionJson, writeSessionJson } from '../storage';
@@ -57,6 +46,7 @@ import classes from './Storefront.module.css';
 import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
 import { usePreloadStorefrontCode } from './usePreloadStorefrontCode';
 import { BakeryLoader } from '../components/BakeryLoader';
+import { DecorSides, decorSides, SectionIcon, Separator, type DecorKey } from './decor';
 
 const GoodSheet = lazy(() => import('./GoodSheet').then((module) => ({ default: module.GoodSheet })));
 const ReviewForm = lazy(() => import('./ReviewForm').then((module) => ({ default: module.ReviewForm })));
@@ -73,31 +63,15 @@ const SECTION_IDS = {
 } as const;
 
 /**
- * A section of the page: a small label over a large heading (SF-R01). The heading's words also name the section's link.
- * The label takes the shop's secondary color, with an optional icon before it.
+ * A section of the page: a script label over a large heading (SF-R01, SF-C2-01). The heading's words also name the
+ * section's link. Sections in the zigzag get a large faint icon to one side.
  */
-function Section({
-  id,
-  title,
-  eyebrow,
-  icon: EyebrowIcon,
-  children,
-}: {
-  id?: string;
-  title: string;
-  eyebrow?: string;
-  icon?: Icon;
-  children: ReactNode;
-}) {
+function Section({ id, title, eyebrow, children }: { id?: string; title: string; eyebrow?: string; children: ReactNode }) {
   return (
     <Stack component="section" id={id} gap="md" className={classes.section} aria-label={title} {...(id ? { [NAV_TARGET]: '' } : {})}>
+      <SectionIcon decorKey={id} />
       <div className={classes.sectionHead}>
-        {eyebrow && (
-          <Text className={`${classes.eyebrow} ${classes.eyebrowWithIcon}`}>
-            {EyebrowIcon && <EyebrowIcon size={16} stroke={2} aria-hidden className={classes.eyebrowIcon} />}
-            {eyebrow}
-          </Text>
-        )}
+        {eyebrow && <Text className={classes.eyebrow}>{eyebrow}</Text>}
         <Title order={2} className={`${classes.display} ${classes.sectionTitle}`}>
           {title}
         </Title>
@@ -109,13 +83,27 @@ function Section({
 
 /**
  * A full-width stripe of the page (D-076). Its background can fill the screen; its content stays within the
- * storefront's inner width. `raised` gives it the slightly different surface tone used to set it apart.
+ * storefront's inner width. `raised` gives it the slightly different surface tone used to set it apart. `separator`
+ * opens it with the wheat separator, spaced evenly above and below (SF-C2-01).
  */
-export function Band({ children, raised = false, component = 'div' }: { children: ReactNode; raised?: boolean; component?: 'div' | 'footer' }) {
+export function Band({
+  children,
+  raised = false,
+  separator = false,
+  component = 'div',
+}: {
+  children: ReactNode;
+  raised?: boolean;
+  separator?: boolean;
+  component?: 'div' | 'footer';
+}) {
   const Tag = component;
   return (
-    <Tag className={classes.band} data-raised={raised || undefined}>
-      <div className={classes.inner}>{children}</div>
+    <Tag className={classes.band} data-raised={raised || undefined} data-separator={separator || undefined}>
+      <div className={classes.inner}>
+        {separator && <Separator />}
+        {children}
+      </div>
     </Tag>
   );
 }
@@ -170,7 +158,6 @@ function DropGoods({
   id,
   title,
   eyebrow,
-  icon,
 }: {
   drop: PublicDrop;
   goods: readonly PublicGood[];
@@ -178,11 +165,10 @@ function DropGoods({
   id: string;
   title: string;
   eyebrow?: string;
-  icon?: Icon;
 }) {
   const goodLink = useGoodLink();
   return (
-    <Section id={id} title={title} eyebrow={eyebrow} icon={icon}>
+    <Section id={id} title={title} eyebrow={eyebrow}>
       <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
         {goods.map((good) => (
           <GoodCard key={good.goodId} good={good} iconKind={iconKindOf(good, categories)} to={goodLink(good.goodId, drop.dropId)} />
@@ -196,7 +182,7 @@ function DropGoods({
 function UpcomingDrop({ drop, categories }: { drop: PublicDrop; categories: StorefrontData['categories'] }) {
   const goodLink = useGoodLink();
   return (
-    <Section id={SECTION_IDS.drop} title={drop.name} eyebrow="Coming soon" icon={IconCalendar}>
+    <Section id={SECTION_IDS.drop} title={drop.name} eyebrow="Coming soon">
       <Text fw={600} className={classes.wrap}>
         {dropDates(drop)}
       </Text>
@@ -281,7 +267,7 @@ function Menu({
   const filtering = active.categoryId !== null || active.tagIds.length > 0 || searching;
   const clear = () => setFilter({ categoryId: null, tagIds: [], query: '' });
   return (
-    <Section id={SECTION_IDS.menu} title="Menu" eyebrow={drop ? 'In this drop' : 'Everything we bake'} icon={IconChefHat}>
+    <Section id={SECTION_IDS.menu} title="Menu" eyebrow={drop ? 'In this drop' : 'Everything we bake'}>
       <Stack gap="sm">
         <TextInput
           type="search"
@@ -364,7 +350,7 @@ function Reviews({ shopId, reviews }: { shopId: string; reviews: StorefrontData[
     setOpened(true);
   };
   return (
-    <Section id={SECTION_IDS.reviews} title="What customers are saying" eyebrow="Reviews" icon={IconMessage}>
+    <Section id={SECTION_IDS.reviews} title="What customers are saying" eyebrow="Reviews">
       {reviews.length > 0 && (
         <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing={GOOD_SPACING}>
           {reviews.map((review, index) => (
@@ -397,7 +383,7 @@ function Reviews({ shopId, reviews }: { shopId: string; reviews: StorefrontData[
 /** 3 to 6 photos the baker picked, each named after one of her goods (SF-R03). */
 function Gallery({ photos }: { photos: StorefrontData['gallery'] }) {
   return (
-    <Section id={SECTION_IDS.gallery} title="From the bakery" eyebrow="Gallery" icon={IconPhoto}>
+    <Section id={SECTION_IDS.gallery} title="From the bakery" eyebrow="Gallery">
       <SimpleGrid cols={{ base: 2, sm: 3 }} spacing={GOOD_SPACING}>
         {photos.map((photo, index) => (
           <figure key={index} className={classes.galleryItem}>
@@ -414,7 +400,7 @@ function Gallery({ photos }: { photos: StorefrontData['gallery'] }) {
 
 function Contact({ shop }: { shop: StorefrontData['shop'] }) {
   return (
-    <Section id={SECTION_IDS.contact} title="Contact" eyebrow="Say hello" icon={IconHandFingerRight}>
+    <Section id={SECTION_IDS.contact} title="Contact" eyebrow="Say hello">
       <Stack gap="xs">
         {shop.socialLinks.map((link) => (
           <Anchor key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">
@@ -481,17 +467,20 @@ export function StorefrontFooter({
 /** The special request panel. The baker can reword it or turn it off (SF-R06); blank fields keep these words. */
 function ContactPanel({ shop }: { shop: StorefrontData['shop'] }) {
   return (
-    <section className={classes.ctaPanel} aria-labelledby="cta-title">
-      <Title order={2} id="cta-title" className={`${classes.display} ${classes.ctaTitle}`}>
-        {shop.ctaTitle.trim() || 'Have something special in mind?'}
-      </Title>
-      <Text size="lg" className={classes.ctaText}>
-        {shop.ctaText.trim() || 'Tell us about your celebration and we’ll see what we can bake.'}
-      </Text>
-      <Button size="lg" className={classes.ctaButton} onClick={() => jumpTo(SECTION_IDS.contact)}>
-        {shop.ctaButton.trim() || 'Get in touch'}
-      </Button>
-    </section>
+    <div className={classes.section}>
+      <SectionIcon decorKey="cta" />
+      <section className={classes.ctaPanel} aria-labelledby="cta-title">
+        <Title order={2} id="cta-title" className={`${classes.display} ${classes.ctaTitle}`}>
+          {shop.ctaTitle.trim() || 'Have something special in mind?'}
+        </Title>
+        <Text size="lg" className={classes.ctaText}>
+          {shop.ctaText.trim() || 'Tell us about your celebration and we’ll see what we can bake.'}
+        </Text>
+        <Button size="lg" className={classes.ctaButton} onClick={() => jumpTo(SECTION_IDS.contact)}>
+          {shop.ctaButton.trim() || 'Get in touch'}
+        </Button>
+      </section>
+    </div>
   );
 }
 
@@ -592,12 +581,13 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const hasFaq = data.faq.length > 0;
   const news = shop.announcement || (drop ? dropNews(drop) : '');
   const hasNotices = !online || shop.paused;
+  const hasCta = hasContact && shop.ctaOn;
   const featuredGoods =
     featured.length > 0 &&
     (openDrop ? (
-      <DropGoods drop={openDrop} goods={featured} categories={data.categories} id={SECTION_IDS.featured} title="Featured items" eyebrow="Baker’s picks" icon={IconHeart} />
+      <DropGoods drop={openDrop} goods={featured} categories={data.categories} id={SECTION_IDS.featured} title="Featured items" eyebrow="Baker’s picks" />
     ) : (
-      <Section id={SECTION_IDS.featured} title="Featured items" eyebrow="Baker’s picks" icon={IconHeart}>
+      <Section id={SECTION_IDS.featured} title="Featured items" eyebrow="Baker’s picks">
         <SimpleGrid cols={GOOD_COLS} spacing={GOOD_SPACING}>
           {featured.map((good) => (
             <GoodCard
@@ -628,13 +618,22 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
     </Suspense>
   );
   const emptyMenu = (text: string) => (
-    <Section id={SECTION_IDS.menu} title="Menu" eyebrow="Everything we bake" icon={IconChefHat}>
+    <Section id={SECTION_IDS.menu} title="Menu" eyebrow="Everything we bake">
       <Text c="dimmed">{text}</Text>
     </Section>
   );
 
+  const shownDecor = new Set<DecorKey>(['menu']);
+  if (upcomingDrop) shownDecor.add('drop');
+  if (featured.length > 0) shownDecor.add('featured');
+  if (hasAbout) shownDecor.add('about');
+  if (shop.reviewsOn) shownDecor.add('reviews');
+  if (data.gallery.length > 0) shownDecor.add('gallery');
+  if (hasFaq) shownDecor.add('faq');
+  if (hasCta) shownDecor.add('cta');
+
   return (
-    <>
+    <DecorSides.Provider value={decorSides(shownDecor)}>
       {news && <AnnouncementStrip text={news} theme={drop?.state === 'upcoming' ? drop.theme : null} />}
       <StoreHeader name={shop.name} logoUrl={shop.logoUrl} links={jumps} />
       {openDrop ? (
@@ -644,6 +643,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
           menuId={SECTION_IDS.menu}
           aboutId={hasAbout ? SECTION_IDS.about : undefined}
           location={shop.location}
+          shopHeroIcons={shop.heroIcons}
         />
       ) : (
         <StoreHero
@@ -654,7 +654,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
         />
       )}
       {(hasNotices || upcomingDrop || featuredGoods) && (
-        <Band raised>
+        <Band raised separator>
           <div className={classes.sections}>
             {!online && (
               <Alert color={STATUS_COLOR.warning} title="You’re offline" role="status">
@@ -671,7 +671,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
           </div>
         </Band>
       )}
-      <Band>
+      <Band separator>
         {openDrop
           ? openDrop.goods.length > 0
             ? <Menu data={data} actions={actions} drop={openDrop} />
@@ -682,7 +682,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
       </Band>
       {[
         hasAbout && (
-          <Section key="about" id={SECTION_IDS.about} title="About" eyebrow="Our story" icon={IconBook}>
+          <Section key="about" id={SECTION_IDS.about} title="About" eyebrow="Our story">
             <div className={shop.aboutImageUrl ? classes.about : undefined}>
               {shop.aboutImageUrl && <Image src={shop.aboutImageUrl} alt="" radius="lg" loading="lazy" />}
               <div className={classes.readable}>
@@ -701,7 +701,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
           </Section>
         ),
         hasFaq && (
-          <Section key="faq" id={SECTION_IDS.faq} title="FAQ" eyebrow="Good to know" icon={IconHelpCircle}>
+          <Section key="faq" id={SECTION_IDS.faq} title="FAQ" eyebrow="Good to know">
             <Accordion classNames={{ control: classes.faqControl }}>
               {data.faq.map((item) => (
                 <Accordion.Item key={item.faqId} value={item.faqId}>
@@ -720,18 +720,18 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
         .filter((section) => section !== false)
         // The bands after the menu take turns between the raised and plain surface.
         .map((section, index) => (
-          <Band key={section.key} raised={index % 2 === 0}>
+          <Band key={section.key} raised={index % 2 === 0} separator>
             {section}
           </Band>
         ))}
-      {hasContact && shop.ctaOn && (
-        <Band>
+      {hasCta && (
+        <Band separator>
           <ContactPanel shop={shop} />
         </Band>
       )}
       <RequestBar data={data} cart={cart} onCartChange={setCart} dropCart={dropCart} onDropCartChange={setDropCart} />
       {goodSheet}
       <StorefrontFooter name={shop.name} band contact={hasContact ? shop : undefined} />
-    </>
+    </DecorSides.Provider>
   );
 }

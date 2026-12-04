@@ -2,6 +2,7 @@
  * Drops (BK-02, D-082): a set of goods the baker sells for one pickup day, ordered only while the drop is open and
  * paid straight away instead of being reviewed as a request.
  */
+import { heroIconsSchema } from './heroIcons';
 import { z } from 'zod';
 import { hexColorSchema } from './contracts';
 import { base64Length, JPEG_BASE64 } from './drive';
@@ -52,6 +53,8 @@ export const dropSchema = z.object({
   /** The drop photo behind its hero on the storefront (DR-01), or ''. */
   photoUrl: z.string().default(''),
   colors: dropColorsSchema.nullable().default(null),
+  /** The drop's own hero icons, or null for the shop's (SF-HEROICONS-01). */
+  heroIcons: heroIconsSchema.nullish(),
 });
 export type Drop = z.infer<typeof dropSchema>;
 
@@ -73,6 +76,7 @@ export const dropsSavePayload = z.object({
   goods: z.array(dropItemSchema).min(1, 'Add at least one good.').max(DROP_LIMITS.goods),
   ended: z.boolean(),
   colors: dropColorsSchema.nullable().default(null),
+  heroIcons: heroIconsSchema.nullish(),
 });
 export type DropsSaveInput = z.input<typeof dropsSavePayload>;
 

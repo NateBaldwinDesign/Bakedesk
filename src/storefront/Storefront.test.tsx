@@ -954,6 +954,28 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
     return { ...data, shop: { ...data.shop, announcement: '' } };
   };
 
+  it('uses the drop’s own hero icons while it’s open (SF-HEROICONS-01)', async () => {
+    const arcIcons = async () => {
+      const hero = await screen.findByRole('region', { name: 'Holiday pies' });
+      return [...(hero.querySelector('[data-arc="wide"]')?.querySelectorAll('svg') ?? [])].map((svg) => svg.getAttribute('class') ?? '');
+    };
+    const shop = noNews();
+    show({ ...shop, shop: { ...shop.shop, heroIcons: ['egg', 'egg', 'egg'] }, drops: [drop({ heroIcons: ['star', 'heart', 'star'] })] });
+    expect(await arcIcons()).toEqual([
+      expect.stringContaining('tabler-icon-star'),
+      expect.stringContaining('tabler-icon-heart'),
+      expect.stringContaining('tabler-icon-star'),
+    ]);
+  });
+
+  it('uses the shop’s hero icons for an open drop that has none of its own (SF-HEROICONS-01)', async () => {
+    const shop = noNews();
+    show({ ...shop, shop: { ...shop.shop, heroIcons: ['egg', 'egg', 'egg'] }, drops: [drop({})] });
+    const hero = await screen.findByRole('region', { name: 'Holiday pies' });
+    const icons = [...(hero.querySelector('[data-arc="wide"]')?.querySelectorAll('svg') ?? [])].map((svg) => svg.getAttribute('class') ?? '');
+    expect(icons).toEqual([1, 2, 3].map(() => expect.stringContaining('tabler-icon-egg')));
+  });
+
   it.each(['light', 'dark'] as const)('orders from an open drop in its own order, apart from the request (%s mode)', async (colorScheme) => {
     show({ ...noNews(), drops: [drop({})] }, { colorScheme, accent: '#2255AA' });
     const hero = await screen.findByRole('region', { name: 'Holiday pies' });
@@ -997,7 +1019,8 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
   it('shows an upcoming drop as a Coming soon section under the usual hero; its goods open but can’t be ordered yet (BOX-03)', async () => {
     show({ ...noNews(), drops: [drop({ state: 'upcoming', opensOn: '2026-12-02' })] });
     const teaser = await screen.findByRole('region', { name: 'Holiday pies' });
-    expect(within(teaser).getByText('Coming soon').querySelector('svg')).toHaveClass('tabler-icon-calendar');
+    expect(within(teaser).getByText('Coming soon').querySelector('svg')).toBeNull();
+    expect(teaser.querySelector('[data-decor="drop"] svg')).toHaveClass('tabler-icon-cookie-man');
     expect(within(teaser).getByRole('heading', { level: 2, name: 'Holiday pies' })).toBeInTheDocument();
     expect(within(teaser).getByText('Orders open Wednesday, December 2 · Pickup Monday, December 7')).toBeInTheDocument();
     expect(within(teaser).getByText('Pies for the holidays!')).toBeInTheDocument();
@@ -1051,7 +1074,7 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
     const goods = [good({ goodId: 'p1', name: 'Pecan pie', price: 2600 }), good({ goodId: 'p2', name: 'Pumpkin pie', price: 2200 })];
     show({ ...cookieShop(), drops: [drop({ goods })] });
     const menu = await screen.findByRole('region', { name: 'Menu' });
-    expect(within(menu).getByText('In this drop').querySelector('svg')).toHaveClass('tabler-icon-chef-hat');
+    expect(within(menu).getByText('In this drop').querySelector('svg')).toBeNull();
     await userEvent.type(within(menu).getByRole('searchbox', { name: 'Search the menu' }), 'pump');
     await waitFor(() => expect(within(menu).getAllByRole('link')).toHaveLength(1));
     expect(within(menu).getByRole('link', { name: /Pumpkin pie/ })).toHaveAttribute('href', '/?q=pump&good=p2&drop=d1');
@@ -1127,8 +1150,9 @@ describe('Reviews and Gallery (SF-R10, SF-R03)', () => {
   it.each([
     ['light', undefined],
     ['dark', '#2255AA'],
-  ] as const)('puts a hidden icon before each section label (%s mode)', async (colorScheme, accent) => {
-    show(reviewShop(), { colorScheme, accent });
+  ] as const)('gives each section a large hidden icon, taking turns left and right (%s mode, SF-C2-01)', async (colorScheme, accent) => {
+    const { container } = show(reviewShop(), { colorScheme, accent });
+    await screen.findByRole('region', { name: 'Featured items' });
     const sections: [string, string, string][] = [
       ['Featured items', 'Baker’s picks', 'heart'],
       ['Menu', 'Everything we bake', 'chef-hat'],
@@ -1136,17 +1160,79 @@ describe('Reviews and Gallery (SF-R10, SF-R03)', () => {
       ['What customers are saying', 'Reviews', 'message'],
       ['From the bakery', 'Gallery', 'photo'],
       ['FAQ', 'Good to know', 'help-circle'],
-      ['Contact', 'Say hello', 'hand-finger-right'],
     ];
-    await screen.findByRole('region', { name: 'Featured items' });
-    for (const [region, eyebrow, icon] of sections) {
-      const label = within(screen.getByRole('region', { name: region })).getByText(eyebrow);
-      const svg = label.querySelector('svg');
-      expect(svg, region).toHaveClass(`tabler-icon-${icon}`);
-      expect(svg).toHaveAttribute('aria-hidden', 'true');
+    sections.forEach(([region, eyebrow, icon], index) => {
+      const section = screen.getByRole('region', { name: region });
+      expect(within(section).getByText(eyebrow).querySelector('svg'), region).toBeNull();
+      const decor = section.querySelector('[data-decor]');
+      expect(decor, region).toHaveAttribute('aria-hidden', 'true');
+      expect(decor?.querySelector('svg'), region).toHaveClass(`tabler-icon-${icon}`);
+      expect(decor, region).toHaveAttribute('data-side', index % 2 === 0 ? 'left' : 'right');
+    });
+    const cta = container.querySelector('[data-decor="cta"]');
+    expect(cta?.querySelector('svg')).toHaveClass('tabler-icon-chicken');
+    expect(cta).toHaveAttribute('data-side', 'left');
+    // The footer's Contact has no large icon.
+    expect(screen.getByRole('region', { name: 'Contact' }).querySelector('[data-decor]')).toBeNull();
+  });
+
+  it('keeps the icons zigzagging when sections are hidden (SF-C2-01)', async () => {
+    const data = reviewShop();
+    data.shop = { ...data.shop, aboutText: '' };
+    data.gallery = [];
+    const { container } = show(data);
+    await screen.findByRole('region', { name: 'Menu' });
+    const sides = [...container.querySelectorAll('[data-decor]')].map((decor) => [decor.getAttribute('data-decor'), decor.getAttribute('data-side')]);
+    expect(sides).toEqual([
+      ['featured', 'left'],
+      ['menu', 'right'],
+      ['reviews', 'left'],
+      ['faq', 'right'],
+      ['cta', 'left'],
+    ]);
+  });
+
+  it('opens each band after the hero with one hidden wheat separator, but not the footer (SF-C2-01)', async () => {
+    const { container } = show(reviewShop());
+    await screen.findByRole('region', { name: 'Menu' });
+    const bands = [...container.querySelectorAll('[data-separator] > div')].map((inner) => inner.parentElement);
+    expect(bands.length).toBeGreaterThan(0);
+    for (const band of bands) {
+      const separators = band?.querySelectorAll(':scope > div > [data-separator]') ?? [];
+      expect(separators).toHaveLength(1);
+      expect(separators[0]).toHaveAttribute('aria-hidden', 'true');
+      expect(separators[0]?.querySelector('svg')).toHaveClass('tabler-icon-wheat');
     }
-    const hero = screen.getByRole('heading', { level: 1 }).closest('section') ?? document.body;
-    expect(hero.querySelector('p svg.tabler-icon')).toBeNull();
+    expect(container.querySelector('footer [data-separator]')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1 }).closest('section')?.querySelector('[data-separator]')).toBeNull();
+  });
+
+  it('draws the apple, wheat and carrot arc behind the hero, hidden from screen readers (SF-C2-01)', async () => {
+    show(reviewShop());
+    const hero = (await screen.findByRole('heading', { level: 1 })).closest('section');
+    const arcs = [...(hero?.querySelectorAll('[data-arc]') ?? [])];
+    expect(arcs.map((arc) => arc.getAttribute('data-arc'))).toEqual(['narrow', 'wide']);
+    for (const arc of arcs) {
+      expect(arc).toHaveAttribute('aria-hidden', 'true');
+      expect([...arc.querySelectorAll('svg')].map((svg) => svg.getAttribute('class'))).toEqual([
+        expect.stringContaining('tabler-icon-apple'),
+        expect.stringContaining('tabler-icon-wheat'),
+        expect.stringContaining('tabler-icon-carrot'),
+      ]);
+    }
+  });
+
+  it('draws the baker’s own hero icons in the arc, left to right (SF-HEROICONS-01)', async () => {
+    const data = reviewShop();
+    data.shop.heroIcons = ['cake', 'chicken', 'lemon'];
+    show(data);
+    const hero = (await screen.findByRole('heading', { level: 1 })).closest('section');
+    const wide = hero?.querySelector('[data-arc="wide"]');
+    expect([...(wide?.querySelectorAll('svg') ?? [])].map((svg) => svg.getAttribute('class'))).toEqual([
+      expect.stringContaining('tabler-icon-cake'),
+      expect.stringContaining('chicken'),
+      expect.stringContaining('tabler-icon-lemon'),
+    ]);
   });
 
   it('hides reviews when the baker turned them off, and the gallery when it is empty', async () => {

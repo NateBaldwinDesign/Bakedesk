@@ -93,6 +93,7 @@ describe('StorefrontContentScreen', () => {
       announcement_from: '',
       announcement_until: '',
       hero_eyebrow: '',
+      hero_icons: '',
       tagline: '',
       hero_text: '',
       hero_show_lead_time: 'TRUE',
@@ -158,6 +159,18 @@ describe('StorefrontContentScreen', () => {
       });
     },
   );
+
+  it('shows the saved hero icons and saves the baker’s picks, blank for the usual three (SF-HEROICONS-01)', async () => {
+    const shop = stubShop({ 'settings.get': ok(settings({ hero_icons: 'cake,cookie,lemon' })), 'faq.list': ok({ faq: [] }), 'settings.save': ok(settings()) });
+    renderScreen();
+    const left = await screen.findByRole('combobox', { name: 'Left icon' });
+    expect(left).toHaveValue('cake');
+    expect(screen.getByRole('combobox', { name: 'Middle icon' })).toHaveValue('cookie');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Right icon' }), 'Chicken');
+    await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
+    expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
+    expect(savedValues(shop)).toMatchObject({ hero_icons: 'cake,cookie,chicken' });
+  });
 
   it.each(['light', 'dark'] as const)('turns on the shop location with a map pin and needs the town in %s mode', async (colorScheme) => {
     const shop = stubShop({ 'settings.get': ok(settings()), 'faq.list': ok({ faq: [] }), 'settings.save': ok(settings()) });

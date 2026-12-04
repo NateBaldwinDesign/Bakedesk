@@ -7,6 +7,7 @@ import { centsToDollars, textCell, toCell } from '../../src/logic/sheetCells';
 import { BACKGROUND_LIMITS, DEFAULT_ACCENT, resolveBackground, resolveExactButtons, resolveSecondary, resolveTint, SECONDARY_NONE } from '../../src/logic/theme';
 import { EMAIL_BUTTON_COLORS, EMAIL_HEADER_COLORS, EMAIL_HEADER_STYLES, EMAIL_SIGNOFF_MAX, isEmailBackground, oneLine } from '../../src/logic/email';
 import { ShopError, type ShopEnv } from './Env';
+import { heroIconsCell, heroIconsOf } from '../../src/logic/heroIcons';
 import { HERO_EYEBROW_MAX, HERO_LOCATION_MAX, HERO_LOGO_SHAPES } from '../../src/logic/storefrontContracts';
 import { appendRow, readTable, logLine, logSkipped, parsePayload } from './Table';
 import { readSetting, renameFolder, rootFolderName } from './DriveFolders';
@@ -138,6 +139,7 @@ const socialLinks: Rule = (value) => {
 const RULES: Record<string, Rule> = {
   business_name: text(80, true),
   hero_eyebrow: text(HERO_EYEBROW_MAX),
+  hero_icons: (value) => (value.trim() === '' ? '' : heroIconsCell(heroIconsOf(value)) || refuse('pick three icons from the list.')),
   tagline: text(140),
   hero_text: text(400),
   cta_title: text(80),

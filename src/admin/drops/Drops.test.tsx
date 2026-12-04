@@ -213,3 +213,24 @@ describe('Drop colors in the editor (DR-02)', () => {
     await waitFor(() => expect(sentRequests(shop).find((r) => r.action === 'drops.save')?.payload).toMatchObject({ dropId: 'd1', colors: null }));
   });
 });
+
+describe('Drop hero icons in the editor (SF-HEROICONS-01)', () => {
+  it.each(['light', 'dark'] as const)('shows the icon picker only when the switch is on, and saves the picks (%s mode)', async (colorScheme) => {
+    const shop = stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods), 'drops.save': ok(list()) });
+    renderAt('/admin/schedule/drop?id=d1', { colorScheme });
+    const iconSwitch = await screen.findByRole('switch', { name: /Use special hero icons for this drop/ });
+    expect(iconSwitch).not.toBeChecked();
+    expect(screen.queryByRole('combobox', { name: 'Left icon' })).not.toBeInTheDocument();
+    await userEvent.click(iconSwitch);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Left icon' }), 'Jack-o’-lantern');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Right icon' }), 'Jack-o’-lantern');
+    await userEvent.click(screen.getByRole('button', { name: 'Save drop' }));
+    expect(await screen.findByText('Drop saved')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(sentRequests(shop).find((r) => r.action === 'drops.save')?.payload).toMatchObject({
+        dropId: 'd1',
+        heroIcons: ['pumpkin-scary', 'wheat', 'pumpkin-scary'],
+      }),
+    );
+  });
+});

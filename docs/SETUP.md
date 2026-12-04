@@ -110,6 +110,7 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
    Script 0.55.0 needs only steps 1 and 4: your email and phone no longer go out with the storefront's public data (D-130). The website already hides them; this version stops sending them.
    Script 0.56.0 needs steps 1 and 4, then run `setup` once (step 5): it adds four color columns to the **Drops** tab, so a drop can have its own colors (**Use special colors for this drop** in the drop editor, D-131).
    Script 0.57.0 needs only steps 1 and 4: with instant saves, the script turns down a change to something that was changed on another device in the meantime, so one device can't quietly undo another's work (D-134).
+   Script 0.69.0 needs steps 1 and 4, then run `setup` once (step 5): it adds a column to the **Drops** tab so a drop can have its own hero icons (D-151).
    Script 0.68.0 needs steps 1 and 4, then run `authorize` once more so the 10-minute menu check is turned on. It keeps the fast menu copy up to date (see **Make the storefront load fast** below, D-149).
    Script 0.67.0 needs steps 1 to 4: the new `appsscript.json` adds permission to use Firestore, so run `authorize` and approve it. It adds `checkFirestore`, a one-time test for the faster storefront (D-149); nothing changes for customers yet.
    Script 0.66.0 needs only steps 1 and 4: it adds **Background** to **Settings > Appearance**, to set how light your pages are and how much cards stand out (D-147).

@@ -139,6 +139,12 @@ describe('heading color', () => {
     expect(bakedeskVariables({ ...light, textHeading: undefined })['--bd-color-text-heading']).toBe(light.text);
   });
 
+  it('uses the secondary text color for --bd-color-label-text, or the accent text when there is none (SF-C2-01)', () => {
+    const { light } = shop.roles;
+    expect(bakedeskVariables({ ...light, secondaryText: '#4F5D2F' })['--bd-color-label-text']).toBe('#4F5D2F');
+    expect(bakedeskVariables({ ...light, secondaryText: undefined })['--bd-color-label-text']).toBe(light.accentText);
+  });
+
   it('uses the secondary text color for --bd-color-secondary-text, or the subtle text when there is none', () => {
     const { light } = shop.roles;
     expect(bakedeskVariables({ ...light, secondaryText: '#4F5D2F' })['--bd-color-secondary-text']).toBe('#4F5D2F');

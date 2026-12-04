@@ -331,6 +331,20 @@ describe('drop colors (DR-02)', () => {
     expect(env.tabs.readRows('Drops')[0]?.secondary_color).toBe('');
   });
 
+  it('saves the drop’s own hero icons, shows them on the storefront, and clears them back to the shop’s (SF-HEROICONS-01)', async () => {
+    const { env, saved, save } = await shop();
+    const list = saved({ heroIcons: ['pumpkin-scary', 'star', 'pumpkin-scary'] });
+    expect(list.drops[0]?.heroIcons).toEqual(['pumpkin-scary', 'star', 'pumpkin-scary']);
+    expect(env.tabs.readRows('Drops')[0]?.hero_icons).toBe('pumpkin-scary,star,pumpkin-scary');
+    const reply = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);
+    const data = reply.ok ? storefrontDataSchema.parse(reply.data) : null;
+    expect(data?.drops?.[0]?.heroIcons).toEqual(['pumpkin-scary', 'star', 'pumpkin-scary']);
+    const cleared = saved({ dropId: list.drops[0]?.dropId ?? '', heroIcons: null });
+    expect(cleared.drops[0]?.heroIcons).toBeNull();
+    expect(env.tabs.readRows('Drops')[0]?.hero_icons).toBe('');
+    expect(save({ heroIcons: ['cake', 'rocket', 'cake'] as unknown as ['cake', 'cake', 'cake'] })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+  });
+
   it('refuses a color that isn’t #RRGGBB', async () => {
     const { save } = await shop();
     expect(save({ colors: { ...colors, accent: 'blue' } })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });

@@ -1,5 +1,9 @@
 # Changelog
 
+## Shop script 0.69.0
+
+- The baker can pick the three faint icons behind the top of the storefront under **Settings > Storefront content**, and give a drop its own with **Use special hero icons for this drop** in the drop editor (SF-HEROICONS-01, D-151). Paste the new script, update the deployment (**Deploy > Manage deployments > Edit > New version**), then run `setup` once: it adds a `hero_icons` column to the **Drops** tab.
+
 ## Shop script 0.68.0
 
 - Keeps a ready copy of your storefront in your own free Firebase database, so customers see the menu at once instead of waiting about 3 seconds for the script to start (STORE-FAST-01, D-149). It refreshes after every save and new order, and every 10 minutes for edits made straight in the Sheet, writing only when something changed. New `publishStorefront` runs it by hand. Paste the script, run `authorize` once (it turns on the 10-minute check), and update the deployment (**Deploy > Manage deployments > Edit > New version**). Set up Firebase first: see **Make the storefront load fast** in the setup guide. Without the `FIREBASE_PROJECT_ID` script property, nothing changes.

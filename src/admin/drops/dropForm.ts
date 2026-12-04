@@ -2,6 +2,7 @@
 import { addDays } from '../../logic/availability';
 import type { Drop, DropColors, DropsSaveInput } from '../../logic/dropContracts';
 import { dropDatesProblem } from '../../logic/drops';
+import { DEFAULT_HERO_ICONS, type HeroIcons } from '../../logic/heroIcons';
 
 export interface DropItemValues {
   goodId: string;
@@ -28,9 +29,13 @@ export interface DropFormValues {
   exactDark: boolean;
   /** Blank means no secondary color. */
   secondary: string;
+  /** The drop's own icons in the arc behind the hero (SF-HEROICONS-01); off means the shop's own. */
+  heroIconsOn: boolean;
+  heroIcons: HeroIcons;
 }
 
 const NO_COLORS = { colorsOn: false, accent: '', tint: '', exactLight: false, exactDark: false, secondary: '' };
+const NO_HERO_ICONS = { heroIconsOn: false, heroIcons: [...DEFAULT_HERO_ICONS] as HeroIcons };
 
 const limitText = (value: number | null) => (value === null ? '' : String(value));
 const limit = (text: string) => (text.trim() === '' ? null : Math.max(1, Math.round(Number(text))));
@@ -56,7 +61,7 @@ function dropColors(values: DropFormValues): DropColors | null {
 }
 
 export function newDropValues(today: string): DropFormValues {
-  return { name: '', message: '', opensOn: today, closesOn: addDays(today, 6), pickupDate: addDays(today, 7), items: [], ...NO_COLORS };
+  return { name: '', message: '', opensOn: today, closesOn: addDays(today, 6), pickupDate: addDays(today, 7), items: [], ...NO_COLORS, ...NO_HERO_ICONS };
 }
 
 export function dropFormValues(drop: Drop): DropFormValues {
@@ -70,6 +75,7 @@ export function dropFormValues(drop: Drop): DropFormValues {
     ...(drop.colors
       ? { colorsOn: true, ...drop.colors, secondary: drop.colors.secondary === 'none' ? '' : drop.colors.secondary }
       : NO_COLORS),
+    ...(drop.heroIcons ? { heroIconsOn: true, heroIcons: drop.heroIcons } : NO_HERO_ICONS),
   };
 }
 
@@ -84,6 +90,7 @@ export function dropPayload(dropId: string, values: DropFormValues, ended: boole
     goods: values.items.map((item) => ({ goodId: item.goodId, minQty: limit(item.minQty), maxQty: limit(item.maxQty), qty: limit(item.qty), featured: item.featured })),
     ended,
     colors: dropColors(values),
+    heroIcons: values.heroIconsOn ? values.heroIcons : null,
   };
 }
 

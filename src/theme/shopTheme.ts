@@ -40,6 +40,8 @@ export function bakedeskVariables(r: ModeRoles): Vars {
     '--bd-color-text-heading': r.textHeading ?? r.text,
     '--bd-color-text-subtle': r.textSubtle,
     '--bd-color-secondary-text': r.secondaryText ?? r.textSubtle,
+    // Storefront section labels: the baker's secondary color, or the accent's text color when she has none (SF-C2-01).
+    '--bd-color-label-text': r.secondaryText ?? r.accentText,
     '--bd-color-text-disabled': r.textDisabled,
     '--bd-color-border': r.border,
     '--bd-color-border-strong': r.borderStrong,

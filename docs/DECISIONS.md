@@ -846,6 +846,8 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 | `dompurify` | Cleans the recipe Doc HTML before `RecipePreview` shows it; loaded only when a preview opens (P3-T01 part 3, D-044) |
 | `@fontsource/caladea` | Self-hosted Caladea heading font, OFL-1.1, bold Latin file only (UI-L01, D-071) |
 | `@fontsource-variable/source-sans-3` | Self-hosted Source Sans 3 body font, OFL-1.1, Latin variable file only (UI-L01, D-071) |
+| `@fontsource-variable/fraunces` | Self-hosted Fraunces storefront display font, OFL-1.1, soft Latin variable file only (SF-C2-01, D-150) |
+| `@fontsource/parisienne` | Self-hosted Parisienne script for storefront section labels, OFL-1.1, Latin 400 only (SF-C2-01, D-150) |
 | `colorjs.io` | Runtime dependency of Chromagentic (D-013) |
 | `vite`, `@vitejs/plugin-react` | Dev server and production build |
 | `vite-plugin-pwa` | Service worker and web app manifest |
@@ -1203,9 +1205,34 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:**
   - New optional **Secondary color** on **Settings > Appearance** (None, the ready-made colors, typed or picked), saved as `secondary_color`. Blank means none. A drop with its own colors can pick its own secondary color too (`secondary_color` on **Drops**).
   - The theme builds `secondaryText` from it for light, dark and high contrast, nudging lightness until it is at least 4.5:1 (7:1 in high contrast) on the background, cards and floating surfaces, so it always stays readable. With no secondary color, labels keep the current gray (`text-subtle`). CSS: `--bd-color-secondary-text`.
-  - Section labels show a Tabler icon in the same color, hidden from screen readers: Menu chef hat, Our story book, Reviews message, Say hello hand pointing right, Gallery photo, Baker's picks heart, Good to know (FAQ) help circle, Coming soon calendar. The hero labels keep the accent color and have no icon.
+  - Section labels show a Tabler icon in the same color, hidden from screen readers: Menu chef hat, Our story book, Reviews message, Say hello hand pointing right, Gallery photo, Baker's picks heart, Good to know (FAQ) help circle, Coming soon calendar. The hero labels keep the accent color and have no icon. *Update: D-150 removes these label icons; sections now have one large faint icon each.*
 - **Compatibility:** Script 0.63.0, then run `setup`. Older scripts and cached themes have no secondary color, so labels stay gray. `THEME_GENERATOR_VERSION` 7, `schema_version` 12.
 - **Date:** 2026-12-07
+
+## D-151 The baker picks the hero icons, for the shop and for each drop (SF-HEROICONS-01)
+- **Context:** The new arc of three faint icons behind the storefront hero (D-150) uses an apple, wheat and a carrot. The owner wanted the baker to choose them, and a drop to have its own, like a pumpkin for a fall drop.
+- **Decision:**
+  - A fixed list of 19 names (`HERO_ICON_NAMES` in `src/logic/heroIcons.ts`): apple, wheat, carrot, bread, baguette, cake, cookie, gingerbread man, egg, chef's hat, jack-o'-lantern, lemon, cherries, leaf, sprout, sun, heart, star and chicken. Saved as three comma-separated names, left to right.
+  - Shop: a public setting `hero_icons` on **Settings > Storefront content > Top of your storefront** (three pickers: Left, Middle, Right). Blank means the usual apple, wheat and carrot; the screen saves blank when the baker picks those.
+  - Drop: a new `hero_icons` column on **Drops**, set with **Use special hero icons for this drop** in the drop editor. Blank means the shop's own.
+  - An open drop's hero uses the drop's icons, then the shop's, then the usual three (`shownHeroIcons`).
+  - The script saves only three known names; anything else is refused ("pick three icons from the list."). The storefront ignores a bad value and shows the usual three.
+  - The browser maps names to pictures in `src/components/heroIconGlyphs.ts`, shared by the storefront and the admin picker.
+- **Security:** the setting and the column only hold names from the list; only the signed-in baker can save them.
+- **Compatibility:** Script 0.69.0, then run `setup` (adds the Drops column). `schema_version` 13. Older scripts send no icons, so the storefront shows the usual three.
+- **Date:** 2026-12-08
+
+## D-150 A warmer storefront: label fonts, faint section icons and wheat separators (SF-C2-01)
+- **Context:** The client found the storefront "too sterile". The owner compared three mockups and picked the "Quiet blend" (C2), taking its type from the farm-stand labels.
+- **Decision (owner):**
+  - **Type:** storefront shop name, good names and section headings (including the special request panel heading) use **Fraunces** (soft variable file, weight 600 for names and 500 for headings, `--bd-font-display`). Section labels (eyebrows) use **Parisienne** script in normal case, larger than before, in the secondary color or else the accent text color (`--bd-color-label-text`). The small icon beside each label is gone (updates D-144). The admin keeps Caladea and Source Sans 3 (D-071); only storefront CSS classes use the new fonts.
+  - **Section icons:** each shown section gets one large faint icon (9% opacity, 320 px, 200 px on phones) cropped by the page edge, taking turns left and right down the page whatever sections are hidden (`decorSides`). Coming soon cookie man, Featured heart, Menu chef hat, Our story book, Reviews message, Gallery photo, FAQ help circle, special request panel chicken. About 35% sits off-screen on wide screens and about 55% on phones (`vw` offsets).
+  - **Separators:** a wheat icon between two short double rules at the top of each content band, with the same space above and below it. Not in the hero, the footer or the error state.
+  - **Hero arc:** three faint icons in an arc behind the hero words, cropped by the hero's bottom edge (D-151 lets the baker pick them). On phones the hero words get 48 px more space below so the arc shows.
+  - Bands and the hero use `overflow: clip` on both sides so the decoration never makes the page scroll sideways.
+  - All decoration is hidden from screen readers.
+- **Packages:** `@fontsource-variable/fraunces` (the 62 KB soft Latin file only; the full one is 121 KB) and `@fontsource/parisienne` (Latin 400, 23 KB), both OFL-1.1 and free.
+- **Date:** 2026-12-08
 
 ## D-149 A faster storefront: show a saved menu first, then check live (STORE-FAST-01)
 - **Context:** Customers waited 5 to 10 s for the storefront. Measured on the live shop (2026-12-04): the site loads in about 0.16 s, but every shop script call takes about 3 s, even `ping`, which does nothing, and even with the 1-minute storefront cache. The time is Google starting the script, so a faster script can't fix it. The storefront showed nothing until that call ended. The device copy from D-024 was dropped on every site update (its key includes the build), so most customers never got it. Photos from Drive take about 0.6 s each (about 300 KB at 1,000 px) and load side by side after the menu, so they are not the main wait.

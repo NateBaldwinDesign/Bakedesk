@@ -21,6 +21,7 @@ import { dropsErrorText } from './DropsScreen';
 import { showInstantSaved, showSaved } from '../../components/savedToast';
 import { patch, useInstantSave } from '../sync/useInstantSave';
 import { BakeryLoader } from '../../components/BakeryLoader';
+import { HeroIconsPicker } from '../../components/HeroIconsPicker';
 
 const DropColorChoices = lazy(async () => ({ default: (await import('./DropColorChoices')).DropColorChoices }));
 
@@ -225,6 +226,20 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
                 <DropColorChoices shopId={shopId} form={form} />
               </Stack>
             </Suspense>
+          )}
+        </Stack>
+        <Stack gap="lg">
+          <Switch
+            label="Use special hero icons for this drop"
+            description="The three faint icons behind the top of your shop while the drop is open. Off uses your shop’s own."
+            {...form.getInputProps('heroIconsOn', { type: 'checkbox' })}
+          />
+          {form.values.heroIconsOn && (
+            <HeroIconsPicker
+              label="Drop hero icons"
+              value={form.values.heroIcons}
+              onChange={(icons) => form.setFieldValue('heroIcons', icons)}
+            />
           )}
         </Stack>
         {isOpen && (

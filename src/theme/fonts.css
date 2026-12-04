@@ -24,3 +24,21 @@
   font-weight: 200 900;
   src: url('@fontsource-variable/source-sans-3/files/source-sans-3-latin-wght-normal.woff2') format('woff2-variations');
 }
+
+/* Fraunces, the storefront's display serif, with its SOFT axis for rounder letters (SF-C2-01). Only the storefront uses it, so it downloads only there. */
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/fraunces/files/fraunces-latin-soft-normal.woff2') format('woff2-variations');
+}
+
+/* Parisienne, the script face for the storefront's section labels (SF-C2-01). */
+@font-face {
+  font-family: 'Parisienne';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('@fontsource/parisienne/files/parisienne-latin-400-normal.woff2') format('woff2');
+}

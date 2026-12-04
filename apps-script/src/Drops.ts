@@ -16,6 +16,7 @@ import {
 import type { ShopTheme } from '../../src/logic/contracts';
 import { dropDatesProblem, dropsOverlap, dropState } from '../../src/logic/drops';
 import { photoUrlFor } from '../../src/logic/drive';
+import { heroIconsCell, heroIconsOf } from '../../src/logic/heroIcons';
 import { boolCell, dateCell, textCell } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
 import { readGoods } from './Goods';
@@ -54,6 +55,7 @@ const dropRow = z.object({
   exact_buttons_dark: boolCell,
   // Optional so drops still read before setup adds the column.
   secondary_color: z.string().optional().transform((text) => (text ?? '').trim()),
+  hero_icons: z.string().optional(),
 });
 
 /** The drop's own colors from its row (DR-02). A blank or unreadable accent means the shop's colors. */
@@ -87,6 +89,7 @@ export function readDrops(env: ShopEnv, action: string): Drop[] {
       ended: row.ended,
       photoUrl: photoUrlFor(row.photo_file_id),
       colors: rowColors(row),
+      heroIcons: heroIconsOf(row.hero_icons),
     }))
     .sort((a, b) => b.pickupDate.localeCompare(a.pickupDate));
 }
@@ -165,6 +168,7 @@ export function saveDrop(payload: unknown, env: ShopEnv): DropsListData {
       exact_buttons_light: input.colors?.exactLight ?? false,
       exact_buttons_dark: input.colors?.exactDark ?? false,
       secondary_color: input.colors && input.colors.secondary !== 'none' ? input.colors.secondary.toUpperCase() : '',
+      hero_icons: heroIconsCell(input.heroIcons),
       updated_at: now,
     };
     if (existing) updateRow(env, 'Drops', 'drop_id', existing.dropId, values);

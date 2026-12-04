@@ -39,7 +39,10 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Role** | A named color with a job, such as `background`, `text`, `accent` or `textOnAccent`. UI code uses roles, never raw colors. | `roles.light.accent` |
 | **Palette** | A ten-shade scale (index 0 lightest to 9 darkest) that Mantine needs for each color name, such as `accent` or `gray`. | `palettes.accent` |
 | **Brand** | The Settings page for who the shop is: logo, shop name, **Our story** and its photo, contact details and social links (D-110). | `src/admin/settings/BrandScreen.tsx` |
-| **Eyebrow** | The small uppercase label above a heading. On the storefront hero it is the baker's own words, or the shop name when left blank (D-145). Other section eyebrows are fixed words with an icon. | `hero_eyebrow` |
+| **Eyebrow** | The small label above a heading, in script on the storefront (D-150). On the storefront hero it is the baker's own words, or the shop name when left blank (D-145). Other section eyebrows are fixed words. | `hero_eyebrow` |
+| **Hero icons** | The three faint icons in an arc behind the top of the storefront, left to right. The baker picks them for the shop, and a drop can have its own (D-151). | `heroIcons`, `hero_icons`, `HeroArc` |
+| **Section icon** | The large faint icon cropped by the page edge beside each storefront section, taking turns left and right (D-150). | `SectionIcon`, `decorSides` |
+| **Separator** | The wheat between two short lines at the top of each storefront band (D-150). | `Separator` |
 | **Card contrast** | How much cards and pop-ups stand out from the page background, set on Appearance next to the light and dark mode background lightness. 0 is flat; standard is 5 (D-147). | `card_contrast`, `background_light`, `background_dark` |
 | **Secondary color** | An optional second shop color for the small section labels on the storefront and their icons, picked on Appearance. Adjusted if needed so it stays easy to read. With none, the labels are gray (D-144). | `secondary_color`, `--bd-color-secondary-text` |
 | **Button color** | Whether buttons use the accent as adjusted for easy spotting (**Adjusted**) or the baker's exact color (**My color**), chosen separately for light and dark mode. | `exact_buttons_light`, `exact_buttons_dark` |

@@ -26,8 +26,10 @@
     "verify": "npm run typecheck && npm run lint && npm run check:colors && npm run check:deps && npm run test && npm run build:script && npm run build && npm run check:budget"
   },
   "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.0",
     "@fontsource-variable/source-sans-3": "^5.3.1",
     "@fontsource/caladea": "^5.3.0",
+    "@fontsource/parisienne": "^5.3.0",
     "@mantine/core": "9.8.2",
     "@mantine/dates": "9.8.2",
     "@mantine/form": "9.8.2",
