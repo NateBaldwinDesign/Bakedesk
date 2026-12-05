@@ -29,15 +29,16 @@ export const BUDGETS: Budget[] = [
     name: 'Storefront first load',
     routes: ['src/storefront/StorefrontScreen.tsx'],
     // D-027 set 185 KB; D-052: the owner raised it to 225 KB for the full storefront and request form;
-    // D-119: the owner raised it to 240 KB.
-    maxKb: 240,
+    // D-119: the owner raised it to 240 KB; D-161: the owner raised it to 260 KB.
+    maxKb: 260,
     enforced: true,
   },
   {
     name: 'Invoice first load',
     routes: ['src/invoice/InvoiceScreen.tsx'],
     // D-027 set 185 KB; D-061: the full order page needs about 201 KB, and the owner allowed going over 200 KB.
-    maxKb: 210,
+    // D-161: the owner raised it to 230 KB.
+    maxKb: 230,
     enforced: true,
   },
 ];

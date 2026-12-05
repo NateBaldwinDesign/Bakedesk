@@ -10,6 +10,11 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 ## Done
 
+### BUDGET-02 Storefront and invoice size limits raised ✅ Done
+- **Goal:** the site deploys again after the farmstand work.
+- **Files:** `tools/check-budget.ts`, D-161.
+- **Acceptance:** storefront limit 260 KB and invoice limit 230 KB; `npm run verify` passes.
+
 ### VIS-01 Visible sections ✅ Done
 - **Goal:** the baker shows or hides each storefront section from one list, or from the section's own page.
 - **Spec files:** D-158; Sections 8 and 14.

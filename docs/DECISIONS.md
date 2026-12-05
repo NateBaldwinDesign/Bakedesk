@@ -1209,6 +1209,12 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Compatibility:** Script 0.63.0, then run `setup`. Older scripts and cached themes have no secondary color, so labels stay gray. `THEME_GENERATOR_VERSION` 7, `schema_version` 12.
 - **Date:** 2026-12-07
 
+## D-161 Storefront and invoice first-load budgets raised (BUDGET-02)
+- **Context:** After the farmstand work the GitHub Pages build measured the invoice page at 210.0 KB, just over its 210 KB limit, and the storefront at 240.0 of 240 KB, so the site stopped deploying.
+- **Decision:** The owner raised the limits ("I'm ok to increase limits, they're supposed to be suggestions anyway"): storefront 240 KB to 260 KB, invoice 210 KB to 230 KB. The admin limit stays at 240 KB. The check still runs and still fails a deploy that goes over.
+- **Consequences:** about 20 KB of room on each public page again. Keep loading new screens lazily and keep admin-only code out of shared files.
+- **Date:** 2026-12-05
+
 ## D-160 Bundle trims for the farmstand work (FS-02, FS-03)
 - **Context:** The farmstand switch, the Farmstand section and the banner pushed the first-load sizes over budget (storefront 240 KB, invoice 210 KB).
 - **Decision:**
