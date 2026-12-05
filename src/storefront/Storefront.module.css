@@ -433,8 +433,8 @@
 }
 
 .stripButton {
-  display: grid;
-  grid-template-columns: 1.125rem minmax(0, 1fr) 1.125rem;
+  display: flex;
+  justify-content: center;
   align-items: center;
   gap: var(--mantine-spacing-xs);
   width: 100%;

@@ -118,10 +118,13 @@ describe('storefront label and separator colors', () => {
     expect(ruleFor('.strip')).toContain('padding-block: calc(var(--mantine-spacing-xs) + 0.25rem)');
   });
 
-  it('centers the banner text with equal space on either side, including its icon', () => {
-    expect(ruleFor('.stripButton')).toContain('display: grid');
-    expect(ruleFor('.stripButton')).toContain('grid-template-columns: 1.125rem minmax(0, 1fr) 1.125rem');
+  it('centers the banner icon and text together as one unit', () => {
+    expect(ruleFor('.stripButton')).toContain('display: flex');
+    expect(ruleFor('.stripButton')).toContain('justify-content: center');
+    expect(ruleFor('.stripButton')).toContain('gap: var(--mantine-spacing-xs)');
     expect(ruleFor('.stripButton')).toContain('text-align: center');
+    expect(ruleFor('.stripIcon')).toContain('flex: none');
+    expect(ruleFor('.stripText')).not.toContain('flex: 1');
     expect(ruleFor('.stripText')).toContain('overflow-wrap: anywhere');
   });
 

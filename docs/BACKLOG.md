@@ -11,10 +11,10 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 ## Done
 
 ### BANNER-03 Center the Farmstand banner text ✅ Done
-- **Goal:** center the open and closed status messages in the top storefront banner.
+- **Goal:** center the icon and open or closed status message together in the top storefront banner.
 - **Files:** `src/storefront/Storefront.module.css`, `decor.test.tsx`.
-- **Acceptance:** equal space on both sides keeps the text centered despite the icon; long text still wraps. Tapping still jumps to Farmstand; controls are unchanged.
-- **Human check:** on iPhone and desktop in light and dark, confirm the banner text is centered, including with larger text.
+- **Acceptance:** the icon sits immediately beside the text, with the pair centered as one unit; long text still wraps. Tapping still jumps to Farmstand; controls are unchanged.
+- **Human check:** on iPhone and desktop in light and dark, confirm the icon and text are centered together, including with larger text.
 - **Depends on:** BANNER-02.
 
 ### FS-05 Consistent Farmstand heading alignment ✅ Done
