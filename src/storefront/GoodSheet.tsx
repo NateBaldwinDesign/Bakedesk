@@ -133,6 +133,7 @@ function closedReason(good: PublicGood, paused: boolean, action: GoodAction, dro
 export interface GoodChoice {
   good: PublicGood;
   drop: PublicDrop | null;
+  inPersonOnly?: boolean;
 }
 
 /**
@@ -161,7 +162,7 @@ export function GoodSheet({
       </SidePanel>
     );
   }
-  return <GoodPanel key={choice.good.goodId} shopId={shopId} data={data} choice={choice} opened={opened} onClose={onClose} onAdd={onAdd} />;
+  return <GoodPanel key={`${choice.good.goodId}:${choice.inPersonOnly ? 'farmstand' : choice.drop?.dropId ?? 'menu'}`} shopId={shopId} data={data} choice={choice} opened={opened} onClose={onClose} onAdd={onAdd} />;
 }
 
 function GoodPanel({
@@ -179,7 +180,7 @@ function GoodPanel({
   onClose: () => void;
   onAdd: (item: CartItem, choice: GoodChoice) => void;
 }) {
-  const { good, drop } = choice;
+  const { good, drop, inPersonOnly = false } = choice;
   const rules = qtyRules(good);
   const [qty, setQty] = useState<number>(rules.min);
   const [note, setNote] = useState('');
@@ -187,9 +188,11 @@ function GoodPanel({
   const [previewId, setPreviewId] = useState<string | null>(null);
 
   const action: GoodAction = drop ? 'order' : goodAction(good, data.ordering);
-  const { reason, canMessage } = closedReason(good, data.shop.paused, action, drop && drop.state !== 'open' ? `Orders open ${longDate(drop.opensOn)}` : null);
+  const { reason, canMessage } = inPersonOnly
+    ? { reason: 'Available in person only', canMessage: false }
+    : closedReason(good, data.shop.paused, action, drop && drop.state !== 'open' ? `Orders open ${longDate(drop.opensOn)}` : null);
   const price = unitPrice(good);
-  const badge = goodNote(good, action);
+  const badge = inPersonOnly ? null : goodNote(good, action);
   const isBox = good.boxContents.length > 0;
 
   const add = () => {
@@ -258,7 +261,7 @@ function GoodPanel({
           <Tags names={tagNamesOf(good.tagIds, data)} />
           {good.description && <Text className={classes.prose}>{good.description}</Text>}
           {good.inBoxes.length > 0 && <Fact label="Comes in">{listText(good.inBoxes)}</Fact>}
-          {!drop && <Fact label="Available">{offeredLabel(good, data.ordering.today, longDate)}</Fact>}
+          {!drop && !inPersonOnly && <Fact label="Available">{offeredLabel(good, data.ordering.today, longDate)}</Fact>}
           <Fact label="Quantity available">{amountLabel(good)}</Fact>
           <Fact label="Allergens">{good.allergens.trim() || 'None'}</Fact>
           {!isBox && <Ingredients names={good.ingredients} />}

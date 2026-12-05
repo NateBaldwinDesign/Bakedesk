@@ -2,7 +2,7 @@ import { Badge, Box, Group, Text } from '@mantine/core';
 import { IconBuildingStore, IconMapPin } from '@tabler/icons-react';
 import { clockLabel, farmstandItemNote, type FarmstandNote } from '../logic/farmstand';
 import type { PublicFarmstand, StorefrontData } from '../logic/storefrontContracts';
-import { GoodCard } from './GoodCard';
+import { GoodCard, useGoodLink } from './GoodCard';
 import { iconKindOf } from './goodLabels';
 import classes from './Storefront.module.css';
 
@@ -21,7 +21,7 @@ export function farmstandStatusText(open: boolean, openUntil: string): string {
 
 /**
  * What's on the farmstand (FS-03, D-155): whether it's open, where to find it and its goods. Everything is bought in
- * person, first come, first served, so the cards can only be looked at. Loaded after the page shows (it sits below the
+ * person, first come, first served, so the cards open view-only details. Loaded after the page shows (it sits below the
  * menu), to keep the storefront's first load small.
  */
 export default function FarmstandBody({
@@ -33,6 +33,7 @@ export default function FarmstandBody({
   open: boolean;
   categories: StorefrontData['categories'];
 }) {
+  const goodLink = useGoodLink();
   return (
     <>
       <Group gap="xs" wrap="nowrap" align="flex-start">
@@ -55,6 +56,7 @@ export default function FarmstandBody({
               key={item.good.goodId}
               good={item.good}
               iconKind={iconKindOf(item.good, categories)}
+              to={goodLink(item.good.goodId, undefined, true)}
               note={note && { label: note.label, tone: NOTE_TONE[note.kind] }}
             >
               <Badge variant="light" className={classes.inPersonBadge}>

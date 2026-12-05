@@ -89,15 +89,17 @@ export const SHEET_STATE = { sheet: true } as const;
 
 /**
  * Links that open a good's side panel on the storefront (`?good=ID`), keeping the menu's search and filters.
- * Drop goods carry their drop (`&drop=ID`) so the panel adds them to the drop order.
+ * Drop goods carry their drop (`&drop=ID`); farmstand goods carry `&farmstand=1` for view-only details.
  */
 export function useGoodLink() {
   const [params] = useSearchParams();
-  return (goodId: string, dropId?: string): To => {
+  return (goodId: string, dropId?: string, inPersonOnly = false): To => {
     const next = new URLSearchParams(params);
     next.set('good', goodId);
     if (dropId) next.set('drop', dropId);
     else next.delete('drop');
+    if (inPersonOnly) next.set('farmstand', '1');
+    else next.delete('farmstand');
     return { pathname: '/', search: `?${next.toString()}` };
   };
 }

@@ -10,6 +10,13 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 ## Done
 
+### FS-04 View-only Farmstand good details ✅ Done
+- **Goal:** customers can open each Farmstand good without ordering or messaging about it from that panel.
+- **Files:** `src/storefront/Farmstand.tsx`, `GoodCard.tsx`, `GoodSheet.tsx`, `Storefront.tsx`, `Storefront.test.tsx`.
+- **Acceptance:** each card opens the existing details panel; its footer says **Available in person only**, with no purchase or message button, quantity input or order note. Farmstand-only goods and direct links work. The same good opened from Menu or a drop keeps its existing behavior.
+- **Human check:** on iPhone in light and dark, open a Farmstand good, read its details and close the panel; confirm no ordering controls appear.
+- **Depends on:** FS-03.
+
 ### BUDGET-02 Storefront and invoice size limits raised ✅ Done
 - **Goal:** the site deploys again after the farmstand work.
 - **Files:** `tools/check-budget.ts`, D-161.

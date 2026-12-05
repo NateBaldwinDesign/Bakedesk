@@ -1377,9 +1377,75 @@ describe('Farmstand on the storefront (FS-03)', () => {
     expect(within(stand).getAllByText('Sold out')).toHaveLength(2);
     expect(within(stand).getByText('Coming soon')).toBeInTheDocument();
     expect(within(stand).getByText(LONG)).toBeInTheDocument();
-    expect(within(stand).queryByRole('link')).toBeNull();
+    expect(within(stand).getAllByRole('link')).toHaveLength(5);
     expect(within(stand).queryByRole('button')).toBeNull();
-    expect(within(stand).queryByText('View item')).toBeNull();
+    expect(within(stand).getAllByText('View item')).toHaveLength(5);
+  });
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('opens farmstand-only goods with details but no ordering or messaging controls (%s mode)', async (colorScheme, accent) => {
+    const data = standShop();
+    const item = data.farmstand!.items[0];
+    item.good = { ...item.good, description: 'A slow-fermented loaf.', allergens: 'Wheat', ingredients: ['Flour', 'Water'] };
+    show(data, { colorScheme, accent });
+    const stand = await screen.findByRole('region', { name: 'Farmstand' });
+    const link = await within(stand).findByRole('link', { name: /Sourdough/ });
+    expect(link).toHaveAttribute('href', '/?good=f1&farmstand=1');
+    await userEvent.click(link);
+    const panel = await screen.findByRole('dialog', { name: 'Sourdough' });
+    expect(within(panel).getByText('A slow-fermented loaf.')).toBeInTheDocument();
+    expect(within(panel).getByText(/Allergens:/).parentElement).toHaveTextContent('Allergens: Wheat');
+    expect(within(panel).getByRole('status')).toHaveTextContent('Available in person only');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Ingredients' }));
+    expect(await within(panel).findByText('Flour, Water')).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: /Add to order|Message/ })).toBeNull();
+    expect(within(panel).queryByRole('spinbutton')).toBeNull();
+    expect(within(panel).queryByRole('textbox')).toBeNull();
+    await userEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(within(stand).getByRole('link', { name: /Sourdough/ })).toBeInTheDocument();
+  });
+
+  it.each([true, false])('keeps a shared good view-only from Farmstand but preserves its Menu action (requests %s)', async (requestsOn) => {
+    const data = standShop();
+    data.ordering.requestsOn = requestsOn;
+    data.farmstand!.items[0].good = data.goods[0];
+    show(data);
+    const stand = await screen.findByRole('region', { name: 'Farmstand' });
+    await userEvent.click(await within(stand).findByRole('link', { name: /Chocolate Chip/ }));
+    const panel = await screen.findByRole('dialog', { name: 'Chocolate Chip' });
+    expect(within(panel).getByRole('status')).toHaveTextContent('Available in person only');
+    expect(within(panel).queryByRole('button', { name: /Add to order|Message/ })).toBeNull();
+    await userEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(within(screen.getByRole('region', { name: 'Menu' })).getByRole('link', { name: /Chocolate Chip/ }));
+    const menuPanel = await screen.findByRole('dialog', { name: 'Chocolate Chip' });
+    expect(within(menuPanel).getByRole('button', { name: requestsOn ? /Add to order/ : 'Message for availability' })).toBeInTheDocument();
+    expect(within(menuPanel).queryByText('Available in person only')).toBeNull();
+  });
+
+  it('opens a direct farmstand link without treating it as a drop order', async () => {
+    show(standShop(), {}, {}, '/?good=f1&farmstand=1&drop=missing');
+    const panel = await screen.findByRole('dialog', { name: 'Sourdough' });
+    expect(within(panel).getByRole('status')).toHaveTextContent('Available in person only');
+    expect(within(panel).queryByRole('button', { name: /Add to order|Message/ })).toBeNull();
+  });
+
+  it.each([
+    ['f2', 'Eggs'],
+    ['f3', 'Honey'],
+    ['f4', 'Jam'],
+    ['f5', LONG],
+  ])('keeps %s view-only even when the stand is closed or the item is unavailable', async (goodId, name) => {
+    const data = standShop('');
+    data.shop.paused = true;
+    show(data, {}, {}, `/?good=${goodId}&farmstand=1`);
+    const panel = await screen.findByRole('dialog', { name });
+    expect(within(panel).getByRole('status')).toHaveTextContent('Available in person only');
+    expect(within(panel).queryByRole('button', { name: /Add to order|Message/ })).toBeNull();
+    expect(within(panel).queryByRole('spinbutton')).toBeNull();
   });
 
   it('jumps to the farmstand from its header link, between Menu and About', async () => {

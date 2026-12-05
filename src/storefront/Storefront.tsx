@@ -505,8 +505,11 @@ function useGoodSheet() {
   const navigate = useNavigate();
   const goodId = params.get('good');
   const dropId = params.get('drop');
-  const [shown, setShown] = useState<{ goodId: string; dropId: string | null } | null>(null);
-  if (goodId !== null && (shown?.goodId !== goodId || shown.dropId !== dropId)) setShown({ goodId, dropId });
+  const inPersonOnly = params.get('farmstand') === '1';
+  const [shown, setShown] = useState<{ goodId: string; dropId: string | null; inPersonOnly: boolean } | null>(null);
+  if (goodId !== null && (shown?.goodId !== goodId || shown.dropId !== dropId || shown.inPersonOnly !== inPersonOnly)) {
+    setShown({ goodId, dropId, inPersonOnly });
+  }
   const openedHere = typeof location.state === 'object' && location.state !== null && 'sheet' in location.state;
   const close = () => {
     if (openedHere) void navigate(-1);
@@ -515,6 +518,7 @@ function useGoodSheet() {
         (current) => {
           current.delete('good');
           current.delete('drop');
+          current.delete('farmstand');
           return current;
         },
         { replace: true, preventScrollReset: true },
@@ -523,8 +527,12 @@ function useGoodSheet() {
   return { opened: goodId !== null, shown, close };
 }
 
-/** The good the address names, from the menu or (with `drop`) from that drop; null when it isn't there. */
-function chooseGood(data: StorefrontData, shown: { goodId: string; dropId: string | null }): GoodChoice | null {
+/** The good the address names, from the menu, a drop or the view-only farmstand; null when it isn't there. */
+function chooseGood(data: StorefrontData, shown: { goodId: string; dropId: string | null; inPersonOnly: boolean }): GoodChoice | null {
+  if (shown.inPersonOnly) {
+    const good = data.farmstand?.items.find((item) => item.good.goodId === shown.goodId)?.good;
+    return good ? { good, drop: null, inPersonOnly: true } : null;
+  }
   const drop = shown.dropId === null ? null : (data.drops?.find((candidate) => candidate.dropId === shown.dropId) ?? null);
   if (shown.dropId !== null && !drop) return null;
   const good = (drop ? drop.goods : data.goods).find((candidate) => candidate.goodId === shown.goodId);
