@@ -1465,14 +1465,20 @@ describe('Farmstand on the storefront (FS-03)', () => {
     show(standShop(), { colorScheme, accent: '#2255AA' });
     const banner = await screen.findByRole('status', { name: 'Farmstand' });
     expect(banner).toHaveTextContent('Farmstand is currently open!');
+    expect(banner).toHaveAttribute('data-open', 'true');
     expect(within(banner).queryByRole('button', { name: /Close/ })).toBeNull();
     await userEvent.click(within(banner).getByRole('button', { name: 'Farmstand is currently open!' }));
     expect(scrollIntoView.mock.contexts.at(-1)).toBe(screen.getByRole('region', { name: 'Farmstand' }));
   });
 
-  it('says the farmstand is closed once its closing time has passed', async () => {
-    show(standShop(new Date(Date.now() - 60 * 1000).toISOString()));
-    expect(await screen.findByRole('status', { name: 'Farmstand' })).toHaveTextContent('Farmstand is closed, come back soon!');
+  it.each(['light', 'dark'] as const)('uses the closed banner state once its closing time has passed (%s mode)', async (colorScheme) => {
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+    show(standShop(new Date(Date.now() - 60 * 1000).toISOString()), { colorScheme, accent: '#2255AA' });
+    const banner = await screen.findByRole('status', { name: 'Farmstand' });
+    expect(banner).toHaveTextContent('Farmstand is closed, come back soon!');
+    expect(banner).toHaveAttribute('data-open', 'false');
+    await userEvent.click(within(banner).getByRole('button', { name: 'Farmstand is closed, come back soon!' }));
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(screen.getByRole('region', { name: 'Farmstand' }));
   });
 
   it('leaves the farmstand, its link and its icon out when the shop sends none', async () => {

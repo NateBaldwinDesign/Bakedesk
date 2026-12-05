@@ -432,6 +432,11 @@
   letter-spacing: 0.02em;
 }
 
+.strip[data-open='false'] {
+  background-color: var(--bd-chrome);
+  color: var(--bd-color-text);
+}
+
 .stripButton {
   display: flex;
   justify-content: center;

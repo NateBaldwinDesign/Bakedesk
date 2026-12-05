@@ -10,6 +10,13 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 ## Done
 
+### BANNER-04 Quieter Farmstand banner when closed ✅ Done
+- **Goal:** make the closed banner less attention-grabbing without changing the open banner.
+- **Files:** `src/storefront/Storefront.tsx`, `Storefront.module.css`, `Storefront.test.tsx`, `decor.test.tsx`.
+- **Acceptance:** closed uses the existing UI chrome background and standard text/icon color; open keeps the accent background and its existing foreground. Both follow light and dark mode, keep the icon and message centered together, and still jump to Farmstand.
+- **Human check:** on iPhone and desktop in light and dark, compare open and closed: closed matches the quiet UI chrome, open retains its current colors, and both remain readable.
+- **Depends on:** BANNER-03.
+
 ### BANNER-03 Center the Farmstand banner text ✅ Done
 - **Goal:** center the icon and open or closed status message together in the top storefront banner.
 - **Files:** `src/storefront/Storefront.module.css`, `decor.test.tsx`.

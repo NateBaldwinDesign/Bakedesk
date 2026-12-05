@@ -144,7 +144,7 @@ function Prose({ children, lead = false }: { children: string; lead?: boolean })
  */
 function FarmstandBanner({ open }: { open: boolean }) {
   return (
-    <div className={classes.strip} role="status" aria-label="Farmstand">
+    <div className={classes.strip} data-open={open} role="status" aria-label="Farmstand">
       <div className={classes.inner}>
         <UnstyledButton className={classes.stripButton} onClick={() => jumpTo(SECTION_IDS.farmstand)}>
           <IconBuildingStore size={18} stroke={1.75} aria-hidden="true" className={classes.stripIcon} />

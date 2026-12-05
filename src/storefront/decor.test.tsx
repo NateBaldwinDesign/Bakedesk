@@ -110,12 +110,20 @@ describe('useDecorParallax', () => {
 
 describe('storefront label and separator colors', () => {
   const ruleFor = (selector: string) => {
-    const match = new RegExp(`\\n${selector.replace('.', '\\.')} \\{([^}]*)\\}`).exec(css);
+    const match = new RegExp(`\\n${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`).exec(css);
     return match?.[1] ?? '';
   };
 
   it('makes the farmstand banner about 8 px taller than the old News strip (BANNER-02)', () => {
     expect(ruleFor('.strip')).toContain('padding-block: calc(var(--mantine-spacing-xs) + 0.25rem)');
+  });
+
+  it('keeps open banner colors and uses chrome with standard text and icons when closed', () => {
+    expect(ruleFor('.strip')).toContain('background-color: var(--bd-color-accent)');
+    expect(ruleFor('.strip')).toContain('color: var(--bd-color-text-on-accent)');
+    expect(ruleFor(".strip[data-open='false']")).toContain('background-color: var(--bd-chrome)');
+    expect(ruleFor(".strip[data-open='false']")).toContain('color: var(--bd-color-text)');
+    expect(ruleFor('.stripButton')).toContain('color: inherit');
   });
 
   it('centers the banner icon and text together as one unit', () => {
