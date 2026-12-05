@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import Color from 'colorjs.io';
 import { checkCvd, contrast } from 'chromagentic';
+import { readFileSync } from 'node:fs';
+import { DEFAULT_SHOP_THEME } from '../theme/generated/defaultTheme';
 import { shopThemeSchema, type ModeRoles, type ShopTheme } from './contracts';
 import {
   ACCENT_PRESETS,
@@ -30,6 +32,34 @@ const CVD_ROUNDING_SLACK = 0.1;
 const themes = new Map(MATRIX.map((accent) => [accent, buildShopTheme(accent)]));
 const theme = (accent: string) => themes.get(accent) as ShopTheme;
 const atLeast = (fg: string, bg: string, min: number) => expect(contrast(fg, bg)).toBeGreaterThanOrEqual(min);
+
+describe('gallery caption contrast', () => {
+  it('keeps 80%-opaque white captions readable over even white photo pixels', () => {
+    const css = readFileSync('src/storefront/Storefront.module.css', 'utf8');
+    const text = /var\(--bd-color-photo-caption\) (\d+)%/.exec(css);
+    const scrim = /var\(--bd-color-photo-scrim\) (\d+)%/.exec(css);
+    expect(text).not.toBeNull();
+    expect(scrim).not.toBeNull();
+    const textAlpha = Number(text?.[1]) / 100;
+    const scrimAlpha = Number(scrim?.[1]) / 100;
+    expect(textAlpha).toBe(0.8);
+    expect(scrimAlpha).toBeGreaterThan(0.25);
+    expect(scrimAlpha).toBeLessThan(1);
+    const high = DEFAULT_SHOP_THEME.highContrast;
+    if (!high) throw new Error('The generated default theme must have high-contrast photo colors');
+    const composite = (foreground: string, background: string, alpha: number) => {
+      const fg = new Color(foreground).to('srgb').coords;
+      const bg = new Color(background).to('srgb').coords;
+      const channel = (index: number) => Number(fg[index]) * alpha + Number(bg[index]) * (1 - alpha);
+      return new Color('srgb', [channel(0), channel(1), channel(2)]).toString({ format: 'hex' });
+    };
+    for (const pixel of ['#000000', '#808080', '#ffffff']) {
+      const background = composite(high.light.text, pixel, scrimAlpha);
+      const foreground = composite(high.dark.text, background, textAlpha);
+      expect(contrast(foreground, background), pixel).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
 
 describe('normalizeAccent', () => {
   it('accepts 3- and 6-digit hex with or without # and returns upper-case #RRGGBB', () => {

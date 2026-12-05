@@ -1144,15 +1144,19 @@ describe('Reviews and Gallery (SF-R10, SF-R03)', () => {
     expect(within(reviews).getByRole('img', { name: '5 of 5 stars' })).toBeInTheDocument();
     expect(within(reviews).getByText('Best bread in town')).toBeInTheDocument();
     expect(within(reviews).getByText(LONG)).toBeInTheDocument();
-    const gallery = screen.getByRole('region', { name: 'From the bakery' });
+    const gallery = screen.getByRole('region', { name: 'Gallery' });
+    const galleryHeading = within(gallery).getByRole('heading', { level: 2, name: 'Gallery' });
+    expect(within(gallery).getByText('Life at Annathan Farms').nextElementSibling).toBe(galleryHeading);
     expect(within(gallery).getAllByRole('img').map((img) => img.getAttribute('alt'))).toEqual(['Loaf 1', 'Loaf 2', 'Loaf 3']);
-    expect(within(gallery).getByText('Loaf 2')).toBeInTheDocument();
+    const caption = within(gallery).getByText('Loaf 2');
+    expect(caption.tagName).toBe('FIGCAPTION');
+    expect(caption.style.getPropertyValue('--text-fz')).toBe('var(--mantine-font-size-sm)');
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       'Featured items',
       'Menu',
       'About',
       'Reviews',
-      'From the bakery',
+      'Gallery',
       'Policies',
       'FAQ',
       'Have something special in mind?',
@@ -1180,7 +1184,7 @@ describe('Reviews and Gallery (SF-R10, SF-R03)', () => {
       ['Menu', 'Everything we bake', 'chef-hat'],
       ['About', 'Our story', 'book'],
       ['Reviews', 'What people are saying', 'message'],
-      ['From the bakery', 'Gallery', 'photo'],
+      ['Gallery', 'Life at Annathan Farms', 'photo'],
       ['FAQ', 'Good to know', 'help-circle'],
     ];
     sections.forEach(([region, eyebrow, icon], index) => {
@@ -1284,7 +1288,7 @@ describe('Reviews and Gallery (SF-R10, SF-R03)', () => {
     show(data);
     expect(await screen.findByRole('region', { name: 'Menu' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Reviews' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'From the bakery' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Gallery' })).not.toBeInTheDocument();
   });
 
   it('writes a review, starting at 5 stars, and says thanks', async () => {
@@ -1506,7 +1510,7 @@ describe('Visible sections (VIS-01)', () => {
     ['featured', 'Featured items', 'Featured items', 'featured'],
     ['menu', 'Menu', 'Menu', 'menu'],
     ['about', 'About', 'About', 'about'],
-    ['gallery', 'From the bakery', null, 'gallery'],
+    ['gallery', 'Gallery', null, 'gallery'],
     ['policies', 'Policies', null, null],
     ['faq', 'FAQ', 'FAQ', 'faq'],
   ] as const)('hides %s, its jump link and its icon when switched off', async (key, heading, jump, decor) => {
@@ -1525,7 +1529,7 @@ describe('Visible sections (VIS-01)', () => {
     delete oldShop.sections;
     show({ ...data, shop: oldShop } as unknown as StorefrontData);
     await screen.findByRole('heading', { level: 1 });
-    expect(headings()).toEqual(expect.arrayContaining(['Featured items', 'Menu', 'About', 'From the bakery', 'Policies', 'FAQ']));
+    expect(headings()).toEqual(expect.arrayContaining(['Featured items', 'Menu', 'About', 'Gallery', 'Policies', 'FAQ']));
   });
 
   const pies = (state: PublicDrop['state']): PublicDrop => ({

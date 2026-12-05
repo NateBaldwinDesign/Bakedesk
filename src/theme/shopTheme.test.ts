@@ -94,6 +94,14 @@ describe('toMantine', () => {
   it('works for the generated default theme too', () => {
     expect(() => toMantine(DEFAULT_SHOP_THEME).cssVariablesResolver(theme)).not.toThrow();
   });
+
+  it('keeps photo-caption colors neutral and independent of the shop accent and color scheme', () => {
+    const other = toMantine(buildShopTheme('#FFFF00')).cssVariablesResolver(theme);
+    for (const variables of [resolved.variables, other.variables]) {
+      expect(variables['--bd-color-photo-caption']).toBe('#ffffff');
+      expect(variables['--bd-color-photo-scrim']).toBe('#000000');
+    }
+  });
 });
 
 describe('variantColorResolver', () => {

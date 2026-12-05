@@ -150,4 +150,18 @@ describe('storefront label and separator colors', () => {
     expect(ruleFor('.separator')).toContain('var(--bd-color-accent)');
     expect(ruleFor('.separator')).not.toContain('label-text');
   });
+
+  it('overlays smaller body-font captions at the bottom of photos, with the fade confined to the caption padding', () => {
+    expect(ruleFor('.galleryItem')).toContain('display: grid');
+    expect(ruleFor('.galleryPhoto')).toContain('grid-area: 1 / 1');
+    const caption = ruleFor('.galleryCaption');
+    expect(caption).toContain('grid-area: 1 / 1');
+    expect(caption).toContain('align-self: end');
+    expect(caption).toContain('font-family: var(--mantine-font-family)');
+    expect(caption).not.toContain('font-family-headings');
+    expect(caption).toContain('padding: var(--mantine-spacing-md)');
+    expect(caption).toContain('transparent) var(--mantine-spacing-md)');
+    expect(ruleFor('.galleryPhoto')).not.toContain('gradient');
+    expect(caption).not.toContain('height:');
+  });
 });

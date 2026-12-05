@@ -11,6 +11,7 @@ import {
   type VariantColorsResolver,
 } from '@mantine/core';
 import { FEEDBACK_NAMES, type ColorSchemeName, type FeedbackName, type ModeRoles, type ShopTheme } from '../logic/contracts';
+import { DEFAULT_SHOP_THEME } from './generated/defaultTheme';
 
 /** Mantine color name for each status. Use these aliases in code, never the raw hue names. */
 export const STATUS_COLOR = { error: 'red', success: 'green', warning: 'orange', info: 'blue' } as const satisfies Record<
@@ -157,6 +158,8 @@ export interface MantineShopTheme {
 
 export function toMantine(shop: ShopTheme): MantineShopTheme {
   const { palettes, roles } = shop;
+  // Photo overlays use the engine's strongest neutral text colors, independent of the shop or mode.
+  const photo = highContrastRoles(DEFAULT_SHOP_THEME, DEFAULT_SHOP_THEME);
   const gray = colorsTuple(palettes.gray);
   const unused = Object.fromEntries(UNUSED_MANTINE_HUES.map((hue) => [hue, gray]));
   return {
@@ -182,7 +185,10 @@ export function toMantine(shop: ShopTheme): MantineShopTheme {
       variantColorResolver,
     },
     cssVariablesResolver: () => ({
-      variables: {},
+      variables: {
+        '--bd-color-photo-caption': photo.dark.text,
+        '--bd-color-photo-scrim': photo.light.text,
+      },
       light: modeVariables(roles.light),
       dark: modeVariables(roles.dark),
     }),

@@ -801,22 +801,31 @@
   justify-content: center;
 }
 
-/* Gallery (SF-R03): tall photos with the good's name underneath. */
+/* Shared grid cells overlay captions while allowing long text to grow the photo. */
 .galleryItem {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mantine-spacing-xs);
+  display: grid;
+  min-width: 0;
   margin: 0;
+  border-radius: var(--mantine-radius-lg);
+  overflow: hidden;
 }
 
 .galleryPhoto {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
   aspect-ratio: 4 / 5;
   object-fit: cover;
 }
 
 .galleryCaption {
-  font-family: var(--mantine-font-family-headings);
-  font-weight: 700;
+  grid-area: 1 / 1;
+  align-self: end;
+  position: relative;
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-sm) var(--mantine-spacing-xs);
+  font-family: var(--mantine-font-family);
+  color: color-mix(in srgb, var(--bd-color-photo-caption) 80%, transparent);
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bd-color-photo-scrim) 65%, transparent) var(--mantine-spacing-md));
 }
 
 /*

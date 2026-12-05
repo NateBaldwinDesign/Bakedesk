@@ -1209,6 +1209,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Compatibility:** Script 0.63.0, then run `setup`. Older scripts and cached themes have no secondary color, so labels stay gray. `THEME_GENERATOR_VERSION` 7, `schema_version` 12.
 - **Date:** 2026-12-07
 
+## D-163 Gallery captions over photos (SF-GALLERY-03)
+- **Context:** The owner requested **Life at Annathan Farms** above **Gallery**, smaller sans-serif captions over the images, 80%-opaque white text and a black fade limited to the caption container. After the initial 25% fade was identified as too light over white photos, the owner asked us to choose an opacity that keeps the text readable.
+- **Decision:** Use Source Sans 3 at the theme's small text size. Fade from transparent in the caption's top padding to 65%-opaque black, then keep that opacity behind every line of text. This passes the 4.5:1 text contrast minimum even over white photo pixels. Shared grid cells let long captions grow the image instead of clipping them.
+- **Colors:** Add photo-only CSS variables using the generated default theme's high-contrast dark and light text colors (white and black). These fixed neutrals remain independent of the current accent, light/dark mode and increased-contrast switch. No hand-written color values, generator changes, runtime color engine or shop script update.
+
 ## D-162 Gallery photos do not have to be goods (SF-GALLERY-02)
 - **Context:** The owner asked to show photos of the farm or farmstand, not just goods. This extends D-116's good-linked gallery.
 - **Decision:** Keep the existing good photo choices and add a standalone upload with a required caption (up to 160 characters). Standalone photos have no good ID and remain visible regardless of changes to goods. Keep the existing 3-photo minimum, 6-photo maximum, ordering and removal controls.

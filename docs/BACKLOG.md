@@ -10,6 +10,16 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 ## Done
 
+### SF-GALLERY-03 Gallery heading and photo captions ✅ Done
+- **Goal:** use **Life at Annathan Farms** as the eyebrow, **Gallery** as the heading, and smaller sans-serif captions over photos.
+- **Spec files:** Section 10.1; D-163.
+- **Skills:** storefront-and-invoice, mantine-ui, frontend-design, theming-and-color, ios-pwa-check, release-and-report.
+- **Files:** `Storefront.tsx`, `Storefront.module.css`, storefront tests, theme variables and theme tests.
+- **Acceptance:** 80%-opaque white captions sit at the bottom of each photo, with the black fade confined to the caption container. The owner-approved stronger opacity is 65%, meeting 4.5:1 contrast over white pixels. Colors stay neutral in both modes and with other accents; captions wrap without a fixed height.
+- **Verification:** `npm run verify` passed: 160 test files, 1,929 tests and all three bundle budgets. The contrast test uses the actual CSS opacity values and generated neutral colors.
+- **Human check:** on iPhone in Safari and the Home Screen app, and on desktop, in light and dark, check captions on bright photos and long captions with larger text enabled. Confirm the rest of each photo is not darkened.
+- **Depends on:** SF-GALLERY-02.
+
 ### SF-GALLERY-02 Standalone Gallery uploads ✅ Done
 - **Goal:** allow Gallery photos of the farm or farmstand without selecting a good.
 - **Spec files:** Sections 4 and 8; D-162.

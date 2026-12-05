@@ -391,12 +391,12 @@ function Reviews({ shopId, reviews }: { shopId: string; reviews: StorefrontData[
 /** 3 to 6 photos the baker picked, with good names or standalone captions. */
 function Gallery({ photos }: { photos: StorefrontData['gallery'] }) {
   return (
-    <Section id={SECTION_IDS.gallery} title="From the bakery" eyebrow="Gallery">
+    <Section id={SECTION_IDS.gallery} title="Gallery" eyebrow="Life at Annathan Farms">
       <SimpleGrid cols={{ base: 2, sm: 3 }} spacing={GOOD_SPACING}>
         {photos.map((photo, index) => (
           <figure key={index} className={classes.galleryItem}>
             <Image src={photoAtWidth(photo.imageUrl, PHOTO_WIDTH.card)} alt={photo.goodName} radius="lg" loading="lazy" className={classes.galleryPhoto} />
-            <Text component="figcaption" className={`${classes.galleryCaption} ${classes.wrap}`}>
+            <Text component="figcaption" size="sm" className={`${classes.galleryCaption} ${classes.wrap}`}>
               {photo.goodName}
             </Text>
           </figure>
