@@ -93,8 +93,8 @@ function Section({
       <SectionIcon decorKey={id} />
       {photo ? (
         <div className={`${classes.sectionHead} ${classes.headWithPhoto}`}>
-          {photo}
           {head}
+          {photo}
         </div>
       ) : (
         head

@@ -1348,6 +1348,8 @@ describe('Farmstand on the storefront (FS-03)', () => {
     expect(within(stand).getByText('First come, first served').nextElementSibling).toBe(heading);
     const photo = stand.querySelector('img[src^="https://example.com/stand.jpg"]');
     expect(photo).toHaveAttribute('alt', '');
+    expect(photo?.previousElementSibling).toBe(heading.parentElement);
+    expect(heading.parentElement?.parentElement?.firstElementChild).toBe(heading.parentElement);
     expect(await within(stand).findByText('End of the driveway, 12 Mill Rd')).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent).slice(0, 4)).toEqual([
       'Featured items',

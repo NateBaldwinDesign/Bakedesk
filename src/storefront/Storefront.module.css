@@ -624,11 +624,13 @@
  */
 .headWithPhoto {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: var(--mantine-spacing-md);
 }
 
 .headWithPhoto > .sectionHead {
+  min-width: 0;
   margin-bottom: 0;
 }
 

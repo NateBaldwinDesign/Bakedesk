@@ -17,6 +17,16 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Human check:** on iPhone and desktop in light and dark, confirm the banner text is centered, including with larger text.
 - **Depends on:** BANNER-02.
 
+### FS-05 Consistent Farmstand heading alignment ✅ Done
+- **Goal:** align the Farmstand heading with the other storefront section headings.
+- **Spec files:** Section 10.1; D-155.
+- **Skills:** storefront-and-invoice, mantine-ui, frontend-design, ui-ux-pro-max, release-and-report.
+- **Files:** `src/storefront/Storefront.tsx`, `Storefront.module.css`, `Storefront.test.tsx`, `decor.test.tsx`.
+- **Acceptance:** the Farmstand heading and "First come, first served" label start at the section's left edge, with the small round photo beside them on the right. The heading row can shrink and wrap on phones; the section's content and behavior are unchanged.
+- **Verification:** heading regressions pass in light and dark; `npm run verify` passed.
+- **Human check:** on iPhone and desktop in light and dark, compare Farmstand with Menu and About; confirm the heading starts at the same left edge and the photo stays beside it, including with larger text.
+- **Depends on:** FS-03.
+
 ### FS-04 View-only Farmstand good details ✅ Done
 - **Goal:** customers can open each Farmstand good without ordering or messaging about it from that panel.
 - **Files:** `src/storefront/Farmstand.tsx`, `GoodCard.tsx`, `GoodSheet.tsx`, `Storefront.tsx`, `Storefront.test.tsx`.
