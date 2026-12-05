@@ -1,5 +1,10 @@
 # Changelog
 
+## Shop script 0.74.0
+
+- **Settings > Storefront content > Gallery** accepts photos not tied to a good, such as your farm or farmstand. Choose **Upload a photo not tied to a good**, add a caption and choose a photo. Good-linked photos still work as before; the gallery still shows 3 to 6 photos (SF-GALLERY-02, D-162).
+- Paste the new script, run `setup` to add the Gallery caption column, then update the existing deployment (**Deploy > Manage deployments > Edit > New version**). Existing photos and Sheet cells stay intact; the shop link stays the same. No new permissions are needed.
+
 ## Shop script 0.73.0
 
 - The **Farmstand**: a new admin page to list goods for the farm stand with Available, Sold out or Coming soon and an optional count, a small photo, where to find it and a usual closing time. One tap opens or closes it; it closes itself at the closing time, and no one gets reminders (FS-01, FS-02, FS-03, D-155). The storefront shows a Farmstand section after the menu, marked **Buy in person only**.

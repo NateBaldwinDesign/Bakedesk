@@ -1209,6 +1209,12 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Compatibility:** Script 0.63.0, then run `setup`. Older scripts and cached themes have no secondary color, so labels stay gray. `THEME_GENERATOR_VERSION` 7, `schema_version` 12.
 - **Date:** 2026-12-07
 
+## D-162 Gallery photos do not have to be goods (SF-GALLERY-02)
+- **Context:** The owner asked to show photos of the farm or farmstand, not just goods. This extends D-116's good-linked gallery.
+- **Decision:** Keep the existing good photo choices and add a standalone upload with a required caption (up to 160 characters). Standalone photos have no good ID and remain visible regardless of changes to goods. Keep the existing 3-photo minimum, 6-photo maximum, ordering and removal controls.
+- **Compatibility:** Script 0.74.0 and schema 14. Run `setup` before updating the deployment; it only adds the missing Gallery caption column. Existing good-linked rows are unchanged. Public replies keep the existing `goodName` field, using the caption for standalone photos, so older storefronts can display them too.
+- **Safety:** Uploads remain admin-only, resized to JPEG in the browser, checked again by the script, and stored link-view and unlisted in the baker's existing Gallery folder. Captions are formula-protected on Sheet writes and escaped by React. No new package, service or permission.
+
 ## D-161 Storefront and invoice first-load budgets raised (BUDGET-02)
 - **Context:** After the farmstand work the GitHub Pages build measured the invoice page at 210.0 KB, just over its 210 KB limit, and the storefront at 240.0 of 240 KB, so the site stopped deploying.
 - **Decision:** The owner raised the limits ("I'm ok to increase limits, they're supposed to be suggestions anyway"): storefront 240 KB to 260 KB, invoice 210 KB to 230 KB. The admin limit stays at 240 KB. The check still runs and still fails a deploy that goes over.

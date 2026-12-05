@@ -34,7 +34,7 @@
 
 **Messages** (Message to order, D-083): `message_id, good_id, good_name, name, email, phone, message, answered, created_at, updated_at`. Written by the public `message.send`; the baker reads them on Settings > Messages.
 
-**Gallery** (storefront Gallery, D-116): `gallery_id, good_id, image_file_id, sort, created_at, updated_at`. `image_file_id` is blank when the photo is the good's own; the caption is always the good's current name.
+**Gallery** (storefront Gallery, D-116, D-162): `gallery_id, good_id, image_file_id, sort, caption, created_at, updated_at`. `image_file_id` is blank when the photo is the good's own. Good-linked photos use the good's current name; standalone uploads leave `good_id` blank and require an uploaded photo and a caption of up to 160 characters. Standalone photos do not depend on a good's status. `setup` adds the caption column without moving or changing existing cells.
 
 **Reviews** (Customer reviews, D-116): `review_id, stars, name, review, shown, created_at, updated_at`. Written by the public `review.submit`; the baker shows up to 6 on Settings > Reviews.
 

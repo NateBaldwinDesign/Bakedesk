@@ -388,7 +388,7 @@ function Reviews({ shopId, reviews }: { shopId: string; reviews: StorefrontData[
   );
 }
 
-/** 3 to 6 photos the baker picked, each named after one of her goods (SF-R03). */
+/** 3 to 6 photos the baker picked, with good names or standalone captions. */
 function Gallery({ photos }: { photos: StorefrontData['gallery'] }) {
   return (
     <Section id={SECTION_IDS.gallery} title="From the bakery" eyebrow="Gallery">

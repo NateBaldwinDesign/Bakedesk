@@ -9,9 +9,15 @@ import type { GoodRecord, GoodsData } from '../../logic/goodsContracts';
 import { saveSessionToken } from '../auth/session';
 import { saveQueue } from '../sync/saveQueue';
 import { GallerySection } from './GallerySection';
+import { shrinkPhoto } from '../../components/photo';
 
 const SHOP = `AKfycb${'g'.repeat(60)}`;
 const LONG = 'Extraordinarily '.repeat(12).trim();
+const JPEG = '/9j/AAAA';
+vi.mock('../../components/photo', async (original) => ({
+  ...(await original<typeof import('../../components/photo')>()),
+  shrinkPhoto: vi.fn(async () => JPEG),
+}));
 
 const item = (n: number, changes: Partial<GalleryItem> = {}): GalleryItem => ({
   galleryId: `p${n}`, goodId: `g${n}`, goodName: `Loaf ${n}`, imageUrl: `https://example.com/${n}.jpg`, ownPhoto: true, ...changes,
@@ -41,6 +47,59 @@ afterEach(() => {
 });
 
 describe('Gallery in Storefront content (SF-R03)', () => {
+  it.each(['light', 'dark'] as const)('uploads a standalone photo with its caption without selecting a good (%s mode)', async (colorScheme) => {
+    const mock = stubShop({
+      'gallery.list': ok({ items: [] }),
+      'goods.list': ok(goods([])),
+      'gallery.add': ok({ items: [item(1, { goodId: '', goodName: 'Our farm', ownPhoto: false })] }),
+    });
+    renderSection({ colorScheme, accent: '#2255aa' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a photo' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Add a gallery photo' });
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Upload a photo not tied to a good' }));
+    expect(within(sheet).queryByRole('combobox', { name: /^Good/ })).toBeNull();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add photo' }));
+    expect(within(sheet).getByRole('alert')).toHaveTextContent('Please add a caption.');
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Caption' }), 'Our farm');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add photo' }));
+    expect(within(sheet).getByRole('alert')).toHaveTextContent('Please choose a photo to upload.');
+    const upload = sheet.querySelector('input[type="file"]');
+    if (!(upload instanceof HTMLInputElement)) throw new Error('Photo upload input is missing');
+    const file = new File(['photo'], 'farm.jpg', { type: 'image/jpeg' });
+    await userEvent.upload(upload, file);
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add photo' }));
+    expect(await screen.findByLabelText('Gallery photo: Our farm')).toBeInTheDocument();
+    expect(shrinkPhoto).toHaveBeenCalledWith(file);
+    expect(sentRequests(mock).find((r) => r.action === 'gallery.add')?.payload).toEqual({ goodId: '', caption: 'Our farm', image: JPEG });
+    expect(screen.queryByText('Hidden: not on your menu')).toBeNull();
+  });
+
+  it('counts standalone photos toward the gallery minimum and keeps their remove and reorder controls', async () => {
+    stubShop({ 'gallery.list': ok({ items: [1, 2, 3].map((n) => item(n, { goodId: '', goodName: `Farm photo ${n}`, ownPhoto: false })) }) });
+    renderSection();
+    expect(await screen.findByLabelText('Gallery photo: Farm photo 1')).toBeInTheDocument();
+    expect(screen.queryByText(/Not shown yet/)).toBeNull();
+    expect(screen.queryByText('Hidden: not on your menu')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Move Farm photo 1 down' })).toBeEnabled();
+    expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(3);
+  });
+
+  it('keeps the standalone upload form open with its caption when the save fails', async () => {
+    stubShop({ 'gallery.list': ok({ items: [] }), 'goods.list': ok(goods([])), 'gallery.add': fail('SERVER', 'Could not save the photo.') });
+    renderSection();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a photo' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Add a gallery photo' });
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Upload a photo not tied to a good' }));
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Caption' }), 'Our farm');
+    const upload = sheet.querySelector('input[type="file"]');
+    if (!(upload instanceof HTMLInputElement)) throw new Error('Photo upload input is missing');
+    await userEvent.upload(upload, new File(['photo'], 'farm.jpg', { type: 'image/jpeg' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add photo' }));
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('Could not save the photo.');
+    expect(within(sheet).getByRole('textbox', { name: 'Caption' })).toHaveValue('Our farm');
+    expect(within(sheet).getByRole('button', { name: 'Add photo' })).toBeEnabled();
+  });
+
   it.each(['light', 'dark'] as const)('lists the photos in order and moves one, in %s mode', async (colorScheme) => {
     const mock = stubShop({
       'gallery.list': ok({ items: [item(1), item(2, { goodName: LONG }), item(3, { goodName: '' })] }),

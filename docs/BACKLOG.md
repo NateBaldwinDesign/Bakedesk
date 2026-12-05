@@ -10,6 +10,16 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 ## Done
 
+### SF-GALLERY-02 Standalone Gallery uploads ✅ Done
+- **Goal:** allow Gallery photos of the farm or farmstand without selecting a good.
+- **Spec files:** Sections 4 and 8; D-162.
+- **Skills:** mantine-ui, admin-screen, apps-script-endpoint, drive-and-docs-assets, sheet-schema-change, security-review, onboarding-docs, release-and-report.
+- **Files:** Gallery contracts and tests, Gallery handlers and tests, GallerySection and tests, schema, setup migration test, script version and owner update instructions.
+- **Acceptance:** standalone uploads require a photo and caption, work with no goods, appear on the storefront and survive goods being archived. Existing good photos, 3–6-photo limits and reorder/remove controls stay intact. The caption column is added safely without changing existing cells.
+- **Verification:** `npm run verify` passed: 160 test files, 1,926 tests; all three first-load bundle budgets passed.
+- **Human check:** update to script 0.74.0, run `setup`, and deploy a new version using **Updating the script later** in the setup guide. On iPhone and desktop in light and dark, add a farm photo with a caption, confirm it on the storefront alongside good photos, then reorder and remove it.
+- **Depends on:** SF-R03.
+
 ### BANNER-04 Quieter Farmstand banner when closed ✅ Done
 - **Goal:** make the closed banner less attention-grabbing without changing the open banner.
 - **Files:** `src/storefront/Storefront.tsx`, `Storefront.module.css`, `Storefront.test.tsx`, `decor.test.tsx`.

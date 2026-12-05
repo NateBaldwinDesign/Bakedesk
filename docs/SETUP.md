@@ -83,6 +83,20 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 6. **Set up your Sheet.** After you sign in (below), tap **Set up my Sheet** on the Orders screen. Or, in Apps Script, choose `setup` in the function menu and click **Run**. It adds the tabs your shop needs (Settings, Goods, Orders and more), each with its header row, and fills Settings with starting values, such as your accent color `#A4462A`. Running it again is safe: it only adds what is missing and never changes or deletes what you have typed.
 
 **Updating the script later:**
+For **Gallery photos not tied to a good** (script 0.74.0), follow these steps before uploading:
+1. Copy the new script using **Getting the script** above.
+2. In the Apps Script **Editor**, replace all the old code in `shop.gs` with that copy.
+3. Press **Cmd+S** to save.
+4. Select **setup** in the function picker at the top.
+5. Click **Run**. This adds the **caption** column to the Gallery tab without moving or changing existing photos or cells.
+6. Open **Deploy > Manage deployments**.
+7. Click **Edit** (the pencil) for your existing web app.
+8. Under **Version**, choose **New version**.
+9. Click **Deploy**. Your shop link stays the same; no new permissions are needed for this update.
+
+**Having trouble?** A message about a missing Gallery caption column means `setup` has not run with the new script. If uploading still says to pick a good, make sure you deployed **New version**, then reopen Gallery.
+
+For other updates:
 1. Copy the new script (see **Getting the script** above) and paste it over all the old code in `shop.gs`. Save.
 2. Open ⚙️ **Project Settings**, tick **Show "appsscript.json" manifest file in editor**, go back to the **Editor**, and replace everything in `appsscript.json` with the copy at `https://natebaldw.in/Bakedesk/script/appsscript.json`. Save.
 3. Run `authorize` again, as in step 3 above, so Google asks you to approve any new permissions.

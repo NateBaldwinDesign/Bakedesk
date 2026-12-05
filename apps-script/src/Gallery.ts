@@ -1,12 +1,13 @@
 /**
  * The storefront Gallery (SF-R03, D-116): `gallery.list`, `gallery.add`, `gallery.remove` and `gallery.reorder`.
- * Each Gallery row points at a good; `image_file_id` is a photo uploaded for the gallery, or blank to use the good's
- * own photo. Uploads live in Drive `Storefront/Gallery`; removing a row trashes its upload.
+ * A row points at a good or stores a standalone upload with its own caption. Uploads live in Drive
+ * `Storefront/Gallery`; removing a row trashes its upload.
  */
 import { z } from 'zod';
 import { photoUrlFor } from '../../src/logic/drive';
 import {
   GALLERY_MAX,
+  GALLERY_CAPTION_MAX,
   galleryAddPayload,
   galleryListDataSchema,
   galleryRemovePayload,
@@ -28,7 +29,12 @@ const galleryRow = z.object({
   gallery_id: textCell.pipe(z.string().min(1, 'is empty')),
   good_id: textCell,
   image_file_id: textCell,
+  caption: textCell.transform((text) => text.replace(/^'(?=[=+\-@])/, '')).pipe(z.string().max(GALLERY_CAPTION_MAX)),
   sort: textCell,
+}).superRefine((row, ctx) => {
+  if (row.good_id !== '') return;
+  if (!row.caption) ctx.addIssue({ code: 'custom', path: ['caption'], message: 'needs a caption for a standalone photo' });
+  if (!row.image_file_id) ctx.addIssue({ code: 'custom', path: ['image_file_id'], message: 'needs an uploaded photo when no good is selected' });
 });
 type GalleryRow = z.infer<typeof galleryRow>;
 
@@ -46,7 +52,7 @@ function toItem(row: GalleryRow, goods: ReadonlyMap<string, GoodRecord>): Galler
   return {
     galleryId: row.gallery_id,
     goodId: row.good_id,
-    goodName: active ? good.name : '',
+    goodName: row.good_id === '' ? row.caption : active ? good.name : '',
     imageUrl: row.image_file_id ? photoUrlFor(row.image_file_id) : httpsOnly(good?.imageUrl ?? ''),
     ownPhoto: row.image_file_id === '',
   };
@@ -73,11 +79,12 @@ function trashUpload(env: ShopEnv, action: string, fileId: string): void {
   }
 }
 
-/** Checks there's room and the good can be shown; returns the good. Call inside the lock. */
-function checkAdd(env: ShopEnv, goodId: string): GoodRecord {
+/** Checks there's room and any selected good can be shown. Call inside the lock. */
+function checkAdd(env: ShopEnv, goodId: string): GoodRecord | null {
   if (readRows(env, 'gallery.add').length >= GALLERY_MAX) {
     throw new ShopError('CONFLICT', `Your gallery already has ${GALLERY_MAX} photos. Remove one first.`);
   }
+  if (goodId === '') return null;
   const good = readGoods(env, 'gallery.add').rows.find((row) => row.goodId === goodId);
   if (!good || good.status !== 'Active') throw new ShopError('NOT_FOUND', 'That good isn’t on your menu anymore. Pick another.');
   return good;
@@ -85,21 +92,21 @@ function checkAdd(env: ShopEnv, goodId: string): GoodRecord {
 
 export function addGalleryPhoto(payload: unknown, env: ShopEnv): GalleryListData {
   const input = parsePayload(galleryAddPayload, payload);
-  const { good, folderId } = env.withLock(() => {
+  const folderId = env.withLock(() => {
     const found = checkAdd(env, input.goodId);
-    if (input.image === '' && httpsOnly(found.imageUrl) === '') {
+    if (found && input.image === '' && httpsOnly(found.imageUrl) === '') {
       throw new ShopError('BAD_REQUEST', `${found.name} has no photo yet. Upload one for the gallery instead.`);
     }
-    return { good: found, folderId: input.image === '' ? '' : shopFolder(env, 'gallery') };
+    return input.image === '' ? '' : shopFolder(env, 'gallery');
   });
   const galleryId = newId(env, 'gal');
   const fileId = input.image === '' ? '' : env.drive.saveImage(folderId, `${galleryId}.jpg`, input.image);
   try {
     env.withLock(() => {
-      checkAdd(env, good.goodId);
+      checkAdd(env, input.goodId);
       const last = readRows(env, 'gallery.add').reduce((max, row) => Math.max(max, Number(row.sort) || 0), 0);
       const now = env.now().toISOString();
-      appendRow(env, 'Gallery', { gallery_id: galleryId, good_id: good.goodId, image_file_id: fileId, sort: last + 1, created_at: now, updated_at: now });
+      appendRow(env, 'Gallery', { gallery_id: galleryId, good_id: input.goodId, image_file_id: fileId, caption: input.goodId === '' ? input.caption : '', sort: last + 1, created_at: now, updated_at: now });
     });
   } catch (error) {
     if (fileId) env.drive.trash(fileId);

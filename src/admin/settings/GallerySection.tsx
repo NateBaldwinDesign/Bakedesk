@@ -1,6 +1,6 @@
-/** Storefront content > Gallery: 3 to 6 photos, each named after one of the baker's goods (SF-R03, D-116). */
+/** Storefront content > Gallery: 3 to 6 good photos or standalone uploads with captions. */
 import { useRef, useState } from 'react';
-import { ActionIcon, Alert, Badge, Box, Button, Card, Drawer, FileButton, Group, Image, NativeSelect, Radio, Skeleton, Stack, Text, Title } from '@mantine/core';
+import { ActionIcon, Alert, Badge, Box, Button, Card, Drawer, FileButton, Group, Image, NativeSelect, Radio, Skeleton, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconArrowDown, IconArrowUp, IconPhoto, IconPlus } from '@tabler/icons-react';
 import { ApiError, friendlyError } from '../../api/client';
@@ -9,7 +9,7 @@ import { useOnline } from '../../components/OfflineBanner';
 import { PhotoError, shrinkPhoto } from '../../components/photo';
 import { showInstantSaved, showSaved } from '../../components/savedToast';
 import { SheetSave } from '../../components/SheetSave';
-import { GALLERY_MAX, GALLERY_MIN, type GalleryItem, type GalleryListData } from '../../logic/galleryContracts';
+import { GALLERY_CAPTION_MAX, GALLERY_MAX, GALLERY_MIN, type GalleryItem, type GalleryListData } from '../../logic/galleryContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useGoods } from '../goods/goodsApi';
 import { SectionSwitch } from './SectionSwitch';
@@ -27,7 +27,7 @@ const errorText = (error: unknown) =>
       ? error.message
       : friendlyError(error);
 
-type Source = 'own' | 'upload';
+type Source = 'own' | 'upload' | 'standalone';
 
 function AddPhotoForm({ shopId, onDone }: { shopId: string; onDone: () => void }) {
   const online = useOnline();
@@ -35,6 +35,7 @@ function AddPhotoForm({ shopId, onDone }: { shopId: string; onDone: () => void }
   const goods = useGoods(shopId);
   const [goodId, setGoodId] = useState('');
   const [source, setSource] = useState<Source>('own');
+  const [caption, setCaption] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [problem, setProblem] = useState('');
   const reset = useRef<() => void>(null);
@@ -42,7 +43,11 @@ function AddPhotoForm({ shopId, onDone }: { shopId: string; onDone: () => void }
   const picked = active.find((good) => good.goodId === goodId);
   const add = useMutation({
     mutationFn: async () =>
-      addGalleryPhoto(shopId, { goodId, image: source === 'upload' && file ? await shrinkPhoto(file) : '' }),
+      addGalleryPhoto(shopId, {
+        goodId: source === 'standalone' ? '' : goodId,
+        ...(source === 'standalone' ? { caption: caption.trim() } : {}),
+        image: source !== 'own' && file ? await shrinkPhoto(file) : '',
+      }),
     onSuccess: (data) => {
       queryClient.setQueryData(galleryKey(shopId), data);
       showSaved('Photo added');
@@ -50,41 +55,62 @@ function AddPhotoForm({ shopId, onDone }: { shopId: string; onDone: () => void }
     },
   });
   const submit = () => {
-    if (!picked) return setProblem('Please pick a good.');
-    if (source === 'own' && !picked.imageUrl) return setProblem('This good has no photo yet. Upload a new photo instead.');
-    if (source === 'upload' && !file) return setProblem('Please choose a photo to upload.');
+    if (source === 'standalone' && !caption.trim()) return setProblem('Please add a caption.');
+    if (source !== 'standalone' && !picked) return setProblem('Please pick a good.');
+    if (source === 'own' && !picked?.imageUrl) return setProblem('This good has no photo yet. Upload a new photo instead.');
+    if (source !== 'own' && !file) return setProblem('Please choose a photo to upload.');
     setProblem('');
     add.mutate();
   };
 
   return (
-    <form
+    <Box component="form" pos="relative"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
       noValidate
     >
+      <ContentBusy visible={add.isPending} label="Adding photo" />
       <Stack gap="md">
-        <NativeSelect
-          label="Good"
-          description="The photo is named after this good on your storefront."
-          data={[{ value: '', label: goods.isPending ? 'Loading your goods…' : 'Pick a good' }, ...active.map((good) => ({ value: good.goodId, label: good.name }))]}
-          value={goodId}
-          onChange={(event) => {
-            setGoodId(event.currentTarget.value);
+        {source !== 'standalone' && (
+          <NativeSelect
+            label="Good"
+            description="The photo is named after this good on your storefront."
+            data={[{ value: '', label: goods.isPending ? 'Loading your goods…' : 'Pick a good' }, ...active.map((good) => ({ value: good.goodId, label: good.name }))]}
+            value={goodId}
+            onChange={(event) => {
+              setGoodId(event.currentTarget.value);
+              setProblem('');
+            }}
+            disabled={goods.isPending}
+          />
+        )}
+        <Radio.Group
+          label="Photo"
+          value={source}
+          onChange={(value) => {
+            setSource(value === 'standalone' ? 'standalone' : value === 'upload' ? 'upload' : 'own');
             setProblem('');
           }}
-          disabled={goods.isPending}
-        />
-        <Radio.Group label="Photo" value={source} onChange={(value) => setSource(value === 'upload' ? 'upload' : 'own')}>
+        >
           <Stack gap="xs" mt="xs">
             <Radio value="own" label="Use the good’s photo" disabled={Boolean(picked) && !picked?.imageUrl} />
             <Radio value="upload" label="Upload a new photo" />
+            <Radio value="standalone" label="Upload a photo not tied to a good" />
           </Stack>
         </Radio.Group>
+        {source === 'standalone' && (
+          <TextInput
+            label="Caption"
+            description="Describe the photo, such as your farm or farmstand. This shows below it on your storefront."
+            value={caption}
+            maxLength={GALLERY_CAPTION_MAX}
+            onChange={(event) => setCaption(event.currentTarget.value)}
+          />
+        )}
         {source === 'own' && picked?.imageUrl && <Image src={picked.imageUrl} alt={`Photo of ${picked.name}`} radius="sm" h={160} fit="cover" />}
-        {source === 'upload' && (
+        {source !== 'own' && (
           <Group gap="xs">
             <FileButton resetRef={reset} accept="image/*" onChange={setFile}>
               {(props) => (
@@ -113,7 +139,7 @@ function AddPhotoForm({ shopId, onDone }: { shopId: string; onDone: () => void }
         {!online && <Text size="sm">You’re offline. Connect to the internet to add photos.</Text>}
         <SheetSave label="Add photo" saving={add.isPending} disabled={!online} />
       </Stack>
-    </form>
+    </Box>
   );
 }
 
@@ -215,8 +241,8 @@ export function GallerySection({ shopId }: { shopId: string }) {
       </Title>
       <SectionSwitch shopId={shopId} settingKey="section_gallery_on" />
       <Text size="sm" c="dimmed">
-        {GALLERY_MIN} to {GALLERY_MAX} photos shown just before your FAQ, each named after one of your goods. The gallery shows once at least{' '}
-        {GALLERY_MIN} are on your menu.
+        {GALLERY_MIN} to {GALLERY_MAX} photos shown just before your FAQ. Use photos of your goods, farm or farmstand.
+        Photos of goods use their names; other uploads use your captions. The gallery shows once at least {GALLERY_MIN} photos are ready.
       </Text>
       {gallery.isPending && (
         <Stack gap="sm" aria-label="Loading your gallery">

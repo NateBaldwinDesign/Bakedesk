@@ -34,6 +34,21 @@ describe('runSetup', () => {
     expect(JSON.stringify([...env.sheet])).toBe(before);
   });
 
+  it('adds gallery captions without changing existing photos, extra columns or column order', () => {
+    const env = makeTestEnv();
+    runSetup(env, '0.73.0');
+    const headers = ['sort', 'good_id', 'gallery_id', 'image_file_id', 'created_at', 'updated_at', 'my notes'];
+    const cells = ['1', 'g1', 'gal1', 'photo1', 'before', 'before', 'keep'];
+    env.sheet.set('Gallery', { headers: [...headers], rows: [[...cells]] });
+    const report = runSetup(env, '0.74.0');
+    expect(report.addedColumns).toContain('Gallery: caption');
+    expect(env.sheet.get('Gallery')?.headers).toEqual([...headers, 'caption']);
+    expect(env.sheet.get('Gallery')?.rows[0]).toEqual([...cells, '']);
+    const before = JSON.stringify([...env.sheet]);
+    runSetup(env, '0.74.0');
+    expect(JSON.stringify([...env.sheet])).toBe(before);
+  });
+
   it("keeps the baker's values, column order and extra columns, adding only what is missing", () => {
     const env = makeTestEnv();
     env.sheet.set('Settings', { headers: ['public', 'key', 'value', 'my notes'], rows: [['FALSE', 'accent_color', '#123456', 'mine']] });
