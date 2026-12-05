@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { notifications } from '@mantine/notifications';
@@ -84,6 +84,16 @@ describe('BrandScreen', () => {
         { label: 'Facebook', url: 'https://facebook.com/crumb' },
       ]),
     });
+  });
+
+  it('shows or hides the About section from Our story, saving at once (VIS-01)', async () => {
+    const shop = stubShop({ 'settings.get': ok(settings()), 'settings.save': ok(settings()) });
+    renderScreen();
+    const toggle = await screen.findByRole('switch', { name: /Show on storefront/ });
+    expect(toggle).toBeChecked();
+    await userEvent.click(toggle);
+    expect(toggle).not.toBeChecked();
+    await waitFor(() => expect(savedValues(shop)).toEqual({ section_about_on: 'FALSE' }));
   });
 
   it('renames the shop everywhere, and won’t save a blank name', async () => {

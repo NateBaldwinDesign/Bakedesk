@@ -1,8 +1,15 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { AppShell, Button, Image, Text, UnstyledButton } from '@mantine/core';
-import { ModalsProvider } from '@mantine/modals';
 import { useQuery } from '@tanstack/react-query';
-import { IconBread, IconCalendar, IconPrinter, IconReceipt, IconSettings } from '@tabler/icons-react';
+import {
+  IconBread,
+  IconBuildingStore,
+  IconCalendar,
+  IconPrinter,
+  IconReceipt,
+  IconSettings,
+  IconWorld,
+} from '@tabler/icons-react';
 import { Link, NavLink, Outlet, useOutletContext } from 'react-router';
 import { ApiError, ping } from '../../api/client';
 import { GOOGLE_CLIENT_ID, SHOP_ID } from '../../config';
@@ -25,10 +32,17 @@ import { BakeryLoader } from '../../components/BakeryLoader';
 // Signed-in bakers never see it, so it loads only when needed (admin bundle budget, plan Section 11).
 const SignInScreen = lazy(() => import('../auth/SignInScreen').then((module) => ({ default: module.SignInScreen })));
 // Only wide screens need it, and it keeps Mantine's NavLink out of the admin's first load (D-043).
+// `modals.*` calls reach the provider through window events, so it can sit beside the admin and load after it.
+const AdminModals = lazy(() => import('./AdminModals').then((module) => ({ default: module.AdminModals })));
 const SideNav = lazy(() => import('./SideNav').then((module) => ({ default: module.SideNav })));
+// Waits for Settings anyway, so it loads alongside them (FS-02).
+const FarmstandSwitch = lazy(() =>
+  import('../farmstand/FarmstandSwitch').then((module) => ({ default: module.FarmstandSwitch })),
+);
 
 export const ADMIN_TABS = [
   { to: '/admin/orders', label: 'Orders', Icon: IconReceipt },
+  { to: '/admin/farmstand', label: 'Farmstand', Icon: IconBuildingStore },
   { to: '/admin/schedule', label: 'Schedule', Icon: IconCalendar },
   { to: '/admin/goods', label: 'Goods', Icon: IconBread },
   { to: '/admin/print', label: 'Print', Icon: IconPrinter },
@@ -36,7 +50,7 @@ export const ADMIN_TABS = [
 ] as const;
 
 /**
- * The admin frame: shop name on top and the five main pages (plan Section 8), clear of the iPhone notch and home bar.
+ * The admin frame: shop name on top and the six main pages (plan Section 8), clear of the iPhone notch and home bar.
  * Phones get a floating pill of tabs at the bottom; tablets and wider screens get a side navigation with no
  * background of its own, and the page floats in a rounded panel beside it (D-072).
  */
@@ -75,10 +89,13 @@ function AdminGate({ shopId }: { shopId: string }) {
     );
   }
   return (
-    <ModalsProvider>
+    <>
+      <Suspense fallback={null}>
+        <AdminModals />
+      </Suspense>
       <LiveUpdates shopId={shopId} />
       <AdminFrame shopId={shopId} token={token} />
-    </ModalsProvider>
+    </>
   );
 }
 
@@ -125,8 +142,22 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
           {shopName}
         </Text>
         <UnsentChanges shopId={shopId} />
-        <Button component={Link} to="/" variant="subtle" size="compact-md" mih={44}>
-          View storefront
+        <Suspense fallback={null}>
+          <FarmstandSwitch shopId={shopId} wide={isWide} />
+        </Suspense>
+        {/* Just the icon on the narrowest phones, so the shop name keeps some room. */}
+        <Button
+          component={Link}
+          to="/"
+          variant="subtle"
+          size="compact-md"
+          mih={44}
+          miw={44}
+          aria-label="View storefront"
+          className={classes.storefrontLink}
+        >
+          <IconWorld aria-hidden size={20} stroke={1.75} className={classes.storefrontIcon} />
+          <span className={classes.storefrontText}>View storefront</span>
         </Button>
       </AppShell.Header>
 

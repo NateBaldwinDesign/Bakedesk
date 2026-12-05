@@ -93,10 +93,6 @@ describe('StorefrontContentScreen', () => {
       terms_text: 'No refunds after baking.',
       terms_required: 'TRUE',
       policies_text: 'Orders need 3 days notice.',
-      announcement_text: '',
-      announcement_on: 'FALSE',
-      announcement_from: '',
-      announcement_until: '',
       hero_eyebrow: '',
       hero_icons: '',
       tagline: '',
@@ -108,7 +104,6 @@ describe('StorefrontContentScreen', () => {
       hero_logo_on: 'FALSE',
       hero_logo_shape: 'circle',
       lead_time_days: '3',
-      cta_on: 'TRUE',
       cta_title: '',
       cta_text: '',
       cta_button: '',
@@ -157,7 +152,6 @@ describe('StorefrontContentScreen', () => {
         hero_show_handoff: 'TRUE',
         lead_time_days: '1',
         delivery_on: 'TRUE',
-        cta_on: 'TRUE',
         cta_title: 'Planning a party?',
         cta_text: 'Ask about trays.',
         cta_button: 'Ask me',
@@ -284,51 +278,63 @@ describe('StorefrontContentScreen', () => {
     expect(sentRequests(shop).some((r) => r.action === 'settings.save')).toBe(false);
   });
 
-  it.each(['light', 'dark'] as const)('edits the news banner in %s mode', async (colorScheme) => {
+  it.each(['light', 'dark'] as const)('lists every section under Visible sections, sharing each switch with its own part in %s mode (VIS-01)', async (colorScheme) => {
     const shop = stubShop({
-      'settings.get': ok(settings({ announcement_text: 'Closed for Easter.', announcement_on: 'TRUE' })),
+      'settings.get': ok(settings({ section_faq_on: 'TRUE', reviews_on: 'FALSE' })),
       'faq.list': ok({ faq: [] }),
+      'gallery.list': ok({ gallery: [] }),
       'settings.save': ok(settings()),
     });
     renderScreen({ colorScheme, accent: '#2255aa' });
-    const text = await screen.findByRole('textbox', { name: 'Banner text' });
-    expect(text).toHaveValue('Closed for Easter.');
-    expect(screen.getByRole('switch', { name: /Show the banner/ })).toBeChecked();
+    const group = await screen.findByRole('region', { name: 'Visible sections' });
+    const names = within(group)
+      .getAllByRole('switch')
+      .map((toggle) => toggle.closest('.mantine-Switch-root')?.querySelector('.mantine-Switch-label')?.textContent);
+    expect(names).toEqual([
+      'Coming soon drop',
+      'Featured items',
+      'Menu',
+      'Farmstand',
+      'About',
+      'Reviews',
+      'Gallery',
+      'Policies',
+      'FAQ',
+      'Special request panel',
+    ]);
+    expect(within(group).getByRole('switch', { name: /Reviews/ })).not.toBeChecked();
+    expect(within(group).getByRole('switch', { name: /Menu/ })).toBeChecked();
 
-    await userEvent.clear(text);
-    await userEvent.type(text, 'Pie preorders open now!');
-    await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
-    expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
-    expect(savedValues(shop)).toMatchObject({ announcement_text: 'Pie preorders open now!', announcement_on: 'TRUE' });
+    const faqPart = screen.getByRole('heading', { name: 'Questions and answers (FAQ)' }).parentElement as HTMLElement;
+    expect(within(faqPart).getByRole('switch', { name: 'Show on storefront' })).toBeChecked();
+    await userEvent.click(within(group).getByRole('switch', { name: /FAQ/ }));
+    expect(within(faqPart).getByRole('switch', { name: 'Show on storefront' })).not.toBeChecked();
+    await waitFor(() => expect(savedValues(shop)).toEqual({ section_faq_on: 'FALSE' }));
   });
 
-  it('sets when the banner shows, and refuses an end before the start (BK-04)', async () => {
-    const shop = stubShop({
-      'settings.get': ok(settings({ announcement_text: 'Pie week!', announcement_on: 'TRUE', announcement_from: '2026-12-01' })),
-      'faq.list': ok({ faq: [] }),
-      'settings.save': ok(settings()),
-    });
+  it('turns the special request panel off at once, and the Save button leaves that switch alone (VIS-01)', async () => {
+    const shop = stubShop({ 'settings.get': ok(settings()), 'faq.list': ok({ faq: [] }), 'settings.save': ok(settings()) });
     renderScreen();
-    const from = await screen.findByLabelText('Show from');
-    expect(from).toHaveValue('2026-12-01');
-    const until = screen.getByLabelText('Show until');
-    await userEvent.type(until, '2026-11-20');
+    const group = await screen.findByRole('region', { name: 'Visible sections' });
+    await userEvent.click(screen.getByRole('switch', { name: /Show the special request panel/ }));
+    expect(within(group).getByRole('switch', { name: /Special request panel/ })).not.toBeChecked();
+    expect(screen.queryByRole('textbox', { name: 'Panel heading' })).not.toBeInTheDocument();
+    await waitFor(() => expect(savedValues(shop)).toEqual({ cta_on: 'FALSE' }));
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Pickup address' }), '12 Oak St');
     await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
-    expect(await screen.findByText('Pick a day on or after the first day')).toBeInTheDocument();
-    await userEvent.clear(until);
-    await userEvent.type(until, '2026-12-07');
-    await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
-    expect(await screen.findByText('Storefront details saved')).toBeInTheDocument();
-    expect(savedValues(shop)).toMatchObject({ announcement_from: '2026-12-01', announcement_until: '2026-12-07' });
+    await waitFor(() => expect(sentRequests(shop).filter((r) => r.action === 'settings.save')).toHaveLength(2));
+    const second = sentRequests(shop).filter((r) => r.action === 'settings.save')[1]?.payload as { values: Record<string, string> };
+    expect(second.values).not.toHaveProperty('cta_on');
+    expect(second.values.default_pickup_address).toBe('12 Oak St');
   });
 
-  it('asks for banner text before showing the banner', async () => {
-    const shop = stubShop({ 'settings.get': ok(settings()), 'faq.list': ok({ faq: [] }) });
+  it('no longer offers a custom banner (BANNER-02)', async () => {
+    stubShop({ 'settings.get': ok(settings({ announcement_text: 'Closed for Easter.', announcement_on: 'TRUE' })), 'faq.list': ok({ faq: [] }) });
     renderScreen();
-    await userEvent.click(await screen.findByRole('switch', { name: /Show the banner/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
-    expect(await screen.findByText('Add the banner text, or turn the banner off')).toBeInTheDocument();
-    expect(sentRequests(shop).some((r) => r.action === 'settings.save')).toBe(false);
+    expect(await screen.findByRole('button', { name: 'Save storefront details' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Banner text' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /Show the banner/ })).not.toBeInTheDocument();
   });
 
   it('adds a question from the FAQ sheet', async () => {

@@ -70,6 +70,7 @@ const emptyShop = (): StorefrontData => ({
     contactEmail: '',
     contactPhone: '',
     socialLinks: [],
+    sections: { upcomingDrop: true, featured: true, menu: true, about: true, gallery: true, policies: true, faq: true },
   },
   theme: buildShopTheme(DEFAULT_ACCENT),
   categories: [],
@@ -78,6 +79,7 @@ const emptyShop = (): StorefrontData => ({
   faq: [],
   gallery: [],
   reviews: [],
+  farmstand: null,
   ordering: {
     today: '2026-11-30',
     rules: { paused: false, leadTimeDays: 0, maxOrdersPerDay: null, bookingHorizonMonths: 3, blockedDates: [] },
@@ -96,7 +98,7 @@ const fullShop = (): StorefrontData => ({
   shop: {
     ...emptyShop().shop,
     tagline: 'Small-batch bakes',
-    announcement: 'Closed Thanksgiving week',
+    announcement: '',
     aboutText: `Baking since 2019.\n${LONG}`,
     policiesText: 'Orders need 3 days notice.',
     contactEmail: 'hello@crumb.example',
@@ -191,7 +193,7 @@ describe('Storefront (P5-T01)', () => {
     show(fullShop(), { colorScheme, accent });
     expect(await screen.findByRole('heading', { level: 1, name: 'Small-batch bakes' })).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole('status', { name: 'News' })).toHaveTextContent('Closed Thanksgiving week');
+    expect(screen.queryByRole('status', { name: 'Farmstand' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       'Featured items',
       'Menu',
@@ -219,7 +221,7 @@ describe('Storefront (P5-T01)', () => {
     expect(screen.queryByText('hello@crumb.example')).not.toBeInTheDocument();
     expect(screen.queryByText('(555) 123-4567')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Instagram' })).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(within(screen.getByRole('contentinfo')).getByText('Crumb & Co')).toBeInTheDocument();
+    expect(screen.getByRole('contentinfo')).toHaveTextContent(`© ${new Date().getFullYear()} Crumb & Co`);
     expect(within(screen.getByRole('navigation', { name: 'On this page' })).getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Featured items',
       'Menu',
@@ -499,7 +501,7 @@ describe('Storefront (P5-T01)', () => {
     const hero = (await screen.findByRole('heading', { level: 1, name: 'Crumb & Co' })).closest('section')!;
     expect(within(hero).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Pickup only']);
     expect(within(hero).queryByRole('button', { name: 'Our story' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('status', { name: 'News' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Farmstand' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Have something special in mind?' })).not.toBeInTheDocument();
     expect(within(screen.getByRole('contentinfo')).queryByRole('region', { name: 'Contact' })).not.toBeInTheDocument();
   });
@@ -972,18 +974,13 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
     dropId: 'd1', name: 'Holiday pies', message: 'Pies for the holidays!', state: 'open', opensOn: '2026-11-28', closesOn: '2026-12-05',
     pickupDate: '2026-12-07', goods: [good({ goodId: 'p1', name: 'Pecan pie', price: 2600 })], photoUrl: '', featured: [], theme: null, ...changes,
   });
-  /** The cookie shop without its own News, so the automatic drop line shows. */
-  const noNews = (): StorefrontData => {
-    const data = cookieShop();
-    return { ...data, shop: { ...data.shop, announcement: '' } };
-  };
 
   it('uses the drop’s own hero icons while it’s open (SF-HEROICONS-01)', async () => {
     const arcIcons = async () => {
       const hero = await screen.findByRole('region', { name: 'Holiday pies' });
       return [...(hero.querySelector('[data-arc="wide"]')?.querySelectorAll('svg') ?? [])].map((svg) => svg.getAttribute('class') ?? '');
     };
-    const shop = noNews();
+    const shop = cookieShop();
     show({ ...shop, shop: { ...shop.shop, heroIcons: ['egg', 'egg', 'egg'] }, drops: [drop({ heroIcons: ['star', 'heart', 'star'] })] });
     await waitFor(async () => expect(await arcIcons()).toHaveLength(3));
     expect(await arcIcons()).toEqual([
@@ -994,7 +991,7 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
   });
 
   it('uses the shop’s hero icons for an open drop that has none of its own (SF-HEROICONS-01)', async () => {
-    const shop = noNews();
+    const shop = cookieShop();
     show({ ...shop, shop: { ...shop.shop, heroIcons: ['egg', 'egg', 'egg'] }, drops: [drop({})] });
     const hero = await screen.findByRole('region', { name: 'Holiday pies' });
     await waitFor(() => {
@@ -1004,12 +1001,13 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
   });
 
   it.each(['light', 'dark'] as const)('orders from an open drop in its own order, apart from the request (%s mode)', async (colorScheme) => {
-    show({ ...noNews(), drops: [drop({})] }, { colorScheme, accent: '#2255AA' });
+    show({ ...cookieShop(), drops: [drop({})] }, { colorScheme, accent: '#2255AA' });
     const hero = await screen.findByRole('region', { name: 'Holiday pies' });
     expect(within(hero).getByText('Order by Saturday, December 5')).toBeInTheDocument();
     expect(within(hero).getByText('Pickup Monday, December 7')).toBeInTheDocument();
     expect(within(hero).getByText('Pies for the holidays!')).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'News' })).toHaveTextContent('Holiday pies is open · Order by Saturday, December 5');
+    expect(within(hero).getByText('Now taking orders')).toHaveClass('mantine-Badge-label');
+    expect(screen.queryByRole('status', { name: 'Farmstand' })).not.toBeInTheDocument();
     const menu = screen.getByRole('region', { name: 'Menu' });
     expect(within(menu).getByRole('link', { name: /Pecan pie/ })).toHaveAttribute('href', '/?good=p1&drop=d1');
     await userEvent.click(within(menu).getByRole('link', { name: /Pecan pie/ }));
@@ -1045,7 +1043,7 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
   });
 
   it('shows an upcoming drop as a Coming soon section under the usual hero; its goods open but can’t be ordered yet (BOX-03)', async () => {
-    show({ ...noNews(), drops: [drop({ state: 'upcoming', opensOn: '2026-12-02' })] });
+    show({ ...cookieShop(), drops: [drop({ state: 'upcoming', opensOn: '2026-12-02' })] });
     const teaser = await screen.findByRole('region', { name: 'Holiday pies' });
     expect(within(teaser).getByText('Coming soon').querySelector('svg')).toBeNull();
     expect(teaser.querySelector('[data-decor="drop"] svg')).toHaveClass('tabler-icon-cookie-man');
@@ -1055,7 +1053,8 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
     expect(within(teaser).getByText('Pecan pie')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'See what’s coming' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole('status', { name: 'News' })).toHaveTextContent('Holiday pies · Orders open Wednesday, December 2');
+    expect(screen.queryByText('Now taking orders')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Farmstand' })).not.toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Menu' })).getByRole('link', { name: /Apple Pie/ })).toBeInTheDocument();
     await userEvent.click(within(teaser).getByRole('link', { name: /Pecan pie/ }));
     const panel = await screen.findByRole('dialog', { name: 'Pecan pie' });
@@ -1067,35 +1066,18 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
     const dropColors = buildShopTheme('#2F5D8A');
     const css = () => [...document.querySelectorAll('style')].map((style) => style.textContent).join('\n');
 
-    it('colors only the top strip before the drop opens, even with the baker’s own News', async () => {
+    it('keeps the shop’s own colors before the drop opens', async () => {
       const data = cookieShop();
       show({ ...data, drops: [drop({ state: 'upcoming', opensOn: '2026-12-02', theme: dropColors })] }, { colorScheme, shopId: SHOP });
-      const strip = await screen.findByRole('status', { name: 'News' });
-      expect(strip.style.getPropertyValue('--bd-color-accent')).toBe(dropColors.roles[colorScheme].accent);
-      expect(strip.style.getPropertyValue('--bd-color-text-on-accent')).toBe(dropColors.roles[colorScheme].textOnAccent);
+      await screen.findByRole('region', { name: 'Holiday pies' });
       expect(css()).not.toContain(`--bd-color-accent: ${dropColors.roles[colorScheme].accent}`);
     });
 
     it('paints the whole page in the drop’s colors while it is open', async () => {
-      show({ ...noNews(), drops: [drop({ theme: dropColors })] }, { colorScheme, shopId: SHOP });
-      const strip = await screen.findByRole('status', { name: 'News' });
-      expect(strip.style.getPropertyValue('--bd-color-accent')).toBe('');
+      show({ ...cookieShop(), drops: [drop({ theme: dropColors })] }, { colorScheme, shopId: SHOP });
+      await screen.findByRole('region', { name: 'Holiday pies' });
       await waitFor(() => expect(css()).toContain(`--bd-color-accent: ${dropColors.roles[colorScheme].accent}`));
     });
-  });
-
-  it('keeps the baker’s own News banner over the automatic drop line', async () => {
-    const data = cookieShop();
-    show({ ...data, shop: { ...data.shop, announcement: 'Closed Thanksgiving week' }, drops: [drop({})] });
-    expect(await screen.findByRole('status', { name: 'News' })).toHaveTextContent('Closed Thanksgiving week');
-  });
-
-  it('lets a customer close the News banner, and keeps it closed for that message in this tab', async () => {
-    show(cookieShop());
-    await screen.findByRole('status', { name: 'News' });
-    await userEvent.click(screen.getByRole('button', { name: 'Close news' }));
-    await waitFor(() => expect(screen.queryByRole('status', { name: 'News' })).not.toBeInTheDocument());
-    expect(window.sessionStorage.getItem('bakedesk:newsClosed')).toContain('Closed Thanksgiving week');
   });
 
   it('searches and filters an open drop’s menu like the usual menu', async () => {
@@ -1155,7 +1137,10 @@ describe('Reviews and Gallery (SF-R10, SF-R03)', () => {
     ['dark', '#2255AA'],
   ] as const)('shows picked reviews and the gallery after About, before Policies (%s mode)', async (colorScheme, accent) => {
     show(reviewShop(), { colorScheme, accent });
-    const reviews = await screen.findByRole('region', { name: 'What customers are saying' });
+    const reviews = await screen.findByRole('region', { name: 'Reviews' });
+    const heading = within(reviews).getByRole('heading', { level: 2, name: 'Reviews' });
+    const eyebrow = within(reviews).getByText('What people are saying');
+    expect(eyebrow.nextElementSibling).toBe(heading);
     expect(within(reviews).getByRole('img', { name: '5 of 5 stars' })).toBeInTheDocument();
     expect(within(reviews).getByText('Best bread in town')).toBeInTheDocument();
     expect(within(reviews).getByText(LONG)).toBeInTheDocument();
@@ -1166,7 +1151,7 @@ describe('Reviews and Gallery (SF-R10, SF-R03)', () => {
       'Featured items',
       'Menu',
       'About',
-      'What customers are saying',
+      'Reviews',
       'From the bakery',
       'Policies',
       'FAQ',
@@ -1194,7 +1179,7 @@ describe('Reviews and Gallery (SF-R10, SF-R03)', () => {
       ['Featured items', 'Baker’s picks', 'heart'],
       ['Menu', 'Everything we bake', 'chef-hat'],
       ['About', 'Our story', 'book'],
-      ['What customers are saying', 'Reviews', 'message'],
+      ['Reviews', 'What people are saying', 'message'],
       ['From the bakery', 'Gallery', 'photo'],
       ['FAQ', 'Good to know', 'help-circle'],
     ];
@@ -1298,7 +1283,7 @@ describe('Reviews and Gallery (SF-R10, SF-R03)', () => {
     data.gallery = [];
     show(data);
     expect(await screen.findByRole('region', { name: 'Menu' })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'What customers are saying' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Reviews' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'From the bakery' })).not.toBeInTheDocument();
   });
 
@@ -1331,5 +1316,163 @@ describe('Reviews and Gallery (SF-R10, SF-R03)', () => {
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Your review' }), 'Yum');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send review' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Please wait a minute');
+  });
+});
+
+describe('Farmstand on the storefront (FS-03)', () => {
+  const inTwoHours = () => new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+  const standShop = (openUntil = inTwoHours()): StorefrontData => {
+    const data = fullShop();
+    data.farmstand = {
+      openUntil,
+      location: 'End of the driveway, 12 Mill Rd',
+      photoUrl: 'https://example.com/stand.jpg',
+      items: [
+        { good: good({ goodId: 'f1', name: 'Sourdough', price: 900 }), status: 'available', qty: null },
+        { good: good({ goodId: 'f2', name: 'Eggs', price: 600 }), status: 'available', qty: 3 },
+        { good: good({ goodId: 'f3', name: 'Honey', price: 1200 }), status: 'sold_out', qty: null },
+        { good: good({ goodId: 'f4', name: 'Jam', price: 800 }), status: 'coming_soon', qty: null },
+        { good: good({ goodId: 'f5', name: LONG, price: 500 }), status: 'available', qty: 0 },
+      ],
+    };
+    return data;
+  };
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('shows the farmstand after the menu with its small round photo and where to find it (%s mode)', async (colorScheme, accent) => {
+    const { container } = show(standShop(), { colorScheme, accent });
+    const stand = await screen.findByRole('region', { name: 'Farmstand' });
+    const heading = within(stand).getByRole('heading', { level: 2, name: 'Farmstand' });
+    expect(within(stand).getByText('First come, first served').nextElementSibling).toBe(heading);
+    const photo = stand.querySelector('img[src^="https://example.com/stand.jpg"]');
+    expect(photo).toHaveAttribute('alt', '');
+    expect(await within(stand).findByText('End of the driveway, 12 Mill Rd')).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent).slice(0, 4)).toEqual([
+      'Featured items',
+      'Menu',
+      'Farmstand',
+      'About',
+    ]);
+    expect(container.querySelector('[data-decor="farmstand"] svg')).toHaveClass('tabler-icon-building-store');
+  });
+
+  it('says it is open and until when, then that it is closed', async () => {
+    const openUntil = inTwoHours();
+    const time = new Date(openUntil).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, ' ');
+    const view = show(standShop(openUntil));
+    expect(await screen.findByText(`Open now until ${time}`)).toBeInTheDocument();
+    view.unmount();
+    show(standShop(new Date(Date.now() - 60_000).toISOString()));
+    expect(await screen.findByText('Closed right now. Come back soon!')).toBeInTheDocument();
+  });
+
+  it('marks each good sold out, coming soon or how many are left, all bought in person only', async () => {
+    show(standShop());
+    const stand = await screen.findByRole('region', { name: 'Farmstand' });
+    await within(stand).findByText('Sourdough');
+    expect(within(stand).getAllByText('Buy in person only')).toHaveLength(5);
+    expect(within(stand).getByText('3 left')).toBeInTheDocument();
+    expect(within(stand).getAllByText('Sold out')).toHaveLength(2);
+    expect(within(stand).getByText('Coming soon')).toBeInTheDocument();
+    expect(within(stand).getByText(LONG)).toBeInTheDocument();
+    expect(within(stand).queryByRole('link')).toBeNull();
+    expect(within(stand).queryByRole('button')).toBeNull();
+    expect(within(stand).queryByText('View item')).toBeNull();
+  });
+
+  it('jumps to the farmstand from its header link, between Menu and About', async () => {
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+    show(standShop());
+    const nav = await screen.findByRole('navigation', { name: 'On this page' });
+    const labels = within(nav).getAllByRole('button').map((b) => b.textContent);
+    expect(labels.slice(labels.indexOf('Menu'), labels.indexOf('Menu') + 3)).toEqual(['Menu', 'Farmstand', 'About']);
+    await userEvent.click(within(nav).getByRole('button', { name: 'Farmstand' }));
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(screen.getByRole('region', { name: 'Farmstand' }));
+  });
+
+  it.each(['light', 'dark'] as const)('shows the farmstand banner at the top and jumps to the farmstand (BANNER-02, %s mode)', async (colorScheme) => {
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+    show(standShop(), { colorScheme, accent: '#2255AA' });
+    const banner = await screen.findByRole('status', { name: 'Farmstand' });
+    expect(banner).toHaveTextContent('Farmstand is currently open!');
+    expect(within(banner).queryByRole('button', { name: /Close/ })).toBeNull();
+    await userEvent.click(within(banner).getByRole('button', { name: 'Farmstand is currently open!' }));
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(screen.getByRole('region', { name: 'Farmstand' }));
+  });
+
+  it('says the farmstand is closed once its closing time has passed', async () => {
+    show(standShop(new Date(Date.now() - 60 * 1000).toISOString()));
+    expect(await screen.findByRole('status', { name: 'Farmstand' })).toHaveTextContent('Farmstand is closed, come back soon!');
+  });
+
+  it('leaves the farmstand, its link and its icon out when the shop sends none', async () => {
+    const { container } = show(fullShop());
+    const nav = await screen.findByRole('navigation', { name: 'On this page' });
+    expect(within(nav).queryByRole('button', { name: 'Farmstand' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Farmstand' })).toBeNull();
+    expect(container.querySelector('[data-decor="farmstand"]')).toBeNull();
+  });
+});
+
+describe('Visible sections (VIS-01)', () => {
+  const allShop = (): StorefrontData => {
+    const data = fullShop();
+    data.gallery = [1, 2, 3].map((n) => ({ goodName: `Loaf ${n}`, imageUrl: `https://example.com/g${n}.jpg` }));
+    return data;
+  };
+  const headings = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+  const jumpLabels = async () =>
+    within(await screen.findByRole('navigation', { name: 'On this page' }))
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+
+  it.each([
+    ['featured', 'Featured items', 'Featured items', 'featured'],
+    ['menu', 'Menu', 'Menu', 'menu'],
+    ['about', 'About', 'About', 'about'],
+    ['gallery', 'From the bakery', null, 'gallery'],
+    ['policies', 'Policies', null, null],
+    ['faq', 'FAQ', 'FAQ', 'faq'],
+  ] as const)('hides %s, its jump link and its icon when switched off', async (key, heading, jump, decor) => {
+    const data = allShop();
+    data.shop.sections = { ...data.shop.sections, [key]: false };
+    const { container } = show(data, { colorScheme: 'dark' });
+    await screen.findByRole('heading', { level: 1 });
+    expect(headings()).not.toContain(heading);
+    if (jump) expect(await jumpLabels()).not.toContain(jump);
+    if (decor) expect(container.querySelector(`[data-decor="${decor}"]`)).toBeNull();
+  });
+
+  it('shows everything for an older shop script that sends no sections', async () => {
+    const data = allShop();
+    const oldShop: Partial<StorefrontData['shop']> = { ...data.shop };
+    delete oldShop.sections;
+    show({ ...data, shop: oldShop } as unknown as StorefrontData);
+    await screen.findByRole('heading', { level: 1 });
+    expect(headings()).toEqual(expect.arrayContaining(['Featured items', 'Menu', 'About', 'From the bakery', 'Policies', 'FAQ']));
+  });
+
+  const pies = (state: PublicDrop['state']): PublicDrop => ({
+    dropId: 'd1', name: 'Holiday pies', message: '', state, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07',
+    goods: [good({ goodId: 'p1', name: 'Pecan pie', price: 2600 })], photoUrl: '', featured: [], theme: null,
+  });
+
+  it('still shows an open drop’s goods with Menu switched off', async () => {
+    const data = allShop();
+    data.shop.sections = { ...data.shop.sections, menu: false };
+    show({ ...data, drops: [pies('open')] });
+    const menu = await screen.findByRole('region', { name: 'Menu' });
+    expect(within(menu).getByRole('link', { name: /Pecan pie/ })).toBeInTheDocument();
+  });
+
+  it('hides the Coming soon drop when switched off, and keeps the usual hero', async () => {
+    const data = allShop();
+    data.shop.sections = { ...data.shop.sections, upcomingDrop: false };
+    show({ ...data, drops: [pies('upcoming')] });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Small-batch bakes' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Holiday pies' })).toBeNull();
+    expect(await jumpLabels()).not.toContain('Coming soon');
   });
 });

@@ -9,6 +9,7 @@ export const ROUTE_PATHS = [
   'admin/orders/new',
   'admin/order',
   'admin/order/edit',
+  'admin/farmstand',
   'admin/schedule',
   'admin/schedule/drops',
   'admin/schedule/drops/new',

@@ -53,7 +53,7 @@ describe('drop hero (DR-01, SF-R08)', () => {
     );
     const hero = screen.getByRole('region', { name: 'Holiday pies' });
     expect(within(hero).getByRole('heading', { level: 1, name: 'Holiday pies' })).toBeInTheDocument();
-    expect(hero).toHaveTextContent('Now taking orders');
+    expect(within(hero).getByText('Now taking orders')).toHaveClass('mantine-Badge-label');
     expect(hero).toHaveTextContent('Order early!');
     const facts = within(hero).getByRole('list', { name: 'Good to know' });
     expect(within(facts).getAllByRole('listitem').map((item) => item.textContent)).toEqual([

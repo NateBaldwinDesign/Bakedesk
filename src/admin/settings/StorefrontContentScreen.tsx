@@ -25,6 +25,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconArrowDown, IconArrowUp, IconExternalLink, IconPlus } from '@tabler/icons-react';
 import { ApiError, friendlyError } from '../../api/client';
 import { EditPage, type EditPageSave } from '../../components/EditPage';
+import { SectionSwitch, sectionShown, VisibleSections } from './SectionSwitch';
 import { useOnline } from '../../components/OfflineBanner';
 import type { SettingsData } from '../../logic/contracts';
 import type { FaqData, FaqRecord } from '../../logic/setupContracts';
@@ -102,7 +103,6 @@ function detailsValues(data: SettingsData) {
     heroLogoOn: values.hero_logo_on === 'TRUE',
     heroLogoShape: heroLogoShapeOf(values.hero_logo_shape),
     leadTimeDays: savedLeadTime(values.lead_time_days),
-    ctaOn: notOff(values.cta_on),
     ctaTitle: values.cta_title ?? '',
     ctaText: values.cta_text ?? '',
     ctaButton: values.cta_button ?? '',
@@ -111,10 +111,6 @@ function detailsValues(data: SettingsData) {
     deliveryOn: values.delivery_on === 'TRUE',
     terms: values.terms_text ?? '',
     termsRequired: values.terms_required === 'TRUE',
-    bannerText: values.announcement_text ?? '',
-    bannerOn: values.announcement_on === 'TRUE',
-    bannerFrom: values.announcement_from ?? '',
-    bannerUntil: values.announcement_until ?? '',
   };
 }
 
@@ -155,7 +151,7 @@ function LogoColorChoice({ mode, form }: { mode: 'light' | 'dark'; form: Details
   );
 }
 
-/* ---------- Top of the storefront, banner, policies, ordering and the special request panel ---------- */
+/* ---------- Top of the storefront, policies, ordering and the special request panel ---------- */
 
 function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   const queryClient = useQueryClient();
@@ -169,8 +165,6 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       leadTimeDays: (value) =>
         typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 365 ? null : 'Add a number of days, 0 or more',
       location: (value, all) => (all.showLocation && value.trim() === '' ? 'Add your town, or turn the location off' : null),
-      bannerUntil: (value, all) => (value && all.bannerFrom && value < all.bannerFrom ? 'Pick a day on or after the first day' : null),
-      bannerText: (value, all) => (all.bannerOn && value.trim() === '' ? 'Add the banner text, or turn the banner off' : null),
     },
   });
 
@@ -186,10 +180,6 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         delivery_on: details.deliveryOn ? 'TRUE' : 'FALSE',
         terms_text: details.terms,
         terms_required: details.termsRequired ? 'TRUE' : 'FALSE',
-        announcement_text: details.bannerText.trim(),
-        announcement_on: details.bannerOn ? 'TRUE' : 'FALSE',
-        announcement_from: details.bannerFrom,
-        announcement_until: details.bannerUntil,
         header_name_on: details.headerNameOn ? 'TRUE' : 'FALSE',
         header_logo: details.headerLogo,
         header_logo_dark: details.headerLogoDark,
@@ -206,7 +196,6 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         hero_logo_on: details.heroLogoOn ? 'TRUE' : 'FALSE',
         hero_logo_shape: details.heroLogoShape,
         lead_time_days: String(details.leadTimeDays),
-        cta_on: details.ctaOn ? 'TRUE' : 'FALSE',
         cta_title: details.ctaTitle.trim(),
         cta_text: details.ctaText.trim(),
         cta_button: details.ctaButton.trim(),
@@ -228,6 +217,7 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       }}
     >
       <Stack gap="section">
+        <VisibleSections shopId={shopId} />
         <Stack gap="sm" component="section" aria-label="Header">
           <Title order={2} size="h4">
             Header
@@ -333,30 +323,9 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         <ShopHero shopId={shopId} data={data} />
         <Stack gap="sm">
           <Title order={2} size="h4">
-            News banner
-          </Title>
-          <Textarea
-            label="Banner text"
-            description="A short note across the top of your shop, like holiday hours or a new menu."
-            autosize
-            minRows={2}
-            maxLength={280}
-            {...form.getInputProps('bannerText')}
-          />
-          <Switch label="Show the banner on your shop" {...form.getInputProps('bannerOn', { type: 'checkbox' })} />
-          <Text size="sm" c="dimmed">
-            Optional: pick the days it shows. It hides itself after the last day, so you don’t have to remember.
-          </Text>
-          <Group grow align="flex-start">
-            <TextInput label="Show from" type="date" {...form.getInputProps('bannerFrom')} />
-            <TextInput label="Show until" type="date" min={form.values.bannerFrom || undefined} {...form.getInputProps('bannerUntil')} />
-          </Group>
-        </Stack>
-
-        <Stack gap="sm">
-          <Title order={2} size="h4">
             Policies
           </Title>
+          <SectionSwitch shopId={shopId} settingKey="section_policies_on" />
           <Textarea
             label="Policies"
             description="Pickup, payment, cancellations, allergies: anything customers should know before ordering. Leave it blank to hide Policies on the storefront."
@@ -414,8 +383,8 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
             A box near the bottom of your storefront that sends customers to your contact details. It only shows when you
             add an email, phone or social link under Brand. Leave a field blank to keep the wording shown in grey.
           </Text>
-          <Switch label="Show the special request panel" {...form.getInputProps('ctaOn', { type: 'checkbox' })} />
-          {form.values.ctaOn && (
+          <SectionSwitch shopId={shopId} settingKey="cta_on" label="Show the special request panel" />
+          {sectionShown(values, 'cta_on') && (
             <>
               <TextInput
                 label="Panel heading"
@@ -567,6 +536,7 @@ function FaqSection({ shopId }: { shopId: string }) {
       <Title order={2} size="h4">
         Questions and answers (FAQ)
       </Title>
+      <SectionSwitch shopId={shopId} settingKey="section_faq_on" />
       {faq.isPending && (
         <Stack gap="sm" aria-label="Loading your questions">
           <Skeleton height={72} />

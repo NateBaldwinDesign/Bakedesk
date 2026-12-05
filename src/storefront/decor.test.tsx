@@ -114,6 +114,10 @@ describe('storefront label and separator colors', () => {
     return match?.[1] ?? '';
   };
 
+  it('makes the farmstand banner about 8 px taller than the old News strip (BANNER-02)', () => {
+    expect(ruleFor('.strip')).toContain('padding-block: calc(var(--mantine-spacing-xs) + 0.25rem)');
+  });
+
   it('keeps hero eyebrows in the label color (secondary color when chosen), like other eyebrows', () => {
     expect(ruleFor('.eyebrow')).toContain('var(--bd-color-label-text)');
     expect(ruleFor('.eyebrowAccent')).not.toContain('color:');

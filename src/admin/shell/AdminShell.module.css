@@ -27,6 +27,25 @@
   white-space: nowrap;
 }
 
+/* "View storefront" is just its icon below 400 px wide, and just its words above. */
+.storefrontLink {
+  flex: none;
+}
+
+.storefrontIcon {
+  display: none;
+
+  @media (max-width: 25em) {
+    display: block;
+  }
+}
+
+.storefrontText {
+  @media (max-width: 25em) {
+    display: none;
+  }
+}
+
 /* Frosted in the chrome color, like Safari's own bar; the element selector beats Mantine's own background. */
 header.header {
   background-color: color-mix(in srgb, var(--bd-chrome) 85%, transparent);
@@ -36,6 +55,8 @@ header.header {
 
 /* The footer itself is see-through; only the pill inside it can be tapped, so content under the gaps stays reachable. */
 footer.footer {
+  /* Our configured height already includes the safe area; Mantine otherwise adds it again. */
+  height: var(--app-shell-footer-height);
   /* Above the ContentBusy loading overlay (150), below sheets and dialogs (200). */
   z-index: 160;
   background: none;
@@ -53,6 +74,11 @@ footer.footer {
   margin-inline: auto;
   padding-inline: var(--mantine-spacing-xs);
   border-radius: 62.5rem;
+
+  /* Six tabs keep their one-line labels on a 390 px phone. */
+  @media (max-width: 25em) {
+    padding-inline: 0.25rem;
+  }
   background-color: color-mix(in srgb, var(--bd-color-surface-floating) 88%, transparent);
   -webkit-backdrop-filter: saturate(1.6) blur(1.25rem);
   backdrop-filter: saturate(1.6) blur(1.25rem);

@@ -3,7 +3,7 @@
  * as the page's H1, its message, its dates as quick facts, a button down to its goods, and the drop photo (or the
  * shop's cover) beside the words. The dates come from the drop itself, so they are always right (K10).
  */
-import { Button, Group, Text, Title } from '@mantine/core';
+import { Badge, Button, Group, Text, Title } from '@mantine/core';
 import { IconClock, IconMapPin, IconShoppingBag } from '@tabler/icons-react';
 import { longDate } from '../components/dates/formatDate';
 import type { HeroLogoShape, PublicDrop } from '../logic/storefrontContracts';
@@ -17,13 +17,6 @@ export function dropDates(drop: PublicDrop): string {
   return drop.state === 'open'
     ? `Order by ${longDate(drop.closesOn)} · Pickup ${longDate(drop.pickupDate)}`
     : `Orders open ${longDate(drop.opensOn)} · Pickup ${longDate(drop.pickupDate)}`;
-}
-
-/** The short line in the top strip while a drop is showing, when the baker has no News of her own. */
-export function dropNews(drop: PublicDrop): string {
-  return drop.state === 'open'
-    ? `${drop.name} is open · Order by ${longDate(drop.closesOn)}`
-    : `${drop.name} · Orders open ${longDate(drop.opensOn)}`;
 }
 
 export function DropHero({
@@ -64,7 +57,9 @@ export function DropHero({
         <div className={classes.heroGrid} data-photo={photo ? '' : undefined}>
           <div className={classes.heroWords}>
             <HeroArc size="narrow" icons={heroIcons} />
-            <Text className={`${classes.eyebrow} ${classes.eyebrowAccent}`}>Now taking orders</Text>
+            <Badge size="lg" variant="light" className={classes.heroBadge}>
+              Now taking orders
+            </Badge>
             <Title order={1} id="drop-hero-title" className={`${classes.display} ${classes.heroTitle}`}>
               {drop.name}
             </Title>

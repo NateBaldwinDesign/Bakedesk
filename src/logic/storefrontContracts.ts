@@ -3,6 +3,7 @@
  * carries only what customers may see: never internal notes, recipes, payment handles or other customers.
  */
 import { heroIconsSchema } from './heroIcons';
+import { FARMSTAND_STATUSES } from './farmstandStatus';
 import { z } from 'zod';
 import type { DateProblem } from './availability';
 import { hexColorSchema, shopThemeSchema } from './contracts';
@@ -124,6 +125,37 @@ export type HeaderLogo = (typeof HEADER_LOGOS)[number];
 
 export const socialLinkSchema = z.object({ label: z.string(), url: z.string() });
 
+/** Which storefront sections show (VIS-01). Reviews and Have any requests? keep their own switches; hero and footer always show. */
+export const storefrontSectionsSchema = z.object({
+  upcomingDrop: z.boolean().default(true),
+  featured: z.boolean().default(true),
+  menu: z.boolean().default(true),
+  about: z.boolean().default(true),
+  gallery: z.boolean().default(true),
+  policies: z.boolean().default(true),
+  faq: z.boolean().default(true),
+});
+export type StorefrontSections = z.infer<typeof storefrontSectionsSchema>;
+
+/**
+ * The farmstand customers see (FS-01): bought in person only, so there is nothing to order. The storefront compares
+ * `openUntil` with the device clock, so a cached copy never shows it open after closing time.
+ */
+export const publicFarmstandSchema = z.object({
+  /** ISO time it closes itself; blank when closed. */
+  openUntil: z.string().default(''),
+  location: z.string().default(''),
+  photoUrl: z.string().default(''),
+  items: z.array(
+    z.object({
+      good: publicGoodSchema,
+      status: z.enum(FARMSTAND_STATUSES),
+      qty: z.number().int().min(0).nullable().default(null),
+    }),
+  ),
+});
+export type PublicFarmstand = z.infer<typeof publicFarmstandSchema>;
+
 export const storefrontDataSchema = z.object({
   shop: z.object({
     name: z.string(),
@@ -146,8 +178,12 @@ export const storefrontDataSchema = z.object({
     ctaButton: z.string().default(''),
     /** SF-R10: the Customer reviews section and its Write a review button. Off for older shop scripts. */
     reviewsOn: z.boolean().default(false),
-    /** Blank when the announcement is off. */
-    announcement: z.string(),
+    /** The retired News banner (BANNER-02, D-157): always blank now; kept so older copies still read. */
+    announcement: z.string().default(''),
+    /** Visible sections (VIS-01, D-158). Every section shows for older shop scripts. */
+    sections: storefrontSectionsSchema.default({
+      upcomingDrop: true, featured: true, menu: true, about: true, gallery: true, policies: true, faq: true,
+    }),
     paused: z.boolean(),
     currency: z.string(),
     logoUrl: z.string(),
@@ -183,6 +219,8 @@ export const storefrontDataSchema = z.object({
   ordering: orderingSchema,
   /** The drop the storefront is about: at most one since DR-01 (open first, else the next). Missing from older shop scripts. */
   drops: z.array(publicDropSchema).optional(),
+  /** The farmstand (FS-01, D-155); null when the baker has it off or it has no goods, and for older shop scripts. */
+  farmstand: publicFarmstandSchema.nullable().default(null),
 });
 export type StorefrontData = z.infer<typeof storefrontDataSchema>;
 

@@ -12,6 +12,7 @@ import { SheetSave } from '../../components/SheetSave';
 import { GALLERY_MAX, GALLERY_MIN, type GalleryItem, type GalleryListData } from '../../logic/galleryContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useGoods } from '../goods/goodsApi';
+import { SectionSwitch } from './SectionSwitch';
 import { addGalleryPhoto, galleryKey, removeGalleryPhoto, useGallery } from './galleryApi';
 import { saveQueue } from '../sync/saveQueue';
 import { patch, useInstantSave } from '../sync/useInstantSave';
@@ -212,6 +213,7 @@ export function GallerySection({ shopId }: { shopId: string }) {
       <Title order={2} size="h4" id="gallery-title">
         Gallery
       </Title>
+      <SectionSwitch shopId={shopId} settingKey="section_gallery_on" />
       <Text size="sm" c="dimmed">
         {GALLERY_MIN} to {GALLERY_MAX} photos shown just before your FAQ, each named after one of your goods. The gallery shows once at least{' '}
         {GALLERY_MIN} are on your menu.

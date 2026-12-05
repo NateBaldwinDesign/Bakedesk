@@ -1,5 +1,12 @@
 # Changelog
 
+## Shop script 0.73.0
+
+- The **Farmstand**: a new admin page to list goods for the farm stand with Available, Sold out or Coming soon and an optional count, a small photo, where to find it and a usual closing time. One tap opens or closes it; it closes itself at the closing time, and no one gets reminders (FS-01, FS-02, FS-03, D-155). The storefront shows a Farmstand section after the menu, marked **Buy in person only**.
+- The banner across the top of the storefront now only says whether the farmstand is open or closed; the News banner is gone, and an open drop shows a **Now taking orders** badge in its hero instead (BANNER-02, D-157).
+- **Visible sections**: every storefront section has a **Show on storefront** switch, also gathered under **Settings > Storefront content** (VIS-01, D-158).
+- Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed: saving adds the settings.
+
 ## Shop script 0.72.0
 
 - An SVG header logo can be shown in one color the baker picks, one for light mode and one for dark mode, under **Settings > Storefront content > Header** (SF-HEADER-03, D-152). The app saves a small outline of each SVG logo when it's uploaded, so add an SVG logo again under **Settings > Brand** if it was added before this update. Paste the new script and update the deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed: saving adds the settings.

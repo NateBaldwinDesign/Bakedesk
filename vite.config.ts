@@ -40,6 +40,14 @@ export default defineConfig({
   build: {
     manifest: true,
     target: 'es2022',
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // Every page loads zod and the shared contracts together, so keep them in one file.
+          groups: [{ name: 'schemas', test: /[\\/](zod[\\/]|src[\\/]logic[\\/]contracts\.ts)/ }],
+        },
+      },
+    },
   },
   plugins: [
     react(),

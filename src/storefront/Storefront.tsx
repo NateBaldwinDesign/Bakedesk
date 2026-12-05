@@ -8,29 +8,25 @@ import {
   Button,
   Chip,
   CloseButton,
-  Collapse,
   Group,
-  Image,
   Paper,
   Rating,
+  Image,
   SimpleGrid,
   Stack,
   Text,
   TextInput,
   Title,
-  useComputedColorScheme,
+  UnstyledButton,
 } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
-import { z } from 'zod';
-import { IconSearch } from '@tabler/icons-react';
+import { IconBuildingStore, IconSearch } from '@tabler/icons-react';
+import { farmstandBannerText } from '../logic/farmstandStatus';
 import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
-import { readSessionJson, writeSessionJson } from '../storage';
 import type { PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
-import type { ShopTheme } from '../logic/contracts';
-import { useHighContrast } from '../theme/contrast';
-import { bakedeskVariables, STATUS_COLOR } from '../theme/shopTheme';
-import { DropHero, dropDates, dropNews } from './DropHero';
+import { STATUS_COLOR } from '../theme/shopTheme';
+import { DropHero, dropDates } from './DropHero';
 import { RequestBar } from './RequestBar';
 import { useCart } from './useCart';
 import { addToCart, addToDropCart } from './cart';
@@ -47,15 +43,18 @@ import classes from './Storefront.module.css';
 import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
 import { usePreloadStorefrontCode } from './usePreloadStorefrontCode';
 import { BakeryLoader } from '../components/BakeryLoader';
+import { useFarmstandOpen } from './useFarmstandOpen';
 import { DecorSides, decorSides, SectionIcon, Separator, useDecorParallax, type DecorKey } from './decor';
 
 const GoodSheet = lazy(() => import('./GoodSheet').then((module) => ({ default: module.GoodSheet })));
+const FarmstandBody = lazy(() => import('./Farmstand'));
 const ReviewForm = lazy(() => import('./ReviewForm').then((module) => ({ default: module.ReviewForm })));
 
 const SECTION_IDS = {
   drop: 'drop',
   featured: 'featured',
   menu: 'menu',
+  farmstand: 'farmstand',
   about: 'about',
   reviews: 'reviews',
   gallery: 'gallery',
@@ -67,16 +66,39 @@ const SECTION_IDS = {
  * A section of the page: a script label over a large heading (SF-R01, SF-C2-01). The heading's words also name the
  * section's link. Sections in the zigzag get a large faint icon to one side.
  */
-function Section({ id, title, eyebrow, children }: { id?: string; title: string; eyebrow?: string; children: ReactNode }) {
+function Section({
+  id,
+  title,
+  eyebrow,
+  photo,
+  children,
+}: {
+  id?: string;
+  title: string;
+  eyebrow?: string;
+  /** A small round photo beside the heading (the farmstand's). */
+  photo?: ReactNode;
+  children: ReactNode;
+}) {
+  const head = (
+    <div className={classes.sectionHead}>
+      {eyebrow && <Text className={classes.eyebrow}>{eyebrow}</Text>}
+      <Title order={2} className={`${classes.display} ${classes.sectionTitle}`}>
+        {title}
+      </Title>
+    </div>
+  );
   return (
     <Stack component="section" id={id} gap="md" className={classes.section} aria-label={title} {...(id ? { [NAV_TARGET]: '' } : {})}>
       <SectionIcon decorKey={id} />
-      <div className={classes.sectionHead}>
-        {eyebrow && <Text className={classes.eyebrow}>{eyebrow}</Text>}
-        <Title order={2} className={`${classes.display} ${classes.sectionTitle}`}>
-          {title}
-        </Title>
-      </div>
+      {photo ? (
+        <div className={`${classes.sectionHead} ${classes.headWithPhoto}`}>
+          {photo}
+          {head}
+        </div>
+      ) : (
+        head
+      )}
       {children}
     </Stack>
   );
@@ -116,35 +138,20 @@ function Prose({ children, lead = false }: { children: string; lead?: boolean })
   return <Text className={lead ? `${classes.prose} ${classes.lead}` : classes.prose}>{children}</Text>;
 }
 
-const NEWS_CLOSED_KEY = 'newsClosed';
-
 /**
- * The News banner (K4): a thin accent strip across the very top of the page that scrolls away with it (D-098).
- * Customers can close it; it slides shut so the page doesn't jump, and stays closed for that text in this tab (SF-07).
+ * The farmstand banner (K4, BANNER-02, D-157): a strip across the very top of the page that scrolls away with it
+ * (D-098) and only says whether the farmstand is open. Tapping it jumps down to the farmstand.
  */
-function AnnouncementStrip({ text, theme }: { text: string; theme: ShopTheme | null }) {
-  const [closed, setClosed] = useState(() => readSessionJson(NEWS_CLOSED_KEY, z.string()) === text);
-  const scheme = useComputedColorScheme('light');
-  const [highContrast] = useHighContrast();
-  // Before a drop opens, only this strip wears the drop's own colors (DR-02); high contrast keeps the shop's.
-  const style = theme && !highContrast ? bakedeskVariables(theme.roles[scheme]) : undefined;
-  const [gone, setGone] = useState(closed);
-  if (gone) return null;
-  const close = () => {
-    setClosed(true);
-    writeSessionJson(NEWS_CLOSED_KEY, text);
-  };
+function FarmstandBanner({ open }: { open: boolean }) {
   return (
-    <Collapse expanded={!closed} transitionDuration={250} onTransitionEnd={() => closed && setGone(true)}>
-      <div className={classes.strip} style={style} role="status" aria-label="News">
-        <Group className={classes.inner} gap="sm" wrap="nowrap" justify="space-between">
-          <Text size="sm" className={classes.stripText}>
-            {text}
-          </Text>
-          <CloseButton variant="transparent" aria-label="Close news" className={classes.stripClose} onClick={close} />
-        </Group>
+    <div className={classes.strip} role="status" aria-label="Farmstand">
+      <div className={classes.inner}>
+        <UnstyledButton className={classes.stripButton} onClick={() => jumpTo(SECTION_IDS.farmstand)}>
+          <IconBuildingStore size={18} stroke={1.75} aria-hidden="true" className={classes.stripIcon} />
+          <span className={classes.stripText}>{farmstandBannerText(open)}</span>
+        </UnstyledButton>
       </div>
-    </Collapse>
+    </div>
   );
 }
 
@@ -351,7 +358,7 @@ function Reviews({ shopId, reviews }: { shopId: string; reviews: StorefrontData[
     setOpened(true);
   };
   return (
-    <Section id={SECTION_IDS.reviews} title="What customers are saying" eyebrow="Reviews">
+    <Section id={SECTION_IDS.reviews} title="Reviews" eyebrow="What people are saying">
       {reviews.length > 0 && (
         <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing={GOOD_SPACING}>
           {reviews.map((review, index) => (
@@ -417,7 +424,7 @@ function FooterLine({ name, component }: { name: string; component?: 'footer' })
   return (
     <Group component={component} justify="space-between" wrap="nowrap">
       <Text size="sm" c="dimmed" className={classes.wrap}>
-        {name}
+        © {new Date().getFullYear()} {name}
       </Text>
       <Anchor component={Link} to="/admin" size="sm">
         Baker sign-in
@@ -536,6 +543,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   useDecorParallax();
   const goodLink = useGoodLink();
   const sheet = useGoodSheet();
+  const farmstandOpen = useFarmstandOpen(data?.farmstand?.openUntil ?? '');
 
   if (isPending) {
     return <BakeryLoader fullScreen label="Getting the menu ready…" />;
@@ -559,14 +567,24 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   }
 
   const { shop } = data;
+  // The baker's Visible sections (VIS-01, D-158). Hero and footer always show.
+  const { sections } = shop;
   // One drop at a time (DR-01). While it is open, it takes over the page's Featured items and Menu.
   const drop = data.drops?.[0];
   const openDrop = drop?.state === 'open' ? drop : undefined;
-  const upcomingDrop = drop?.state === 'upcoming' ? drop : undefined;
-  const featured = openDrop
-    ? openDrop.goods.filter((good) => openDrop.featured.includes(good.goodId))
-    : data.goods.filter((good) => good.featured);
+  const upcomingDrop = drop?.state === 'upcoming' && sections.upcomingDrop ? drop : undefined;
+  const featured = !sections.featured
+    ? []
+    : openDrop
+      ? openDrop.goods.filter((good) => openDrop.featured.includes(good.goodId))
+      : data.goods.filter((good) => good.featured);
+  // Menu off hides the everyday menu only: an open drop's goods always show (K14).
+  const menuShown = openDrop !== undefined || sections.menu;
   const menuCount = openDrop ? openDrop.goods.length : data.goods.length;
+  const hasAbout = sections.about && shop.aboutText.trim() !== '';
+  const hasPolicies = sections.policies && shop.policiesText.trim() !== '';
+  const hasFaq = sections.faq && data.faq.length > 0;
+  const hasGallery = sections.gallery && data.gallery.length > 0;
   const booked = bookedOrders(data.ordering);
   const actions = new Map(data.goods.map((good) => [good.goodId, goodAction(good, data.ordering, booked)]));
   // The baker's email and phone stay off the public page (D-130); only social links show.
@@ -574,17 +592,14 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const jumps = [
     { id: SECTION_IDS.drop, label: 'Coming soon', show: upcomingDrop !== undefined },
     { id: SECTION_IDS.featured, label: 'Featured items', show: featured.length > 0 },
-    { id: SECTION_IDS.menu, label: 'Menu', show: menuCount > 0 },
-    { id: SECTION_IDS.about, label: 'About', show: shop.aboutText.trim() !== '' },
+    { id: SECTION_IDS.menu, label: 'Menu', show: menuShown && menuCount > 0 },
+    { id: SECTION_IDS.farmstand, label: 'Farmstand', show: data.farmstand !== null },
+    { id: SECTION_IDS.about, label: 'About', show: hasAbout },
     { id: SECTION_IDS.reviews, label: 'Reviews', show: shop.reviewsOn && data.reviews.length > 0 },
-    { id: SECTION_IDS.faq, label: 'FAQ', show: data.faq.length > 0 },
+    { id: SECTION_IDS.faq, label: 'FAQ', show: hasFaq },
     { id: SECTION_IDS.contact, label: 'Contact', show: hasContact },
   ].filter((jump) => jump.show);
 
-  const hasAbout = shop.aboutText.trim() !== '';
-  const hasPolicies = shop.policiesText.trim() !== '';
-  const hasFaq = data.faq.length > 0;
-  const news = shop.announcement || (drop ? dropNews(drop) : '');
   const hasNotices = !online || shop.paused;
   const hasCta = hasContact && shop.ctaOn;
   const featuredGoods =
@@ -628,12 +643,14 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
     </Section>
   );
 
-  const shownDecor = new Set<DecorKey>(['menu']);
+  const shownDecor = new Set<DecorKey>();
+  if (menuShown) shownDecor.add('menu');
+  if (data.farmstand) shownDecor.add('farmstand');
   if (upcomingDrop) shownDecor.add('drop');
   if (featured.length > 0) shownDecor.add('featured');
   if (hasAbout) shownDecor.add('about');
   if (shop.reviewsOn) shownDecor.add('reviews');
-  if (data.gallery.length > 0) shownDecor.add('gallery');
+  if (hasGallery) shownDecor.add('gallery');
   if (hasFaq) shownDecor.add('faq');
   if (hasCta) shownDecor.add('cta');
 
@@ -654,15 +671,34 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
         {featuredGoods}
       </div>
     ),
-    <Fragment key="menu">
-      {openDrop
-        ? openDrop.goods.length > 0
-          ? <Menu data={data} actions={actions} drop={openDrop} />
-          : emptyMenu('The drop’s menu is being baked. Check back soon.')
-        : data.goods.length > 0
-          ? <Menu data={data} actions={actions} />
-          : emptyMenu('The menu is being baked. Check back soon.')}
-    </Fragment>,
+    menuShown && (
+      <Fragment key="menu">
+        {openDrop
+          ? openDrop.goods.length > 0
+            ? <Menu data={data} actions={actions} drop={openDrop} />
+            : emptyMenu('The drop’s menu is being baked. Check back soon.')
+          : data.goods.length > 0
+            ? <Menu data={data} actions={actions} />
+            : emptyMenu('The menu is being baked. Check back soon.')}
+      </Fragment>
+    ),
+    data.farmstand !== null && (
+      <Section
+        key="farmstand"
+        id={SECTION_IDS.farmstand}
+        title="Farmstand"
+        eyebrow="First come, first served"
+        photo={
+          data.farmstand.photoUrl ? (
+            <img src={photoAtWidth(data.farmstand.photoUrl, PHOTO_WIDTH.thumb)} alt="" loading="lazy" className={classes.farmstandPhoto} />
+          ) : undefined
+        }
+      >
+        <Suspense fallback={null}>
+          <FarmstandBody farmstand={data.farmstand} open={farmstandOpen} categories={data.categories} />
+        </Suspense>
+      </Section>
+    ),
     hasAbout && (
       <Section key="about" id={SECTION_IDS.about} title="About" eyebrow="Our story">
         <div className={shop.aboutImageUrl ? classes.about : undefined}>
@@ -674,7 +710,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
       </Section>
     ),
     shop.reviewsOn && <Reviews key="reviews" shopId={shopId} reviews={data.reviews} />,
-    data.gallery.length > 0 && <Gallery key="gallery" photos={data.gallery} />,
+    hasGallery && <Gallery key="gallery" photos={data.gallery} />,
     hasPolicies && (
       <Section key="policies" title="Policies">
         <div className={classes.readable}>
@@ -703,7 +739,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
 
   return (
     <DecorSides.Provider value={decorSides(shownDecor)}>
-      {news && <AnnouncementStrip text={news} theme={drop?.state === 'upcoming' ? drop.theme : null} />}
+      {data.farmstand !== null && <FarmstandBanner open={farmstandOpen} />}
       <StoreHeader
         name={shop.name}
         logoUrl={shop.headerLogoUrl ?? shop.logoUrl}
@@ -730,7 +766,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
         <StoreHero
           shop={shop}
           ordering={data.ordering}
-          menuId={menuCount > 0 ? SECTION_IDS.menu : undefined}
+          menuId={menuShown && menuCount > 0 ? SECTION_IDS.menu : undefined}
           aboutId={hasAbout ? SECTION_IDS.about : undefined}
         />
       )}

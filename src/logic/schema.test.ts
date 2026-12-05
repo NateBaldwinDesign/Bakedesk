@@ -36,6 +36,18 @@ describe('schema', () => {
     expect(defaultSettings(context).find((s) => s.key === 'admin_emails')).toEqual({ key: 'admin_emails', value: '', public: false });
   });
 
+  it('adds the farmstand rows and turns every storefront section on (FS-01, VIS-01)', () => {
+    const byKey = new Map(defaultSettings(context).map((s) => [s.key, s]));
+    for (const key of ['section_farmstand_on', 'section_upcoming_drop_on', 'section_featured_on', 'section_menu_on', 'section_about_on', 'section_gallery_on', 'section_policies_on', 'section_faq_on']) {
+      expect(byKey.get(key)).toEqual({ key, value: 'TRUE', public: true });
+    }
+    expect(byKey.get('farmstand_close_time')).toEqual({ key: 'farmstand_close_time', value: '18:00', public: false });
+    expect(byKey.get('farmstand_goods_json')).toEqual({ key: 'farmstand_goods_json', value: '[]', public: false });
+    for (const key of ['farmstand_open_until', 'farmstand_location', 'farmstand_photo_file_id']) {
+      expect(byKey.get(key)).toEqual({ key, value: '', public: false });
+    }
+  });
+
   it('finds missing columns by name, ignoring order, extra columns and stray spaces', () => {
     expect(missingColumns([' b ', 'extra', 'a'], ['a', 'b', 'c', 'd'])).toEqual(['c', 'd']);
     expect(missingColumns([], ['a'])).toEqual(['a']);

@@ -1209,6 +1209,60 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Compatibility:** Script 0.63.0, then run `setup`. Older scripts and cached themes have no secondary color, so labels stay gray. `THEME_GENERATOR_VERSION` 7, `schema_version` 12.
 - **Date:** 2026-12-07
 
+## D-160 Bundle trims for the farmstand work (FS-02, FS-03)
+- **Context:** The farmstand switch, the Farmstand section and the banner pushed the first-load sizes over budget (storefront 240 KB, invoice 210 KB).
+- **Decision:**
+  - The admin loads Mantine's modals provider only when a confirm dialog first opens.
+  - Zod schemas that only some pages need go in their own shared "schemas" chunk.
+  - The open/closed check and banner words (`src/logic/farmstandStatus.ts`) are split from the rest of the farmstand logic, so the storefront doesn't load the admin's list rules.
+  - Tried and dropped: loading the review cards later. The bundler then moved React DOM into a new chunk and the invoice page went over (211.1 KB).
+- **Result:** admin 213.2 / 240 KB, storefront 239.9 / 240 KB, invoice 210.0 / 210 KB. The storefront and invoice are at their limits; the next addition to either needs a trim first.
+- **Date:** 2026-12-11
+
+## D-159 One shop script version for the farmstand cards (FS-01 to VIS-01)
+- **Context:** The plan gave FS-01, BANNER-02 and VIS-01 a script version each (0.73, 0.74, 0.75). The script parts were all built in FS-01.
+- **Decision:** one script, 0.73.0, carries all of them, so the baker pastes and deploys once. No `setup` run: a new Settings row is added the first time it's saved, and blank rows read as their defaults.
+- **Date:** 2026-12-11
+
+## D-158 Visible sections (VIS-01)
+- **Context:** The owner wanted to turn storefront sections on and off, both from one list and from each section's own page.
+- **Decision:**
+  - One public Settings row per section: `section_upcoming_drop_on`, `section_featured_on`, `section_menu_on`, `section_farmstand_on`, `section_about_on`, `section_gallery_on`, `section_policies_on`, `section_faq_on`. Reviews keeps `reviews_on` and the special request panel keeps `cta_on`. Blank counts as on, so existing shops look the same.
+  - **Settings > Storefront content > Visible sections** lists all ten. The same switch, labelled **Show on storefront**, sits on each section's own page: Drops (coming soon drops), the Goods list (Featured items and Menu), the Farmstand tab, Brand > Our story (About), Reviews, and the Gallery, Policies, FAQ and special request parts of Storefront content.
+  - The switches save at once (instant save) and update the saved settings on screen, so both places always agree. The **Save storefront details** button no longer sends `cta_on`, so it can't undo a switch flipped a moment earlier.
+  - The script sends the list to the storefront (`shop.sections`); older scripts send none and everything shows.
+  - The hero and footer always show. An open drop's goods always show, even with Menu off (keeps K6). Turning Reviews off still stops new reviews, as before.
+- **Date:** 2026-12-11
+
+## D-157 The farmstand banner replaces the News banner; open drops get a badge (BANNER-02)
+- **Context:** The owner wanted the top strip only for the farmstand, a slightly taller strip, no banner the baker writes herself, and open drops marked in the hero instead of the strip.
+- **Decision:**
+  - The strip says "Farmstand is currently open!" or "Farmstand is closed, come back soon!". The whole strip is a button that scrolls to the Farmstand section. It can't be closed. It shows only when the Farmstand section shows.
+  - The strip is about 8 px taller (`calc(xs + 0.25rem)` padding top and bottom).
+  - An open drop's hero shows a **Now taking orders** badge. Drop colors now apply only while a drop is open; the strip no longer takes an upcoming drop's colors.
+  - The News banner fields are gone from Storefront content and `src/logic/banner.ts` is deleted. Old `announcement_*` rows stay in the Sheet untouched; the script sends a blank announcement.
+- **Owner approved:** the change to K4 in `docs/BAKER_MUST_KEEP.md`.
+- **Date:** 2026-12-11
+
+## D-156 The Farmstand tab and the top-bar switch (FS-02)
+- **Context:** The farmstand is a second way of selling, beside drops, and the owner wanted to open and close it in one tap without it getting in the way.
+- **Decision:**
+  - **Farmstand** is its own main admin tab (six tabs on phones).
+  - A **Farmstand switch** sits in the admin top bar: a labelled switch on wide screens, a small Open/Closed pill on phones. It saves at once.
+  - The Farmstand tab holds the same Open/Close control, **Show on storefront**, **Usual closing time** (picked from a list), a location line, a small photo and the farmstand items with a status and optional count.
+- **Date:** 2026-12-11
+
+## D-155 Farmstand data lives in Settings; open is checked against the clock (FS-01)
+- **Context:** The farmstand needs a short list of goods, an open/closed state that can't get stuck on "open", and no online buying (owner's choice: **Buy in person only**).
+- **Decision:**
+  - Settings rows, no new tab: `farmstand_goods_json` (good ID, status, optional count), `farmstand_open_until`, `farmstand_close_time` (default 18:00), `farmstand_location`, `farmstand_photo_file_id`, and the public `section_farmstand_on`.
+  - Opening sets **Open until** to today's usual closing time in the shop's time zone (the script works it out). Closing clears it. The storefront and admin treat the farmstand as open only while the device clock is before that time, so a stale or cached copy never says "open" after closing time. No reminders are sent.
+  - The storefront gets each item's photo, name and price from Goods, plus its status and count. Goods that are no longer Active with a set price are left out. Nothing can be ordered; each item shows **Buy in person only**.
+  - The farmstand photo is shown small beside the section heading, so it never competes with the goods' photos. The section's floating icon is the building-store icon.
+  - The section heading is **Farmstand**, with the eyebrow "First come, first served".
+- **Security:** only the signed-in baker can change the farmstand. The public reply holds only what the storefront shows; the script checks every status, count and good ID it saves.
+- **Date:** 2026-12-11
+
 ## D-154 Storefront bands always take turns (SF-C2-04)
 - **Context:** Only the bands after the menu took turns. The top band (notices, Coming soon, Featured items) was always shaded, the menu and the special request panel were always plain, and the footer was always shaded. Hiding a section left two bands of the same color touching, with nothing setting them apart.
 - **Decision (owner):** every band after the hero takes turns, the same way the section icons do (D-150). The first band after the plain hero is shaded (raised), the next plain, and so on through the menu, About, Reviews, Gallery, Policies, FAQ, the special request panel and the footer. Hidden sections drop out of the count.

@@ -66,6 +66,15 @@ export const uploadAboutPhoto = async (shopId: string, payload: SettingsUploadHe
 export const removeAboutPhoto = async (shopId: string) =>
   (await adminCall(shopId, 'settings.removeAboutPhoto', { schema: settingsDataSchema, payload: {} })).data;
 
+/** The farmstand's small photo link, or '' when Settings has none (FS-02). */
+export const farmstandPhotoUrl = (settings: Record<string, string>): string => photoUrl(settings.farmstand_photo_file_id);
+
+export const uploadFarmstandPhoto = async (shopId: string, payload: SettingsUploadHeroInput) =>
+  (await adminCall(shopId, 'settings.uploadFarmstandPhoto', { schema: settingsDataSchema, payload })).data;
+
+export const removeFarmstandPhoto = async (shopId: string) =>
+  (await adminCall(shopId, 'settings.removeFarmstandPhoto', { schema: settingsDataSchema, payload: {} })).data;
+
 /** No point retrying a refusal: an out-of-date shop script answers NOT_FOUND, a signed-out device UNAUTHORIZED. */
 const worthRetrying = (failures: number, error: unknown) =>
   !(error instanceof ApiError && (error.code === 'NOT_FOUND' || error.code === 'UNAUTHORIZED')) && failures < 1;

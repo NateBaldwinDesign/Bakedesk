@@ -56,6 +56,10 @@ describe('useStorefront', () => {
     await waitFor(() => expect(result.current.data).toBeDefined());
     expect(result.current.data?.shop).toMatchObject({ heroText: '', ctaTitle: '', ctaText: '', ctaButton: '', ctaOn: true });
     expect(result.current.data?.tags).toEqual([]);
+    expect(result.current.data?.farmstand).toBeNull();
+    expect(result.current.data?.shop.sections).toEqual({
+      upcomingDrop: true, featured: true, menu: true, about: true, gallery: true, policies: true, faq: true,
+    });
   });
 });
 

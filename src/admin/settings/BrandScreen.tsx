@@ -4,6 +4,7 @@ import { useForm } from '@mantine/form';
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { ApiError, friendlyError } from '../../api/client';
 import { EditPage, type EditPageSave } from '../../components/EditPage';
+import { SectionSwitch } from './SectionSwitch';
 import type { SettingsData } from '../../logic/contracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
@@ -101,6 +102,7 @@ function BrandForm({ shopId, data }: { shopId: string; data: SettingsData }) {
           <Title order={2} size="h4">
             Our story
           </Title>
+          <SectionSwitch shopId={shopId} settingKey="section_about_on" description="Off hides the About section on your storefront." />
           <Textarea
             label="Our story"
             description="A few lines about you and your baking. Leave it blank to hide Our story on the storefront."

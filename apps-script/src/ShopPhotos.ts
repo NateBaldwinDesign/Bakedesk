@@ -3,7 +3,8 @@
  * storefront hero image (`settings.uploadHero`, `settings.removeHero`, SF-02), saved as `cover_file_id`, and the
  * Our story photo (`settings.uploadAboutPhoto`, `settings.removeAboutPhoto`, SF-R06), saved as `about_image_file_id`, and
  * the storefront header's own two logos (`settings.uploadHeaderLogo`, `settings.removeHeaderLogo`, SF-HEADER-01, and
- * `settings.uploadHeaderLogo2`, `settings.removeHeaderLogo2`, SF-HEADER-02), for example a light and a dark version.
+ * `settings.uploadHeaderLogo2`, `settings.removeHeaderLogo2`, SF-HEADER-02), for example a light and a dark version,
+ * and the farmstand's small photo (`settings.uploadFarmstandPhoto`, `settings.removeFarmstandPhoto`, FS-01).
  */
 import type { SettingsData } from '../../src/logic/contracts';
 import { settingsUploadAboutPhotoPayload, settingsUploadHeroPayload, settingsUploadLogoPayload } from '../../src/logic/setupContracts';
@@ -14,7 +15,13 @@ import { clearStorefrontCache, getSettings } from './Settings';
 import { appendRow, logLine, parsePayload, updateRow } from './Table';
 
 interface ShopPhoto {
-  key: 'logo_file_id' | 'header_logo_file_id' | 'header_logo_2_file_id' | 'cover_file_id' | 'about_image_file_id';
+  key:
+    | 'logo_file_id'
+    | 'header_logo_file_id'
+    | 'header_logo_2_file_id'
+    | 'cover_file_id'
+    | 'about_image_file_id'
+    | 'farmstand_photo_file_id';
   /** The file name without its extension, and the words for it in the Log tab. */
   file: string;
   label: string;
@@ -27,6 +34,7 @@ const HEADER_LOGO: ShopPhoto = { key: 'header_logo_file_id', file: 'header-logo'
 const HEADER_LOGO_2: ShopPhoto = { key: 'header_logo_2_file_id', file: 'header-logo-2', label: 'second header logo', mask: 'header_logo_2_mask' };
 const HERO: ShopPhoto = { key: 'cover_file_id', file: 'hero', label: 'hero image' };
 const ABOUT: ShopPhoto = { key: 'about_image_file_id', file: 'about', label: 'Our story photo' };
+const FARMSTAND: ShopPhoto = { key: 'farmstand_photo_file_id', file: 'farmstand', label: 'farmstand photo' };
 
 /** All the pictures are public: the storefront (and the invoice, for the logo) show them. */
 function setPublic(env: ShopEnv, key: string, value: string): void {
@@ -116,3 +124,11 @@ export function uploadAboutPhoto(payload: unknown, env: ShopEnv): SettingsData {
 }
 
 export const removeAboutPhoto = (_payload: unknown, env: ShopEnv): SettingsData => removePhoto(env, ABOUT, 'settings.removeAboutPhoto');
+
+export function uploadFarmstandPhoto(payload: unknown, env: ShopEnv): SettingsData {
+  const { image } = parsePayload(settingsUploadAboutPhotoPayload, payload);
+  return uploadPhoto(env, FARMSTAND, 'settings.uploadFarmstandPhoto', image);
+}
+
+export const removeFarmstandPhoto = (_payload: unknown, env: ShopEnv): SettingsData =>
+  removePhoto(env, FARMSTAND, 'settings.removeFarmstandPhoto');

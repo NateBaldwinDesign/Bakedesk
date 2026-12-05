@@ -206,6 +206,20 @@ describe('settings.uploadAboutPhoto and settings.removeAboutPhoto (SF-R06)', () 
     expect(setting('cover_file_id')).not.toBe('');
   });
 
+  it('saves, replaces and removes the farmstand photo the same way (FS-01)', async () => {
+    const { env, call, setting } = await shop();
+    env.cache.put(STOREFRONT_CACHE_KEY, 'old', 60);
+    expect(errorText(call('settings.uploadFarmstandPhoto', { image: JPEG }))).toBe('');
+    const first = setting('farmstand_photo_file_id');
+    expect(env.files.get(first)).toMatchObject({ name: 'farmstand.jpg', parentId: setting('drive_storefront_id'), linkShared: true });
+    expect(env.cache.get(STOREFRONT_CACHE_KEY)).toBeNull();
+    call('settings.uploadFarmstandPhoto', { image: JPEG });
+    expect(env.files.get(first)?.trashed).toBe(true);
+    expect(errorText(call('settings.removeFarmstandPhoto', {}))).toBe('');
+    expect(setting('farmstand_photo_file_id')).toBe('');
+    expect(errorText(call('settings.uploadFarmstandPhoto', { image: PNG }))).toMatch(/^BAD_REQUEST: .*JPEG/);
+  });
+
   it('refuses PNGs and anonymous callers', async () => {
     const { env, call } = await shop();
     expect(errorText(call('settings.uploadAboutPhoto', { image: PNG }))).toMatch(/^BAD_REQUEST: .*JPEG/);

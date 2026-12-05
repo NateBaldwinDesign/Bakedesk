@@ -5,7 +5,9 @@ import { notifications } from '@mantine/notifications';
 import { createMemoryRouter, MemoryRouter, Outlet, Route, RouterProvider, Routes } from 'react-router';
 import { renderWithProviders } from '../../../tests/renderWithProviders';
 import { fail, ok, SESSION_TOKEN, sentRequests, stubShop } from '../../../tests/fakeShop';
+import type { SettingsData } from '../../logic/contracts';
 import type { DropsListData } from '../../logic/dropContracts';
+import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
 import type { GoodRecord, GoodsData } from '../../logic/goodsContracts';
 import { saveSessionToken } from '../auth/session';
 import { saveQueue } from '../sync/saveQueue';
@@ -64,6 +66,13 @@ const twoGoods = data([
   good({ goodId: 'g2', name: 'Vanilla frosting with a very long name that has to wrap on a phone', categoryId: '', sellable: false, status: 'Hidden', priceType: 'none', price: null }),
 ]);
 
+const shopSettings = (values: Record<string, string>): SettingsData => ({
+  settings: values,
+  accentColor: DEFAULT_ACCENT,
+  accentInvalid: false,
+  theme: buildShopTheme(DEFAULT_ACCENT),
+});
+
 function renderAt(path: string, options: Parameters<typeof renderWithProviders>[1] = {}) {
   return renderWithProviders(
     <MemoryRouter initialEntries={[path]}>
@@ -96,6 +105,24 @@ afterEach(() => {
 });
 
 describe('GoodsScreen', () => {
+  it.each(['light', 'dark'] as const)('shows or hides Featured items and Menu on the storefront from the Goods list in %s mode (VIS-01)', async (colorScheme) => {
+    const shop = stubShop({
+      'goods.list': ok(twoGoods),
+      'settings.get': ok(shopSettings({ section_menu_on: 'FALSE' })),
+      'settings.save': ok(shopSettings({})),
+    });
+    renderAt('/admin/goods', { colorScheme, accent: '#2255aa' });
+    const menu = await screen.findByRole('switch', { name: 'Show Menu on storefront' });
+    expect(menu).not.toBeChecked();
+    const featured = screen.getByRole('switch', { name: 'Show Featured items on storefront' });
+    expect(featured).toBeChecked();
+    await userEvent.click(featured);
+    expect(featured).not.toBeChecked();
+    await waitFor(() =>
+      expect(sentRequests(shop).find((r) => r.action === 'settings.save')?.payload).toEqual({ values: { section_featured_on: 'FALSE' } }),
+    );
+  });
+
   it.each(['light', 'dark'] as const)('lists goods with price, status in words and filters (%s)', async (colorScheme) => {
     stubShop({ 'goods.list': ok(twoGoods) });
     renderAt('/admin/goods', { colorScheme, accent: '#2255aa' });

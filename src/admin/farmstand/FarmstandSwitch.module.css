@@ -1,0 +1,13 @@
+.pill {
+  flex: none;
+}
+
+.switch {
+  flex: none;
+}
+
+/* The whole switch row is at least a finger tall (44 px). */
+.switchBody {
+  min-height: 2.75rem;
+  align-items: center;
+}

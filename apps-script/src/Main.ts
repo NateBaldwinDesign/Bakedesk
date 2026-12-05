@@ -24,14 +24,17 @@ import { addGalleryPhoto, listGallery, removeGalleryPhoto, reorderGallery } from
 import { deleteReview, listReviews, showReview, submitReview } from './Reviews';
 import { testEmail } from './Notify';
 import { runSetup } from './Setup';
+import { setFarmstandOpen } from './Farmstand';
 import { getSettings, pingShopName, saveSettings } from './Settings';
 import {
   removeAboutPhoto,
+  removeFarmstandPhoto,
   removeHeaderLogo,
   removeHeaderLogo2,
   removeHero,
   removeLogo,
   uploadAboutPhoto,
+  uploadFarmstandPhoto,
   uploadHeaderLogo,
   uploadHeaderLogo2,
   uploadHero,
@@ -63,7 +66,7 @@ import { checkConflict } from './Conflicts';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.72.0';
+export const SCRIPT_VERSION = '0.73.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -107,6 +110,9 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'settings.removeHero': (payload, env) => removeHero(payload, env),
   'settings.uploadAboutPhoto': (payload, env) => uploadAboutPhoto(payload, env),
   'settings.removeAboutPhoto': (payload, env) => removeAboutPhoto(payload, env),
+  'settings.uploadFarmstandPhoto': (payload, env) => uploadFarmstandPhoto(payload, env),
+  'settings.removeFarmstandPhoto': (payload, env) => removeFarmstandPhoto(payload, env),
+  'farmstand.setOpen': (payload, env) => setFarmstandOpen(payload, env),
   'alerts.save': (payload, env) => saveAlerts(payload, env),
   'alerts.test': (payload, env) => testAlert(payload, env),
   'calendar.get': (_payload, env) => getCalendar(env),

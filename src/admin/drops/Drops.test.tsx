@@ -5,7 +5,9 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { notifications } from '@mantine/notifications';
 import { renderWithProviders } from '../../../tests/renderWithProviders';
 import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/fakeShop';
+import type { SettingsData } from '../../logic/contracts';
 import type { DropsListData } from '../../logic/dropContracts';
+import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
 import type { GoodRecord, GoodsData } from '../../logic/goodsContracts';
 import { saveSessionToken } from '../auth/session';
 import { saveQueue } from '../sync/saveQueue';
@@ -36,6 +38,13 @@ const goods: GoodsData = {
 const drop = { dropId: 'd1', name: 'Holiday pies', message: '', pickupDate: '2026-12-07', opensOn: '2026-11-28', closesOn: '2026-12-05', goods: [{ goodId: 'g1', minQty: null, maxQty: 2, qty: 30, featured: false }], ended: false, photoUrl: '', colors: null, ordered: { g1: 4 } };
 const list = (drops: DropsListData['drops'] = [drop]): DropsListData => ({ drops, today: '2026-11-30' });
 
+const shopSettings = (values: Record<string, string>): SettingsData => ({
+  settings: values,
+  accentColor: DEFAULT_ACCENT,
+  accentInvalid: false,
+  theme: buildShopTheme(DEFAULT_ACCENT),
+});
+
 const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[1] = {}) =>
   renderWithProviders(
     <MemoryRouter initialEntries={[path]}>
@@ -61,6 +70,22 @@ afterEach(() => {
 });
 
 describe('Drops (BK-02)', () => {
+  it('shows or hides coming soon drops on the storefront from the Drops page (VIS-01)', async () => {
+    const shop = stubShop({
+      'drops.list': ok(list([drop])),
+      'settings.get': ok(shopSettings({ section_upcoming_drop_on: 'FALSE' })),
+      'settings.save': ok(shopSettings({})),
+    });
+    renderAt('/admin/schedule/drops');
+    const toggle = await screen.findByRole('switch', { name: /Show coming soon drops on storefront/ });
+    expect(toggle).not.toBeChecked();
+    await userEvent.click(toggle);
+    expect(toggle).toBeChecked();
+    await waitFor(() =>
+      expect(sentRequests(shop).find((r) => r.action === 'settings.save')?.payload).toEqual({ values: { section_upcoming_drop_on: 'TRUE' } }),
+    );
+  });
+
   it.each(['light', 'dark'] as const)('lists drops with their state in words, in %s mode', async (colorScheme) => {
     stubShop({ 'drops.list': ok(list([drop, { ...drop, dropId: 'd0', name: 'Fall bread', ended: true, ordered: {} }])) });
     renderAt('/admin/schedule/drops', { colorScheme, accent: '#2255aa' });

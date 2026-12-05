@@ -133,7 +133,7 @@ describe('admin sign-in gate', () => {
 describe('admin', () => {
   beforeEach(() => saveSessionToken(SHOP, SESSION_TOKEN));
 
-  it('opens the Orders screen with five tabs and the shop name from the shop', async () => {
+  it('opens the Orders screen with six tabs and the shop name from the shop', async () => {
     renderAt('/admin');
     expect(await screen.findByRole('heading', { level: 1, name: 'Orders' })).toBeInTheDocument();
     expect(await screen.findByText('Crumb & Co')).toBeInTheDocument();
@@ -141,7 +141,7 @@ describe('admin', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
 
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('link').map((t) => t.textContent)).toEqual(['Orders', 'Schedule', 'Goods', 'Print', 'Settings']);
+    expect(within(nav).getAllByRole('link').map((t) => t.textContent)).toEqual(['Orders', 'Farmstand', 'Schedule', 'Goods', 'Print', 'Settings']);
     expect(within(nav).getByRole('link', { name: 'Orders' })).toHaveAttribute('aria-current', 'page');
   });
 
@@ -172,6 +172,7 @@ describe('admin', () => {
         'Open',
         'Complete',
         'All',
+        'Farmstand',
         'Calendar',
         'Drops',
         'All',

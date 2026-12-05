@@ -108,10 +108,10 @@ describe('Reviews (SF-R10)', () => {
       'settings.save': ok(settings({ reviews_on: 'FALSE' })),
     });
     renderAt();
-    const toggle = await screen.findByRole('switch', { name: /Take reviews/ });
+    const toggle = await screen.findByRole('switch', { name: /Show on storefront/ });
     expect(toggle).toBeChecked();
     await userEvent.click(toggle);
-    expect(screen.getByRole('switch', { name: /Take reviews/ })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: /Show on storefront/ })).not.toBeChecked();
     await waitFor(() => expect(sentRequests(mock).find((r) => r.action === 'settings.save')?.payload).toEqual({ values: { reviews_on: 'FALSE' } }));
   });
 

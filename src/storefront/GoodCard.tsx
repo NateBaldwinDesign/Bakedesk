@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { AspectRatio, Badge, Button, Card, Image, Stack, Text } from '@mantine/core';
 import { Link, useSearchParams, type To } from 'react-router';
 import type { PublicGood } from '../logic/storefrontContracts';
@@ -14,19 +15,25 @@ import type { GoodIconKind } from '../logic/goodIcon';
  * message-only or Coming soon (BK-03, SF-R01, BOX-02). The note sits on the photo. Without a photo, an icon for its kind
  * (`iconKind`) takes the photo's place (PHOTO-ICON-01).
  * Tapping it opens the good's side panel at `to` (BK-08, SF-R09). Without `to` it can only be looked at.
+ * The farmstand (FS-03) passes its own `note` and puts a badge under the price (`children`).
  */
 export function GoodCard({
   good,
   iconKind,
   action = 'order',
   to,
+  note: noteOverride,
+  children,
 }: {
   good: PublicGood;
   iconKind: GoodIconKind;
   action?: GoodAction;
   to?: To;
+  /** Replaces the usual note on the photo; null shows none. */
+  note?: ReturnType<typeof goodNote>;
+  children?: ReactNode;
 }) {
-  const note = goodNote(good, action);
+  const note = noteOverride === undefined ? goodNote(good, action) : noteOverride;
   const badge = note && (
     <Badge variant="filled" color={STATUS_COLOR[note.tone]} className={classes.goodBadge}>
       {note.label}
@@ -56,6 +63,7 @@ export function GoodCard({
         <Text fw={600} className={classes.goodPrice}>
           {priceLabel(good)}
         </Text>
+        {children}
       </Stack>
       {to && (
         // A look-alike button: the whole card is already the link, so this only shows people they can open it.

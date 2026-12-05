@@ -10,6 +10,68 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 ## Done
 
+### VIS-01 Visible sections ✅ Done
+- **Goal:** the baker shows or hides each storefront section from one list, or from the section's own page.
+- **Spec files:** D-158; Sections 8 and 14.
+- **Skills:** mantine-ui, admin-screen, storefront-and-invoice, sheet-schema-change, release-and-report.
+- **Files:** `src/admin/settings/SectionSwitch.tsx` (new), `StorefrontContentScreen.tsx`, `GallerySection.tsx`, `BrandScreen.tsx`, `src/admin/goods/GoodsScreen.tsx`, `src/admin/drops/DropsScreen.tsx`, `src/admin/reviews/ReviewsScreen.tsx`, `src/storefront/Storefront.tsx`; their tests.
+- **Acceptance:** **Settings > Storefront content > Visible sections** has ten switches (Coming soon drop, Featured items, Menu, Farmstand, About, Reviews, Gallery, Policies, FAQ, Special request panel). Each matches a **Show on storefront** switch on that section's page, and flipping one flips the other. A hidden section drops its heading, jump link and floating icon. The hero and footer always show; an open drop's goods always show; older scripts show everything.
+- **Human check:** on iPhone in light and dark, turn a few sections off and on from both places and check the storefront.
+- **Depends on:** FS-01.
+
+### BANNER-02 Farmstand banner and the Now taking orders badge ✅ Done
+- **Goal:** the top strip only says whether the farmstand is open; an open drop shows a badge in its hero instead.
+- **Spec files:** D-157; K4 in `docs/BAKER_MUST_KEEP.md` (owner approved).
+- **Skills:** storefront-and-invoice, mantine-ui, theming-and-color, release-and-report.
+- **Files:** `src/storefront/Storefront.tsx`, `Storefront.module.css`, `DropHero.tsx`, `src/admin/settings/StorefrontContentScreen.tsx`, `src/admin/drops/DropEditorScreen.tsx`; deleted `src/logic/banner.ts`; tests.
+- **Acceptance:** the strip is about 8 px taller and says "Farmstand is currently open!" or "Farmstand is closed, come back soon!"; tapping it jumps to the Farmstand section. No custom banner fields remain. An open drop shows **Now taking orders**.
+- **Human check:** on iPhone in light and dark, open and close the farmstand and check the strip; open a drop and check the badge.
+- **Depends on:** FS-03.
+
+### FS-03 Farmstand on the storefront ✅ Done
+- **Goal:** customers see what's at the farmstand, after the Menu, marked **Buy in person only**.
+- **Spec files:** D-155.
+- **Skills:** storefront-and-invoice, mantine-ui, frontend-design, release-and-report.
+- **Files:** `src/storefront/Farmstand.tsx`, `Storefront.tsx`, `decor.tsx`, CSS; tests.
+- **Acceptance:** the **Farmstand** section (eyebrow "First come, first served") lists items with photo, name, price, status and count, a small farmstand photo beside the heading, the location, and whether it's open (with its closing time). It has a jump link and the building-store floating icon. No item can be added to an order.
+- **Human check:** on iPhone in light and dark, check the section's look, the small photo and long names.
+- **Depends on:** FS-01.
+
+### FS-02 Farmstand tab and top-bar switch ✅ Done
+- **Goal:** the baker opens or closes the farmstand in one tap and edits what's there.
+- **Spec files:** D-156.
+- **Skills:** admin-screen, mantine-ui, ios-pwa-check, release-and-report.
+- **Files:** `src/admin/farmstand/` (new), `src/admin/shell/`; tests.
+- **Acceptance:** a **Farmstand** main tab with Open/Close, **Show on storefront**, **Usual closing time**, location, photo and items; the top-bar switch (pill on phones) saves at once.
+- **Human check:** on iPhone in light and dark, check the six tabs fit at 390 px and the pill doesn't crowd the top bar.
+- **Depends on:** FS-01.
+
+### FS-01 Farmstand logic and shop script ✅ Done
+- **Goal:** the shared rules and script actions for the farmstand.
+- **Spec files:** D-155, D-159.
+- **Skills:** shared-logic-tdd, apps-script-endpoint, sheet-schema-change, security-review, release-and-report.
+- **Files:** `src/logic/farmstand.ts`, `farmstandStatus.ts`, `schema.ts`, `storefrontContracts.ts`; `apps-script/src/Farmstand.ts`, `Storefront.ts`, `Settings.ts`, `Main.ts`; tests. Script 0.73.0.
+- **Acceptance:** opening sets **Open until** from the usual closing time in the shop's time zone; closing clears it; the farmstand counts as closed after that time; the script checks every saved status, count and good ID; the storefront reply carries the farmstand and the section switches.
+- **Human check:** paste and deploy script 0.73.0 (see `docs/SETUP.md`).
+- **Depends on:** none.
+
+### UI-MOBILE-01 Save controls and toasts clear the iPhone navigation ✅ Done
+- **Goal:** keep mobile admin Save buttons and bottom toasts fully above the navigation menu.
+- **Spec files:** Sections 11 (iPhone safe areas) and 14 (toasts above the tab bar).
+- **Skills:** mantine-ui, ios-pwa-check, frontend-design, ui-ux-pro-max, release-and-report.
+- **Files:** `src/admin/shell/AdminShell.module.css`, `AdminShell.test.tsx`.
+- **Acceptance:** the footer counts the bottom safe area once, matching its configured offset; Save controls and bottom toasts keep their existing gaps above navigation. Desktop side navigation stays unchanged. Login and automatic updates are untouched.
+- **Verification:** `npm run verify` passed. A local browser fixture using the real shared components and styles reproduced overlap with a simulated 34 px inset; the correction cleared Save and toast placement in light and dark, with zero and nonzero insets. A 375 px larger-text check and desktop check passed.
+- **Human check:** after publishing, check the installed iPhone app and Safari in light and dark, including larger text: Save and toast text are visible above the menu, Close works, the last form field remains reachable, and nothing touches the home bar.
+- **Depends on:** none.
+
+### SF-REVIEWS-01 Consistent Reviews heading ✅ Done
+- **Goal:** match the storefront's simple headings and conversational eyebrows.
+- **Files:** `src/storefront/Storefront.tsx`, `Storefront.test.tsx`.
+- **Acceptance:** the eyebrow says **What people are saying** above the **Reviews** heading; review behavior and layout stay unchanged.
+- **Human check:** when next checking the storefront on iPhone in light and dark, confirm those labels appear in that order.
+- **Depends on:** SF-R10.
+
 ### SF-C2-04 Storefront bands always take turns ✅ Done
 - **Goal:** neighboring storefront bands never share a background, whichever sections the baker hides.
 - **Files:** `src/storefront/Storefront.tsx`, `Storefront.test.tsx`; D-154.

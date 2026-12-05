@@ -93,6 +93,7 @@ export const routes: RouteObject[] = [
           { index: true, element: <Navigate to="orders" replace /> },
           { path: 'orders', lazy: async () => ({ Component: (await import('./admin/orders/OrdersScreen')).OrdersScreen }) },
           { path: 'orders/new', lazy: async () => ({ Component: (await import('./admin/orders/OrderEditorScreen')).OrderEditorScreen }) },
+          { path: 'farmstand', lazy: async () => ({ Component: (await import('./admin/farmstand/FarmstandScreen')).FarmstandScreen }) },
           {
             path: 'order/edit',
             lazy: async () => ({ Component: (await import('./admin/orders/OrderEditorScreen')).OrderEditorScreen }),

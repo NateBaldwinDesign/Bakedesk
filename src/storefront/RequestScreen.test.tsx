@@ -70,6 +70,7 @@ const shop = (changes: Partial<StorefrontData['ordering']> = {}, paused = false)
     contactEmail: '',
     contactPhone: '',
     socialLinks: [],
+    sections: { upcomingDrop: true, featured: true, menu: true, about: true, gallery: true, policies: true, faq: true },
   },
   theme: buildShopTheme(DEFAULT_ACCENT),
   categories: [],
@@ -78,6 +79,7 @@ const shop = (changes: Partial<StorefrontData['ordering']> = {}, paused = false)
   faq: [],
   gallery: [],
   reviews: [],
+  farmstand: null,
   ordering: {
     today: '2026-11-30',
     rules: { paused, leadTimeDays: 0, maxOrdersPerDay: 1, bookingHorizonMonths: 3, blockedDates: [] },

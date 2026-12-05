@@ -21,6 +21,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
+import { SectionSwitch } from '../settings/SectionSwitch';
 import { IconArrowsSort, IconChecks, IconPlus, IconRefresh, IconSearch, IconStar, IconStarFilled } from '@tabler/icons-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { adminPaths } from '../../logic/siteLinks';
@@ -296,6 +297,10 @@ export function GoodsScreen() {
             ))}
           </Tabs.List>
         </Tabs>
+        <Group gap="lg">
+          <SectionSwitch shopId={shopId} settingKey="section_featured_on" label="Show Featured items on storefront" />
+          <SectionSwitch shopId={shopId} settingKey="section_menu_on" label="Show Menu on storefront" />
+        </Group>
         <TextInput
           type="search"
           label={boxes ? 'Search boxes' : 'Search goods'}

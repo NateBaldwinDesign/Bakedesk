@@ -12,6 +12,7 @@ import { ScheduleHeader } from '../schedule/ScheduleHeader';
 import { useAdminContext } from '../shell/AdminShell';
 import { needsScriptUpdate, useDrops } from './dropsApi';
 import { BakeryLoader } from '../../components/BakeryLoader';
+import { SectionSwitch } from '../settings/SectionSwitch';
 
 const wrap = { overflowWrap: 'anywhere' } as const;
 
@@ -101,6 +102,12 @@ export function DropsScreen() {
         <Text size="sm" c="dimmed">
           Sell chosen goods for one pickup day. Drop orders skip review and go straight to payment.
         </Text>
+        <SectionSwitch
+          shopId={shopId}
+          settingKey="section_upcoming_drop_on"
+          label="Show coming soon drops on storefront"
+          description="Off hides a drop until it opens. An open drop always shows."
+        />
       </Stack>
       {body}
     </Stack>

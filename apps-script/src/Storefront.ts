@@ -1,6 +1,6 @@
 /** The public storefront (plan Section 10.1, P5-T01): everything customers see, kept in the script cache for a minute. */
 import { z } from 'zod';
-import { bannerShowing } from '../../src/logic/banner';
+import { canFarmstand, parseFarmstandItems } from '../../src/logic/farmstand';
 import { photoUrlFor as photoUrl } from '../../src/logic/drive';
 import { headerLogoLook, sameLook } from '../../src/logic/headerLogo';
 import { heroIconsOf } from '../../src/logic/heroIcons';
@@ -17,7 +17,9 @@ import {
   type BoxItem,
   type Ordering,
   type PublicDrop,
+  type PublicFarmstand,
   type PublicGood,
+  type StorefrontSections,
   type StorefrontData,
 } from '../../src/logic/storefrontContracts';
 import type { BoxLine, GoodRecord, Ingredient } from '../../src/logic/goodsContracts';
@@ -205,6 +207,37 @@ function publicDrops(
   ];
 }
 
+/**
+ * The farmstand (FS-01): the baker's goods in their order, skipping any that are no longer Active with a set price.
+ * Null when the section is off or nothing is left to show. Bought in person only, so nothing here is orderable.
+ */
+function publicFarmstand(settings: Record<string, string>, rows: readonly GoodRecord[], extras: GoodExtras): PublicFarmstand | null {
+  if (!notOff(settings.section_farmstand_on)) return null;
+  const usable = new Map(rows.filter(canFarmstand).map((good) => [good.goodId, good]));
+  const items = parseFarmstandItems(settings.farmstand_goods_json).flatMap((item) => {
+    const good = usable.get(item.goodId);
+    return good ? [{ good: publicGood(good, extras), status: item.status, qty: item.qty }] : [];
+  });
+  if (items.length === 0) return null;
+  return {
+    openUntil: (settings.farmstand_open_until ?? '').trim(),
+    location: (settings.farmstand_location ?? '').trim(),
+    photoUrl: photoUrl(settings.farmstand_photo_file_id),
+    items,
+  };
+}
+
+/** Which storefront sections the baker shows (VIS-01); blank or missing rows count as on. */
+const storefrontSections = (settings: Record<string, string>): StorefrontSections => ({
+  upcomingDrop: notOff(settings.section_upcoming_drop_on),
+  featured: notOff(settings.section_featured_on),
+  menu: notOff(settings.section_menu_on),
+  about: notOff(settings.section_about_on),
+  gallery: notOff(settings.section_gallery_on),
+  policies: notOff(settings.section_policies_on),
+  faq: notOff(settings.section_faq_on),
+});
+
 /** What the request form needs to offer only open days. Counts only, never who ordered. */
 function ordering(env: ShopEnv, settings: Record<string, string>): Ordering {
   const today = shopToday(env, settings);
@@ -252,17 +285,12 @@ function buildStorefront(env: ShopEnv): StorefrontData {
   const goods = withBoxes(sold, extras, (good) => startsLater(good, today));
   const inDrops = new Map(rows.filter((good) => good.status !== 'Archived').map((good) => [good.goodId, good]));
   const shownDrops = publicDrops(env, drops, inDrops, today, extras, settings);
+  const farmstand = publicFarmstand(settings, rows, extras);
   const used = new Set(
-    [...goods, ...shownDrops.flatMap((drop) => drop.goods)].flatMap((good) => [...good.tagIds, ...good.boxContents.flatMap((item) => item.tagIds)]),
-  );
-  const announcement = bannerShowing(
-    {
-      on: yes(settings.announcement_on),
-      text: settings.announcement_text ?? '',
-      from: (settings.announcement_from ?? '').trim(),
-      until: (settings.announcement_until ?? '').trim(),
-    },
-    today,
+    [...goods, ...shownDrops.flatMap((drop) => drop.goods), ...(farmstand?.items.map((item) => item.good) ?? [])].flatMap((good) => [
+      ...good.tagIds,
+      ...good.boxContents.flatMap((item) => item.tagIds),
+    ]),
   );
   return {
     shop: {
@@ -280,7 +308,9 @@ function buildStorefront(env: ShopEnv): StorefrontData {
       ctaText: settings.cta_text ?? '',
       ctaButton: settings.cta_button ?? '',
       reviewsOn: notOff(settings.reviews_on),
-      announcement,
+      // The News banner is retired (BANNER-02, D-157): old announcement_* rows stay in the Sheet, unused.
+      announcement: '',
+      sections: storefrontSections(settings),
       paused: yes(settings.paused),
       currency: settings.currency || 'USD',
       logoUrl: photoUrl(settings.logo_file_id),
@@ -313,6 +343,7 @@ function buildStorefront(env: ShopEnv): StorefrontData {
     reviews: notOff(settings.reviews_on) ? storefrontReviews(env) : [],
     ordering: ordering(env, settings),
     drops: shownDrops,
+    farmstand,
   };
 }
 

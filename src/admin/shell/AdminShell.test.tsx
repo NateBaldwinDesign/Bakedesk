@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { AdminShell } from './AdminShell';
 import { renderWithProviders } from '../../../tests/renderWithProviders';
@@ -15,6 +16,9 @@ vi.mock('../auth/authApi', async (importOriginal) => ({ ...(await importOriginal
 vi.mock('../../api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), ping: () => new Promise(() => {}) }));
 vi.mock('./LiveUpdates', () => ({ LiveUpdates: () => null }));
 vi.mock('./usePrefetchAdminData', () => ({ usePrefetchAdminData: () => {} }));
+vi.mock('../farmstand/FarmstandSwitch', () => ({
+  FarmstandSwitch: ({ wide }: { wide: boolean }) => <span data-testid="farmstand-switch">{wide ? 'wide' : 'narrow'}</span>,
+}));
 vi.mock('../settings/settingsApi', () => ({ useShopSettings: () => settingsState, logoUrl: () => logo.url }));
 
 function renderShell(colorScheme: 'light' | 'dark') {
@@ -48,6 +52,22 @@ describe('AdminShell header logo', () => {
   });
 });
 
+describe('AdminShell farmstand (FS-02)', () => {
+  it.each(['light', 'dark'] as const)('has a Farmstand tab and the open / close control in the top bar (%s)', async (colorScheme) => {
+    settingsState.data = { settings: {}, theme: undefined };
+    renderShell(colorScheme);
+    const banner = await screen.findByRole('banner');
+    expect(await within(banner).findByTestId('farmstand-switch')).toBeInTheDocument();
+    expect(within(banner).getByRole('link', { name: 'View storefront' })).toHaveAttribute('href', '/');
+    const tabs = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link');
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Orders', 'Farmstand', 'Schedule', 'Goods', 'Print', 'Settings']);
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Farmstand' })).toHaveAttribute(
+      'href',
+      '/admin/farmstand',
+    );
+  });
+});
+
 describe('AdminShell start-up loader', () => {
   it.each(['light', 'dark'] as const)('shows the bakery loader over the first screen when nothing is saved yet (%s)', async (colorScheme) => {
     renderShell(colorScheme);
@@ -69,5 +89,17 @@ describe('AdminShell start-up loader', () => {
     renderShell('light');
     expect(await screen.findByRole('heading', { name: 'Orders' })).toBeInTheDocument();
     expect(screen.queryByText('Getting your shop ready…')).not.toBeInTheDocument();
+  });
+});
+
+describe('AdminShell mobile safe area', () => {
+  it('uses the configured footer height without adding the iPhone safe area a second time', () => {
+    const css = readFileSync('src/admin/shell/AdminShell.module.css', 'utf8');
+    const footerRule = css.match(/footer\.footer\s*\{([^}]+)\}/)?.[1];
+    expect(footerRule).toBeDefined();
+    const style = document.createElement('div').style;
+    style.cssText = footerRule ?? '';
+    // The configured height already includes the home-bar inset; Save and toasts use its offset.
+    expect(style.height).toBe('var(--app-shell-footer-height)');
   });
 });

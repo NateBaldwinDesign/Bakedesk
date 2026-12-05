@@ -111,6 +111,20 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     pub('cta_button'),
     /** The storefront's Customer reviews section and its Write a review button (SF-R10). */
     pub('reviews_on', 'TRUE'),
+    /** The retired News banner (BANNER-02, D-157): kept so old Sheets need no migration; nothing reads or saves them. */
+    pub('announcement_text'),
+    pub('announcement_on', 'FALSE'),
+    pub('announcement_from'),
+    pub('announcement_until'),
+    /** Visible sections (VIS-01): each storefront section's Show on storefront switch. Blank counts as on. */
+    pub('section_upcoming_drop_on', 'TRUE'),
+    pub('section_featured_on', 'TRUE'),
+    pub('section_menu_on', 'TRUE'),
+    pub('section_farmstand_on', 'TRUE'),
+    pub('section_about_on', 'TRUE'),
+    pub('section_gallery_on', 'TRUE'),
+    pub('section_policies_on', 'TRUE'),
+    pub('section_faq_on', 'TRUE'),
     pub('contact_email'),
     pub('contact_phone'),
     pub('social_links_json', '[]'),
@@ -144,10 +158,6 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     pub('background_light'),
     pub('background_dark'),
     pub('card_contrast'),
-    pub('announcement_text'),
-    pub('announcement_on', 'FALSE'),
-    pub('announcement_from'),
-    pub('announcement_until'),
     pub('paused', 'FALSE'),
     /** Off: outside a drop, customers send a Message to order instead of a request (DR-01, D-088). */
     pub('storefront_requests', 'FALSE'),
@@ -194,6 +204,15 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('calendar_synced_at'),
     /** Extra Google accounts that may sign in to admin, besides the account the shop script runs as (D-124). */
     own('admin_emails'),
+    /**
+     * The farmstand (FS-01, D-155): when it closes itself (an ISO time; blank is closed), the usual closing time, the
+     * Where to find us line, its small photo and its goods as `[{ goodId, status, qty }]` in the baker's order.
+     */
+    own('farmstand_open_until'),
+    own('farmstand_close_time', '18:00'),
+    own('farmstand_location'),
+    own('farmstand_photo_file_id'),
+    own('farmstand_goods_json', '[]'),
     own('script_version', scriptVersion),
     own('schema_version', String(SCHEMA_VERSION)),
   ];

@@ -217,7 +217,7 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
         <Stack gap="lg">
           <Switch
             label="Use special colors for this drop"
-            description="Before it opens, the banner at the top of your shop uses them. While it’s open, your whole shop and invoices use them. After it closes, your own colors come back. Emails and your admin keep your own colors."
+            description="While it’s open, your whole shop and invoices use them. Before it opens and after it closes, your shop keeps your own colors. Emails and your admin always keep your own colors."
             {...form.getInputProps('colorsOn', { type: 'checkbox' })}
           />
           {form.values.colorsOn && (

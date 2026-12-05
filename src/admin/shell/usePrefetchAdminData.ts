@@ -63,6 +63,7 @@ export const SCREEN_CODE: Array<() => Promise<unknown>> = [
   () => import('../goods/GoodEditorScreen'),
   () => import('../goods/PhotoCheckScreen'),
   () => import('../goods/BulkEditScreen'),
+  () => import('../farmstand/FarmstandScreen'),
   () => import('../drops/DropsScreen'),
   () => import('../drops/DropEditorScreen'),
   () => import('../messages/MessagesScreen'),

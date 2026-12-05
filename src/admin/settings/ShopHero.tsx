@@ -1,6 +1,6 @@
 /**
- * The storefront's two big photos, saved in the baker's Drive: the hero image across the top
- * (SF-02; an open drop shows its own hero in its place, DR-01) and the photo beside Our story (SF-R06).
+ * The storefront's photos saved in the baker's Drive: the hero image across the top (SF-02; an open drop shows its
+ * own hero in its place, DR-01), the photo beside Our story (SF-R06) and the farmstand's small round photo (FS-02).
  */
 import { useRef } from 'react';
 import { Alert, Box, Button, FileButton, Group, Stack, Text, Title, type TitleOrder } from '@mantine/core';
@@ -16,11 +16,14 @@ import type { SettingsUploadHeroInput } from '../../logic/setupContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import {
   aboutPhotoUrl,
+  farmstandPhotoUrl,
   heroUrl,
   removeAboutPhoto,
+  removeFarmstandPhoto,
   removeHero,
   settingsKey,
   uploadAboutPhoto,
+  uploadFarmstandPhoto,
   uploadHero,
 } from './settingsApi';
 import { showSaved } from '../../components/savedToast';
@@ -37,6 +40,8 @@ interface PhotoKind {
   url: (settings: Record<string, string>) => string;
   upload: (shopId: string, payload: SettingsUploadHeroInput) => Promise<SettingsData>;
   remove: (shopId: string) => Promise<SettingsData>;
+  /** A small round photo with compact buttons, for a photo that must not compete with others. */
+  small?: boolean;
 }
 
 const HERO: PhotoKind = {
@@ -58,6 +63,17 @@ const ABOUT: PhotoKind = {
   url: aboutPhotoUrl,
   upload: uploadAboutPhoto,
   remove: removeAboutPhoto,
+};
+
+const FARMSTAND: PhotoKind = {
+  name: 'Farmstand photo',
+  noun: 'farmstand photo',
+  description: 'A small round photo beside your farmstand list, so customers know the stand when they see it. Square photos work best.',
+  titleOrder: 2,
+  url: farmstandPhotoUrl,
+  upload: uploadFarmstandPhoto,
+  remove: removeFarmstandPhoto,
+  small: true,
 };
 
 function ShopPhoto({ kind, shopId, data }: { kind: PhotoKind; shopId: string; data: SettingsData }) {
@@ -92,7 +108,14 @@ function ShopPhoto({ kind, shopId, data }: { kind: PhotoKind; shopId: string; da
       <Box pos="relative">
         <ContentBusy visible={busy} label={remove.isPending ? `Removing the ${kind.noun}` : `Uploading the ${kind.noun}`} />
         {url ? (
-          <DrivePhoto src={url} alt={`Your ${kind.noun}`} radius="sm" h={180} fit="cover" />
+          <DrivePhoto
+            src={url}
+            alt={`Your ${kind.noun}`}
+            radius={kind.small ? 1000 : 'sm'}
+            h={kind.small ? 80 : 180}
+            w={kind.small ? 80 : undefined}
+            fit="cover"
+          />
         ) : (
           <Text size="sm" c="dimmed">
             No {kind.noun} yet.
@@ -102,13 +125,24 @@ function ShopPhoto({ kind, shopId, data }: { kind: PhotoKind; shopId: string; da
       <Group gap="xs">
         <FileButton resetRef={reset} accept="image/*" disabled={!online || busy} onChange={(file) => file && upload.mutate(file)}>
           {(props) => (
-            <Button variant="default" leftSection={<IconPhoto aria-hidden size={20} />} {...props}>
+            <Button
+              variant="default"
+              size={kind.small ? 'compact-sm' : undefined}
+              leftSection={<IconPhoto aria-hidden size={kind.small ? 16 : 20} />}
+              {...props}
+            >
               {url ? `Replace ${kind.noun}` : `Add ${kind.noun}`}
             </Button>
           )}
         </FileButton>
         {url && (
-          <Button variant="subtle" color={STATUS_COLOR.error} disabled={!online || busy} onClick={() => remove.mutate()}>
+          <Button
+            variant="subtle"
+            size={kind.small ? 'compact-sm' : undefined}
+            color={STATUS_COLOR.error}
+            disabled={!online || busy}
+            onClick={() => remove.mutate()}
+          >
             {`Remove ${kind.noun}`}
           </Button>
         )}
@@ -128,4 +162,8 @@ export const ShopHero = ({ shopId, data }: { shopId: string; data: SettingsData 
 
 export const ShopAboutPhoto = ({ shopId, data }: { shopId: string; data: SettingsData }) => (
   <ShopPhoto kind={ABOUT} shopId={shopId} data={data} />
+);
+
+export const ShopFarmstandPhoto = ({ shopId, data }: { shopId: string; data: SettingsData }) => (
+  <ShopPhoto kind={FARMSTAND} shopId={shopId} data={data} />
 );

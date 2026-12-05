@@ -8,7 +8,7 @@ import { showInstantSaved } from '../../components/savedToast';
 import { REVIEWS_SHOWN_MAX, type Review, type ReviewsListData } from '../../logic/reviewContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { BackToMore } from '../settings/BackToMore';
-import { useInstantSettings, useShopSettings } from '../settings/settingsApi';
+import { SectionSwitch } from '../settings/SectionSwitch';
 import { useAdminContext } from '../shell/AdminShell';
 import { patch, useInstantSave } from '../sync/useInstantSave';
 import { reviewsKey, useReviews } from './reviewsApi';
@@ -60,19 +60,8 @@ function ReviewCard({ review, full, onShow, onDelete }: CardProps) {
 }
 
 function ReviewsSwitch({ shopId }: { shopId: string }) {
-  const settings = useShopSettings(shopId);
-  const saveSettings = useInstantSettings(shopId);
-  if (!settings.data) return null;
   return (
-    <Switch
-      label="Take reviews"
-      description="Shows the Write a review button and the reviews you pick on your storefront."
-      checked={settings.data.settings.reviews_on !== 'FALSE'}
-      onChange={(event) => {
-        const on = event.currentTarget.checked;
-        void saveSettings({ reviews_on: on ? 'TRUE' : 'FALSE' }, on ? 'Turn on reviews' : 'Turn off reviews');
-      }}
-    />
+    <SectionSwitch shopId={shopId} settingKey="reviews_on" description="Off hides the Reviews section and stops new reviews." />
   );
 }
 

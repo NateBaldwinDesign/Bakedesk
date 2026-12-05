@@ -1,6 +1,7 @@
 import { createContext, lazy, Suspense, useContext, useEffect } from 'react';
 import {
   IconBook,
+  IconBuildingStore,
   IconChefHat,
   IconCookieMan,
   IconHeart,
@@ -23,13 +24,14 @@ const HeroArcIcons = lazy(() => import('./HeroArcIcons'));
  */
 
 /** The sections that get a large icon, in page order. `cta` is the special request panel. */
-export const DECOR_ORDER = ['drop', 'featured', 'menu', 'about', 'reviews', 'gallery', 'faq', 'cta'] as const;
+export const DECOR_ORDER = ['drop', 'featured', 'menu', 'farmstand', 'about', 'reviews', 'gallery', 'faq', 'cta'] as const;
 export type DecorKey = (typeof DECOR_ORDER)[number];
 
 export const DECOR_ICON: Record<DecorKey, Icon> = {
   drop: IconCookieMan,
   featured: IconHeart,
   menu: IconChefHat,
+  farmstand: IconBuildingStore,
   about: IconBook,
   reviews: IconMessage,
   gallery: IconPhoto,

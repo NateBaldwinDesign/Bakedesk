@@ -13,6 +13,16 @@ import { HEADER_LOGOS, HERO_EYEBROW_MAX, HERO_LOCATION_MAX, HERO_LOGO_SHAPES } f
 import { appendRow, readTable, logLine, logSkipped, parsePayload } from './Table';
 import { readSetting, renameFolder, rootFolderName } from './DriveFolders';
 import { normalizeAccent, normalizeTint, shopTheme as themeFor, themeCacheKey, THEME_CACHE_SECONDS } from './Theme';
+import {
+  canFarmstand,
+  FARMSTAND_ITEMS_MAX,
+  FARMSTAND_LOCATION_MAX,
+  FARMSTAND_QTY_MAX,
+  farmstandItemSchema,
+  isCloseTime,
+  parseFarmstandItems,
+} from '../../src/logic/farmstand';
+import { readGoods } from './Goods';
 
 /** The cache key for the public storefront reply; every setup-data write removes it. */
 export const STOREFRONT_CACHE_KEY = 'storefront';
@@ -82,7 +92,7 @@ export function getSettings(env: ShopEnv): SettingsData {
 /* ---------- settings.save (D-033) ---------- */
 
 /** Keys only the script writes: counters, versions, Drive folders and picked files. */
-const MANAGED = /^(order_counter|script_version|schema_version|site_url|backup_last_at|drive_.*|logo_file_id|header_logo_file_id|header_logo_2_file_id|logo_mask|header_logo_mask|header_logo_2_mask|cover_file_id|about_image_file_id)$/;
+const MANAGED = /^(order_counter|script_version|schema_version|site_url|backup_last_at|drive_.*|logo_file_id|header_logo_file_id|header_logo_2_file_id|logo_mask|header_logo_mask|header_logo_2_mask|cover_file_id|about_image_file_id|farmstand_photo_file_id|farmstand_open_until)$/;
 
 type Rule = (value: string) => string;
 const refuse = (message: string): never => {
@@ -122,11 +132,6 @@ const logoColor: Rule = (value) => {
   return trimmed === '' || isLogoColor(trimmed) ? trimmed : refuse('use a color like #A4462A, or leave it blank.');
 };
 
-const dateOrBlank: Rule = (value) => {
-  const trimmed = value.trim();
-  return trimmed === '' || /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : refuse('use a date like 2026-12-24, or leave it blank.');
-};
-
 const socialLinks: Rule = (value) => {
   let parsed: unknown;
   try {
@@ -143,6 +148,36 @@ const socialLinks: Rule = (value) => {
   return JSON.stringify(list.data);
 };
 
+/** The farmstand's goods (FS-01): a list BakeDesk can read, each good once. Which goods may be on it is checked after. */
+const farmstandGoods: Rule = (value) => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value.trim() === '' ? '[]' : value);
+  } catch {
+    return refuse('this isn’t a list of goods BakeDesk can read.');
+  }
+  const list = z.array(farmstandItemSchema).max(FARMSTAND_ITEMS_MAX).safeParse(parsed);
+  if (!list.success) {
+    return refuse(`up to ${FARMSTAND_ITEMS_MAX} goods, each Available, Sold out or Coming soon, with a count from 0 to ${FARMSTAND_QTY_MAX} or none.`);
+  }
+  const ids = list.data.map((item) => item.goodId);
+  if (new Set(ids).size !== ids.length) return refuse('each good can only be on the farmstand once.');
+  return JSON.stringify(list.data);
+};
+
+/** Farmstand goods must be Active and have a set price (FS-01). The caller holds the lock. */
+function farmstandGoodsProblem(env: ShopEnv, json: string): string | null {
+  const goods = new Map(readGoods(env, 'settings.save').rows.map((good) => [good.goodId, good]));
+  const names: string[] = [];
+  for (const item of parseFarmstandItems(json)) {
+    const good = goods.get(item.goodId);
+    if (!good) names.push('a good that no longer exists');
+    else if (!canFarmstand(good)) names.push(good.name);
+  }
+  if (names.length === 0) return null;
+  return `The farmstand can only show Active goods with a set price. Check: ${names.join(', ')}.`;
+}
+
 const RULES: Record<string, Rule> = {
   business_name: text(80, true),
   hero_eyebrow: text(HERO_EYEBROW_MAX),
@@ -155,7 +190,6 @@ const RULES: Record<string, Rule> = {
   about_text: text(5000),
   policies_text: text(5000),
   terms_text: text(5000),
-  announcement_text: text(280),
   default_pickup_address: text(300),
   contact_phone: text(40),
   venmo_handle: text(80),
@@ -188,9 +222,6 @@ const RULES: Record<string, Rule> = {
   background_light: wholeNumber(BACKGROUND_LIMITS.light.min, BACKGROUND_LIMITS.light.max, true),
   background_dark: wholeNumber(BACKGROUND_LIMITS.dark.min, BACKGROUND_LIMITS.dark.max, true),
   card_contrast: wholeNumber(BACKGROUND_LIMITS.contrast.min, BACKGROUND_LIMITS.contrast.max, true),
-  announcement_on: yesNo,
-  announcement_from: dateOrBlank,
-  announcement_until: dateOrBlank,
   paused: yesNo,
   terms_required: yesNo,
   delivery_on: yesNo,
@@ -207,6 +238,17 @@ const RULES: Record<string, Rule> = {
   header_logo_color_dark: logoColor,
   cta_on: yesNo,
   reviews_on: yesNo,
+  section_upcoming_drop_on: yesNo,
+  section_featured_on: yesNo,
+  section_menu_on: yesNo,
+  section_farmstand_on: yesNo,
+  section_about_on: yesNo,
+  section_gallery_on: yesNo,
+  section_policies_on: yesNo,
+  section_faq_on: yesNo,
+  farmstand_close_time: (value) => (isCloseTime(value) ? value.trim() : refuse('pick a time like 6:00 PM.')),
+  farmstand_location: (value) => oneLine(text(FARMSTAND_LOCATION_MAX)(value)),
+  farmstand_goods_json: farmstandGoods,
   notify_email_on: yesNo,
   lead_time_days: wholeNumber(0, 365),
   booking_horizon_months: wholeNumber(1, 24),
@@ -238,7 +280,11 @@ function depositValue(mode: string, value: string): string {
   return centsToDollars(cents);
 }
 
-function checkValues(raw: Record<string, string | number | boolean>, current: Record<string, string>): Record<string, string> {
+function checkValues(
+  env: ShopEnv,
+  raw: Record<string, string | number | boolean>,
+  current: Record<string, string>,
+): Record<string, string> {
   const problems: string[] = [];
   const clean: Record<string, string> = {};
   for (const [key, input] of Object.entries(raw)) {
@@ -262,10 +308,9 @@ function checkValues(raw: Record<string, string | number | boolean>, current: Re
       problems.push(`deposit_value: ${(error as Error).message}`);
     }
   }
-  if (problems.length === 0 && ('announcement_from' in clean || 'announcement_until' in clean)) {
-    const from = clean.announcement_from ?? current.announcement_from ?? '';
-    const until = clean.announcement_until ?? current.announcement_until ?? '';
-    if (from !== '' && until !== '' && until < from) problems.push('The banner’s last day is before its first day.');
+  if (problems.length === 0 && clean.farmstand_goods_json !== undefined) {
+    const problem = farmstandGoodsProblem(env, clean.farmstand_goods_json);
+    if (problem) problems.push(problem);
   }
   if (problems.length > 0) throw new ShopError('BAD_REQUEST', problems.join(' '));
   return clean;
@@ -290,7 +335,7 @@ export function saveSettings(payload: unknown, env: ShopEnv): SettingsData {
   let newKey = '';
   env.withLock(() => {
     const current = readSettings(env);
-    const clean = checkValues(values, current);
+    const clean = checkValues(env, values, current);
     const oldAccent = shopAccent(env, current).accentColor;
     putSettings(env, clean, publicKeys);
     if (clean.business_name !== undefined && clean.business_name.trim() !== (current.business_name ?? '').trim()) {
