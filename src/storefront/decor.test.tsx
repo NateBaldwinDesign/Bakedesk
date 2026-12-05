@@ -118,6 +118,13 @@ describe('storefront label and separator colors', () => {
     expect(ruleFor('.strip')).toContain('padding-block: calc(var(--mantine-spacing-xs) + 0.25rem)');
   });
 
+  it('centers the banner text with equal space on either side, including its icon', () => {
+    expect(ruleFor('.stripButton')).toContain('display: grid');
+    expect(ruleFor('.stripButton')).toContain('grid-template-columns: 1.125rem minmax(0, 1fr) 1.125rem');
+    expect(ruleFor('.stripButton')).toContain('text-align: center');
+    expect(ruleFor('.stripText')).toContain('overflow-wrap: anywhere');
+  });
+
   it('keeps hero eyebrows in the label color (secondary color when chosen), like other eyebrows', () => {
     expect(ruleFor('.eyebrow')).toContain('var(--bd-color-label-text)');
     expect(ruleFor('.eyebrowAccent')).not.toContain('color:');

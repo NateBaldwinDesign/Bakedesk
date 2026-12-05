@@ -423,8 +423,6 @@
   color: var(--bd-color-text-subtle);
 }
 
-/* The News banner (K4, D-098): a thin accent strip across the very top that scrolls away with the page.
-   Its text lines up with the page column; the close button sits at the far right (SF-07). */
 /* The farmstand banner (BANNER-02): a little taller than the old News strip, the whole strip one button. */
 .strip {
   padding-block: calc(var(--mantine-spacing-xs) + 0.25rem);
@@ -435,7 +433,8 @@
 }
 
 .stripButton {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1.125rem minmax(0, 1fr) 1.125rem;
   align-items: center;
   gap: var(--mantine-spacing-xs);
   width: 100%;
@@ -444,7 +443,7 @@
   margin-block: -0.75rem;
   color: inherit;
   font-size: var(--mantine-font-size-sm);
-  text-align: start;
+  text-align: center;
 }
 
 .stripIcon {
@@ -452,7 +451,6 @@
 }
 
 .stripText {
-  flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
   text-decoration: underline;
