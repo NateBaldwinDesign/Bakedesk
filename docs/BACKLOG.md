@@ -8,7 +8,33 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 **GOODS-IMPORT-01 live follow-up:** The supplied recovery result confirms all ten Goods were published, but the owner identified its destination as the OLD spreadsheet, not the intended migration target. The owner has now explicitly supplied the NEW Sheet URL. Preserve old records/Docs; do not rerun their recovery. Script 0.53.4 and pinned generation (D-128) prepare a fresh create-only import of the unchanged approved recipes into the confirmed new shop. Both preview and apply reject the old destination before reading it. Owner-run new-shop preview/apply and final checks remain pending. Actual URLs, IDs, results and generated batches remain private session artifacts.
 
+## Firebase move (branch `firebase-migration`)
+
+Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Docs and Drive stay for photos, recipe Docs, emails and a nightly backup copy. Work stays on `firebase-migration`; nothing is merged into `main` or pushed without the owner's OK. Stub cards; expand each at the start of its phase.
+
+- **FB-00 Switch on the published copy (owner step):** set the `FIREBASE_PROJECT_ID` GitHub variable, redeploy, and check that the storefront shows the Firestore copy on the live site. Record the timing in D-149.
+- **FB-01 Spikes, then stop and ask:** Google sign-in token trade (`signInWithIdp`) with the current client ID; anonymous sign-in in the iPhone Home Screen app; size of the handler chunk; installing rules from the script; precondition retry with two writers.
+- **FB-02** Firestore tab pages, change stamp and precondition writes in `apps-script/src/`, with an in-memory test version.
+- **FB-03** The script writes every change to both the Sheet and Firestore; one-time copy plus a nightly re-copy.
+- **FB-04** Firebase sign-in in the admin (security review).
+- **FB-05** Browser ShopEnv and Firestore REST helpers; admin reads run on the device.
+- **FB-06** One REST check of `meta/changes` every 15 s replaces the 60-second Orders script call.
+- **FB-07** Invoice copy in Firestore, script as fallback.
+- **FB-08** Admin saves write to Firestore through the save list; photos, recipe Docs, emails and Calendar still use the script.
+- **FB-09** Public actions and scheduled jobs read Firestore; `DATA_STORE` switch for rollback.
+- **FB-10** Nightly Sheet export, **Back up now** and the backup status.
+- **FB-11** Sheet writes off, Firestore is the main database; docs, glossary and owner iPhone check.
+
 ## Done
+
+### FB-00b Storefront follows the published menu copy ✅ Done
+- **Goal:** customers see the baker's saves in a second or two instead of 6 to 36 seconds.
+- **Spec files:** Section 10.1; D-114, D-149, D-164.
+- **Skills:** storefront-and-invoice, shared-logic-tdd, security-review, ios-pwa-check, release-and-report.
+- **Files:** `src/api/publishedMenuLive.ts` (new), `src/storefront/storefrontApi.ts`, `src/logic/publishedMenu.ts`, `eslint.config.js`, `package.json`; tests and docs.
+- **Acceptance:** with a Firebase project ID, the storefront listens to `storefront/current` and shows each newer copy; if listening fails it reads the copy every 10 seconds; the shop script is asked every 5 minutes as a safety net; the newest of script answer, device copy and published copy is shown and saved on the device; **Submit order** still waits for the script; the first download is unchanged. Without a project ID nothing changes.
+- **Human check:** after FB-00, open the storefront on iPhone (Safari and the Home Screen app) and on a computer, in light and dark. Rename a good in the admin: the storefront should show the new name within a few seconds, without a reload.
+- **Depends on:** STORE-FAST-01.
 
 ### SF-GALLERY-03 Gallery heading and photo captions ✅ Done
 - **Goal:** use **Life at Annathan Farms** as the eyebrow, **Gallery** as the heading, and smaller sans-serif captions over photos.

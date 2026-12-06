@@ -9,7 +9,7 @@ import tseslint from 'typescript-eslint';
 const COLOR_LIBRARIES = ['@mantine/colors-generator', 'chroma-js', 'tinycolor2', 'color', 'colord', 'culori'];
 const NOT_IN_LOGIC = ['react', 'react-dom', 'react/*', 'react-dom/*', '@mantine/*', 'react-router', '@tanstack/*', 'dayjs'];
 
-function restrictedImports({ colorEngine = false, mantineProvider = false, dayjs = false, logic = false, api = false, publicPage = false } = {}) {
+function restrictedImports({ colorEngine = false, mantineProvider = false, dayjs = false, logic = false, api = false, publicPage = false, firebase = false } = {}) {
   const paths = COLOR_LIBRARIES.map((name) => ({ name, message: 'All colors come from Chromagentic through src/logic/theme.ts.' }));
   if (!colorEngine) {
     paths.push(
@@ -26,6 +26,7 @@ function restrictedImports({ colorEngine = false, mantineProvider = false, dayjs
   if (logic) patterns.push({ group: NOT_IN_LOGIC, message: 'Shared logic must stay pure TypeScript so Apps Script can run it.' });
   if (api) patterns.push({ group: ['@mantine/*', '!@mantine/store'], message: 'src/api/ may only use @mantine/store from Mantine.' });
   if (publicPage) patterns.push({ group: ['**/admin', '**/admin/**'], message: 'Public pages must not load admin code.' });
+  if (!firebase) patterns.push({ group: ['firebase', 'firebase/*', '@firebase/*'], message: 'Only src/api/publishedMenuLive.ts loads Firebase, after the page shows.' });
   return ['error', { paths, patterns }];
 }
 
@@ -107,6 +108,7 @@ export default tseslint.config(
   },
   { files: ['apps-script/src/*.test.ts'], rules: { 'no-restricted-imports': restrictedImports({ logic: true }) } },
   { files: ['src/api/**'], rules: { 'no-restricted-imports': restrictedImports({ api: true }) } },
+  { files: ['src/api/publishedMenuLive.ts'], rules: { 'no-restricted-imports': restrictedImports({ api: true, firebase: true }) } },
   { files: ['src/storefront/**', 'src/invoice/**'], rules: { 'no-restricted-imports': restrictedImports({ publicPage: true }) } },
   { files: ['src/admin/**/*.tsx'], ignores: ['**/*.test.tsx'], rules: { 'no-restricted-syntax': restrictedSyntax({ saveButton: true }) } },
   { files: ['src/admin/goods/RecipePreview.tsx'], rules: { 'no-restricted-syntax': restrictedSyntax({ html: true, saveButton: true }) } },

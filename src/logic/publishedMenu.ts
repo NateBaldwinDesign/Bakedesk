@@ -28,7 +28,17 @@ export function readPublishedMenu(raw: unknown): { publishedAt: number; dataJson
     typeof field === 'object' && field !== null && 'stringValue' in field && typeof field.stringValue === 'string'
       ? field.stringValue
       : null;
-  const dataJson = text('data' in fields ? fields.data : null);
-  const publishedAt = Date.parse(text('publishedAt' in fields ? fields.publishedAt : null) ?? '');
+  return readPublishedMenuValues({
+    data: text('data' in fields ? fields.data : null),
+    publishedAt: text('publishedAt' in fields ? fields.publishedAt : null),
+  });
+}
+
+/** The same, from the plain values a live listener gets: `{ data, publishedAt }` (FB-00b). */
+export function readPublishedMenuValues(values: unknown): { publishedAt: number; dataJson: string } | null {
+  if (typeof values !== 'object' || values === null) return null;
+  const dataJson = 'data' in values && typeof values.data === 'string' ? values.data : null;
+  const at = 'publishedAt' in values && typeof values.publishedAt === 'string' ? values.publishedAt : '';
+  const publishedAt = Date.parse(at);
   return dataJson !== null && !Number.isNaN(publishedAt) ? { publishedAt, dataJson } : null;
 }

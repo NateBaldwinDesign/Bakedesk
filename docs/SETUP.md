@@ -152,7 +152,7 @@ For other updates:
 
 ### 🔧 Make the storefront load fast (free, optional)
 
-Google takes about 3 seconds to start your shop script, every time. To skip that wait, the script keeps a ready copy of your storefront in your own free Firebase database, and customers see it straight away. The live menu replaces it a few seconds later, and **Submit order** waits for the live menu, so nobody can order something that's gone (D-149). Firebase's free Spark plan needs no card; BakeDesk uses one read per visit, well under its 50,000 a day.
+Google takes about 3 seconds to start your shop script, every time. To skip that wait, the script keeps a ready copy of your storefront in your own free Firebase database, and customers see it straight away. The live menu replaces it a few seconds later, and **Submit order** waits for the live menu, so nobody can order something that's gone (D-149). While a customer has the storefront open, your saves show up on it within a few seconds (D-164). Firebase's free Spark plan needs no card; BakeDesk uses one read per visit, well under its 50,000 a day.
 
 Use the same Google account that owns your shop's Sheet for every step.
 

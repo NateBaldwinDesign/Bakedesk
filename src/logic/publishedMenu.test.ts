@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isFirebaseProjectId, publishedMenuBody, publishedMenuUrl, readPublishedMenu } from './publishedMenu';
+import { isFirebaseProjectId, publishedMenuBody, publishedMenuUrl, readPublishedMenu, readPublishedMenuValues } from './publishedMenu';
 
 describe('published menu address (STORE-FAST-01)', () => {
   it('accepts only real Firebase project IDs', () => {
@@ -31,3 +31,20 @@ describe('published menu document (STORE-FAST-01)', () => {
     },
   );
 });
+
+describe('published menu from a live listener (FB-00b)', () => {
+  it('reads the plain values a listener gets', () => {
+    expect(readPublishedMenuValues({ data: '{"shop":1}', publishedAt: '2026-12-04T17:00:00Z' })).toEqual({
+      publishedAt: Date.parse('2026-12-04T17:00:00Z'),
+      dataJson: '{"shop":1}',
+    });
+  });
+
+  it.each([undefined, null, {}, { data: 1, publishedAt: '2026-12-04T17:00:00Z' }, { data: '{}', publishedAt: 'not a date' }])(
+    'ignores values that are not a published menu: %j',
+    (values) => {
+      expect(readPublishedMenuValues(values)).toBeNull();
+    },
+  );
+});
+
