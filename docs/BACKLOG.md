@@ -12,7 +12,6 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Docs and Drive stay for photos, recipe Docs, emails and a nightly backup copy. Work happens on `main` (owner, 2026-12-05). Stub cards; expand each at the start of its phase.
 
-- **FB-05** Browser ShopEnv and Firestore REST helpers; admin reads run on the device.
 - **FB-06** One REST check of `meta/changes` every 15 s replaces the 60-second Orders script call.
 - **FB-07** Invoice copy in Firestore, script as fallback.
 - **FB-08** Admin saves write to Firestore through the save list; photos, recipe Docs, emails and Calendar still use the script.
@@ -21,6 +20,14 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **FB-11** Sheet writes off, Firestore is the main database; docs, glossary and owner iPhone check.
 
 ## Done
+
+### FB-05 Admin reads run on the device ✅ Done
+- **Goal:** admin screens load from Firestore in a fraction of a second instead of waiting 2 to 4 seconds for the shop script.
+- **Spec files:** plan Section 3.4, D-166, D-167, D-168, D-169.
+- **Skills:** shared-logic-tdd, apps-script-endpoint, security-review, release-and-report.
+- **Files:** `src/admin/local/` (new: `localGate.ts`, `deviceReads.ts`, `localReads.ts`, `snapshot.ts`, `scriptOnly.ts`, `themeStandIn.ts`, tests), `src/admin/auth/authApi.ts`, `src/admin/auth/session.ts`, `src/admin/auth/sha256.ts` (new), `src/admin/auth/firebaseDevice.ts`, `src/api/client.ts` (`firebaseRenew`, `firestoreGet`), `src/logic/colorInput.ts` (new), `src/logic/theme.ts`, `src/logic/schema.ts`, `apps-script/src/FirestoreTabs.ts`, `vite.config.ts`, `tools/check-colors.ts`, `AGENTS.md`.
+- **Acceptance:** on a listed device, the 15 admin reads in D-169 come from Firestore and match the script's answers (tested); saves and everything else still use the script; any Firebase problem quietly falls back to the script; the device code loads only on a listed device and doesn't load Chromagentic. No script update.
+- **Human check:** after the deploy, open the admin on a signed-in device: Orders, Goods and Schedule should appear almost at once. Save an order, reload, and check the change shows. Turn on Airplane Mode and check the admin still opens with the last data. Edits made straight in the Sheet appear after the nightly copy (2 am).
 
 ### FB-04 Firebase sign-in for admin devices ✅ Done
 - **Goal:** Firestore knows which browsers are the owner's, so FB-05 can read the shop's data on the device.

@@ -56,7 +56,7 @@ const tabDocSchema = z.object({
   version: z.number().int().nonnegative(),
   nextPage: z.number().int().positive(),
 });
-type TabDoc = z.infer<typeof tabDocSchema>;
+export type TabDoc = z.infer<typeof tabDocSchema>;
 
 const pageRowsSchema = z.array(z.array(z.string()));
 
@@ -106,7 +106,8 @@ export function fieldPath(name: string): string {
 const missingTab = (tab: string) => new ShopError('SERVER', `The ${tab} tab is missing. Run setup again.`);
 const missingRow = (tab: string, index: number) => new ShopError('SERVER', `Row ${index + 2} is missing from the ${tab} tab.`);
 
-function readTabDoc(found: StoredDoc | null | undefined): { doc: TabDoc; updateTime: string } | null {
+/** A tab document's header row, page list and change number, or null when it doesn't exist. Throws when damaged. */
+export function readTabDoc(found: StoredDoc | null | undefined): { doc: TabDoc; updateTime: string } | null {
   if (!found) return null;
   return { doc: tabDocSchema.parse(found.data), updateTime: found.updateTime };
 }

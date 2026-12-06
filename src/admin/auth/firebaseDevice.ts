@@ -9,15 +9,11 @@ import { deviceDataSchema } from '../../logic/contracts';
 import { FIREBASE_API_KEY, FIREBASE_PROJECT_ID } from '../../config';
 import { adminCall } from './authApi';
 import { readFirebaseDevice, readSessionToken, saveFirebaseDevice } from './session';
+import { sha256Hex } from './sha256';
 
 export interface LinkDeps {
   signUp: () => Promise<FirebaseDevice>;
   link: (uid: string) => Promise<{ linked: boolean }>;
-}
-
-async function sha256Hex(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 /** `already` when this session already listed the device; `off` when the shop hasn't set up Firebase. */

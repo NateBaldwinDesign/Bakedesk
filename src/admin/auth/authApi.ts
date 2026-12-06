@@ -10,6 +10,7 @@ import {
 } from '../../logic/contracts';
 import { actionKind } from '../../logic/actionKinds';
 import { saveQueue } from '../sync/saveQueue';
+import { tryLocalRead } from '../local/localGate';
 import { clearSessionToken, readSessionToken } from './session';
 
 /**
@@ -24,6 +25,10 @@ export async function adminCall<T>(
   if (actionKind(action) === 'read') await saveQueue.waitUntilSent(shopId);
   const token = readSessionToken(shopId);
   if (!token) throw new ApiError('UNAUTHORIZED');
+  if (actionKind(action) === 'read') {
+    const local = await tryLocalRead({ shopId, token, action, payload: options.payload, schema: options.schema, signal: options.signal });
+    if (local) return local;
+  }
   try {
     return await callShop(shopId, action, { ...options, token });
   } catch (error) {

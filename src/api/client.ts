@@ -5,7 +5,7 @@
 import { z, type ZodType } from 'zod';
 import { apiResponseSchema, firebaseUidSchema, pingDataSchema, type ErrorCode, type PingData } from '../logic/contracts';
 import { shopUrl } from './shop';
-import { isFirebaseApiKey, publishedMenuUrl, readPublishedMenu } from '../logic/publishedMenu';
+import { firestoreDatabase, isFirebaseApiKey, publishedMenuUrl, readPublishedMenu } from '../logic/publishedMenu';
 
 export type ClientErrorCode = ErrorCode | 'NETWORK' | 'BAD_RESPONSE';
 
@@ -168,6 +168,104 @@ export async function firebaseSignUp(
   const parsed = firebaseSignUpSchema.safeParse(await response.json().catch(() => null));
   if (!response.ok || !parsed.success) throw new ApiError('BAD_RESPONSE');
   return { uid: parsed.data.localId, refreshToken: parsed.data.refreshToken };
+}
+
+const firebaseRenewSchema = z.object({
+  id_token: z.string().min(1).max(8192),
+  refresh_token: z.string().min(1).max(4096),
+  expires_in: z.string().regex(/^\d{1,6}$/),
+  user_id: firebaseUidSchema,
+});
+
+/** A short-lived Firebase pass for reading the shop's data (FB-05, D-169). */
+export interface FirebasePass {
+  uid: string;
+  idToken: string;
+  /** Firebase may hand back a new renewal key. */
+  refreshToken: string;
+  expiresInSeconds: number;
+}
+
+/** `FORBIDDEN` when Firebase refuses the renewal key (the device sign-in was removed); the app then makes a new one. */
+export async function firebaseRenew(
+  apiKey: string,
+  refreshToken: string,
+  { signal, fetchImpl = fetch }: { signal?: AbortSignal; fetchImpl?: typeof fetch } = {},
+): Promise<FirebasePass> {
+  if (!isFirebaseApiKey(apiKey)) throw new ApiError('BAD_RESPONSE', 'The Firebase web key is not valid.');
+  let response: Response;
+  try {
+    response = await fetchImpl(`https://securetoken.googleapis.com/v1/token?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken }).toString(),
+      credentials: 'omit',
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new ApiError('NETWORK');
+  }
+  if (response.status >= 400 && response.status < 500) throw new ApiError('FORBIDDEN');
+  const parsed = firebaseRenewSchema.safeParse(await response.json().catch(() => null));
+  if (!response.ok || !parsed.success) throw new ApiError('BAD_RESPONSE');
+  return {
+    uid: parsed.data.user_id,
+    idToken: parsed.data.id_token,
+    refreshToken: parsed.data.refresh_token,
+    expiresInSeconds: Number(parsed.data.expires_in),
+  };
+}
+
+/** One Firestore document as REST returns it; `fields` still in Firestore's own format. */
+export interface FirestoreDoc {
+  fields: unknown;
+  updateTime: string;
+}
+
+const batchGetSchema = z.array(
+  z.object({
+    found: z.object({ name: z.string(), fields: z.unknown().optional(), updateTime: z.string() }).optional(),
+    missing: z.string().optional(),
+  }),
+);
+
+/**
+ * Reads documents (paths below the database root) from the shop's own Firestore with this device's pass (FB-05).
+ * Answers in the order asked, with null for a missing document. `FORBIDDEN` when the rules refuse this device.
+ */
+export async function firestoreGet(
+  projectId: string,
+  idToken: string,
+  paths: readonly string[],
+  { signal, fetchImpl = fetch }: { signal?: AbortSignal; fetchImpl?: typeof fetch } = {},
+): Promise<(FirestoreDoc | null)[]> {
+  if (paths.length === 0) return [];
+  const database = firestoreDatabase(projectId);
+  const prefix = `${database}/documents/`;
+  let response: Response;
+  try {
+    response = await fetchImpl(`https://firestore.googleapis.com/v1/${database}/documents:batchGet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+      body: JSON.stringify({ documents: paths.map((path) => prefix + path) }),
+      credentials: 'omit',
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new ApiError('NETWORK');
+  }
+  if (response.status === 401 || response.status === 403) throw new ApiError('FORBIDDEN');
+  if (response.status === 429) throw new ApiError('RATE_LIMITED');
+  if (!response.ok) throw new ApiError('SERVER');
+  const parsed = batchGetSchema.safeParse(await response.json().catch(() => null));
+  if (!parsed.success) throw new ApiError('BAD_RESPONSE');
+  const found = new Map<string, FirestoreDoc>();
+  for (const item of parsed.data) {
+    if (item.found) found.set(item.found.name, { fields: item.found.fields ?? {}, updateTime: item.found.updateTime });
+  }
+  return paths.map((path) => found.get(prefix + path) ?? null);
 }
 
 /** The message to show for any thrown value. */

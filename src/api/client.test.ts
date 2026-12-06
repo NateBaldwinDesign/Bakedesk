@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { ApiError, callShop, fetchPublishedMenu, firebaseSignUp, friendlyError, onShopAnswer, ping } from './client';
+import { ApiError, callShop, fetchPublishedMenu, firebaseRenew, firebaseSignUp, firestoreGet, friendlyError, onShopAnswer, ping } from './client';
 import { publishedMenuBody } from '../logic/publishedMenu';
 
 const SHOP = `AKfycb${'a'.repeat(60)}`;
@@ -147,5 +147,61 @@ describe('firebaseSignUp (FB-04)', () => {
     const fetchImpl = vi.fn() as unknown as typeof fetch;
     await expect(firebaseSignUp('AIza&x=y', { fetchImpl })).rejects.toBeInstanceOf(ApiError);
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe('firebaseRenew (FB-05)', () => {
+  const KEY = `AIza${'B'.repeat(35)}`;
+
+  it('trades the renewal key for a short pass at Google’s address', async () => {
+    const fetchImpl = vi.fn(async () =>
+      json({ id_token: 'pass', refresh_token: 'renew-2', expires_in: '3600', user_id: 'uidA1' }),
+    ) as unknown as typeof fetch;
+    await expect(firebaseRenew(KEY, 'renew-1', { fetchImpl })).resolves.toEqual({
+      uid: 'uidA1',
+      idToken: 'pass',
+      refreshToken: 'renew-2',
+      expiresInSeconds: 3600,
+    });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      `https://securetoken.googleapis.com/v1/token?key=${KEY}`,
+      expect.objectContaining({ method: 'POST', credentials: 'omit', body: 'grant_type=refresh_token&refresh_token=renew-1' }),
+    );
+  });
+
+  it.each([
+    ['a refused key', json({ error: { message: 'TOKEN_EXPIRED' } }, 400), 'FORBIDDEN'],
+    ['an answer in the wrong shape', json({ id_token: 'pass' }), 'BAD_RESPONSE'],
+  ])('throws for %s', async (_name, response, code) => {
+    const fetchImpl = vi.fn(async () => response) as unknown as typeof fetch;
+    await expect(firebaseRenew(KEY, 'renew-1', { fetchImpl })).rejects.toMatchObject({ code });
+  });
+});
+
+describe('firestoreGet (FB-05)', () => {
+  const DOCS = 'projects/bakedesk-test/databases/(default)/documents/';
+
+  it('reads with the pass and answers in the order asked, null for a missing document', async () => {
+    const fetchImpl = vi.fn(async () =>
+      json([
+        { missing: `${DOCS}shops/main/tabs/Goods` },
+        { found: { name: `${DOCS}shops/main/meta/changes`, fields: { Orders: { integerValue: '3' } }, updateTime: 't1' } },
+      ]),
+    ) as unknown as typeof fetch;
+    const docs = await firestoreGet('bakedesk-test', 'pass', ['shops/main/meta/changes', 'shops/main/tabs/Goods'], { fetchImpl });
+    expect(docs).toEqual([{ fields: { Orders: { integerValue: '3' } }, updateTime: 't1' }, null]);
+    expect(fetchImpl).toHaveBeenCalledWith(
+      'https://firestore.googleapis.com/v1/projects/bakedesk-test/databases/(default)/documents:batchGet',
+      expect.objectContaining({ credentials: 'omit', headers: expect.objectContaining({ Authorization: 'Bearer pass' }) }),
+    );
+  });
+
+  it.each([
+    [403, 'FORBIDDEN'],
+    [429, 'RATE_LIMITED'],
+    [500, 'SERVER'],
+  ])('turns HTTP %i into %s', async (status, code) => {
+    const fetchImpl = vi.fn(async () => json({}, status)) as unknown as typeof fetch;
+    await expect(firestoreGet('bakedesk-test', 'pass', ['shops/main/meta/changes'], { fetchImpl })).rejects.toMatchObject({ code });
   });
 });

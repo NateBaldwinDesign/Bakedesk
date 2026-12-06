@@ -9,6 +9,9 @@ import { routePages } from './tools/route-pages.ts';
 import { STOREFRONT_TITLE, pageTitle } from './src/siteBrand.ts';
 
 const chromagentic = fileURLToPath(new URL('./vendor/chromagentic/src/index.ts', import.meta.url));
+const themeModule = fileURLToPath(new URL('./src/logic/theme.ts', import.meta.url));
+const themeStandIn = fileURLToPath(new URL('./src/admin/local/themeStandIn.ts', import.meta.url));
+const scriptSource = fileURLToPath(new URL('./apps-script/src/', import.meta.url));
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
   version: string;
   displayName: string;
@@ -24,6 +27,21 @@ const htmlValues = (): Plugin => ({
       .replaceAll('%BD_STOREFRONT_TITLE%', STOREFRONT_TITLE)
       .replaceAll('%BD_LIGHT_BACKGROUND%', light.background)
       .replaceAll('%BD_DARK_BACKGROUND%', dark.background),
+});
+
+/**
+ * Shop script code in the site (admin device reads, FB-05) gets an engine-free stand-in for theme.ts, so
+ * Chromagentic still loads only on Appearance (D-169). The shop script's own bundle is built by esbuild, not here.
+ */
+const deviceReadsTheme = (): Plugin => ({
+  name: 'bakedesk-device-reads-theme',
+  apply: 'build',
+  enforce: 'pre',
+  async resolveId(source, importer, options) {
+    if (!importer?.startsWith(scriptSource) || !source.includes('logic/theme')) return null;
+    const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
+    return resolved?.id === themeModule ? themeStandIn : null;
+  },
 });
 
 export default defineConfig({
@@ -43,8 +61,9 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         codeSplitting: {
-          // Every page loads zod and the shared contracts together, so keep them in one file.
-          groups: [{ name: 'schemas', test: /[\\/](zod[\\/]|src[\\/]logic[\\/]contracts\.ts)/ }],
+          // Every page loads zod and the shared contracts together, so keep them in one file. The color input
+          // checks ride along so admin device reads (FB-05) don't pull in the Chromagentic theme chunk.
+          groups: [{ name: 'schemas', test: /[\\/](zod[\\/]|src[\\/]logic[\\/](contracts|colorInput)\.ts)/ }],
         },
       },
     },
@@ -52,6 +71,7 @@ export default defineConfig({
   plugins: [
     react(),
     htmlValues(),
+    deviceReadsTheme(),
     routePages(ROUTE_PATHS, pageTitle),
     VitePWA({
       registerType: 'prompt',

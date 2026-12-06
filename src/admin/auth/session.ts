@@ -38,6 +38,9 @@ export const readFirebaseDevice = (shopId: string) => readJson(deviceKey(shopId)
 
 export const saveFirebaseDevice = (shopId: string, device: StoredFirebaseDevice) => writeJson(deviceKey(shopId), device);
 
+/** Drops this device's Firebase sign-in after Firebase refused it, so the app makes a new one next time (FB-05). */
+export const forgetFirebaseDevice = (shopId: string) => removeItem(deviceKey(shopId));
+
 /** The stored token, updated when this tab or another tab signs in or out. */
 export function useSessionToken(shopId: string): string | null {
   return useSyncExternalStore(

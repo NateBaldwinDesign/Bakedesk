@@ -83,7 +83,7 @@ docs/             BUILD_PLAN.md, spec/, DECISIONS.md, BACKLOG.md, GLOSSARY.md, S
 - Admin pages that save are built from `EditPage` (Save top right, floating on phones, leave prompt); sheet forms end with `SheetSave` (D-080, lint enforced).
 
 ## Color standards
-- No color literals (hex, `rgb()`, `hsl()`, `oklch()`, named colors) outside `src/theme/generated/`, `src/logic/theme.ts` and `src/styles/print.css`. `npm run check:colors` and lint enforce it, including `color="red"` props and inline style colors.
+- No color literals (hex, `rgb()`, `hsl()`, `oklch()`, named colors) outside `src/theme/generated/`, `src/logic/theme.ts`, `src/logic/colorInput.ts` and `src/styles/print.css`. `npm run check:colors` and lint enforce it, including `color="red"` props and inline style colors.
 - Use roles and theme names: `color="accent"` (the default), `STATUS_COLOR.error`, `var(--bd-color-text-subtle)`.
 - Never hand-edit `src/theme/generated/`. Run `npm run theme:default` after changing `theme.ts` or the Chromagentic submodule, then review the snapshot diff.
 - Chromagentic never loads on storefront or invoice routes; on admin, only on the Appearance screen.
@@ -93,7 +93,7 @@ docs/             BUILD_PLAN.md, spec/, DECISIONS.md, BACKLOG.md, GLOSSARY.md, S
 - Customer data never leaves the baker's Google account. No shared server, database or analytics.
 - Let React escape text. `dangerouslySetInnerHTML` only in `RecipePreview`, after DOMPurify.
 - Sheet values starting with `=`, `+`, `-` or `@` get an apostrophe prefix (formula injection).
-- Only call shop URLs of the exact form `https://script.google.com/macros/s/ID/exec` with a validated shop ID. The only other addresses are the published menu copy from `publishedMenuUrl` (D-149) and, in the admin, Firebase sign-in at `identitytoolkit.googleapis.com` and `securetoken.googleapis.com` with the validated public Web API key (D-168).
+- Only call shop URLs of the exact form `https://script.google.com/macros/s/ID/exec` with a validated shop ID. The only other addresses are the published menu copy from `publishedMenuUrl` (D-149) and, in the admin, Firebase sign-in at `identitytoolkit.googleapis.com` and `securetoken.googleapis.com` with the validated public Web API key (D-168), and Firestore `documents:batchGet` for the validated project with the device's Firebase pass (D-169).
 - Invoice tokens are 24 or more random characters. Never return the owner's email, session data, or other customers' data.
 - For every public action ask: "What can an anonymous caller do here?"
 

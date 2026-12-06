@@ -2,7 +2,7 @@
  * The shop Sheet's tabs, columns and default Settings (plan Section 4). The only place tab and column
  * names are written down; the shop script's `setup` and every reader use these.
  */
-import { DEFAULT_ACCENT, DEFAULT_TINT } from './theme';
+import { DEFAULT_ACCENT, DEFAULT_TINT } from './colorInput';
 import { DEFAULT_EMAIL_SIGNOFF } from './email';
 
 /** Bump when a tab or column is added, so `setup` can record which layout the Sheet has. */

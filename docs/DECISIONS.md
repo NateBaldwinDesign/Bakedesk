@@ -1209,6 +1209,20 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Compatibility:** Script 0.63.0, then run `setup`. Older scripts and cached themes have no secondary color, so labels stay gray. `THEME_GENERATOR_VERSION` 7, `schema_version` 12.
 - **Date:** 2026-12-07
 
+## D-169 Admin reads run on the device from Firestore (FB-05)
+- **Context:** every admin screen waited 2 to 4 seconds for the shop script. Firestore answers in well under half a second, and since FB-03 it holds a copy of every tab.
+- **Decision:** the admin answers 15 reads on the device: categories, tags, FAQ, drops, messages, gallery, reviews, adjustments, blocked dates, goods, schedule, orders list, one order, the order editor's data and the orders report (`LOCAL_READ_ACTIONS` in `src/admin/local/localGate.ts`).
+  - It runs the shop script's **own** read handlers in the browser against Firestore's tabs (`browserEnv` in `localReads.ts`), so the answers are the same; a test compares all 15 with the script's.
+  - `snapshot.ts` reads `meta/changes` (one document) on each read and loads only the tabs whose change number moved, with the same "tab and pages read at the same save" check the script makes.
+  - Every save, Settings, sign-in, Route, Calendar, recipe preview and update check still go to the script. Anything a handler needs that only the script has (Drive, mail, Settings, Sessions) throws `ScriptOnly`, and the script answers instead.
+  - The device renews its Firebase pass at `securetoken.googleapis.com` and reads with `documents:batchGet` (`firebaseRenew` and `firestoreGet` in `client.ts`). It only tries when Firebase is set up and the shop listed this device for this sign-in (D-168). If Firebase refuses the renewal key, the device forgets its Firebase sign-in; if the rules refuse it, the shop is asked to list it again. Any other problem lets the script answer for the next minute. The app never shows a Firebase error.
+  - The device code (`deviceReads`, 12 KB gzipped) loads only on a listed device.
+- **Accepted risk (owner told):** edits made straight in the Sheet show in the admin only after the nightly 2 am copy, or the next save to that tab.
+- **Keeping Chromagentic on Appearance only:** the script handlers import `theme.ts`. The engine-free parts (accent, tint, background and button settings checks, `THEME_GENERATOR_VERSION`) moved to `src/logic/colorInput.ts`; `theme.ts` re-exports them, so nothing else changes. In the site build only, `vite.config.ts` swaps `theme.ts` for `src/admin/local/themeStandIn.ts` when imported from `apps-script/src/`; its `buildShopTheme` throws `ScriptOnly`. The shop script's own bundle (esbuild) is unchanged. `colorInput.ts` may hold color literals like `theme.ts`.
+- **Cost:** free. Each admin read costs 1 Firestore read, plus the documents of any changed tab, plus 1 rules read; well inside the free 50,000 a day.
+- **Packages:** none. No script update.
+- **Date:** 2026-12-08
+
 ## D-168 Each admin device signs in to Firebase on its own (FB-04)
 - **Context:** FB-05 has the admin read the shop's tabs straight from Firestore, so Firestore needs to know which browsers are the owner's. The plan (Section 3.4) said to trade the Google sign-in for a Firebase one (`signInWithIdp`).
 - **Change from the plan (owner to review):** the Google trade would need a fresh Google sign-in on every device, every time the Firebase pass lapsed, and wouldn't cover paired iPhones (they sign in with a code, not Google). Instead:

@@ -7,7 +7,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Files that may hold color values: generated output, the seed presets and black-on-white print rules. */
-const ALLOWED = [/^src\/theme\/generated\//, /^src\/logic\/theme\.ts$/, /^src\/styles\/print\.css$/, /\.test\.tsx?$/, /__snapshots__/];
+const ALLOWED = [/^src\/theme\/generated\//, /^src\/logic\/(theme|colorInput)\.ts$/, /^src\/styles\/print\.css$/, /\.test\.tsx?$/, /__snapshots__/];
 
 const CSS_NAMED = 'white|black|red|green|blue|yellow|orange|purple|pink|gr[ae]y|brown|navy|teal|olive|maroon|lime|aqua|fuchsia|silver|cyan|magenta|gold|beige|ivory|khaki|coral|salmon|tan|violet|indigo|crimson';
 const MANTINE_HUES = 'dark|gray|red|pink|grape|violet|indigo|blue|cyan|teal|green|lime|yellow|orange|white|black';
