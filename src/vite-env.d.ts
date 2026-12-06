@@ -14,4 +14,6 @@ interface ImportMetaEnv {
   readonly VITE_GOOGLE_CLIENT_ID?: string;
   /** Optional: Firebase project with the published menu copy (STORE-FAST-01). */
   readonly VITE_FIREBASE_PROJECT_ID?: string;
+  /** Optional: that project's public Web API key, for admin devices' Firebase sign-in (FB-04). */
+  readonly VITE_FIREBASE_API_KEY?: string;
 }

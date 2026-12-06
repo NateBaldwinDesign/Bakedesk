@@ -93,7 +93,7 @@ docs/             BUILD_PLAN.md, spec/, DECISIONS.md, BACKLOG.md, GLOSSARY.md, S
 - Customer data never leaves the baker's Google account. No shared server, database or analytics.
 - Let React escape text. `dangerouslySetInnerHTML` only in `RecipePreview`, after DOMPurify.
 - Sheet values starting with `=`, `+`, `-` or `@` get an apostrophe prefix (formula injection).
-- Only call shop URLs of the exact form `https://script.google.com/macros/s/ID/exec` with a validated shop ID. The one other address is the published menu copy from `publishedMenuUrl` (D-149).
+- Only call shop URLs of the exact form `https://script.google.com/macros/s/ID/exec` with a validated shop ID. The only other addresses are the published menu copy from `publishedMenuUrl` (D-149) and, in the admin, Firebase sign-in at `identitytoolkit.googleapis.com` and `securetoken.googleapis.com` with the validated public Web API key (D-168).
 - Invoice tokens are 24 or more random characters. Never return the owner's email, session data, or other customers' data.
 - For every public action ask: "What can an anonymous caller do here?"
 

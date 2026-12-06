@@ -27,13 +27,14 @@ Already cloned without the submodule? Run `git submodule update --init`.
 
 ## Site settings (GitHub repository variables)
 
-The site reads up to three public values when it builds. They are not secrets, and they never go in the code.
+The site reads up to four public values when it builds. They are not secrets, and they never go in the code.
 
 | Variable | What it is | Example shape |
 | --- | --- | --- |
 | `SHOP_URL` | Your shop script's web app link (Section "Set up your shop" below) | `https://script.google.com/macros/s/AKfyc.../exec` |
 | `GOOGLE_CLIENT_ID` | Lets you sign in to admin with Google (next section) | `1234567890-abc123.apps.googleusercontent.com` |
 | `FIREBASE_PROJECT_ID` | Optional: makes the storefront load fast (see **Make the storefront load fast**) | `bakedesk-1a2b3` |
+| `FIREBASE_API_KEY` | Optional: the Firebase project's public **Web API key**, so admin devices can sign in to Firebase (see **Let admin devices sign in to Firebase**) | `AIzaSy...` (39 characters) |
 
 **To set them:** on GitHub open the repository, then **Settings > Secrets and variables > Actions**, choose the **Variables** tab (not Secrets), and click **New repository variable** for each. Then open **Actions > Verify and deploy > Run workflow** so the site rebuilds with them.
 
@@ -83,6 +84,14 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 6. **Set up your Sheet.** After you sign in (below), tap **Set up my Sheet** on the Orders screen. Or, in Apps Script, choose `setup` in the function menu and click **Run**. It adds the tabs your shop needs (Settings, Goods, Orders and more), each with its header row, and fills Settings with starting values, such as your accent color `#A4462A`. Running it again is safe: it only adds what is missing and never changes or deletes what you have typed.
 
 **Updating the script later:**
+For **Firebase sign-in for admin devices** (script 0.76.0), follow these steps. If you haven't done **Make the storefront load fast** below, the new steps just do nothing; that's fine.
+1. Copy the new script using **Getting the script** above.
+2. In the Apps Script **Editor**, replace all the old code in `shop.gs` with that copy, and press **Cmd+S** to save.
+3. Select **authorize** in the function picker at the top and click **Run**. Google asks you to approve one new permission, **View and administer all your Firebase data**: the script uses it only to install your Firestore rules. Click **Allow**.
+4. Read the log at the bottom. It should end with **Installed the Firestore rules.** (or **The Firestore rules are up to date.**). If it says **failed**, run `showProblems` and send the result to whoever helps with your shop.
+5. Open **Deploy > Manage deployments**, click **Edit** (the pencil) for your existing web app, choose **New version** under **Version**, and click **Deploy**. Your shop link stays the same.
+6. Then follow **Let admin devices sign in to Firebase** below.
+
 For **the Firestore copy of your shop** (script 0.75.0), follow these steps. If you haven't done **Make the storefront load fast** below, steps 4 to 6 just say nothing to copy; that's fine.
 1. Copy the new script using **Getting the script** above.
 2. In the Apps Script **Editor**, replace all the old code in `shop.gs` with that copy.
@@ -161,20 +170,10 @@ Use the same Google account that owns your shop's Sheet for every step.
 
 1. Open `https://console.firebase.google.com/` and click **Create a Firebase project** (older pages say **Add project**). Ignore anything about Firebase Studio or building an app with AI. Name it (for example "Bakedesk"), click through the steps, and turn off Google Analytics and Gemini if asked. Leave it on the free **Spark** plan; never click **Upgrade**.
 2. In the left menu, open **Databases & Storage > Firestore** (older pages say **Build > Firestore Database**) and click **Create database**. If asked for an edition, choose **Standard**. Pick a location near you, choose **Production mode**, and click **Create**.
-3. Open the **Rules** tab, replace everything in the box with this, and click **Publish**. It lets anyone read only the storefront copy, and nobody can write from a browser:
-   ```
-   rules_version = '2';
-   service cloud.firestore {
-     match /databases/{database}/documents {
-       match /storefront/current {
-         allow get: if true;
-       }
-     }
-   }
-   ```
+3. Skip the **Rules** tab: the script installs the rules for you in step 6 (script 0.76.0 and later). They let anyone read only the storefront copy, let only your signed-in admin devices read your shop's data, and let no browser write anything. To check them later, open the **Rules** tab; don't edit them there, because the script puts its own back the next time you run `setup` or `authorize`.
 4. Click the gear next to **Project Overview**, then **Project settings**. Copy the **Project ID** (lowercase, like `bakedesk-1a2b3`, not the project name).
 5. In Apps Script, open **Project Settings** (the gear on the left), scroll to **Script properties**, click **Add script property**, and add `FIREBASE_PROJECT_ID` with your Project ID. Click **Save script properties**.
-6. In the function menu at the top of the editor, choose `authorize` and click **Run**. Approve the Firestore permission if Google asks. This also turns on a check every 10 minutes that keeps the copy up to date.
+6. In the function menu at the top of the editor, choose `authorize` and click **Run**. Approve the Firestore and Firebase permissions if Google asks. This installs the Firestore rules and turns on a check every 10 minutes that keeps the copy up to date. The log should say **Installed the Firestore rules.**
 7. Choose `publishStorefront` and click **Run**. The log should say **Published the menu.**
 8. On GitHub, add the repository variable `FIREBASE_PROJECT_ID` with the same Project ID (see **Site settings** above), then run **Actions > Verify and deploy > Run workflow**.
 
@@ -185,6 +184,23 @@ From then on, every save in the app and every new order refreshes the copy (it w
 - **"Publishing failed":** run `showProblems` to see why. To test everything at once, run `checkFirestore`; it says whether the script can write and whether anyone can read.
 - **The storefront still waits:** check the GitHub variable is the Project ID (not the name) and that the site was rebuilt.
 - **To turn it off:** delete the `FIREBASE_PROJECT_ID` GitHub variable and rebuild. Customers go back to waiting for the live menu.
+
+### 🔧 Let admin devices sign in to Firebase (free, optional)
+
+This gets your admin ready to load straight from Firebase in a later update, instead of waiting about 3 seconds for the shop script each time. Do **Make the storefront load fast** first. Nothing looks different yet, and you don't sign in again: each signed-in phone or computer quietly gets its own Firebase sign-in, and the shop script adds it to a private list. Only devices on that list can read your shop's data in Firebase, and signing out takes the device off the list (D-168).
+
+1. Open `https://console.firebase.google.com/` and pick your project.
+2. In the left menu, open **Security > Authentication** (older pages say **Build > Authentication**). If you see **Get started**, click it.
+3. Open the **Sign-in method** tab, click **Anonymous**, turn on **Enable**, and click **Save**. ("Anonymous" only means the device signs in without a password; it still can't read anything until your shop script lists it.)
+4. Click the gear next to **Project Overview**, then **Project settings**. On the **General** tab, copy the **Web API key** (it starts with `AIza`). It is public by design: it only names your project.
+   If there's no Web API key, scroll to **Your apps**, click the **</>** (Web) button, name it "BakeDesk", leave Hosting off, click **Register app**, and copy the `apiKey` value it shows.
+5. On GitHub, add the repository variable `FIREBASE_API_KEY` with that key (see **Site settings** above), then run **Actions > Verify and deploy > Run workflow**.
+6. Make sure the shop script is 0.76.0 or later (see **Updating the script later**).
+7. Open the admin on each device you use. To check it worked: in Firebase, open **Databases & Storage > Firestore > Data**. A `devices` collection with a `main` document should appear, with one line per signed-in device.
+
+**Having trouble?**
+- **No `devices` document appears:** check Anonymous sign-in is on, the GitHub variable is the Web API key (39 characters starting with `AIza`), the site was rebuilt, and the script is 0.76.0. Run `showProblems` in Apps Script for any saved problem.
+- **To turn it off:** delete the `FIREBASE_API_KEY` GitHub variable and rebuild. The admin keeps working through the shop script.
 
 ### Import recipe images with an agent
 

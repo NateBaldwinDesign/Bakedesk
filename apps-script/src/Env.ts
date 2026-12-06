@@ -2,6 +2,7 @@
 import type { CalendarEvent, SavedEvent } from '../../src/logic/calendar';
 import type { ErrorCode } from '../../src/logic/contracts';
 import type { SessionRecord } from './Auth';
+import type { DocStore } from './FirestoreTabs';
 
 /** One email from the baker's Gmail (plan Section 10.4). */
 export interface OutgoingEmail {
@@ -122,6 +123,8 @@ export interface ShopEnv {
   };
   /** Records an unexpected error where only the owner can read it (Apps Script, Executions). */
   logError(line: string): void;
+  /** The baker's own Firestore, reached with the script's access (FB-04), or null when Firebase isn't set up. */
+  firestore(): DocStore | null;
 }
 
 export class ShopError extends Error {

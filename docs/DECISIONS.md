@@ -1209,6 +1209,20 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Compatibility:** Script 0.63.0, then run `setup`. Older scripts and cached themes have no secondary color, so labels stay gray. `THEME_GENERATOR_VERSION` 7, `schema_version` 12.
 - **Date:** 2026-12-07
 
+## D-168 Each admin device signs in to Firebase on its own (FB-04)
+- **Context:** FB-05 has the admin read the shop's tabs straight from Firestore, so Firestore needs to know which browsers are the owner's. The plan (Section 3.4) said to trade the Google sign-in for a Firebase one (`signInWithIdp`).
+- **Change from the plan (owner to review):** the Google trade would need a fresh Google sign-in on every device, every time the Firebase pass lapsed, and wouldn't cover paired iPhones (they sign in with a code, not Google). Instead:
+  - Each signed-in admin device makes its own **anonymous** Firebase sign-in over REST (`accounts:signUp` with the public Web API key) and keeps its ID and renewal key in `localStorage` (`bakedesk:firebase:{shopId}`, through `src/storage.ts`). Signing out clears it with the session token.
+  - The device sends its Firebase ID to the new admin action `auth.device` (session required). The script lists it in the Firestore document `devices/main` as *Firebase ID → the session's token hash*. One ID per session; IDs whose session has ended are dropped on every change, so the list holds at most `MAX_SESSIONS` (6). Saves use Firestore's "only if unchanged" check and retry, like D-166.
+  - `auth.logout` removes that session's device. The nightly `copyToFirestore` also drops devices whose session ended (for example after 30 days unused).
+  - The device asks once per sign-in: it remembers the SHA-256 of the session token it was listed under. Devices already signed in are listed on their next app start, so nobody signs in again.
+- **Why this is safe:** an anonymous Firebase sign-in on its own reads nothing. Only the shop script can add an ID to the list, and only for a caller with a live owner session, who could already read everything through the script. The script doesn't check the ID with Google for that reason. `devices/main` sits outside `shops/`, so no browser can read the list.
+- **Rules:** the script installs them through the Firebase Rules API when `setup` or `authorize` runs (skipped when the live rules already match). This needs the new `firebase` permission and the `X-Goog-User-Project` header (D-165). The rules: anyone may `get` `storefront/current`; a signed-in Firebase user whose ID is a field of `devices/main` may read `shops/main/**`; nothing else, and no browser writes. FB-07 adds invoices and FB-08 adds writes.
+- **Site setting:** new optional GitHub variable `FIREBASE_API_KEY`, checked against `AIza` + 35 characters before it goes in a URL. The admin may now call `identitytoolkit.googleapis.com` and (from FB-05) `securetoken.googleapis.com`; AGENTS.md lists them.
+- **Cost:** free. Anonymous sign-ins are free and unlimited on the Spark plan; each listing is one Firestore read and one write; each rules check later costs one extra read of `devices/main` per request.
+- **Packages:** none. Script 0.76.0; the owner runs `authorize` once and turns on Anonymous sign-in.
+- **Date:** 2026-12-08
+
 ## D-167 The script keeps a Firestore copy of the tabs (FB-03)
 - **Context:** before the admin can read from Firestore (FB-05), Firestore must hold the same tabs as the Sheet. The Sheet stays the main copy in Phase B.
 - **Decision:** the script copies whole tabs, not single edits. Copying single edits would rely on row numbers that a hand edit in the Sheet could shift.

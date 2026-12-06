@@ -2,10 +2,10 @@
  * Talks to one shop's Apps Script web app using the envelope in plan Section 6.
  * Requests are `text/plain` JSON so the browser sends them without a CORS preflight.
  */
-import type { ZodType } from 'zod';
-import { apiResponseSchema, pingDataSchema, type ErrorCode, type PingData } from '../logic/contracts';
+import { z, type ZodType } from 'zod';
+import { apiResponseSchema, firebaseUidSchema, pingDataSchema, type ErrorCode, type PingData } from '../logic/contracts';
 import { shopUrl } from './shop';
-import { publishedMenuUrl, readPublishedMenu } from '../logic/publishedMenu';
+import { isFirebaseApiKey, publishedMenuUrl, readPublishedMenu } from '../logic/publishedMenu';
 
 export type ClientErrorCode = ErrorCode | 'NETWORK' | 'BAD_RESPONSE';
 
@@ -133,6 +133,41 @@ export async function fetchPublishedMenu<T>(
   } catch {
     return null;
   }
+}
+
+const firebaseSignUpSchema = z.object({ localId: firebaseUidSchema, refreshToken: z.string().min(1).max(4096) });
+
+/** This device's own Firebase sign-in: its ID, and the key that renews its short-lived pass. */
+export interface FirebaseDevice {
+  uid: string;
+  refreshToken: string;
+}
+
+/**
+ * Makes an anonymous Firebase sign-in for this admin device (FB-04, D-168). It can read nothing until the
+ * shop script lists its ID, which needs an owner session.
+ */
+export async function firebaseSignUp(
+  apiKey: string,
+  { signal, fetchImpl = fetch }: { signal?: AbortSignal; fetchImpl?: typeof fetch } = {},
+): Promise<FirebaseDevice> {
+  if (!isFirebaseApiKey(apiKey)) throw new ApiError('BAD_RESPONSE', 'The Firebase web key is not valid.');
+  let response: Response;
+  try {
+    response = await fetchImpl(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ returnSecureToken: true }),
+      credentials: 'omit',
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new ApiError('NETWORK');
+  }
+  const parsed = firebaseSignUpSchema.safeParse(await response.json().catch(() => null));
+  if (!response.ok || !parsed.success) throw new ApiError('BAD_RESPONSE');
+  return { uid: parsed.data.localId, refreshToken: parsed.data.refreshToken };
 }
 
 /** The message to show for any thrown value. */

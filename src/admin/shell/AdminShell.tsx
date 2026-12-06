@@ -15,6 +15,7 @@ import { ApiError, ping } from '../../api/client';
 import { GOOGLE_CLIENT_ID, SHOP_ID } from '../../config';
 import { checkSession } from '../auth/authApi';
 import { useSessionToken } from '../auth/session';
+import { useFirebaseDevice } from '../auth/firebaseDevice';
 import { NotSetUp } from '../../components/NotSetUp';
 import { OfflineBanner } from '../../components/OfflineBanner';
 import { StandalonePage } from '../../components/StandalonePage';
@@ -100,6 +101,7 @@ function AdminGate({ shopId }: { shopId: string }) {
 }
 
 function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
+  useFirebaseDevice(shopId, token);
   // A refused token is cleared by adminCall, which brings back the sign-in screen. Offline, the frame stays.
   useQuery({
     queryKey: ['session', shopId, token],

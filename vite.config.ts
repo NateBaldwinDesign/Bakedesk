@@ -97,7 +97,7 @@ export default defineConfig({
   ],
   test: {
     // CI sets the live Firebase project; tests pass one in only where they need it.
-    env: { VITE_FIREBASE_PROJECT_ID: '' },
+    env: { VITE_FIREBASE_PROJECT_ID: '', VITE_FIREBASE_API_KEY: '' },
     projects: [
       {
         extends: true,

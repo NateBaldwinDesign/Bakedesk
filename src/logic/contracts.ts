@@ -167,6 +167,16 @@ export type SessionData = z.infer<typeof sessionDataSchema>;
 
 export const sessionCheckDataSchema = z.object({ expiresAt: z.string() });
 
+/** A Firebase sign-in ID: letters and digits (FB-04, D-168). */
+export const firebaseUidSchema = z.string().regex(/^[A-Za-z0-9]{1,128}$/);
+
+/** `auth.device`: list this signed-in device's own Firebase sign-in as allowed to read the shop's data. */
+export const authDevicePayloadSchema = z.object({ uid: firebaseUidSchema });
+
+/** `linked` is false when the shop hasn't set up Firebase, so there is nothing to join. */
+export const deviceDataSchema = z.object({ linked: z.boolean() });
+export type DeviceData = z.infer<typeof deviceDataSchema>;
+
 export const pairCodeDataSchema = z.object({
   code: z.string().length(PAIR_CODE_LENGTH),
   expiresAt: z.string(),

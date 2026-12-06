@@ -1,6 +1,8 @@
 /** The admin session token for this device (plan Section 5.3), kept through src/storage.ts. */
 import { useSyncExternalStore } from 'react';
-import { readString, removeItem, subscribe, writeString } from '../../storage';
+import { z } from 'zod';
+import { readJson, readString, removeItem, subscribe, writeJson, writeString } from '../../storage';
+import { firebaseUidSchema } from '../../logic/contracts';
 
 const key = (shopId: string) => `session:${shopId}`;
 const listeners = new Set<() => void>();
@@ -15,8 +17,26 @@ export function saveSessionToken(shopId: string, token: string) {
 
 export function clearSessionToken(shopId: string) {
   removeItem(key(shopId));
+  removeItem(deviceKey(shopId));
   notify();
 }
+
+const deviceKey = (shopId: string) => `firebase:${shopId}`;
+
+/**
+ * This device's own Firebase sign-in (FB-04, D-168). `linkedFor` is the SHA-256 of the session token the shop
+ * last listed it under, so the app asks only once per sign-in. Cleared with the session.
+ */
+const firebaseDeviceSchema = z.object({
+  uid: firebaseUidSchema,
+  refreshToken: z.string().min(1),
+  linkedFor: z.string().optional(),
+});
+export type StoredFirebaseDevice = z.infer<typeof firebaseDeviceSchema>;
+
+export const readFirebaseDevice = (shopId: string) => readJson(deviceKey(shopId), firebaseDeviceSchema);
+
+export const saveFirebaseDevice = (shopId: string, device: StoredFirebaseDevice) => writeJson(deviceKey(shopId), device);
 
 /** The stored token, updated when this tab or another tab signs in or out. */
 export function useSessionToken(shopId: string): string | null {

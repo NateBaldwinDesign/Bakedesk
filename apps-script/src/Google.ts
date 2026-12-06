@@ -19,6 +19,8 @@ import { firestoreCheckReport, planPublish, type FirestoreAnswer } from './Publi
 import { firestoreDatabase, isFirebaseProjectId, publishedMenuUrl, SHOP_DATA_PATH } from '../../src/logic/publishedMenu';
 import { restDocStore } from './FirestoreRest';
 import type { DocStore } from './FirestoreTabs';
+import { installRules } from './FirestoreRules';
+import { tidyDevices } from './Devices';
 import { copyTabs, describeCopy, MIRRORED_TABS, pendingTabs, recordChanges } from './Mirror';
 import { STOREFRONT_CACHE_KEY } from './Settings';
 import { getStorefront } from './Storefront';
@@ -368,6 +370,10 @@ const googleEnv: ShopEnv = {
     // eslint-disable-next-line no-console
     console.error(line);
   },
+  firestore: () => {
+    const projectId = firebaseProjectId();
+    return projectId ? shopDocStore(projectId) : null;
+  },
 };
 
 const reply = (envelope: ApiResponse) =>
@@ -441,6 +447,7 @@ export function copyToFirestore(): string {
       copyTabs(sheetTabs, shopDocStore(projectId), SHOP_DATA_PATH, MIRRORED_TABS, googleEnv.sha256Hex, { check: true }),
     );
     PropertiesService.getScriptProperties().deleteProperty(COPY_PENDING_PROPERTY);
+    tidyDevicesQuietly();
     const text = describeCopy(report);
     if (report.mismatched.length) googleEnv.logError(`Firestore copy check failed: ${report.mismatched.join(', ')}`);
     Logger.log(text);
@@ -448,6 +455,46 @@ export function copyToFirestore(): string {
   } catch (error) {
     googleEnv.logError(`Copying to Firestore failed: ${error instanceof Error ? error.message : String(error)}`);
     throw error;
+  }
+}
+
+/** Takes devices whose session ended off the Firestore read list (FB-04). Never throws. */
+function tidyDevicesQuietly(): void {
+  try {
+    tidyDevices(googleEnv);
+  } catch (error) {
+    googleEnv.logError(`Tidying the Firestore device list failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+/**
+ * Installs the Firestore rules (FB-04, D-168) with the script's `firebase` permission, unless they're already live.
+ * Never throws: setup still finishes, and the problem is saved for showProblems.
+ */
+function installRulesQuietly(): string {
+  const projectId = firebaseProjectId();
+  if (!projectId) return '';
+  try {
+    const result = installRules(projectId, ({ method, url, headers, body }) => {
+      const response = UrlFetchApp.fetch(url, {
+        method,
+        contentType: 'application/json',
+        headers: { ...headers, Authorization: `Bearer ${ScriptApp.getOAuthToken()}` },
+        payload: body === undefined ? undefined : JSON.stringify(body),
+        muteHttpExceptions: true,
+      });
+      let json: unknown = null;
+      try {
+        json = JSON.parse(response.getContentText());
+      } catch {
+        // Not JSON: the status code says enough.
+      }
+      return { status: response.getResponseCode(), json };
+    });
+    return result === 'installed' ? ' Installed the Firestore rules.' : ' The Firestore rules are up to date.';
+  } catch (error) {
+    googleEnv.logError(`Installing the Firestore rules failed: ${error instanceof Error ? error.message : String(error)}`);
+    return ' Installing the Firestore rules failed; run showProblems for details.';
   }
 }
 
@@ -523,7 +570,7 @@ export function authorize(): string {
   Drive.Files.list({ pageSize: 1, fields: 'files(id)' });
   MailApp.getRemainingDailyQuota();
   CalendarApp.getDefaultCalendar().getId();
-  return `Permissions approved. ${installJobs()}`;
+  return `Permissions approved. ${installJobs()}${installRulesQuietly()}`;
 }
 
 /** Scheduled jobs (P6-T02): adds any that are missing, so running it twice changes nothing. */
@@ -629,7 +676,7 @@ export function checkFirestore(): string {
 
 /** Run from the Apps Script editor (or tap Set up my Sheet in the app): adds any missing tabs, columns and settings. */
 export function setup(): string {
-  const report = `${describeSetup(runSetup(googleEnv, SCRIPT_VERSION))} ${installJobs()}`;
+  const report = `${describeSetup(runSetup(googleEnv, SCRIPT_VERSION))} ${installJobs()}${installRulesQuietly()}`;
   Logger.log(report);
   return report;
 }

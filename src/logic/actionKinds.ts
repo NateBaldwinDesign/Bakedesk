@@ -12,6 +12,7 @@ export const ADMIN_ACTION_KINDS: Readonly<Record<string, ActionKind>> = {
   'auth.session': 'read',
   'auth.logout': 'none',
   'auth.pairCreate': 'none',
+  'auth.device': 'none',
   'setup.run': 'change',
   'settings.get': 'read',
   'settings.save': 'storefront',

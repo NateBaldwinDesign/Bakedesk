@@ -1,5 +1,10 @@
 # Changelog
 
+## Shop script 0.76.0
+
+- Gets the admin ready to load straight from Firebase. Each signed-in device gets its own Firebase sign-in, and the script keeps a private list of them; signing out removes the device. The script also installs your Firestore rules for you: anyone can read only the storefront copy, only listed devices can read your shop's data, and no browser can write (FB-04, D-168).
+- Paste the new script, run `authorize` and approve the new Firebase permission, then update the existing deployment (**Deploy > Manage deployments > Edit > New version**). Then follow **Let admin devices sign in to Firebase** in the setup guide.
+
 ## Shop script 0.75.0
 
 - If you've set up Firebase (**Make the storefront load fast** in the setup guide), the script now keeps a copy of your shop's tabs in your own Firestore: after every save, and every night at 2 am for edits made straight in the Sheet. Your Sheet stays the main copy and nothing in it changes. This prepares a faster admin (FB-03, D-167).

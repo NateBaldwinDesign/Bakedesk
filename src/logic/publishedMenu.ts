@@ -8,6 +8,9 @@ const PROJECT_ID = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
 
 export const isFirebaseProjectId = (value: string) => PROJECT_ID.test(value);
 
+/** A Firebase Web API key: public by design (it only names the project), but checked so it can't change a URL (FB-04). */
+export const isFirebaseApiKey = (value: string) => /^AIza[0-9A-Za-z_-]{35}$/.test(value);
+
 /** Where the shop's tabs live in its own Firebase project (FB-03, D-167). The project itself is the shop's, so one fixed path is enough. */
 export const SHOP_DATA_PATH = 'shops/main';
 

@@ -12,7 +12,6 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Docs and Drive stay for photos, recipe Docs, emails and a nightly backup copy. Work happens on `main` (owner, 2026-12-05). Stub cards; expand each at the start of its phase.
 
-- **FB-04** Firebase sign-in in the admin (security review).
 - **FB-05** Browser ShopEnv and Firestore REST helpers; admin reads run on the device.
 - **FB-06** One REST check of `meta/changes` every 15 s replaces the 60-second Orders script call.
 - **FB-07** Invoice copy in Firestore, script as fallback.
@@ -22,6 +21,14 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **FB-11** Sheet writes off, Firestore is the main database; docs, glossary and owner iPhone check.
 
 ## Done
+
+### FB-04 Firebase sign-in for admin devices ✅ Done
+- **Goal:** Firestore knows which browsers are the owner's, so FB-05 can read the shop's data on the device.
+- **Spec files:** plan Section 3.4, `docs/spec/05-sign-in-one-shop-model.md`, D-165, D-168.
+- **Skills:** apps-script-endpoint, security-review, onboarding-docs, release-and-report.
+- **Files:** `apps-script/src/Devices.ts` (new), `apps-script/src/FirestoreRules.ts` (new), their tests, `apps-script/src/Main.ts` (`auth.device`, logout), `apps-script/src/Env.ts` and `testEnv.ts` (`firestore` seam), `apps-script/src/Google.ts`, `apps-script/appsscript.json` (`firebase` permission), `src/admin/auth/firebaseDevice.ts` (new), `src/admin/auth/session.ts`, `src/api/client.ts` (`firebaseSignUp`), `src/config.ts`, `src/logic/contracts.ts`, `src/logic/actionKinds.ts`, `.github/workflows/deploy.yml`, `docs/SETUP.md`, `CHANGELOG.md`, `AGENTS.md`.
+- **Acceptance:** `auth.device` needs a session, checks the ID and keeps one device per live session; signing out and the nightly job remove ended ones; the browser signs in to Firebase once per device and asks the shop once per sign-in, and forgets it on sign-out; `setup` and `authorize` install the rules only when they changed. Changed from the plan: anonymous device sign-in instead of the Google trade (D-168, owner to review).
+- **Human check:** turn on Anonymous sign-in, add the `FIREBASE_API_KEY` GitHub variable, update to script 0.76.0 and run `authorize` (log says the rules were installed), deploy a new version, open the admin on each device, and confirm `devices/main` lists them in Firestore. In Firebase **Rules**, check the new rules are live. Then sign out on one device and confirm its line disappears. Check the storefront still loads fast.
 
 ### FB-03 Firestore copy of the tabs ✅ Done
 - **Goal:** the script keeps Firestore's tabs the same as the Sheet's, so FB-05 can read them.

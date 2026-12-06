@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { ApiError, callShop, fetchPublishedMenu, friendlyError, onShopAnswer, ping } from './client';
+import { ApiError, callShop, fetchPublishedMenu, firebaseSignUp, friendlyError, onShopAnswer, ping } from './client';
 import { publishedMenuBody } from '../logic/publishedMenu';
 
 const SHOP = `AKfycb${'a'.repeat(60)}`;
@@ -117,6 +117,35 @@ describe('fetchPublishedMenu (STORE-FAST-01)', () => {
   it('never calls anything for a bad project ID', async () => {
     const fetchImpl = answer('{}');
     await expect(fetchPublishedMenu('evil.example/x', schema, { fetchImpl })).resolves.toBeNull();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe('firebaseSignUp (FB-04)', () => {
+  const KEY = `AIza${'B'.repeat(35)}`;
+
+  it('makes an anonymous Firebase sign-in at Google’s address and keeps only the ID and renewal key', async () => {
+    const fetchImpl = vi.fn(async () =>
+      json({ localId: 'uidA1', refreshToken: 'renew-me', idToken: 'short-lived', expiresIn: '3600' }),
+    ) as unknown as typeof fetch;
+    await expect(firebaseSignUp(KEY, { fetchImpl })).resolves.toEqual({ uid: 'uidA1', refreshToken: 'renew-me' });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${KEY}`,
+      expect.objectContaining({ method: 'POST', credentials: 'omit', body: '{"returnSecureToken":true}' }),
+    );
+  });
+
+  it.each([
+    ['a refusal', json({ error: { message: 'ADMIN_ONLY_OPERATION' } }, 400), 'BAD_RESPONSE'],
+    ['an answer in the wrong shape', json({ localId: 'a.b', refreshToken: 'x' }), 'BAD_RESPONSE'],
+  ])('throws for %s', async (_name, response, code) => {
+    const fetchImpl = vi.fn(async () => response) as unknown as typeof fetch;
+    await expect(firebaseSignUp(KEY, { fetchImpl })).rejects.toMatchObject({ code });
+  });
+
+  it('never calls anything for a bad key', async () => {
+    const fetchImpl = vi.fn() as unknown as typeof fetch;
+    await expect(firebaseSignUp('AIza&x=y', { fetchImpl })).rejects.toBeInstanceOf(ApiError);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
