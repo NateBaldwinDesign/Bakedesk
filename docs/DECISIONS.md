@@ -1209,6 +1209,13 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Compatibility:** Script 0.63.0, then run `setup`. Older scripts and cached themes have no secondary color, so labels stay gray. `THEME_GENERATOR_VERSION` 7, `schema_version` 12.
 - **Date:** 2026-12-07
 
+## D-171 A new good stays open after its first save; admin pages start at the top (GOODS-SAVE-02)
+- **Context:** After saving a new good, the baker went back to the Goods list and had to find the good again to add its photo. Opening another admin page or view also kept the old scroll spot, so it could open halfway down.
+- **Decision:**
+  - Saving a new good or box opens it as its edit page (same tab, replacing the New page in history). The photo can be added straight away, and the next Save changes that good instead of adding another. Saving changes to an existing good still goes back to the list.
+  - Every admin page or view change (a new address or a new `?view=`, `?tab=` and so on) starts at the top. The phone's Back gesture and the browser's Back button keep their place.
+- **Date:** 2026-12-06
+
 ## D-170 Business details in the storefront footer (BRAND-DETAILS-01)
 - **Context:** cottage food bakers often must, or want to, show a license or permit number, their LLC name, or a notice their state requires. There was nowhere to put it.
 - **Decision:** one optional **License and business details** box under a new **Business details** heading at the bottom of **Settings > Brand**, saved with **Save brand** as the public Settings key `business_details` (up to 500 characters; line breaks kept). One free-text box rather than separate fields, because each state asks for different things. The storefront shows it in small, dimmed text in the footer, line by line, just above the © line; blank shows nothing. Invoices and emails are unchanged.

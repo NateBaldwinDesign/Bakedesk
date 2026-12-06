@@ -464,7 +464,9 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
       // The order form lists goods too.
       void queryClient.invalidateQueries({ queryKey: ordersKey(shopId) });
       showSaved(`${values.name.trim()} saved`);
-      void navigate(listPath, AFTER_SAVE);
+      // Stay on the new good as its edit page, so the photo can be added and later saves change this good.
+      const savedPath = adminPaths.good(result.goodId);
+      void navigate(tab === 'sale' ? savedPath : `${savedPath}&tab=${tab}`, { replace: true, ...AFTER_SAVE });
     },
   });
   const remove = useMutation({

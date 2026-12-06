@@ -21,6 +21,14 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### GOODS-SAVE-02 New goods stay open after saving; admin pages start at the top ✅ Done
+- **Goal:** add a photo right after saving a new good, never save a duplicate, and open every admin page or view at the top.
+- **Spec files:** D-134, D-171.
+- **Skills:** admin-screen, mantine-ui, release-and-report.
+- **Files:** `src/admin/goods/GoodEditorScreen.tsx`, `src/admin/shell/useScrollToTop.ts` (new), `src/admin/shell/AdminShell.tsx`, tests.
+- **Acceptance:** saving a new good opens **Edit NAME** with **Add photo**; a second Save changes the same good; moving to another admin page or view starts at the top; Back keeps its place.
+- **Human check:** on your phone, add a good, save, add a photo, change something and save again: check only one good is in the list. Scroll down Orders, tap Goods, and check it opens at the top.
+
 ### BRAND-DETAILS-01 Business details in the storefront footer ✅ Done
 - **Goal:** the baker can show a cottage food license number, LLC name or other required notice at the bottom of the storefront.
 - **Spec files:** plan Section 4 (Settings), D-110, D-170.

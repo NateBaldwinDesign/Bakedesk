@@ -24,6 +24,7 @@ import { logoUrl, useShopSettings } from '../settings/settingsApi';
 import { useShopIcon } from '../../components/useShopIcon';
 import { InstallBanner } from './InstallBanner';
 import { useIsWideScreen } from './useIsWideScreen';
+import { useScrollToTop } from './useScrollToTop';
 import { usePrefetchAdminData } from './usePrefetchAdminData';
 import classes from './AdminShell.module.css';
 import { LiveUpdates } from './LiveUpdates';
@@ -56,6 +57,7 @@ export const ADMIN_TABS = [
  * background of its own, and the page floats in a rounded panel beside it (D-072).
  */
 export function AdminShell() {
+  useScrollToTop();
   if (!SHOP_ID) {
     return (
       <StandalonePage>

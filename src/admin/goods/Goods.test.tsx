@@ -235,8 +235,18 @@ describe('GoodEditorScreen', () => {
 
     await user.type(screen.getByRole('textbox', { name: /^Name/ }), 'Cookies');
     await user.click(screen.getByRole('button', { name: 'Save good' }));
-    expect(await screen.findByRole('link', { name: 'Cookies' }, { timeout: 4000 })).toBeInTheDocument();
+    // It stays open as the saved good, so a photo can be added and the next save changes it.
+    expect(await screen.findByRole('heading', { name: 'Edit Cookies' }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByText('Add photo')).toBeInTheDocument();
     expect(await screen.findByText('Cookies saved')).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: /^Name/ }), ' and cream');
+    await user.click(screen.getByRole('button', { name: 'Save good' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).filter((request) => request.action === 'goods.save').at(-1)?.payload).toMatchObject({
+        good: { goodId: 'new1', name: 'Cookies and cream' },
+      }),
+    );
+    expect(sentRequests(shop).filter((request) => request.action === 'goods.save')).toHaveLength(2);
     expect(sentRequests(shop).find((request) => request.action === 'goods.save')?.payload).toEqual({
       good: expect.objectContaining({
         name: 'Cookies',
