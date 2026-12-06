@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIRESTORE_RULES, installRules, type RulesAnswer, type RulesRequest } from './FirestoreRules';
+import { FIRESTORE_RULES, installRules, rulesFailureMessage, type RulesAnswer, type RulesRequest } from './FirestoreRules';
 
 const API = 'https://firebaserules.googleapis.com/v1';
 const RELEASE = `${API}/projects/demo-shop/releases/cloud.firestore`;
@@ -60,6 +60,20 @@ describe('installRules', () => {
     });
     expect(() => installRules('demo-shop', api.send)).toThrow(
       'Reading the current rules failed (403): The caller does not have permission',
+    );
+  });
+});
+
+describe('rulesFailureMessage', () => {
+  it('tells the baker to replace appsscript.json when the Firebase permission is missing', () => {
+    expect(rulesFailureMessage('Reading the current rules failed (403): Request had insufficient authentication scopes.')).toContain(
+      'replace appsscript.json',
+    );
+  });
+
+  it('adds no fix it can’t be sure of', () => {
+    expect(rulesFailureMessage('Saving the rules failed (500): boom')).toBe(
+      'Installing the Firestore rules failed: Saving the rules failed (500): boom.',
     );
   });
 });

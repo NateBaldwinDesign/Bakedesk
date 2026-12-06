@@ -3,7 +3,7 @@
 ## Shop script 0.76.0
 
 - Gets the admin ready to load straight from Firebase. Each signed-in device gets its own Firebase sign-in, and the script keeps a private list of them; signing out removes the device. The script also installs your Firestore rules for you: anyone can read only the storefront copy, only listed devices can read your shop's data, and no browser can write (FB-04, D-168).
-- Paste the new script, run `authorize` and approve the new Firebase permission, then update the existing deployment (**Deploy > Manage deployments > Edit > New version**). Then follow **Let admin devices sign in to Firebase** in the setup guide.
+- Paste the new script **and the new `appsscript.json`** (it adds the Firebase permission), run `authorize` and approve the new Firebase permission, then update the existing deployment (**Deploy > Manage deployments > Edit > New version**). Then follow **Let admin devices sign in to Firebase** in the setup guide.
 
 ## Shop script 0.75.0
 

@@ -87,10 +87,11 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 For **Firebase sign-in for admin devices** (script 0.76.0), follow these steps. If you haven't done **Make the storefront load fast** below, the new steps just do nothing; that's fine.
 1. Copy the new script using **Getting the script** above.
 2. In the Apps Script **Editor**, replace all the old code in `shop.gs` with that copy, and press **Cmd+S** to save.
-3. Select **authorize** in the function picker at the top and click **Run**. Google asks you to approve one new permission, **View and administer all your Firebase data**: the script uses it only to install your Firestore rules. Click **Allow**.
-4. Read the log at the bottom. It should end with **Installed the Firestore rules.** (or **The Firestore rules are up to date.**). If it says **failed**, run `showProblems` and send the result to whoever helps with your shop.
-5. Open **Deploy > Manage deployments**, click **Edit** (the pencil) for your existing web app, choose **New version** under **Version**, and click **Deploy**. Your shop link stays the same.
-6. Then follow **Let admin devices sign in to Firebase** below.
+3. Replace `appsscript.json` too, because it adds a new permission: open `appsscript.json` in the file list (if it isn't there, open ⚙️ **Project Settings** and tick **Show "appsscript.json" manifest file in editor**), replace everything in it with the copy at `https://natebaldw.in/Bakedesk/script/appsscript.json`, and press **Cmd+S**. The list near the top should now end with `https://www.googleapis.com/auth/firebase`.
+4. Select **authorize** in the function picker at the top and click **Run**. Google asks you to approve one new permission, **View and administer all your Firebase data**: the script uses it only to install your Firestore rules. Click **Allow**.
+5. Read the log at the bottom. It should end with **Installed the Firestore rules.** (or **The Firestore rules are up to date.**). If it says **Request had insufficient authentication scopes**, Apps Script is still using the old `appsscript.json`: do step 3 again and run `authorize` again. For any other **failed** message, run `showProblems` and send the result to whoever helps with your shop.
+6. Open **Deploy > Manage deployments**, click **Edit** (the pencil) for your existing web app, choose **New version** under **Version**, and click **Deploy**. Your shop link stays the same.
+7. Then follow **Let admin devices sign in to Firebase** below.
 
 For **the Firestore copy of your shop** (script 0.75.0), follow these steps. If you haven't done **Make the storefront load fast** below, steps 4 to 6 just say nothing to copy; that's fine.
 1. Copy the new script using **Getting the script** above.

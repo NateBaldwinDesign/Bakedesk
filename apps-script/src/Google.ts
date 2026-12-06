@@ -19,7 +19,7 @@ import { firestoreCheckReport, planPublish, type FirestoreAnswer } from './Publi
 import { firestoreDatabase, isFirebaseProjectId, publishedMenuUrl, SHOP_DATA_PATH } from '../../src/logic/publishedMenu';
 import { restDocStore } from './FirestoreRest';
 import type { DocStore } from './FirestoreTabs';
-import { installRules } from './FirestoreRules';
+import { installRules, rulesFailureMessage } from './FirestoreRules';
 import { tidyDevices } from './Devices';
 import { copyTabs, describeCopy, MIRRORED_TABS, pendingTabs, recordChanges } from './Mirror';
 import { STOREFRONT_CACHE_KEY } from './Settings';
@@ -493,7 +493,7 @@ function installRulesQuietly(): string {
     });
     return result === 'installed' ? ' Installed the Firestore rules.' : ' The Firestore rules are up to date.';
   } catch (error) {
-    googleEnv.logError(`Installing the Firestore rules failed: ${error instanceof Error ? error.message : String(error)}`);
+    googleEnv.logError(rulesFailureMessage(error instanceof Error ? error.message : String(error)));
     return ' Installing the Firestore rules failed; run showProblems for details.';
   }
 }

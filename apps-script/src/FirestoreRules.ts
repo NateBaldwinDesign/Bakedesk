@@ -89,3 +89,11 @@ export function installRules(
   check(installed, 'Turning on the new rules');
   return 'installed';
 }
+
+/** Turns a failed rules install into the line for showProblems, with the fix when we know it. */
+export function rulesFailureMessage(detail: string): string {
+  const fix = /insufficient authentication scopes/i.test(detail)
+    ? ' Fix: replace appsscript.json with the new copy (it adds the Firebase permission), save, and run authorize again.'
+    : '';
+  return `Installing the Firestore rules failed: ${detail.replace(/\.$/, '')}.${fix}`;
+}
