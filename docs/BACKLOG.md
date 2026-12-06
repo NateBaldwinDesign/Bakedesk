@@ -12,7 +12,6 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Docs and Drive stay for photos, recipe Docs, emails and a nightly backup copy. Work happens on `main` (owner, 2026-12-05). Stub cards; expand each at the start of its phase.
 
-- **FB-02** Firestore tab pages, change stamp and precondition writes in `apps-script/src/`, with an in-memory test version.
 - **FB-03** The script writes every change to both the Sheet and Firestore; one-time copy plus a nightly re-copy.
 - **FB-04** Firebase sign-in in the admin (security review).
 - **FB-05** Browser ShopEnv and Firestore REST helpers; admin reads run on the device.
@@ -24,6 +23,14 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **FB-11** Sheet writes off, Firestore is the main database; docs, glossary and owner iPhone check.
 
 ## Done
+
+### FB-02 Shop tabs in Firestore ✅ Done
+- **Goal:** a Firestore version of the shop's tabs that works exactly like the Sheet one.
+- **Spec files:** D-165, D-166.
+- **Skills:** apps-script-endpoint, release-and-report.
+- **Files:** `apps-script/src/FirestoreTabs.ts`, `apps-script/src/FirestoreRest.ts` (new), `apps-script/src/testEnv.ts` (`memoryDocStore`), `apps-script/src/FirestoreTabs.test.ts`.
+- **Acceptance:** the same tab tests pass on the Sheet stand-in and on Firestore; rows split into pages by count and size; a cell change rewrites one page; every save raises the tab's change number; a save that loses the race tries again and keeps both changes; Firestore's REST answers map to saved, conflict or a plain error. Not used by the app yet (FB-03).
+- **Human check:** none; FB-03 adds an editor check against the real database.
 
 ### FB-01 Firebase checks ✅ Done
 - **Goal:** prove the five unknowns before Phase B.

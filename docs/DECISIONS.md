@@ -1209,6 +1209,19 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Compatibility:** Script 0.63.0, then run `setup`. Older scripts and cached themes have no secondary color, so labels stay gray. `THEME_GENERATOR_VERSION` 7, `schema_version` 12.
 - **Date:** 2026-12-07
 
+## D-166 How the shop's tabs are kept in Firestore (FB-02)
+- **Context:** Phase B of the Firebase move needs the shop's tabs in Firestore, working exactly like the Sheet `tabs` in `Env.ts`, so every handler and test keeps working unchanged.
+- **Decision:** `apps-script/src/FirestoreTabs.ts` gives a Firestore `tabs`. Under a shop path (for example `shops/{shopId}`):
+  - `tabs/{Tab}` holds the header row, the list of pages, each page's row count and the tab's change number.
+  - `tabs/{Tab}/pages/{id}` holds up to 400 rows (and under 900,000 bytes) as one JSON text of cell lists. Firestore can't keep lists inside lists, and one text field avoids an index entry per cell. A whole tab reads in two calls; a cell change rewrites one page.
+  - `meta/changes` holds each tab's latest change number, for FB-06's one-read check.
+- **Safe saves:** every save rewrites the tab document on the condition that no one saved it since it was read (D-165, check 5), in one all-or-nothing Firestore `commit` with the page changes. Saves to one tab therefore take turns, like the script lock. A save that loses tries again, up to 3 more times, then says "The shop is busy saving something else". Reads compare the tab document before and after reading pages and read again if it changed.
+- **Cells:** stored exactly as given, as text. The apostrophe the script adds before `=`, `+`, `-` and `@` (formula guard) is kept; it only matters in the Sheet. Report cells starting with `=` stay text in Firestore.
+- **Seams:** `FirestoreRest.ts` turns the documents into Firestore's REST format through an injected `send`, so neither file touches Google services. Tests use `memoryDocStore()` in `testEnv.ts`; one contract suite runs against both the Sheet stand-in and Firestore.
+- **Not yet:** nothing uses it until FB-03 wires it into `Google.ts` (with an editor check against the real database, since the `commit` call itself is untested on the owner's project). Row numbers stay safe in Phase B because only the script saves, under its lock; FB-08 must find rows by ID before the browser saves too.
+- **Packages:** none.
+- **Date:** 2026-12-05
+
 ## D-165 Firebase checks before Phase B (FB-01)
 - **Context:** before moving the admin's data to Firestore (plan Phases B and C), five unknowns had to be checked on the owner's real accounts.
 - **Results (2026-12-05), all passed:**

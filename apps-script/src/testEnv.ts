@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import type { SessionRecord } from './Auth';
 import type { CalendarEvent } from '../../src/logic/calendar';
 import type { BackupTab, OutgoingEmail, ShopEnv } from './Env';
+import type { DocStore, DocWrite, StoredDoc } from './FirestoreTabs';
 
 export const CLIENT_ID = '1234567890-abc123.apps.googleusercontent.com';
 export const OWNER = 'baker@example.com';
@@ -260,4 +261,42 @@ export async function signedInShop() {
   const { token } = login.data as { token: string };
   const call = (action: string, payload?: unknown) => handleRequest(JSON.stringify({ action, token, payload }), env);
   return { env, token, call };
+}
+
+/** An in-memory Firestore for FirestoreTabs tests. `beforeCommit` runs before each save, to act as a second writer. */
+export function memoryDocStore() {
+  let clock = 0;
+  const docs = new Map<string, StoredDoc>();
+  const store: DocStore & { docs: Map<string, StoredDoc>; reads: number; commits: DocWrite[][]; beforeCommit: (() => void) | null } = {
+    docs,
+    reads: 0,
+    commits: [],
+    beforeCommit: null,
+    get: (paths) => {
+      store.reads += paths.length;
+      return paths.map((path) => {
+        const found = docs.get(path);
+        return found ? { data: { ...found.data }, updateTime: found.updateTime } : null;
+      });
+    },
+    commit: (writes) => {
+      const hook = store.beforeCommit;
+      store.beforeCommit = null;
+      hook?.();
+      const stale = writes.some((write) => {
+        if (write.kind !== 'set' || !write.precondition) return false;
+        const found = docs.get(write.path);
+        return 'exists' in write.precondition ? found !== undefined : found?.updateTime !== write.precondition.updateTime;
+      });
+      if (stale) return 'conflict';
+      store.commits.push([...writes]);
+      const updateTime = `t${String((clock += 1)).padStart(6, '0')}`;
+      for (const write of writes) {
+        if (write.kind === 'delete') docs.delete(write.path);
+        else docs.set(write.path, { data: { ...(write.onlyFields ? docs.get(write.path)?.data : {}), ...write.data }, updateTime });
+      }
+      return 'saved';
+    },
+  };
+  return store;
 }
