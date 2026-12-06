@@ -1346,6 +1346,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Security:** the document holds only what `storefront.get` already gives anyone, with no customer data. Rules allow public `get` of that one document; nothing can be listed or written from a browser. The script writes with the owner's own Google sign-in (IAM), which skips the rules. The browser now calls one more address, `firestore.googleapis.com`, only for a validated project ID and without cookies.
 - **$0 check (D-065):** Firestore on Firebase's Spark plan needs no payment method and allows 50,000 reads and 20,000 writes a day, enforced daily ([Firebase pricing plans](https://firebase.google.com/docs/projects/billing/firebase-pricing-plans)). Use is 1 read per customer visit and 1 write per change, plus at most 144 timer checks a day that write only on change.
 - **Spike (2026-12-04):** `checkFirestore` passed on the live shop once the shop's Google account was added as an Owner of the Firebase project. The first run gave 403 "Missing or insufficient permissions" because it wasn't a member; the setup guide covers this.
+- **Switched on (FB-00, 2026-12-05):** the site's `FIREBASE_PROJECT_ID` variable is set to `bakedesk-374e2`. The published copy answers in 0.20 to 0.38 s, against about 3 s for the shop script.
 - **Dropped:** starting the call from `index.html`, a GitHub Pages copy (owner: can't republish on every change), Cloudflare (a new outside account), moving off Apps Script.
 - **Date:** 2026-12-04
 

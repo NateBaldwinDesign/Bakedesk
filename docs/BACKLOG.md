@@ -8,11 +8,10 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 **GOODS-IMPORT-01 live follow-up:** The supplied recovery result confirms all ten Goods were published, but the owner identified its destination as the OLD spreadsheet, not the intended migration target. The owner has now explicitly supplied the NEW Sheet URL. Preserve old records/Docs; do not rerun their recovery. Script 0.53.4 and pinned generation (D-128) prepare a fresh create-only import of the unchanged approved recipes into the confirmed new shop. Both preview and apply reject the old destination before reading it. Owner-run new-shop preview/apply and final checks remain pending. Actual URLs, IDs, results and generated batches remain private session artifacts.
 
-## Firebase move (branch `firebase-migration`)
+## Firebase move
 
-Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Docs and Drive stay for photos, recipe Docs, emails and a nightly backup copy. Work stays on `firebase-migration`; nothing is merged into `main` or pushed without the owner's OK. Stub cards; expand each at the start of its phase.
+Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Docs and Drive stay for photos, recipe Docs, emails and a nightly backup copy. Work happens on `main` (owner, 2026-12-05). Stub cards; expand each at the start of its phase.
 
-- **FB-00 Switch on the published copy (owner step):** set the `FIREBASE_PROJECT_ID` GitHub variable, redeploy, and check that the storefront shows the Firestore copy on the live site. Record the timing in D-149.
 - **FB-01 Spikes, then stop and ask:** Google sign-in token trade (`signInWithIdp`) with the current client ID; anonymous sign-in in the iPhone Home Screen app; size of the handler chunk; installing rules from the script; precondition retry with two writers.
 - **FB-02** Firestore tab pages, change stamp and precondition writes in `apps-script/src/`, with an in-memory test version.
 - **FB-03** The script writes every change to both the Sheet and Firestore; one-time copy plus a nightly re-copy.
@@ -26,6 +25,13 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **FB-11** Sheet writes off, Firestore is the main database; docs, glossary and owner iPhone check.
 
 ## Done
+
+### FB-00 Switch on the published copy ✅ Done
+- **Goal:** the live storefront reads the Firestore menu copy.
+- **Spec files:** D-149, D-164.
+- **Files:** `vite.config.ts` (tests blank `VITE_FIREBASE_PROJECT_ID`, which CI now sets), `docs/SETUP.md` (current Firebase console names).
+- **Acceptance:** the `FIREBASE_PROJECT_ID` GitHub variable is `bakedesk-374e2`; the deploy passes; the live bundle carries the project ID; the copy answers in about 0.2 to 0.4 s.
+- **Human check:** same as FB-00b.
 
 ### FB-00b Storefront follows the published menu copy ✅ Done
 - **Goal:** customers see the baker's saves in a second or two instead of 6 to 36 seconds.
