@@ -20,3 +20,19 @@ export async function checkForUpdate(): Promise<UpdateCheck> {
   }
   return registration.installing || registration.waiting ? 'updating' : 'latest';
 }
+
+/**
+ * Tells `onChange` when a new version starts downloading (true), and if that download fails (false).
+ * A finished download is followed by the reload, so it stays true. The very first install isn't a new version.
+ */
+export function watchInstalls(next: ServiceWorkerRegistration, onChange: (downloading: boolean) => void): void {
+  const follow = (worker: ServiceWorker | null) => {
+    if (!worker || !navigator.serviceWorker.controller) return;
+    onChange(true);
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'redundant') onChange(false);
+    });
+  };
+  follow(next.installing);
+  next.addEventListener('updatefound', () => follow(next.installing));
+}

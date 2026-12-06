@@ -1209,6 +1209,14 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Compatibility:** Script 0.63.0, then run `setup`. Older scripts and cached themes have no secondary color, so labels stay gray. `THEME_GENERATOR_VERSION` 7, `schema_version` 12.
 - **Date:** 2026-12-07
 
+## D-172 A loader covers the app while a new version downloads (UPDATE-02)
+- **Context:** Owner: on reopening the app or an old tab, the small loader showed, then "about a second later it seems the whole app reloads" while editing. Every deploy is a new version. On return the app finds it (D-057), downloads it in the background and, since tapping isn't typing, reloads straight away by the D-055 rules, in the middle of the baker's work. Also, "wait for the next screen" still listened for `#` address changes, which stopped happening with clean addresses (D-136), so it never fired.
+- **Decision:**
+  - When a new version starts downloading and nothing has been typed, the full-screen bakery loader ("Getting the newest version…") covers the app until it reloads. Nothing can be started and lost. It shows only when there really is a new version, so a return with no update is not slowed down.
+  - The cover lifts if the download fails or takes over 15 seconds; the D-055 rules then apply as before. The very first install (a first visit) never shows it.
+  - The "next screen" rule now follows the router's page address instead of `#` changes.
+- **Date:** 2026-12-06
+
 ## D-171 A new good stays open after its first save; admin pages start at the top (GOODS-SAVE-02)
 - **Context:** After saving a new good, the baker went back to the Goods list and had to find the good again to add its photo. Opening another admin page or view also kept the old scroll spot, so it could open halfway down.
 - **Decision:**

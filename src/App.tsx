@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { RouterProvider } from 'react-router';
 import { AppProviders } from './AppProviders';
 import { SHOP_ID } from './config';
@@ -15,7 +15,13 @@ export function App({ router }: { router?: AppRouter }) {
   return (
     <AppProviders shopId={SHOP_ID ?? undefined} persister={persister}>
       <RouterProvider router={appRouter} />
-      <UpdatePrompt />
+      <AppUpdates router={appRouter} />
     </AppProviders>
   );
+}
+
+/** Keeps the update rules in step with the page on screen, without redrawing the whole app on each move. */
+function AppUpdates({ router }: { router: AppRouter }) {
+  const screen = useSyncExternalStore(router.subscribe, () => router.state.location.pathname);
+  return <UpdatePrompt screen={screen} />;
 }

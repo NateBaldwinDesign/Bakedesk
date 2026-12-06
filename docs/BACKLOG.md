@@ -21,6 +21,14 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### UPDATE-02 Cover the app while a new version downloads ✅ Done
+- **Goal:** reopening the app or an old tab never reloads under the baker's hands while she is editing.
+- **Spec files:** D-055, D-057, D-136, D-172.
+- **Skills:** ios-pwa-check, mantine-ui, release-and-report.
+- **Files:** `src/pwa/UpdatePrompt.tsx`, `src/pwa/updateCheck.ts`, `src/App.tsx`, tests.
+- **Acceptance:** a found update shows the full-screen loader until the reload; no update means no loader; a failed or slow (15 s) download lifts it; typing is never covered; moving to another page loads a waiting update.
+- **Human check:** after the next deploy, leave the Home Screen app in the background, then open it: you should see "Getting the newest version…" for a moment, then the app reloads before you can edit. Open it again with no new deploy: no loader. Check in light and dark mode.
+
 ### GOODS-SAVE-02 New goods stay open after saving; admin pages start at the top ✅ Done
 - **Goal:** add a photo right after saving a new good, never save a duplicate, and open every admin page or view at the top.
 - **Spec files:** D-134, D-171.
