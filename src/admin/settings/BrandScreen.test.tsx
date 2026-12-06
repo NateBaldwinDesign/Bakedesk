@@ -71,10 +71,15 @@ describe('BrandScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add a link' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Link 2 name' }), 'Facebook');
     await userEvent.type(screen.getByRole('textbox', { name: 'Link 2 web address' }), 'facebook.com/crumb');
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'License and business details' }),
+      '  Cottage food license #12345{Enter}Crumb & Co LLC  ',
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Save brand' }));
 
     expect(await screen.findByText('Brand saved')).toBeInTheDocument();
     expect(savedValues(shop)).toEqual({
+      business_details: 'Cottage food license #12345\nCrumb & Co LLC',
       business_name: 'Crumb & Co',
       about_text: 'Small-batch sourdough from my home kitchen.',
       contact_email: 'hello@crumb.example',
@@ -109,6 +114,8 @@ describe('BrandScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save brand' }));
     expect(await screen.findByText('Brand saved')).toBeInTheDocument();
     expect(savedValues(shop)).toMatchObject({ business_name: 'Sunday Crumb' });
+    // Unchanged business details aren't sent, so Brand still saves on older scripts (D-170).
+    expect(savedValues(shop)).not.toHaveProperty('business_details');
   });
 
   it('asks for https:// links and a real email before saving', async () => {

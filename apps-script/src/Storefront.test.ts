@@ -90,6 +90,15 @@ describe('storefront.get (P5-T01)', () => {
     expect(call('settings.save', { values: { hero_location: 'x'.repeat(61) } }).ok).toBe(false);
   });
 
+  it('sends the business details for the footer, keeping line breaks (BRAND-DETAILS-01)', async () => {
+    const { env, call, visit } = await shop();
+    expect(visit().shop.businessDetails).toBe('');
+    expect(call('settings.save', { values: { business_details: '  Cottage food license #12345\nCrumb & Co LLC ' } }).ok).toBe(true);
+    expect(visit().shop.businessDetails).toBe('Cottage food license #12345\nCrumb & Co LLC');
+    expect(env.tabs.readRows('Settings').find((row) => row.key === 'business_details')?.public).toMatch(/TRUE/i);
+    expect(call('settings.save', { values: { business_details: 'x'.repeat(501) } }).ok).toBe(false);
+  });
+
   it('sends the hero logo shape only while the baker has it turned on (HERO-LOGO-01)', async () => {
     const { env, call, visit } = await shop();
     expect(visit().shop.heroLogoShape).toBeNull();

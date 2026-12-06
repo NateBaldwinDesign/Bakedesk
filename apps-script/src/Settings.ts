@@ -192,6 +192,7 @@ const RULES: Record<string, Rule> = {
   terms_text: text(5000),
   default_pickup_address: text(300),
   contact_phone: text(40),
+  business_details: text(500),
   venmo_handle: text(80),
   cashapp_cashtag: text(80),
   paypal_handle: text(80),

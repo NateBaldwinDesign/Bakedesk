@@ -1,5 +1,10 @@
 # Changelog
 
+## Shop script 0.77.0
+
+- **Settings > Brand** has a new **Business details** box for things like your cottage food license number, your LLC name or a notice your state asks you to show. It appears in small print at the bottom of your storefront, one item per line (BRAND-DETAILS-01, D-170).
+- Paste the new script, then update the existing deployment (**Deploy > Manage deployments > Edit > New version**). No `setup` needed and no new permissions.
+
 ## Shop script 0.76.0
 
 - Gets the admin ready to load straight from Firebase. Each signed-in device gets its own Firebase sign-in, and the script keeps a private list of them; signing out removes the device. The script also installs your Firestore rules for you: anyone can read only the storefront copy, only listed devices can read your shop's data, and no browser can write (FB-04, D-168).

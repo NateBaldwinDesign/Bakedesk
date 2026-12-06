@@ -1209,6 +1209,13 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Compatibility:** Script 0.63.0, then run `setup`. Older scripts and cached themes have no secondary color, so labels stay gray. `THEME_GENERATOR_VERSION` 7, `schema_version` 12.
 - **Date:** 2026-12-07
 
+## D-170 Business details in the storefront footer (BRAND-DETAILS-01)
+- **Context:** cottage food bakers often must, or want to, show a license or permit number, their LLC name, or a notice their state requires. There was nowhere to put it.
+- **Decision:** one optional **License and business details** box under a new **Business details** heading at the bottom of **Settings > Brand**, saved with **Save brand** as the public Settings key `business_details` (up to 500 characters; line breaks kept). One free-text box rather than separate fields, because each state asks for different things. The storefront shows it in small, dimmed text in the footer, line by line, just above the © line; blank shows nothing. Invoices and emails are unchanged.
+- **Compatibility:** script 0.77.0. Saving adds the Settings row; no `setup` needed. Brand sends `business_details` only when it changed, so Brand keeps saving on older scripts (which refuse the new key) until the box is filled in. Older storefront copies have no details, so the footer shows none.
+- **Packages:** none.
+- **Date:** 2026-12-08
+
 ## D-169 Admin reads run on the device from Firestore (FB-05)
 - **Context:** every admin screen waited 2 to 4 seconds for the shop script. Firestore answers in well under half a second, and since FB-03 it holds a copy of every tab.
 - **Decision:** the admin answers 15 reads on the device: categories, tags, FAQ, drops, messages, gallery, reviews, adjustments, blocked dates, goods, schedule, orders list, one order, the order editor's data and the orders report (`LOCAL_READ_ACTIONS` in `src/admin/local/localGate.ts`).

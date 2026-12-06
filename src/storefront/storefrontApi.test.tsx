@@ -49,6 +49,7 @@ const olderSavedCopy = {
     contactEmail: '',
     contactPhone: '',
     socialLinks: [],
+    businessDetails: '',
   },
   theme: buildShopTheme(DEFAULT_ACCENT),
   categories: [],

@@ -70,6 +70,7 @@ const emptyShop = (): StorefrontData => ({
     contactEmail: '',
     contactPhone: '',
     socialLinks: [],
+    businessDetails: '',
     sections: { upcomingDrop: true, featured: true, menu: true, about: true, gallery: true, policies: true, faq: true },
   },
   theme: buildShopTheme(DEFAULT_ACCENT),
@@ -104,6 +105,7 @@ const fullShop = (): StorefrontData => ({
     contactEmail: 'hello@crumb.example',
     contactPhone: '(555) 123-4567',
     socialLinks: [{ label: 'Instagram', url: 'https://instagram.com/crumb' }],
+    businessDetails: '',
   },
   categories: [
     { categoryId: 'c1', name: 'Cookies', description: 'By the dozen' },
@@ -229,6 +231,22 @@ describe('Storefront (P5-T01)', () => {
       'FAQ',
       'Contact',
     ]);
+  });
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('shows the business details in the footer, line by line, only when set (BRAND-DETAILS-01, %s mode)', async (colorScheme, accent) => {
+    const data = fullShop();
+    show({ ...data, shop: { ...data.shop, businessDetails: 'Cottage food license #12345\nCrumb & Co LLC' } }, { colorScheme, accent });
+    const details = await within(await screen.findByRole('contentinfo')).findByText(/Cottage food license #12345/);
+    expect(details.textContent).toBe('Cottage food license #12345\nCrumb & Co LLC');
+  });
+
+  it('shows no business details when the baker left them blank (BRAND-DETAILS-01)', async () => {
+    show(fullShop());
+    const footer = await screen.findByRole('contentinfo');
+    expect(within(footer).queryByText(/license/i)).not.toBeInTheDocument();
   });
 
   it.each([

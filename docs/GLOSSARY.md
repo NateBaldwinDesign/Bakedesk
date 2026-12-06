@@ -6,6 +6,7 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | --- | --- | --- |
 | **Shop** | The baker's business: one Google Sheet, one Drive folder tree and one Apps Script web app, all in the baker's Google account. v1 serves one shop, set by the `SHOP_URL` repository variable. | `SHOP_ID` in `src/config.ts` |
 | **Shop ID** | The deployment ID from the shop's web app URL `https://script.google.com/macros/s/ID/exec`. Checked against a strict pattern before any call. | `shopId` |
+| **Business details** | Small print the baker adds under **Settings > Brand**, like a cottage food license number, LLC name or a notice their state requires. Shown line by line in the storefront footer (BRAND-DETAILS-01, D-170). | `business_details`, `businessDetails` |
 | **Storefront** | The customer-facing home page (`#/`): menu, About, Policies and FAQ, contact, and the order form. Its footer has the 'Baker sign-in' link. | `src/storefront/` |
 | **Admin** | The baker's private app at `#/admin`, locked behind Google sign-in. | `src/admin/` |
 | **Session** | One signed-in device. The device keeps a random session token; the shop keeps only its hash in the Sessions tab. Lasts 30 days from last use; at most 3. | `src/admin/auth/session.ts`, `apps-script/src/Auth.ts` |

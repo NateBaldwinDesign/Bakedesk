@@ -51,6 +51,7 @@ function BrandForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       email: values.contact_email ?? '',
       phone: values.contact_phone ?? '',
       links: readSocialLinks(values.social_links_json),
+      details: values.business_details ?? '',
     },
     validate: {
       shopName: (value) => (value.trim() === '' ? 'Add your shop name' : null),
@@ -71,6 +72,8 @@ function BrandForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         contact_email: brand.email.trim(),
         contact_phone: brand.phone.trim(),
         social_links_json: JSON.stringify(brand.links.map((link) => ({ label: link.label.trim(), url: link.url.trim() }))),
+        // Only when changed, so Brand still saves on scripts older than 0.77.0 (D-170).
+        ...(brand.details.trim() !== (values.business_details ?? '') ? { business_details: brand.details.trim() } : {}),
       },
       'Save brand',
     );
@@ -188,6 +191,21 @@ function BrandForm({ shopId, data }: { shopId: string; data: SettingsData }) {
             </Text>
           )}
         </Stack>
+
+        <Stack gap="sm">
+          <Title order={2} size="h4">
+            Business details
+          </Title>
+          <Textarea
+            label="License and business details"
+            description="Shown in small print at the bottom of your storefront, one item per line. For example your cottage food license number, your LLC name, or a notice your state asks you to show. Leave it blank to show nothing."
+            placeholder={'Cottage food license #12345\nSweet Crumb Bakery LLC'}
+            autosize
+            minRows={3}
+            maxLength={500}
+            {...form.getInputProps('details')}
+          />
+        </Stack>
       </Stack>
     </BrandPage>
   );
@@ -198,7 +216,7 @@ function BrandPage({ save, feedback, children }: { save?: EditPageSave; feedback
     <EditPage
       back={<BackToMore />}
       title="Brand"
-      description={<Text c="dimmed">Who you are: your logo, shop name, story and how customers reach you.</Text>}
+      description={<Text c="dimmed">Who you are: your logo, shop name, story, how customers reach you and your business details.</Text>}
       save={save}
       feedback={feedback}
     >
@@ -207,7 +225,7 @@ function BrandPage({ save, feedback, children }: { save?: EditPageSave; feedback
   );
 }
 
-/** Brand: logo, shop name, Our story, contact details and social links (D-110). */
+/** Brand: logo, shop name, Our story, contact details, social links and business details (D-110, BRAND-DETAILS-01). */
 export function BrandScreen() {
   const { shopId } = useAdminContext();
   const settings = useShopSettings(shopId);

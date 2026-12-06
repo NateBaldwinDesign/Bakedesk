@@ -433,6 +433,15 @@ function FooterLine({ name, component }: { name: string; component?: 'footer' })
   );
 }
 
+/** The baker's small print, like a cottage food license number or LLC name, line by line (BRAND-DETAILS-01). */
+function BusinessDetails({ text }: { text: string }) {
+  return (
+    <Text size="sm" c="dimmed" className={classes.prose} mb="md">
+      {text}
+    </Text>
+  );
+}
+
 /**
  * Shop name and a small Baker sign-in link (plan Section 10.1). `band` fills the screen width on the storefront page,
  * where the footer also holds the shop's contact details (`contact`).
@@ -442,12 +451,15 @@ export function StorefrontFooter({
   band = false,
   raised = true,
   contact,
+  details = '',
 }: {
   name: string;
   band?: boolean;
   /** The footer band's shade, so it differs from the band above it. */
   raised?: boolean;
   contact?: StorefrontData['shop'];
+  /** The baker's Business details from Brand; blank shows nothing. */
+  details?: string;
 }) {
   if (band) {
     return (
@@ -458,6 +470,7 @@ export function StorefrontFooter({
             <Divider my="section" />
           </>
         )}
+        {details.trim() !== '' && <BusinessDetails text={details.trim()} />}
         <FooterLine name={name} />
       </Band>
     );
@@ -786,7 +799,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
       ))}
       <RequestBar data={data} cart={cart} onCartChange={setCart} dropCart={dropCart} onDropCartChange={setDropCart} />
       {goodSheet}
-      <StorefrontFooter name={shop.name} band raised={bands.length % 2 === 0} contact={hasContact ? shop : undefined} />
+      <StorefrontFooter name={shop.name} band raised={bands.length % 2 === 0} contact={hasContact ? shop : undefined} details={shop.businessDetails} />
     </DecorSides.Provider>
   );
 }

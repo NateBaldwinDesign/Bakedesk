@@ -21,6 +21,14 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### BRAND-DETAILS-01 Business details in the storefront footer ✅ Done
+- **Goal:** the baker can show a cottage food license number, LLC name or other required notice at the bottom of the storefront.
+- **Spec files:** plan Section 4 (Settings), D-110, D-170.
+- **Skills:** sheet-schema-change, mantine-ui, storefront-and-invoice, security-review, release-and-report.
+- **Files:** `src/logic/schema.ts`, `src/logic/storefrontContracts.ts`, `apps-script/src/Settings.ts`, `apps-script/src/Storefront.ts`, `apps-script/src/Main.ts` (0.77.0), `src/admin/settings/BrandScreen.tsx`, `src/storefront/Storefront.tsx`, tests.
+- **Acceptance:** Brand has a **License and business details** box (500 characters) saved with Save brand; the storefront footer shows it line by line above the © line, and nothing when blank; the script checks the length.
+- **Human check:** update the shop script, add your license number under **Settings > Brand > Business details**, save, and check the storefront footer in light and dark mode on your phone.
+
 ### FB-05 Admin reads run on the device ✅ Done
 - **Goal:** admin screens load from Firestore in a fraction of a second instead of waiting 2 to 4 seconds for the shop script.
 - **Spec files:** plan Section 3.4, D-166, D-167, D-168, D-169.

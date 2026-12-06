@@ -205,6 +205,8 @@ export const storefrontDataSchema = z.object({
     contactEmail: z.string(),
     contactPhone: z.string(),
     socialLinks: z.array(socialLinkSchema),
+    /** Footer small print, like a license number or LLC name; missing from older shop scripts (BRAND-DETAILS-01). */
+    businessDetails: z.string().default(''),
   }),
   theme: shopThemeSchema,
   categories: z.array(z.object({ categoryId: z.string(), name: z.string(), description: z.string() })),

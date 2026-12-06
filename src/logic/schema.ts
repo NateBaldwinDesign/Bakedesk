@@ -128,6 +128,8 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     pub('contact_email'),
     pub('contact_phone'),
     pub('social_links_json', '[]'),
+    /** Small print in the storefront footer, like a cottage food license number or LLC name (BRAND-DETAILS-01). */
+    pub('business_details'),
     pub('timezone', timezone),
     pub('currency', 'USD'),
     pub('logo_file_id'),

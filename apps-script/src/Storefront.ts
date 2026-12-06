@@ -329,6 +329,7 @@ function buildStorefront(env: ShopEnv): StorefrontData {
       contactEmail: '',
       contactPhone: '',
       socialLinks: socialLinks(settings.social_links_json),
+      businessDetails: (settings.business_details ?? '').trim(),
     },
     theme: shopTheme(env, settings),
     categories: listCategories(env)

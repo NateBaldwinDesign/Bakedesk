@@ -70,6 +70,7 @@ const shop = (changes: Partial<StorefrontData['ordering']> = {}, paused = false)
     contactEmail: '',
     contactPhone: '',
     socialLinks: [],
+    businessDetails: '',
     sections: { upcomingDrop: true, featured: true, menu: true, about: true, gallery: true, policies: true, faq: true },
   },
   theme: buildShopTheme(DEFAULT_ACCENT),
