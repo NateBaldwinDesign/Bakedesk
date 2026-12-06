@@ -1209,6 +1209,18 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Compatibility:** Script 0.63.0, then run `setup`. Older scripts and cached themes have no secondary color, so labels stay gray. `THEME_GENERATOR_VERSION` 7, `schema_version` 12.
 - **Date:** 2026-12-07
 
+## D-165 Firebase checks before Phase B (FB-01)
+- **Context:** before moving the admin's data to Firestore (plan Phases B and C), five unknowns had to be checked on the owner's real accounts.
+- **Results (2026-12-05), all passed:**
+  1. **Google sign-in trade:** the admin's Google ID token (client `909909443732-…`) trades for a Firebase sign-in with plain REST (`accounts:signInWithIdp`), giving the owner's verified email. Firestore accepts it and the key renews. Needs, in the Firebase console: Authentication on, Google enabled, and the client ID under **Safelist client IDs from external projects**.
+  2. **Device sign-in:** anonymous sign-in (`accounts:signUp`) works with plain REST, is refused anything but the public menu under today's rules, and renews. It is plain `fetch`, so the Home Screen app behaves the same; confirmed on an iPhone in FB-04.
+  3. **Handler size:** the shop script's read handlers bundled for the browser add about 22 KB gzipped, loaded only on admin screens, if the color engine stays out (`Settings.ts` and `Drops.ts` import the theme today; split them in FB-05). Without the split: 83 KB.
+  4. **Rules from the script:** the script can read and install Firestore rules with the Firebase Rules API. It needs the `https://www.googleapis.com/auth/firebase` scope (the owner re-authorizes once) and the header `X-Goog-User-Project: <project ID>`, because the API isn't on in the script's own Google Cloud project.
+  5. **Two writers:** a save with the `currentDocument.updateTime` condition is refused (400 `FAILED_PRECONDITION`) when someone saved first, and succeeds after re-reading. `currentDocument.exists=false` refuses a second create (409). This replaces the script lock for Firestore writes.
+- **Setup:** the Firebase project has a web app registered; its public Web API key goes in a new site variable in FB-04 (with SETUP steps).
+- **Packages:** none. The checks ran from a throwaway page and a throwaway Apps Script project, not the app.
+- **Date:** 2026-12-05
+
 ## D-164 The storefront follows the published menu copy live (FB-00b)
 - **Context:** Customers saw the baker's saves 6 to 36 seconds later: the admin's save list sends in about 3 s, then the storefront's 30-second check asks the shop script, which takes about 3 s more. A Firestore read takes 0.13 to 0.36 s. This is Phase A of the Firebase move (owner-approved plan, cards FB-00 to FB-11).
 - **Decision (owner):** the storefront listens to the published copy (`storefront/current`, D-149) with the free `firebase` package (Apache-2.0), so a change shows in a second or two.

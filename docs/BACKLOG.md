@@ -12,7 +12,6 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Docs and Drive stay for photos, recipe Docs, emails and a nightly backup copy. Work happens on `main` (owner, 2026-12-05). Stub cards; expand each at the start of its phase.
 
-- **FB-01 Spikes, then stop and ask:** Google sign-in token trade (`signInWithIdp`) with the current client ID; anonymous sign-in in the iPhone Home Screen app; size of the handler chunk; installing rules from the script; precondition retry with two writers.
 - **FB-02** Firestore tab pages, change stamp and precondition writes in `apps-script/src/`, with an in-memory test version.
 - **FB-03** The script writes every change to both the Sheet and Firestore; one-time copy plus a nightly re-copy.
 - **FB-04** Firebase sign-in in the admin (security review).
@@ -25,6 +24,12 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **FB-11** Sheet writes off, Firestore is the main database; docs, glossary and owner iPhone check.
 
 ## Done
+
+### FB-01 Firebase checks ✅ Done
+- **Goal:** prove the five unknowns before Phase B.
+- **Spec files:** D-165.
+- **Acceptance:** Google sign-in trade, device sign-in, handler size, rules install from the script and two-writer saves all checked on the owner's accounts (D-165). No app code changed.
+- **Human check:** device sign-in on an iPhone Home Screen app, in FB-04.
 
 ### FB-00 Switch on the published copy ✅ Done
 - **Goal:** the live storefront reads the Firestore menu copy.
