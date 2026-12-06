@@ -156,8 +156,8 @@ Google takes about 3 seconds to start your shop script, every time. To skip that
 
 Use the same Google account that owns your shop's Sheet for every step.
 
-1. Open `https://console.firebase.google.com/` and click **Create a project**. Name it (for example "Bakedesk"), and you can turn off Google Analytics. Leave it on the free **Spark** plan.
-2. In the left menu, open **Build > Firestore Database** and click **Create database**. Pick a location near you, choose **Start in production mode**, and click **Create**.
+1. Open `https://console.firebase.google.com/` and click **Create a Firebase project** (older pages say **Add project**). Ignore anything about Firebase Studio or building an app with AI. Name it (for example "Bakedesk"), click through the steps, and turn off Google Analytics and Gemini if asked. Leave it on the free **Spark** plan; never click **Upgrade**.
+2. In the left menu, open **Databases & Storage > Firestore** (older pages say **Build > Firestore Database**) and click **Create database**. If asked for an edition, choose **Standard**. Pick a location near you, choose **Production mode**, and click **Create**.
 3. Open the **Rules** tab, replace everything in the box with this, and click **Publish**. It lets anyone read only the storefront copy, and nobody can write from a browser:
    ```
    rules_version = '2';
