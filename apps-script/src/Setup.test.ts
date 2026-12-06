@@ -40,12 +40,12 @@ describe('runSetup', () => {
     const headers = ['sort', 'good_id', 'gallery_id', 'image_file_id', 'created_at', 'updated_at', 'my notes'];
     const cells = ['1', 'g1', 'gal1', 'photo1', 'before', 'before', 'keep'];
     env.sheet.set('Gallery', { headers: [...headers], rows: [[...cells]] });
-    const report = runSetup(env, '0.74.0');
+    const report = runSetup(env, '0.75.0');
     expect(report.addedColumns).toContain('Gallery: caption');
     expect(env.sheet.get('Gallery')?.headers).toEqual([...headers, 'caption']);
     expect(env.sheet.get('Gallery')?.rows[0]).toEqual([...cells, '']);
     const before = JSON.stringify([...env.sheet]);
-    runSetup(env, '0.74.0');
+    runSetup(env, '0.75.0');
     expect(JSON.stringify([...env.sheet])).toBe(before);
   });
 

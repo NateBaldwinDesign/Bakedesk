@@ -81,7 +81,7 @@ declare const ContentService: {
 };
 
 declare const PropertiesService: {
-  getScriptProperties(): { getProperty(key: string): string | null; setProperty(key: string, value: string): void };
+  getScriptProperties(): { getProperty(key: string): string | null; setProperty(key: string, value: string): void; deleteProperty(key: string): void };
 };
 
 declare const SpreadsheetApp: {

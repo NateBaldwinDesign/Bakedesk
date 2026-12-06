@@ -1209,6 +1209,18 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Compatibility:** Script 0.63.0, then run `setup`. Older scripts and cached themes have no secondary color, so labels stay gray. `THEME_GENERATOR_VERSION` 7, `schema_version` 12.
 - **Date:** 2026-12-07
 
+## D-167 The script keeps a Firestore copy of the tabs (FB-03)
+- **Context:** before the admin can read from Firestore (FB-05), Firestore must hold the same tabs as the Sheet. The Sheet stays the main copy in Phase B.
+- **Decision:** the script copies whole tabs, not single edits. Copying single edits would rely on row numbers that a hand edit in the Sheet could shift.
+  - `Mirror.ts` wraps the Sheet `tabs` and notes every tab a run writes. When a save (`doPost`), the daily job or a recipe import ends, `Google.ts` copies those tabs while holding the script lock, so the Sheet can't change mid-copy.
+  - `copyTabToFirestore` (FirestoreTabs.ts) rewrites a tab's pages in one all-or-nothing save, removes pages it no longer needs and raises the tab's change number. It keeps a fingerprint (SHA-256) of the copied tab, so an unchanged tab costs one read and no write. Normal saves drop the fingerprint.
+  - A failed copy never fails the save. Its tabs go in the `firestore_copy_pending` script property, and the 10-minute `publishStorefront` job tries them again. `copyToFirestore` (editor, and nightly at 2 am in the shop's time zone) copies every tab, so hand edits arrive by morning. It also reads each copy back and compares it with the Sheet, which checks the real `commit` and `batchGet` calls on the owner's project.
+  - Copied tabs: every tab in `TABS` except **Sessions** (private sign-in records) and **Log**. Report tabs aren't copied.
+- **Where:** `shops/main` (`SHOP_DATA_PATH` in `src/logic/publishedMenu.ts`). The Firebase project already belongs to the one shop, so the path is fixed, and the browser can use the same constant in FB-05. Firestore rules stay as they are: nothing under `shops/` is readable or writable from a browser. The script writes with its own `datastore` access, which rules don't limit.
+- **Cost:** each save adds one Sheet read of the changed tabs and one Firestore save of about pages + 2 writes. That is roughly a second on saves to a big tab, which Phase C removes. The free plan allows 20,000 writes a day; a busy bakery day stays in the hundreds. The nightly copy writes only changed tabs.
+- **Packages and permissions:** none new. Script 0.75.0; the owner runs `setup` (adds the nightly job) and `copyToFirestore` once.
+- **Date:** 2026-12-07
+
 ## D-166 How the shop's tabs are kept in Firestore (FB-02)
 - **Context:** Phase B of the Firebase move needs the shop's tabs in Firestore, working exactly like the Sheet `tabs` in `Env.ts`, so every handler and test keeps working unchanged.
 - **Decision:** `apps-script/src/FirestoreTabs.ts` gives a Firestore `tabs`. Under a shop path (for example `shops/{shopId}`):

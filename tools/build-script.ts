@@ -16,7 +16,7 @@ const root = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.u
 const GLOBAL = '__BakeDesk';
 
 /** Apps Script only finds top-level function declarations, so these call into the bundle. */
-const ENTRY_POINTS = ['doGet', 'doPost', 'authorize', 'checkTheme', 'checkFirestore', 'publishStorefront', 'showProblems', 'setup', 'weeklyBackup', 'dailyReminders', 'importRecipeBatch'] as const;
+const ENTRY_POINTS = ['doGet', 'doPost', 'authorize', 'checkTheme', 'checkFirestore', 'publishStorefront', 'copyToFirestore', 'showProblems', 'setup', 'weeklyBackup', 'dailyReminders', 'importRecipeBatch'] as const;
 
 /** What `checkTheme` must reproduce inside Apps Script (spike P0-S7). */
 export const themeCheckHash = () =>

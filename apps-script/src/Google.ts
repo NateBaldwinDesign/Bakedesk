@@ -16,7 +16,10 @@ import { syncCalendarQuietly } from './Calendar';
 import { routeKey } from '../../src/logic/route';
 import { importRecipeBatch as runRecipeImport } from './RecipeImport';
 import { firestoreCheckReport, planPublish, type FirestoreAnswer } from './PublishedMenu';
-import { isFirebaseProjectId, publishedMenuUrl } from '../../src/logic/publishedMenu';
+import { firestoreDatabase, isFirebaseProjectId, publishedMenuUrl, SHOP_DATA_PATH } from '../../src/logic/publishedMenu';
+import { restDocStore } from './FirestoreRest';
+import type { DocStore } from './FirestoreTabs';
+import { copyTabs, describeCopy, MIRRORED_TABS, pendingTabs, recordChanges } from './Mirror';
 import { STOREFRONT_CACHE_KEY } from './Settings';
 import { getStorefront } from './Storefront';
 
@@ -278,11 +281,14 @@ const googleCalendar: ShopEnv['calendar'] = {
 /** Set when a request changed what customers see, so the published copy is refreshed after it (STORE-FAST-01). */
 let storefrontChanged = false;
 
+/** Tabs written during this run, copied to Firestore when it ends (FB-03). */
+const changedTabs = new Set<string>();
+
 const googleEnv: ShopEnv = {
   setupComplete: () => PropertiesService.getScriptProperties().getProperty('setup_complete') === 'true',
   timezone: () => shopBook().getSpreadsheetTimeZone(),
   markSetupComplete: () => PropertiesService.getScriptProperties().setProperty('setup_complete', 'true'),
-  tabs: sheetTabs,
+  tabs: recordChanges(sheetTabs, changedTabs),
   now: () => new Date(),
   ownerEmail: () => Session.getEffectiveUser().getEmail(),
   googleClientId: () => __GOOGLE_CLIENT_ID__,
@@ -369,8 +375,10 @@ const reply = (envelope: ApiResponse) =>
 
 export function doPost(event: GoogleAppsScript.Events.DoPost) {
   storefrontChanged = false;
+  changedTabs.clear();
   const envelope = handleRequest(event?.postData?.contents ?? '', googleEnv);
   if (storefrontChanged) publishStorefrontQuietly();
+  copyChangesQuietly();
   return reply(envelope);
 }
 
@@ -379,6 +387,68 @@ const PUBLISHED_HASH_PROPERTY = 'published_menu_hash';
 function firebaseProjectId(): string | null {
   const saved = PropertiesService.getScriptProperties().getProperty('FIREBASE_PROJECT_ID')?.trim() ?? '';
   return isFirebaseProjectId(saved) ? saved : null;
+}
+
+/** The baker's Firestore, spoken to with the script's own access (the `datastore` permission), which rules don't limit. */
+function shopDocStore(projectId: string): DocStore {
+  const database = firestoreDatabase(projectId);
+  return restDocStore(database, (method, body) => {
+    const response = UrlFetchApp.fetch(`https://firestore.googleapis.com/v1/${database}/documents:${method}`, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` },
+      payload: body,
+      muteHttpExceptions: true,
+    });
+    return { status: response.getResponseCode(), text: response.getContentText() };
+  });
+}
+
+const COPY_PENDING_PROPERTY = 'firestore_copy_pending';
+
+/**
+ * Copies the tabs this run changed, plus any a past copy missed, to Firestore (FB-03). Holds the script lock
+ * so the Sheet can't change mid-copy. Never throws: a failed copy is kept for the 10-minute job to retry.
+ */
+function copyChangesQuietly(): void {
+  const projectId = firebaseProjectId();
+  if (!projectId) return;
+  const properties = PropertiesService.getScriptProperties();
+  const tabs = pendingTabs(properties.getProperty(COPY_PENDING_PROPERTY), changedTabs);
+  changedTabs.clear();
+  if (tabs.length === 0) return;
+  try {
+    googleEnv.withLock(() => copyTabs(sheetTabs, shopDocStore(projectId), SHOP_DATA_PATH, tabs, googleEnv.sha256Hex));
+    properties.deleteProperty(COPY_PENDING_PROPERTY);
+  } catch (error) {
+    properties.setProperty(COPY_PENDING_PROPERTY, tabs.join(','));
+    googleEnv.logError(`Copying ${tabs.join(', ')} to Firestore failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+/**
+ * Run from the editor once Firebase is set up, and nightly by its trigger: copies every tab to Firestore
+ * (skipping unchanged ones, so edits made straight in the Sheet still arrive) and checks each copy reads back the same.
+ */
+export function copyToFirestore(): string {
+  const projectId = firebaseProjectId();
+  if (!projectId) {
+    Logger.log('No FIREBASE_PROJECT_ID script property, so nothing was copied.');
+    return 'No FIREBASE_PROJECT_ID script property.';
+  }
+  try {
+    const report = googleEnv.withLock(() =>
+      copyTabs(sheetTabs, shopDocStore(projectId), SHOP_DATA_PATH, MIRRORED_TABS, googleEnv.sha256Hex, { check: true }),
+    );
+    PropertiesService.getScriptProperties().deleteProperty(COPY_PENDING_PROPERTY);
+    const text = describeCopy(report);
+    if (report.mismatched.length) googleEnv.logError(`Firestore copy check failed: ${report.mismatched.join(', ')}`);
+    Logger.log(text);
+    return text;
+  } catch (error) {
+    googleEnv.logError(`Copying to Firestore failed: ${error instanceof Error ? error.message : String(error)}`);
+    throw error;
+  }
 }
 
 /**
@@ -427,6 +497,7 @@ function publishStorefrontQuietly(): string {
 
 /** Run by the 10-minute trigger, or from the editor: catches edits made straight in the Sheet and the change of day. */
 export function publishStorefront(): string {
+  copyChangesQuietly();
   const report = publishStorefrontQuietly();
   Logger.log(report);
   return report;
@@ -434,7 +505,9 @@ export function publishStorefront(): string {
 
 /** Only called from a private file in the bound Apps Script editor, never from an HTTP action. */
 export function importRecipeBatch(payload: unknown) {
+  changedTabs.clear();
   const result = runRecipeImport(payload, googleEnv, shopBook().getId());
+  copyChangesQuietly();
   Logger.log(JSON.stringify(result));
   return result;
 }
@@ -466,7 +539,10 @@ function installJobs(): string {
   if (publishing && !have.has('publishStorefront')) {
     ScriptApp.newTrigger('publishStorefront').timeBased().everyMinutes(10).create();
   }
-  return `Weekly backups are on (Sunday nights). Customer reminders go out daily at 8 am, and orders whose date has passed are marked Complete.${publishing ? ' The fast menu copy is checked every 10 minutes.' : ''}`;
+  if (publishing && !have.has('copyToFirestore')) {
+    ScriptApp.newTrigger('copyToFirestore').timeBased().everyDays(1).atHour(2).inTimezone(googleEnv.timezone()).create();
+  }
+  return `Weekly backups are on (Sunday nights). Customer reminders go out daily at 8 am, and orders whose date has passed are marked Complete.${publishing ? ' The fast menu copy is checked every 10 minutes, and every tab is copied to Firestore nightly at 2 am.' : ''}`;
 }
 
 /**
@@ -475,9 +551,11 @@ function installJobs(): string {
  */
 export function dailyReminders(): string {
   try {
+    changedTabs.clear();
     const completed = runAutoComplete(googleEnv);
     const result = runReminders(googleEnv);
     syncCalendarQuietly(googleEnv, 'dailyReminders');
+    copyChangesQuietly();
     return `Completed ${completed} past orders. Sent ${result.sent} reminders; ${result.waiting} waiting.`;
   } catch (error) {
     googleEnv.logError(`Daily reminders failed: ${error instanceof Error ? error.message : String(error)}`);

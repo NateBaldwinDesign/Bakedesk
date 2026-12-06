@@ -83,18 +83,21 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 6. **Set up your Sheet.** After you sign in (below), tap **Set up my Sheet** on the Orders screen. Or, in Apps Script, choose `setup` in the function menu and click **Run**. It adds the tabs your shop needs (Settings, Goods, Orders and more), each with its header row, and fills Settings with starting values, such as your accent color `#A4462A`. Running it again is safe: it only adds what is missing and never changes or deletes what you have typed.
 
 **Updating the script later:**
-For **Gallery photos not tied to a good** (script 0.74.0), follow these steps before uploading:
+For **the Firestore copy of your shop** (script 0.75.0), follow these steps. If you haven't done **Make the storefront load fast** below, steps 4 to 6 just say nothing to copy; that's fine.
 1. Copy the new script using **Getting the script** above.
 2. In the Apps Script **Editor**, replace all the old code in `shop.gs` with that copy.
 3. Press **Cmd+S** to save.
-4. Select **setup** in the function picker at the top.
-5. Click **Run**. This adds the **caption** column to the Gallery tab without moving or changing existing photos or cells.
-6. Open **Deploy > Manage deployments**.
-7. Click **Edit** (the pencil) for your existing web app.
-8. Under **Version**, choose **New version**.
-9. Click **Deploy**. Your shop link stays the same; no new permissions are needed for this update.
+4. Select **setup** in the function picker at the top and click **Run**. This adds a nightly 2 am job that copies your shop to Firestore. It changes nothing in your Sheet.
+5. Select **copyToFirestore** and click **Run**. The first run copies every tab, so it can take a minute.
+6. Read the log at the bottom. It should end with **Check: every tab reads back the same as the Sheet.** If it says **PROBLEM**, stop and send the log to whoever helps with your shop.
+7. Open **Deploy > Manage deployments**.
+8. Click **Edit** (the pencil) for your existing web app.
+9. Under **Version**, choose **New version**.
+10. Click **Deploy**. Your shop link stays the same; no new permissions are needed for this update.
 
-**Having trouble?** A message about a missing Gallery caption column means `setup` has not run with the new script. If uploading still says to pick a good, make sure you deployed **New version**, then reopen Gallery.
+From then on, every save in the app also refreshes the Firestore copy of the tabs it changed. Your Sheet is still the main copy: the app keeps reading from it for now. Private sign-in records (the Sessions tab) and the Log tab stay only in your Sheet. Edits you make straight in the Sheet reach Firestore by the next morning.
+
+**Having trouble?** A copy that fails never stops your save; the script tries again within 10 minutes. Run `showProblems` to see why it failed.
 
 For other updates:
 1. Copy the new script (see **Getting the script** above) and paste it over all the old code in `shop.gs`. Save.

@@ -12,7 +12,6 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Docs and Drive stay for photos, recipe Docs, emails and a nightly backup copy. Work happens on `main` (owner, 2026-12-05). Stub cards; expand each at the start of its phase.
 
-- **FB-03** The script writes every change to both the Sheet and Firestore; one-time copy plus a nightly re-copy.
 - **FB-04** Firebase sign-in in the admin (security review).
 - **FB-05** Browser ShopEnv and Firestore REST helpers; admin reads run on the device.
 - **FB-06** One REST check of `meta/changes` every 15 s replaces the 60-second Orders script call.
@@ -23,6 +22,14 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **FB-11** Sheet writes off, Firestore is the main database; docs, glossary and owner iPhone check.
 
 ## Done
+
+### FB-03 Firestore copy of the tabs ✅ Done
+- **Goal:** the script keeps Firestore's tabs the same as the Sheet's, so FB-05 can read them.
+- **Spec files:** D-166, D-167.
+- **Skills:** apps-script-endpoint, security-review, onboarding-docs, release-and-report.
+- **Files:** `apps-script/src/Mirror.ts` (new), `apps-script/src/Mirror.test.ts` (new), `apps-script/src/FirestoreTabs.ts` (`copyTabToFirestore`), `apps-script/src/Google.ts`, `src/logic/publishedMenu.ts` (`SHOP_DATA_PATH`), `tools/build-script.ts`, `docs/SETUP.md`, `CHANGELOG.md`.
+- **Acceptance:** after any save, daily job or recipe import, the tabs it changed are copied to `shops/main` under the script lock; unchanged tabs write nothing; leftover pages are removed; change numbers keep rising; a failed copy never fails the save and is retried within 10 minutes; `copyToFirestore` copies every tab, nightly and from the editor, and reports whether each reads back the same. Sessions and Log are never copied.
+- **Human check:** update to script 0.75.0 using **Updating the script later**: run `setup`, run `copyToFirestore`, and check the log ends with "every tab reads back the same". Then save something in the admin, run `showProblems`, and confirm no Firestore copy problem appears.
 
 ### FB-02 Shop tabs in Firestore ✅ Done
 - **Goal:** a Firestore version of the shop's tabs that works exactly like the Sheet one.

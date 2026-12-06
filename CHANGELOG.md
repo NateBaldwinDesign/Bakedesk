@@ -1,5 +1,10 @@
 # Changelog
 
+## Shop script 0.75.0
+
+- If you've set up Firebase (**Make the storefront load fast** in the setup guide), the script now keeps a copy of your shop's tabs in your own Firestore: after every save, and every night at 2 am for edits made straight in the Sheet. Your Sheet stays the main copy and nothing in it changes. This prepares a faster admin (FB-03, D-167).
+- Paste the new script, run `setup` (adds the nightly job), run `copyToFirestore` once and check its log, then update the existing deployment (**Deploy > Manage deployments > Edit > New version**). No new permissions are needed.
+
 ## Shop script 0.74.0
 
 - **Settings > Storefront content > Gallery** accepts photos not tied to a good, such as your farm or farmstand. Choose **Upload a photo not tied to a good**, add a caption and choose a photo. Good-linked photos still work as before; the gallery still shows 3 to 6 photos (SF-GALLERY-02, D-162).

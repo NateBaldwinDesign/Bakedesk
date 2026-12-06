@@ -8,6 +8,15 @@ const PROJECT_ID = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
 
 export const isFirebaseProjectId = (value: string) => PROJECT_ID.test(value);
 
+/** Where the shop's tabs live in its own Firebase project (FB-03, D-167). The project itself is the shop's, so one fixed path is enough. */
+export const SHOP_DATA_PATH = 'shops/main';
+
+/** The Firestore database name for REST calls. Throws on an invalid project ID. */
+export function firestoreDatabase(projectId: string): string {
+  if (!isFirebaseProjectId(projectId)) throw new Error('Not a Firebase project ID.');
+  return `projects/${projectId}/databases/(default)`;
+}
+
 /** The Firestore REST address of the published menu. Throws on an invalid project ID, so no other server is ever called. */
 export function publishedMenuUrl(projectId: string): string {
   if (!isFirebaseProjectId(projectId)) throw new Error('Not a Firebase project ID.');

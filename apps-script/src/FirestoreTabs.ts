@@ -60,6 +60,10 @@ type TabDoc = z.infer<typeof tabDocSchema>;
 
 const pageRowsSchema = z.array(z.array(z.string()));
 
+export const tabDocPath = (root: string, tab: string) => `${root}/tabs/${tab}`;
+export const pageDocPath = (root: string, tab: string, id: string) => `${root}/tabs/${tab}/pages/${id}`;
+export const changesDocPath = (root: string) => `${root}/meta/changes`;
+
 export function utf8Bytes(text: string): number {
   let bytes = 0;
   for (let i = 0; i < text.length; i += 1) {
@@ -116,9 +120,9 @@ function readPage(found: StoredDoc | null | undefined): string[][] | null {
 
 /** The Firestore `tabs`. `root` is the shop's document path, for example `shops/abc`. */
 export function firestoreTabs(store: DocStore, root: string, limits: PageLimits = PAGE_LIMITS): ShopEnv['tabs'] {
-  const tabPath = (tab: string) => `${root}/tabs/${tab}`;
-  const pagePath = (tab: string, id: string) => `${root}/tabs/${tab}/pages/${id}`;
-  const changesPath = `${root}/meta/changes`;
+  const tabPath = (tab: string) => tabDocPath(root, tab);
+  const pagePath = (tab: string, id: string) => pageDocPath(root, tab, id);
+  const changesPath = changesDocPath(root);
 
   const tabDocData = (doc: TabDoc): DocData => ({ ...doc });
   const pageData = (rows: readonly (readonly string[])[]): DocData => ({ rows: JSON.stringify(rows) });
@@ -246,4 +250,48 @@ export function firestoreTabs(store: DocStore, root: string, limits: PageLimits 
       }),
     deleteRow: (tab, index) => changeRow(tab, index, (rows, offset) => void rows.splice(offset, 1)),
   };
+}
+
+/** One tab as the Sheet holds it, to copy into Firestore. */
+export interface TabCopy {
+  tab: string;
+  headers: readonly string[];
+  rows: readonly (readonly string[])[];
+}
+
+/**
+ * Makes Firestore's copy of one tab match the Sheet (FB-03). A fingerprint of the copied content is kept on
+ * the tab document, so an unchanged tab costs one read and no write; any normal save drops the fingerprint.
+ * Returns true when it rewrote the tab.
+ */
+export function copyTabToFirestore(
+  store: DocStore,
+  root: string,
+  { tab, headers, rows }: TabCopy,
+  sha256Hex: (text: string) => string,
+  limits: PageLimits = PAGE_LIMITS,
+): boolean {
+  const hash = sha256Hex(JSON.stringify({ headers, rows }));
+  const chunks = splitIntoPages(rows, limits, tab);
+  const pages = chunks.map((_, n) => String(n + 1));
+  for (let tries = 0; tries < MAX_TRIES; tries += 1) {
+    const old = store.get([tabDocPath(root, tab)])[0];
+    if (old?.data.copyHash === hash) return false;
+    const parsed = old ? tabDocSchema.safeParse(old.data) : null;
+    const before = parsed?.success ? parsed.data : null;
+    const version = (before?.version ?? 0) + 1;
+    const writes: DocWrite[] = chunks.map((chunk, n) => ({ kind: 'set', path: pageDocPath(root, tab, pages[n] ?? ''), data: { rows: JSON.stringify(chunk) } }));
+    for (const id of before?.pages ?? []) if (!pages.includes(id)) writes.push({ kind: 'delete', path: pageDocPath(root, tab, id) });
+    writes.push(
+      {
+        kind: 'set',
+        path: tabDocPath(root, tab),
+        data: { headers: [...headers], pages, sizes: chunks.map((chunk) => chunk.length), version, nextPage: pages.length + 1, copyHash: hash },
+        precondition: old ? { updateTime: old.updateTime } : { exists: false },
+      },
+      { kind: 'set', path: changesDocPath(root), data: { [tab]: version }, onlyFields: [fieldPath(tab)] },
+    );
+    if (store.commit(writes) === 'saved') return true;
+  }
+  throw new ShopError('SERVER', BUSY);
 }
