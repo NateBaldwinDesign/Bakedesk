@@ -141,6 +141,11 @@ describe('storefront label and separator colors', () => {
     expect(ruleFor('.headWithPhoto > .sectionHead')).toContain('min-width: 0');
   });
 
+  it('scales the square farmstand photo from 5rem on phones to 10rem on desktop', () => {
+    expect(ruleFor('.farmstandPhoto')).toContain('width: clamp(5rem, 15vw, 10rem)');
+    expect(ruleFor('.farmstandPhoto')).toContain('height: clamp(5rem, 15vw, 10rem)');
+  });
+
   it('keeps hero eyebrows in the label color (secondary color when chosen), like other eyebrows', () => {
     expect(ruleFor('.eyebrow')).toContain('var(--bd-color-label-text)');
     expect(ruleFor('.eyebrowAccent')).not.toContain('color:');

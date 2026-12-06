@@ -37,6 +37,16 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Human check:** on iPhone and desktop in light and dark, compare open and closed: closed matches the quiet UI chrome, open retains its current colors, and both remain readable.
 - **Depends on:** BANNER-03.
 
+### FS-06 Responsive Farmstand header photo ✅ Done
+- **Goal:** grow the round Farmstand header photo on desktop while keeping its original phone size.
+- **Spec files:** Section 10.1; D-155.
+- **Skills:** storefront-and-invoice, mantine-ui, frontend-design, ui-ux-pro-max, release-and-report.
+- **Files:** `src/storefront/Storefront.module.css`, `decor.test.tsx`.
+- **Acceptance:** both dimensions use `clamp(5rem, 15vw, 10rem)`: 5rem on phones, smooth growth on wider screens, and 9-10rem on desktop. The circular crop and left-aligned heading stay unchanged.
+- **Verification:** responsive sizing regression added; `npm run verify` passed.
+- **Human check:** on phone, tablet and desktop in light and dark, resize the page and confirm the photo grows smoothly, stays round and does not crowd the heading.
+- **Depends on:** FS-05.
+
 ### BANNER-03 Center the Farmstand banner text ✅ Done
 - **Goal:** center the icon and open or closed status message together in the top storefront banner.
 - **Files:** `src/storefront/Storefront.module.css`, `decor.test.tsx`.

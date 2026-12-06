@@ -641,8 +641,8 @@
 
 .farmstandPhoto {
   flex: 0 0 auto;
-  width: 5rem;
-  height: 5rem;
+  width: clamp(5rem, 15vw, 10rem);
+  height: clamp(5rem, 15vw, 10rem);
   border-radius: 50%;
   object-fit: cover;
 }
