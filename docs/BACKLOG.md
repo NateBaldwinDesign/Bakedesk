@@ -34,6 +34,17 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### SF-FILTER-01 Shared Menu and Farmstand search and filters ✅ Done
+- **Goal:** customers can find goods by name/flavor and choose relevant categories/tags without chip-button rows.
+- **Spec files:** Sections 10.1, 11 and 14; D-180.
+- **Skills:** mantine-ui, storefront-and-invoice, frontend-design, ui-ux-pro-max, ios-pwa-check, release-and-report.
+- **Files:** `src/components/GoodsSearchFilters*`, `GoodsFilterPickers.tsx`, `src/storefront/menu*`, `useGoodsFilter.ts`, `Storefront.tsx`, `Farmstand.tsx`, storefront CSS/tests and related docs.
+- **Done:** Menu first, then Farmstand; search names/descriptions, never ingredient arrays. Separate multi-selects match any selected category AND any selected tag. Choices use each section's visible goods, including sold-out/coming-soon goods; an open drop scopes Menu's choices. Desktop uses an inline row, phones one filter-icon popover. Counts, clear actions, empty results, independent URL state and good-panel navigation remain; Farmstand retains its flat, view-only cards and original notes.
+- **Load size:** option menus load only on picker interaction; search works without them. The storefront remains below its unchanged 260 KB first-load limit.
+- **Verification:** helper, shared-control and storefront regressions, full `npm run verify`, and the mechanical UI check. No browser/device testing was run.
+- **Human check:** on desktop and a 390 px iPhone in Safari/Home Screen, light/dark and larger text: test the row/popover, long selections, clear actions, empty results, open-drop options and returning from either section's good details.
+- **Dependencies:** BK-08, SF-R01 and FS-04 (done).
+
 ### PAY-FULL-01 Confirm payment received on pay-in-full orders
 - **Goal:** orders that must be paid in full don't offer "Record deposit".
 - **Spec files:** Section 4 (status model); Section 10.2.

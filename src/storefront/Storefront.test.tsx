@@ -140,6 +140,9 @@ const show = (
 
 beforeEach(() => {
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 10, 200, 44));
+  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024);
+  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(768);
   window.sessionStorage.clear();
 });
 afterEach(() => {
@@ -320,14 +323,19 @@ describe('Storefront (P5-T01)', () => {
     expect(header.querySelector('img[src="https://example.com/wide-dark.png"]')).toHaveClass('mantine-light-hidden');
   });
 
-  it('filters the menu by category chip', async () => {
+  it('filters the menu by multiple categories', async () => {
     show(fullShop());
     const menu = await screen.findByRole('region', { name: 'Menu' });
-    expect(within(menu).getByRole('radio', { name: 'All 3' })).toBeChecked();
-    await userEvent.click(within(menu).getByRole('radio', { name: 'Pies 2' }));
+    await userEvent.click(within(menu).getByRole('combobox', { name: 'Categories' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Pies' }));
     expect(within(menu).getByRole('status')).toHaveTextContent('2 goods');
     expect(within(menu).queryByRole('heading', { name: 'Cookies' })).not.toBeInTheDocument();
     expect(within(menu).getByRole('heading', { name: 'Pies' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('option', { name: 'Cookies' }));
+    expect(within(menu).getByRole('status')).toHaveTextContent('3 goods');
+    expect(within(menu).getByRole('heading', { name: 'Cookies' })).toBeInTheDocument();
+    const href = within(menu).getByRole('link', { name: /Chocolate Chip/ }).getAttribute('href')!;
+    expect(new URL(href, 'https://example.com').searchParams.getAll('category')).toEqual(['c2', 'c1']);
   });
 
   const taggedShop = () => {
@@ -344,19 +352,23 @@ describe('Storefront (P5-T01)', () => {
   it.each([
     ['light', undefined],
     ['dark', '#2255AA'],
-  ] as const)('shows only goods with every picked tag, and clears the filters (BK-08, %s mode)', async (colorScheme, accent) => {
+  ] as const)('matches any picked tag, combines with categories, and clears filters (%s mode)', async (colorScheme, accent) => {
     show(taggedShop(), { colorScheme, accent });
     const menu = await screen.findByRole('region', { name: 'Menu' });
-    const tags = within(menu).getByRole('group', { name: 'Only show goods that are' });
-    await userEvent.click(within(tags).getByRole('checkbox', { name: 'Gluten free' }));
+    await userEvent.click(within(menu).getByRole('combobox', { name: 'Tags' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Vegan' }));
+    expect(within(menu).queryByRole('link', { name: /Apple Pie/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('option', { name: 'Gluten free' }));
     expect(within(menu).getByRole('link', { name: /Chocolate Chip/ })).toBeInTheDocument();
     expect(within(menu).getByRole('link', { name: /Apple Pie/ })).toBeInTheDocument();
     expect(within(menu).queryByRole('link', { name: new RegExp(LONG) })).not.toBeInTheDocument();
 
-    await userEvent.click(within(tags).getByRole('checkbox', { name: 'Vegan' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Gluten free' }));
+    await userEvent.keyboard('{Escape}');
     expect(within(menu).queryByRole('link', { name: /Apple Pie/ })).not.toBeInTheDocument();
-    expect(within(menu).getByRole('radio', { name: 'Pies 0' })).toBeInTheDocument();
-    await userEvent.click(within(menu).getByRole('radio', { name: 'Pies 0' }));
+    await userEvent.click(within(menu).getByRole('combobox', { name: 'Categories' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Pies' }));
+    await userEvent.keyboard('{Escape}');
     expect(within(menu).getByText('No goods match these filters.')).toBeInTheDocument();
 
     await userEvent.click(within(menu).getByRole('button', { name: 'Clear filters' }));
@@ -364,19 +376,20 @@ describe('Storefront (P5-T01)', () => {
     expect(within(menu).queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
   });
 
-  it('searches the menu by name, description or ingredient, and clears the search (SF-R01)', async () => {
+  it('searches names and descriptions but never ingredient lists, and clears search', async () => {
     const data = fullShop();
     data.goods[0] = { ...data.goods[0]!, description: 'Brown butter and sea salt' };
-    data.goods[1] = { ...data.goods[1]!, ingredients: ['Cinnamon'] };
+    data.goods[1] = { ...data.goods[1]!, ingredients: ['Cinnamon', 'Eggs'] };
     show(data);
     const menu = await screen.findByRole('region', { name: 'Menu' });
     const search = within(menu).getByRole('searchbox', { name: 'Search the menu' });
 
     await userEvent.type(search, 'cinnamon');
-    expect(within(menu).getAllByRole('link')).toHaveLength(1);
-    expect(within(menu).getByRole('link', { name: /Apple Pie/ })).toBeInTheDocument();
-    expect(within(menu).getByRole('status')).toHaveTextContent('1 good');
-    expect(within(menu).getByRole('radio', { name: 'Cookies 0' })).toBeInTheDocument();
+    expect(within(menu).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(menu).getByRole('status')).toHaveTextContent('0 goods');
+    await userEvent.clear(search);
+    await userEvent.type(search, 'eggs');
+    expect(within(menu).queryByRole('link')).not.toBeInTheDocument();
 
     await userEvent.clear(search);
     await userEvent.type(search, 'sea salt');
@@ -409,19 +422,21 @@ describe('Storefront (P5-T01)', () => {
   it('keeps the filters after looking at a good and closing it (BK-08)', async () => {
     show(taggedShop());
     const menu = await screen.findByRole('region', { name: 'Menu' });
-    await userEvent.click(within(menu).getByRole('checkbox', { name: 'Vegan' }));
+    await userEvent.click(within(menu).getByRole('combobox', { name: 'Tags' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Vegan' }));
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(within(menu).getByRole('link', { name: /Chocolate Chip/ }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Chocolate Chip' })).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     const again = await screen.findByRole('region', { name: 'Menu' });
-    expect(within(again).getByRole('checkbox', { name: 'Vegan' })).toBeChecked();
+    expect(within(again).getByText('Vegan')).toBeInTheDocument();
     expect(within(again).queryByRole('link', { name: /Apple Pie/ })).not.toBeInTheDocument();
   });
 
   it('leaves out the tag filter when no good has a tag', async () => {
     show(fullShop());
     const menu = await screen.findByRole('region', { name: 'Menu' });
-    expect(within(menu).queryByRole('group', { name: 'Only show goods that are' })).not.toBeInTheDocument();
+    expect(within(menu).queryByRole('combobox', { name: 'Tags' })).not.toBeInTheDocument();
   });
 
   it('opens an FAQ answer', async () => {
@@ -852,7 +867,7 @@ describe('Good page details (BK-08)', () => {
     show(detailShop(), { colorScheme, accent }, {}, '/?good=g1');
     expect(await screen.findByRole('dialog', { name: 'Chocolate Chip' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Chocolate Chip' })).toBeInTheDocument();
-    expect(within(screen.getByLabelText('Tags')).getByText('Gluten free')).toBeInTheDocument();
+    expect(within(within(screen.getByRole('dialog', { name: 'Chocolate Chip' })).getByLabelText('Tags')).getByText('Gluten free')).toBeInTheDocument();
     expect(screen.getByText(/Every Friday/)).toBeInTheDocument();
     expect(screen.getByText('Up to 6 a day')).toBeInTheDocument();
     expect(screen.getByText('Wheat, eggs, milk')).toBeInTheDocument();
@@ -1144,10 +1159,18 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
   });
 
   it('searches and filters an open drop’s menu like the usual menu', async () => {
-    const goods = [good({ goodId: 'p1', name: 'Pecan pie', price: 2600 }), good({ goodId: 'p2', name: 'Pumpkin pie', price: 2200 })];
-    show({ ...cookieShop(), drops: [drop({ goods })] });
+    const goods = [good({ goodId: 'p1', name: 'Pecan pie', price: 2600 }), good({ goodId: 'p2', name: 'Pumpkin pie', price: 2200, tagIds: ['fall'] })];
+    show({
+      ...cookieShop(),
+      tags: [{ tagId: 'unused', name: 'Sampler sets' }, { tagId: 'fall', name: 'Fall flavors' }],
+      drops: [drop({ goods })],
+    });
     const menu = await screen.findByRole('region', { name: 'Menu' });
     expect(within(menu).getByText('In this drop').querySelector('svg')).toBeNull();
+    await userEvent.click(within(menu).getByRole('combobox', { name: 'Tags' }));
+    expect(screen.queryByRole('option', { name: 'Sampler sets' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: 'Fall flavors' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
     await userEvent.type(within(menu).getByRole('searchbox', { name: 'Search the menu' }), 'pump');
     await waitFor(() => expect(within(menu).getAllByRole('link')).toHaveLength(1));
     expect(within(menu).getByRole('link', { name: /Pumpkin pie/ })).toHaveAttribute('href', '/?q=pump&good=p2&drop=d1');
@@ -1404,6 +1427,55 @@ describe('Farmstand on the storefront (FS-03)', () => {
     };
     return data;
   };
+
+  it('scopes choices and search to each section and retains independent state through good details', async () => {
+    const data = standShop();
+    data.tags = [{ tagId: 'menu', name: 'Baked' }, { tagId: 'stand', name: 'Fresh' }, { tagId: 'unused', name: 'Sampler sets' }];
+    data.goods[0] = { ...data.goods[0]!, tagIds: ['menu'], ingredients: ['Eggs'] };
+    data.categories.push({ categoryId: 'farm', name: 'Farm produce', description: '' });
+    const egg = data.farmstand!.items[1]!;
+    egg.good = { ...egg.good, categoryId: 'farm', tagIds: ['stand'] };
+    show(data, {}, {}, '/?category=c1&testCode=keep');
+    const menu = await screen.findByRole('region', { name: 'Menu' });
+    const stand = await screen.findByRole('region', { name: 'Farmstand' });
+    await userEvent.click(within(menu).getByRole('combobox', { name: 'Tags' }));
+    expect(await screen.findByRole('option', { name: 'Baked' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Fresh' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Sampler sets' })).not.toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(within(stand).getByRole('combobox', { name: 'Categories' }));
+    expect(await screen.findByRole('option', { name: 'Farm produce' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Cookies' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('option', { name: 'Farm produce' }));
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(within(stand).getByRole('combobox', { name: 'Tags' }));
+    expect(screen.getByRole('option', { name: 'Fresh' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Baked' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('option', { name: 'Fresh' }));
+    await userEvent.keyboard('{Escape}');
+    await userEvent.type(within(menu).getByRole('searchbox'), 'chocolate');
+    await userEvent.type(within(stand).getByRole('searchbox'), 'eggs');
+    expect(within(menu).getAllByRole('link')).toHaveLength(1);
+    expect(within(stand).getAllByRole('link')).toHaveLength(1);
+    const link = within(stand).getByRole('link', { name: /Eggs/ });
+    const href = new URL(link.getAttribute('href')!, 'https://example.com').searchParams;
+    expect(href.get('category')).toBe('c1');
+    expect(href.get('q')).toBe('chocolate');
+    expect(href.get('standQ')).toBe('eggs');
+    expect(href.get('testCode')).toBe('keep');
+    await userEvent.click(link);
+    const panel = await screen.findByRole('dialog', { name: 'Eggs' });
+    expect(within(panel).getByText('Available in person only')).toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Eggs' })).not.toBeInTheDocument());
+    expect(within(stand).getByRole('searchbox')).toHaveValue('eggs');
+    await userEvent.click(within(menu).getByRole('button', { name: 'Clear filters' }));
+    expect(within(menu).getAllByRole('link')).toHaveLength(3);
+    expect(within(stand).getAllByRole('link')).toHaveLength(1);
+    expect(within(stand).getByRole('searchbox')).toHaveValue('eggs');
+    await userEvent.click(within(stand).getByRole('button', { name: 'Clear filters' }));
+    expect(within(stand).getAllByRole('link')).toHaveLength(5);
+  });
 
   it.each([
     ['light', undefined],

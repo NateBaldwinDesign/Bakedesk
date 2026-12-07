@@ -21,9 +21,9 @@ export function menuSections(categories: StorefrontData['categories'], goods: re
   return sections.filter((section) => section.goods.length > 0);
 }
 
-/** What the customer chose to see (BK-08): one category (null for all), tags a good must all have, and search words (SF-R01). */
+/** Match any selected category and any selected tag, together with every search word. */
 export interface MenuFilter {
-  categoryId: string | null;
+  categoryIds: readonly string[];
   tagIds: readonly string[];
   query?: string;
 }
@@ -31,30 +31,48 @@ export interface MenuFilter {
 /** Lower case without accents, so “creme” finds “Crème”. */
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-/** A good matches when every search word is in its name, description or ingredients. */
+/** Ingredient lists are deliberately excluded: searching for eggs should find goods, not baking ingredients. */
 function matchesQuery(good: PublicGood, words: readonly string[]): boolean {
   if (words.length === 0) return true;
-  const text = plain([good.name, good.description, ...good.ingredients].join(' '));
+  const text = plain([good.name, good.description].join(' '));
   return words.every((word) => text.includes(word));
 }
 
 const searchWords = (query = '') => plain(query).split(/\s+/).filter(Boolean);
 
 function matchingGoods(section: MenuSection, filter: MenuFilter, words: readonly string[]): PublicGood[] {
-  return section.goods.filter((good) => filter.tagIds.every((tagId) => good.tagIds.includes(tagId)) && matchesQuery(good, words));
+  return section.goods.filter((good) =>
+    (filter.tagIds.length === 0 || filter.tagIds.some((tagId) => good.tagIds.includes(tagId))) && matchesQuery(good, words),
+  );
 }
 
 /** The sections and goods that match the filter. Sections left with no goods are hidden. */
 export function filterMenu(sections: readonly MenuSection[], filter: MenuFilter): MenuSection[] {
   const words = searchWords(filter.query);
   return sections
-    .filter((section) => filter.categoryId === null || section.categoryId === filter.categoryId)
+    .filter((section) => filter.categoryIds.length === 0 || filter.categoryIds.includes(section.categoryId))
     .map((section) => ({ ...section, goods: matchingGoods(section, filter, words) }))
     .filter((section) => section.goods.length > 0);
 }
 
-/** How many goods in each category match the tags and search, whichever category is picked (for the category chips). */
-export function countMatches(sections: readonly MenuSection[], filter: MenuFilter): Map<string, number> {
-  const words = searchWords(filter.query);
-  return new Map(sections.map((section) => [section.categoryId, matchingGoods(section, filter, words).length]));
+export interface GoodsFilterOptions {
+  categories: { value: string; label: string }[];
+  tags: { value: string; label: string }[];
+}
+
+/** Use the unfiltered section so choices stay stable while customers search or select filters. */
+export function goodsFilterOptions(sections: readonly MenuSection[], tags: StorefrontData['tags']): GoodsFilterOptions {
+  const usedTags = new Set(sections.flatMap((section) => section.goods.flatMap((good) => good.tagIds)));
+  return {
+    categories: sections.map((section) => ({ value: section.categoryId, label: section.categoryId === '' && section.name === 'Menu' ? 'Other goods' : section.name })),
+    tags: tags.filter((tag) => usedTags.has(tag.tagId)).map((tag) => ({ value: tag.tagId, label: tag.name })),
+  };
+}
+
+export function validGoodsFilter(filter: MenuFilter, options: GoodsFilterOptions): MenuFilter {
+  return {
+    categoryIds: filter.categoryIds.filter((id) => options.categories.some((option) => option.value === id)),
+    tagIds: filter.tagIds.filter((id) => options.tags.some((option) => option.value === id)),
+    query: filter.query ?? '',
+  };
 }

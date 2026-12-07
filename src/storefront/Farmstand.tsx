@@ -4,6 +4,9 @@ import { clockLabel, farmstandItemNote, type FarmstandNote } from '../logic/farm
 import type { PublicFarmstand, StorefrontData } from '../logic/storefrontContracts';
 import { GoodCard, useGoodLink } from './GoodCard';
 import { iconKindOf } from './goodLabels';
+import { filterMenu, goodsFilterOptions, menuSections, validGoodsFilter } from './menu';
+import { useGoodsFilter } from './useGoodsFilter';
+import { GoodsSearchFilters } from '../components/GoodsSearchFilters';
 import classes from './Storefront.module.css';
 
 const NOTE_TONE: Record<FarmstandNote['kind'], 'error' | 'warning' | 'info'> = {
@@ -28,12 +31,20 @@ export default function FarmstandBody({
   farmstand,
   open,
   categories,
+  tags,
 }: {
   farmstand: PublicFarmstand;
   open: boolean;
   categories: StorefrontData['categories'];
+  tags: StorefrontData['tags'];
 }) {
   const goodLink = useGoodLink();
+  const sections = menuSections(categories, farmstand.items.map((item) => item.good));
+  const options = goodsFilterOptions(sections, tags);
+  const [filter, setFilter] = useGoodsFilter('farmstand');
+  const active = validGoodsFilter(filter, options);
+  const matchingIds = new Set(filterMenu(sections, active).flatMap((section) => section.goods.map((good) => good.goodId)));
+  const shown = farmstand.items.filter((item) => matchingIds.has(item.good.goodId));
   return (
     <>
       <Group gap="xs" wrap="nowrap" align="flex-start">
@@ -48,8 +59,9 @@ export default function FarmstandBody({
           <Text className={classes.wrap}>{farmstand.location}</Text>
         </Group>
       )}
+      <GoodsSearchFilters section="Farmstand" value={active} onChange={setFilter} options={options} count={shown.length} />
       <Box className={classes.goodGrid} mt="xs">
-        {farmstand.items.map((item) => {
+        {shown.map((item) => {
           const note = farmstandItemNote(item);
           return (
             <GoodCard

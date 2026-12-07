@@ -558,34 +558,6 @@
   color: var(--bd-color-accent-text);
 }
 
-/* Menu search and filters: one row each that scrolls sideways on phones, wrapping from tablet size up. */
-.search {
-  max-width: 24rem;
-}
-
-.chipRow {
-  display: flex;
-  gap: var(--mantine-spacing-xs);
-  overflow-x: auto;
-  scrollbar-width: none;
-  margin-inline: calc(var(--mantine-spacing-md) * -1);
-  padding-inline: var(--mantine-spacing-md);
-  padding-block: 2px;
-}
-
-.chipRow::-webkit-scrollbar {
-  display: none;
-}
-
-.chipRow > * {
-  flex-shrink: 0;
-}
-
-.chipCount {
-  margin-inline-start: 0.15em;
-  opacity: 0.75;
-}
-
 /* About: the photo beside the words from tablet size up. */
 .about {
   display: grid;
@@ -687,13 +659,6 @@
     height: auto;
     margin: 0;
     border-radius: var(--mantine-radius-lg);
-  }
-
-  .chipRow {
-    flex-wrap: wrap;
-    overflow-x: visible;
-    margin-inline: 0;
-    padding-inline: 0;
   }
 
   .about {

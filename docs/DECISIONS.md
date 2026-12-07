@@ -1539,3 +1539,14 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Release:** script 0.82.0 and a site update; new Setting added on save, no permission or new service.
 - **Date:** 2026-12-07
 
+## D-180 Shared customer search and filter pickers (SF-FILTER-01)
+- **Owner request:** replace Menu's chip-button filters with category/tag multi-selects, then reuse the completed pattern in Farmstand in the same change.
+- **Decision:** names and descriptions supply name/flavor search; ingredient arrays never do. There is no separate flavor field. A word written in a description still matches even if it is also an ingredient.
+- **Matching:** any selected category AND any selected tag, plus every search word; an empty picker adds no restriction. This replaces BK-08/D-089's one-category/all-selected-tags behavior. Case/accent-insensitive search is retained.
+- **Choices:** derive them separately from each section's top-level visible goods before search/filtering, in the baker's order. Visible sold-out/coming-soon goods still contribute choices. Menu uses the open drop's goods while a drop is open. Do not offer unused categories/tags or tags used only inside a box.
+- **Presentation:** a shared Mantine search row with labeled Categories/Tags multi-selects on larger screens. On phones, keep search beside one 44 px filter-icon button with a selection count; it opens both pickers in a focus-managed popover. Changes apply immediately; clear controls and result/empty messages remain.
+- **Load size:** load Mantine's option menus on the first picker interaction, not with the storefront. Before interaction, desktop pickers show their labels and current selections using Mantine input buttons with combobox semantics. Clicking or using Enter/Space/Arrow down loads and opens the requested multi-select; the phone filter button loads its popover on demand with a loading indicator. Search works without loading these menus. Keep the 260 KB storefront budget unchanged.
+- **Navigation:** Menu keeps `category` (now repeatable), `tag` and `q`; Farmstand uses `standCategory`, `standTag` and `standQ`, avoiding the existing `farmstand=1` view-only marker. Updating/clearing one section preserves the other's parameters and unrelated link parameters.
+- **Unchanged:** gallery/availability rules, Featured, ordering, Farmstand stock/status notes and view-only details. Existing public metadata is sufficient; no script release, schema change, package or service.
+- **Date:** 2026-12-07
+

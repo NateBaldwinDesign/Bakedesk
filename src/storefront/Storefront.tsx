@@ -6,8 +6,6 @@ import {
   Box,
   Anchor,
   Button,
-  Chip,
-  CloseButton,
   Group,
   Paper,
   Rating,
@@ -15,12 +13,11 @@ import {
   SimpleGrid,
   Stack,
   Text,
-  TextInput,
   Title,
   UnstyledButton,
 } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
-import { IconBuildingStore, IconSearch } from '@tabler/icons-react';
+import { IconBuildingStore } from '@tabler/icons-react';
 import { farmstandBannerText } from '../logic/farmstandStatus';
 import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
@@ -34,7 +31,9 @@ import { GoodCard, useGoodLink } from './GoodCard';
 import { iconKindOf } from './goodLabels';
 import type { GoodChoice } from './GoodSheet';
 import { bookedOrders, goodAction, type GoodAction } from './goodAction';
-import { countMatches, filterMenu, menuSections, type MenuFilter } from './menu';
+import { filterMenu, goodsFilterOptions, menuSections, validGoodsFilter } from './menu';
+import { useGoodsFilter } from './useGoodsFilter';
+import { GoodsSearchFilters } from '../components/GoodsSearchFilters';
 import { useStorefront } from './storefrontApi';
 import { useTestMode } from './testMode';
 import { TestModeNotice } from './TestModeNotice';
@@ -209,25 +208,6 @@ function UpcomingDrop({ drop, categories }: { drop: PublicDrop; categories: Stor
   );
 }
 
-/**
- * The menu's filters live in the page address (`?category=…&tag=…&q=…`), so they are still set after visiting a good
- * and coming back.
- */
-function useMenuFilter(): [MenuFilter, (filter: MenuFilter) => void] {
-  const [params, setParams] = useSearchParams();
-  const filter: MenuFilter = { categoryId: params.get('category'), tagIds: params.getAll('tag'), query: params.get('q') ?? '' };
-  const setFilter = (next: MenuFilter) =>
-    setParams(
-      [
-        ...(next.categoryId === null ? [] : [['category', next.categoryId] as [string, string]]),
-        ...next.tagIds.map((tagId): [string, string] => ['tag', tagId]),
-        ...(next.query ? [['q', next.query] as [string, string]] : []),
-      ],
-      { replace: true, preventScrollReset: true },
-    );
-  return [filter, setFilter];
-}
-
 let savedScroll = 0;
 
 /** Coming back to the storefront (from the request form, say) puts the customer where they were on the menu (BK-08). */
@@ -246,10 +226,7 @@ function useMenuScroll(ready: boolean) {
   }, [ready]);
 }
 
-/**
- * The menu, one part per category (BK-08). Customers can search, show one category and pick tags such as
- * “Gluten free”; a good must have every picked tag and every search word (SF-R01).
- */
+/** The menu keeps the baker's category order while customers narrow its goods. */
 function Menu({
   data,
   actions,
@@ -261,76 +238,15 @@ function Menu({
   drop?: PublicDrop;
 }) {
   const sections = menuSections(data.categories, drop ? drop.goods : data.goods);
-  const [filter, setFilter] = useMenuFilter();
+  const [filter, setFilter] = useGoodsFilter('menu');
   const goodLink = useGoodLink();
-  const tags = data.tags ?? [];
-  const known = new Set(tags.map((tag) => tag.tagId));
-  const active: MenuFilter = {
-    categoryId: sections.some((section) => section.categoryId === filter.categoryId) ? filter.categoryId : null,
-    tagIds: filter.tagIds.filter((tagId) => known.has(tagId)),
-    query: filter.query ?? '',
-  };
+  const options = goodsFilterOptions(sections, data.tags);
+  const active = validGoodsFilter(filter, options);
   const shown = filterMenu(sections, active);
-  const counts = countMatches(sections, active);
-  const total = [...counts.values()].reduce((sum, n) => sum + n, 0);
   const shownCount = shown.reduce((sum, section) => sum + section.goods.length, 0);
-  const searching = (active.query ?? '').trim() !== '';
-  const filtering = active.categoryId !== null || active.tagIds.length > 0 || searching;
-  const clear = () => setFilter({ categoryId: null, tagIds: [], query: '' });
   return (
     <Section id={SECTION_IDS.menu} title="Menu" eyebrow={drop ? 'In this drop' : 'Everything we bake'}>
-      <Stack gap="sm">
-        <TextInput
-          type="search"
-          label="Search the menu"
-          placeholder="Name, flavor or ingredient"
-          value={active.query}
-          onChange={(event) => setFilter({ ...active, query: event.currentTarget.value })}
-          leftSection={<IconSearch size={18} aria-hidden="true" />}
-          rightSection={searching ? <CloseButton aria-label="Clear search" onClick={() => setFilter({ ...active, query: '' })} /> : null}
-          className={classes.search}
-        />
-        {sections.length > 1 && (
-          <Chip.Group value={active.categoryId ?? 'all'} onChange={(value) => setFilter({ ...active, categoryId: value === 'all' ? null : value })}>
-            <div className={classes.chipRow} role="group" aria-label="Show category">
-              <Chip value="all">
-                All <span className={classes.chipCount}>{total}</span>
-              </Chip>
-              {sections.map((section) => (
-                <Chip key={section.categoryId || 'more'} value={section.categoryId}>
-                  {section.name} <span className={classes.chipCount}>{counts.get(section.categoryId) ?? 0}</span>
-                </Chip>
-              ))}
-            </div>
-          </Chip.Group>
-        )}
-        {tags.length > 0 && (
-          <Chip.Group multiple value={[...active.tagIds]} onChange={(tagIds) => setFilter({ ...active, tagIds })}>
-            <div className={classes.chipRow} role="group" aria-label="Only show goods that are">
-              {tags.map((tag) => (
-                <Chip key={tag.tagId} value={tag.tagId} variant="outline">
-                  {tag.name}
-                </Chip>
-              ))}
-            </div>
-          </Chip.Group>
-        )}
-        <Group gap="sm" justify="space-between" mih={44}>
-          <Text size="sm" c="dimmed" role="status">
-            {shownCount === 1 ? '1 good' : `${shownCount} goods`}
-          </Text>
-          {filtering && (
-            <Button variant="subtle" onClick={clear}>
-              Clear filters
-            </Button>
-          )}
-        </Group>
-      </Stack>
-      {shown.length === 0 && (
-        <Text c="dimmed" className={classes.wrap}>
-          {searching ? `No goods match “${(active.query ?? '').trim()}”.` : 'No goods match these filters.'}
-        </Text>
-      )}
+      <GoodsSearchFilters section="the menu" value={active} onChange={setFilter} options={options} count={shownCount} />
       {shown.map((section) => (
         <Stack key={section.categoryId || 'more'} gap="xs" mt="md">
           {sections.length > 1 && <Title order={3}>{section.name}</Title>}
@@ -722,7 +638,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
         }
       >
         <Suspense fallback={null}>
-          <FarmstandBody farmstand={data.farmstand} open={farmstandOpen} categories={data.categories} />
+          <FarmstandBody farmstand={data.farmstand} open={farmstandOpen} categories={data.categories} tags={data.tags} />
         </Suspense>
       </Section>
     ),
