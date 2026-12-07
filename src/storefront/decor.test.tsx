@@ -151,6 +151,16 @@ describe('storefront label and separator colors', () => {
     expect(ruleFor('.eyebrowAccent')).not.toContain('color:');
   });
 
+  it('uses the self-hosted Shadows Into Light Two font for storefront eyebrows', () => {
+    expect(ruleFor('.eyebrow')).toContain("font-family: 'Shadows Into Light Two', cursive");
+    const fonts = readFileSync('src/theme/fonts.css', 'utf8');
+    const face = fonts.match(/@font-face\s*\{[^}]*font-family: 'Shadows Into Light Two';[^}]*\}/)?.[0];
+    expect(face).toContain('font-display: swap');
+    expect(face).toContain("url('/fonts/shadows-into-light-two/latin-400-normal.woff2')");
+    expect(readFileSync('public/fonts/shadows-into-light-two/latin-400-normal.woff2').subarray(0, 4).toString()).toBe('wOF2');
+    expect(readFileSync('public/fonts/shadows-into-light-two/OFL.txt', 'utf8')).toContain('SIL OPEN FONT LICENSE');
+  });
+
   it('draws the separator wheat in the accent (primary) color', () => {
     expect(ruleFor('.separator')).toContain('var(--bd-color-accent)');
     expect(ruleFor('.separator')).not.toContain('label-text');

@@ -34,11 +34,11 @@
   src: url('@fontsource-variable/fraunces/files/fraunces-latin-soft-normal.woff2') format('woff2-variations');
 }
 
-/* Parisienne, the script face for the storefront's section labels (SF-C2-01). */
+/* Shadows Into Light Two, the handwritten face for storefront eyebrows (SF-FONT-01). */
 @font-face {
-  font-family: 'Parisienne';
+  font-family: 'Shadows Into Light Two';
   font-style: normal;
   font-display: swap;
   font-weight: 400;
-  src: url('@fontsource/parisienne/files/parisienne-latin-400-normal.woff2') format('woff2');
+  src: url('/fonts/shadows-into-light-two/latin-400-normal.woff2') format('woff2');
 }

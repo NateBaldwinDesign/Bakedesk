@@ -848,7 +848,6 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 | `@fontsource/caladea` | Self-hosted Caladea heading font, OFL-1.1, bold Latin file only (UI-L01, D-071) |
 | `@fontsource-variable/source-sans-3` | Self-hosted Source Sans 3 body font, OFL-1.1, Latin variable file only (UI-L01, D-071) |
 | `@fontsource-variable/fraunces` | Self-hosted Fraunces storefront display font, OFL-1.1, soft Latin variable file only (SF-C2-01, D-150) |
-| `@fontsource/parisienne` | Self-hosted Parisienne script for storefront section labels, OFL-1.1, Latin 400 only (SF-C2-01, D-150) |
 | `colorjs.io` | Runtime dependency of Chromagentic (D-013) |
 | `vite`, `@vitejs/plugin-react` | Dev server and production build |
 | `vite-plugin-pwa` | Service worker and web app manifest |
@@ -1565,5 +1564,13 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Rendering:** specify the height in HTML and inline CSS, with automatic width, a responsive width limit and contain sizing to preserve proportions. Use both the header cell's alignment and image margins for centering; keep body text, text-heading fallbacks and the 64 px footer logo unchanged. No logo upload, recoloring, dark-mode asset or file-sharing changes.
 - **Validation:** the number input and server use the same height schema. Invalid saves are refused; missing or unreadable Sheet values use 96 and Left. Selecting Shop name leaves saved logo-layout settings untouched.
 - **Release:** script 0.83.0 plus the site update. Saving adds the two settings; no required setup, tab/column migration, permission, service or package. Existing optional feature update workflow and global minimum script version remain unchanged.
+- **Date:** 2026-12-07
+
+## D-183 Shadows Into Light Two for storefront eyebrows (SF-FONT-01)
+- **Owner request:** replace the storefront eyebrow font with **Shadows Into Light Two**.
+- **Decision:** replace Parisienne only on the shared storefront eyebrow class, including the shop hero and section labels. Keep Fraunces headings, Source Sans 3 body text, existing sizes, colors and responsive layout unchanged. The drop's **Now taking orders** badge stays a badge, not an eyebrow.
+- **Delivery:** self-host Google's unmodified Latin regular-400 WOFF2 file (15,832 bytes) under `public/fonts/shadows-into-light-two/`, alongside its copyright notice and SIL Open Font License. Keep `font-display: swap`; the existing service worker precaches WOFF2 files for offline use. Remove the unused Parisienne package. No new package, runtime Google request, paid service or script update.
+- **Why a local asset:** package approval was unavailable; a bundled font file meets the request without adding an unapproved dependency. This replaces D-150's eyebrow font choice, not its heading font or decoration.
+- **Free-use sources:** [Google's font stylesheet](https://fonts.googleapis.com/css2?family=Shadows+Into+Light+Two:wght@400&display=swap) supplies the regular font; [Google Fonts' license](https://github.com/google/fonts/blob/main/ofl/shadowsintolighttwo/OFL.txt) explicitly permits free embedding and redistribution with the license retained.
 - **Date:** 2026-12-07
 

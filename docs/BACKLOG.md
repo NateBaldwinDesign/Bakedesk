@@ -34,6 +34,15 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### SF-FONT-01 Shadows Into Light Two for storefront eyebrows ✅ Done
+- **Goal:** replace Parisienne with Shadows Into Light Two on storefront eyebrows, including the shop hero and section labels.
+- **Spec files:** Section 10.1; D-150, D-183.
+- **Skills:** mantine-ui, storefront-and-invoice, frontend-design, release-and-report.
+- **Files:** `src/theme/fonts.css`, `src/storefront/Storefront.module.css`, `decor.test.tsx`, `public/fonts/shadows-into-light-two/`, package manifests, decisions and this card.
+- **Acceptance:** all existing storefront eyebrow labels use the new font; headings/body text, font sizes, colors and layout remain unchanged. Serve the Latin regular-400 WOFF2 and license locally, keep swap/offline loading and remove the unused Parisienne dependency without adding a package.
+- **Verification:** the font regression failed before the change and passed after it; `npm run verify` passed (174 files, 2,151 tests). Built CSS references only the local font; the production font/license and service-worker precache entry were confirmed.
+- **Human check:** after publishing, check the shop hero and each section eyebrow on desktop and iPhone Safari/Home Screen, in light/dark mode and with larger text. Check long labels wrap and remain readable. No browser/device testing was run.
+
 ### EM-03 Resize and position the email heading logo
 - **Goal:** let the baker resize the heading logo and align it Left or Center without changing the footer.
 - **Spec files:** Section 10.4; D-176, D-181.
