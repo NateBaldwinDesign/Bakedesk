@@ -56,6 +56,14 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Human check:** on desktop and a 390 px iPhone in Safari/Home Screen, light/dark and larger text: test the row/popover, long selections, clear actions, empty results, open-drop options and returning from either section's good details.
 - **Dependencies:** BK-08, SF-R01 and FS-04 (done).
 
+### SF-FILTER-02 One category and tag search ✅ Done
+- **Goal:** customers pick one category at a time and find goods by tag through search.
+- **Spec files:** Sections 10.1 and 11; D-182.
+- **Skills:** mantine-ui, storefront-and-invoice, release-and-report.
+- **Done:** Menu and Farmstand show one clearable **Category** picker; the tags picker is gone. Search matches names, descriptions and tag names (never ingredients); its hint reads "Name, flavor or tag". Page links keep one category per section.
+- **Verification:** filter logic, shared-control and storefront tests; full `npm run verify`. No browser/device testing was run.
+- **Human check:** on desktop and a 390 px iPhone, light and dark: pick a category, switch to another, clear it, and search a tag name such as "vegan" in Menu and Farmstand.
+
 ### PAY-FULL-01 Confirm payment received on pay-in-full orders
 - **Goal:** orders that must be paid in full don't offer "Record deposit".
 - **Spec files:** Section 4 (status model); Section 10.2.

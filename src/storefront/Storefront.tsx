@@ -240,9 +240,9 @@ function Menu({
   const sections = menuSections(data.categories, drop ? drop.goods : data.goods);
   const [filter, setFilter] = useGoodsFilter('menu');
   const goodLink = useGoodLink();
-  const options = goodsFilterOptions(sections, data.tags);
+  const options = goodsFilterOptions(sections);
   const active = validGoodsFilter(filter, options);
-  const shown = filterMenu(sections, active);
+  const shown = filterMenu(sections, active, data.tags);
   const shownCount = shown.reduce((sum, section) => sum + section.goods.length, 0);
   return (
     <Section id={SECTION_IDS.menu} title="Menu" eyebrow={drop ? 'In this drop' : 'Everything we bake'}>

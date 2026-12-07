@@ -40,10 +40,10 @@ export default function FarmstandBody({
 }) {
   const goodLink = useGoodLink();
   const sections = menuSections(categories, farmstand.items.map((item) => item.good));
-  const options = goodsFilterOptions(sections, tags);
+  const options = goodsFilterOptions(sections);
   const [filter, setFilter] = useGoodsFilter('farmstand');
   const active = validGoodsFilter(filter, options);
-  const matchingIds = new Set(filterMenu(sections, active).flatMap((section) => section.goods.map((good) => good.goodId)));
+  const matchingIds = new Set(filterMenu(sections, active, tags).flatMap((section) => section.goods.map((good) => good.goodId)));
   const shown = farmstand.items.filter((item) => matchingIds.has(item.good.goodId));
   return (
     <>

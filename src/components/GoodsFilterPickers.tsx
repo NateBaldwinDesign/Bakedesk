@@ -1,54 +1,40 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Button, MultiSelect, Popover, Stack } from '@mantine/core';
+import { Button, Popover, Select, Stack } from '@mantine/core';
 import type { GoodsPickerProps } from './GoodsSearchFilters';
 import classes from './GoodsSearchFilters.module.css';
+
+/** Mantine's Select can't hold a blank value, so goods with no category use this stand-in. */
+const NO_CATEGORY = '~no-category';
 
 export function InlinePickers({
   value,
   onChange,
   options,
-  initialFocus = null,
+  initialFocus = false,
   mobile = false,
-}: GoodsPickerProps & { initialFocus?: 'categories' | 'tags' | null; mobile?: boolean }) {
-  const categoriesRef = useRef<HTMLInputElement>(null);
-  const tagsRef = useRef<HTMLInputElement>(null);
+}: GoodsPickerProps & { initialFocus?: boolean; mobile?: boolean }) {
+  const categoryRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (initialFocus === 'categories') categoriesRef.current?.focus();
-    if (initialFocus === 'tags') tagsRef.current?.focus();
+    if (initialFocus) categoryRef.current?.focus();
   }, [initialFocus]);
+  if (options.categories.length === 0) return null;
   return (
-    <>
-      {options.categories.length > 0 && (
-        <MultiSelect
-          ref={categoriesRef}
-          defaultDropdownOpened={initialFocus === 'categories'}
-          label="Categories"
-          placeholder="All categories"
-          data={options.categories}
-          value={[...value.categoryIds]}
-          onChange={(categoryIds) => onChange({ ...value, categoryIds })}
-          clearable
-          clearButtonProps={{ 'aria-label': 'Clear categories', 'aria-hidden': false, tabIndex: 0 }}
-          comboboxProps={{ withinPortal: !mobile }}
-          className={classes.picker}
-        />
-      )}
-      {options.tags.length > 0 && (
-        <MultiSelect
-          ref={tagsRef}
-          defaultDropdownOpened={initialFocus === 'tags'}
-          label="Tags"
-          placeholder="All tags"
-          data={options.tags}
-          value={[...value.tagIds]}
-          onChange={(tagIds) => onChange({ ...value, tagIds })}
-          clearable
-          clearButtonProps={{ 'aria-label': 'Clear tags', 'aria-hidden': false, tabIndex: 0 }}
-          comboboxProps={{ withinPortal: !mobile }}
-          className={classes.picker}
-        />
-      )}
-    </>
+    <Select
+      ref={categoryRef}
+      defaultDropdownOpened={initialFocus}
+      label="Category"
+      placeholder="All categories"
+      data={options.categories.map((option) => ({ ...option, value: option.value || NO_CATEGORY }))}
+      value={value.categoryId === undefined ? null : value.categoryId || NO_CATEGORY}
+      onChange={(picked) =>
+        onChange(picked === null ? { query: value.query } : { query: value.query, categoryId: picked === NO_CATEGORY ? '' : picked })
+      }
+      allowDeselect
+      clearable
+      clearButtonProps={{ 'aria-label': 'Clear category', 'aria-hidden': false, tabIndex: 0 }}
+      comboboxProps={{ withinPortal: !mobile }}
+      className={classes.picker}
+    />
   );
 }
 

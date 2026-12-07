@@ -5,6 +5,7 @@ import { IconChevronDown, IconFilter, IconSearch } from '@tabler/icons-react';
 import type { GoodsFilterOptions, MenuFilter } from '../storefront/menu';
 import classes from './GoodsSearchFilters.module.css';
 
+// The category menu loads on first use so the storefront stays small.
 const InlinePickers = lazy(() => import('./GoodsFilterPickers').then((module) => ({ default: module.InlinePickers })));
 const MobilePickers = lazy(() => import('./GoodsFilterPickers').then((module) => ({ default: module.MobilePickers })));
 
@@ -31,53 +32,45 @@ export function GoodsSearchFilters({
   const mobile = useMediaQuery(`(max-width: ${theme.breakpoints.sm})`);
   const [opened, setOpened] = useState(false);
   const [activated, setActivated] = useState(false);
-  const [initialFocus, setInitialFocus] = useState<'categories' | 'tags' | null>(null);
-  const selected = value.categoryIds.length + value.tagIds.length;
+  const [initialFocus, setInitialFocus] = useState(false);
+  const selected = value.categoryId === undefined ? 0 : 1;
   const searching = (value.query ?? '').trim() !== '';
   const filtering = selected > 0 || searching;
-  const hasOptions = options.categories.length > 0 || options.tags.length > 0;
-  const clear = () => onChange({ categoryIds: [], tagIds: [], query: '' });
+  const hasOptions = options.categories.length > 0;
+  const clear = () => onChange({ query: '' });
   const pickerProps = { value, onChange, options };
-  const idlePickers = (
-    <>
-      {(['categories', 'tags'] as const).map((kind) => {
-        if (options[kind].length === 0) return null;
-        const label = kind === 'categories' ? 'Categories' : 'Tags';
-        const ids = kind === 'categories' ? value.categoryIds : value.tagIds;
-        const activate = () => {
-          setInitialFocus(kind);
-          setActivated(true);
-        };
-        return (
-          <InputBase
-            key={kind}
-            component="button"
-            type="button"
-            label={label}
-            aria-label={label}
-            role="combobox"
-            aria-haspopup="listbox"
-            aria-expanded={false}
-            aria-busy={activated || undefined}
-            loading={activated}
-            onClick={activate}
-            onKeyDown={(event) => {
-              if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                activate();
-              }
-            }}
-            rightSection={<IconChevronDown size={16} aria-hidden="true" />}
-            className={classes.picker}
-          >
-            <Text component="span" c={ids.length ? undefined : 'dimmed'} truncate>
-              {ids.length ? options[kind].filter((option) => ids.includes(option.value)).map((option) => option.label).join(', ') : `All ${kind}`}
-            </Text>
-          </InputBase>
-        );
-      })}
-    </>
-  );
+  const activate = () => {
+    setInitialFocus(true);
+    setActivated(true);
+  };
+  const chosen = options.categories.find((option) => option.value === value.categoryId);
+  // Looks like the category menu until it loads.
+  const idlePickers = hasOptions ? (
+    <InputBase
+      component="button"
+      type="button"
+      label="Category"
+      aria-label="Category"
+      role="combobox"
+      aria-haspopup="listbox"
+      aria-expanded={false}
+      aria-busy={activated || undefined}
+      loading={activated}
+      onClick={activate}
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          activate();
+        }
+      }}
+      rightSection={<IconChevronDown size={16} aria-hidden="true" />}
+      className={classes.picker}
+    >
+      <Text component="span" c={chosen ? undefined : 'dimmed'} truncate>
+        {chosen ? chosen.label : 'All categories'}
+      </Text>
+    </InputBase>
+  ) : null;
   const filterButton = (loading = false) => (
     <ActionIcon
       variant="default"
@@ -99,7 +92,7 @@ export function GoodsSearchFilters({
         <TextInput
           type="search"
           label={`Search ${section}`}
-          placeholder="Name or flavor"
+          placeholder="Name, flavor or tag"
           value={value.query ?? ''}
           onChange={(event) => onChange({ ...value, query: event.currentTarget.value })}
           leftSection={<IconSearch size={18} aria-hidden="true" />}

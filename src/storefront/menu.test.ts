@@ -33,43 +33,32 @@ describe('filterMenu (BK-08)', () => {
       { categoryId: 'bread', name: 'Sourdough bread', description: '' },
       { categoryId: 'pies', name: 'Pies', description: '' },
     ],
-    [good('rye', 'bread', ['gf']), good('loaf', 'bread', ['gf', 'vegan']), good('apple', 'pies', ['vegan']), good('fudge', '', ['gf'])],
+    [good('rye', 'bread'), good('loaf', 'bread'), good('apple', 'pies'), good('fudge', '')],
   );
   const ids = (shown: ReturnType<typeof filterMenu>) => shown.map((section) => [section.categoryId, section.goods.map((g) => g.goodId)]);
 
-  it('shows everything with no filters', () => {
-    expect(filterMenu(sections, { categoryIds: [], tagIds: [] })).toEqual(sections);
+  it('shows everything with no category', () => {
+    expect(filterMenu(sections, {})).toEqual(sections);
   });
 
   it('shows one category, including the goods with no category', () => {
-    expect(ids(filterMenu(sections, { categoryIds: ['pies'], tagIds: [] }))).toEqual([['pies', ['apple']]]);
-    expect(ids(filterMenu(sections, { categoryIds: [''], tagIds: [] }))).toEqual([['', ['fudge']]]);
-  });
-
-  it('matches any chosen tag and category, but requires both groups to match', () => {
-    expect(ids(filterMenu(sections, { categoryIds: [], tagIds: ['gf'] }))).toEqual([
-      ['bread', ['rye', 'loaf']],
-      ['', ['fudge']],
-    ]);
-    expect(ids(filterMenu(sections, { categoryIds: ['bread', 'pies'], tagIds: ['gf', 'vegan'] }))).toEqual([
-      ['bread', ['rye', 'loaf']],
-      ['pies', ['apple']],
-    ]);
-    expect(ids(filterMenu(sections, { categoryIds: ['pies'], tagIds: ['gf'] }))).toEqual([]);
+    expect(ids(filterMenu(sections, { categoryId: 'pies' }))).toEqual([['pies', ['apple']]]);
+    expect(ids(filterMenu(sections, { categoryId: '' }))).toEqual([['', ['fudge']]]);
   });
 });
 
-describe('filterMenu search (SF-R01)', () => {
+describe('filterMenu search (SF-R01, SF-FILTER-02)', () => {
   const sections = menuSections(
     [{ categoryId: 'pies', name: 'Pies', description: '' }],
     [
       { ...good('apple', 'pies', ['vegan']), name: 'Apple Pie', description: 'Flaky crust', ingredients: ['Apples', 'Cinnamon'] },
       { ...good('creme', 'pies'), name: 'Crème brûlée tart', description: '', ingredients: [] },
-      { ...good('lemon', ''), name: 'Lemon bars', description: 'Bright and tangy', ingredients: ['Lemon', 'Butter'] },
+      { ...good('lemon', '', ['gf']), name: 'Lemon bars', description: 'Bright and tangy', ingredients: ['Lemon', 'Butter'] },
     ],
   );
-  const found = (query: string, categoryId: string | null = null, tagIds: string[] = []) =>
-    filterMenu(sections, { categoryIds: categoryId === null ? [] : [categoryId], tagIds, query }).flatMap((section) => section.goods.map((g) => g.goodId));
+  const tags = [{ tagId: 'vegan', name: 'Vegan' }, { tagId: 'gf', name: 'Gluten free' }];
+  const found = (query: string, categoryId?: string) =>
+    filterMenu(sections, { categoryId, query }, tags).flatMap((section) => section.goods.map((g) => g.goodId));
 
   it('matches names and descriptions, ignoring case and accents, but not ingredients', () => {
     expect(found('APPLE')).toEqual(['apple']);
@@ -79,15 +68,22 @@ describe('filterMenu search (SF-R01)', () => {
     expect(found('creme brulee')).toEqual(['creme']);
   });
 
+  it('matches tag names, alone or with other words', () => {
+    expect(found('vegan')).toEqual(['apple']);
+    expect(found('gluten free')).toEqual(['lemon']);
+    expect(found('gluten lemon')).toEqual(['lemon']);
+    expect(found('vegan lemon')).toEqual([]);
+    expect(filterMenu(sections, { query: 'vegan' }).flatMap((section) => section.goods)).toEqual([]);
+  });
+
   it('needs every word, in any order', () => {
     expect(found('crust pie')).toEqual(['apple']);
     expect(found('pie lemon')).toEqual([]);
   });
 
-  it('shows everything for a blank search, and combines with the category and tags', () => {
+  it('shows everything for a blank search, and combines with the category', () => {
     expect(found('   ')).toEqual(['apple', 'creme', 'lemon']);
     expect(found('a', 'pies')).toEqual(['apple', 'creme']);
-    expect(found('a', null, ['vegan'])).toEqual(['apple']);
   });
 
   it('finds eggs when they are the good itself, but not when they are only an ingredient', () => {
@@ -95,32 +91,24 @@ describe('filterMenu search (SF-R01)', () => {
       { ...good('eggs', ''), name: 'Farm eggs' },
       { ...good('cookies', ''), name: 'Cookies', ingredients: ['Eggs'] },
     ]);
-    expect(filterMenu(eggSections, { categoryIds: [], tagIds: [], query: 'eggs' }).flatMap((section) => section.goods.map((item) => item.goodId))).toEqual(['eggs']);
+    expect(filterMenu(eggSections, { query: 'eggs' }).flatMap((section) => section.goods.map((item) => item.goodId))).toEqual(['eggs']);
   });
 });
 
 describe('section-scoped filter options', () => {
   it('labels uncategorized goods without borrowing the Menu section name', () => {
-    expect(goodsFilterOptions(menuSections([], [good('a', '')]), []).categories).toEqual([{ value: '', label: 'Other goods' }]);
+    expect(goodsFilterOptions(menuSections([], [good('a', '')])).categories).toEqual([{ value: '', label: 'Other goods' }]);
   });
 
-  it('keeps only categories and tags used by this section, including sold-out and coming-soon goods', () => {
+  it('keeps only categories used by this section, and drops an unknown category', () => {
     const categories = [
       { categoryId: 'c1', name: 'Cookies', description: '' },
       { categoryId: 'empty', name: 'Empty', description: '' },
     ];
-    const tags = [{ tagId: 'unused', name: 'Sampler sets' }, { tagId: 'used', name: 'Vegan' }];
-    const goods = [
-      { ...good('a', 'c1', ['used']), stockLeft: 0 },
-      { ...good('b', 'gone', ['unknown']), comingSoon: true },
-    ];
-    const options = goodsFilterOptions(menuSections(categories, goods), tags);
-    expect(options).toEqual({
-      categories: [{ value: 'c1', label: 'Cookies' }, { value: '', label: 'More' }],
-      tags: [{ value: 'used', label: 'Vegan' }],
-    });
-    expect(validGoodsFilter({ categoryIds: ['empty', 'c1'], tagIds: ['unused', 'used'], query: 'apple' }, options)).toEqual({
-      categoryIds: ['c1'], tagIds: ['used'], query: 'apple',
-    });
+    const goods = [{ ...good('a', 'c1'), stockLeft: 0 }, { ...good('b', 'gone'), comingSoon: true }];
+    const options = goodsFilterOptions(menuSections(categories, goods));
+    expect(options).toEqual({ categories: [{ value: 'c1', label: 'Cookies' }, { value: '', label: 'More' }] });
+    expect(validGoodsFilter({ categoryId: 'c1', query: 'apple' }, options)).toEqual({ categoryId: 'c1', query: 'apple' });
+    expect(validGoodsFilter({ categoryId: 'empty', query: 'apple' }, options)).toEqual({ query: 'apple' });
   });
 });

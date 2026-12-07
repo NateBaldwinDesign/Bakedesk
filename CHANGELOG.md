@@ -1,5 +1,9 @@
 # Changelog
 
+## Site update
+
+- **Simpler goods filters.** Menu and Farmstand now have one **Category** picker that picks a single category, and the **Tags** picker is gone. Instead, the search box also finds goods by their tags, so typing "vegan" shows goods tagged Vegan, as well as matching names and descriptions (SF-FILTER-02, D-182). No script update needed.
+
 ## Shop script 0.83.0 and site update
 
 - **Resize and position your email heading logo.** Under **Settings > Messaging > Emails**, choose a logo, set **Logo height (pixels)** from 32 to 192, and choose **Left** or **Center** under **Logo position**. The preview updates as you adjust it. The default is 96 pixels and Left; the footer logo and shop-name alt text are unchanged (EM-03, D-181).
