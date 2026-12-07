@@ -21,6 +21,16 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### SF-TOAST-01 Keep order confirmations above the cart bar ✅ Done
+- **Goal:** the "Added … to your order" toast never covers the storefront's bottom cart actions.
+- **Spec files:** Sections 10.1 (request bar), 11 (safe areas) and 14.1 (toast placement).
+- **Skills:** mantine-ui, storefront-and-invoice, ios-pwa-check, frontend-design, ui-ux-pro-max, release-and-report.
+- **Files:** `src/storefront/RequestBar.tsx`, `src/theme/components.module.css`, `src/storefront/Storefront.test.tsx`.
+- **Acceptance:** keep the confirmation; bottom toasts clear the full measured cart bar with the existing spacing, including safe-area padding, wrapped content and stacked order rows. Clear the offset when the cart empties or the storefront unmounts; preserve admin toast placement.
+- **Verification:** `npm run verify` passed (171 files, 2,054 tests). Regression tests cover changing bar heights including padding and borders, cleanup when leaving, and clearing the offset after canceling, in light and dark with a non-default accent.
+- **Assumption:** keep the confirmation rather than remove it, as requested by the owner's preferred placement.
+- **Human check:** on desktop and iPhone Safari/Home Screen, add an item and confirm the toast sits above View order/Place order. Repeat in light and dark, with larger text and both a cart and a drop order. No browser/device testing was run by the agent.
+
 ### TEST-01 Test mode: try drops and orders before customers can ✅ Done
 - **Goal:** the baker can open a secret test link on any phone, see test drops and place real test orders (invoices, order pages and emails all work) without customers seeing anything.
 - **Spec files:** Sections 4, 5, 6, 10 and 12; D-174.
