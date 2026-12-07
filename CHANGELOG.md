@@ -1,5 +1,9 @@
 # Changelog
 
+## Site update
+
+- **Pay-in-full orders now say Confirm payment received** instead of **Record deposit**. When an order's deposit is its whole total (drops, or a 100% deposit), the main button on the order records the full payment and **Mark as paid** no longer repeats under More. Orders with a partial deposit are unchanged (PAY-FULL-01).
+
 ## Shop script 0.82.0 and site update
 
 - **Customers can now see a cash option on their order page.** **Settings > Payment methods** has a new **Cash** box: type how you take cash, for example "Cash at pickup", and it shows under **Pay** once you send the invoice. Leave it blank if you don't take cash (PAY-CASH-01, D-179).

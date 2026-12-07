@@ -34,6 +34,12 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### PAY-FULL-01 Confirm payment received on pay-in-full orders
+- **Goal:** orders that must be paid in full don't offer "Record deposit".
+- **Spec files:** Section 4 (status model); Section 10.2.
+- **Skills:** mantine-ui, admin-screen, release-and-report.
+- **Done:** when the deposit covers the total, the order's main button is **Confirm payment received** (full balance), and **Mark as paid** is left out of More. Site only.
+
 ### PAY-CASH-01 Cash as a way to pay on the order page
 - **Goal:** customers see every way to pay, including cash, on their order page.
 - **Spec files:** Section 10.2; D-179.

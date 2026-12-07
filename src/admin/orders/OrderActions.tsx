@@ -44,7 +44,10 @@ import { editedSummary } from './orderForm';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 
-type PaymentKind = 'Record deposit' | 'Mark as paid';
+type PaymentKind = 'Record deposit' | 'Mark as paid' | 'Confirm payment received';
+
+/** The deposit is the whole total, as for drops or a 100% deposit, so the first payment is the full payment. */
+const paysInFull = (order: OrderDetail) => order.total !== null && order.total > 0 && (order.depositRequired ?? 0) >= order.total;
 
 interface Change {
   run: () => Promise<OrderStatusData>;
@@ -454,7 +457,11 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
           </Stack>
         );
       case 'Pending Deposit':
-        return (
+        return paysInFull(order) ? (
+          <Button onClick={() => setPaying('Confirm payment received')}>
+            Confirm payment received
+          </Button>
+        ) : (
           <Button onClick={() => setPaying('Record deposit')}>
             Record deposit
           </Button>
@@ -495,7 +502,7 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
       </Group>
       <Drawer opened={moreOpen} onClose={() => setMoreOpen(false)} position="bottom" title="More actions">
         <Stack gap="sm">
-          {order.status === 'Pending Deposit' && (
+          {order.status === 'Pending Deposit' && !paysInFull(order) && (
             <Button
               variant="default"
               onClick={() => {

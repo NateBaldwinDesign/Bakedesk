@@ -289,6 +289,26 @@ describe('OrderDetailScreen payments and status (P3-T03)', () => {
     expect(await screen.findByText('Payment recorded. The order is now Confirmed.')).toBeInTheDocument();
   });
 
+  it('offers Confirm payment received, not Record deposit, when the whole total is due up front', async () => {
+    const user = userEvent.setup();
+    const shop = stubShop({
+      'orders.get': ok(detail({ depositRequired: 3000, amountPaid: 0, balanceDue: 3000, payments: [] })),
+      'orders.addPayment': ok({ saved: true, status: 'Paid', warnings: [] }),
+    });
+    renderScreen();
+    await user.click(await screen.findByRole('button', { name: 'More order actions' }));
+    const more = await screen.findByRole('dialog', { name: 'More actions' });
+    expect(within(more).queryByRole('button', { name: 'Mark as paid' })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: 'Record deposit' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Confirm payment received' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Confirm payment received' });
+    expect(within(sheet).getByLabelText('Amount')).toHaveValue('$30.00');
+    await user.click(within(sheet).getByRole('button', { name: 'Save payment' }));
+    await waitFor(() => expect(lastRequest(shop, 'orders.addPayment')?.payload).toMatchObject({ amount: 3000 }));
+    expect(await screen.findByText(/The order is now Paid\./)).toBeInTheDocument();
+  });
+
   it('says when the receipt email went out, or didn’t', async () => {
     const user = userEvent.setup();
     let reply: 'sent' | 'failed' = 'sent';
