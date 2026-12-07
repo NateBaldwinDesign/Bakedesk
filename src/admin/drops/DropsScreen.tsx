@@ -13,6 +13,7 @@ import { useAdminContext } from '../shell/AdminShell';
 import { needsScriptUpdate, useDrops } from './dropsApi';
 import { BakeryLoader } from '../../components/BakeryLoader';
 import { SectionSwitch } from '../settings/SectionSwitch';
+import { TestLinkCard } from './TestLinkCard';
 
 const wrap = { overflowWrap: 'anywhere' } as const;
 
@@ -43,9 +44,16 @@ function DropCard({ drop, today }: { drop: ListedDrop; today: string }) {
           <Text fw={600} style={wrap}>
             {drop.name}
           </Text>
-          <Badge color={badge.color} variant={badge.variant}>
-            {badge.label}
-          </Badge>
+          <Group gap={4} wrap="nowrap">
+            {drop.test === true && (
+              <Badge color={STATUS_COLOR.warning} variant="outline">
+                Test
+              </Badge>
+            )}
+            <Badge color={badge.color} variant={badge.variant}>
+              {badge.label}
+            </Badge>
+          </Group>
         </Group>
         <Text size="sm">Pickup {shortDate(drop.pickupDate)}</Text>
         <Text size="sm" c="dimmed">
@@ -110,6 +118,7 @@ export function DropsScreen() {
         />
       </Stack>
       {body}
+      <TestLinkCard shopId={shopId} />
     </Stack>
   );
 }

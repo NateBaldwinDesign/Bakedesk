@@ -92,7 +92,7 @@ export function getSettings(env: ShopEnv): SettingsData {
 /* ---------- settings.save (D-033) ---------- */
 
 /** Keys only the script writes: counters, versions, Drive folders and picked files. */
-const MANAGED = /^(order_counter|script_version|schema_version|site_url|backup_last_at|drive_.*|logo_file_id|header_logo_file_id|header_logo_2_file_id|logo_mask|header_logo_mask|header_logo_2_mask|cover_file_id|about_image_file_id|farmstand_photo_file_id|farmstand_open_until)$/;
+const MANAGED = /^(order_counter|script_version|schema_version|site_url|backup_last_at|drive_.*|logo_file_id|header_logo_file_id|header_logo_2_file_id|logo_mask|header_logo_mask|header_logo_2_mask|cover_file_id|about_image_file_id|farmstand_photo_file_id|farmstand_open_until|test_link_code)$/;
 
 type Rule = (value: string) => string;
 const refuse = (message: string): never => {

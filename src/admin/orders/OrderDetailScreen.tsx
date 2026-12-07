@@ -284,6 +284,11 @@ function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
           </Stack>
           <OrderStatusBadge status={order.status} size="lg" />
         </Group>
+        {order.isTest === true && (
+          <Alert color={STATUS_COLOR.warning} title="Test order">
+            Made with your test link. It stays out of your reports, prints and stock. Emails to the customer say Test order.
+          </Alert>
+        )}
         {((order.status === 'Canceled' && order.canceledByCustomerAt) || balanceOwed(order)) && (
           <Group gap="xs">
             {order.status === 'Canceled' && order.canceledByCustomerAt && (

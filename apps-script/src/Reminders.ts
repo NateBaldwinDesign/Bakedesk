@@ -31,6 +31,8 @@ export const reminderSwitches = (settings: Record<string, string>): ReminderSwit
 
 /** What the order needs today, by the shared rule. */
 function dueFor(env: ShopEnv, row: OrderRow, settings: Record<string, string>): ReminderKind[] {
+  // Test orders never get reminders (TEST-01).
+  if (row.is_test) return [];
   return remindersDue(
     {
       status: row.status,
@@ -69,6 +71,7 @@ export function runAutoComplete(env: ShopEnv): number {
       const parsed = orderRow.safeParse(raw);
       if (!parsed.success) continue;
       const row = parsed.data;
+      if (row.is_test) continue;
       if (!completesToday({ status: row.status, dueDate: row.due_date }, today)) continue;
       writeOrder(env, row, 'Complete');
       numbers.push(row.order_number);

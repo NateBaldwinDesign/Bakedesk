@@ -36,6 +36,8 @@ import type { GoodChoice } from './GoodSheet';
 import { bookedOrders, goodAction, type GoodAction } from './goodAction';
 import { countMatches, filterMenu, menuSections, type MenuFilter } from './menu';
 import { useStorefront } from './storefrontApi';
+import { useTestMode } from './testMode';
+import { TestModeNotice } from './TestModeNotice';
 import { jumpTo, NAV_TARGET, StoreHeader } from './StoreHeader';
 import { StoreHero } from './StoreHero';
 import { useShopIcon } from '../components/useShopIcon';
@@ -565,6 +567,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const goodLink = useGoodLink();
   const sheet = useGoodSheet();
   const farmstandOpen = useFarmstandOpen(data?.farmstand?.openUntil ?? '');
+  const testLinkGone = useTestMode().expired;
 
   if (isPending) {
     return <BakeryLoader fullScreen label="Getting the menu ready…" />;
@@ -621,7 +624,8 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
     { id: SECTION_IDS.contact, label: 'Contact', show: hasContact },
   ].filter((jump) => jump.show);
 
-  const hasNotices = !online || shop.paused;
+  const testMode = data.testMode === true;
+  const hasNotices = !online || shop.paused || testMode || testLinkGone;
   const hasCta = hasContact && shop.ctaOn;
   const featuredGoods =
     featured.length > 0 &&
@@ -678,6 +682,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const bands = [
     (hasNotices || upcomingDrop || featuredGoods) && (
       <div key="top" className={classes.sections}>
+        <TestModeNotice testMode={testMode} />
         {!online && (
           <Alert color={STATUS_COLOR.warning} title="You’re offline" role="status">
             This is the menu from your last visit. It may have changed.

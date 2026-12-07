@@ -499,3 +499,11 @@ describe('OrderDetailScreen payment hasn’t arrived (OR-03)', () => {
     await waitFor(() => expect(lastRequest(shop, 'orders.paymentNotReceived')?.payload).toMatchObject({ email: false }));
   });
 });
+
+describe('Test orders (TEST-01)', () => {
+  it.each(['light', 'dark'] as const)('says a test order is a test in %s mode', async (colorScheme) => {
+    stubShop({ 'orders.get': ok(detail({ isTest: true })) });
+    renderScreen({ colorScheme });
+    expect(await screen.findByText('Test order')).toBeInTheDocument();
+  });
+});

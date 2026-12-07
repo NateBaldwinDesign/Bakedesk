@@ -45,11 +45,11 @@
   font-weight: 700;
 }
 
-/* Toasts sit above the bottom tab bar when there is one (plan Section 14.1).
+/* Toasts clear the admin tab bar or the storefront's measured cart bar, including its safe area.
    Mantine renders a root for every position, so only bottom roots get this;
    on a top root it would stretch an invisible box over the page and block taps. */
 .notifications[data-position^='bottom'] {
-  bottom: calc(var(--app-shell-footer-offset, 0rem) + var(--mantine-spacing-md));
+  bottom: calc(max(var(--app-shell-footer-offset, 0rem), var(--bd-cart-bar-height, 0px)) + var(--mantine-spacing-md));
 }
 
 /* Selected Select/Autocomplete option sits on the accent; Mantine would use fixed white text. */

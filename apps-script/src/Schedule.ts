@@ -10,15 +10,19 @@ import { listBlocked } from './SetupData';
 import { logSkipped, parsePayload, readTable } from './Table';
 
 // Only the two cells the count needs, so a damaged price elsewhere in the row doesn't hide an order.
-const orderDayRow = z.object({ due_date: textCell, status: textCell });
+const orderDayRow = z.object({
+  due_date: textCell,
+  status: textCell,
+  is_test: z.string().optional().transform((text) => boolCell.safeParse(text ?? '').data ?? false),
+});
 
-/** Orders due on each day of `month` (YYYY-MM). Canceled orders free their day, as in availability.ts. */
+/** Orders due on each day of `month` (YYYY-MM). Canceled and test orders free their day, as in availability.ts. */
 function countOrders(env: ShopEnv, month: string): Record<string, number> {
   const read = readTable(env, 'Orders', orderDayRow);
   logSkipped(env, 'schedule.get', read);
   const counts: Record<string, number> = {};
   for (const row of read.rows) {
-    if (row.status.toLowerCase() === 'canceled' || !row.due_date.startsWith(`${month}-`)) continue;
+    if (row.is_test || row.status.toLowerCase() === 'canceled' || !row.due_date.startsWith(`${month}-`)) continue;
     counts[row.due_date] = (counts[row.due_date] ?? 0) + 1;
   }
   return counts;

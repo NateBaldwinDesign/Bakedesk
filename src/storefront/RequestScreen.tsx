@@ -43,6 +43,8 @@ import {
 import { RequestPhotos } from './RequestPhotos';
 import { StorefrontFooter } from './Storefront';
 import { storefrontKey, useStorefront } from './storefrontApi';
+import { readTestCode } from './testMode';
+import { TestModeNotice } from './TestModeNotice';
 import { useCart } from './useCart';
 import classes from './Storefront.module.css';
 import { BakeryLoader } from '../components/BakeryLoader';
@@ -151,6 +153,7 @@ export function RequestPage({ shopId }: { shopId: string }) {
     <>
       <Stack gap="lg">
         <BackToMenu />
+        <TestModeNotice testMode={data?.testMode === true} />
         {body}
       </Stack>
       <StorefrontFooter name={data?.shop.name ?? APP_NAME} />
@@ -224,7 +227,7 @@ function RequestForm({
       (
         await callShop(shopId, 'order.submit', {
           schema: orderSubmitDataSchema,
-          payload: requestPayload(values, cart, Date.now() - startedAt, withPhotos, drop?.dropId),
+          payload: { ...requestPayload(values, cart, Date.now() - startedAt, withPhotos, drop?.dropId), testCode: readTestCode() ?? undefined },
         })
       ).data,
     onSuccess: (result) => onSent(result, values),

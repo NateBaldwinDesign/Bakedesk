@@ -16,6 +16,7 @@ export const ADMIN_ACTION_KINDS: Readonly<Record<string, ActionKind>> = {
   'setup.run': 'change',
   'settings.get': 'read',
   'settings.save': 'storefront',
+  'settings.newTestLink': 'change',
   'settings.uploadLogo': 'storefront',
   'settings.removeLogo': 'storefront',
   'settings.uploadHeaderLogo': 'storefront',
@@ -85,6 +86,7 @@ export const ADMIN_ACTION_KINDS: Readonly<Record<string, ActionKind>> = {
   'orders.sendInvoice': 'change',
   'orders.paymentNotReceived': 'change',
   'orders.markReminded': 'change',
+  'orders.deleteTests': 'change',
   'reports.orders': 'read',
   'system.checkUpdate': 'read',
 };

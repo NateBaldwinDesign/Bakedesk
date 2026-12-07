@@ -56,6 +56,7 @@ const dropRow = z.object({
   // Optional so drops still read before setup adds the column.
   secondary_color: z.string().optional().transform((text) => (text ?? '').trim()),
   hero_icons: z.string().optional(),
+  is_test: z.string().optional().transform((text) => boolCell.safeParse(text ?? '').data ?? false),
 });
 
 /** The drop's own colors from its row (DR-02). A blank or unreadable accent means the shop's colors. */
@@ -90,16 +91,24 @@ export function readDrops(env: ShopEnv, action: string): Drop[] {
       photoUrl: photoUrlFor(row.photo_file_id),
       colors: rowColors(row),
       heroIcons: heroIconsOf(row.hero_icons),
+      test: row.is_test,
     }))
     .sort((a, b) => b.pickupDate.localeCompare(a.pickupDate));
 }
 
-/** How many of each good the drop's orders hold, leaving out canceled ones. */
-export function droppedQty(env: ShopEnv): Map<string, Record<string, number>> {
+/** The drops marked Test, whose test orders count toward their limits (TEST-01). */
+export const testDropIds = (drops: readonly Drop[]): Set<string> => new Set(drops.filter((drop) => drop.test === true).map((drop) => drop.dropId));
+
+/**
+ * How many of each good the drop's orders hold, leaving out canceled ones. Test orders count only for drops still
+ * marked Test (TEST-01), so a drop that goes live starts with its full amounts.
+ */
+export function droppedQty(env: ShopEnv, testDrops: ReadonlySet<string> = new Set()): Map<string, Record<string, number>> {
   const items = itemsByOrder(env);
   const byDrop = new Map<string, Record<string, number>>();
   for (const order of readTable(env, 'Orders', orderRow).rows) {
     if (order.drop_id === '' || order.status === 'Canceled') continue;
+    if (order.is_test && !testDrops.has(order.drop_id)) continue;
     const counts = byDrop.get(order.drop_id) ?? {};
     for (const item of items.get(order.order_id) ?? []) {
       if (item.good_id !== '') counts[item.good_id] = (counts[item.good_id] ?? 0) + (item.qty ?? 0);
@@ -110,9 +119,10 @@ export function droppedQty(env: ShopEnv): Map<string, Record<string, number>> {
 }
 
 export function listDrops(env: ShopEnv): DropsListData {
-  const ordered = droppedQty(env);
+  const drops = readDrops(env, 'drops.list');
+  const ordered = droppedQty(env, testDropIds(drops));
   return dropsListDataSchema.parse({
-    drops: readDrops(env, 'drops.list').map((drop) => ({ ...drop, ordered: ordered.get(drop.dropId) ?? {} })),
+    drops: drops.map((drop) => ({ ...drop, ordered: ordered.get(drop.dropId) ?? {} })),
     today: shopToday(env, readSettings(env)),
   });
 }
@@ -140,16 +150,19 @@ export function saveDrop(payload: unknown, env: ShopEnv): DropsListData {
     const drops = readDrops(env, 'drops.save');
     const existing = drops.find((drop) => drop.dropId === input.dropId);
     if (input.dropId !== '' && !existing) throw new ShopError('NOT_FOUND', 'That drop isn’t in your Sheet anymore.');
-    if (!input.ended) {
+    // A test drop never shows to customers, so it can share goods and dates with real drops (TEST-01).
+    if (!input.ended && input.test !== true) {
       for (const other of drops) {
-        if (other.dropId === input.dropId || dropState(other, today) === 'closed') continue;
+        if (other.dropId === input.dropId || other.test === true || dropState(other, today) === 'closed') continue;
         const shared = other.goods.find((item) => seen.has(item.goodId));
         if (shared) {
           throw new ShopError('CONFLICT', `${goods.get(shared.goodId)?.name ?? 'A good'} is already in the drop “${other.name}”. A good can be in one drop at a time.`);
         }
       }
       // One drop at a time (DR-01): the storefront shows a single drop.
-      const clash = drops.find((other) => other.dropId !== input.dropId && dropState(other, today) !== 'closed' && dropsOverlap(input, other));
+      const clash = drops.find(
+        (other) => other.dropId !== input.dropId && other.test !== true && dropState(other, today) !== 'closed' && dropsOverlap(input, other),
+      );
       if (clash) {
         throw new ShopError('CONFLICT', `These dates overlap “${clash.name}”. Run one drop at a time: open this one after that drop’s pickup day.`);
       }
@@ -169,6 +182,7 @@ export function saveDrop(payload: unknown, env: ShopEnv): DropsListData {
       exact_buttons_dark: input.colors?.exactDark ?? false,
       secondary_color: input.colors && input.colors.secondary !== 'none' ? input.colors.secondary.toUpperCase() : '',
       hero_icons: heroIconsCell(input.heroIcons),
+      is_test: input.test === true,
       updated_at: now,
     };
     if (existing) updateRow(env, 'Drops', 'drop_id', existing.dropId, values);

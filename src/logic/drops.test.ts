@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { seed } from '../../tests/seed';
 import type { Good } from './model';
 import type { Drop } from './dropContracts';
-import { dropDatesProblem, dropGood, dropsOverlap, dropState, holdingDrop, lockedGoodIds, showingDrop } from './drops';
+import { dropDatesProblem, dropGood, dropsOverlap, dropState, holdingDrop, lockedGoodIds, showingDrop, testDrop } from './drops';
 
 const drop = (over: Partial<Drop> = {}): Drop => ({
   dropId: 'd1',
@@ -108,5 +108,25 @@ describe('showingDrop (DR-01)', () => {
 
   it('skips ended drops', () => {
     expect(showingDrop([drop({ ended: true })], '2026-12-10')).toBeNull();
+  });
+});
+
+describe('test drops (TEST-01)', () => {
+  const test = drop({ dropId: 't1', test: true });
+
+  it('never show to customers, lock goods or hold goods', () => {
+    expect(showingDrop([test], '2026-12-10')).toBeNull();
+    expect(lockedGoodIds([test], '2026-12-10').size).toBe(0);
+    expect(holdingDrop([test], 'choc', '2026-12-10')).toBeNull();
+    expect(showingDrop([test, drop({ dropId: 'd9' })], '2026-12-10')?.drop.dropId).toBe('d9');
+  });
+
+  it('testDrop picks the newest test drop that is not ended or past pickup', () => {
+    const older = drop({ dropId: 't0', test: true, pickupDate: '2026-11-01', opensOn: '2026-10-01', closesOn: '2026-10-30' });
+    const newer = drop({ dropId: 't2', test: true, pickupDate: '2027-01-10', opensOn: '2027-01-01', closesOn: '2027-01-05' });
+    expect(testDrop([drop(), test, newer], '2026-12-10')?.dropId).toBe('t2');
+    expect(testDrop([older], '2026-12-10')).toBeNull();
+    expect(testDrop([drop({ test: true, ended: true })], '2026-12-10')).toBeNull();
+    expect(testDrop([drop()], '2026-12-10')).toBeNull();
   });
 });

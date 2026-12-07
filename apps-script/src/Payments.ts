@@ -17,7 +17,7 @@ import { amountDueNow } from '../../src/logic/invoice';
 import { statusAfterInvoice, statusAfterPayments } from '../../src/logic/payments';
 import { centsToDollars, type CellValue } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
-import { emailCustomer, emailLook, invoiceEmail, orderLink, paymentEmail, paymentNotReceivedEmail } from './Notify';
+import { emailCustomer, orderEmailLook, invoiceEmail, orderLink, paymentEmail, paymentNotReceivedEmail } from './Notify';
 import { findOrder, paymentRow, type OrderRow } from './Orders';
 import { shopToday } from './Schedule';
 import { changeTotalStock, heldQty } from './Stock';
@@ -93,7 +93,7 @@ export function addPayment(payload: unknown, env: ShopEnv): OrdersAddPaymentData
     logLine(env, 'info', 'orders.addPayment', `Recorded ${formatDollars(input.amount)} by ${input.method} for order ${order.order_number}.`);
     if (!input.email) return { saved: true, status, warnings, email: 'off' };
     const paid = before + input.amount;
-    const look = emailLook(env, readSettings(env));
+    const look = orderEmailLook(env, readSettings(env), order);
     const content = paymentEmail(look, {
       customerName: order.customer_name,
       orderNumber: order.order_number,
@@ -130,7 +130,7 @@ export function setStatus(payload: unknown, env: ShopEnv): OrderStatusData {
     const restoring = input.status !== 'Canceled' && order.status === 'Canceled';
     writeOrder(env, order, input.status, restoring ? { canceled_by_customer_at: '' } : {});
     const canceling = input.status === 'Canceled' && order.status !== 'Canceled';
-    if (canceling || restoring) {
+    if ((canceling || restoring) && !order.is_test) {
       const held = heldQty(env, order.order_id);
       changeTotalStock(env, new Map([...held].map(([goodId, qty]) => [goodId, canceling ? -qty : qty])), 'orders.setStatus', order.order_number);
     }
@@ -161,7 +161,7 @@ export function sendInvoice(payload: unknown, env: ShopEnv): OrderStatusData {
     writeOrder(env, order, status, { invoice_token: token, invoice_sent_at: env.now().toISOString() });
     logLine(env, 'info', 'orders.sendInvoice', `Marked the invoice for order ${order.order_number} as sent.`);
     if (!input.email) return { status, email: 'off' };
-    const look = emailLook(env, readSettings(env));
+    const look = orderEmailLook(env, readSettings(env), order);
     const content = invoiceEmail(look, {
       customerName: order.customer_name,
       orderNumber: order.order_number,
@@ -187,7 +187,7 @@ export function paymentNotReceived(payload: unknown, env: ShopEnv): OrderStatusD
     writeOrder(env, order, order.status, { customer_marked_paid_at: '', ...(token ? { invoice_token: token } : {}) });
     logLine(env, 'info', 'orders.paymentNotReceived', `Marked the payment for order ${order.order_number} as not received.`);
     if (!input.email) return { status: order.status, email: 'off' };
-    const look = emailLook(env, readSettings(env));
+    const look = orderEmailLook(env, readSettings(env), order);
     const amountDue = order.total === null ? null : amountDueNow({ total: order.total, deposit: order.deposit_required, paid: paidSoFar(env, order.order_id) });
     const content = paymentNotReceivedEmail(look, {
       customerName: order.customer_name,

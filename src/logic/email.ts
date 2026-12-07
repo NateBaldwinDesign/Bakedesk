@@ -84,7 +84,14 @@ export interface EmailLook {
   socialLinks: { label: string; url: string }[];
   /** Replies go here when it's a real address. */
   replyTo: string;
+  /** Set for a test order's emails (TEST-01): a note at the top and in the subject says it's only a test. */
+  testOrder?: boolean;
 }
+
+export const TEST_ORDER_NOTE = 'Test order: this is only a test, nothing will be made or charged.';
+
+/** The same look, marking emails as a test order's (TEST-01). */
+export const testOrderLook = (look: EmailLook): EmailLook => ({ ...look, testOrder: true });
 
 /** A header swatch's band and text. Every pair is one the theme already makes readable. */
 function headerSwatch(roles: ModeRoles, color: EmailHeaderColor): [bg: string, text: string] {
@@ -315,6 +322,9 @@ function html(look: EmailLook, layout: Layout): string {
     `<tr>${header}`,
     `<p style="margin:0;font-family:${HEADING_FONT};font-size:24px;line-height:1.2;font-weight:700">${escapeHtml(look.shopName)}</p></td></tr>`,
     `<tr><td class="bd-pad bd-text" style="padding:32px 32px 0;color:${c.text}">`,
+    look.testOrder === true
+      ? `<p class="bd-rule" style="margin:0 0 24px;padding:12px;border:2px dashed ${c.border};font-weight:700">${escapeHtml(TEST_ORDER_NOTE)}</p>`
+      : '',
     layout.greeting ? `<p style="margin:0 0 12px">${escapeHtml(layout.greeting)}</p>` : '',
     `<p style="margin:0 0 32px">${escapeHtml(layout.intro)}</p>`,
     rows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 32px">${rows}</table>` : '',
@@ -331,6 +341,7 @@ function html(look: EmailLook, layout: Layout): string {
 function text(look: EmailLook, layout: Layout): string {
   const signoff = (layout.signoff ?? '').trim();
   return [
+    ...(look.testOrder === true ? [TEST_ORDER_NOTE, ''] : []),
     ...(layout.greeting ? [layout.greeting, ''] : []),
     layout.intro,
     '',
@@ -349,7 +360,7 @@ function text(look: EmailLook, layout: Layout): string {
 
 /** Builds an email. Every subject starts with the shop name, so the inbox shows who it's from. */
 export const build = (look: EmailLook, subject: string, layout: Layout): EmailContent => ({
-  subject: oneLine(`${look.shopName}: ${subject}`),
+  subject: oneLine(`${look.shopName}: ${look.testOrder === true ? 'Test order: ' : ''}${subject}`),
   htmlBody: html(look, layout),
   body: text(look, layout),
 });

@@ -14,7 +14,7 @@ import {
   type OrderView,
 } from '../../src/logic/orderContracts';
 import { itemText } from '../../src/logic/printCenter';
-import { dateCell, intCell, moneyCell, textCell, timeCell } from '../../src/logic/sheetCells';
+import { boolCell, dateCell, intCell, moneyCell, textCell, timeCell } from '../../src/logic/sheetCells';
 import { balanceDue } from '../../src/logic/totals';
 import { ShopError, type ShopEnv } from './Env';
 import { textReminders } from './Reminders';
@@ -59,6 +59,8 @@ export const orderRow = z.object({
   balance_reminded_at: textCell,
   pickup_reminded_at: textCell,
   drop_id: textCell,
+  // Optional so orders still read before setup adds the column (TEST-01).
+  is_test: z.string().optional().transform((text) => boolCell.safeParse(text ?? '').data ?? false),
 });
 export type OrderRow = z.infer<typeof orderRow>;
 
@@ -154,6 +156,7 @@ export function listOrders(payload: unknown, env: ShopEnv): OrdersListData {
       canceledByCustomer: row.status === 'Canceled' && row.canceled_by_customer_at !== '',
       needsReminder: textReminders(env, row, settings),
       delivery: row.fulfillment === 'delivery',
+      isTest: row.is_test,
     }),
   );
   return {
@@ -234,6 +237,7 @@ export function getOrder(payload: unknown, env: ShopEnv): OrderDetail {
     canceledByCustomerAt: row.status === 'Canceled' ? row.canceled_by_customer_at : '',
     invoiceToken: row.invoice_token,
     needsReminder: textReminders(env, row, readSettings(env)),
+    isTest: row.is_test,
   };
 }
 
@@ -243,7 +247,8 @@ export function calendarOrders(env: ShopEnv, action: string): CalendarOrder[] {
   logSkipped(env, action, read);
   const items = itemsByOrder(env);
   return read.rows.flatMap((row) => {
-    if (!row.due_date) return [];
+    // Test orders stay off the calendar and routes (TEST-01).
+    if (!row.due_date || row.is_test) return [];
     return [
       {
         orderId: row.order_id,

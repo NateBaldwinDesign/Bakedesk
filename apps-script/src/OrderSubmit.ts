@@ -5,6 +5,8 @@
  * Inspiration photos are saved after the request is written, so a refused request never fills the baker's Drive.
  * Questions can be for certain goods or categories (P5-T02).
  * A drop order (BK-02, D-082) skips the review: it's for the drop's pickup day, owes the full amount and has its invoice sent at once.
+ * With the test link's code (TEST-01) it makes a test order: no abuse limits, requests always on, test drops open, and
+ * nothing counted against stock.
  */
 import { newlySoldOut } from '../../src/logic/soldOut';
 import { itemText } from '../../src/logic/printCenter';
@@ -19,7 +21,7 @@ import { boolCell, centsToDollars } from '../../src/logic/sheetCells';
 import { orderSubmitPayload, phoneDigits, requestDateText, MIN_FILL_MS, type OrderSubmitData, type OrderSubmitInput } from '../../src/logic/storefrontContracts';
 import { orderTotals, unitPrice } from '../../src/logic/totals';
 import { orderPhotosFolder } from './DriveFolders';
-import { droppedQty, readDrops } from './Drops';
+import { droppedQty, readDrops, testDropIds } from './Drops';
 import { ShopError, type ShopEnv } from './Env';
 import { readGoods } from './Goods';
 import { bookedOrders, depositRule, nextOrderNumber, readQuestions, replaceItems, upsertCustomer } from './OrderEditor';
@@ -29,6 +31,7 @@ import { changeTotalStock } from './Stock';
 import { clearStorefrontCache, readSettings } from './Settings';
 import { listAdjustments } from './SetupData';
 import { appendRow, logLine, newId, parsePayload, updateRow } from './Table';
+import { isTestCode } from './TestMode';
 
 /** Plan Section 5.4: one request a minute per email or phone, and 60 a day for the whole shop. */
 const PER_CONTACT_SECONDS = 60;
@@ -48,6 +51,8 @@ function contactKeys(env: ShopEnv, customer: OrderSubmitInput['customer']): stri
   return keys;
 }
 
+const isTestRow = (row: Record<string, string>) => boolCell.safeParse(row.is_test ?? '').data === true;
+
 function checkRateLimits(env: ShopEnv, keys: readonly string[]): void {
   if (keys.some((key) => env.cache.get(key) !== null)) {
     throw new ShopError('RATE_LIMITED', 'We just got an order from you. Please wait a minute before sending another.');
@@ -55,7 +60,7 @@ function checkRateLimits(env: ShopEnv, keys: readonly string[]): void {
   const since = env.now().getTime() - DAY_MS;
   const today = env.tabs
     .readRows('Orders')
-    .filter((row) => (row.source ?? '').trim() === 'storefront' && Date.parse(row.created_at ?? '') >= since).length;
+    .filter((row) => (row.source ?? '').trim() === 'storefront' && !isTestRow(row) && Date.parse(row.created_at ?? '') >= since).length;
   if (today >= PER_DAY) {
     throw new ShopError('RATE_LIMITED', 'We’ve had a lot of orders today. Please try again tomorrow, or contact us directly.');
   }
@@ -135,7 +140,7 @@ function priceLines(
 
 /** Each good's count in the drop, across all its orders so far. */
 function checkDropCounts(env: ShopEnv, drop: Drop, used: ReadonlyMap<Good, number>): void {
-  const ordered = droppedQty(env).get(drop.dropId) ?? {};
+  const ordered = droppedQty(env, testDropIds([drop])).get(drop.dropId) ?? {};
   for (const [good, qty] of used) {
     const cap = drop.goods.find((item) => item.goodId === good.goodId)?.qty ?? null;
     if (cap === null) continue;
@@ -146,11 +151,17 @@ function checkDropCounts(env: ShopEnv, drop: Drop, used: ReadonlyMap<Good, numbe
   }
 }
 
+/** A test drop is open only in test mode, then whatever its dates until it's ended or its pickup day passes (TEST-01). */
+function dropOpen(drop: Drop, today: string, test: boolean): boolean {
+  if (drop.test === true) return test && !drop.ended && drop.pickupDate >= today;
+  return dropState(drop, today) === 'open';
+}
+
 /** The open drop this order is for, checked against its day and pickup-only rule; null for a regular request. */
-function dropFor(input: OrderSubmitInput, drops: readonly Drop[], today: string): Drop | null {
+function dropFor(input: OrderSubmitInput, drops: readonly Drop[], today: string, test: boolean): Drop | null {
   if (!input.dropId) return null;
   const drop = drops.find((candidate) => candidate.dropId === input.dropId);
-  if (!drop || dropState(drop, today) !== 'open') throw new ShopError('CONFLICT', 'This drop isn’t open for orders. Please check the shop page.');
+  if (!drop || !dropOpen(drop, today, test)) throw new ShopError('CONFLICT', 'This drop isn’t open for orders. Please check the shop page.');
   if (input.dueDate !== drop.pickupDate) throw new ShopError('BAD_REQUEST', 'Drop orders are for the drop’s pickup day. Please refresh the page.');
   if (input.fulfillment !== 'pickup') throw new ShopError('BAD_REQUEST', 'Drop orders are for pickup. Please choose pickup.');
   return drop;
@@ -175,16 +186,18 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
   const written = env.withLock(() => {
     const settings = readSettings(env);
     const today = shopToday(env, settings);
-    const keys = contactKeys(env, input.customer);
-    checkRateLimits(env, keys);
+    const test = isTestCode(settings, input.testCode);
+    const keys = test ? [] : contactKeys(env, input.customer);
+    if (!test) checkRateLimits(env, keys);
 
     const others = bookedOrders(env, '');
     const drops = readDrops(env, 'order.submit');
-    const drop = dropFor(input, drops, today);
-    if (!drop && !yes(settings.storefront_requests)) {
+    const drop = dropFor(input, drops, today, test);
+    if (!drop && !test && !yes(settings.storefront_requests)) {
       throw new ShopError('BAD_REQUEST', 'We’re taking orders by message right now. Tap Message to order on any item.');
     }
-    const rules = readRules(env, settings);
+    // Test mode works while the shop is paused, so the baker can try things before opening (TEST-01).
+    const rules = test ? { ...readRules(env, settings), paused: false } : readRules(env, settings);
     // A drop has its own day, so only a pause stops it; lead time, full days and blocked dates are for requests.
     const dateProblem = drop ? (rules.paused ? 'paused' : null) : checkDate(input.dueDate, today, rules, others);
     if (dateProblem) throw new ShopError('UNAVAILABLE_DATE', requestDateText(dateProblem));
@@ -232,21 +245,26 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
       invoice_sent_at: drop ? now : '',
       invoice_first_viewed_at: drop ? now : '',
       drop_id: drop?.dropId ?? '',
+      is_test: test,
       created_at: now,
       updated_at: now,
     });
     replaceItems(env, orderId, lines, input.dueDate, status);
 
-    const soldOut = newlySoldOut(used, input.dueDate, others);
-    changeTotalStock(env, new Map([...used].map(([good, qty]) => [good.goodId, qty])), 'order.submit', orderNumber);
-    for (const key of keys) env.cache.put(key, '1', PER_CONTACT_SECONDS);
-    clearStorefrontCache(env);
-    logLine(env, 'info', 'order.submit', `New ${drop ? `drop order (${drop.name})` : 'request'} ${orderNumber} from ${input.customer.name} on the storefront.`);
+    // A test order uses up no stock, so it never sells anything out (TEST-01).
+    const soldOut = test ? [] : newlySoldOut(used, input.dueDate, others);
+    if (!test) {
+      changeTotalStock(env, new Map([...used].map(([good, qty]) => [good.goodId, qty])), 'order.submit', orderNumber);
+      for (const key of keys) env.cache.put(key, '1', PER_CONTACT_SECONDS);
+      clearStorefrontCache(env);
+    }
+    const kind = drop ? `drop order (${drop.name})` : 'request';
+    logLine(env, 'info', 'order.submit', `New ${test ? `test ${kind}` : kind} ${orderNumber} from ${input.customer.name} on the storefront.`);
     const photoFolder = photosAllowed && input.photos.length > 0 ? orderPhotosFolder(env, orderNumber) : null;
-    return { orderId, orderNumber, orderToken, total: totals?.total ?? null, photoFolder, lines, soldOut, dropName: drop?.name ?? '' };
+    return { orderId, orderNumber, orderToken, total: totals?.total ?? null, photoFolder, lines, soldOut, dropName: drop?.name ?? '', test };
   });
 
-  const { orderId, orderNumber, orderToken, total, photoFolder, lines, soldOut, dropName } = written;
+  const { orderId, orderNumber, orderToken, total, photoFolder, lines, soldOut, dropName, test } = written;
   if (photoFolder) {
     const fileIds = savePhotos(env, photoFolder, orderNumber, input.photos);
     try {
@@ -265,6 +283,7 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
     items: lines.map((line) => ({ qty: line.qty, text: itemText(line) })),
     total,
     dropName,
+    test,
   });
   if (soldOut.length > 0) alertOwner(env, { kind: 'soldOut', goods: soldOut });
   return { orderNumber, total, orderToken };

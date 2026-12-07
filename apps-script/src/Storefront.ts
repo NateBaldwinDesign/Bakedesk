@@ -7,7 +7,7 @@ import { heroIconsOf } from '../../src/logic/heroIcons';
 import { stockLeft } from '../../src/logic/availability';
 import type { Drop } from '../../src/logic/dropContracts';
 import { boxAllergens, boxContentsOf, boxIngredientNames, startsLater } from '../../src/logic/boxes';
-import { dropGood, lockedGoodIds, showingDrop } from '../../src/logic/drops';
+import { dropGood, lockedGoodIds, showingDrop, testDrop, type ShowingDrop } from '../../src/logic/drops';
 import type { Order } from '../../src/logic/model';
 import { boolCell } from '../../src/logic/sheetCells';
 import {
@@ -25,13 +25,14 @@ import {
 import type { BoxLine, GoodRecord, Ingredient } from '../../src/logic/goodsContracts';
 import type { ShopEnv } from './Env';
 import { readBoxContents, readGoods, readIngredients } from './Goods';
-import { droppedQty, dropTheme, readDrops } from './Drops';
+import { droppedQty, dropTheme, readDrops, testDropIds } from './Drops';
 import { bookedOrders, readQuestions } from './OrderEditor';
 import { readRules, shopToday } from './Schedule';
 import { readSettings, shopDisplayName, shopTheme, STOREFRONT_CACHE_KEY } from './Settings';
 import { listCategories, listFaq, listTags } from './SetupData';
 import { storefrontGallery } from './Gallery';
 import { storefrontReviews } from './Reviews';
+import { testModeFor } from './TestMode';
 
 /** The owner chose one minute, so edits typed straight into the Sheet show up soon (P5-T01). */
 export const STOREFRONT_CACHE_SECONDS = 60;
@@ -171,6 +172,12 @@ function dropGoods(
   });
 }
 
+/** In test mode the test drop shows, open, in place of the real one (TEST-01). */
+function dropToShow(drops: readonly Drop[], today: string, test: boolean): ShowingDrop | null {
+  const trying = test ? testDrop(drops, today) : null;
+  return trying ? { drop: trying, state: 'open' } : showingDrop(drops, today);
+}
+
 /**
  * The one drop the storefront is about (DR-01): the open drop, else the next to open, else none. The drop decides what
  * shows (BOX-03): `goods` holds every good that isn't Archived, whatever its status or For sale.
@@ -182,11 +189,13 @@ function publicDrops(
   today: string,
   extras: GoodExtras,
   settings: Record<string, string>,
+  test: boolean,
 ): PublicDrop[] {
-  const showing = showingDrop(drops, today);
+  const showing = dropToShow(drops, today, test);
   if (!showing) return [];
   const { drop, state } = showing;
-  const selling = dropGoods(drop, goods, bookedOrders(env, ''), droppedQty(env).get(drop.dropId) ?? {}, extras);
+  const ordered = droppedQty(env, testDropIds(drops)).get(drop.dropId) ?? {};
+  const selling = dropGoods(drop, goods, bookedOrders(env, ''), ordered, extras);
   const sold = withBoxes(selling, extras, () => state === 'upcoming');
   const onSale = new Set(selling.map((good) => good.goodId));
   return [
@@ -239,7 +248,7 @@ const storefrontSections = (settings: Record<string, string>): StorefrontSection
 });
 
 /** What the request form needs to offer only open days. Counts only, never who ordered. */
-function ordering(env: ShopEnv, settings: Record<string, string>): Ordering {
+function ordering(env: ShopEnv, settings: Record<string, string>, test: boolean): Ordering {
   const today = shopToday(env, settings);
   const days = new Map<string, { orders: number; goods: Record<string, number> }>();
   for (const order of bookedOrders(env, '')) {
@@ -253,18 +262,19 @@ function ordering(env: ShopEnv, settings: Record<string, string>): Ordering {
   }
   return {
     today,
-    rules: readRules(env, settings),
+    // Test mode takes requests even while the shop is paused or requests are off (TEST-01).
+    rules: test ? { ...readRules(env, settings), paused: false } : readRules(env, settings),
     booked: [...days].sort(([a], [b]) => a.localeCompare(b)).map(([date, day]) => ({ date, ...day })),
     questions: readQuestions(env).rows,
     pickupAddress: settings.default_pickup_address ?? '',
     deliveryOn: yes(settings.delivery_on),
-    requestsOn: yes(settings.storefront_requests),
+    requestsOn: test || yes(settings.storefront_requests),
     termsText: settings.terms_text ?? '',
     termsRequired: yes(settings.terms_required),
   };
 }
 
-function buildStorefront(env: ShopEnv): StorefrontData {
+function buildStorefront(env: ShopEnv, test: boolean): StorefrontData {
   const settings = readSettings(env);
   const today = shopToday(env, settings);
   const headerLight = headerLogoLook(settings, settings.header_logo, settings.header_logo_color);
@@ -284,7 +294,7 @@ function buildStorefront(env: ShopEnv): StorefrontData {
   const sold = [...sellable.values()].filter((good) => !locked.has(good.goodId)).map((good) => publicGood(good, extras));
   const goods = withBoxes(sold, extras, (good) => startsLater(good, today));
   const inDrops = new Map(rows.filter((good) => good.status !== 'Archived').map((good) => [good.goodId, good]));
-  const shownDrops = publicDrops(env, drops, inDrops, today, extras, settings);
+  const shownDrops = publicDrops(env, drops, inDrops, today, extras, settings, test);
   const farmstand = publicFarmstand(settings, rows, extras);
   const used = new Set(
     [...goods, ...shownDrops.flatMap((drop) => drop.goods), ...(farmstand?.items.map((item) => item.good) ?? [])].flatMap((good) => [
@@ -311,7 +321,7 @@ function buildStorefront(env: ShopEnv): StorefrontData {
       // The News banner is retired (BANNER-02, D-157): old announcement_* rows stay in the Sheet, unused.
       announcement: '',
       sections: storefrontSections(settings),
-      paused: yes(settings.paused),
+      paused: !test && yes(settings.paused),
       currency: settings.currency || 'USD',
       logoUrl: photoUrl(settings.logo_file_id),
       headerLogoUrl: headerLight.url,
@@ -342,9 +352,10 @@ function buildStorefront(env: ShopEnv): StorefrontData {
       .map(({ faqId, question, answer }) => ({ faqId, question, answer })),
     gallery: storefrontGallery(env),
     reviews: notOff(settings.reviews_on) ? storefrontReviews(env) : [],
-    ordering: ordering(env, settings),
+    ordering: ordering(env, settings, test),
     drops: shownDrops,
     farmstand,
+    testMode: test,
   };
 }
 
@@ -359,10 +370,15 @@ function cachedStorefront(env: ShopEnv): StorefrontData | null {
   }
 }
 
-export function getStorefront(env: ShopEnv): StorefrontData {
+/**
+ * The storefront. With the shop's test link code (TEST-01) it's built fresh in test mode and never cached or
+ * published; a wrong code gets the normal storefront, whose `testMode` false tells the page the link no longer works.
+ */
+export function getStorefront(env: ShopEnv, testCode?: string): StorefrontData {
+  if (testCode !== undefined && testCode !== '' && testModeFor(env, testCode)) return buildStorefront(env, true);
   const hit = cachedStorefront(env);
   if (hit) return hit;
-  const data = buildStorefront(env);
+  const data = buildStorefront(env, false);
   const text = JSON.stringify(data);
   if (text.length <= MAX_CACHED_CHARS) env.cache.put(STOREFRONT_CACHE_KEY, text, STOREFRONT_CACHE_SECONDS);
   return data;

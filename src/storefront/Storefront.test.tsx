@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { notifications } from '@mantine/notifications';
@@ -10,6 +10,7 @@ import type { BoxItem, PublicDrop, PublicGood, StorefrontData } from '../logic/s
 import { Storefront } from './Storefront';
 import { heroFacts } from './StoreHero';
 import { CartSheet } from './RequestSheets';
+import { RequestBar } from './RequestBar';
 import { writeSessionJson } from '../storage';
 
 const SHOP = `AKfycb${'s'.repeat(60)}`;
@@ -716,6 +717,49 @@ describe('Good page and request (P5-T01 part 2, BK-08)', () => {
 });
 
 describe('Request bar (BK-09)', () => {
+  it.each(['light', 'dark'] as const)('keeps toasts above the full cart bar as it resizes and clears the offset on leaving (%s mode)', async (colorScheme) => {
+    let resize: ((entries: ResizeObserverEntry[]) => void) | undefined;
+    const observe = vi.fn();
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: ResizeObserverCallback) {
+        resize = (entries) => callback(entries, this);
+      }
+      observe = observe;
+      disconnect() {}
+      unobserve() {}
+    });
+    const { unmount } = renderWithProviders(
+      <MemoryRouter>
+        <RequestBar
+          data={cookieShop()}
+          cart={[{ goodId: 'g1', qty: 1, itemNote: '' }]}
+          onCartChange={() => {}}
+          dropCart={[]}
+          onDropCartChange={() => {}}
+        />
+      </MemoryRouter>,
+      { colorScheme, accent: '#2255AA' },
+    );
+    const bar = screen.getByRole('region', { name: 'Your cart and orders' });
+    expect(observe).toHaveBeenCalledWith(bar, { box: 'border-box' });
+    for (const height of [80, 168, 300]) {
+      const entry: ResizeObserverEntry = {
+        target: bar,
+        contentRect: new DOMRect(0, 0, 390, height - 35),
+        borderBoxSize: [{ inlineSize: 390, blockSize: height }],
+        contentBoxSize: [{ inlineSize: 390, blockSize: height - 35 }],
+        devicePixelContentBoxSize: [],
+      };
+      act(() => {
+        if (!resize) throw new Error('The cart bar must observe its height');
+        resize([entry]);
+      });
+      await waitFor(() => expect(document.documentElement.style.getPropertyValue('--bd-cart-bar-height')).toBe(`${height}px`));
+    }
+    unmount();
+    expect(document.documentElement.style.getPropertyValue('--bd-cart-bar-height')).toBe('');
+  });
+
   it.each(['light', 'dark'] as const)('shows each good as one row, with a small photo when it has one (%s mode)', async (colorScheme) => {
     const goods = [
       good({ goodId: 'p', name: 'Pecan pie', imageUrl: 'https://lh3.googleusercontent.com/d/pie' }),
@@ -769,6 +813,7 @@ describe('Request bar (BK-09)', () => {
     await userEvent.click(within(bar).getByRole('button', { name: 'Cancel your order' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Cancel your order?' })).getByRole('button', { name: 'Yes, cancel it' }));
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Your cart' })).not.toBeInTheDocument());
+    expect(document.documentElement.style.getPropertyValue('--bd-cart-bar-height')).toBe('');
     const saved = Array.from({ length: window.sessionStorage.length }, (_, index) => window.sessionStorage.getItem(window.sessionStorage.key(index) ?? ''));
     expect(saved.join()).not.toContain('g1');
   });

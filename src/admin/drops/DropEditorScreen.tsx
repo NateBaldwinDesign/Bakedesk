@@ -162,6 +162,11 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
           />
           <DropPhoto shopId={shopId} dropId={saved?.dropId ?? ''} name={form.values.name} photoUrl={saved?.photoUrl ?? ''} />
         </Stack>
+        <Switch
+          label="Test drop"
+          description="Only you see it, through your test link on the Drops screen. Customers can’t see or order from it. Turn this off when it’s ready to go live."
+          {...form.getInputProps('test', { type: 'checkbox' })}
+        />
         <Stack gap="sm">
           <SimpleGrid cols={{ base: 1, sm: 3 }}>
             <TextInput label="Orders open" type="date" {...form.getInputProps('opensOn')} />

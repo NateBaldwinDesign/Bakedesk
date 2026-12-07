@@ -6,6 +6,7 @@ import {
   editorDataSchema,
   orderDetailSchema,
   ordersAddPaymentDataSchema,
+  ordersDeleteTestsDataSchema,
   ordersListDataSchema,
   ordersSaveDataSchema,
   orderStatusDataSchema,
@@ -114,3 +115,7 @@ export function emailNote(result: EmailResult | undefined, what: string): string
 
 /** The site's home address (not the current page), so the shop script can put links in emails (D-136). */
 export const siteUrl = () => `${window.location.origin}${import.meta.env.BASE_URL}`;
+
+/** Deletes every test order with its items and payments (TEST-01). */
+export const deleteTestOrders = async (shopId: string) =>
+  (await adminCall(shopId, 'orders.deleteTests', { schema: ordersDeleteTestsDataSchema })).data;

@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import type { EmailsTestData } from '../../src/logic/alertContracts';
-import { emailLookFrom, oneLine, previewEmail, type EmailContent, type EmailLook } from '../../src/logic/email';
+import { emailLookFrom, oneLine, previewEmail, testOrderLook, type EmailContent, type EmailLook } from '../../src/logic/email';
 import type { EmailResult } from '../../src/logic/orderContracts';
 import type { ShopEnv } from './Env';
 import { readSettings, shopTheme } from './Settings';
@@ -31,6 +31,10 @@ const emailAddress = z.string().trim().email().max(200);
 
 /** The shop's email look: its theme (both color schemes), its Emails choices, logo and contact details. */
 export const emailLook = (env: ShopEnv, settings: Record<string, string>): EmailLook => emailLookFrom(shopTheme(env, settings).roles, settings);
+
+/** The shop's email look for one order: a test order's emails say so (TEST-01). */
+export const orderEmailLook = (env: ShopEnv, settings: Record<string, string>, order: { is_test: boolean }): EmailLook =>
+  order.is_test ? testOrderLook(emailLook(env, settings)) : emailLook(env, settings);
 
 /** Sends one customer email and logs it. A problem never stops the change the baker made; it's reported instead. */
 export function emailCustomer(env: ShopEnv, address: string, look: EmailLook, content: EmailContent, what: string): EmailResult {

@@ -223,8 +223,17 @@ export const storefrontDataSchema = z.object({
   drops: z.array(publicDropSchema).optional(),
   /** The farmstand (FS-01, D-155); null when the baker has it off or it has no goods, and for older shop scripts. */
   farmstand: publicFarmstandSchema.nullable().default(null),
+  /** True only when the shop script accepted the test link's code (TEST-01). Older scripts and the published copy say false. */
+  testMode: z.boolean().optional(),
 });
 export type StorefrontData = z.infer<typeof storefrontDataSchema>;
+
+/** The longest test link code the script reads (TEST-01); real codes are 32 characters. */
+export const TEST_CODE_MAX = 64;
+const testCodeSchema = z.string().trim().max(TEST_CODE_MAX).optional();
+
+/** storefront.get: an optional test link code (TEST-01). Anything else is ignored, so older pages keep working. */
+export const storefrontGetPayload = z.object({ testCode: testCodeSchema }).catch({});
 
 /* ---------- order.submit ---------- */
 
@@ -296,6 +305,8 @@ export const orderSubmitPayload = z.object({
   elapsedMs: z.number().nonnegative(),
   /** Set when ordering from a drop (BK-02): the order is for its pickup day and paid straight away. */
   dropId: z.string().max(64).optional(),
+  /** The test link code (TEST-01). Only the shop script decides whether it makes a test order. */
+  testCode: testCodeSchema,
 });
 export type OrderSubmitInput = z.infer<typeof orderSubmitPayload>;
 

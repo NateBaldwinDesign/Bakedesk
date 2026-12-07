@@ -150,8 +150,10 @@ export function cancelOrder(payload: unknown, env: ShopEnv): InvoiceData {
       throw new ShopError('BAD_REQUEST', 'This order can’t be canceled here anymore. Please contact the shop.');
     }
     writeOrder(env, order, 'Canceled', { canceled_by_customer_at: env.now().toISOString() });
-    const held = heldQty(env, order.order_id);
-    changeTotalStock(env, new Map([...held].map(([goodId, qty]) => [goodId, -qty])), 'invoice.cancel', order.order_number);
+    if (!order.is_test) {
+      const held = heldQty(env, order.order_id);
+      changeTotalStock(env, new Map([...held].map(([goodId, qty]) => [goodId, -qty])), 'invoice.cancel', order.order_number);
+    }
     logLine(env, 'info', 'invoice.cancel', `The customer canceled order ${order.order_number} from their order page.`);
     return invoiceData(env, findByToken(env, token));
   });

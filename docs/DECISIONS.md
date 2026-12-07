@@ -1475,3 +1475,14 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:** the browser loads the logo straight from Google's image server (`lh3.googleusercontent.com`, which allows pages to read it), draws it centered on a 180 px square in the default light background (the same size and margin as the built-in icon), and uses that PNG as the Home Screen icon. The tab icon still uses the Drive link. If drawing fails, the built-in icon from `brand/icon-source.png` stays.
 - **Limits:** the installed-app icon on Android and desktop comes from the web app manifest, which is fixed when the site is built, so it stays the built-in round logo.
 - **Date:** 2026-12-10
+
+## D-174 Test mode on the live site, opened by a secret link (TEST-01)
+- **Decision:** no separate staging site or service. The live site has a hidden test mode, turned on by a secret link (`#/?test=CODE`) that works without sign-in on any phone. The code is a 32-character random value saved as the private `test_link_code` setting; making a new one stops the old link.
+- **What test mode does:** shows drops marked Test (always open until pickup day or ended), takes requests even when storefront requests are off or the shop is paused, and skips the abuse limits. Every order made this way is saved with `is_test` TRUE.
+- **Test orders:** real orders with real invoices, order pages and emails, each email starting with a Test order note. They are left out of stock, reports, prints, schedule counts, the calendar, reminders, auto-complete and the daily limit. **Delete test orders** removes them with their items and payments when the baker asks (her own test data only).
+- **Going live:** turn off the drop's Test switch.
+- **Where:** the Test link card is on the Drops screen (not Settings), next to the drops it is for.
+- **Security:** the code is only returned to signed-in admins; the shop script checks it with a constant-time compare and refuses codes shorter than 24 characters. A wrong or old code just shows the normal storefront. The published storefront copy never includes test drops.
+- **Known limit:** test orders still add the customer to the Customers tab.
+- **Date:** 2026-12-08
+

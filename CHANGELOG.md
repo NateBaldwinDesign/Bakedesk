@@ -1,5 +1,10 @@
 # Changelog
 
+## Shop script 0.78.0
+
+- **Test mode.** Turn on **Test drop** on a drop to hide it from customers. Open the **Test link** on the Drops screen on any phone to see test drops and place test orders, even while requests are off. Test orders send real invoices and emails marked **Test order**, but stay out of your stock, reports and prints. **Delete test orders** on the Orders list clears them. Turn the drop's Test switch off to go live (TEST-01, D-174).
+- Paste the new script, run `setup` (adds the Test columns), then update the existing deployment (**Deploy > Manage deployments > Edit > New version**). No new permissions are needed.
+
 ## Shop script 0.77.0
 
 - **Settings > Brand** has a new **Business details** box for things like your cottage food license number, your LLC name or a notice your state asks you to show. It appears in small print at the bottom of your storefront, one item per line (BRAND-DETAILS-01, D-170).

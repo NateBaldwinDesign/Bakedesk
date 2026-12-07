@@ -161,3 +161,33 @@ describe('OrdersScreen', () => {
     await waitFor(() => expect(setAppBadge).toHaveBeenCalledWith(2));
   });
 });
+
+describe('Test orders (TEST-01)', () => {
+  it.each(['light', 'dark'] as const)('tags test orders and deletes them after asking (%s)', async (colorScheme) => {
+    let deleted = false;
+    const shop = stubShop({
+      ping: PING,
+      'orders.list': () => ok(list({ orders: deleted ? [summary()] : [summary(), summary({ orderId: 'o2', customerName: 'Tess', isTest: true })] })),
+      'orders.deleteTests': () => {
+        deleted = true;
+        return ok({ deleted: 1 });
+      },
+    });
+    renderScreen({ colorScheme });
+    const card = await screen.findByRole('link', { name: 'Order 1001, Tess' });
+    expect(within(card).getByText('Test order')).toBeInTheDocument();
+    expect(within(screen.getByRole('link', { name: 'Order 1001, Ada Baker' })).queryByText('Test order')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete test orders' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete test orders' }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Order 1001, Tess' })).not.toBeInTheDocument());
+    expect(sentRequests(shop).some((r) => r.action === 'orders.deleteTests')).toBe(true);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Delete test orders' })).not.toBeInTheDocument());
+  });
+
+  it('hides Delete test orders when there are no test orders', async () => {
+    stubShop({ ping: PING, 'orders.list': ok(list()) });
+    renderScreen();
+    await screen.findByRole('link', { name: 'Order 1001, Ada Baker' });
+    expect(screen.queryByRole('button', { name: 'Delete test orders' })).not.toBeInTheDocument();
+  });
+});

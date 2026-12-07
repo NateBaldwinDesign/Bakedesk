@@ -29,7 +29,7 @@ export function reportOrders(payload: unknown, env: ShopEnv): ReportsOrdersData 
   const labels = printLabels(env);
   const orders = read.rows.flatMap((row): PrintOrder[] => {
     const dueDate = row.due_date;
-    if (dueDate === null || dueDate < from || dueDate > to || row.status === 'Canceled') return [];
+    if (dueDate === null || dueDate < from || dueDate > to || row.status === 'Canceled' || row.is_test) return [];
     return [
       {
         orderId: row.order_id,

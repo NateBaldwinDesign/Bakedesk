@@ -9,6 +9,7 @@ import type { DropTheme } from '../logic/contracts';
 import { storefrontDataSchema, type StorefrontData } from '../logic/storefrontContracts';
 import { readJson, writeJson } from '../storage';
 import { saveShopTheme, useDropTheme } from '../theme/ShopThemeProvider';
+import { testLinkExpired, useTestMode } from './testMode';
 
 export const storefrontKey = (shopId: string) => ['storefront', shopId];
 
@@ -27,8 +28,9 @@ export const STOREFRONT_SAFETY_MS = 5 * 60_000;
 export const PUBLISHED_CHECK_MS = 10_000;
 export const PUBLISHED_SAFETY_MS = 60_000;
 
-export const fetchStorefront = async (shopId: string, signal?: AbortSignal) =>
-  (await callShop(shopId, 'storefront.get', { schema: storefrontDataSchema, signal })).data;
+/** With a test code, the shop answers with test drops open and requests on (TEST-01). */
+export const fetchStorefront = async (shopId: string, signal?: AbortSignal, testCode?: string) =>
+  (await callShop(shopId, 'storefront.get', { schema: storefrontDataSchema, signal, ...(testCode ? { payload: { testCode } } : {}) })).data;
 
 /** How long the menu saved on a customer's device is shown while the live one loads (STORE-FAST-01). */
 export const STOREFRONT_COPY_MAX_AGE = 7 * 24 * 60 * 60_000;
@@ -94,17 +96,21 @@ function usePublishedMenu(shopId: string, projectId: string | null): PublishedMe
 }
 
 /** `projectId` is the baker's Firebase project with the published menu copy (STORE-FAST-01); null skips it. */
-export function useStorefront(shopId: string, projectId: string | null = FIREBASE_PROJECT_ID) {
+export function useStorefront(shopId: string, publishedProjectId: string | null = FIREBASE_PROJECT_ID) {
+  // In test mode, only the shop's own answer is used: the saved and published copies are the customers' menu (TEST-01).
+  const testCode = useTestMode().code;
+  const projectId = testCode === null ? publishedProjectId : null;
   const query = useQuery({
-    queryKey: storefrontKey(shopId),
+    queryKey: testCode === null ? storefrontKey(shopId) : [...storefrontKey(shopId), 'test', testCode],
     queryFn: async ({ signal }) => {
+      if (testCode !== null) return fetchStorefront(shopId, signal, testCode);
       const data = await fetchStorefront(shopId, signal);
       saveStorefrontCopy(shopId, data, Date.now());
       return data;
     },
     // Show the menu saved on this device at once; the live check below replaces it in a few seconds.
-    initialData: () => readStorefrontCopy(shopId, Date.now())?.data,
-    initialDataUpdatedAt: () => readStorefrontCopy(shopId, Date.now())?.savedAt,
+    initialData: () => (testCode === null ? readStorefrontCopy(shopId, Date.now())?.data : undefined),
+    initialDataUpdatedAt: () => (testCode === null ? readStorefrontCopy(shopId, Date.now())?.savedAt : undefined),
     // Always check on load. Without a published copy, keep checking so the baker's saves show up without a reload
     // (D-114); with one, the copy brings changes and this slow check is only a safety net (FB-00b).
     staleTime: 0,
@@ -122,6 +128,10 @@ export function useStorefront(shopId: string, projectId: string | null = FIREBAS
     // Saved at its publish time, in this device's terms, so a newer published copy still wins next visit.
     if (showPublished && published) saveStorefrontCopy(shopId, published.data, published.publishedAt - serverClockOffset());
   }, [shopId, showPublished, published]);
+  const turnedDown = testCode !== null && query.data !== undefined && query.data.testMode !== true;
+  useEffect(() => {
+    if (turnedDown) testLinkExpired();
+  }, [turnedDown]);
   const theme = data?.theme;
   useEffect(() => {
     if (theme) saveShopTheme(shopId, theme);

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type Dispatch, type SetStateAction } from 'react';
+import { lazy, Suspense, useLayoutEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { Affix, Box, Button, getDefaultZIndex, Group, Stack, Text, Transition } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
 import { Link } from 'react-router';
@@ -76,7 +76,7 @@ export function RequestBar({
 }) {
   const [open, setOpen] = useState<Row['kind'] | null>(null);
   const [cancelling, setCancelling] = useState<Row | null>(null);
-  const { ref, height } = useElementSize();
+  const { ref, height } = useElementSize({ box: 'border-box' });
   const paused = data.shop.paused;
   const estimate = cartEstimate(cartLines(cart, data.goods));
   const orderDrop = cartDrop(data.drops ?? [], dropCart);
@@ -112,6 +112,15 @@ export function RequestBar({
   const [shown, setShown] = useState({ key: rowsKey, rows });
   if (rows.length > 0 && rowsKey !== shown.key) setShown({ key: rowsKey, rows });
 
+  const hasRows = rows.length > 0;
+  useLayoutEffect(() => {
+    if (!hasRows) return;
+    document.documentElement.style.setProperty('--bd-cart-bar-height', `${height}px`);
+    return () => {
+      document.documentElement.style.removeProperty('--bd-cart-bar-height');
+    };
+  }, [height, hasRows]);
+
   const empty = (kind: Row['kind']) => (kind === 'drop' ? onDropCartChange([]) : onCartChange([]));
 
   return (
@@ -120,8 +129,8 @@ export function RequestBar({
       <Affix position={{ bottom: 0, left: 0, right: 0 }} zIndex={getDefaultZIndex('app')}>
         <Transition transition="slide-up" mounted={rows.length > 0}>
           {(transitionStyles) => (
-            <Box component="section" aria-label="Your cart and orders" className={classes.requestBar} style={transitionStyles}>
-              <Stack ref={ref} gap={0} w="100%">
+            <Box ref={ref} component="section" aria-label="Your cart and orders" className={classes.requestBar} style={transitionStyles}>
+              <Stack gap={0} w="100%">
                 {shown.rows.map((row) => (
                   <BarRow key={row.kind} row={row} onView={() => setOpen(row.kind)} onCancel={() => setCancelling(row)} />
                 ))}

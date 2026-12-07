@@ -73,3 +73,8 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Farmstand banner** | The thin strip at the top of the storefront that says "Farmstand is currently open!" or "Farmstand is closed, come back soon!" and jumps to the Farmstand section when tapped. It replaced the News banner; the baker can't write her own banner (D-157). | `FarmstandBanner`, `farmstandBannerText` |
 | **Now taking orders** | The badge in the drop hero while a drop is open (D-157). | `DropHero` |
 | **Visible sections** | The switches under **Settings > Storefront content** that show or hide each storefront section: Coming soon drop, Featured items, Menu, Farmstand, About, Reviews, Gallery, Policies, FAQ and Special request panel. Each section's own page has the same **Show on storefront** switch. The hero and footer always show (D-158). | `VisibleSections`, `SectionSwitch`, `section_*_on` |
+| **Test link** | The secret storefront address on the Drops screen that turns on test mode. Making a new one stops the old one (TEST-01, D-174). | `TestLinkCard` |
+| **Test mode** | The storefront as seen through the test link: test drops are open and requests always work. A notice says so, with Leave test mode. | `TestModeNotice` |
+| **Test drop** | A drop with its Test switch on. Only test mode shows it. Turn the switch off to go live. | `drop.test` |
+| **Test order** | An order placed in test mode. It sends real emails marked Test order but stays out of stock, reports and prints. Delete test orders removes them. | `order.isTest` |
+

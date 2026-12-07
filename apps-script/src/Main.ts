@@ -59,6 +59,8 @@ import {
 } from './SetupData';
 import { submitOrder } from './OrderSubmit';
 import { getStorefront } from './Storefront';
+import { storefrontGetPayload } from '../../src/logic/storefrontContracts';
+import { deleteTestOrders, newTestLink } from './TestMode';
 import { cancelOrder, getInvoice, markSent } from './Invoice';
 import { runBackup } from './Backups';
 import { markReminded } from './Reminders';
@@ -67,7 +69,7 @@ import { checkConflict } from './Conflicts';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.77.0';
+export const SCRIPT_VERSION = '0.78.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -84,7 +86,7 @@ const PUBLIC_ACTIONS: Record<string, Handler> = {
   }),
   'auth.login': login,
   'auth.pairRedeem': redeemPairCode,
-  'storefront.get': (_payload, env) => getStorefront(env),
+  'storefront.get': (payload, env) => getStorefront(env, storefrontGetPayload.parse(payload ?? {}).testCode),
   'order.submit': submitOrder,
   'message.send': sendMessage,
   'review.submit': submitReview,
@@ -106,6 +108,7 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'setup.run': (_payload, env) => runSetup(env, SCRIPT_VERSION),
   'settings.get': (_payload, env) => getSettings(env),
   'settings.save': (payload, env) => saveSettings(payload, env),
+  'settings.newTestLink': (payload, env) => newTestLink(payload, env),
   'settings.uploadLogo': (payload, env) => uploadLogo(payload, env),
   'settings.removeLogo': (payload, env) => removeLogo(payload, env),
   'settings.uploadHeaderLogo': (payload, env) => uploadHeaderLogo(payload, env),
@@ -175,6 +178,7 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'orders.sendInvoice': (payload, env) => sendInvoice(payload, env),
   'orders.paymentNotReceived': (payload, env) => paymentNotReceived(payload, env),
   'orders.markReminded': (payload, env) => markReminded(payload, env),
+  'orders.deleteTests': (payload, env) => deleteTestOrders(payload, env),
   'reports.orders': (payload, env) => reportOrders(payload, env),
   'system.checkUpdate': (_payload, env) => checkUpdate(env, SCRIPT_VERSION),
 };

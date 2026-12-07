@@ -3,6 +3,7 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
 import { dropsListDataSchema, type DropsListData, type DropsSaveInput, type DropsUploadPhotoInput } from '../../logic/dropContracts';
 import { dropState, holdingDrop, type DropState } from '../../logic/drops';
+import { settingsDataSchema } from '../../logic/contracts';
 import { adminCall } from '../auth/authApi';
 
 export const dropsKey = (shopId: string) => ['drops', shopId] as const;
@@ -50,3 +51,6 @@ export const removeDropPhoto = async (shopId: string, dropId: string) =>
 
 /** An older shop script doesn't know drops yet. */
 export const needsScriptUpdate = (error: unknown) => error instanceof ApiError && error.code === 'NOT_FOUND';
+
+/** Makes a new test link code, so older test links stop working (TEST-01). Replies with all settings. */
+export const newTestLink = async (shopId: string) => (await adminCall(shopId, 'settings.newTestLink', { schema: settingsDataSchema })).data;

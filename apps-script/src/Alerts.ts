@@ -26,6 +26,8 @@ export type OwnerAlert =
       total: number | null;
       /** Set for an order from a drop (BK-02): it's already invoiced, not waiting for review. */
       dropName?: string;
+      /** A test order from the test link (TEST-01). */
+      test?: boolean;
     }
   | { kind: 'viewed'; orderId: string; orderNumber: string; customerName: string }
   | { kind: 'paymentSent'; orderId: string; orderNumber: string; customerName: string; method: PaymentMethod; note: string }
@@ -50,7 +52,8 @@ function message(alert: OwnerAlert): Message {
     case 'request': {
       const day = longDay(alert.dueDate);
       const drop = alert.dropName ?? '';
-      const what = drop === '' ? 'order request' : 'drop order';
+      const kind = drop === '' ? 'order request' : 'drop order';
+      const what = alert.test === true ? `test ${kind}` : kind;
       return {
         subject: `New ${what} ${alert.orderNumber} for ${day}`,
         layout: {

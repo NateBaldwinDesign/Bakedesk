@@ -259,3 +259,42 @@ describe('Drop hero icons in the editor (SF-HEROICONS-01)', () => {
     );
   });
 });
+
+describe('Test mode on the Drops page (TEST-01)', () => {
+  const CODE = 'c'.repeat(32);
+
+  it.each(['light', 'dark'] as const)('marks test drops and shows the test link to copy (%s)', async (colorScheme) => {
+    stubShop({ 'drops.list': ok(list([{ ...drop, test: true }])), 'settings.get': ok(shopSettings({ test_link_code: CODE })) });
+    renderAt('/admin/schedule/drops', { colorScheme });
+    expect(await screen.findByText('Test')).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(`#/\\?test=${CODE}$`))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy test link' })).toBeInTheDocument();
+  });
+
+  it('makes a test link, and a new one only after asking', async () => {
+    const NEW = 'n'.repeat(32);
+    const codes = [CODE, NEW];
+    stubShop({
+      'drops.list': ok(list()),
+      'settings.get': ok(shopSettings({})),
+      'settings.newTestLink': () => ok(shopSettings({ test_link_code: codes.shift() ?? '' })),
+    });
+    renderAt('/admin/schedule/drops');
+    await userEvent.click(await screen.findByRole('button', { name: 'Make a test link' }));
+    expect(await screen.findByText(new RegExp(`test=${CODE}$`))).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Make a new link' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Make a new link' }));
+    expect(await screen.findByText(new RegExp(`test=${NEW}$`))).toBeInTheDocument();
+  });
+
+  it('saves the Test drop switch', async () => {
+    const shop = stubShop({ 'drops.list': ok(list([])), 'goods.list': ok(goods), 'drops.save': ok(list()) });
+    renderAt('/admin/schedule/drops/new');
+    await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), 'Trial run');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /^Add a good/ }), 'g1');
+    await userEvent.click(screen.getByRole('switch', { name: /Test drop/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save drop' }));
+    expect(await screen.findByText('Drop saved')).toBeInTheDocument();
+    expect(sentRequests(shop).find((r) => r.action === 'drops.save')?.payload).toMatchObject({ name: 'Trial run', test: true });
+  });
+});

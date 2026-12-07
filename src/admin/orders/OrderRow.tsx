@@ -46,6 +46,11 @@ export function OrderRow({ order }: { order: OrderSummary }) {
             <Text size="sm" fw={500}>
               {balanceText(order)}
             </Text>
+            {order.isTest === true && (
+              <Badge color={STATUS_COLOR.warning} variant="outline">
+                Test order
+              </Badge>
+            )}
             {order.customerMarkedPaid && (
               <Badge color={STATUS_COLOR.warning} variant="outline">
                 Says they paid

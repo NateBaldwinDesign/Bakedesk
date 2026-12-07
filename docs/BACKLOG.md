@@ -21,6 +21,15 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### TEST-01 Test mode: try drops and orders before customers can ✅ Done
+- **Goal:** the baker can open a secret test link on any phone, see test drops and place real test orders (invoices, order pages and emails all work) without customers seeing anything.
+- **Spec files:** Sections 4, 5, 6, 10 and 12; D-174.
+- **Skills:** sheet-schema-change, shared-logic-tdd, apps-script-endpoint, storefront-and-invoice, mantine-ui, admin-screen, security-review, release-and-report.
+- **Done:** new `is_test` columns in Drops and Orders and a private `test_link_code` setting (schema 15, script 0.78.0). A **Test drop** switch on each drop; a **Test link** card on the Drops screen (copy, or make a new one so the old one stops working). The link `#/?test=CODE` turns on test mode for that browser tab: test drops are open, requests work even while turned off or paused, and abuse limits are skipped. Test orders are tagged **Test order**, kept out of stock, reports, prints, schedule counts, the calendar and reminders, and every customer email starts with a test note. **Delete test orders** on the Orders list removes them with their items and payments.
+- **Verification:** `npm run verify` passed (173 files, 2,085 tests). New tests: `apps-script/src/TestMode.test.ts`, `drops.test.ts`, `email.test.ts`, `storefrontApi.test.tsx`, `TestModeNotice.test.tsx`, `Drops.test.tsx`, `OrdersScreen.test.tsx`, `OrderDetailScreen.test.tsx`.
+- **Known limit:** a test order still adds or updates the customer on the Customers tab.
+- **Human check:** paste script 0.78.0, run `setup`, redeploy; then on iPhone (light and dark) make a test drop, open the test link, place a test order, send its invoice, record a payment and check the emails say Test order; turn the drop's Test switch off to go live; delete the test orders.
+
 ### UPDATE-02 Cover the app while a new version downloads ✅ Done
 - **Goal:** reopening the app or an old tab never reloads under the baker's hands while she is editing.
 - **Spec files:** D-055, D-057, D-136, D-172.

@@ -37,7 +37,7 @@ export function dropGood<T extends Good>(good: T, item: DropItem): T {
 export function lockedGoodIds(drops: readonly Drop[], today: string): Set<string> {
   const locked = new Set<string>();
   for (const drop of drops) {
-    if (dropState(drop, today) === 'closed') continue;
+    if (drop.test === true || dropState(drop, today) === 'closed') continue;
     for (const item of drop.goods) locked.add(item.goodId);
   }
   return locked;
@@ -45,7 +45,7 @@ export function lockedGoodIds(drops: readonly Drop[], today: string): Set<string
 
 /** The upcoming or open drop that holds a good (BOX-03): it sets the good's status, sale and dates until it's over. */
 export function holdingDrop<D extends Drop>(drops: readonly D[], goodId: string, today: string): D | null {
-  return drops.find((drop) => dropState(drop, today) !== 'closed' && drop.goods.some((item) => item.goodId === goodId)) ?? null;
+  return drops.find((drop) => drop.test !== true && dropState(drop, today) !== 'closed' && drop.goods.some((item) => item.goodId === goodId)) ?? null;
 }
 
 /** One drop at a time (DR-01): two drops overlap when either opens on or before the other's pickup day. */
@@ -60,9 +60,18 @@ export interface ShowingDrop {
 
 /** The drop the storefront is about (DR-01): an open one first, else the next to open, else none. */
 export function showingDrop(drops: readonly Drop[], today: string): ShowingDrop | null {
-  const bySoonest = [...drops].sort((a, b) => a.opensOn.localeCompare(b.opensOn) || a.pickupDate.localeCompare(b.pickupDate));
+  const bySoonest = drops.filter((drop) => drop.test !== true).sort((a, b) => a.opensOn.localeCompare(b.opensOn) || a.pickupDate.localeCompare(b.pickupDate));
   const open = bySoonest.find((drop) => dropState(drop, today) === 'open');
   if (open) return { drop: open, state: 'open' };
   const upcoming = bySoonest.find((drop) => dropState(drop, today) === 'upcoming');
   return upcoming ? { drop: upcoming, state: 'upcoming' } : null;
+}
+
+/**
+ * The drop test mode shows (TEST-01): the test drop with the latest pickup that isn't ended or past. In test mode it's
+ * always open, whatever its open and close dates, so the baker can try it before it starts.
+ */
+export function testDrop<D extends Drop>(drops: readonly D[], today: string): D | null {
+  const usable = drops.filter((drop) => drop.test === true && !drop.ended && drop.pickupDate >= today);
+  return usable.sort((a, b) => b.pickupDate.localeCompare(a.pickupDate))[0] ?? null;
 }

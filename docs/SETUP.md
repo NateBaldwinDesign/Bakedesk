@@ -341,3 +341,12 @@ The domain change alone does not require replacing your Apps Script code, runnin
 **Owner checks:** check the storefront, an existing customer order link and baker sign-in in Safari and the new iPhone Home Screen app, in light and dark mode. Check larger text and the notch/home-bar spacing. Confirm `https://natebaldw.in/` still shows the personal website. Check new alert and calendar links use the shop domain; old links already sent to customers are not rewritten by this change.
 
 Sources: [GitHub project-specific custom domains](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/about-custom-domains-and-github-pages), [GitHub domain and HTTPS setup](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site), [GoDaddy CNAME records](https://www.godaddy.com/help/add-a-cname-record-19236).
+
+### 🔧 Test drops and orders before customers see them (script 0.78.0)
+1. Paste the new shop script, run `setup` once (it adds the Test columns), then update the deployment (**Deploy > Manage deployments > Edit > New version**).
+2. In the admin, open **Drops**. Under **Test link**, tap **Make a test link**, then **Copy test link**. Keep it private; anyone with it can place test orders.
+3. Make a drop and turn on **Test drop**. Customers can't see it.
+4. Open the test link on your phone. A **Test mode** notice shows at the top. Order from the test drop, or send a regular request even if requests are turned off.
+5. Test orders show **Test order** in Orders. Send the invoice and record a payment as usual; the emails start with a test note. Nothing comes out of your stock, reports or prints.
+6. When it looks right, turn **Test drop** off. The drop goes live on its dates.
+7. On the Orders list, tap **Delete test orders** to clear them. To stop an old test link working, tap **Make a new link**.

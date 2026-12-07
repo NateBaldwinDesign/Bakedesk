@@ -16,6 +16,7 @@ import {
   storefrontKey,
   useStorefront,
 } from './storefrontApi';
+import { readTestCode, resetTestMode, testCodeFromHash } from './testMode';
 
 /** A stand-in for the Firebase listener, so tests never connect: `send` delivers a copy, `fail` reports it can't listen. */
 const live = vi.hoisted(() => ({
@@ -234,5 +235,51 @@ describe('the menu saved on the device (STORE-FAST-01)', () => {
 
     window.localStorage.setItem(`bakedesk:storefront-copy:${SHOP}`, JSON.stringify({ savedAt: now, data: { shop: 'broken' } }));
     expect(readStorefrontCopy(SHOP, now)).toBeNull();
+  });
+});
+
+describe('test mode (TEST-01)', () => {
+  const CODE = 'T'.repeat(32);
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.location.hash = '';
+    resetTestMode();
+  });
+  const wrapper = ({ children }: { children: ReactNode }) => {
+    const client = createQueryClient();
+    client.setDefaultOptions({ queries: { retry: false } });
+    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  };
+  const answer = (testMode: boolean) =>
+    vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(() =>
+      Promise.resolve(Response.json({ ...ok({ ...olderSavedCopy, testMode }), version: '0.78.0', serverTime: new Date().toISOString() })),
+    );
+
+  it('reads the code from the test link', () => {
+    expect(testCodeFromHash(`#/?test=${CODE}`)).toBe(CODE);
+    expect(testCodeFromHash(`#/menu?good=g1&test=${CODE}`)).toBe(CODE);
+    expect(testCodeFromHash('#/?test=short')).toBeNull();
+    expect(testCodeFromHash('#/')).toBeNull();
+  });
+
+  it('sends the code, skips the copies customers see and doesn’t save the test menu', async () => {
+    window.location.hash = `#/?test=${CODE}`;
+    saveStorefrontCopy(SHOP, storefrontDataSchema.parse(olderSavedCopy), Date.now());
+    const fetch = answer(true);
+    vi.stubGlobal('fetch', fetch);
+    const { result } = renderHook(() => useStorefront(SHOP, 'bakedesk-374e2'), { wrapper });
+    expect(result.current.isPending).toBe(true);
+    await waitFor(() => expect(result.current.data?.testMode).toBe(true));
+    expect(fetch.mock.calls.map(([url]) => url).some((url) => url.includes('firestore'))).toBe(false);
+    expect(String(fetch.mock.calls[0]?.[1]?.body)).toContain(CODE);
+    expect(readTestCode()).toBe(CODE);
+    expect(readStorefrontCopy(SHOP, Date.now())?.data.testMode).not.toBe(true);
+  });
+
+  it('leaves test mode when the shop turns the code down', async () => {
+    window.location.hash = `#/?test=${CODE}`;
+    vi.stubGlobal('fetch', answer(false));
+    renderHook(() => useStorefront(SHOP, null), { wrapper });
+    await waitFor(() => expect(readTestCode()).toBeNull());
   });
 });

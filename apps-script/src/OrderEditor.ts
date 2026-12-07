@@ -21,7 +21,7 @@ import { amountDueNow } from '../../src/logic/invoice';
 import { orderChanges } from '../../src/logic/orderChanges';
 import { ShopError, type ShopEnv } from './Env';
 import { readGoods as readGoodRecords } from './Goods';
-import { emailCustomer, emailLook, orderLink, updatedInvoiceEmail } from './Notify';
+import { emailCustomer, orderEmailLook, orderLink, updatedInvoiceEmail } from './Notify';
 import { findOrder, itemsByOrder, orderRow, type OrderRow } from './Orders';
 import { newInvoiceToken } from './Payments';
 import { readRules, shopToday } from './Schedule';
@@ -110,7 +110,8 @@ export function depositRule(settings: Record<string, string>): DepositRule {
 export function bookedOrders(env: ShopEnv, skipId: string): Order[] {
   const items = itemsByOrder(env);
   return readTable(env, 'Orders', orderRow)
-    .rows.filter((row): row is OrderRow & { due_date: string } => row.order_id !== skipId && row.due_date !== null)
+    // Test orders never use up stock or a day's room (TEST-01).
+    .rows.filter((row): row is OrderRow & { due_date: string } => row.order_id !== skipId && row.due_date !== null && !row.is_test)
     .map((row) => ({
       orderId: row.order_id,
       orderNumber: row.order_number,
@@ -268,7 +269,8 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
     const settings = readSettings(env);
     const today = shopToday(env, settings);
     const existing = input.orderId === undefined ? null : findOrder(env, input.orderId);
-    const holdsStock = existing?.status !== 'Canceled';
+    // A test order never holds stock (TEST-01).
+    const holdsStock = existing?.status !== 'Canceled' && existing?.is_test !== true;
     const held = existing && holdsStock ? heldQty(env, existing.order_id) : new Map<string, number>();
     // The order's own stock counts as available while it's being edited.
     const goods = withHeldBack(new Map(readOrderGoods(env, 'orders.save').rows.map((good) => [good.goodId, good])), held);
@@ -430,7 +432,7 @@ function emailUpdatedInvoice(
     },
   );
   if (changes.length === 0) return 'off';
-  const look = emailLook(env, settings);
+  const look = orderEmailLook(env, settings, was);
   const content = updatedInvoiceEmail(look, {
     customerName: input.customer.name,
     orderNumber: was.order_number,

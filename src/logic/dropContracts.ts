@@ -55,6 +55,8 @@ export const dropSchema = z.object({
   colors: dropColorsSchema.nullable().default(null),
   /** The drop's own hero icons, or null for the shop's (SF-HEROICONS-01). */
   heroIcons: heroIconsSchema.nullish(),
+  /** A test drop (TEST-01): customers never see it; it opens only through the test link. */
+  test: z.boolean().optional(),
 });
 export type Drop = z.infer<typeof dropSchema>;
 
@@ -77,6 +79,7 @@ export const dropsSavePayload = z.object({
   ended: z.boolean(),
   colors: dropColorsSchema.nullable().default(null),
   heroIcons: heroIconsSchema.nullish(),
+  test: z.boolean().optional(),
 });
 export type DropsSaveInput = z.input<typeof dropsSavePayload>;
 

@@ -11,6 +11,8 @@ import {
   updatedInvoiceEmail,
   previewEmail,
   reminderEmail,
+  testOrderLook,
+  TEST_ORDER_NOTE,
   type EmailLook,
 } from './email';
 
@@ -199,5 +201,23 @@ describe('previewEmail', () => {
     expect(previewEmail(look, 'invoice').htmlBody).toContain('View and pay');
     expect(previewEmail(look, 'alert').htmlBody).toContain('Open the order');
     expect(previewEmail(look, 'alert').htmlBody).not.toContain('Thank you');
+  });
+});
+
+describe('test order note (TEST-01)', () => {
+  const facts = { customerName: 'Ada', orderNumber: '2026-0007', total: 3000, amountDue: 3000, dueDate: '2026-12-19', link: LINK };
+
+  it('marks a test order’s email in the subject, the HTML and the plain text', () => {
+    const email = invoiceEmail(testOrderLook(look), facts);
+    expect(email.subject).toBe('Crumb & Co: Test order: Invoice 2026-0007');
+    expect(email.htmlBody).toContain(TEST_ORDER_NOTE);
+    expect(email.body.startsWith(TEST_ORDER_NOTE)).toBe(true);
+  });
+
+  it('leaves real orders’ emails unchanged', () => {
+    const email = invoiceEmail(look, facts);
+    expect(email.subject).toBe('Crumb & Co: Invoice 2026-0007');
+    expect(email.htmlBody).not.toContain(TEST_ORDER_NOTE);
+    expect(email.body).not.toContain(TEST_ORDER_NOTE);
   });
 });

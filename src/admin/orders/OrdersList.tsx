@@ -20,6 +20,7 @@ import { ORDER_LIST_LIMIT, type OrderView } from '../../logic/orderContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
 import { useIsWideScreen } from '../shell/useIsWideScreen';
+import { DeleteTestOrders } from './DeleteTestOrders';
 import { OrderRows } from './OrderRow';
 import { useOrders } from './ordersApi';
 import { ORDER_VIEW_LABELS, ORDER_VIEW_TITLES, readOrderView } from './orderViewParam';
@@ -144,6 +145,7 @@ export function OrdersList() {
               Showing the first {ORDER_LIST_LIMIT} orders. Search to find others.
             </Text>
           )}
+          {orders.data.orders.some((order) => order.isTest === true) && <DeleteTestOrders shopId={shopId} />}
         </Stack>
       )}
     </Stack>

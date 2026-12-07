@@ -43,6 +43,8 @@ export const orderSummarySchema = z.object({
   needsReminder: z.array(z.enum(REMINDER_KINDS)).default([]),
   /** Delivered to the customer, so it has a stop on the day's route (CAL-02). Older scripts don't send it. */
   delivery: z.boolean().default(false),
+  /** A test order from the test link (TEST-01). Older scripts don't send it. */
+  isTest: z.boolean().optional(),
 });
 export type OrderSummary = z.infer<typeof orderSummarySchema>;
 
@@ -107,6 +109,8 @@ export const orderDetailSchema = z.object({
   /** The private order link code; blank for older orders until their invoice is sent. */
   invoiceToken: z.string().default(''),
   needsReminder: z.array(z.enum(REMINDER_KINDS)).default([]),
+  /** A test order from the test link (TEST-01). Older scripts don't send it. */
+  isTest: z.boolean().optional(),
 });
 export type OrderDetail = z.infer<typeof orderDetailSchema>;
 
@@ -365,3 +369,7 @@ export type OrderStatusData = z.infer<typeof orderStatusDataSchema>;
 /** The customer tapped "I sent payment" but it never arrived (OR-03). Replies with `orderStatusDataSchema`. */
 export const ordersPaymentNotReceivedPayload = z.object({ orderId: orderIdField, ...emailFields }).refine(needsSiteUrl, SITE_URL_MISSING);
 export type OrdersPaymentNotReceivedPayload = z.input<typeof ordersPaymentNotReceivedPayload>;
+
+/** orders.deleteTests (TEST-01): how many test orders were removed, with their lines and payments. */
+export const ordersDeleteTestsDataSchema = z.object({ deleted: z.number().int().nonnegative() });
+export type OrdersDeleteTestsData = z.infer<typeof ordersDeleteTestsDataSchema>;
