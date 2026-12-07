@@ -44,13 +44,19 @@ const LINK = `https://baker.github.io/Bakedesk/#/i/${'T'.repeat(32)}`;
 
 describe('emailChoices', () => {
   it('defaults to a soft band, accent buttons and “Thank you”', () => {
-    expect(emailChoices({})).toEqual({ headerColor: 'soft', buttonColor: 'accent', headerStyle: 'band', headerLogo: '', signoff: DEFAULT_EMAIL_SIGNOFF, background: 'page' });
+    expect(emailChoices({})).toEqual({ headerColor: 'soft', buttonColor: 'accent', headerStyle: 'band', headerLogo: '', headerLogoHeight: 96, headerLogoAlign: 'left', signoff: DEFAULT_EMAIL_SIGNOFF, background: 'page' });
     expect(DEFAULT_EMAIL_SIGNOFF).toBe('Thank you');
   });
 
   it('keeps a blank sign-off blank and ignores unknown choices', () => {
     const choices = emailChoices({ email_signoff: '  ', email_header_color: 'purple', email_button_color: 'contrast', email_header_style: 'plain' });
-    expect(choices).toEqual({ headerColor: 'soft', buttonColor: 'contrast', headerStyle: 'plain', headerLogo: '', signoff: '', background: 'page' });
+    expect(choices).toEqual({ headerColor: 'soft', buttonColor: 'contrast', headerStyle: 'plain', headerLogo: '', headerLogoHeight: 96, headerLogoAlign: 'left', signoff: '', background: 'page' });
+  });
+
+  it.each(['', '31', '193', '96.5', 'Infinity', '96px', '"><img src=x>'])('uses safe defaults for invalid saved logo height "%s" and alignment', (height) => {
+    expect(emailChoices({ email_header_logo_height: height, email_header_logo_align: 'right' })).toMatchObject({
+      headerLogoHeight: 96, headerLogoAlign: 'left',
+    });
   });
 });
 
@@ -111,12 +117,47 @@ describe('build', () => {
       expect(header).toContain(`<img src="https://drive.google.com/thumbnail?id=${ids[headerLogo]}&amp;sz=w1000" alt="Crumb &amp; Co"`);
       expect(header).not.toContain('<p style="margin:0;font-family:');
       expect(header).toContain('max-width:100%');
-      expect(header).toContain('height:auto');
+      expect(header).toContain('height:96px');
       expect(sample.htmlBody).toContain(`id=${LOGO_ID}&amp;sz=w1000`);
       expect(sample.subject).toContain('Crumb & Co:');
       expect(sample.body).toContain('Crumb & Co');
       expect(previewEmail(branded, 'alert').htmlBody).toContain(`id=${ids[headerLogo]}&amp;sz=w1000`);
     }
+  });
+
+  it.each(['band', 'plain'])('resizes and aligns only the heading logo in the %s style', (style) => {
+    for (const height of [32, 144, 192]) {
+      for (const align of ['left', 'center']) {
+        const branded = emailLookFrom(theme, {
+          ...settings, email_header_logo: 'logo', email_header_style: style,
+          email_header_logo_height: String(height), email_header_logo_align: align,
+        });
+        for (const sample of ['invoice', 'alert'] as const) {
+          const out = previewEmail(branded, sample);
+          const header = out.htmlBody.split('<tr><td class="bd-pad bd-text"')[0];
+          expect(header).toContain(`height="${height}"`);
+          expect(header).toContain(`height:${height}px`);
+          expect(header).toContain('width:auto;max-width:100%');
+          expect(header).toContain('object-fit:contain');
+          expect(header).toContain(`align="${align}"`);
+          expect(header).toContain(`margin:${align === 'center' ? '0 auto' : '0'}`);
+          expect(header).toContain('alt="Crumb &amp; Co"');
+          expect(out.htmlBody).toContain('width="64" height="64"');
+          expect(out.htmlBody).toContain('text-align:left');
+        }
+      }
+    }
+  });
+
+  it('keeps the text fallback left-aligned even when a missing logo was centered', () => {
+    const branded = emailLookFrom(theme, {
+      business_name: 'Crumb', email_header_logo: 'header',
+      email_header_logo_height: '144', email_header_logo_align: 'center',
+    });
+    const header = previewEmail(branded, 'invoice').htmlBody.split('<tr><td class="bd-pad bd-text"')[0];
+    expect(header).not.toContain('align="center" class="bd-pad bd-header"');
+    expect(header).not.toContain('height="144"');
+    expect(header).toContain('Crumb</p>');
   });
 
   it.each(['', 'not-a-file-id', 'https://example.com/logo.png'])('shows the shop name when the selected logo is missing or invalid (%s)', (fileId) => {

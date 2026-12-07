@@ -54,15 +54,47 @@ describe('EmailsScreen (EM-01)', () => {
     renderScreen({ colorScheme, accent: '#2255aa' });
     const choices = await screen.findByRole('radiogroup', { name: 'Email heading' });
     expect(screen.getByRole('radio', { name: 'Shop name' })).toBeChecked();
+    expect(screen.queryByRole('textbox', { name: 'Logo height (pixels)' })).not.toBeInTheDocument();
     expect(choices.querySelector('input[value="header2"]')).toBeDisabled();
     await userEvent.click(screen.getByRole('radio', { name: 'Header logo' }));
+    const height = screen.getByRole('textbox', { name: 'Logo height (pixels)' });
+    expect(height).toHaveValue('96');
+    expect(screen.getByRole('radio', { name: 'Left' })).toBeChecked();
+    await userEvent.clear(height);
+    await userEvent.type(height, '144');
+    await userEvent.click(screen.getByRole('radio', { name: 'Center' }));
     expect(previewHtml()).toContain(`id=${fileId}&amp;sz=w1000" alt="Annathan Farms"`);
+    expect(previewHtml()).toContain('height="144"');
+    expect(previewHtml()).toContain('align="center" class="bd-pad bd-header"');
     await userEvent.click(screen.getByText('Alert to you'));
     expect(previewHtml()).toContain(`id=${fileId}&amp;sz=w1000" alt="Annathan Farms"`);
     await userEvent.click(screen.getByText('Dark'));
     expect(previewHtml()).toContain(`id=${fileId}&amp;sz=w1000" alt="Annathan Farms"`);
+    expect(previewHtml()).toContain('height="144"');
+    expect(previewHtml()).toContain('align="center" class="bd-pad bd-header"');
     await userEvent.click(screen.getByRole('button', { name: 'Save emails' }));
-    await waitFor(() => expect(payloadOf(shop, 'settings.save')).toMatchObject({ values: { email_header_logo: 'header' } }));
+    await waitFor(() => expect(payloadOf(shop, 'settings.save')).toMatchObject({
+      values: { email_header_logo: 'header', email_header_logo_height: '144', email_header_logo_align: 'center' },
+    }));
+  });
+
+  it('loads the saved size and position, and refuses an empty height', async () => {
+    const shop = stubShop({ 'settings.get': ok(settings({
+      email_header_logo: 'logo', logo_file_id: 'a'.repeat(30),
+      email_header_logo_height: '160', email_header_logo_align: 'center',
+    })), 'settings.save': ok(settings({ email_header_logo: '' })) });
+    renderScreen();
+    const height = await screen.findByRole('textbox', { name: 'Logo height (pixels)' });
+    expect(height).toHaveValue('160');
+    expect(screen.getByRole('radio', { name: 'Center' })).toBeChecked();
+    await userEvent.clear(height);
+    await userEvent.click(screen.getByRole('button', { name: 'Save emails' }));
+    expect(await screen.findByText('Use a whole number from 32 to 192.')).toBeInTheDocument();
+    expect(payloadOf(shop, 'settings.save')).toBeUndefined();
+    await userEvent.click(screen.getByRole('radio', { name: 'Shop name' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save emails' }));
+    await waitFor(() => expect(payloadOf(shop, 'settings.save')).toMatchObject({ values: { email_header_logo: '' } }));
+    expect(payloadOf(shop, 'settings.save')).not.toHaveProperty('values.email_header_logo_height');
   });
 
   it('opens a saved logo choice and allows returning to the shop name when the logo is removed', async () => {

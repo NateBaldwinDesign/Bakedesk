@@ -166,14 +166,16 @@ For other updates:
 
 **Alerts (optional):** in the app, open **Settings > Alerts**. Turn on **Email me**, then tap **Save alerts** (this also stores the site address the alert links use; tap it again if the site moves). Then tap **Send a test alert**. Alerts come by email only (D-113). To text a customer, open their order and tap **Text a reminder** or **Text**; it opens Messages on your phone with the text filled in.
 
-**Use a logo in email headings (optional, script 0.79.0):**
-1. Update your shop script using **Updating the script later**, steps 1 and 4. No new permissions or `setup` run are needed; saving adds the setting.
+**Use a logo in email headings (optional, script 0.79.0; resizing and position need 0.83.0):**
+1. Update your shop script using **Updating the script later**, steps 1 and 4. No new permissions or `setup` run are needed; saving adds the settings.
 2. Open **Settings > Brand** and add the logo you want to use, if it is not already there.
 3. Open **Settings > Messaging > Emails**.
 4. Under **Email heading**, choose **Main logo**, **Header logo** or **Second header logo** instead of **Shop name**.
-5. Check the **Customer invoice** and **Alert to you** previews in **Light** and **Dark**.
-6. Tap **Save emails**.
-7. Tap **Send me a test email** and check your inbox.
+5. Set **Logo height (pixels)** to a whole number from 32 to 192 (96 is the default). The logo keeps its proportions; very wide logos fit within the email.
+6. Under **Logo position**, choose **Left** (the default) or **Center**. This changes only the heading logo, not the email text or footer.
+7. Check the **Customer invoice** and **Alert to you** previews in **Light** and **Dark**.
+8. Tap **Save emails**.
+9. Tap **Send me a test email** and check your inbox.
 
 **Having trouble?** A logo choice is unavailable until that logo is added in Brand. If the logo is removed later, emails show your shop name instead. When a mail app blocks images, the logo's alt text is your shop name; how it displays depends on the mail app. A logo keeps its original colors in both modes, so choose one that reads on your header background. If saving fails, check that you updated the existing script deployment, not just its editor.
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## Shop script 0.83.0 and site update
+
+- **Resize and position your email heading logo.** Under **Settings > Messaging > Emails**, choose a logo, set **Logo height (pixels)** from 32 to 192, and choose **Left** or **Center** under **Logo position**. The preview updates as you adjust it. The default is 96 pixels and Left; the footer logo and shop-name alt text are unchanged (EM-03, D-181).
+- Publish the site update, paste the new script, then **Deploy > Manage deployments > Edit > New version > Deploy**, keeping the same deployment URL. No new permissions or required `setup` run: saving adds the private settings.
+
 ## Site update
 
 - **Pay-in-full orders now say Confirm payment received** instead of **Record deposit**. When an order's deposit is its whole total (drops, or a 100% deposit), the main button on the order records the full payment and **Mark as paid** no longer repeats under More. Orders with a partial deposit are unchanged (PAY-FULL-01).

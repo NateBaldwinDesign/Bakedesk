@@ -23,15 +23,40 @@ describe('email settings (EM-01)', () => {
     const keyIndex = sheet.headers.indexOf('key');
     const valueIndex = sheet.headers.indexOf('value');
     sheet.rows.find((row) => row[keyIndex] === 'header_logo_file_id')![valueIndex] = fileId;
-    expect(call('settings.save', { values: { business_name: 'Crumb & Co', email_header_logo: 'header' } }).ok).toBe(true);
+    expect(call('settings.save', { values: {
+      business_name: 'Crumb & Co', email_header_logo: 'header',
+      email_header_logo_height: '144', email_header_logo_align: 'center',
+    } }).ok).toBe(true);
     expect(call('emails.test').ok).toBe(true);
     expect(env.mailbox.at(-1)?.htmlBody).toContain(`id=${fileId}&amp;sz=w1000" alt="Crumb &amp; Co"`);
+    expect(env.mailbox.at(-1)?.htmlBody).toContain('height="144"');
+    expect(env.mailbox.at(-1)?.htmlBody).toContain('align="center" class="bd-pad bd-header"');
+  });
+
+  it.each([32, 96, 192])('saves a logo height of %i and both supported positions', async (height) => {
+    const { env, call } = await signedInShop();
+    for (const align of ['left', 'center']) {
+      expect(call('settings.save', { values: { email_header_logo_height: height, email_header_logo_align: align } }).ok).toBe(true);
+      expect(readSettings(env)).toMatchObject({ email_header_logo_height: String(height), email_header_logo_align: align });
+    }
+  });
+
+  it.each(['31', '193', '96.5', '', '96px', '"><img src=x>'])('refuses invalid logo heights (%s) without saving either field', async (height) => {
+    const { env, call } = await signedInShop();
+    const before = readSettings(env);
+    expect(errorOf(call('settings.save', { values: { email_header_logo_height: height, email_header_logo_align: 'center' } }))?.code).toBe('BAD_REQUEST');
+    expect(readSettings(env)).toEqual(before);
+  });
+
+  it('refuses an unsupported logo position', async () => {
+    const { call } = await signedInShop();
+    expect(errorOf(call('settings.save', { values: { email_header_logo_align: 'right' } }))?.code).toBe('BAD_REQUEST');
   });
 
   it('starts new shops with a soft band, accent buttons and “Thank you”', async () => {
     const { env } = await signedInShop();
     const settings = readSettings(env);
-    expect(settings).toMatchObject({ email_header_color: 'soft', email_button_color: 'accent', email_header_style: 'band', email_header_logo: '', email_signoff: 'Thank you', email_background: 'page' });
+    expect(settings).toMatchObject({ email_header_color: 'soft', email_button_color: 'accent', email_header_style: 'band', email_header_logo: '', email_header_logo_height: '96', email_header_logo_align: 'left', email_signoff: 'Thank you', email_background: 'page' });
   });
 
   it('saves the baker’s choices and uses them in emails', async () => {

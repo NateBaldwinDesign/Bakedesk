@@ -21,6 +21,10 @@ export const EMAIL_HEADER_STYLES = ['band', 'plain'] as const;
 export type EmailHeaderStyle = (typeof EMAIL_HEADER_STYLES)[number];
 export const EMAIL_HEADER_LOGOS = ['', ...HEADER_LOGOS] as const;
 export type EmailHeaderLogo = (typeof EMAIL_HEADER_LOGOS)[number];
+export const EMAIL_LOGO_HEIGHT = { min: 32, max: 192, default: 96 } as const;
+export const emailLogoHeightSchema = z.number().int().min(EMAIL_LOGO_HEIGHT.min).max(EMAIL_LOGO_HEIGHT.max);
+export const EMAIL_LOGO_ALIGNS = ['left', 'center'] as const;
+export type EmailLogoAlign = (typeof EMAIL_LOGO_ALIGNS)[number];
 /** The page behind the card: a theme swatch, or the baker's own color as #RRGGBB. */
 export const EMAIL_BACKGROUNDS = ['page', 'soft', 'accent'] as const;
 export type EmailBackgroundSwatch = (typeof EMAIL_BACKGROUNDS)[number];
@@ -36,6 +40,8 @@ export interface EmailChoices {
   buttonColor: EmailButtonColor;
   headerStyle: EmailHeaderStyle;
   headerLogo: EmailHeaderLogo;
+  headerLogoHeight: number;
+  headerLogoAlign: EmailLogoAlign;
   /** One closing line for customer emails. Blank means none. */
   signoff: string;
   background: EmailBackground;
@@ -51,11 +57,14 @@ const readBackground = (value: string | undefined): EmailBackground => {
 
 /** The baker's email choices from Settings. A missing sign-off row means the default; a blank one means none. */
 export function emailChoices(settings: Record<string, string | undefined>): EmailChoices {
+  const height = emailLogoHeightSchema.safeParse(Number(settings.email_header_logo_height));
   return {
     headerColor: pick(EMAIL_HEADER_COLORS, settings.email_header_color, 'soft'),
     buttonColor: pick(EMAIL_BUTTON_COLORS, settings.email_button_color, 'accent'),
     headerStyle: pick(EMAIL_HEADER_STYLES, settings.email_header_style, 'band'),
     headerLogo: pick(EMAIL_HEADER_LOGOS, settings.email_header_logo, ''),
+    headerLogoHeight: height.success ? height.data : EMAIL_LOGO_HEIGHT.default,
+    headerLogoAlign: pick(EMAIL_LOGO_ALIGNS, settings.email_header_logo_align, 'left'),
     signoff: oneLine(settings.email_signoff ?? DEFAULT_EMAIL_SIGNOFF).slice(0, EMAIL_SIGNOFF_MAX),
     background: readBackground(settings.email_background),
   };
@@ -84,6 +93,8 @@ export interface EmailLook {
   dark: EmailColors;
   headerStyle: EmailHeaderStyle;
   headerLogoUrl: string;
+  headerLogoHeight: number;
+  headerLogoAlign: EmailLogoAlign;
   signoff: string;
   logoUrl: string;
   contactEmail: string;
@@ -194,6 +205,8 @@ export function emailLookFrom(theme: { light: ModeRoles; dark: ModeRoles }, sett
     dark: colorsFor(theme.dark, choices, 'dark'),
     headerStyle: choices.headerStyle,
     headerLogoUrl: choices.headerLogo === '' ? '' : photoUrlFor(settings[HEADER_LOGO_KEYS[choices.headerLogo].file]),
+    headerLogoHeight: choices.headerLogoHeight,
+    headerLogoAlign: choices.headerLogoAlign,
     signoff: choices.signoff,
     logoUrl: photoUrlFor(settings.logo_file_id),
     contactEmail: contact.success ? contact.data : '',
@@ -302,11 +315,12 @@ function html(look: EmailLook, layout: Layout): string {
         `<td class="bd-text bd-rule" style="padding:10px 0;border-bottom:1px solid ${c.border};color:${c.text};text-align:right;font-weight:600;vertical-align:top">${escapeHtml(value)}</td></tr>`,
     )
     .join('');
+  const logoAlign = look.headerLogoUrl ? look.headerLogoAlign : 'left';
   const header = band
-    ? `<td class="bd-pad bd-header" style="background-color:${c.headerBg};color:${c.headerText};padding:24px 32px;border-radius:14px 14px 0 0">`
-    : `<td class="bd-pad bd-header" style="background-color:${c.headerBg};color:${c.headerText};padding:28px 32px 20px;border-bottom:1px solid ${c.border};border-radius:14px 14px 0 0">`;
+    ? `<td align="${logoAlign}" class="bd-pad bd-header" style="background-color:${c.headerBg};color:${c.headerText};padding:24px 32px;border-radius:14px 14px 0 0">`
+    : `<td align="${logoAlign}" class="bd-pad bd-header" style="background-color:${c.headerBg};color:${c.headerText};padding:28px 32px 20px;border-bottom:1px solid ${c.border};border-radius:14px 14px 0 0">`;
   const heading = look.headerLogoUrl
-    ? `<img src="${escapeHtml(look.headerLogoUrl)}" alt="${escapeHtml(look.shopName)}" width="240" style="display:block;width:auto;max-width:100%;height:auto;max-height:96px;border:0;font-family:${HEADING_FONT};font-size:24px;font-weight:700;color:${c.headerText}">`
+    ? `<img src="${escapeHtml(look.headerLogoUrl)}" alt="${escapeHtml(look.shopName)}" height="${look.headerLogoHeight}" style="display:block;width:auto;max-width:100%;height:${look.headerLogoHeight}px;object-fit:contain;object-position:${logoAlign};margin:${logoAlign === 'center' ? '0 auto' : '0'};border:0;font-family:${HEADING_FONT};font-size:24px;font-weight:700;color:${c.headerText}">`
     : `<p style="margin:0;font-family:${HEADING_FONT};font-size:24px;line-height:1.2;font-weight:700">${escapeHtml(look.shopName)}</p>`;
   const button =
     layout.link === ''

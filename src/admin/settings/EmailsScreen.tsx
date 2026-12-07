@@ -4,6 +4,7 @@ import {
   ColorPicker,
   ColorSwatch,
   Group,
+  NumberInput,
   Radio,
   SegmentedControl,
   Stack,
@@ -21,7 +22,9 @@ import type { EmailsTestData } from '../../logic/alertContracts';
 import { hexColorSchema, type ColorSchemeName, type SettingsData } from '../../logic/contracts';
 import {
   EMAIL_SIGNOFF_MAX,
+  EMAIL_LOGO_HEIGHT,
   emailChoices,
+  emailLogoHeightSchema,
   emailLookFrom,
   previewEmail,
   type EmailBackgroundSwatch,
@@ -29,6 +32,7 @@ import {
   type EmailHeaderColor,
   type EmailHeaderStyle,
   type EmailHeaderLogo,
+  type EmailLogoAlign,
   type EmailSample,
 } from '../../logic/email';
 import { HEADER_LOGO_KEYS } from '../../logic/headerLogo';
@@ -86,6 +90,8 @@ const TEST_RESULT: Record<EmailsTestData['email'], string> = {
 type EmailValues = {
   headerStyle: EmailHeaderStyle;
   headerLogo: EmailHeaderLogo;
+  headerLogoHeight: number | string;
+  headerLogoAlign: EmailLogoAlign;
   headerColor: EmailHeaderColor;
   buttonColor: EmailButtonColor;
   signoff: string;
@@ -138,6 +144,8 @@ function EmailPreview({ data, values }: { data: SettingsData; values: EmailValue
       ...data.settings,
       email_header_style: values.headerStyle,
       email_header_logo: values.headerLogo,
+      email_header_logo_height: String(values.headerLogoHeight),
+      email_header_logo_align: values.headerLogoAlign,
       email_header_color: values.headerColor,
       email_button_color: values.buttonColor,
       email_signoff: values.signoff,
@@ -189,6 +197,8 @@ function EmailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
     initialValues: {
       headerStyle: saved.headerStyle,
       headerLogo: saved.headerLogo,
+      headerLogoHeight: saved.headerLogoHeight,
+      headerLogoAlign: saved.headerLogoAlign,
       headerColor: saved.headerColor,
       buttonColor: saved.buttonColor,
       signoff: saved.signoff,
@@ -196,7 +206,10 @@ function EmailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       // A custom color starts from the shop's own page color, so the first pick is a small step.
       customColor: saved.background.startsWith('#') ? saved.background : data.theme.roles.light.background,
     },
-    validate: { customColor: (value, values) => (values.background === 'custom' && !validColor(value) ? 'Use # and six letters or numbers.' : null) },
+    validate: {
+      customColor: (value, values) => (values.background === 'custom' && !validColor(value) ? 'Use # and six letters or numbers.' : null),
+      headerLogoHeight: (value, values) => values.headerLogo === '' || emailLogoHeightSchema.safeParse(value).success ? null : `Use a whole number from ${EMAIL_LOGO_HEIGHT.min} to ${EMAIL_LOGO_HEIGHT.max}.`,
+    },
   });
   const save = (values: EmailValues) => {
     form.resetDirty(values);
@@ -204,6 +217,10 @@ function EmailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       {
         email_header_style: values.headerStyle,
         email_header_logo: values.headerLogo,
+        ...(values.headerLogo === '' ? {} : {
+          email_header_logo_height: String(values.headerLogoHeight),
+          email_header_logo_align: values.headerLogoAlign,
+        }),
         email_header_color: values.headerColor,
         email_button_color: values.buttonColor,
         email_signoff: values.signoff.trim(),
@@ -246,6 +263,24 @@ function EmailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
               })}
             </Stack>
           </Radio.Group>
+          {form.values.headerLogo !== '' && (
+            <Stack gap="lg">
+              <NumberInput
+                label="Logo height (pixels)"
+                description="Make the heading logo smaller or larger. It keeps its proportions and fits within the email."
+                min={EMAIL_LOGO_HEIGHT.min}
+                max={EMAIL_LOGO_HEIGHT.max}
+                allowDecimal={false}
+                {...form.getInputProps('headerLogoHeight')}
+              />
+              <Radio.Group label="Logo position" {...form.getInputProps('headerLogoAlign')}>
+                <Group gap="lg" mt="xs">
+                  <Radio value="left" label="Left" />
+                  <Radio value="center" label="Center" />
+                </Group>
+              </Radio.Group>
+            </Stack>
+          )}
           <Stack gap="xs">
             <Text fw={500} size="sm" id="email-header-style">
               Header style

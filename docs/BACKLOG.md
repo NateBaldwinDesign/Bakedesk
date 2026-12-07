@@ -34,6 +34,17 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### EM-03 Resize and position the email heading logo
+- **Goal:** let the baker resize the heading logo and align it Left or Center without changing the footer.
+- **Spec files:** Section 10.4; D-176, D-181.
+- **Skills:** mantine-ui, admin-screen, apps-script-endpoint, sheet-schema-change, security-review, onboarding-docs, release-and-report.
+- **Done locally:** Logo height (pixels), 32 to 192 (default 96), and Left / Center (default Left) appear when a heading logo is selected. Customer emails, owner alerts and previews use the saved choices; proportions, shop-name alt text and text fallback remain. Script 0.83.0; saving adds the private settings without setup.
+- **Files:** shared email builder/tests, Emails screen/tests, Settings validation, schema defaults, script version, changelog, Setup, spec and decisions.
+- **Acceptance:** resize and center/left the heading logo in both header styles; persist and reload choices; reject invalid saves; keep text/body/footer unchanged and logo within the email width.
+- **Checks:** tests written first; all 75 focused email tests and full `npm run verify` pass (174 files, 2,153 tests), including builds and bundle budgets. No commit, push, deployment, browser test or live account changes.
+- **Follow-up discussion:** the owner wants invoice pages to share logo position and asked for clearer shared branding controls. That broader choice is not implemented by this email-only card.
+- **Human check:** after publishing the site and updating the existing deployment to 0.83.0, try a square and wide logo at small/large heights and both positions. Check customer/owner previews and a test email on iPhone Mail in light/dark mode with images loaded/blocked.
+
 ### SF-FILTER-01 Shared Menu and Farmstand search and filters ✅ Done
 - **Goal:** customers can find goods by name/flavor and choose relevant categories/tags without chip-button rows.
 - **Spec files:** Sections 10.1, 11 and 14; D-180.

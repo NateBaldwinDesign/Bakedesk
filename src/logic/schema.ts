@@ -3,7 +3,7 @@
  * names are written down; the shop script's `setup` and every reader use these.
  */
 import { DEFAULT_ACCENT, DEFAULT_TINT } from './colorInput';
-import { DEFAULT_EMAIL_SIGNOFF } from './email';
+import { DEFAULT_EMAIL_SIGNOFF, EMAIL_LOGO_HEIGHT } from './email';
 
 /** Bump when a tab or column is added, so `setup` can record which layout the Sheet has. */
 export const SCHEMA_VERSION = 15;
@@ -189,6 +189,8 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('email_button_color', 'accent'),
     own('email_header_style', 'band'),
     own('email_header_logo'),
+    own('email_header_logo_height', String(EMAIL_LOGO_HEIGHT.default)),
+    own('email_header_logo_align', 'left'),
     own('email_signoff', DEFAULT_EMAIL_SIGNOFF),
     own('email_background', 'page'),
     /** Drive folders (D-120). Older keys (drive_goods_photos_id, drive_recipes_id, ...) may remain in a Sheet, unused. */

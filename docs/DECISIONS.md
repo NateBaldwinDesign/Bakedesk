@@ -1511,6 +1511,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:** one private `email_header_logo` setting: blank keeps the shop name (the existing default); `logo`, `header` and `header2` reuse the three files already uploaded in Brand. This is independent of the storefront header choice. Both customer emails and owner alerts use the shared builder and live preview.
 - **Fallback:** a missing or invalid selected file shows the shop name, not another logo. Image alt text is the escaped shop name; subjects, plain text and the existing logo/contact footer are unchanged.
 - **Rendering:** keep the logo's original colors and proportions, with a 96 px height limit and responsive width. No SVG masks, recoloring, dark-mode asset switching, uploads, file sharing or new network service. Actual blocked-image display varies by mail app.
+- **Update:** EM-03 (D-181) makes the heading logo height and position adjustable; the other rules are unchanged.
 - **Release:** script 0.79.0 and the site update. Saving adds the private setting; no required `setup`, schema migration or new permission. The global minimum script version stays unchanged, following the existing optional Emails feature's update workflow.
 - **Date:** 2026-12-07
 
@@ -1548,5 +1549,13 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Load size:** load Mantine's option menus on the first picker interaction, not with the storefront. Before interaction, desktop pickers show their labels and current selections using Mantine input buttons with combobox semantics. Clicking or using Enter/Space/Arrow down loads and opens the requested multi-select; the phone filter button loads its popover on demand with a loading indicator. Search works without loading these menus. Keep the 260 KB storefront budget unchanged.
 - **Navigation:** Menu keeps `category` (now repeatable), `tag` and `q`; Farmstand uses `standCategory`, `standTag` and `standQ`, avoiding the existing `farmstand=1` view-only marker. Updating/clearing one section preserves the other's parameters and unrelated link parameters.
 - **Unchanged:** gallery/availability rules, Featured, ordering, Farmstand stock/status notes and view-only details. Existing public metadata is sufficient; no script release, schema change, package or service.
+- **Date:** 2026-12-07
+
+## D-181 Email heading logo height and position (EM-03)
+- **Owner request:** resize the email logo and choose between centered and its current left position.
+- **Decision:** show a labeled number input for Logo height (pixels), whole numbers 32 to 192, and Left / Center radio choices when a heading logo is selected. Defaults remain 96 and Left. Store them as private `email_header_logo_height` and `email_header_logo_align` Settings. The form preview and every outgoing email share the same builder.
+- **Rendering:** specify the height in HTML and inline CSS, with automatic width, a responsive width limit and contain sizing to preserve proportions. Use both the header cell's alignment and image margins for centering; keep body text, text-heading fallbacks and the 64 px footer logo unchanged. No logo upload, recoloring, dark-mode asset or file-sharing changes.
+- **Validation:** the number input and server use the same height schema. Invalid saves are refused; missing or unreadable Sheet values use 96 and Left. Selecting Shop name leaves saved logo-layout settings untouched.
+- **Release:** script 0.83.0 plus the site update. Saving adds the two settings; no required setup, tab/column migration, permission, service or package. Existing optional feature update workflow and global minimum script version remain unchanged.
 - **Date:** 2026-12-07
 
