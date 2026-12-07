@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { dropsListDataSchema, type DropsSaveInput } from '../../src/logic/dropContracts';
 import { invoiceDataSchema } from '../../src/logic/invoiceContracts';
+import { ordersListDataSchema, orderStatusDataSchema } from '../../src/logic/orderContracts';
 import { buildShopTheme } from '../../src/logic/theme';
 import { orderSubmitDataSchema, storefrontDataSchema, type OrderSubmitInput } from '../../src/logic/storefrontContracts';
 import { handleRequest } from './Main';
 import { STOREFRONT_CACHE_KEY } from './Settings';
-import { signedInShop, type TestEnv } from './testEnv';
+import { OWNER, signedInShop, type TestEnv } from './testEnv';
 
 const setSetting = (env: TestEnv, key: string, value: string) => {
   const index = env.tabs.readRows('Settings').findIndex((row) => row.key === key);
@@ -153,24 +154,66 @@ describe('drops.uploadPhoto and drops.removePhoto (DR-01)', () => {
 });
 
 describe('order.submit for a drop (BK-02)', () => {
-  it('saves a paid-up-front order, invoice sent, for the pickup day whatever the lead time', async () => {
-    const { env, saved, order } = await shop();
+  it('saves a Request for manual review, preserving the pickup day and full-amount invoice', async () => {
+    const { env, call, saved, order } = await shop();
     const dropId = saved().drops[0]?.dropId ?? '';
     const reply = order({ dropId, lines: [{ goodId: 'g1', qty: 2, note: '' }, { goodId: 'g2', qty: 1, note: '' }] });
     if (!reply.ok) throw new Error(reply.error.message);
     const data = orderSubmitDataSchema.parse(reply.data);
     expect(data.total).toBe(2600);
     const row = env.tabs.readRows('Orders')[0];
-    expect(row).toMatchObject({ status: 'Pending Deposit', drop_id: dropId, due_date: '2026-12-01', deposit_required: '26.00', total: '26.00' });
-    expect(row?.invoice_sent_at).not.toBe('');
-    expect(row?.invoice_first_viewed_at).not.toBe('');
-    expect(env.mailbox.at(-1)?.subject).toMatch(/New drop order 2026-0001/);
+    expect(row).toMatchObject({
+      status: 'Request', drop_id: dropId, due_date: '2026-12-01', deposit_required: '26.00', total: '26.00',
+      invoice_sent_at: '', invoice_first_viewed_at: '',
+    });
+    expect(env.tabs.readRows('OrderItems').map((item) => item.order_status)).toEqual(['Request', 'Request']);
+    expect(env.mailbox.find((mail) => mail.to === OWNER)?.subject).toMatch(/New drop order 2026-0001/);
+    const toCustomer = env.mailbox.find((mail) => mail.to !== OWNER);
+    expect(toCustomer?.subject).toMatch(/Order request received 2026-0001/);
+    expect(toCustomer?.body).toContain('For: Tuesday, December 1');
+
+    const listed = (view: 'requests' | 'open') => {
+      const reply = call('orders.list', { view });
+      if (!reply.ok) throw new Error(reply.error.message);
+      return ordersListDataSchema.parse(reply.data).orders;
+    };
+    expect(listed('requests').map((item) => item.orderId)).toEqual([row?.order_id]);
+    expect(listed('open')).toEqual([]);
+    const approved = call('orders.sendInvoice', { orderId: row?.order_id });
+    if (!approved.ok) throw new Error(approved.error.message);
+    expect(orderStatusDataSchema.parse(approved.data).status).toBe('Pending Deposit');
+    expect(listed('requests')).toEqual([]);
+    expect(listed('open').map((item) => item.orderId)).toEqual([row?.order_id]);
+    expect(env.tabs.readRows('OrderItems').map((item) => item.order_status)).toEqual(['Pending Deposit', 'Pending Deposit']);
 
     const invoice = handleRequest(JSON.stringify({ action: 'invoice.get', payload: { token: data.orderToken } }), env);
-    const shown = invoice.ok ? invoiceDataSchema.parse(invoice.data) : null;
-    expect(shown).toMatchObject({ amountDue: 2600, canCancel: false });
+    expect(invoice.ok && invoiceDataSchema.parse(invoice.data)).toMatchObject({
+      order: { invoiceSent: true, status: 'Pending Deposit' }, amountDue: 2600, canCancel: false,
+    });
     const cancel = handleRequest(JSON.stringify({ action: 'invoice.cancel', payload: { token: data.orderToken } }), env);
     expect(cancel.ok ? '' : cancel.error.code).toBe('BAD_REQUEST');
+  });
+
+  it('withholds payment and invoice-view alerts until the baker sends the invoice', async () => {
+    const { env, saved, order } = await shop();
+    setSetting(env, 'venmo_handle', '@baker');
+    setSetting(env, 'payment_notes', 'Pay after review.');
+    const dropId = saved().drops[0]?.dropId ?? '';
+    const reply = order({ dropId });
+    if (!reply.ok) throw new Error(reply.error.message);
+    const { orderToken } = orderSubmitDataSchema.parse(reply.data);
+    const visit = (action: string, extra = {}) => handleRequest(JSON.stringify({ action, payload: { token: orderToken, ...extra } }), env);
+    const alerts = env.mailbox.length;
+    const invoice = visit('invoice.get');
+    expect(invoice.ok && invoiceDataSchema.parse(invoice.data)).toMatchObject({
+      order: { status: 'Request', invoiceSent: false }, amountDue: null, paymentMethods: [], paymentNotes: '', canCancel: false,
+    });
+    expect(visit('invoice.markSent', { method: 'venmo' })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    expect(visit('orders.sendInvoice', { orderId: env.tabs.readRows('Orders')[0]?.order_id })).toMatchObject({
+      ok: false, error: { code: 'UNAUTHORIZED' },
+    });
+    expect(env.mailbox).toHaveLength(alerts);
+    expect(env.tabs.readRows('Orders')[0]).toMatchObject({ invoice_first_viewed_at: '', customer_marked_paid_at: '' });
   });
 
   it('holds to the drop’s limits and its count', async () => {

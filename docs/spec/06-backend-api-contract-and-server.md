@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | `ping` | none | script version, shop name, whether setup is complete |
 | `storefront.get` | none | public settings (including About, policies, contact and social links), the shop theme (`ShopTheme`, Section 15.4), categories, sellable Active goods in `sort` order with `featured` (image URL, options, price rules), active FAQ entries, form questions, blocked dates, and per-date remaining capacity and stock for the booking horizon |
-| `order.submit` | customer, due date and time, fulfillment, address, lines (good, option choices, quantity, note), answers, notes, photos, honeypot, elapsed time | order number and status; invoice token when the good is set to instant invoice |
+| `order.submit` | customer, due date and time, fulfillment, address, lines (good, option choices, quantity, note), answers, notes, photos, honeypot, elapsed time | order number, estimated total and private order token; always saves a Request, including drops, with payment unavailable until the baker sends its invoice (D-175) |
 | `invoice.get` | invoice token | that order's summary, the shop theme, payment instructions and receipt data; records the first view and alerts the owner once |
 | `invoice.markSent` | token, method, note | acknowledges the customer's 'I sent payment' and alerts the owner |
 

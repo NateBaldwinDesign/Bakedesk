@@ -55,6 +55,25 @@ function base(): OrderSubmitInput {
 }
 
 describe('order.submit (P5-T01 part 3)', () => {
+  it('emails the customer that their request arrived, and still alerts the owner (REQ-EMAIL-01)', async () => {
+    const { env, ok } = await shop();
+    setSetting(env, 'site_url', 'https://shop.example.com/');
+    const reply = ok();
+    const toCustomer = env.mailbox.filter((mail) => mail.to === 'ada@example.com');
+    expect(toCustomer).toHaveLength(1);
+    expect(toCustomer[0]?.subject).toContain('Order request received 2026-0001');
+    expect(toCustomer[0]?.subject).not.toContain('Test order');
+    expect(toCustomer[0]?.body).toContain(`https://shop.example.com/#/i/${reply.orderToken}`);
+    expect(env.mailbox.some((mail) => mail.to !== 'ada@example.com')).toBe(true);
+  });
+
+  it('sends no customer email when the request has only a phone number', async () => {
+    const { env, ok } = await shop();
+    ok({ customer: { name: 'Ada', email: '', phone: '555 010 0100' } });
+    expect(env.mailbox.filter((mail) => mail.subject.includes('Order request received'))).toHaveLength(0);
+    expect(env.tabs.readRows('Orders')).toHaveLength(1);
+  });
+
   it('saves a Request from the storefront, priced by the shop script, without signing in', async () => {
     const { env, ok, orders } = await shop();
     env.store.set(STOREFRONT_CACHE_KEY, 'old');

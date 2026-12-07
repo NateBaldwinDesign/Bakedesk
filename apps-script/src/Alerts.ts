@@ -24,7 +24,7 @@ export type OwnerAlert =
       dueDate: string;
       items: readonly { qty: number; text: string }[];
       total: number | null;
-      /** Set for an order from a drop (BK-02): it's already invoiced, not waiting for review. */
+      /** Set for a request from a drop (BK-02). */
       dropName?: string;
       /** A test order from the test link (TEST-01). */
       test?: boolean;
@@ -61,13 +61,13 @@ function message(alert: OwnerAlert): Message {
           intro:
             drop === ''
               ? `${alert.customerName} sent a new order request.`
-              : `${alert.customerName} ordered from your drop “${drop}”. Their invoice is ready for them to pay.`,
+              : `${alert.customerName} ordered from your drop “${drop}”. Review the order and send an invoice when you’re ready.`,
           rows: [
             ['For', day],
             ...alert.items.map((item): [string, string] => ['Item', item.text]),
             ['Estimate', alert.total === null ? 'You set the price' : money(alert.total)],
           ],
-          button: 'Open the order',
+          button: 'View the order',
           link: '',
           footer,
         }
@@ -76,7 +76,7 @@ function message(alert: OwnerAlert): Message {
     case 'viewed':
       return {
         subject: `${alert.customerName} opened the invoice for order ${alert.orderNumber}`,
-        layout: { greeting: '', intro: `${alert.customerName} opened the invoice for order ${alert.orderNumber}.`, rows: [], button: 'Open the order', link: '', footer }
+        layout: { greeting: '', intro: `${alert.customerName} opened the invoice for order ${alert.orderNumber}.`, rows: [], button: 'View the order', link: '', footer }
       };
     case 'paymentSent': {
       const method = paymentMethodLabel(alert.method);
@@ -86,7 +86,7 @@ function message(alert: OwnerAlert): Message {
           greeting: '',
           intro: `${alert.customerName} says they sent payment for order ${alert.orderNumber}. Check it arrived, then record it in BakeDesk.`,
           rows: [['Paid by', method], ...(alert.note === '' ? [] : [['Note', alert.note] as [string, string]])],
-          button: 'Open the order',
+          button: 'View the order',
           link: '',
           footer,
         }

@@ -47,6 +47,35 @@ afterEach(() => {
 });
 
 describe('EmailsScreen (EM-01)', () => {
+  it.each(['light', 'dark'] as const)('chooses, previews and saves a Brand logo as the heading in %s mode', async (colorScheme) => {
+    const fileId = 'b'.repeat(30);
+    const values = { logo_file_id: 'a'.repeat(30), header_logo_file_id: fileId };
+    const shop = stubShop({ 'settings.get': ok(settings(values)), 'settings.save': ok(settings({ ...values, email_header_logo: 'header' })) });
+    renderScreen({ colorScheme, accent: '#2255aa' });
+    const choices = await screen.findByRole('radiogroup', { name: 'Email heading' });
+    expect(screen.getByRole('radio', { name: 'Shop name' })).toBeChecked();
+    expect(choices.querySelector('input[value="header2"]')).toBeDisabled();
+    await userEvent.click(screen.getByRole('radio', { name: 'Header logo' }));
+    expect(previewHtml()).toContain(`id=${fileId}&amp;sz=w1000" alt="Annathan Farms"`);
+    await userEvent.click(screen.getByText('Alert to you'));
+    expect(previewHtml()).toContain(`id=${fileId}&amp;sz=w1000" alt="Annathan Farms"`);
+    await userEvent.click(screen.getByText('Dark'));
+    expect(previewHtml()).toContain(`id=${fileId}&amp;sz=w1000" alt="Annathan Farms"`);
+    await userEvent.click(screen.getByRole('button', { name: 'Save emails' }));
+    await waitFor(() => expect(payloadOf(shop, 'settings.save')).toMatchObject({ values: { email_header_logo: 'header' } }));
+  });
+
+  it('opens a saved logo choice and allows returning to the shop name when the logo is removed', async () => {
+    const shop = stubShop({ 'settings.get': ok(settings({ email_header_logo: 'header' })), 'settings.save': ok(settings({ email_header_logo: '' })) });
+    renderScreen();
+    await screen.findByRole('radiogroup', { name: 'Email heading' });
+    expect(screen.getByRole('radio', { name: /Header logo/ })).toBeChecked();
+    expect(previewHtml().split('<tr><td class="bd-pad bd-text"')[0]).not.toContain('<img');
+    await userEvent.click(screen.getByRole('radio', { name: 'Shop name' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save emails' }));
+    await waitFor(() => expect(payloadOf(shop, 'settings.save')).toMatchObject({ values: { email_header_logo: '' } }));
+  });
+
   it.each(['light', 'dark'] as const)('shows the saved choices and a preview with the shop name, in %s mode', async (colorScheme) => {
     stubShop({ 'settings.get': ok(settings()) });
     renderScreen({ colorScheme, accent: '#2255aa' });
@@ -88,7 +117,7 @@ describe('EmailsScreen (EM-01)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send me a test email' }));
     expect(await screen.findByText('Test email sent. Check your inbox.')).toBeInTheDocument();
     expect(payloadOf(shop, 'settings.save')).toEqual({
-      values: { email_header_style: 'band', email_header_color: 'soft', email_button_color: 'contrast', email_signoff: 'Warmly, Anna', email_background: 'page' },
+      values: { email_header_style: 'band', email_header_logo: '', email_header_color: 'soft', email_button_color: 'contrast', email_signoff: 'Warmly, Anna', email_background: 'page' },
     });
     // The test email goes out only after the saved look reaches the Sheet.
     const actions = sentRequests(shop).map((r) => r.action);

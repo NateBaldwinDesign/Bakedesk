@@ -201,7 +201,7 @@ function RequestForm({
 }: {
   shopId: string;
   data: StorefrontData;
-  /** Set for a drop order: the drop's day and pickup are used, and it's paid straight away (BK-02). */
+  /** Set for a drop order: the drop's day and pickup are used (BK-02). */
   drop: PublicDrop | null;
   cart: CartItem[];
   /** False while only a saved copy of the menu is showing; sending waits for the live one. */
@@ -414,13 +414,11 @@ function RequestForm({
             <Text size="sm">{values.photos.length === 1 ? '1 photo' : `${values.photos.length} photos`}</Text>
           )}
           <Group justify="space-between">
-            <Text fw={700}>{drop ? 'Total' : 'Estimated total'}</Text>
+            <Text fw={700}>Estimated total</Text>
             <Text fw={700}>{formatCents(estimate.total)}</Text>
           </Group>
           <Text size="sm" c="dimmed">
-            {drop
-              ? `This is your ${drop.name} order. Next you’ll see how to pay for it.`
-              : 'The baker reviews your order, then sends you an invoice with the final price.'}
+            The baker reviews your order, then sends you an invoice with the final price.
           </Text>
           <Text size="sm" c="dimmed" className={classes.wrap}>
             {values.name.trim()} · {[values.email.trim(), values.phone.trim()].filter(Boolean).join(' · ')}
@@ -485,17 +483,21 @@ function Sent({ data, sent, values, drop }: { data: StorefrontData; sent: OrderS
   if (drop) {
     return (
       <Stack gap="md">
-        <Title order={1}>Order placed</Title>
+        <Title order={1}>Order sent</Title>
         <Text>
           Thank you! Your order number is <strong>{sent.orderNumber}</strong>. Pickup is {longDate(drop.pickupDate)}.
         </Text>
+        <Text>
+          {data.shop.name} will review your order and get back to you
+          {values.email.trim() ? ' by email' : values.phone.trim() ? ' by phone' : ''}.
+        </Text>
         {sent.orderToken && (
           <Stack gap={4}>
-            <Button component={Link} to={`/i/${sent.orderToken}`} size="lg" w="fit-content">
-              Pay for your order
+            <Button component={Link} to={`/#/i/${sent.orderToken}`} size="lg" w="fit-content">
+              View your order
             </Button>
             <Text size="sm" c="dimmed">
-              Bookmark that page or save its link: it shows your order and how to pay.
+              Bookmark that page or save its link. Payment will be available after the baker sends your invoice.
             </Text>
           </Stack>
         )}
@@ -516,7 +518,7 @@ function Sent({ data, sent, values, drop }: { data: StorefrontData; sent: OrderS
       )}
       {sent.orderToken && (
         <Stack gap={4}>
-          <Button component={Link} to={`/i/${sent.orderToken}`} w="fit-content">
+          <Button component={Link} to={`/#/i/${sent.orderToken}`} w="fit-content">
             View your order
           </Button>
           <Text size="sm" c="dimmed">

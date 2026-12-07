@@ -20,6 +20,7 @@ export function FarmstandSwitch({ shopId, wide }: { shopId: string; wide: boolea
         color={STATUS_COLOR.success}
         labelPosition="left"
         classNames={{ root: classes.switch, body: classes.switchBody }}
+        styles={{ label: { minHeight: 'fit-content' } }}
       />
     );
   }

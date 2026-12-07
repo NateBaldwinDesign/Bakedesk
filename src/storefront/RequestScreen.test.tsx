@@ -174,7 +174,7 @@ describe('RequestPage (P5-T01 part 3)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Order sent' })).toBeInTheDocument();
     expect(screen.getByText('1042')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add to calendar' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'View your order' })).toHaveAttribute('href', `/i/${'K'.repeat(32)}`);
+    expect(screen.getByRole('link', { name: 'View your order' })).toHaveAttribute('href', `/#/i/${'K'.repeat(32)}`);
 
     const sent = sentRequests(mock).find((request) => request.action === 'order.submit');
     expect(sent?.payload).toMatchObject({
@@ -315,7 +315,7 @@ describe('RequestPage for a drop (BK-02)', () => {
     return mock;
   };
 
-  it('skips the day and pickup steps, places the order and links to paying', async () => {
+  it('skips the day and pickup steps but waits for review before payment', async () => {
     const mock = openDrop({ ...shop(), goods: [], drops: [drop] });
     expect(await screen.findByRole('heading', { level: 1, name: 'A few details' })).toBeInTheDocument();
     expect(screen.getByText('Step 1 of 3')).toBeInTheDocument();
@@ -325,10 +325,13 @@ describe('RequestPage for a drop (BK-02)', () => {
     await userEvent.type(screen.getByLabelText('Email'), 'ada@example.com');
     await userEvent.click(screen.getByLabelText('I agree to the terms'));
     await next();
-    expect(screen.getByText(/Next you’ll see how to pay/)).toBeInTheDocument();
+    expect(screen.getByText('The baker reviews your order, then sends you an invoice with the final price.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Place order' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Order placed' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Pay for your order' })).toHaveAttribute('href', `/i/${'D'.repeat(32)}`);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Order sent' })).toBeInTheDocument();
+    expect(screen.getByText(/will review your order and get back to you by email/)).toBeInTheDocument();
+    expect(screen.getByText(/Pickup is Monday, December 7/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View your order' })).toHaveAttribute('href', `/#/i/${'D'.repeat(32)}`);
+    expect(screen.queryByRole('link', { name: /Pay/ })).not.toBeInTheDocument();
     expect(sentRequests(mock).find((request) => request.action === 'order.submit')?.payload).toMatchObject({
       dropId: 'd1',
       dueDate: '2026-12-07',

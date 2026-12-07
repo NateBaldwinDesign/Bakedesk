@@ -123,9 +123,21 @@ describe('order.submit in test mode (TEST-01)', () => {
     const reply = submit({ dropId, testCode: code });
     if (!reply.ok) throw new Error(reply.error.message);
     expect(orderSubmitDataSchema.parse(reply.data).orderToken).toMatch(/^[A-Za-z0-9]{32}$/);
-    expect(env.tabs.readRows('Orders')[0]).toMatchObject({ drop_id: dropId, is_test: 'TRUE', customer_name: 'Nate' });
+    expect(env.tabs.readRows('Orders')[0]).toMatchObject({
+      drop_id: dropId, is_test: 'TRUE', customer_name: 'Nate', status: 'Request',
+      invoice_sent_at: '', invoice_first_viewed_at: '', deposit_required: '20.00',
+    });
+    expect(env.tabs.readRows('OrderItems')[0]?.order_status).toBe('Request');
     expect(goodStock('g2')).toBe('4');
     expect(env.mailbox.some((mail) => mail.subject.includes('test'))).toBe(true);
+  });
+
+  it('emails the test customer that their request arrived, marked as a test (REQ-EMAIL-01)', async () => {
+    const { dropId, submit, code, env } = await shop();
+    expect(submit({ dropId, testCode: code }).ok).toBe(true);
+    const toCustomer = env.mailbox.filter((mail) => mail.to === 'nate@example.com');
+    expect(toCustomer).toHaveLength(1);
+    expect(toCustomer[0]?.subject).toContain('Test order: Order request received');
   });
 
   it('takes regular requests while they’re off, without the daily limit', async () => {

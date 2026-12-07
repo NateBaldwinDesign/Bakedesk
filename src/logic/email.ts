@@ -7,6 +7,8 @@
 import { z } from 'zod';
 import { hexColorSchema, type ModeRoles } from './contracts';
 import { photoUrlFor } from './drive';
+import { HEADER_LOGO_KEYS } from './headerLogo';
+import { HEADER_LOGOS } from './storefrontContracts';
 import { centsToDollars } from './sheetCells';
 
 /* ---------- The baker's choices (Settings > Emails) ---------- */
@@ -17,6 +19,8 @@ export const EMAIL_BUTTON_COLORS = ['accent', 'contrast'] as const;
 export type EmailButtonColor = (typeof EMAIL_BUTTON_COLORS)[number];
 export const EMAIL_HEADER_STYLES = ['band', 'plain'] as const;
 export type EmailHeaderStyle = (typeof EMAIL_HEADER_STYLES)[number];
+export const EMAIL_HEADER_LOGOS = ['', ...HEADER_LOGOS] as const;
+export type EmailHeaderLogo = (typeof EMAIL_HEADER_LOGOS)[number];
 /** The page behind the card: a theme swatch, or the baker's own color as #RRGGBB. */
 export const EMAIL_BACKGROUNDS = ['page', 'soft', 'accent'] as const;
 export type EmailBackgroundSwatch = (typeof EMAIL_BACKGROUNDS)[number];
@@ -31,6 +35,7 @@ export interface EmailChoices {
   headerColor: EmailHeaderColor;
   buttonColor: EmailButtonColor;
   headerStyle: EmailHeaderStyle;
+  headerLogo: EmailHeaderLogo;
   /** One closing line for customer emails. Blank means none. */
   signoff: string;
   background: EmailBackground;
@@ -50,6 +55,7 @@ export function emailChoices(settings: Record<string, string | undefined>): Emai
     headerColor: pick(EMAIL_HEADER_COLORS, settings.email_header_color, 'soft'),
     buttonColor: pick(EMAIL_BUTTON_COLORS, settings.email_button_color, 'accent'),
     headerStyle: pick(EMAIL_HEADER_STYLES, settings.email_header_style, 'band'),
+    headerLogo: pick(EMAIL_HEADER_LOGOS, settings.email_header_logo, ''),
     signoff: oneLine(settings.email_signoff ?? DEFAULT_EMAIL_SIGNOFF).slice(0, EMAIL_SIGNOFF_MAX),
     background: readBackground(settings.email_background),
   };
@@ -77,6 +83,7 @@ export interface EmailLook {
   light: EmailColors;
   dark: EmailColors;
   headerStyle: EmailHeaderStyle;
+  headerLogoUrl: string;
   signoff: string;
   logoUrl: string;
   contactEmail: string;
@@ -186,6 +193,7 @@ export function emailLookFrom(theme: { light: ModeRoles; dark: ModeRoles }, sett
     light: colorsFor(theme.light, choices, 'light'),
     dark: colorsFor(theme.dark, choices, 'dark'),
     headerStyle: choices.headerStyle,
+    headerLogoUrl: choices.headerLogo === '' ? '' : photoUrlFor(settings[HEADER_LOGO_KEYS[choices.headerLogo].file]),
     signoff: choices.signoff,
     logoUrl: photoUrlFor(settings.logo_file_id),
     contactEmail: contact.success ? contact.data : '',
@@ -297,6 +305,9 @@ function html(look: EmailLook, layout: Layout): string {
   const header = band
     ? `<td class="bd-pad bd-header" style="background-color:${c.headerBg};color:${c.headerText};padding:24px 32px;border-radius:14px 14px 0 0">`
     : `<td class="bd-pad bd-header" style="background-color:${c.headerBg};color:${c.headerText};padding:28px 32px 20px;border-bottom:1px solid ${c.border};border-radius:14px 14px 0 0">`;
+  const heading = look.headerLogoUrl
+    ? `<img src="${escapeHtml(look.headerLogoUrl)}" alt="${escapeHtml(look.shopName)}" width="240" style="display:block;width:auto;max-width:100%;height:auto;max-height:96px;border:0;font-family:${HEADING_FONT};font-size:24px;font-weight:700;color:${c.headerText}">`
+    : `<p style="margin:0;font-family:${HEADING_FONT};font-size:24px;line-height:1.2;font-weight:700">${escapeHtml(look.shopName)}</p>`;
   const button =
     layout.link === ''
       ? ''
@@ -320,7 +331,7 @@ function html(look: EmailLook, layout: Layout): string {
     `<td align="center" class="bd-outer" style="padding:32px 12px">`,
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="bd-card" style="max-width:560px;overflow-wrap:anywhere;word-break:break-word;background-color:${c.card};border:1px solid ${c.border};border-radius:14px;font-family:${BODY_FONT};font-size:17px;line-height:1.5;color:${c.text};text-align:left">`,
     `<tr>${header}`,
-    `<p style="margin:0;font-family:${HEADING_FONT};font-size:24px;line-height:1.2;font-weight:700">${escapeHtml(look.shopName)}</p></td></tr>`,
+    `${heading}</td></tr>`,
     `<tr><td class="bd-pad bd-text" style="padding:32px 32px 0;color:${c.text}">`,
     look.testOrder === true
       ? `<p class="bd-rule" style="margin:0 0 24px;padding:12px;border:2px dashed ${c.border};font-weight:700">${escapeHtml(TEST_ORDER_NOTE)}</p>`
@@ -418,6 +429,25 @@ export function updatedInvoiceEmail(
       ...(due ? [['Due now', money(facts.amountDue ?? 0)] as [string, string]] : []),
     ],
     button: due ? 'View and pay' : 'View your order',
+    link: facts.link,
+    signoff: look.signoff,
+  });
+}
+
+/** Sent as soon as a customer's order request or drop order arrives (REQ-EMAIL-01): the baker reviews it before invoicing. */
+export function requestReceivedEmail(
+  look: EmailLook,
+  facts: { customerName: string; orderNumber: string; dueDate: string; items: { qty: number; text: string }[]; total: number | null; link: string },
+): EmailContent {
+  return build(look, `Order request received ${facts.orderNumber}`, {
+    greeting: `Hi ${facts.customerName},`,
+    intro: `We got your order request ${facts.orderNumber}. Thank you! We’ll look it over and send your invoice. You don’t need to pay anything yet.`,
+    rows: [
+      ['For', longDay(facts.dueDate)],
+      ...facts.items.map((item): [string, string] => ['Item', `${item.qty} × ${item.text}`]),
+      ['Estimated total', facts.total === null ? 'We’ll confirm the price' : money(facts.total)],
+    ],
+    button: 'View your order',
     link: facts.link,
     signoff: look.signoff,
   });

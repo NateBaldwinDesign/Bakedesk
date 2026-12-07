@@ -11,6 +11,7 @@ import {
   updatedInvoiceEmail,
   previewEmail,
   reminderEmail,
+  requestReceivedEmail,
   testOrderLook,
   TEST_ORDER_NOTE,
   type EmailLook,
@@ -43,13 +44,13 @@ const LINK = `https://baker.github.io/Bakedesk/#/i/${'T'.repeat(32)}`;
 
 describe('emailChoices', () => {
   it('defaults to a soft band, accent buttons and “Thank you”', () => {
-    expect(emailChoices({})).toEqual({ headerColor: 'soft', buttonColor: 'accent', headerStyle: 'band', signoff: DEFAULT_EMAIL_SIGNOFF, background: 'page' });
+    expect(emailChoices({})).toEqual({ headerColor: 'soft', buttonColor: 'accent', headerStyle: 'band', headerLogo: '', signoff: DEFAULT_EMAIL_SIGNOFF, background: 'page' });
     expect(DEFAULT_EMAIL_SIGNOFF).toBe('Thank you');
   });
 
   it('keeps a blank sign-off blank and ignores unknown choices', () => {
     const choices = emailChoices({ email_signoff: '  ', email_header_color: 'purple', email_button_color: 'contrast', email_header_style: 'plain' });
-    expect(choices).toEqual({ headerColor: 'soft', buttonColor: 'contrast', headerStyle: 'plain', signoff: '', background: 'page' });
+    expect(choices).toEqual({ headerColor: 'soft', buttonColor: 'contrast', headerStyle: 'plain', headerLogo: '', signoff: '', background: 'page' });
   });
 });
 
@@ -99,6 +100,32 @@ describe('emailLookFrom', () => {
 
 describe('build', () => {
   const email = invoiceEmail(look, { customerName: 'Ada <b>Lovelace</b>', orderNumber: '2026-0006', total: 3000, amountDue: 1500, dueDate: '2026-12-19', link: LINK });
+
+  it.each(['logo', 'header', 'header2'] as const)('uses the chosen %s as the heading with escaped shop-name alt text', (headerLogo) => {
+    const files = { logo_file_id: LOGO_ID, header_logo_file_id: 'b'.repeat(30), header_logo_2_file_id: 'c'.repeat(30) };
+    const ids = { logo: files.logo_file_id, header: files.header_logo_file_id, header2: files.header_logo_2_file_id };
+    for (const headerStyle of ['band', 'plain']) {
+      const branded = emailLookFrom(theme, { ...settings, ...files, email_header_logo: headerLogo, email_header_style: headerStyle });
+      const sample = previewEmail(branded, 'invoice');
+      const header = sample.htmlBody.split('<tr><td class="bd-pad bd-text"')[0];
+      expect(header).toContain(`<img src="https://drive.google.com/thumbnail?id=${ids[headerLogo]}&amp;sz=w1000" alt="Crumb &amp; Co"`);
+      expect(header).not.toContain('<p style="margin:0;font-family:');
+      expect(header).toContain('max-width:100%');
+      expect(header).toContain('height:auto');
+      expect(sample.htmlBody).toContain(`id=${LOGO_ID}&amp;sz=w1000`);
+      expect(sample.subject).toContain('Crumb & Co:');
+      expect(sample.body).toContain('Crumb & Co');
+      expect(previewEmail(branded, 'alert').htmlBody).toContain(`id=${ids[headerLogo]}&amp;sz=w1000`);
+    }
+  });
+
+  it.each(['', 'not-a-file-id', 'https://example.com/logo.png'])('shows the shop name when the selected logo is missing or invalid (%s)', (fileId) => {
+    const branded = emailLookFrom(theme, { ...settings, email_header_logo: 'header', header_logo_file_id: fileId });
+    const header = previewEmail(branded, 'invoice').htmlBody.split('<tr><td class="bd-pad bd-text"')[0];
+    expect(header).not.toContain('<img');
+    expect(header).toContain('Crumb &amp; Co</p>');
+    expect(emailChoices({ email_header_logo: 'unknown' }).headerLogo).toBe('');
+  });
 
   it('starts every subject with the shop name', () => {
     expect(email.subject).toBe('Crumb & Co: Invoice 2026-0006');
@@ -193,6 +220,34 @@ describe('customer email templates', () => {
     expect(email.body).toContain('Still due: $15.00');
     expect(email.htmlBody).toContain('View and pay');
     expect(paymentNotReceivedEmail(look, { customerName: 'Ada', orderNumber: '7', amountDue: null, link: LINK }).body).not.toContain('Still due');
+  });
+});
+
+describe('requestReceivedEmail (REQ-EMAIL-01)', () => {
+  const facts = { customerName: 'Ada', orderNumber: '2026-0007', dueDate: '2026-12-19', items: [{ qty: 2, text: 'Sourdough loaf' }], total: 4200, link: LINK };
+
+  it('thanks the customer, says what they asked for and that the invoice comes after review', () => {
+    const email = requestReceivedEmail(look, facts);
+    expect(email.subject).toBe('Crumb & Co: Order request received 2026-0007');
+    expect(email.body).toContain('Hi Ada,');
+    expect(email.body).toContain('We got your order request 2026-0007.');
+    expect(email.body).toContain('send your invoice');
+    expect(email.body).toContain('For: Saturday, December 19');
+    expect(email.body).toContain('Item: 2 × Sourdough loaf');
+    expect(email.body).toContain('Estimated total: $42.00');
+    expect(email.htmlBody).toContain('View your order');
+  });
+
+  it('says the price comes later when something isn’t priced, and has no button without a site address', () => {
+    const email = requestReceivedEmail(look, { ...facts, total: null, link: '' });
+    expect(email.body).toContain('Estimated total: We’ll confirm the price');
+    expect(email.htmlBody).not.toContain('View your order');
+  });
+
+  it('marks a test order', () => {
+    const email = requestReceivedEmail(testOrderLook(look), facts);
+    expect(email.subject).toBe('Crumb & Co: Test order: Order request received 2026-0007');
+    expect(email.body.startsWith(TEST_ORDER_NOTE)).toBe(true);
   });
 });
 

@@ -39,11 +39,12 @@ describe('FarmstandSwitch (FS-02)', () => {
     await waitFor(() => expect(sentRequests(shop).find((r) => r.action === 'farmstand.setOpen')?.payload).toEqual({ open: true }));
   });
 
-  it('closes the farmstand from the switch on wider screens', async () => {
+  it.each(['light', 'dark'] as const)('keeps the desktop label compact and closes the farmstand in %s mode', async (colorScheme) => {
     const shop = stubShop({ 'settings.get': ok(settings({ farmstand_open_until: inAnHour() })), 'farmstand.setOpen': ok(settings()) });
-    renderWithProviders(<FarmstandSwitch shopId={SHOP} wide />);
+    renderWithProviders(<FarmstandSwitch shopId={SHOP} wide />, { colorScheme, accent: '#2255aa' });
     const toggle = await screen.findByRole('switch', { name: /^Farmstand open/ });
     expect(toggle).toBeChecked();
+    expect(screen.getByText('Farmstand open')).toHaveStyle({ minHeight: 'fit-content' });
     expect(screen.getByText(/^Until /)).toBeInTheDocument();
     await userEvent.click(toggle);
     expect(screen.getByRole('switch', { name: /^Farmstand open/ })).not.toBeChecked();

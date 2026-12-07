@@ -4,7 +4,7 @@
  * price and checks the day, stock and abuse limits inside the lock.
  * Inspiration photos are saved after the request is written, so a refused request never fills the baker's Drive.
  * Questions can be for certain goods or categories (P5-T02).
- * A drop order (BK-02, D-082) skips the review: it's for the drop's pickup day, owes the full amount and has its invoice sent at once.
+ * A drop order uses the drop's pickup day and owes the full amount once the baker reviews it and sends its invoice (D-175).
  * With the test link's code (TEST-01) it makes a test order: no abuse limits, requests always on, test drops open, and
  * nothing counted against stock.
  */
@@ -26,6 +26,7 @@ import { ShopError, type ShopEnv } from './Env';
 import { readGoods } from './Goods';
 import { bookedOrders, depositRule, nextOrderNumber, readQuestions, replaceItems, upsertCustomer } from './OrderEditor';
 import { readRules, shopToday } from './Schedule';
+import { emailCustomer, orderEmailLook, orderLink, requestReceivedEmail } from './Notify';
 import { newInvoiceToken } from './Payments';
 import { changeTotalStock } from './Stock';
 import { clearStorefrontCache, readSettings } from './Settings';
@@ -215,7 +216,7 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
     const automatic = listAdjustments(env).adjustments.filter((adjustment) => adjustment.active && adjustment.autoApply);
     const totals = orderTotals(lines, automatic, drop ? { mode: 'percent', value: 100 } : depositRule(settings));
     if (drop && totals === null) throw new ShopError('CONFLICT', 'Something in this drop needs a price first. Please contact the shop.');
-    const status = drop ? 'Pending Deposit' : 'Request';
+    const status = 'Request';
     const now = env.now().toISOString();
     const orderId = newId(env, 'ord');
     const orderNumber = nextOrderNumber(env, settings, today);
@@ -241,9 +242,8 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
       amount_paid: dollars(0),
       balance_due: dollars(totals?.total ?? null),
       invoice_token: orderToken,
-      // A drop order is invoiced as it's placed; the customer lands on that page, so it doesn't count as a "viewed" alert.
-      invoice_sent_at: drop ? now : '',
-      invoice_first_viewed_at: drop ? now : '',
+      invoice_sent_at: '',
+      invoice_first_viewed_at: '',
       drop_id: drop?.dropId ?? '',
       is_test: test,
       created_at: now,
@@ -286,5 +286,26 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
     test,
   });
   if (soldOut.length > 0) alertOwner(env, { kind: 'soldOut', goods: soldOut });
+  emailRequestReceived(env, { email: input.customer.email, name: input.customer.name, dueDate: input.dueDate, orderNumber, orderToken, total, lines, test });
   return { orderNumber, total, orderToken };
+}
+
+/** Tells the customer their request arrived (REQ-EMAIL-01), test orders too. A problem is logged; the order still stands. */
+function emailRequestReceived(
+  env: ShopEnv,
+  order: { email: string; name: string; dueDate: string; orderNumber: string; orderToken: string; total: number | null; lines: OrderLine[]; test: boolean },
+): void {
+  if (order.email === '') return;
+  const settings = readSettings(env);
+  const site = (settings.site_url ?? '').trim();
+  const look = orderEmailLook(env, settings, { is_test: order.test });
+  const content = requestReceivedEmail(look, {
+    customerName: order.name,
+    orderNumber: order.orderNumber,
+    dueDate: order.dueDate,
+    items: order.lines.map((line) => ({ qty: line.qty, text: itemText(line) })),
+    total: order.total,
+    link: site === '' ? '' : orderLink(site, order.orderToken),
+  });
+  emailCustomer(env, order.email, look, content, `the request-received note for order ${order.orderNumber}`);
 }

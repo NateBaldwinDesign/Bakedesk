@@ -21,6 +21,7 @@ export {
   paymentEmail,
   paymentNotReceivedEmail,
   reminderEmail,
+  requestReceivedEmail,
   updatedInvoiceEmail,
   type EmailContent,
   type EmailLook,

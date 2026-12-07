@@ -6,7 +6,7 @@ import { settingsSavePayload } from '../../src/logic/setupContracts';
 import { centsToDollars, textCell, toCell } from '../../src/logic/sheetCells';
 import { BACKGROUND_LIMITS, DEFAULT_ACCENT, resolveBackground, resolveExactButtons, resolveSecondary, resolveTint, SECONDARY_NONE } from '../../src/logic/theme';
 import { isLogoColor } from '../../src/logic/headerLogo';
-import { EMAIL_BUTTON_COLORS, EMAIL_HEADER_COLORS, EMAIL_HEADER_STYLES, EMAIL_SIGNOFF_MAX, isEmailBackground, oneLine } from '../../src/logic/email';
+import { EMAIL_BUTTON_COLORS, EMAIL_HEADER_COLORS, EMAIL_HEADER_LOGOS, EMAIL_HEADER_STYLES, EMAIL_SIGNOFF_MAX, isEmailBackground, oneLine } from '../../src/logic/email';
 import { ShopError, type ShopEnv } from './Env';
 import { heroIconsCell, heroIconsOf } from '../../src/logic/heroIcons';
 import { HEADER_LOGOS, HERO_EYEBROW_MAX, HERO_LOCATION_MAX, HERO_LOGO_SHAPES } from '../../src/logic/storefrontContracts';
@@ -260,6 +260,7 @@ const RULES: Record<string, Rule> = {
   email_header_color: oneOf(...EMAIL_HEADER_COLORS),
   email_button_color: oneOf(...EMAIL_BUTTON_COLORS),
   email_header_style: oneOf(...EMAIL_HEADER_STYLES),
+  email_header_logo: oneOf(...EMAIL_HEADER_LOGOS),
   email_signoff: (value) => oneLine(text(EMAIL_SIGNOFF_MAX)(value)),
   email_background: (value) => {
     const trimmed = value.trim();

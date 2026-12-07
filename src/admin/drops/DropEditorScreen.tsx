@@ -55,7 +55,7 @@ function withSavedDrop(old: DropsListData, drop: DropsSaveInput): DropsListData 
   return { ...old, drops: drops.sort((a, b) => b.pickupDate.localeCompare(a.pickupDate)) };
 }
 
-/** Goods a drop can sell: active, with a set price, since customers pay when they order. */
+/** Goods a drop can sell: not archived, with a set price. */
 const canDrop = (good: GoodRecord) => good.status !== 'Archived' && good.priceType === 'fixed' && good.price !== null;
 
 function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: DropsListData; goods: readonly GoodRecord[]; dropId: string }) {

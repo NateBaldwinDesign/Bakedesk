@@ -1,6 +1,6 @@
 /**
  * Drops (BK-02, D-082): a set of goods the baker sells for one pickup day, ordered only while the drop is open and
- * paid straight away instead of being reviewed as a request.
+ * reviewed as a request before the baker sends the full-amount invoice (D-175).
  */
 import { heroIconsSchema } from './heroIcons';
 import { z } from 'zod';

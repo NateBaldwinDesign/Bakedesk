@@ -1084,7 +1084,7 @@ describe('Drops on the storefront (BK-02, DR-01)', () => {
     expect(screen.queryByRole('group', { name: 'Your cart' })).not.toBeInTheDocument();
     await userEvent.click(within(bar).getByRole('button', { name: 'View order' }));
     const list = await screen.findByRole('dialog', { name: 'Your Holiday pies order' });
-    expect(within(list).getByText(/You pay when you place the order/)).toBeInTheDocument();
+    expect(within(list).getByText(/The baker reviews your order before sending your invoice/)).toBeInTheDocument();
     expect(within(list).getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/request?drop=d1');
   });
 

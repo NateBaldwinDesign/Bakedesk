@@ -299,6 +299,8 @@ Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level f
 
 `Request` (customer submitted, not approved) → `Pending Deposit` (invoice sent, deposit not received) → `Confirmed` (deposit received) → `Paid` (balance cleared) → `Complete` (handed off). `Canceled` can be set from any status and releases reserved stock and capacity.
 
+Every new storefront order, including drops and test orders, starts as `Request` with no invoice sent. The baker reviews it and taps **Send invoice** to move it to Open and make payment available. Drops still use their own pickup day and require the full amount after approval; they never skip review (D-175). Existing orders are not reset.
+
 **Automatic transitions:** payments reaching `deposit_required` move `Pending Deposit` to `Confirmed`; payments reaching `total` move the order to `Paid`. If `deposit_mode` is `none`, sending an invoice goes straight to `Confirmed`. The baker can always override a status. `balance_due = total - amount_paid`, recomputed by the server on every change.
 
 **Open orders** (used by printing and the default Orders list) = `Pending Deposit`, `Confirmed` and `Paid`. `Request` is included only when the baker turns that toggle on.
@@ -350,7 +352,7 @@ A Home Screen web app keeps its storage separate from Safari, and Google sign-in
 | --- | --- | --- |
 | `ping` | none | script version, shop name, whether setup is complete |
 | `storefront.get` | none | public settings (including About, policies, contact and social links), the shop theme (`ShopTheme`, Section 15.4), categories, sellable Active goods in `sort` order with `featured` (image URL, options, price rules), active FAQ entries, form questions, blocked dates, and per-date remaining capacity and stock for the booking horizon |
-| `order.submit` | customer, due date and time, fulfillment, address, lines (good, option choices, quantity, note), answers, notes, photos, honeypot, elapsed time | order number and status; invoice token when the good is set to instant invoice |
+| `order.submit` | customer, due date and time, fulfillment, address, lines (good, option choices, quantity, note), answers, notes, photos, honeypot, elapsed time | order number, estimated total and private order token; always saves a Request, including drops, with payment unavailable until the baker sends its invoice (D-175) |
 | `invoice.get` | invoice token | that order's summary, the shop theme, payment instructions and receipt data; records the first view and alerts the owner once |
 | `invoice.markSent` | token, method, note | acknowledges the customer's 'I sent payment' and alerts the owner |
 
@@ -517,10 +519,12 @@ Goods: Chocolate Chip Cookies ($18 per dozen, 12 pieces per dozen), Snickerdoodl
 - The cart lives in memory and `sessionStorage` and shows an estimated total labeled as an estimate the baker confirms. Customers see "cart" and "order", never "request" (D-092). While it has items, a full-width **request bar** (Mantine `ActionBar`) sits at the bottom of the menu and good pages with the number of items, the total, **View cart**, **Submit order** and **Cancel** (asks first, then empties the cart); a drop order gets its own row above it with **View order** and **Place order** (BK-09).
 - **Request form steps** (a Mantine `Stepper`): (1) due date and time, with a calendar that shows only orderable dates (blocks, lead time, daily cap, per-good rules and stock) and time slots through a question; (2) pickup (showing the default pickup address) or delivery with an address; (3) the order-level questions, notes, and up to 3 inspiration photos when any chosen good allows them; (4) name, email and/or phone (at least one), the terms checkbox when required, and the privacy note; (5) review and submit.
 - On success, show the order number, what happens next ('the baker will review and send an invoice') and an optional 'Add to calendar' file. On a `CONFLICT` error, refresh availability and keep everything the customer typed.
+- Drops keep their shorter checkout and pickup details, but also wait for review. Their cart shows an estimated total; confirmation links say **View your order**, never promise immediate payment, and use `/#/i/TOKEN` to keep the private token out of the host request (D-136, D-175).
 
 ### 10.2 Invoice page (`#/i/TOKEN`)
 
 - Calls `invoice.get`, applies the shop theme, and shows shop branding, order number, status chip, due date and fulfillment, itemized lines, adjustments, total, deposit due, amount paid and balance.
+- Before the baker sends an invoice, including for a drop, show the estimate and review-pending message only: no amount due, payment instructions or 'I sent payment'. The script refuses payment notices until an invoice is sent (D-175).
 - **Payment instructions** for each enabled method, with the amount defaulting to the deposit while unpaid and the balance after. Venmo, Cash App and PayPal show deep links that carry the amount and order number (patterns: `https://venmo.com/USERNAME?txn=pay&amount=AMOUNT&note=NOTE`, `https://cash.app/$CASHTAG/AMOUNT`, `https://paypal.me/HANDLE/AMOUNT`; verify each on a real iPhone in Phase 5 because these formats can change). Zelle shows the baker's email or phone with a copy button (Mantine `CopyButton`), since Zelle has no link.
 - **'I sent payment'** button (method plus optional note) calls `invoice.markSent`, alerts the baker and shows 'waiting for the baker to confirm'.
 - **Receipt:** once any payment exists, a 'Print or save receipt' button uses `print.css` to show a receipt with the payments list. A PDF copy saved to `Receipts` in Drive when an order becomes Paid is a Phase 8 option.
@@ -541,7 +545,8 @@ Spike S3 tests both push options on a real iPhone. The one that delivers reliabl
 
 ### 10.4 Customer emails and reminders
 
-- Emails send from the baker's Gmail with reply-to set to the baker: invoice, payment received (with receipt link) and reminders. Use plain HTML templates in `Notify.ts` that carry the shop name and the shop theme's light-mode `accent` and `text-on-accent` hex values for the header band and buttons (email clients need sRGB hex; Section 15.4 provides it). Body text stays dark on white for every email client.
+- **Optional logo heading (EM-02, D-176):** Settings > Messaging > Emails lets the baker choose Shop name (default), Main logo, Header logo or Second header logo from Brand. The private `email_header_logo` setting is blank for text, or `logo|header|header2`. The shared email layout and previews use that logo in its original colors, with the escaped shop name as alt text. Missing or invalid selected files fall back to the shop name. Customer emails and owner alerts share the choice; subjects, plain text, footer, header style and color choices stay unchanged.
+- Emails send from the baker's Gmail with reply-to set to the baker: order request received (sent for every storefront request and drop order, test orders included, REQ-EMAIL-01, D-177), invoice, payment received (with receipt link) and reminders. Use plain HTML templates in `Notify.ts` that carry the shop name and the shop theme's light-mode `accent` and `text-on-accent` hex values for the header band and buttons (email clients need sRGB hex; Section 15.4 provides it). Body text stays dark on white for every email client.
 - When a customer has no email, 'Send by text' opens the iPhone share sheet (or an `sms:` link) with a prefilled message and the invoice link.
 - A daily time-driven trigger at 08:00 shop time sends **balance reminders** for orders with a balance and a due date within N days (default 3, at most one per 48 hours per order) and **pickup reminders** the day before. Skip Canceled and Complete orders, log each send, and let the baker turn each type off. Orders without an email show a 'Needs reminder' chip with a 'Text reminder' button.
 

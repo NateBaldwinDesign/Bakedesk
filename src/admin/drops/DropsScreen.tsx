@@ -84,7 +84,7 @@ export function DropsScreen() {
       </Alert>
     );
   } else if (drops.data.drops.length === 0) {
-    body = <Text c="dimmed">No drops yet. A drop sells chosen goods for one pickup day, and customers pay when they order.</Text>;
+    body = <Text c="dimmed">No drops yet. A drop sells chosen goods for one pickup day, and customers pay after you review their order and send an invoice.</Text>;
   } else {
     const { today } = drops.data;
     const sorted = [...drops.data.drops].sort((a, b) => ORDER[dropState(a, today)] - ORDER[dropState(b, today)]);
@@ -108,7 +108,7 @@ export function DropsScreen() {
           }
         />
         <Text size="sm" c="dimmed">
-          Sell chosen goods for one pickup day. Drop orders skip review and go straight to payment.
+          Sell chosen goods for one pickup day. Review each order in Requests, then send its invoice.
         </Text>
         <SectionSwitch
           shopId={shopId}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ApiResponse } from '../../src/logic/contracts';
 import { alertsTestDataSchema } from '../../src/logic/alertContracts';
 import { OWNER, signedInShop } from './testEnv';
+import { alertOwner } from './Alerts';
 
 const TOKEN = 'Abc123'.repeat(5) + 'xy';
 const SITE = 'https://baker.example/Bakedesk/';
@@ -83,11 +84,33 @@ describe('alerts.save (P6-T01)', () => {
 });
 
 describe('owner alerts (P6-T01)', () => {
+  it.each(['', 'Holiday Cookie Drop'])('labels the order link as viewing, not opening a status (%s)', async (dropName) => {
+    const { env } = await shop();
+    alertOwner(env, {
+      kind: 'request',
+      orderId: 'o1',
+      orderNumber: '2026-0001',
+      customerName: 'Ada Baker',
+      dueDate: '2026-12-10',
+      items: [{ qty: 1, text: '1 × Cookies' }],
+      total: 3000,
+      dropName,
+    });
+    const email = env.mailbox.at(-1);
+    expect(email?.htmlBody).toContain('View the order');
+    expect(email?.body).toContain('View the order');
+    expect(email?.htmlBody).not.toContain('Open the order');
+    if (dropName) {
+      expect(email?.body).toContain('Review the order and send an invoice when you’re ready.');
+      expect(email?.htmlBody).not.toContain('invoice is ready');
+    }
+    expect(env.tabs.readRows('Orders')[0]?.status).toBe('Pending Deposit');
+  });
+
   it('emails the owner about a new request, with a link to the order', async () => {
     const { env, submit } = await shop();
     expect(submit().ok).toBe(true);
-    const email = env.mailbox.at(-1);
-    expect(email?.to).toBe(OWNER);
+    const email = env.mailbox.find((mail) => mail.to === OWNER);
     expect(email?.subject).toBe('Your shop: New order request 2026-0001 for Saturday, December 5');
     expect(email?.body).toContain('Ada Baker');
     expect(email?.body).toContain('4 × Cookies');
@@ -99,17 +122,19 @@ describe('owner alerts (P6-T01)', () => {
     visit('invoice.get', { token: TOKEN });
     visit('invoice.get', { token: TOKEN });
     expect(ownerSubjects()).toEqual(['Your shop: Ada Baker opened the invoice for order 2026-0001']);
+    expect(env.mailbox.at(-1)?.htmlBody).toContain('View the order');
     visit('invoice.markSent', { token: TOKEN, method: 'venmo', note: 'Sent!' });
     expect(env.mailbox.at(-1)?.subject).toBe('Your shop: Ada Baker says they sent payment for order 2026-0001');
     expect(env.mailbox.at(-1)?.body).toContain('Venmo');
     expect(env.mailbox.at(-1)?.body).toContain('Sent!');
+    expect(env.mailbox.at(-1)?.htmlBody).toContain('View the order');
   });
 
-  it('sends nothing when email alerts are off', async () => {
+  it('sends the owner nothing when email alerts are off', async () => {
     const { env, call, submit } = await shop();
     call('alerts.save', { emailOn: false, siteUrl: SITE });
     submit();
-    expect(env.mailbox).toHaveLength(0);
+    expect(env.mailbox.filter((mail) => mail.to === OWNER)).toHaveLength(0);
   });
 
   it('never stops the customer when an alert fails', async () => {

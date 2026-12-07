@@ -98,12 +98,14 @@ describe('Drops (BK-02)', () => {
     expect(screen.getByRole('radio', { name: 'Drops' })).toBeChecked();
     expect(screen.queryByRole('link', { name: 'Back to Settings' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'New drop' })).toHaveAttribute('href', '/admin/schedule/drops/new');
+    expect(screen.getByText(/Review each order in Requests, then send its invoice/)).toBeInTheDocument();
   });
 
   it('says when there are no drops yet, and asks for a script update when drops are unknown', async () => {
     stubShop({ 'drops.list': ok(list([])) });
     const { unmount } = renderAt('/admin/schedule/drops');
     expect(await screen.findByText(/No drops yet/)).toBeInTheDocument();
+    expect(screen.getByText(/customers pay after you review their order and send an invoice/)).toBeInTheDocument();
     unmount();
     stubShop({ 'drops.list': fail('NOT_FOUND', 'Unknown action') });
     renderAt('/admin/schedule/drops');

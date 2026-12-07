@@ -1,6 +1,6 @@
 /**
  * Drops (BK-02, D-082): `drops.list` and `drops.save` for the baker, plus the reads the storefront and
- * `order.submit` use. A drop sells chosen goods for one pickup day while it's open; its orders are paid straight away.
+ * `order.submit` use. A drop sells chosen goods for one pickup day while it's open; its orders need the baker's review.
  */
 import { z } from 'zod';
 import {

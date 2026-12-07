@@ -1,5 +1,30 @@
 # Changelog
 
+## Shop script 0.80.0
+
+- **Customers now get an "Order request received" email** as soon as they send any order request, drop orders included. It lists the day, the items and the estimated total, says you'll review it and send the invoice, and links to their order page. Test orders get it too, marked **Test order**, so you can check it with the test link. Requests with only a phone number get no email. Your own new-order alert is unchanged (REQ-EMAIL-01, D-177).
+- Paste the new script, then **Deploy > Manage deployments > Edit > New version > Deploy**, keeping the same deployment URL. No new permissions, Sheet changes or `setup` run.
+
+## Shop script 0.79.0 and site update
+
+- **Settings > Messaging > Emails > Email heading** now lets you use your **Main logo**, **Header logo** or **Second header logo** from Brand instead of the shop name. The logo's alt text is the shop name when images don't load. If the chosen logo is removed, the heading returns to the shop name. Customer emails and owner alerts use the same choice; the footer is unchanged (EM-02, D-176).
+- Publish the site update, paste the new script, then **Deploy > Manage deployments > Edit > New version > Deploy**, keeping the same deployment URL. No new permissions or required `setup` run: saving adds the new private setting.
+
+## Shop script 0.78.2 and site update
+
+- **All new orders need your review, including drops and test drops.** They arrive in **Requests**, not Open. Review the order and choose **Send invoice** before customers can pay; drops still owe the full amount. Existing orders are unchanged (ORDER-REVIEW-01, D-175).
+- Drop checkout explains the review and links to **View your order**. Owner emails say **View the order**, not **Open the order**.
+- Publish the site update, paste the new script, then **Deploy > Manage deployments > Edit > New version > Deploy**, keeping the same deployment URL. No new permissions or Sheet changes for this update; if coming from before 0.78.0, run its Test mode setup too. Test with a new order.
+
+## Shop script 0.78.1
+
+- Order-alert emails now say **View the order**, not **Open the order**. Following the link views the record; it does not approve it or change its status (ORDER-REVIEW-01).
+- Paste the new script, then **Deploy > Manage deployments > Edit > New version > Deploy**. No additional permissions or Sheet changes are needed for this wording update. The approval change is included in 0.78.2 above.
+
+## Site update: customer order links
+
+- Fixed **Pay for your order** and **View your order** after checkout opening **Page not found**. Both now use the existing private `/#/i/CODE` order-page address. Publish the site update; no shop script update or data change is needed (ORDER-LINK-01).
+
 ## Shop script 0.78.0
 
 - **Test mode.** Turn on **Test drop** on a drop to hide it from customers. Open the **Test link** on the Drops screen on any phone to see test drops and place test orders, even while requests are off. Test orders send real invoices and emails marked **Test order**, but stay out of your stock, reports and prints. **Delete test orders** on the Orders list clears them. Turn the drop's Test switch off to go live (TEST-01, D-174).

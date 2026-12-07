@@ -4,6 +4,19 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 ## In progress
 
+### ACCOUNT-MOVE-01 Move the existing shop without losing data
+- **Goal:** the new account owns the current live shop and sends its email; the previous owner and existing editor retain sign-in/edit access.
+- **Spec files:** Sections 5, 7 and 13; D-041, D-124, D-168, D-173.
+- **Skills:** onboarding-docs, drive-and-docs-assets, security-review, release-and-report.
+- **Files:** `docs/SETUP.md`, `docs/DECISIONS.md`, this card; private owner inventory and session plan.
+- **Documentation:** prepared. **Live migration:** not started; owner-run Google steps and checks remain pending.
+- **Acceptance:** transfer the same live Sheet, attached script and all referenced files without changing IDs; retain old editors; keep the same Firebase/sign-in projects; validate narrow Drive access before public cutover; create a new deployment under the new owner; confirm customer recipients and new sender/Reply-To, owner alerts, old invoice links, new backups and unique new-owner scheduled jobs. Preserve the old separate calendar/export and rebuild future sync under the new account.
+- **Out of scope:** merging old/test Sheets, reimporting recipes, deleting originals, new services/packages, broader Drive scopes, sign-in architecture, domain/DNS changes and the larger Firebase move.
+- **Verification:** documentation review against the current adapters and official Google guides; `npm run verify` before publishing. No browser/account operation was run by the agent.
+- **Documentation check:** `npm run verify` passed on 2026-12-07 (171 test files, 2,052 tests). Only these migration docs changed; no commit, push or deployment.
+- **Human check:** follow **Move the shop to another Google account** in `docs/SETUP.md`; confirm every asset and retained login, email headers, Firebase copy, calendar/backups, and Safari/iPhone Home Screen use in both color schemes.
+- **Dependencies:** positively identify the live Sheet against `SHOP_URL`; preserve independent backups; resolve any existing deployment/build problems before changing the public link. The old/test recipe-import card is not part of this migration.
+
 **DOMAIN-01 owner cutover:** Local root-path build preparation is ready for `https://shop.annathanfarms.com/`. The owner chose local changes only: no commit, push, deployment or account changes. Publishing is blocked until the checkout's unrelated Goods/Appearance test failures and admin bundle budget pass; the domain-path regression itself passes. Follow **Move BakeDesk to shop.annathanfarms.com** in `docs/SETUP.md` to publish, assign the repository domain, add the `shop` CNAME, enable HTTPS and authorize Google sign-in. Live DNS, HTTPS and iPhone checks remain owner work; the personal site stays unchanged.
 
 **GOODS-IMPORT-01 live follow-up:** The supplied recovery result confirms all ten Goods were published, but the owner identified its destination as the OLD spreadsheet, not the intended migration target. The owner has now explicitly supplied the NEW Sheet URL. Preserve old records/Docs; do not rerun their recovery. Script 0.53.4 and pinned generation (D-128) prepare a fresh create-only import of the unchanged approved recipes into the confirmed new shop. Both preview and apply reject the old destination before reading it. Owner-run new-shop preview/apply and final checks remain pending. Actual URLs, IDs, results and generated batches remain private session artifacts.
@@ -21,15 +34,39 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
-### SF-TOAST-01 Keep order confirmations above the cart bar ✅ Done
-- **Goal:** the "Added … to your order" toast never covers the storefront's bottom cart actions.
-- **Spec files:** Sections 10.1 (request bar), 11 (safe areas) and 14.1 (toast placement).
-- **Skills:** mantine-ui, storefront-and-invoice, ios-pwa-check, frontend-design, ui-ux-pro-max, release-and-report.
-- **Files:** `src/storefront/RequestBar.tsx`, `src/theme/components.module.css`, `src/storefront/Storefront.test.tsx`.
-- **Acceptance:** keep the confirmation; bottom toasts clear the full measured cart bar with the existing spacing, including safe-area padding, wrapped content and stacked order rows. Clear the offset when the cart empties or the storefront unmounts; preserve admin toast placement.
-- **Verification:** `npm run verify` passed (171 files, 2,054 tests). Regression tests cover changing bar heights including padding and borders, cleanup when leaving, and clearing the offset after canceling, in light and dark with a non-default accent.
-- **Assumption:** keep the confirmation rather than remove it, as requested by the owner's preferred placement.
-- **Human check:** on desktop and iPhone Safari/Home Screen, add an item and confirm the toast sits above View order/Place order. Repeat in light and dark, with larger text and both a cart and a drop order. No browser/device testing was run by the agent.
+### REQ-EMAIL-01 "Order request received" email for every request
+- **Goal:** every storefront request and drop order, real or test, emails the customer that it arrived, so the baker can test it with the test link.
+- **Spec files:** Section 10.4; D-174, D-175, D-177.
+- **Skills:** apps-script-endpoint, security-review, release-and-report.
+- **Done:** `requestReceivedEmail` in `src/logic/email.ts`; sent from `order.submit` after the owner alert; tests for real, test, drop and phone-only requests. Script 0.80.0.
+
+### EM-02 Optional logo in email headings
+- **Goal:** let the baker choose an existing Brand logo instead of the shop-name heading, with the shop name as alt text.
+- **Spec files:** Section 10.4; D-112, D-176.
+- **Skills:** mantine-ui, admin-screen, apps-script-endpoint, sheet-schema-change, drive-and-docs-assets, security-review, onboarding-docs, release-and-report.
+- **Implemented locally:** **Settings > Messaging > Emails > Email heading** offers Shop name, Main logo, Header logo and Second header logo. Missing uploads are unavailable. A removed or invalid chosen logo falls back to the shop name. Customer emails, owner alerts and the light/dark preview use the same builder; the footer and storefront choices are untouched.
+- **Files:** shared email builder/tests, Emails screen/tests, Settings validation, private setting default, Notify tests, script version and related docs.
+- **Acceptance:** existing shops keep text headings; all three uploaded logos can replace the heading; alt text is the escaped shop name; saved choice is used in actual email; subjects/plain text/footer remain intact; invalid choices and unauthenticated saves are refused.
+- **Checks:** tests written first; all 51 focused email tests and full `npm run verify` pass (173 files, 2,103 tests), including script/site builds and bundle budgets. No live email, browser test, commit, push, deployment or Google data changes.
+- **Human check:** publish the site, update the existing deployment to script 0.79.0, then choose a logo and send a test email. Check a wide and square logo, customer/owner previews, iPhone Mail in light/dark mode, and blocked images. No required setup or new permissions.
+
+### ORDER-REVIEW-01 Require review for new drop orders; clarify email links
+- **Goal (owner):** every submitted order starts in Requests and requires admin approval before Open; email links say **View the order** rather than imply approval.
+- **Owner approval:** explicitly confirmed replacing the protected drop exception: "Drops still need a manual review by the admin just like any other order." K1, K2 and K14 updated; D-175 supersedes auto-approval only.
+- **Implemented locally:** script 0.78.2 saves all storefront submissions as Request with no invoice timestamps, including test drops. The existing admin **Send invoice** moves them to Open and enables payment. Drop cart/checkout/admin copy explains review; owner emails say **View the order** and no longer claim the invoice is ready.
+- **Files:** `apps-script/src/OrderSubmit.ts`, `Alerts.ts`, related endpoint tests, storefront checkout/cart and tests, Drops explanatory copy and tests, script version, protected rules, spec, glossary, changelog and Setup.
+- **Acceptance:** real/test drops start in Requests, not Open, preserving pickup, stock and full-amount pricing. Customers cannot pay or mark payment sent before the admin sends the invoice; first-view alerts wait too. After approval, the existing private link shows the full amount due. No existing records or unrelated cancellation/email policy changes.
+- **Checks:** tests written first; review/status, withheld payment, alert and checkout assertions failed before the fix. All 159 focused endpoint/UI tests and full `npm run verify` pass (173 files, 2,088 tests); all builds and budgets pass. No commit, push, deployment, browser testing or live data changes by this session.
+- **Human check:** after publishing the site and updating the existing script deployment, place a fresh real/test drop order; check Requests and **View your order** without Pay buttons; choose **Send invoice**, then check Open and full payment instructions. Check owner/customer emails on iPhone Safari and Home Screen in light/dark mode. Old orders keep their status.
+
+### ORDER-LINK-01 Confirmation buttons open the customer order page
+- **Goal:** **Pay for your order** and **View your order** open the saved order instead of the site's not-found screen.
+- **Spec files:** Section 10.2; D-136.
+- **Skills:** storefront-and-invoice, mantine-ui, security-review, release-and-report.
+- **Files:** `src/storefront/RequestScreen.tsx`, its existing tests, `CHANGELOG.md`, this card.
+- **Change:** use the existing `/#/i/CODE` route for both confirmation links. The former `/i/CODE` path has no matching route. Preserve the private token in the URL fragment; no new route, script, email or status behavior.
+- **Acceptance:** regular requests and drop confirmations link to the supported private order address; regular-request coverage includes light/dark mode and a custom accent. The corrected expectations failed in four cases before the fix; all 45 targeted checkout/routing/order tests and `npm run verify` now pass (173 test files, 2,085 tests).
+- **Human check (updated by ORDER-REVIEW-01):** after the site and script updates are published, submit a fresh drop order and open **View your order**. It belongs in Requests until the baker sends its invoice. Verify the customer page and links in Safari/Home Screen; no live order or browser test was run by this session.
 
 ### TEST-01 Test mode: try drops and orders before customers can ✅ Done
 - **Goal:** the baker can open a secret test link on any phone, see test drops and place real test orders (invoices, order pages and emails all work) without customers seeing anything.
@@ -39,6 +76,16 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Verification:** `npm run verify` passed (173 files, 2,085 tests). New tests: `apps-script/src/TestMode.test.ts`, `drops.test.ts`, `email.test.ts`, `storefrontApi.test.tsx`, `TestModeNotice.test.tsx`, `Drops.test.tsx`, `OrdersScreen.test.tsx`, `OrderDetailScreen.test.tsx`.
 - **Known limit:** a test order still adds or updates the customer on the Customers tab.
 - **Human check:** paste script 0.78.0, run `setup`, redeploy; then on iPhone (light and dark) make a test drop, open the test link, place a test order, send its invoice, record a payment and check the emails say Test order; turn the drop's Test switch off to go live; delete the test orders.
+
+### SF-TOAST-01 Keep order confirmations above the cart bar ✅ Done
+- **Goal:** the "Added … to your order" toast never covers the storefront's bottom cart actions.
+- **Spec files:** Sections 10.1 (request bar), 11 (safe areas) and 14.1 (toast placement).
+- **Skills:** mantine-ui, storefront-and-invoice, ios-pwa-check, frontend-design, ui-ux-pro-max, release-and-report.
+- **Files:** `src/storefront/RequestBar.tsx`, `src/theme/components.module.css`, `src/storefront/Storefront.test.tsx`.
+- **Acceptance:** keep the confirmation; bottom toasts clear the full measured cart bar with the existing spacing, including safe-area padding, wrapped content and stacked order rows. Clear the offset when the cart empties or the storefront unmounts; preserve admin toast placement.
+- **Verification:** `npm run verify` passed (171 files, 2,054 tests). Regression tests cover changing bar heights including padding and borders, cleanup when leaving, and clearing the offset after canceling, in light and dark with a non-default accent.
+- **Assumption:** keep the confirmation rather than remove it, as requested by the owner's preferred placement.
+- **Human check:** on desktop and iPhone Safari/Home Screen, add an item and confirm the toast sits above View order/Place order. Repeat in light and dark, with larger text and both a cart and a drop order. No browser/device testing was run by the agent.
 
 ### UPDATE-02 Cover the app while a new version downloads ✅ Done
 - **Goal:** reopening the app or an old tab never reloads under the baker's hands while she is editing.
@@ -217,6 +264,7 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Skills:** admin-screen, mantine-ui, ios-pwa-check, release-and-report.
 - **Files:** `src/admin/farmstand/` (new), `src/admin/shell/`; tests.
 - **Acceptance:** a **Farmstand** main tab with Open/Close, **Show on storefront**, **Usual closing time**, location, photo and items; the top-bar switch (pill on phones) saves at once.
+- **Desktop label follow-up (2026-12-07):** only the header switch's label uses `min-height: fit-content`; its row stays at least 44 px tall. Phone controls and other labels are unchanged. Light/dark regression cases with a custom accent fail before the fix and pass after it; `npm run verify` passed (173 files, 2,089 tests). Check the desktop header in both color schemes; no browser test, commit or push was run for this follow-up.
 - **Human check:** on iPhone in light and dark, check the six tabs fit at 390 px and the pill doesn't crowd the top bar.
 - **Depends on:** FS-01.
 

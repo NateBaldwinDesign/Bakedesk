@@ -84,6 +84,17 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 6. **Set up your Sheet.** After you sign in (below), tap **Set up my Sheet** on the Orders screen. Or, in Apps Script, choose `setup` in the function menu and click **Run**. It adds the tabs your shop needs (Settings, Goods, Orders and more), each with its header row, and fills Settings with starting values, such as your accent color `#A4462A`. Running it again is safe: it only adds what is missing and never changes or deletes what you have typed.
 
 **Updating the script later:**
+Script 0.78.2 makes **all new orders, including drops and test drops, wait in Requests** until you review them and choose **Send invoice**. Existing orders stay as they are.
+
+1. Publish the site update, so the script download and checkout wording are current.
+2. Copy the new script using **Getting the script** above.
+3. In Apps Script, paste it over the old general code in `shop.gs` (or `Code.gs` if that is your general script file), then save.
+4. Choose **Deploy > Manage deployments > Edit > New version > Deploy** for the existing web app. Keep its deployment URL.
+5. Place a fresh drop order. It should appear in **Requests** and **View your order** should show that it is waiting for review, without payment buttons.
+6. Review that order and choose **Send invoice**. It should move to **Open**, and its customer page should now show how to pay the full amount.
+
+No new permissions or Sheet changes are needed for this review update. If upgrading from before 0.78.0, run `setup` once for that version's Test mode columns. If a new order still lands in Open, check that you updated the deployment to **New version**, not just saved the editor. Older test orders remain in their previous status; use a new order to check this change.
+
 For **Firebase sign-in for admin devices** (script 0.76.0), follow these steps. If you haven't done **Make the storefront load fast** below, the new steps just do nothing; that's fine.
 1. Copy the new script using **Getting the script** above.
 2. In the Apps Script **Editor**, replace all the old code in `shop.gs` with that copy, and press **Cmd+S** to save.
@@ -154,6 +165,17 @@ For other updates:
    Script 0.56.0 needs this step too: `setup` adds `accent_color`, `tint_color`, `exact_buttons_light` and `exact_buttons_dark` on **Drops**, for a drop's own colors. Until you run it, drops keep your shop's colors.
 
 **Alerts (optional):** in the app, open **Settings > Alerts**. Turn on **Email me**, then tap **Save alerts** (this also stores the site address the alert links use; tap it again if the site moves). Then tap **Send a test alert**. Alerts come by email only (D-113). To text a customer, open their order and tap **Text a reminder** or **Text**; it opens Messages on your phone with the text filled in.
+
+**Use a logo in email headings (optional, script 0.79.0):**
+1. Update your shop script using **Updating the script later**, steps 1 and 4. No new permissions or `setup` run are needed; saving adds the setting.
+2. Open **Settings > Brand** and add the logo you want to use, if it is not already there.
+3. Open **Settings > Messaging > Emails**.
+4. Under **Email heading**, choose **Main logo**, **Header logo** or **Second header logo** instead of **Shop name**.
+5. Check the **Customer invoice** and **Alert to you** previews in **Light** and **Dark**.
+6. Tap **Save emails**.
+7. Tap **Send me a test email** and check your inbox.
+
+**Having trouble?** A logo choice is unavailable until that logo is added in Brand. If the logo is removed later, emails show your shop name instead. When a mail app blocks images, the logo's alt text is your shop name; how it displays depends on the mail app. A logo keeps its original colors in both modes, so choose one that reads on your header background. If saving fails, check that you updated the existing script deployment, not just its editor.
 
 **Print from your Sheet (optional):** `setup` adds two tabs, **Report: Open Orders** and **Report: Bake List**. Each one shows the next 7 days. To see other dates, type them in B3 (From) and B4 (To); type TRUE in B5 or B6 to include requests or complete orders. Then use **File > Print** in Google Sheets. If a report tab stops working, delete it and run `setup` again for a fresh copy. The app's **Print** tab does the same with more options.
 
@@ -258,23 +280,166 @@ The shop's own Google account can always sign in. To let one more person in too 
 
 ### 🔧 Move the shop to another Google account
 
-Use this to move from a test shop to the real one (for example, from the owner's account to the baker's). The shop always uses the Sheet, Drive, calendar, email and Maps allowance of the Google account that deploys the script. Nothing in the code points at a particular account, so the move is done by building the shop again **while signed in as the new account**. Nothing is copied over: the new shop starts empty.
+**Keep your existing data: transfer ownership, do not create an empty shop.** This procedure is for two personal Google accounts. It keeps the same Sheet, attached script, photos, recipe Docs and Firebase project, with their existing IDs and links (D-173). It does not merge older/test shops or change the website's domain.
 
-**Switch off the old shop first** (while the site still points at it):
-1. In the app, open **Settings > Google Calendar** and turn sync off. This takes BakeDesk's events off the old calendar. If an empty "BakeDesk" calendar is left in that Google Calendar, delete it there.
-2. In the old shop's Apps Script, open **Triggers** (the clock icon on the left) and delete `dailyReminders` and `weeklyBackup`. Otherwise they keep sending reminders and making backups from the old Sheet.
-3. **Deploy > Manage deployments**, choose the web app and click **Archive**.
+Customers still receive their own invoices, payment emails and reminders. After the switch, those emails are sent by the new account; shop alerts go to it too. Customer replies use **Settings > Brand > Contact email**, which you must change separately.
 
-**Build the new shop, signed in as the new account.** Use a private (incognito) window signed in only to that account, so Google doesn't mix up the two:
-4. Create a blank Google Sheet named after the shop. Open **File > Settings** and set the **Time zone** to where the shop is (for example Phoenix for Arizona). Order dates, reminders and calendar events follow it.
-5. Follow **Set up your shop** above, steps 2 to 5 (paste the script, paste `appsscript.json` as in "Updating the script later" step 2, run `authorize`, deploy, copy the **Web app URL**). Then run `setup`.
-6. In the new Sheet's **Settings** tab, put the other person's Gmail in `admin_emails` (see **Let a second person sign in**).
+Use separate browser profiles for the old and new accounts. For the new account's steps, a private window signed in only to that account helps prevent account mix-ups. Keep passwords, customer backups and script/session details private; never put them in GitHub.
 
-**Point the site at the new shop, signed in as yourself:**
-7. In Google Cloud, add the new account under **Audience > Test users** if it isn't there.
-8. Change the `SHOP_URL` repository variable to the new **Web app URL**, run **Actions > Verify and deploy > Run workflow**, and refresh your `.env.local` with the Terminal command in "Site settings".
-9. Sign in with each account and pair each iPhone again (old sign-ins don't carry over). Fill in **Settings > Brand** (shop name), payment methods, **Settings > Storefront content > Pickup address** (delivery routes start there) and **Settings > Alerts**, and turn on **Settings > Google Calendar** if you want it. Alerts go to the new shop's account.
-10. When the new shop works, delete the old test Sheet and its "BakeDesk - …" folder in the old account's Drive.
+**Two important differences:** transferring a folder does not transfer the files inside it. Transferring the script does not transfer its existing deployment's owner. Transfer every referenced file, then create a **new deployment** under the new account.
+
+#### Identify and back up the current live shop
+
+1. Open [BakeDesk's repository variables](https://github.com/NateBaldwinDesign/Bakedesk/settings/variables/actions).
+2. Save the existing `SHOP_URL`, `GOOGLE_CLIENT_ID`, `FIREBASE_PROJECT_ID` and `FIREBASE_API_KEY` in private notes.
+3. In the old account, open the shop's Sheet.
+4. Open **Extensions > Apps Script**.
+5. Open **Deploy > Manage deployments**.
+6. Compare its **Web app URL** with the saved `SHOP_URL`.
+   **Having trouble?** If they differ, stop and locate the live Sheet. An older/test Sheet may contain different data. Do not transfer or combine it by mistake.
+7. Record the live Sheet's URL and the populated row counts for every data tab.
+8. Record the Settings values and every referenced file/folder ID, including recipes, photos, customer inspiration, receipts and backups. Include referenced files outside the main shop folder.
+9. In the live Sheet, choose **File > Make a copy** for a private pre-move backup. Do not run or deploy the script attached to this backup.
+10. Save private copies of the original script code and `appsscript.json` on your computer.
+11. In the original script's **Project Settings**, record its **Script ID**, existing **Google Cloud Platform (GCP) Project** association, time zone and **Script properties**.
+12. In **Triggers**, record the existing jobs and schedules. Each account must inspect its own jobs; Google does not show another editor's triggers here.
+13. In Drive, use **Download** to back up the shop's files to your computer. Retain the original file-ID list; downloaded Docs may be converted, and these downloads are not replacements for live files.
+14. In [Google Calendar](https://calendar.google.com/), beside the old **BakeDesk** calendar, open **More > Settings and sharing**.
+15. Click **Export calendar** and keep the export privately.
+16. Check that the new account has enough free Drive storage before accepting ownership.
+   **Having trouble?** Stop if the files exceed the free allowance; do not buy storage or delete data to get past this step. **Back up now** is an additional Sheet backup, not a complete backup of Drive assets or calendar history.
+
+#### Add the new account and keep existing editors
+
+1. In the live Sheet's Settings tab, add the new address to `admin_emails`, keeping all existing addresses.
+2. Add the old owner's address to the same value if it is not already there. After the switch, it must be listed explicitly to keep app access. Separate addresses with commas.
+3. In [Google Cloud Console](https://console.cloud.google.com/), select the existing project containing BakeDesk's sign-in client.
+4. Open **Google Auth Platform > Audience > Test users**.
+5. Add the new address if the client is in Testing; keep existing users and publishing status unchanged.
+6. In that project's **IAM & Admin > IAM**, use **Grant access** to add the new account as **Owner**. Keep existing members and complete any invitation Google presents.
+7. In [Firebase Console](https://console.firebase.google.com/), select the existing project matching `FIREBASE_PROJECT_ID`.
+8. Open **Project settings > Users and permissions**.
+9. Click **Add member** and add the new account as **Owner**. Keep the existing project and free Spark plan.
+10. In the new account, confirm you can open both existing projects.
+11. Sign in to the current live admin with the new account.
+    **Having trouble?** App access uses `admin_emails`; Google sign-in may also need a Test users entry. Cloud/Firebase ownership is a separate permission. Do not create replacement projects or change the client ID.
+
+#### Transfer the same Sheet, script and all files
+
+1. In the old account, open the live Sheet's **Share** dialog.
+2. Add the new account as **Editor** if needed.
+3. Confirm the retained editors also have the intended direct Sheet access. Signing in to BakeDesk does not grant direct Sheet or Docs access.
+4. Next to the new account, open the permission menu.
+5. Choose **Transfer ownership**.
+6. Send the invitation.
+7. In the new account's Drive, search for `pendingowner:me`.
+8. Open the Sheet's **Share > Accept ownership?** and click **Accept**.
+9. Verify the new account is **Owner** and the Sheet's URL/file ID is unchanged.
+10. From that Sheet, open **Extensions > Apps Script**.
+11. Verify its Script ID and Cloud project association are unchanged. The attached script comes with the Sheet; do not create a replacement script or change its Cloud association.
+12. Repeat the sharing, invitation and acceptance steps for every inventoried shop folder and file, including nested contents and referenced files outside the main folder.
+13. Confirm each file has the new owner and retains its original ID and intended sharing.
+    **Having trouble?** A shortcut is not the actual file. If another person owns a referenced file, ask its actual owner to transfer it. Recipe Docs, receipts and backups must stay Restricted/private, with only intended people granted access. Preserve existing unlisted photo sharing; never make the whole shop folder public.
+
+Do not change data IDs, photo URLs or recipe URLs. The former owner becomes an Editor when ownership is accepted; confirm that access remains.
+
+#### Prepare the new deployment
+
+Choose a coordinated switch when no drop is open. Have every editor finish saving, resolve unsent changes and close old admin tabs. Do not send invoices or edit during the switch. Pausing ordering is not a complete maintenance mode: messages, reviews and invoice actions can still arrive. Keeping the same Sheet avoids stranding these records in an abandoned copy.
+
+1. Under each account that installed jobs, open the original script's **Triggers**.
+2. Remove only the recorded BakeDesk jobs: `dailyReminders`, `weeklyBackup`, `publishStorefront` and `copyToFirestore` where present.
+3. In **Executions**, wait for any already-running job to finish.
+4. In the original Sheet's Settings tab, set only `calendar_on` to `FALSE`.
+   This temporary direct setting prevents sync without deleting history. Do not turn sync off through the app here: that action removes BakeDesk events from the old calendar.
+5. In the new account, open the same attached script.
+6. Check its code, manifest and `FIREBASE_PROJECT_ID` script property are intact. Do not replace working code or run `setup` just to change accounts.
+7. Choose **authorize** in the function menu.
+8. Click **Run** and approve the permissions with the new account. If Google shows **Google hasn't verified this app**, confirm this is your own shop script, then use **Advanced > Go to (project name) (unsafe) > Allow**.
+9. Check the log confirms permissions and successful or already-current Firestore rules.
+10. In **Triggers**, temporarily remove the new account's jobs too; `authorize` installs them automatically. Leave scheduled work stopped until the switch succeeds.
+11. Choose **Deploy > New deployment**.
+12. Select **Web app**.
+13. Set **Execute as: Me**, confirming the displayed account is the new one.
+14. Set **Who has access: Anyone**.
+15. Click **Deploy**.
+16. Save the new **Web app URL**, ending in `/exec`.
+    **Having trouble?** A `/dev` URL is only for testing. Updating the old deployment does not change its sender account. Keep it active for rollback until the public checks pass.
+
+#### Check the new deployment before publishing
+
+These are owner-run browser checks; ask separately before having an agent run them. The local site uses your real shop, not mock data.
+
+1. On your computer, save a private copy of the project's `.env.local` for rollback.
+2. In `.env.local`, replace only `VITE_SHOP_URL` with the new deployment URL.
+3. Confirm `VITE_GOOGLE_CLIENT_ID`, `VITE_FIREBASE_PROJECT_ID` and `VITE_FIREBASE_API_KEY` match the existing repository values. Add missing Firebase entries with those exact names.
+4. From the project folder in Terminal, run `npm run dev`, restarting an existing local server if needed.
+5. Open the address Terminal prints and choose **Baker sign-in**.
+6. Sign in separately with the new account and each retained editor.
+7. Compare data counts with the inventory, allowing only identifiable real activity or deliberate settings/test changes.
+8. Open every recipe preview and its **Open in Google Docs** link.
+9. Check existing good, storefront, gallery and drop photos.
+10. Upload a new photo on a clearly labeled temporary good, not over an original photo.
+11. Confirm the new account owns that upload and it uses the expected existing folder tree.
+12. In the same script project under the new account, run **copyToFirestore**.
+13. Confirm its log says every tab reads back the same as the Sheet.
+14. Run **publishStorefront** and confirm success or that the menu is already up to date.
+15. Run **showProblems** and inspect any new access or publishing failures.
+16. In **Settings > Messaging > Emails**, send the test email and check the sender is the new account.
+
+**Stop if existing Drive access fails.** The script uses narrow `drive.file` permission; ownership or a publicly visible image does not prove app-level file access. Recipe exports and new uploads into the existing tree must work too. If they fail or duplicate folders appear, do not switch GitHub, grant broad Drive access or copy all assets as a workaround. Keep the IDs and get a separately approved repair plan. An origin error on local sign-in means the printed local origin needs authorizing on the existing Google client.
+
+Do not run `checkFirestore` for this move: that old spike writes a test document over the published menu location. Use the two copy/publish functions above.
+
+#### Switch the live app and email
+
+1. In the preview admin, open **Settings > Brand**.
+2. Set **Contact email** to the new address and save. This sets customer Reply-To, separately from the deployment's sender.
+3. Recheck both retained editors remain in `admin_emails`.
+4. From the project folder, run `npm run verify`; resolve failures without skipping tests before publishing.
+5. In GitHub's repository variables, change only `SHOP_URL` to the new `/exec` URL.
+6. Open **Actions > Verify and deploy > Run workflow**.
+7. Choose the intended verified branch and run it. Review its deployment configuration first so the separate pending domain cutover is not accidentally activated.
+8. Confirm the workflow succeeds.
+9. Reload the public site at its existing address and accept the app update if offered.
+10. Sign in on each device again; use **Settings > Pair a device** for the iPhone Home Screen app if needed. The new deployment has a new shop ID.
+11. Open a previously sent invoice link and confirm it still opens the same order.
+12. Send an invoice for a clearly labeled test order addressed only to an inbox you control.
+13. Inspect the message's **From**, **To** and **Reply-To**: new account as sender/reply address, test customer's inbox as recipient. The built-in test email alone does not check customer Reply-To.
+14. In **Settings > Alerts**, save the existing choices and send the test alert.
+15. Confirm the alert reaches the new owner's inbox.
+16. Under the old account, open **Deploy > Manage deployments**.
+17. Archive only the superseded deployment after public checks pass. Preserve the script and its versions.
+18. Under the new account, run **authorize** again to install its scheduled jobs.
+19. Confirm the applicable four BakeDesk jobs run once under the new account; have old editors recheck their own trigger lists for duplicates.
+20. Use **Back up now** and confirm the new backup belongs to the new account in the transferred Backups folder.
+
+Leave the client ID and Firebase variables unchanged. Old emails cannot be rewritten, and replies to them may still go to the old inbox. Keep checking it. Cached clients using the archived old URL must refresh before their next action succeeds.
+
+#### Rebuild the separate calendar and retain history
+
+1. Confirm the old deployment is archived, old jobs are stopped and the original calendar export is retained.
+2. In the live Sheet's Settings tab, clear only `calendar_id` and `calendar_synced_at`; leave `calendar_on` as `FALSE` until the next step.
+3. In the new live admin, open **Settings > Google Calendar**.
+4. Choose the separate **BakeDesk calendar**, turn sync on and save.
+5. Confirm the new calendar appears in the new account.
+6. Use **Sync now** again if more events remain.
+7. Check upcoming confirmed pickups, deliveries and drops against the Sheet.
+8. In the new calendar's **Settings and sharing**, grant the retained editors the intended direct calendar access if they need it.
+
+Keep the old calendar/export for history; hide the old calendar from view if upcoming events look duplicated. Do not import its export into the new synced calendar: imported events may lose BakeDesk's identifying tags and duplicate new events. Sync recreates events in its current window, not all historical events. Historical orders stay in the transferred Sheet.
+
+#### Completion and rollback
+
+Do not call the move complete until all original records/files are accounted for, all editor logins work, old photos and private recipe previews work, new uploads/backups use the transferred tree, Firebase copies match, old invoice links work, and email sender/recipient/reply fields are correct. Check Safari and the iPhone Home Screen app in light and dark mode. Only the new account should run scheduled jobs.
+
+If checks fail before publishing, leave GitHub pointing at the old deployment. Restore local and recorded settings as appropriate and reinstall only the old account's jobs by running `authorize` under it, after confirming it still has required Drive/Firebase access.
+
+If checks fail after publishing, stop the new account's jobs first. Restore the old `SHOP_URL`, reactivate the archived deployment through **Manage deployments > Archived > Edit > Deploy** if needed, and rebuild the site. Check old-account access before restoring its jobs. Restore recorded contact/calendar settings only after checking newly created events; delete neither calendar.
+
+Rollback uses the same live Sheet: do not restore an old backup over new orders. Keep all transferred assets and both accounts. Never run both accounts' scheduled jobs at once.
+
+Sources: [Google Drive ownership transfer](https://support.google.com/drive/answer/2494892), [bound script ownership and per-user triggers](https://developers.google.com/apps-script/guides/collaborating), [deployment ownership and reactivation](https://developers.google.com/apps-script/concepts/deployments), [Drive per-file permissions](https://developers.google.com/workspace/drive/api/guides/api-specific-auth), [calendar export](https://support.google.com/calendar/answer/37111).
 
 The app name comes from `displayName` in `package.json`.
 
@@ -346,7 +511,7 @@ Sources: [GitHub project-specific custom domains](https://docs.github.com/en/pag
 1. Paste the new shop script, run `setup` once (it adds the Test columns), then update the deployment (**Deploy > Manage deployments > Edit > New version**).
 2. In the admin, open **Drops**. Under **Test link**, tap **Make a test link**, then **Copy test link**. Keep it private; anyone with it can place test orders.
 3. Make a drop and turn on **Test drop**. Customers can't see it.
-4. Open the test link on your phone. A **Test mode** notice shows at the top. Order from the test drop, or send a regular request even if requests are turned off.
+4. Open the test link on your phone. A **Test mode** notice shows at the top. Order from the test drop, or send a regular request even if requests are turned off. Use an email address you can check: with script 0.80.0 or later, it gets the **Order request received** email, marked as a test.
 5. Test orders show **Test order** in Orders. Send the invoice and record a payment as usual; the emails start with a test note. Nothing comes out of your stock, reports or prints.
 6. When it looks right, turn **Test drop** off. The drop goes live on its dates.
 7. On the Orders list, tap **Delete test orders** to clear them. To stop an old test link working, tap **Make a new link**.

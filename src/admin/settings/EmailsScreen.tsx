@@ -28,8 +28,11 @@ import {
   type EmailButtonColor,
   type EmailHeaderColor,
   type EmailHeaderStyle,
+  type EmailHeaderLogo,
   type EmailSample,
 } from '../../logic/email';
+import { HEADER_LOGO_KEYS } from '../../logic/headerLogo';
+import { photoUrlFor } from '../../logic/drive';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
 import { BackToMore } from './BackToMore';
@@ -68,6 +71,11 @@ const HEADER_STYLES: ReadonlyArray<{ value: EmailHeaderStyle; label: string }> =
   { value: 'band', label: 'Color band' },
   { value: 'plain', label: 'Plain' },
 ];
+const HEADING_LOGOS: ReadonlyArray<{ value: Exclude<EmailHeaderLogo, ''>; label: string }> = [
+  { value: 'logo', label: 'Main logo' },
+  { value: 'header', label: 'Header logo' },
+  { value: 'header2', label: 'Second header logo' },
+];
 
 const TEST_RESULT: Record<EmailsTestData['email'], string> = {
   sent: 'Test email sent. Check your inbox.',
@@ -77,6 +85,7 @@ const TEST_RESULT: Record<EmailsTestData['email'], string> = {
 
 type EmailValues = {
   headerStyle: EmailHeaderStyle;
+  headerLogo: EmailHeaderLogo;
   headerColor: EmailHeaderColor;
   buttonColor: EmailButtonColor;
   signoff: string;
@@ -128,6 +137,7 @@ function EmailPreview({ data, values }: { data: SettingsData; values: EmailValue
     const settings = {
       ...data.settings,
       email_header_style: values.headerStyle,
+      email_header_logo: values.headerLogo,
       email_header_color: values.headerColor,
       email_button_color: values.buttonColor,
       email_signoff: values.signoff,
@@ -178,6 +188,7 @@ function EmailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   const form = useForm<EmailValues>({
     initialValues: {
       headerStyle: saved.headerStyle,
+      headerLogo: saved.headerLogo,
       headerColor: saved.headerColor,
       buttonColor: saved.buttonColor,
       signoff: saved.signoff,
@@ -192,6 +203,7 @@ function EmailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
     void saveSettings(
       {
         email_header_style: values.headerStyle,
+        email_header_logo: values.headerLogo,
         email_header_color: values.headerColor,
         email_button_color: values.buttonColor,
         email_signoff: values.signoff.trim(),
@@ -218,9 +230,22 @@ function EmailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       <Stack gap="section">
         <Stack gap="lg">
           <Text size="sm" c="dimmed">
-            Every email starts with your shop name, uses your storefront colors, and ends with your logo and contact
+            Every email starts with your shop name or a logo, uses your storefront colors, and ends with your logo and contact
             details from Brand.
           </Text>
+          <Radio.Group
+            label="Email heading"
+            description="Choose a logo from Brand instead of the shop name. Its alt text is your shop name when images don't load. If the logo is removed, the heading uses your shop name."
+            {...form.getInputProps('headerLogo')}
+          >
+            <Stack gap="sm" mt="xs">
+              <Radio value="" label="Shop name" />
+              {HEADING_LOGOS.map(({ value, label }) => {
+                const missing = !photoUrlFor(data.settings[HEADER_LOGO_KEYS[value].file]);
+                return <Radio key={value} value={value} label={label} disabled={missing} description={missing ? `Add a ${label.toLowerCase()} under Brand first.` : undefined} />;
+              })}
+            </Stack>
+          </Radio.Group>
           <Stack gap="xs">
             <Text fw={500} size="sm" id="email-header-style">
               Header style
@@ -234,7 +259,7 @@ function EmailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
           {form.values.headerStyle === 'band' && (
             <SwatchChoice
               label="Header color"
-              description="The band behind your shop name."
+              description="The band behind your shop name or logo."
               options={HEADER_COLORS}
               value={form.values.headerColor}
               onChange={(value) => form.setFieldValue('headerColor', value)}

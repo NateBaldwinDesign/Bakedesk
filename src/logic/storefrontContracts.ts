@@ -303,7 +303,7 @@ export const orderSubmitPayload = z.object({
   website: z.string().max(500),
   /** How long the form was open, in milliseconds. */
   elapsedMs: z.number().nonnegative(),
-  /** Set when ordering from a drop (BK-02): the order is for its pickup day and paid straight away. */
+  /** Set when ordering from a drop (BK-02): its pickup day applies; the baker still reviews the order (D-175). */
   dropId: z.string().max(64).optional(),
   /** The test link code (TEST-01). Only the shop script decides whether it makes a test order. */
   testCode: testCodeSchema,

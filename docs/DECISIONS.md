@@ -640,6 +640,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Date:** 2026-12-03
 
 ## D-082 Drops: pre-orders paid straight away (BK-02)
+- **Superseded in part by D-175 (owner-approved):** new drops now require manual review before invoicing or payment. The original decision below is historical; pickup, pricing, stock and cancellation rules otherwise remain.
 - **Context:** The baker wants pre-orders paid when they're placed, with no review, while every other order stays a Request she approves (K1, K2). Bakesy's drop workflow was confusing.
 - **Decision:**
   - A **Drop** is a row on a new **Drops** tab: name, message to customers, `opens_on`, `closes_on`, one `pickup_date`, goods with optional least, most and "in all" (`goods_json`), and `ended`. Its state (Upcoming, Open, Closed) comes from those dates and `ended` (`src/logic/drops.ts`); nothing has to be closed by hand.
@@ -1476,6 +1477,17 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Limits:** the installed-app icon on Android and desktop comes from the web app manifest, which is fixed when the site is built, so it stays the built-in round logo.
 - **Date:** 2026-12-10
 
+## D-173 Move the current shop by transferring ownership, not rebuilding it (ACCOUNT-MOVE-01)
+- **Context:** the owner wants a new personal Google account to own the shop and send its email, without losing uploaded photos or data. The former owner and existing additional editor must retain sign-in and editing access.
+- **Options:** start an empty shop; copy data/assets and rewrite IDs; transfer the existing Sheet, bound script and referenced files.
+- **Decision (owner):** transfer only the current live shop, preserving object IDs, original records and the existing Firebase/sign-in projects. Do not merge old/test Sheets or rerun recipe imports. Add the new account to `admin_emails`, Google sign-in test users where applicable and existing Cloud/Firebase membership; explicitly retain old editors.
+- **Email:** create a new web deployment under the new account, because existing deployment ownership does not transfer. Customers keep receiving their own emails; owner alerts use the new executing account, and the shop's contact email sets customer Reply-To.
+- **Preservation gates:** inventory and back up first; transfer folder contents individually; verify old private Doc exports and new uploads into the existing folder tree under narrow `drive.file` access before switching `SHOP_URL`. Stop for a separately approved repair if app-level file access fails; do not broaden permissions or re-upload originals as a shortcut.
+- **Jobs and calendar:** install scheduled jobs only under the new account after validation, removing old per-user jobs. Preserve the existing separate calendar and export; create the new owner's synced calendar without importing duplicate events or deleting history.
+- **Consequences:** the old empty-shop instructions are replaced with a staged, non-destructive guide and rollback. No runtime/security policy, new package, paid service or domain change is required. Live ownership transfer, email headers, asset access and iPhone checks remain owner work; the documentation does not claim these checks passed.
+- **Sources:** [Drive ownership](https://support.google.com/drive/answer/2494892), [bound scripts and triggers](https://developers.google.com/apps-script/guides/collaborating), [deployment ownership](https://developers.google.com/apps-script/concepts/deployments), [per-file app access](https://developers.google.com/workspace/drive/api/guides/api-specific-auth).
+- **Date:** 2026-12-07
+
 ## D-174 Test mode on the live site, opened by a secret link (TEST-01)
 - **Decision:** no separate staging site or service. The live site has a hidden test mode, turned on by a secret link (`#/?test=CODE`) that works without sign-in on any phone. The code is a 32-character random value saved as the private `test_link_code` setting; making a new one stops the old link.
 - **What test mode does:** shows drops marked Test (always open until pickup day or ended), takes requests even when storefront requests are off or the shop is paused, and skips the abuse limits. Every order made this way is saved with `is_test` TRUE.
@@ -1486,3 +1498,26 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Known limit:** test orders still add the customer to the Customers tab.
 - **Date:** 2026-12-08
 
+## D-175 Every new storefront order needs manual review (ORDER-REVIEW-01)
+- **Owner approval:** "Yeah we need to change that rule. Drops still need a manual review by the admin just like any other order".
+- **Decision:** remove D-074/D-082's drop auto-approval exception and update protected K1, K2 and K14. Real and test drop submissions now save `Request` in Orders and OrderItems, leaving both invoice timestamps blank. They belong in Requests, not Open.
+- **Approval and payment:** reuse the existing admin-only **Send invoice** action. Until then the private order page shows an estimate without payment methods, payment notes or an amount due; it refuses **I sent payment** and does not send an invoice-view alert. Sending the invoice moves the order to Open with the drop's full amount due.
+- **Copy:** drop checkout and cart explain review first; the confirmation says **View your order**. Owner alerts say **View the order** and ask the baker to review, not claim an invoice is ready.
+- **Unchanged:** existing orders, payments, invoice tokens, files, drop pickup/quantity/stock checks, full-amount pricing and the current drop cancellation policy. No automatic customer email on submission (replaced by D-177), new service, package, permission or schema change.
+- **Release:** script 0.78.2 plus the site update; redeploy the existing script URL. When coming from before 0.78.0, complete its Test mode setup separately. Retest with a fresh order; this is not a migration of older open orders.
+
+## D-176 Optional Brand logo for email headings (EM-02)
+- **Owner request:** emails can use one of the shop's logos instead of the text heading, with the shop name as alt text.
+- **Decision:** one private `email_header_logo` setting: blank keeps the shop name (the existing default); `logo`, `header` and `header2` reuse the three files already uploaded in Brand. This is independent of the storefront header choice. Both customer emails and owner alerts use the shared builder and live preview.
+- **Fallback:** a missing or invalid selected file shows the shop name, not another logo. Image alt text is the escaped shop name; subjects, plain text and the existing logo/contact footer are unchanged.
+- **Rendering:** keep the logo's original colors and proportions, with a 96 px height limit and responsive width. No SVG masks, recoloring, dark-mode asset switching, uploads, file sharing or new network service. Actual blocked-image display varies by mail app.
+- **Release:** script 0.79.0 and the site update. Saving adds the private setting; no required `setup`, schema migration or new permission. The global minimum script version stays unchanged, following the existing optional Emails feature's update workflow.
+- **Date:** 2026-12-07
+
+## D-177 Customers get an "Order request received" email (REQ-EMAIL-01)
+- **Owner request:** "I need this email to send for any drop or normal (non drop) order request. Period." It must also work for test orders, sent to the email entered during the test order.
+- **Decision:** after `order.submit` saves an order (request or drop, real or test), the shop script emails the customer **Order request received** with the day, items, estimated total (or "We’ll confirm the price"), a note that the invoice follows review and a **View your order** link. Test orders use the existing Test order note (D-174). This replaces D-175's "no automatic customer email on submission".
+- **Safety:** sent through `emailCustomer`, so a bad address, Gmail's daily limit or a send error is logged and never undoes the order. No email address means no email. The owner alert is unchanged and is sent first. The link is left out when the shop's site address isn't saved yet.
+- **Anonymous callers:** anyone can type any address on the public form, so the shop may email someone who didn't ask. The existing form limits cap this (honeypot, 3-second minimum, one request a minute per contact, 60 a day for the shop). The email includes only that order's own details, never other customers' data or the owner's address. Test orders skip the limits but need the secret test link.
+- **Release:** script 0.80.0; no schema change, permission or new service.
+- **Date:** 2026-12-07

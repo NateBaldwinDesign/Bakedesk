@@ -8,10 +8,30 @@ import { OWNER, signedInShop } from './testEnv';
 const errorOf = (reply: ApiResponse) => (reply.ok ? null : reply.error);
 
 describe('email settings (EM-01)', () => {
+  it.each(['', 'logo', 'header', 'header2'])('saves the email heading choice "%s" without changing storefront branding', async (choice) => {
+    const { env, call } = await signedInShop();
+    const before = readSettings(env);
+    expect(call('settings.save', { values: { email_header_logo: choice } }).ok).toBe(true);
+    expect(readSettings(env)).toMatchObject({ email_header_logo: choice, header_logo: before.header_logo });
+    expect(errorOf(call('settings.save', { values: { email_header_logo: 'https://example.com/logo.png' } }))?.code).toBe('BAD_REQUEST');
+  });
+
+  it('uses the saved header logo in the actual test email', async () => {
+    const { env, call } = await signedInShop();
+    const fileId = 'b'.repeat(30);
+    const sheet = env.sheet.get('Settings')!;
+    const keyIndex = sheet.headers.indexOf('key');
+    const valueIndex = sheet.headers.indexOf('value');
+    sheet.rows.find((row) => row[keyIndex] === 'header_logo_file_id')![valueIndex] = fileId;
+    expect(call('settings.save', { values: { business_name: 'Crumb & Co', email_header_logo: 'header' } }).ok).toBe(true);
+    expect(call('emails.test').ok).toBe(true);
+    expect(env.mailbox.at(-1)?.htmlBody).toContain(`id=${fileId}&amp;sz=w1000" alt="Crumb &amp; Co"`);
+  });
+
   it('starts new shops with a soft band, accent buttons and “Thank you”', async () => {
     const { env } = await signedInShop();
     const settings = readSettings(env);
-    expect(settings).toMatchObject({ email_header_color: 'soft', email_button_color: 'accent', email_header_style: 'band', email_signoff: 'Thank you', email_background: 'page' });
+    expect(settings).toMatchObject({ email_header_color: 'soft', email_button_color: 'accent', email_header_style: 'band', email_header_logo: '', email_signoff: 'Thank you', email_background: 'page' });
   });
 
   it('saves the baker’s choices and uses them in emails', async () => {
@@ -61,6 +81,7 @@ describe('emails.test (EM-01)', () => {
     const { env } = await signedInShop();
     const { handleRequest } = await import('./Main');
     expect(errorOf(handleRequest(JSON.stringify({ action: 'emails.test' }), env))?.code).toBe('UNAUTHORIZED');
+    expect(errorOf(handleRequest(JSON.stringify({ action: 'settings.save', payload: { values: { email_header_logo: 'header' } } }), env))?.code).toBe('UNAUTHORIZED');
     expect(env.mailbox).toHaveLength(0);
   });
 });

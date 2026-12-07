@@ -66,7 +66,7 @@ export function CartSheet({
   cart: CartItem[];
   goods: PublicGood[];
   paused: boolean;
-  /** Set for a drop order: it's paid when placed, so the words and the next page differ (BK-02). */
+  /** Set for a drop order: use its pickup day and checkout page (BK-02). */
   drop?: PublicDrop | null;
   onClose: () => void;
   onChange: (cart: CartItem[]) => void;
@@ -79,12 +79,12 @@ export function CartSheet({
     <Stack gap="sm">
       <Stack gap={4}>
         <Group justify="space-between">
-          <Text fw={700}>{drop ? 'Total' : 'Estimated total'}</Text>
+          <Text fw={700}>Estimated total</Text>
           <Text fw={700}>{formatCents(estimate.total)}</Text>
         </Group>
         <Text size="sm" c="dimmed">
           {drop
-            ? `Pickup ${longDate(drop.pickupDate)}. You pay when you place the order.`
+            ? `Pickup ${longDate(drop.pickupDate)}. The baker reviews your order before sending your invoice.`
             : `${estimate.needsBaker ? 'Some items are priced by the baker. ' : ''}This is an estimate. The baker confirms the final price when they send your invoice.`}
         </Text>
       </Stack>

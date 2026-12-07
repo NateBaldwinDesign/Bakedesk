@@ -56,6 +56,8 @@
 
 `Request` (customer submitted, not approved) → `Pending Deposit` (invoice sent, deposit not received) → `Confirmed` (deposit received) → `Paid` (balance cleared) → `Complete` (handed off). `Canceled` can be set from any status and releases reserved stock and capacity.
 
+Every new storefront order, including drops and test orders, starts as `Request` with no invoice sent. The baker reviews it and taps **Send invoice** to move it to Open and make payment available. Drops still use their own pickup day and require the full amount after approval; they never skip review (D-175). Existing orders are not reset.
+
 **Automatic transitions:** payments reaching `deposit_required` move `Pending Deposit` to `Confirmed`; payments reaching `total` move the order to `Paid`. If `deposit_mode` is `none`, sending an invoice goes straight to `Confirmed`. The baker can always override a status. `balance_due = total - amount_paid`, recomputed by the server on every change.
 
 **Open orders** (used by printing and the default Orders list) = `Pending Deposit`, `Confirmed` and `Paid`. `Request` is included only when the baker turns that toggle on.

@@ -187,6 +187,7 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('email_header_color', 'soft'),
     own('email_button_color', 'accent'),
     own('email_header_style', 'band'),
+    own('email_header_logo'),
     own('email_signoff', DEFAULT_EMAIL_SIGNOFF),
     own('email_background', 'page'),
     /** Drive folders (D-120). Older keys (drive_goods_photos_id, drive_recipes_id, ...) may remain in a Sheet, unused. */
