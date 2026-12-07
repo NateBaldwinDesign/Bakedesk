@@ -2,6 +2,7 @@ import { Button, Group, Text } from '@mantine/core';
 import { lazy, Suspense, useEffect } from 'react';
 import { createBrowserRouter, Link, Navigate, Outlet, useLocation, useRouteError, type RouteObject } from 'react-router';
 import { orderTokenFromHash, upgradeHashAddress } from './legacyAddress';
+import { captureTestLink } from './storefront/testMode';
 import { ScreenPlaceholder } from './components/ScreenPlaceholder';
 import { RouteProgress } from './components/RouteProgress';
 import { StandalonePage } from './components/StandalonePage';
@@ -175,6 +176,7 @@ export const routes: RouteObject[] = [
  * unknown addresses to the app. Old `#/` links are swapped for their clean form first, without a reload.
  */
 export function createAppRouter() {
+  captureTestLink();
   const next = upgradeHashAddress(window.location.hash);
   if (next !== null) window.history.replaceState(null, '', `${import.meta.env.BASE_URL.replace(/\/$/, '')}${next}`);
   return createBrowserRouter(routes, { basename: import.meta.env.BASE_URL });

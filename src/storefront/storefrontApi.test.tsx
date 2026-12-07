@@ -16,7 +16,8 @@ import {
   storefrontKey,
   useStorefront,
 } from './storefrontApi';
-import { readTestCode, resetTestMode, testCodeFromHash } from './testMode';
+import { captureTestLink, readTestCode, resetTestMode, testCodeFromHash } from './testMode';
+import { upgradeHashAddress } from '../legacyAddress';
 
 /** A stand-in for the Firebase listener, so tests never connect: `send` delivers a copy, `fail` reports it can't listen. */
 const live = vi.hoisted(() => ({
@@ -260,6 +261,24 @@ describe('test mode (TEST-01)', () => {
     expect(testCodeFromHash(`#/menu?good=g1&test=${CODE}`)).toBe(CODE);
     expect(testCodeFromHash('#/?test=short')).toBeNull();
     expect(testCodeFromHash('#/')).toBeNull();
+  });
+
+  it('keeps the code when the site tidies the test link into a clean address (D-136)', () => {
+    window.history.replaceState(null, '', `/#/?test=${CODE}`);
+    captureTestLink();
+    const next = upgradeHashAddress(window.location.hash);
+    if (next !== null) window.history.replaceState(null, '', next);
+    expect(readTestCode()).toBe(CODE);
+    expect(window.location.href).not.toContain(CODE);
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('reads a code that was already moved into the page address', () => {
+    window.history.replaceState(null, '', `/?good=g1&test=${CODE}`);
+    captureTestLink();
+    expect(readTestCode()).toBe(CODE);
+    expect(window.location.search).toBe('?good=g1');
+    window.history.replaceState(null, '', '/');
   });
 
   it('sends the code, skips the copies customers see and doesn’t save the test menu', async () => {
