@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { dropThemeSchema, shopThemeSchema } from './contracts';
 import { ORDER_STATUSES } from './model';
+import { shopHeaderSchema } from './headerLogo';
 import { LINK_METHODS } from './invoice';
 import { PAYMENT_METHODS } from './orderContracts';
 
@@ -25,6 +26,8 @@ export const invoiceDataSchema = z.object({
     logoUrl: z.string(),
     contactEmail: z.string(),
     contactPhone: z.string(),
+    /** The storefront's header logo and name setting, so the order page matches it (INV-HEADER-01). */
+    ...shopHeaderSchema.shape,
   }),
   theme: shopThemeSchema,
   /** The open drop's own colors and its last order day, while one is open with colors (DR-02). */
@@ -65,6 +68,8 @@ export const invoiceDataSchema = z.object({
   paymentMethods: z.array(z.object({ method: z.enum(LINK_METHODS), handle: z.string() })),
   /** The baker's payment notes, sent with the payment methods. Scripts before 0.23.0 leave it out. */
   paymentNotes: z.string().default(''),
+  /** How to pay in cash, when the baker takes it; sent like the payment methods. Scripts before 0.82.0 leave it out (PAY-CASH-01). */
+  cashNote: z.string().default(''),
   canCancel: z.boolean(),
 });
 export type InvoiceData = z.infer<typeof invoiceDataSchema>;

@@ -74,6 +74,29 @@ describe('invoice.get (P5-T03)', () => {
     for (const secret of ['ada@example.com', '555-0100', 'Secret baker note', 'Quincy Vale', 'Tart', '2026-0002']) expect(text).not.toContain(secret);
   });
 
+  it('shows the cash note with the payment methods, only once something is due (PAY-CASH-01)', async () => {
+    const due = await shop();
+    const setting = (key: string, value: string) =>
+      due.env.tabs.updateCells('Settings', due.env.tabs.readRows('Settings').findIndex((row) => row.key === key), { value });
+    setting('cash_note', 'Cash at pickup is fine.');
+    expect(data(due.visit('invoice.get', { token: TOKEN })).cashNote).toBe('Cash at pickup is fine.');
+    due.env.tabs.updateCells('Orders', 0, { invoice_sent_at: '' });
+    expect(data(due.visit('invoice.get', { token: TOKEN })).cashNote).toBe('');
+  });
+
+  it('uses the storefront header logo and name setting (INV-HEADER-01)', async () => {
+    const { env, visit } = await shop();
+    const setting = (key: string, value: string) => env.tabs.updateCells('Settings', env.tabs.readRows('Settings').findIndex((row) => row.key === key), { value });
+    setting('logo_file_id', 'a'.repeat(30));
+    setting('header_logo_file_id', 'b'.repeat(30));
+    setting('header_logo', 'header');
+    setting('header_name_on', 'FALSE');
+    const { shop: header } = data(visit('invoice.get', { token: TOKEN }));
+    expect(header.headerLogoUrl).toContain('b'.repeat(30));
+    expect(header.headerLogoDarkUrl).toBeUndefined();
+    expect(header.headerNameOn).toBe(false);
+  });
+
   it('stamps the first view once, after the invoice is sent', async () => {
     const { env, visit, cells } = await shop();
     visit('invoice.get', { token: TOKEN });

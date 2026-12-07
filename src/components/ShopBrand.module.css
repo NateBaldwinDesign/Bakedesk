@@ -1,0 +1,34 @@
+.logo {
+  flex-shrink: 0;
+}
+
+/* A wide header logo keeps its shape but leaves room beside it (SF-HEADER-01). */
+.logoWide {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: min(13.75rem, 50vw);
+}
+
+/* An SVG logo in the baker's one color: its outline filled with that color (SF-HEADER-03). */
+.logoTinted {
+  display: block;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: min(13.75rem, 50vw);
+  background-color: var(--bd-logo-tint);
+  mask: var(--bd-logo-mask) center / contain no-repeat;
+  -webkit-mask: var(--bd-logo-mask) center / contain no-repeat;
+}
+
+/* The shop name in the storefront's display font; long names trim with an ellipsis. */
+.name {
+  min-width: 0;
+  font-family: var(--bd-font-display);
+  font-weight: 600;
+  font-variation-settings: 'SOFT' 60, 'WONK' 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--mantine-h4-font-size);
+  line-height: 1.2;
+}

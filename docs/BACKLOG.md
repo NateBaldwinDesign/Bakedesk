@@ -34,6 +34,24 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### PAY-CASH-01 Cash as a way to pay on the order page
+- **Goal:** customers see every way to pay, including cash, on their order page.
+- **Spec files:** Section 10.2; D-179.
+- **Skills:** apps-script-endpoint, sheet-schema-change, mantine-ui, security-review, release-and-report.
+- **Done:** `cash_note` Setting and **Cash** box in Payment methods; `invoice.get` sends `cashNote` when payment is due; the Pay section shows it and hides "will let you know how to pay" when cash is the only way. Script 0.82.0.
+
+### INV-HEADER-01 Storefront header on the order page
+- **Goal:** the order page shows the same header logo and shop-name setting as the storefront.
+- **Spec files:** Section 10.2; D-179.
+- **Skills:** mantine-ui, storefront-and-invoice, release-and-report.
+- **Done:** shared `ShopBrand` component and `shopHeader()`; storefront and order page both use them; tests in light and dark mode.
+
+### REQ-EMAIL-02 Cap request-received emails per address
+- **Goal:** stop the public form being used to flood one inbox, while real customers still get their confirmation.
+- **Spec files:** Section 10.4; D-177, D-178.
+- **Skills:** apps-script-endpoint, security-review, release-and-report.
+- **Done:** `order.submit` skips the request-received email after 4 storefront requests from one address in 24 hours (logged; order and owner alert unaffected). Test orders don't count. Baker-sent emails are never capped. Script 0.81.0.
+
 ### REQ-EMAIL-01 "Order request received" email for every request
 - **Goal:** every storefront request and drop order, real or test, emails the customer that it arrived, so the baker can test it with the test link.
 - **Spec files:** Section 10.4; D-174, D-175, D-177.

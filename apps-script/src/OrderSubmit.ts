@@ -38,6 +38,8 @@ import { isTestCode } from './TestMode';
 const PER_CONTACT_SECONDS = 60;
 const PER_DAY = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** At most this many request-received emails to one address a day (REQ-EMAIL-02), so the public form can't be used to flood someone. */
+export const REQUEST_EMAILS_PER_DAY = 4;
 
 const DROPPED: OrderSubmitData = { orderNumber: '', total: null, orderToken: '' };
 const yes = (text: string | undefined) => boolCell.safeParse(text ?? '').data ?? false;
@@ -296,6 +298,10 @@ function emailRequestReceived(
   order: { email: string; name: string; dueDate: string; orderNumber: string; orderToken: string; total: number | null; lines: OrderLine[]; test: boolean },
 ): void {
   if (order.email === '') return;
+  if (!order.test && requestsToAddressToday(env, order.email) > REQUEST_EMAILS_PER_DAY) {
+    logLine(env, 'warn', 'notify', `Didn’t email the request-received note for order ${order.orderNumber}: that address already had ${REQUEST_EMAILS_PER_DAY} today.`);
+    return;
+  }
   const settings = readSettings(env);
   const site = (settings.site_url ?? '').trim();
   const look = orderEmailLook(env, settings, { is_test: order.test });
@@ -308,4 +314,13 @@ function emailRequestReceived(
     link: site === '' ? '' : orderLink(site, order.orderToken),
   });
   emailCustomer(env, order.email, look, content, `the request-received note for order ${order.orderNumber}`);
+}
+
+/** Storefront requests (not test orders) from this email in the last 24 hours, counting the one just saved. */
+function requestsToAddressToday(env: ShopEnv, email: string): number {
+  const address = email.trim().toLowerCase();
+  const since = env.now().getTime() - DAY_MS;
+  return env.tabs
+    .readRows('Orders')
+    .filter((row) => (row.source ?? '').trim() === 'storefront' && !isTestRow(row) && (row.customer_email ?? '').trim().toLowerCase() === address && Date.parse(row.created_at ?? '') >= since).length;
 }

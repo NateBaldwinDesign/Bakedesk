@@ -6,8 +6,8 @@ import { heroIconsSchema } from './heroIcons';
 import { FARMSTAND_STATUSES } from './farmstandStatus';
 import { z } from 'zod';
 import type { DateProblem } from './availability';
-import { hexColorSchema, shopThemeSchema } from './contracts';
-import { logoMaskSchema } from './headerLogo';
+import { shopThemeSchema } from './contracts';
+import { shopHeaderSchema } from './headerLogo';
 import { base64Length, JPEG_BASE64 } from './drive';
 import { availabilityRulesSchema, goodSchema } from './model';
 import { formQuestionSchema, type FormQuestion } from './orderContracts';
@@ -187,17 +187,7 @@ export const storefrontDataSchema = z.object({
     paused: z.boolean(),
     currency: z.string(),
     logoUrl: z.string(),
-    /** The logo in the storefront header; missing from older shop scripts, which show logoUrl (SF-HEADER-01). */
-    headerLogoUrl: z.string().optional(),
-    /** The header logo in dark mode, only when it differs from headerLogoUrl (SF-HEADER-02). */
-    headerLogoDarkUrl: z.string().optional(),
-    /** An SVG header logo's outline and the one color to fill it with, per mode (SF-HEADER-03). */
-    headerLogoMask: logoMaskSchema.optional(),
-    headerLogoColor: hexColorSchema.optional(),
-    headerLogoDarkMask: logoMaskSchema.optional(),
-    headerLogoDarkColor: hexColorSchema.optional(),
-    /** Whether the shop name shows beside the header logo (SF-HEADER-01). */
-    headerNameOn: z.boolean().default(true),
+    ...shopHeaderSchema.shape,
     coverUrl: z.string(),
     aboutText: z.string(),
     aboutImageUrl: z.string(),

@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { canFarmstand, parseFarmstandItems } from '../../src/logic/farmstand';
 import { photoUrlFor as photoUrl } from '../../src/logic/drive';
-import { headerLogoLook, sameLook } from '../../src/logic/headerLogo';
+import { shopHeader } from '../../src/logic/headerLogo';
 import { heroIconsOf } from '../../src/logic/heroIcons';
 import { stockLeft } from '../../src/logic/availability';
 import type { Drop } from '../../src/logic/dropContracts';
@@ -277,10 +277,6 @@ function ordering(env: ShopEnv, settings: Record<string, string>, test: boolean)
 function buildStorefront(env: ShopEnv, test: boolean): StorefrontData {
   const settings = readSettings(env);
   const today = shopToday(env, settings);
-  const headerLight = headerLogoLook(settings, settings.header_logo, settings.header_logo_color);
-  const darkChoice = (settings.header_logo_dark ?? '').trim() || settings.header_logo;
-  const headerDark = headerLogoLook(settings, darkChoice, settings.header_logo_color_dark);
-  const darkDiffers = !sameLook(headerLight, headerDark);
   const drops = readDrops(env, 'storefront.get');
   const locked = lockedGoodIds(drops, today);
   const rows = readGoods(env, 'storefront.get').rows;
@@ -324,13 +320,7 @@ function buildStorefront(env: ShopEnv, test: boolean): StorefrontData {
       paused: !test && yes(settings.paused),
       currency: settings.currency || 'USD',
       logoUrl: photoUrl(settings.logo_file_id),
-      headerLogoUrl: headerLight.url,
-      headerLogoMask: headerLight.mask,
-      headerLogoColor: headerLight.color,
-      headerLogoDarkUrl: darkDiffers ? headerDark.url : undefined,
-      headerLogoDarkMask: darkDiffers ? headerDark.mask : undefined,
-      headerLogoDarkColor: darkDiffers ? headerDark.color : undefined,
-      headerNameOn: notOff(settings.header_name_on),
+      ...shopHeader(settings),
       coverUrl: photoUrl(settings.cover_file_id),
       aboutText: settings.about_text ?? '',
       aboutImageUrl: photoUrl(settings.about_image_file_id),

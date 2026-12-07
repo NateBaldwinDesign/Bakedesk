@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { orderSubmitDataSchema, storefrontDataSchema, type OrderSubmitInput } from '../../src/logic/storefrontContracts';
 import { handleRequest } from './Main';
 import { STOREFRONT_CACHE_KEY } from './Settings';
-import { signedInShop, type TestEnv } from './testEnv';
+import { OWNER, signedInShop, type TestEnv } from './testEnv';
 
 const setSetting = (env: TestEnv, key: string, value: string) => {
   const index = env.tabs.readRows('Settings').findIndex((row) => row.key === key);
@@ -65,6 +65,23 @@ describe('order.submit (P5-T01 part 3)', () => {
     expect(toCustomer[0]?.subject).not.toContain('Test order');
     expect(toCustomer[0]?.body).toContain(`https://shop.example.com/#/i/${reply.orderToken}`);
     expect(env.mailbox.some((mail) => mail.to !== 'ada@example.com')).toBe(true);
+  });
+
+  it('sends the request-received email at most 4 times a day to one address, but still saves the order (REQ-EMAIL-02)', async () => {
+    const { env, ok, orders } = await shop();
+    const earlier = (count: number, createdAt: string, email = 'ADA@example.com') =>
+      env.tabs.appendRows('Orders', Array.from({ length: count }, (_, index) => ({ order_id: `old${createdAt}${index}`, source: 'storefront', status: 'Request', customer_email: email, created_at: createdAt })));
+    earlier(3, '2026-11-30T08:00:00.000Z');
+    earlier(5, '2026-11-29T08:00:00.000Z');
+    earlier(2, '2026-11-30T09:00:00.000Z', 'bo@example.com');
+    const received = () => env.mailbox.filter((mail) => mail.to === 'ada@example.com' && mail.subject.includes('Order request received'));
+    ok();
+    expect(received()).toHaveLength(1);
+    env.store.clear();
+    const fifth = ok();
+    expect(received()).toHaveLength(1);
+    expect(orders().some((row) => row.order_number === fifth.orderNumber)).toBe(true);
+    expect(env.mailbox.filter((mail) => mail.to === OWNER)).toHaveLength(2);
   });
 
   it('sends no customer email when the request has only a phone number', async () => {

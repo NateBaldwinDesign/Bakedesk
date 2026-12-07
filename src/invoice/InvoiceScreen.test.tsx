@@ -14,7 +14,7 @@ const LONG = 'Extraordinarily '.repeat(12).trim();
 
 type OrderPart = Partial<InvoiceData['order']>;
 const invoice = (order: OrderPart = {}, rest: Partial<Omit<InvoiceData, 'order'>> = {}): InvoiceData => ({
-  shop: { name: 'Crumb & Co', logoUrl: '', contactEmail: 'hi@crumb.test', contactPhone: '(555) 010-2000' },
+  shop: { name: 'Crumb & Co', logoUrl: '', contactEmail: 'hi@crumb.test', contactPhone: '(555) 010-2000', headerNameOn: true },
   theme: buildShopTheme(DEFAULT_ACCENT),
   dropTheme: null,
   order: {
@@ -44,6 +44,7 @@ const invoice = (order: OrderPart = {}, rest: Partial<Omit<InvoiceData, 'order'>
     { method: 'zelle', handle: 'pay@crumb.test' },
   ],
   paymentNotes: '',
+  cashNote: '',
   canCancel: true,
   ...rest,
 });
@@ -124,6 +125,36 @@ describe('Customer order page (P5-T03)', () => {
   it('says the shop will explain how to pay when no methods are set up', async () => {
     show(ok(invoice({}, { paymentMethods: [] })));
     expect(await screen.findByText('Crumb & Co will let you know how to pay.')).toBeInTheDocument();
+  });
+
+  it('shows how to pay in cash with the other methods (PAY-CASH-01)', async () => {
+    show(ok(invoice({}, { cashNote: 'Cash at pickup is fine.' })));
+    const pay = await screen.findByRole('region', { name: 'Pay' });
+    expect(within(pay).getByText('Cash at pickup is fine.')).toBeInTheDocument();
+    expect(within(pay).getByText('Cash')).toBeInTheDocument();
+  });
+
+  it('counts cash as a way to pay when it is the only one (PAY-CASH-01)', async () => {
+    show(ok(invoice({}, { paymentMethods: [], cashNote: 'Cash at pickup.' })));
+    expect(await screen.findByText('Cash at pickup.')).toBeInTheDocument();
+    expect(screen.queryByText(/will let you know how to pay/)).not.toBeInTheDocument();
+  });
+
+  it.each(['light', 'dark'] as const)('uses the storefront header logo and hides the name when the baker hid it (INV-HEADER-01, %s)', async (colorScheme) => {
+    const shop = { ...invoice().shop, logoUrl: 'https://example.com/main.png', headerLogoUrl: 'https://example.com/header.png', headerNameOn: false };
+    show(ok(invoice({}, { shop })), {}, { colorScheme });
+    const home = await screen.findByRole('link', { name: 'Crumb & Co' });
+    expect(home).toHaveAttribute('href', '/');
+    expect(home.querySelector('img')).toHaveAttribute('src', 'https://example.com/header.png');
+    expect(within(home).queryByText('Crumb & Co')).not.toBeInTheDocument();
+  });
+
+  it('shows the shop name beside the header logo when it is on (INV-HEADER-01)', async () => {
+    const shop = { ...invoice().shop, logoUrl: 'https://example.com/main.png', headerLogoUrl: 'https://example.com/header.png' };
+    show(ok(invoice({}, { shop })));
+    const home = await screen.findByRole('link', { name: 'Crumb & Co' });
+    expect(within(home).getByText('Crumb & Co')).toBeInTheDocument();
+    expect(home.querySelector('img')).toHaveAttribute('alt', '');
   });
 
   it('tells the shop "I sent payment" and then shows it is waiting', async () => {

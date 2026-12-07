@@ -3,7 +3,7 @@
  * in the link is the key. Shows the order, what to pay and how, "I sent payment", and cancel while nothing is paid.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, Anchor, Badge, Button, CopyButton, Divider, Group, Image, NativeSelect, Stack, Text, Textarea, Title } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, CopyButton, Divider, Group, NativeSelect, Stack, Text, Textarea, Title } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
@@ -11,6 +11,7 @@ import { ApiError, callShop } from '../api/client';
 import { SHOP_ID } from '../config';
 import { NotSetUp } from '../components/NotSetUp';
 import { PrintReceipt } from '../components/Receipt';
+import { ShopBrand, brandOf } from '../components/ShopBrand';
 import { StandalonePage } from '../components/StandalonePage';
 import { clockTime, longDate } from '../components/dates/formatDate';
 import { formatCents } from '../components/formatMoney';
@@ -210,14 +211,22 @@ function Pay({ shopId, token, invoice }: { shopId: string; token: string; invoic
       <Title order={2}>
         {isDeposit ? 'Deposit due' : 'Amount due'}: {formatCents(amountDue)}
       </Title>
-      {invoice.paymentMethods.length > 0 ? (
+      {invoice.paymentMethods.length > 0 || invoice.cashNote !== '' ? (
         <>
-          <Text size="sm" c="dimmed">
-            Please add “{note}” to your payment.
-          </Text>
+          {invoice.paymentMethods.length > 0 && (
+            <Text size="sm" c="dimmed">
+              Please add “{note}” to your payment.
+            </Text>
+          )}
           {invoice.paymentMethods.map(({ method, handle }) => (
             <PayWith key={method} method={method} handle={handle} amount={amountDue} note={note} />
           ))}
+          {invoice.cashNote !== '' && (
+            <Stack gap={0}>
+              <Text fw={700}>Cash</Text>
+              <Text style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{invoice.cashNote}</Text>
+            </Stack>
+          )}
         </>
       ) : (
         <Text>{invoice.shop.name} will let you know how to pay.</Text>
@@ -274,13 +283,10 @@ function OrderPage({ shopId, token, invoice }: { shopId: string; token: string; 
   return (
     <Stack gap="section">
       <Stack gap="lg">
-        {/* The logo and name lead back to the storefront (SF-09). */}
+        {/* The storefront's header logo and name lead back to it (SF-09, INV-HEADER-01). */}
         <Anchor component={Link} to="/" c="inherit" underline="hover" style={{ alignSelf: 'flex-start' }}>
-          <Group gap="sm" wrap="nowrap" mih={44}>
-            {shop.logoUrl && <Image src={shop.logoUrl} alt="" w={48} h={48} radius="md" />}
-            <Text fw={600} style={{ overflowWrap: 'anywhere' }}>
-              {shop.name}
-            </Text>
+          <Group mih={44} wrap="nowrap">
+            <ShopBrand name={shop.name} look={brandOf(shop)} />
           </Group>
         </Anchor>
         <Stack gap="xs">

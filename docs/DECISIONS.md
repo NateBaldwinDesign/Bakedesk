@@ -1521,3 +1521,21 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Anonymous callers:** anyone can type any address on the public form, so the shop may email someone who didn't ask. The existing form limits cap this (honeypot, 3-second minimum, one request a minute per contact, 60 a day for the shop). The email includes only that order's own details, never other customers' data or the owner's address. Test orders skip the limits but need the secret test link.
 - **Release:** script 0.80.0; no schema change, permission or new service.
 - **Date:** 2026-12-07
+- **Update:** D-178 adds a per-address daily cap.
+
+## D-178 At most 4 request-received emails per address a day (REQ-EMAIL-02)
+- **Owner request:** "Cap emails per address at 4 times per day… It's important we give users a confirmation that their request was received."
+- **Decision:** the cap applies only to the email a stranger can trigger: **Order request received**. Before sending it, the script counts storefront orders (not test orders) with the same email, compared without case or spaces, created in the last 24 hours. If that count, including the new order, is over 4, the email is skipped and a Log row says why. The order is still saved and the owner alert still goes out.
+- **Why not cap every customer email:** invoices, receipts, payment notes, updated invoices and reminders are only sent by the baker or the daily job, not by anonymous callers. Capping them would let a prankster block a real customer's invoice by sending requests in their name.
+- **Why count Orders rows:** they are already the record of who asked when, so no new counter, setting or storage is needed, and it can't drift.
+- **Release:** script 0.81.0; no schema change, permission or new service.
+- **Date:** 2026-12-07
+
+## D-179 Cash on the order page and the storefront header there (PAY-CASH-01, INV-HEADER-01)
+- **Owner request:** customers landing on the order page saw only "I sent payment" with no ways to pay, and the page should carry the storefront's header logo and shop-name setting.
+- **Finding:** link methods (Venmo, Cash App, PayPal, Zelle) already show when their Settings are filled in; the shop's were blank. Cash had no setting at all.
+- **Decision:** add a private `cash_note` Setting (200 characters, edited in **Settings > Payment methods**). The invoice reply sends it as `cashNote` only when the invoice is sent and money is due, like the other methods; the page shows it under **Cash**. The order page header reuses the storefront's header-logo rules through the shared `ShopBrand` component and `shopHeader()` in `src/logic/headerLogo.ts`, so both pages always match.
+- **Anonymous callers:** the invoice reply gains only public brand fields the storefront already shows and the baker's own cash wording; nothing about other customers or the owner.
+- **Release:** script 0.82.0 and a site update; new Setting added on save, no permission or new service.
+- **Date:** 2026-12-07
+

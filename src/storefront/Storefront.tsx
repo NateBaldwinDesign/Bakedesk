@@ -39,6 +39,7 @@ import { useStorefront } from './storefrontApi';
 import { useTestMode } from './testMode';
 import { TestModeNotice } from './TestModeNotice';
 import { jumpTo, NAV_TARGET, StoreHeader } from './StoreHeader';
+import { brandOf } from '../components/ShopBrand';
 import { StoreHero } from './StoreHero';
 import { useShopIcon } from '../components/useShopIcon';
 import classes from './Storefront.module.css';
@@ -768,13 +769,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
       {data.farmstand !== null && <FarmstandBanner open={farmstandOpen} />}
       <StoreHeader
         name={shop.name}
-        logoUrl={shop.headerLogoUrl ?? shop.logoUrl}
-        wide={!!shop.headerLogoUrl && shop.headerLogoUrl !== shop.logoUrl}
-        darkLogoUrl={shop.headerLogoDarkUrl}
-        darkWide={!!shop.headerLogoDarkUrl && shop.headerLogoDarkUrl !== shop.logoUrl}
-        tint={shop.headerLogoMask && shop.headerLogoColor ? { mask: shop.headerLogoMask, color: shop.headerLogoColor } : undefined}
-        darkTint={shop.headerLogoDarkMask && shop.headerLogoDarkColor ? { mask: shop.headerLogoDarkMask, color: shop.headerLogoDarkColor } : undefined}
-        showName={shop.headerNameOn}
+        {...brandOf(shop)}
         links={jumps}
       />
       {openDrop ? (

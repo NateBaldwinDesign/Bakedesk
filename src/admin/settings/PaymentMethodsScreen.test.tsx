@@ -22,6 +22,7 @@ const settings = (values: Record<string, string> = {}): SettingsData => ({
     paypal_handle: '',
     zelle_contact: '',
     payment_notes: '',
+    cash_note: '',
     ...values,
   },
   accentColor: DEFAULT_ACCENT,
@@ -69,6 +70,7 @@ describe('PaymentMethodsScreen', () => {
     await userEvent.type(amount, '20');
     await userEvent.type(screen.getByRole('textbox', { name: 'Cash App $cashtag' }), '$crumbco');
     await userEvent.type(screen.getByRole('textbox', { name: 'Zelle email or phone' }), 'pay@crumb.test');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Cash' }), '  Cash at pickup  ');
     await userEvent.type(screen.getByRole('textbox', { name: 'Payment notes' }), 'Deposits are non-refundable.');
     await userEvent.click(screen.getByRole('button', { name: 'Save payment settings' }));
 
@@ -82,6 +84,7 @@ describe('PaymentMethodsScreen', () => {
       paypal_handle: '',
       zelle_contact: 'pay@crumb.test',
       payment_notes: 'Deposits are non-refundable.',
+      cash_note: 'Cash at pickup',
     });
   });
 

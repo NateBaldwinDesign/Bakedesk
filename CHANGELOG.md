@@ -1,5 +1,17 @@
 # Changelog
 
+## Shop script 0.82.0 and site update
+
+- **Customers can now see a cash option on their order page.** **Settings > Payment methods** has a new **Cash** box: type how you take cash, for example "Cash at pickup", and it shows under **Pay** once you send the invoice. Leave it blank if you don't take cash (PAY-CASH-01, D-179).
+- **The order page now uses your storefront header**: the same header logo (light and dark, tinted or not) and the same "show shop name" setting from Brand, instead of only the main logo (INV-HEADER-01, D-179).
+- Venmo, Cash App, PayPal and Zelle only appear when you fill in their boxes in **Settings > Payment methods**.
+- Publish the site update, paste the new script, then **Deploy > Manage deployments > Edit > New version > Deploy**, keeping the same deployment URL. No new permissions or required `setup` run: saving Payment methods adds the new setting.
+
+## Shop script 0.81.0
+
+- **One email address gets at most 4 "Order request received" emails a day.** The 5th request in 24 hours is still saved and you still get your alert; the customer just doesn't get another confirmation, and the Log notes it. This stops strangers using the order form to flood someone's inbox. Invoices, receipts, payment notes, updated invoices and reminders you send are never blocked. Test orders don't count (REQ-EMAIL-02, D-178).
+- Paste the new script, then **Deploy > Manage deployments > Edit > New version > Deploy**, keeping the same deployment URL. No new permissions, Sheet changes or `setup` run.
+
 ## Shop script 0.80.0
 
 - **Customers now get an "Order request received" email** as soon as they send any order request, drop orders included. It lists the day, the items and the estimated total, says you'll review it and send the invoice, and links to their order page. Test orders get it too, marked **Test order**, so you can check it with the test link. Requests with only a phone number get no email. Your own new-order alert is unchanged (REQ-EMAIL-01, D-177).

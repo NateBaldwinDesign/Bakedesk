@@ -10,6 +10,7 @@ import { invoiceCancelPayload, invoiceGetPayload, invoiceMarkSentPayload, type I
 import { paymentMethodLabel } from '../../src/logic/orderContracts';
 import { DRIVE_FILE_ID, drivePhotoUrl } from '../../src/logic/drive';
 import { showingDrop } from '../../src/logic/drops';
+import { shopHeader } from '../../src/logic/headerLogo';
 import { dropTheme, readDrops } from './Drops';
 import { shopToday } from './Schedule';
 import { ShopError, type ShopEnv } from './Env';
@@ -60,6 +61,7 @@ function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
     shop: {
       name: shopDisplayName(settings),
       logoUrl: DRIVE_FILE_ID.test(logo) ? drivePhotoUrl(logo) : '',
+      ...shopHeader(settings),
       contactEmail: settings.contact_email ?? '',
       contactPhone: settings.contact_phone ?? '',
     },
@@ -100,6 +102,7 @@ function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
     amountDue: due,
     paymentMethods: payNow ? paymentHandles(settings) : [],
     paymentNotes: payNow ? (settings.payment_notes ?? '').trim() : '',
+    cashNote: payNow ? (settings.cash_note ?? '').trim() : '',
     // Drop orders are paid for a set bake, so only the baker can cancel them (D-082).
     canCancel: order.drop_id === '' && customerCanCancel(order.status, paid),
   };

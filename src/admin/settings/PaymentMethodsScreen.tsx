@@ -46,6 +46,7 @@ function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       paypal: values.paypal_handle ?? '',
       zelle: values.zelle_contact ?? '',
       notes: values.payment_notes ?? '',
+      cash: values.cash_note ?? '',
     },
     validate: {
       depositValue: (value, all) => depositProblem(all.depositMode, value),
@@ -63,6 +64,7 @@ function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         paypal_handle: entered.paypal.trim(),
         zelle_contact: entered.zelle.trim(),
         payment_notes: entered.notes.trim(),
+        cash_note: entered.cash.trim(),
       },
       'Save payment settings',
     );
@@ -136,6 +138,12 @@ function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
             autoCorrect="off"
             maxLength={80}
             {...form.getInputProps('zelle')}
+          />
+          <TextInput
+            label="Cash"
+            description="How customers can pay in cash, for example “Cash at pickup”. Leave blank if you don’t take cash."
+            maxLength={200}
+            {...form.getInputProps('cash')}
           />
           <Textarea
             label="Payment notes"

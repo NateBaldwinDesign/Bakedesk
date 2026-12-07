@@ -140,6 +140,13 @@ describe('order.submit in test mode (TEST-01)', () => {
     expect(toCustomer[0]?.subject).toContain('Test order: Order request received');
   });
 
+  it('doesn’t count test orders against the request-received email cap (REQ-EMAIL-02)', async () => {
+    const { submit, code, env } = await shop();
+    const request = { dueDate: '2026-12-08', lines: [{ goodId: 'g1', qty: 1, note: '' }], testCode: code };
+    for (let count = 0; count < 6; count += 1) expect(submit(request).ok).toBe(true);
+    expect(env.mailbox.filter((mail) => mail.to === 'nate@example.com')).toHaveLength(6);
+  });
+
   it('takes regular requests while they’re off, without the daily limit', async () => {
     const { submit, code, env } = await shop();
     setSetting(env, 'storefront_requests', 'FALSE');

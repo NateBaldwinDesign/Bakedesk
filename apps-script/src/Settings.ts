@@ -198,6 +198,7 @@ const RULES: Record<string, Rule> = {
   paypal_handle: text(80),
   zelle_contact: text(80),
   payment_notes: text(1000),
+  cash_note: text(200),
   contact_email: (value) => {
     const trimmed = value.trim();
     return trimmed === '' || z.string().email().safeParse(trimmed).success ? trimmed : refuse('use an email address like you@example.com.');

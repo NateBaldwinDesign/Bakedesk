@@ -57,42 +57,11 @@
   padding-right: max(var(--mantine-spacing-md), env(safe-area-inset-right));
 }
 
-.logo,
 .menuButton {
   flex-shrink: 0;
 }
 
-/* A wide header logo keeps its shape but leaves room for the links and switches (SF-HEADER-01). */
-.logoWide {
-  flex-shrink: 1;
-  min-width: 0;
-  max-width: min(13.75rem, 50vw);
-}
-
-/* An SVG logo in the baker's one color: its outline filled with that color (SF-HEADER-03). */
-.logoTinted {
-  display: block;
-  flex-shrink: 1;
-  min-width: 0;
-  max-width: min(13.75rem, 50vw);
-  background-color: var(--bd-logo-tint);
-  mask: var(--bd-logo-mask) center / contain no-repeat;
-  -webkit-mask: var(--bd-logo-mask) center / contain no-repeat;
-}
-
 /* Long shop names shrink to one line in the bar rather than pushing the links off screen. */
-.shopName {
-  min-width: 0;
-  font-family: var(--bd-font-display);
-  font-weight: 600;
-  font-variation-settings: 'SOFT' 60, 'WONK' 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--mantine-h4-font-size);
-  line-height: 1.2;
-}
-
 /* Phones use the menu button; the links show in the bar from tablet size up. */
 .navBar {
   display: none;

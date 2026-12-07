@@ -4,7 +4,9 @@
  * shape with a color the baker picks, one for light mode and one for dark mode.
  */
 import { z } from 'zod';
+import { hexColorSchema } from './contracts';
 import { photoUrlFor, PNG_BASE64 } from './drive';
+import { boolCell } from './sheetCells';
 import type { HeaderLogo } from './storefrontContracts';
 
 /** Plenty for a 96 px tall outline; keeps the Sheet cell and the storefront reply small. */
@@ -53,6 +55,40 @@ export function headerLogoLook(settings: Record<string, string>, choice: string 
 }
 
 export const sameLook = (a: HeaderLogoLook, b: HeaderLogoLook): boolean => a.url === b.url && a.mask === b.mask && a.color === b.color;
+
+/** The header logo fields the storefront and the order page share; older shop scripts leave them out (SF-HEADER-01 to 03, INV-HEADER-01). */
+export const shopHeaderSchema = z.object({
+  /** The logo in the header; missing from older shop scripts, which show logoUrl (SF-HEADER-01). */
+  headerLogoUrl: z.string().optional(),
+  /** The header logo in dark mode, only when it differs from headerLogoUrl (SF-HEADER-02). */
+  headerLogoDarkUrl: z.string().optional(),
+  /** An SVG header logo's outline and the one color to fill it with, per mode (SF-HEADER-03). */
+  headerLogoMask: logoMaskSchema.optional(),
+  headerLogoColor: hexColorSchema.optional(),
+  headerLogoDarkMask: logoMaskSchema.optional(),
+  headerLogoDarkColor: hexColorSchema.optional(),
+  /** Whether the shop name shows beside the header logo (SF-HEADER-01). */
+  headerNameOn: z.boolean().default(true),
+});
+export type ShopHeader = z.infer<typeof shopHeaderSchema>;
+
+/** The header logo fields from the baker's Settings, light and dark. */
+export function shopHeader(settings: Record<string, string>): ShopHeader {
+  const light = headerLogoLook(settings, settings.header_logo, settings.header_logo_color);
+  const darkChoice = (settings.header_logo_dark ?? '').trim() || settings.header_logo;
+  const dark = headerLogoLook(settings, darkChoice, settings.header_logo_color_dark);
+  const darkDiffers = !sameLook(light, dark);
+  const nameSetting = (settings.header_name_on ?? '').trim();
+  return {
+    headerLogoUrl: light.url,
+    headerLogoMask: light.mask,
+    headerLogoColor: light.color,
+    headerLogoDarkUrl: darkDiffers ? dark.url : undefined,
+    headerLogoDarkMask: darkDiffers ? dark.mask : undefined,
+    headerLogoDarkColor: darkDiffers ? dark.color : undefined,
+    headerNameOn: nameSetting === '' || (boolCell.safeParse(nameSetting).data ?? true),
+  };
+}
 
 /** A PNG's width and height from its header, or null when the text isn't a PNG. */
 export function pngSize(base64: string): { width: number; height: number } | null {

@@ -177,6 +177,7 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('paypal_handle'),
     own('zelle_contact'),
     own('payment_notes'),
+    own('cash_note'),
     own('order_counter', '0'),
     own('notify_email_on', 'TRUE'),
     own('site_url'),
