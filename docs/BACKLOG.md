@@ -34,6 +34,16 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### SF-HERO-POSITION-01 Raise the floating hero icons - done locally
+- **Goal:** move both desktop and phone hero icon groups 40px higher.
+- **Spec files:** Sections 10 and 14.
+- **Skills:** mantine-ui, storefront-and-invoice, frontend-design, ui-ux-pro-max, release-and-report.
+- **Files:** `src/storefront/Storefront.module.css`, `src/storefront/decor.test.tsx`, this card.
+- **Acceptance met:** phone bottom offset changes from -42px to -2px; desktop changes from -20px to 20px while retaining its responsive padding calculation. Both shop and drop heroes use these shared styles.
+- **Assumption:** keep the existing separate responsive icon groups; this is a position correction, not a markup refactor. Icon sizes, clipping, parallax and surrounding content spacing stay unchanged.
+- **Verification:** two CSS regression tests added; `npm run verify` passed (179 files, 2,361 tests), including builds and bundle limits. An unrelated offline-screen test timed out on the first run, then passed both in isolation and in the full rerun.
+- **Human check:** on desktop and iPhone Safari, in light and dark mode, check the shop and drop hero icons sit higher without covering the text. No browser/device test was run.
+
 ### GOOD-NOTES-01 Make customer notes optional per good - done locally
 - **Goal:** customers can leave a note for a good only when the baker has allowed it; every existing and new good starts with notes off.
 - **Spec files:** Sections 4, 6, 7, 8, 10 and 14; D-194.

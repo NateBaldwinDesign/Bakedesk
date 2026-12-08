@@ -894,7 +894,7 @@
 
 .heroArc[data-arc='narrow'] {
   left: 6%;
-  bottom: -42px;
+  bottom: -2px;
   width: 88%;
   height: 150px;
 }
@@ -922,8 +922,8 @@
   .heroArc[data-arc='wide'] {
     display: flex;
     left: max(var(--mantine-spacing-xl), env(safe-area-inset-left));
-    /* Measured from the inner column's bottom, so the hero's padding is added back; about 210 px of the arc shows. */
-    bottom: calc(-20px - clamp(2rem, 6vw, 5.5rem));
+    /* Measured from the inner column's bottom, so the hero's padding is added back. */
+    bottom: calc(20px - clamp(2rem, 6vw, 5.5rem));
     width: min(100% - 40px, 30rem);
     height: 230px;
   }

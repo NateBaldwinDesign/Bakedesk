@@ -5,6 +5,16 @@ import { readFileSync } from 'node:fs';
 
 const css = readFileSync('src/storefront/Storefront.module.css', 'utf8');
 
+describe('hero arc position', () => {
+  it('raises the phone arc by 40px from its previous -42px bottom offset', () => {
+    expect(css).toMatch(/\.heroArc\[data-arc='narrow'\]\s*\{[^}]*bottom: -2px;/);
+  });
+
+  it('raises the desktop arc by 40px while preserving the responsive hero padding', () => {
+    expect(css).toMatch(/\.heroArc\[data-arc='wide'\]\s*\{[^}]*bottom: calc\(20px - clamp\(2rem, 6vw, 5\.5rem\)\);/);
+  });
+});
+
 describe('parallax start and offset', () => {
   const wide = { sectionTop: 2000, visibleBottom: 2100, viewportHeight: 800, phone: false };
 
