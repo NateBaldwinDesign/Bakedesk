@@ -21,6 +21,17 @@ const setSetting = (env: Awaited<ReturnType<typeof shop>>['env'], key: string, v
 };
 
 describe('storefront.get (P5-T01)', () => {
+  it('publishes the per-good customer note setting and refreshes it after a save', async () => {
+    const { env, call, visit } = await shop();
+    env.tabs.appendRows('Goods', [
+      { good_id: 'cookies', name: 'Cookies', price: '3', sort: '1' },
+      { good_id: 'cake', name: 'Cake', price: '40', allow_customer_notes: 'TRUE', sort: '2' },
+    ]);
+    expect(visit().goods.map((good) => good.allowCustomerNotes)).toEqual([false, true]);
+    expect(call('goods.save', { good: { goodId: 'cake', name: 'Cake', price: 4000, allowCustomerNotes: false } }).ok).toBe(true);
+    expect(visit().goods.map((good) => good.allowCustomerNotes)).toEqual([false, false]);
+  });
+
   it('sends the hero words, quick-fact switches and special request panel the baker saved (SF-R06)', async () => {
     const { env, call, visit } = await shop();
     expect(visit().shop).toMatchObject({

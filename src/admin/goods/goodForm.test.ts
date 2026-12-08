@@ -54,6 +54,17 @@ const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
 });
 
 describe('withSavedGood (D-134)', () => {
+  it('keeps customer notes off for new and older goods, and carries edits through saving', () => {
+    expect(blankGood().allowCustomerNotes).toBe(false);
+    expect(goodValues(good()).allowCustomerNotes).toBe(false);
+    const values = goodValues(good({ allowCustomerNotes: true }));
+    expect(values.allowCustomerNotes).toBe(true);
+    const saved = toGoodPayload(values, 'g1');
+    expect(saved.allowCustomerNotes).toBe(true);
+    expect(withSavedGood(good(), saved).allowCustomerNotes).toBe(true);
+    expect(withSavedGood(good({ allowCustomerNotes: true }), { ...saved, allowCustomerNotes: false }).allowCustomerNotes).toBe(false);
+  });
+
   it('shows a saved good the way the shop script writes it', () => {
     const saved = withSavedGood(good({ featured: true, imageUrl: 'photo' }), {
       ...toGoodPayload(goodValues(good()), 'g1'),

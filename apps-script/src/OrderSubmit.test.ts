@@ -17,6 +17,7 @@ async function shop() {
     {
       good_id: 'g1',
       name: 'Cookies',
+      allow_customer_notes: 'TRUE',
       price: '3',
       sort: '1',
       // Saved before options were removed (D-093); the script ignores it.
@@ -55,6 +56,24 @@ function base(): OrderSubmitInput {
 }
 
 describe('order.submit (P5-T01 part 3)', () => {
+  it.each(['', 'FALSE'])('refuses customer item notes when the saved setting is %j, without saving an order', async (setting) => {
+    const { env, submit, orders } = await shop();
+    env.tabs.updateCells('Goods', 0, { allow_customer_notes: setting });
+    expect(submit()).toMatchObject({
+      ok: false,
+      error: { code: 'CONFLICT', message: expect.stringMatching(/Cookies.*doesn.t accept.*notes/) },
+    });
+    expect(orders()).toHaveLength(0);
+    expect(env.tabs.readRows('OrderItems')).toHaveLength(0);
+  });
+
+  it('still accepts goods with notes off when no item note is supplied', async () => {
+    const { env, ok } = await shop();
+    env.tabs.updateCells('Goods', 0, { allow_customer_notes: 'FALSE' });
+    ok({ lines: [{ goodId: 'g1', qty: 1, note: '' }] });
+    expect(env.tabs.readRows('OrderItems')[0]?.item_note).toBe('');
+  });
+
   it('allows the last second of the payment day in the shop timezone, but not the next day', async () => {
     const { env, ok, submit, orders } = await shop();
     setSetting(env, 'lead_time_days', '0');
@@ -211,6 +230,7 @@ describe('order.submit (P5-T01 part 3)', () => {
     expect(submit({ customer: { name: '', email: 'a@b.co', phone: '' } })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
     expect(submit({ customer: { name: 'x'.repeat(81), email: 'a@b.co', phone: '' } })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
     expect(submit({ notes: 'x'.repeat(1001) })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    expect(submit({ lines: [{ goodId: 'g1', qty: 1, note: 'x'.repeat(501) }] })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
     expect(submit({ address: 'x'.repeat(201) })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
     expect(submit({ lines: [] })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
   });
@@ -292,9 +312,10 @@ describe('order.submit (P5-T01 part 3)', () => {
   });
 
   it('puts formula-looking text in safely', async () => {
-    const { ok, orders } = await shop();
-    ok({ customer: { name: '=HYPERLINK("x")', email: 'ada@example.com', phone: '' } });
+    const { env, ok, orders } = await shop();
+    ok({ customer: { name: '=HYPERLINK("x")', email: 'ada@example.com', phone: '' }, lines: [{ goodId: 'g1', qty: 1, note: '=SUM(A1)' }] });
     expect(orders()[0]?.customer_name).toBe('\'=HYPERLINK("x")');
+    expect(env.tabs.readRows('OrderItems')[0]?.item_note).toBe("'=SUM(A1)");
   });
 });
 

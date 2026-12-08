@@ -20,6 +20,23 @@ const cookie: GoodsSaveInput = {
 };
 
 describe('goods.list (P3-T01)', () => {
+  it('keeps customer notes off unless the good explicitly allows them', async () => {
+    const { env, call } = await signedInShop();
+    env.tabs.appendRows('Goods', [
+      { good_id: 'old', name: 'Existing good' },
+      { good_id: 'on', name: 'Notes allowed', allow_customer_notes: 'TRUE' },
+      { good_id: 'off', name: 'Notes off', allow_customer_notes: 'FALSE' },
+      { good_id: 'bad', name: 'Invalid setting', allow_customer_notes: 'maybe' },
+    ]);
+    const reply = call('goods.list');
+    expect(reply).toMatchObject({ ok: true, data: { goods: [
+      expect.objectContaining({ goodId: 'old', allowCustomerNotes: false }),
+      expect.objectContaining({ goodId: 'on', allowCustomerNotes: true }),
+      expect.objectContaining({ goodId: 'off', allowCustomerNotes: false }),
+    ] } });
+    expect(env.tabs.readRows('Log').some((row) => row.message?.includes('allow_customer_notes'))).toBe(true);
+  });
+
   it('reads goods typed by hand, with blanks meaning the usual thing, in storefront order', async () => {
     const { env, call } = await signedInShop();
     env.tabs.appendRows('Goods', [
@@ -37,6 +54,19 @@ describe('goods.list (P3-T01)', () => {
 });
 
 describe('goods.save (P3-T01)', () => {
+  it('defaults new goods to no customer notes and saves the switch independently for each good', async () => {
+    const { env, call } = await signedInShop();
+    const first = saved(call('goods.save', { good: { name: 'Cookies', price: 300 } }));
+    const second = saved(call('goods.save', { good: { name: 'Cake', price: 4000, allowCustomerNotes: true } }));
+    expect(env.tabs.readRows('Goods').map((row) => row.allow_customer_notes)).toEqual(['FALSE', 'TRUE']);
+    expect(second.goods.find((good) => good.goodId === first.goodId)).toMatchObject({ allowCustomerNotes: false });
+    expect(second.goods.find((good) => good.goodId === second.goodId)).toMatchObject({ allowCustomerNotes: true });
+    env.store.set(STOREFRONT_CACHE_KEY, '{}');
+    saved(call('goods.save', { good: { goodId: second.goodId, name: 'Cake', price: 4000, allowCustomerNotes: false } }));
+    expect(env.tabs.readRows('Goods').map((row) => row.allow_customer_notes)).toEqual(['FALSE', 'FALSE']);
+    expect(env.store.has(STOREFRONT_CACHE_KEY)).toBe(false);
+  });
+
   it('adds a good at the end and writes Sheet-friendly cells', async () => {
     const { env, call } = await signedInShop();
     env.store.set(STOREFRONT_CACHE_KEY, '{}');

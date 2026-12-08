@@ -34,6 +34,18 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### GOOD-NOTES-01 Make customer notes optional per good - done locally
+- **Goal:** customers can leave a note for a good only when the baker has allowed it; every existing and new good starts with notes off.
+- **Spec files:** Sections 4, 6, 7, 8, 10 and 14; D-194.
+- **Skills:** mantine-ui, admin-screen, apps-script-endpoint, sheet-schema-change, storefront-and-invoice, security-review, release-and-report.
+- **Files:** Goods schema/contracts, reader/writer, public menu and order submission, good editor/form, good panel, focused tests and release docs.
+- **Acceptance met:** Sale settings has an independent **Allow customer notes** switch for each good or box; the customer field appears only when enabled; the script refuses unauthorized item notes under the order lock; setup is additive and idempotent; old order notes remain unchanged.
+- **Out of scope:** order-level notes, custom questions, inspiration photos, live account/data changes, packages and services.
+- **Verification:** regression tests written first; `npm run verify` passed (179 files, 2,357 tests), script/site builds and all bundle limits. Existing `BoxContentsTab` lint warning and Vite chunk-size notice remain unchanged.
+- **Release:** script 0.90.0 and site update; run setup once for `allow_customer_notes`, then redeploy at the same script URL. No push or live deployment made.
+- **Human check:** after updating the script and site, try a normal good and a box with the switch off/on/off, including a drop, on iPhone Safari and the Home Screen app in light and dark mode. Confirm past order notes still appear.
+- **Depends on:** existing Goods and checkout flows; no unfinished card.
+
 ### SCROLL-TABS-01 Keep scroll position when switching tabs - done locally
 - **Goal:** changing tabs within a page never triggers the admin's scroll-to-top reset.
 - **Spec files:** Section 14; D-136, D-171 (corrected at the owner's request).

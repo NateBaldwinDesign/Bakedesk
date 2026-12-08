@@ -286,7 +286,7 @@ function GoodPanel({
   const add = () => {
     if (reason) return;
     const chosen = choices.filter((addOn) => addOnIds.includes(addOn.addOnId) && !addOnSoldOut(addOn)).map((addOn) => addOn.addOnId);
-    onAdd({ goodId: good.goodId, qty: snapQty(qty, rules), itemNote: note.trim(), ...(chosen.length ? { addOnIds: chosen } : {}) }, choice);
+    onAdd({ goodId: good.goodId, qty: snapQty(qty, rules), itemNote: good.allowCustomerNotes === true ? note.trim() : '', ...(chosen.length ? { addOnIds: chosen } : {}) }, choice);
     notifications.show({ message: `Added ${good.name} to your ${drop ? 'order' : 'cart'}.` });
   };
 
@@ -375,15 +375,17 @@ function GoodPanel({
               onChange={(value) => setQty(typeof value === 'number' ? value : Number.NaN)}
               onBlur={() => setQty((current) => snapQty(current, rules))}
             />
-            <Textarea
-              label="Note for the baker (optional)"
-              placeholder="For example: “Happy birthday, Sam” on top"
-              autosize
-              minRows={2}
-              maxLength={NOTE_MAX}
-              value={note}
-              onChange={(event) => setNote(event.currentTarget.value)}
-            />
+            {good.allowCustomerNotes === true && (
+              <Textarea
+                label="Note for the baker (optional)"
+                placeholder="For example: “Happy birthday, Sam” on top"
+                autosize
+                minRows={2}
+                maxLength={NOTE_MAX}
+                value={note}
+                onChange={(event) => setNote(event.currentTarget.value)}
+              />
+            )}
             {gifts.length > 0 && <IncludedGifts gifts={gifts} />}
             {choices.length > 0 && <AddOnChoices addOns={choices} data={data} value={addOnIds} onChange={setAddOnIds} />}
           </Stack>

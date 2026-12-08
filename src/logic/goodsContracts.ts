@@ -25,6 +25,8 @@ export const goodRecordSchema = goodSchema.extend({
   internalNotes: z.string(),
   instantInvoice: z.boolean(),
   allowInspirationPhotos: z.boolean(),
+  /** Missing on older scripts means customers cannot leave an item note. */
+  allowCustomerNotes: z.boolean().optional(),
   featured: z.boolean(),
   sort: z.number().int(),
   /** Set by `goods.uploadImage`, or pasted into the Sheet by hand. */
@@ -121,6 +123,7 @@ export const goodsSavePayload = z.object({
     stock: quantity,
     instantInvoice: z.boolean().default(false),
     allowInspirationPhotos: z.boolean().default(false),
+    allowCustomerNotes: z.boolean().default(false),
     showIngredients: z.boolean().default(false),
     /** Left out keeps the Sheet's value. */
     featured: z.boolean().optional(),

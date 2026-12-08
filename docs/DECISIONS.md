@@ -1660,3 +1660,10 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Admin:** a switch on the add-on's Price section hides the price; its Add-ons card says "Free gift, always included". The order editor is unchanged: the baker adds or removes it by hand there.
 - **Release:** script 0.89.0, `SCHEMA_VERSION` 18, `MIN_SCRIPT_VERSION` 0.89.0. Paste, run `setup` once for the new Goods column, deploy a new version. No package, service or permission change.
 - **Date:** 2026-12-08
+
+## D-194 Customer item notes are off unless enabled for a good (GOOD-NOTES-01)
+- **Context:** the owner sells most goods as described and wants only selected goods to accept a customer note.
+- **Decision:** add **Allow customer notes** to each good or box's Sale settings. Save it as `allow_customer_notes` on Goods; blank, missing in an older API reply and `FALSE` all mean off. New goods default off. Add-ons cannot accept their own notes. The public menu sends only this boolean, not any private notes.
+- **Authority:** `order.submit` checks the current saved setting under the existing lock, including drop orders. A nonempty item note for a good without permission is refused with `CONFLICT`, asking the customer to remove and re-add it without the note. The site hides the field unless explicitly enabled and never submits a hidden good-panel note. Existing order notes, order-level notes, form questions and inspiration photos are unchanged.
+- **Release:** script 0.90.0, `SCHEMA_VERSION` 19, `MIN_SCRIPT_VERSION` 0.90.0. Run `setup` once to add the column without rewriting existing goods, then redeploy the script at the same URL. No package, service or permission change.
+- **Date:** 2026-12-08

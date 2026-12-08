@@ -263,6 +263,8 @@ Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level f
 
 **Goods** (the catalog; one row per good): `good_id, name, description, category_id, image_file_id, image_url, recipe_doc_id, recipe_url, yield_qty, yield_unit, allergens, internal_notes, sellable, status (Active|Hidden|Archived), price_type (fixed|variable|none), price, unit_label, pieces_per_unit, min_qty, max_qty, qty_step, options_json, allow_inspiration_photos, featured, available_dates, available_weekdays, stock_mode (none|total|per_date), stock, instant_invoice, sort, tag_ids (tag IDs separated by `|`), show_ingredients`. Goods with `sellable = FALSE` (for example a frosting) appear only in the catalog and recipes. Archived goods stay so old orders keep their history. Later columns include `kind` (`good`, `box` or `addon`) and `addon_ids` (the add-on IDs a good or box offers, separated by `|`, in the baker's order, at most 10). An **add-on** (`kind = addon`) is always saved with `sellable` and `featured` off and is never sold on its own (ADDON-01, D-192). `addon_included` (`TRUE` on an add-on only) makes it an **Always included** free gift, always $0 (ADDON-02, D-193).
 
+`allow_customer_notes` is an opt-in boolean on each good or box (GOOD-NOTES-01, D-194). Blank and `FALSE` mean off, including every existing good; `TRUE` allows an item note. Add-ons always keep it off. Setup adds only the column, without rewriting rows or past order notes.
+
 `options_json` is no longer used (D-093): goods have no options, and a different flavor or size is its own good. The column stays so old data is untouched. Older order lines keep their saved choice as `variant`, for example `Flavor: Chocolate Chip`; new lines leave it empty.
 
 **Faq** (Policies and FAQ section): `faq_id, question, answer, sort, active`
@@ -430,6 +432,8 @@ BakeDesk - {Shop name}/       renamed when the shop name changes (D-120)
 
 ### Catalog behavior
 
+- **Customer notes (GOOD-NOTES-01, D-194):** a good or box's Sale settings has an **Allow customer notes** switch, off by default. It controls only that good's optional item note before adding it to an order. It does not change order-level notes, form questions, inspiration photos or past orders.
+
 - The Goods screen shows a photo grid with search, category filter, a sellable toggle, a status chip (Active, Hidden, Archived) and a Featured star.
 - **Curation:** 'Reorder' mode lets the baker drag goods by a handle to set the storefront order (saved with `goods.reorder`). Every handle also has 'Move up' and 'Move down' buttons, for screen readers and as the fallback. Drag needs a package (for example `@hello-pangea/dnd`, which Mantine's docs use); ask the owner before adding it. Featured goods show in their own section at the top of the storefront.
 - A good's detail has four tabs: Overview (photo, name, description, allergens), Sale settings (price, options, availability, stock), Recipe, and Orders (open orders that include it).
@@ -520,6 +524,8 @@ Goods: Chocolate Chip Cookies ($18 per dozen, 12 pieces per dozen), Snickerdoodl
 ## 10. Storefront, invoices, payments, notifications and reminders
 
 ### 10.1 Customer storefront (`#/`, the home page)
+
+- **Item notes are opt-in (GOOD-NOTES-01, D-194):** show **Note for the baker (optional)** only when that good's saved `allow_customer_notes` is `TRUE`, including in drops and boxes. An older menu with no setting keeps it hidden. The script rechecks the saved setting inside the order lock; a stale or modified cart with a nonempty note for a good that no longer allows notes gets a plain `CONFLICT` response asking the customer to remove and re-add the good without the note. Never silently discard a typed note or change old order history.
 
 - Loads `storefront.get` (cached) behind the full-screen bakery loader (D-123), and applies the shop theme it returns (Section 15.5). A sticky header bar shows the shop logo (if any), the shop name and the section links (SF-01); the hero image (`cover_file_id`, SF-02) sits above it and the tagline just below; an open drop's hero replaces it. The page also shows the announcement banner when on (text lined up with the page column; customers can close it with the button at its right, and it slides shut and stays closed for that text in the tab, SF-07), and a notice when orders are paused (menu stays visible, the request button is disabled).
 - **Page order:** header, announcement, Featured items, the menu by category, About, Reviews (the baker's picks and a **Write a review** button, D-116), Gallery (3 to 6 photos, D-116), Policies and FAQ (FAQ as an `Accordion`), Contact and social links, then a footer with the shop name and a small 'Baker sign-in' link to `#/admin`. Sections with no content are hidden. The header's tab-style links jump to Featured items, Menu, About, FAQ and Contact (buttons that scroll; hash links would fight the router) and underline the section in view. On phones they sit behind a menu button that opens a side drawer. Featured goods also stay in the Menu.

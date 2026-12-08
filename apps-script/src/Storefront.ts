@@ -153,6 +153,7 @@ function publicGood(good: GoodRecord, extras: GoodExtras): PublicGood {
     imageUrl: httpsOnly(good.imageUrl),
     featured: good.featured,
     allowInspirationPhotos: good.allowInspirationPhotos,
+    allowCustomerNotes: good.allowCustomerNotes === true,
     stockLeft: good.stockMode === 'total' ? Math.max(0, good.stock ?? 0) : null,
     dailyStock: good.stockMode === 'per_date' ? Math.max(0, good.stock ?? 0) : null,
     tagIds: good.tagIds.filter((tagId) => extras.activeTags.has(tagId)),

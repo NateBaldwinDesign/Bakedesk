@@ -290,6 +290,11 @@ function SaleTab({ form, held, goods }: { form: Form; held: HeldBy | null; goods
           {...form.getInputProps('featured', { type: 'checkbox' })}
         />
         <Switch
+          label="Allow customer notes"
+          description="Let customers leave a note for this good before adding it to their order. Off by default."
+          {...form.getInputProps('allowCustomerNotes', { type: 'checkbox' })}
+        />
+        <Switch
           label="Customers can add inspiration photos"
           {...form.getInputProps('allowInspirationPhotos', { type: 'checkbox' })}
         />

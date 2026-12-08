@@ -34,6 +34,20 @@ describe('runSetup', () => {
     expect(JSON.stringify([...env.sheet])).toBe(before);
   });
 
+  it('adds customer notes without rewriting existing goods or rearranging their columns', () => {
+    const env = makeTestEnv();
+    runSetup(env, '0.89.0');
+    const headers: string[] = [...TABS.Goods].filter((header) => header !== 'allow_customer_notes').reverse();
+    headers.push('my notes');
+    const cells = headers.map((header) => header === 'good_id' ? 'g1' : header === 'name' ? 'Cookies' : header === 'my notes' ? 'Keep me' : '');
+    env.sheet.set('Goods', { headers: [...headers], rows: [[...cells]] });
+    expect(runSetup(env, '0.90.0').addedColumns).toContain('Goods: allow_customer_notes');
+    expect(env.sheet.get('Goods')).toEqual({ headers: [...headers, 'allow_customer_notes'], rows: [[...cells, '']] });
+    const before = JSON.stringify([...env.sheet]);
+    runSetup(env, '0.90.0');
+    expect(JSON.stringify([...env.sheet])).toBe(before);
+  });
+
   it('adds gallery captions without changing existing photos, extra columns or column order', () => {
     const env = makeTestEnv();
     runSetup(env, '0.73.0');

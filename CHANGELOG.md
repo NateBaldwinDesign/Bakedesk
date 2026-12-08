@@ -1,5 +1,10 @@
 # Changelog
 
+## Shop script 0.90.0 and site update
+
+- **Customer notes are your choice for each good.** In **Goods > edit a good > Sale settings**, turn on **Allow customer notes** only for goods that accept them. It is off for all existing and new goods by default, including boxes. Customers otherwise see no **Note for the baker** field. Past orders and the separate order-level notes are unchanged (GOOD-NOTES-01, D-194).
+- Paste the new script, click **Save**, run `setup` once (or tap **Set up my Sheet**) to add the new Goods column, then **Deploy > Manage deployments > Edit > New version > Deploy**, keeping the same URL. Publish the site update too; it needs script 0.90.0.
+
 ## Shop script 0.89.0 and site update
 
 - **Free gifts with a good.** An add-on can now be **Always included (free gift)**, like a free ornament with a box. Customers see it as a free gift with a gift icon and can't untick it; it shows under its good on the cart, checkout, receipt and invoice at no charge (ADDON-02, D-193).

@@ -128,6 +128,9 @@ function priceLines(
     }
     const problem = checkGood(good, { date: input.dueDate, qty: line.qty }, others);
     if (problem) throw new ShopError(STOCK_PROBLEMS.has(problem) ? 'CONFLICT' : 'BAD_REQUEST', goodProblemText(problem, good));
+    if (line.note !== '' && records.get(good.goodId)?.allowCustomerNotes !== true) {
+      throw new ShopError('CONFLICT', `${good.name} doesn’t accept customer notes. Please remove it from your cart and add it again without a note.`);
+    }
     used.set(good, (used.get(good) ?? 0) + line.qty);
     lines.push({ goodId: good.goodId, goodName: good.name, variant: '', qty: line.qty, unitPrice: unitPrice(good), itemNote: line.note });
     const lineNo = lines.length;

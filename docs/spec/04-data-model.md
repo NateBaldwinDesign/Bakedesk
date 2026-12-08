@@ -20,6 +20,8 @@
 
 **Goods** (the catalog; one row per good): `good_id, name, description, category_id, image_file_id, image_url, recipe_doc_id, recipe_url, yield_qty, yield_unit, allergens, internal_notes, sellable, status (Active|Hidden|Archived), price_type (fixed|variable|none), price, unit_label, pieces_per_unit, min_qty, max_qty, qty_step, options_json, allow_inspiration_photos, featured, available_dates, available_weekdays, stock_mode (none|total|per_date), stock, instant_invoice, sort, tag_ids (tag IDs separated by `|`), show_ingredients`. Goods with `sellable = FALSE` (for example a frosting) appear only in the catalog and recipes. Archived goods stay so old orders keep their history. Later columns include `kind` (`good`, `box` or `addon`) and `addon_ids` (the add-on IDs a good or box offers, separated by `|`, in the baker's order, at most 10). An **add-on** (`kind = addon`) is always saved with `sellable` and `featured` off and is never sold on its own (ADDON-01, D-192). `addon_included` (`TRUE` on an add-on only) makes it an **Always included** free gift, always $0 (ADDON-02, D-193).
 
+`allow_customer_notes` is an opt-in boolean on each good or box (GOOD-NOTES-01, D-194). Blank and `FALSE` mean off, including every existing good; `TRUE` allows an item note. Add-ons always keep it off. Setup adds only the column, without rewriting rows or past order notes.
+
 `options_json` is no longer used (D-093): goods have no options, and a different flavor or size is its own good. The column stays so old data is untouched. Older order lines keep their saved choice as `variant`, for example `Flavor: Chocolate Chip`; new lines leave it empty.
 
 **Faq** (Policies and FAQ section): `faq_id, question, answer, sort, active`

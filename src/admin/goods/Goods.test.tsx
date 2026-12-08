@@ -207,6 +207,29 @@ describe('GoodsScreen', () => {
 });
 
 describe('GoodEditorScreen', () => {
+  it.each([
+    ['light', false],
+    ['dark', false],
+    ['light', true],
+    ['dark', true],
+  ] as const)('lets the baker change customer notes in %s mode (currently %s)', async (colorScheme, enabled) => {
+    const updated = data([good({ allowCustomerNotes: !enabled })]);
+    const shop = stubShop({
+      'goods.list': ok(data([good(enabled ? { allowCustomerNotes: true } : {})])),
+      'goods.save': ok({ ...updated, goodId: 'g1' }),
+    });
+    renderAt('/admin/good?id=g1', { colorScheme, accent: '#2255aa' });
+    const toggle = await screen.findByRole('switch', { name: /^Allow customer notes/ });
+    expect(toggle).toHaveProperty('checked', enabled);
+    await userEvent.click(toggle);
+    expect(toggle).toHaveProperty('checked', !enabled);
+    await userEvent.click(screen.getByRole('button', { name: 'Save good' }));
+    await waitFor(() => expect(sentRequests(shop).find((request) => request.action === 'goods.save')?.payload)
+      .toMatchObject({ good: { goodId: 'g1', allowCustomerNotes: !enabled } }));
+    await waitFor(() => expect(saveQueue.status(SHOP).pending).toHaveLength(0));
+    expect(await screen.findByRole('link', { name: 'Sourdough' })).toBeInTheDocument();
+  });
+
   it('adds a good, showing a missing name above the tabs', async () => {
     const saved = data([good({ goodId: 'new1', name: 'Cookies' })]);
     let savedYet = false;
@@ -223,6 +246,7 @@ describe('GoodEditorScreen', () => {
     expect(await screen.findByRole('heading', { name: 'New good' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to Goods' })).toHaveAttribute('href', '/admin/goods');
     await user.click(screen.getByRole('tab', { name: 'Sale settings' }));
+    expect(screen.getByRole('switch', { name: /^Allow customer notes/ })).not.toBeChecked();
     await user.type(screen.getByRole('textbox', { name: /^Price/ }), '18');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Offer it on' }), 'Certain days of the week');
     await user.click(screen.getByRole('checkbox', { name: 'Fri' }));

@@ -62,6 +62,8 @@ export const publicGoodSchema = goodSchema
     imageUrl: z.string(),
     featured: z.boolean(),
     allowInspirationPhotos: z.boolean(),
+    /** Only explicit opt-in permits item notes; older menus leave this out. */
+    allowCustomerNotes: z.boolean().optional(),
     stockLeft: z.number().int().nonnegative().nullable(),
     /** Each day's limit for goods with `per_date` stock; null otherwise. */
     dailyStock: z.number().int().nonnegative().nullable(),

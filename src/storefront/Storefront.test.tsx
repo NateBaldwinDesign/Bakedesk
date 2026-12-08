@@ -635,8 +635,22 @@ describe('Good page and request (P5-T01 part 2, BK-08)', () => {
   it.each([
     ['light', undefined],
     ['dark', '#2255AA'],
+  ] as const)('hides customer notes unless enabled for this good (%s mode)', async (colorScheme, accent) => {
+    const data = cookieShop();
+    show(data, { colorScheme, accent });
+    const sheet = await openGood('Chocolate Chip');
+    expect(within(sheet).queryByRole('textbox', { name: 'Note for the baker (optional)' })).not.toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole('button', { name: /Add to order/ }));
+    expect(await screen.findByText('Added Chocolate Chip to your cart.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
   ] as const)('adds a good with its quantity and note (%s mode)', async (colorScheme, accent) => {
-    show(cookieShop(), { colorScheme, accent });
+    const data = cookieShop();
+    data.goods[0] = { ...data.goods[0]!, allowCustomerNotes: true };
+    show(data, { colorScheme, accent });
     const sheet = await openGood('Chocolate Chip');
     expect(within(sheet).getByText('Brown butter and sea salt.')).toBeInTheDocument();
     expect(within(sheet).getByText('Wheat, eggs, milk')).toBeInTheDocument();
@@ -976,6 +990,7 @@ describe('Good page details (BK-08)', () => {
     data.goods[0] = {
       ...data.goods[0]!,
       ingredients: ['Butter'],
+      allowCustomerNotes: true,
       boxContents: [
         boxItem('c1', 'Snickerdoodle', 4, { description: 'Cinnamon sugar.', tagIds: ['t1'], allergens: 'Wheat', ingredients: ['Cinnamon'] }),
         boxItem('c2', 'Gingerbread', 2),
