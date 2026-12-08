@@ -1,21 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { BakeryLoader } from '../components/BakeryLoader';
-import { checkForUpdate, rememberRegistration, watchInstalls } from './updateCheck';
+import { checkForUpdate, reloadApp, rememberRegistration, watchInstalls } from './updateCheck';
 
-const HOUR_MS = 60 * 60 * 1000;
+const CHECK_INTERVAL_MS = 60_000;
 /** If a new version takes longer than this to download, the cover lifts and the old rules apply. */
 export const COVER_LIMIT_MS = 15_000;
 
 /**
  * Loads a new version by itself, when it can't lose anything (D-055): straight away if nothing has been
  * typed on this screen, otherwise when the app goes to the background or the person moves to another screen.
- * It looks for a new version whenever the app comes back to the front and every hour, because the Home Screen
+ * It checks on startup, resume, reconnect and every minute while visible, because the Home Screen
  * app on iPhone often wakes up without reloading (D-057). While a new version downloads, a full-screen loader
  * covers the app, so nobody starts an edit that the reload would wipe (D-172).
  */
 export function UpdatePrompt({ screen }: { screen: string }) {
   const typed = useRef(false);
+  const reloading = useRef(false);
+  const stopWatching = useRef<(() => void) | undefined>(undefined);
+  const [readyToReload, setReadyToReload] = useState(false);
   const [downloading, setDownloading] = useState(false);
   // Only cover the app when nothing typed could be lost, and only while the page is open.
   const setCovered = (next: boolean) => setDownloading(next && !typed.current && document.visibilityState === 'visible');
@@ -23,11 +26,20 @@ export function UpdatePrompt({ screen }: { screen: string }) {
     needRefresh: [needRefresh],
     updateServiceWorker,
   } = useRegisterSW({
+    onNeedReload: () => setReadyToReload(true),
     onRegisteredSW: (_url, registration) => {
       rememberRegistration(registration);
-      if (registration) watchInstalls(registration, setCovered);
+      if (registration) {
+        stopWatching.current = watchInstalls(registration, setCovered);
+        if (document.visibilityState === 'visible') void checkForUpdate();
+      }
     },
   });
+
+  useEffect(() => () => {
+    stopWatching.current?.();
+    rememberRegistration(undefined);
+  }, []);
 
   useEffect(() => {
     if (!downloading) return undefined;
@@ -36,15 +48,40 @@ export function UpdatePrompt({ screen }: { screen: string }) {
   }, [downloading]);
 
   useEffect(() => {
-    const check = () => void checkForUpdate();
-    const onShow = () => {
-      if (document.visibilityState === 'visible') check();
+    const check = () => {
+      if (document.visibilityState === 'visible') void checkForUpdate();
     };
-    document.addEventListener('visibilitychange', onShow);
-    const timer = window.setInterval(check, HOUR_MS);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('pageshow', check);
+    window.addEventListener('focus', check);
+    window.addEventListener('online', check);
+    const timer = window.setInterval(check, CHECK_INTERVAL_MS);
     return () => {
-      document.removeEventListener('visibilitychange', onShow);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('pageshow', check);
+      window.removeEventListener('focus', check);
+      window.removeEventListener('online', check);
       window.clearInterval(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return undefined;
+    const workers = navigator.serviceWorker;
+    let previous = workers.controller;
+    const onControllerChange = () => {
+      const next = workers.controller;
+      // Another tab can activate the update before this tab receives the plugin's waiting event.
+      if (previous && next && next !== previous) setReadyToReload(true);
+      previous = next;
+    };
+    workers.addEventListener('controllerchange', onControllerChange);
+    window.addEventListener('pageshow', onControllerChange);
+    document.addEventListener('visibilitychange', onControllerChange);
+    return () => {
+      workers.removeEventListener('controllerchange', onControllerChange);
+      window.removeEventListener('pageshow', onControllerChange);
+      document.removeEventListener('visibilitychange', onControllerChange);
     };
   }, []);
 
@@ -62,8 +99,16 @@ export function UpdatePrompt({ screen }: { screen: string }) {
   }, [screen]);
 
   useEffect(() => {
-    if (!needRefresh) return;
-    const reload = () => void updateServiceWorker(true);
+    if (!needRefresh && !readyToReload) return;
+    const reload = () => {
+      if (readyToReload) {
+        if (reloading.current) return;
+        reloading.current = true;
+        reloadApp();
+      } else {
+        void updateServiceWorker(true);
+      }
+    };
     if (!typed.current || document.visibilityState === 'hidden') {
       reload();
       return;
@@ -73,7 +118,7 @@ export function UpdatePrompt({ screen }: { screen: string }) {
     };
     document.addEventListener('visibilitychange', onHide);
     return () => document.removeEventListener('visibilitychange', onHide);
-  }, [needRefresh, updateServiceWorker, screen]);
+  }, [needRefresh, readyToReload, updateServiceWorker, screen]);
 
   return downloading ? <BakeryLoader fullScreen label="Getting the newest version…" /> : null;
 }

@@ -34,6 +34,17 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### UPDATE-03 Reliable deployed app updates - done
+- **Goal:** storefront, admin and installed apps pick up deployed code without repeated manual refreshes.
+- **Spec files:** Section 11; D-055, D-057, D-172, D-191.
+- **Skills:** ios-pwa-check, mantine-ui, release-and-report.
+- **Files:** `src/pwa/UpdatePrompt.tsx`, `updateCheck.ts`, their tests; build plan/generated Section 11, decisions and changelog.
+- **Acceptance met:** explicit check after registration; checks on visible page restore, focus, reconnect and every minute; reload an update activated by another tab even if the waiting notification or controller event was missed while frozen. Apply the existing typed-screen delay to native and plugin reload paths. Ignore first install and duplicate events; remove listeners and safely finish an in-flight check after unmount. Keep offline app caching and sign-in/cart storage unchanged.
+- **Verification:** `npm run verify` passed (178 files, 2,266 tests); targeted regressions failed before the fix. Typecheck, lint, color/package checks, script/site builds and all bundle limits pass. One existing lint warning in `BoxContentsTab` remains unchanged.
+- **Assumptions:** keep D-055's existing safe-reload timing, rather than force an immediate reload while typing. This changes app-code updates, not how shop data refreshes. No package, service or script update. The owner authorized committing and pushing the update to `main`; the existing Pages workflow publishes it after its checks pass.
+- **Limits:** offline/suspended devices catch up when online and running; hosting propagation can delay detection. Old installations still need to receive this first release through their existing checks; finish edits and use Settings > Check for updates or fully close/reopen while online.
+- **Human check:** after publishing, use desktop tabs, iPhone Safari and the Home Screen app in light/dark mode. Leave storefront/admin open across a deployment; check foreground minute polling, background/reopen, browser Back, reconnect and another tab's update. Type before an update: reload waits until leaving/backgrounding. Check the existing loader, larger text and safe-area placement. No browser/device test was run by the agent.
+
 ### NAV-DROPS-01 Admin built around drops - done locally
 - **Goal:** orders, printing and pickup planning each belong to one drop, so the admin tabs become Drops, Farmstand, Goods, Inbox and Settings (D-190).
 - **Spec files:** Sections 6, 8 and 13; D-073, D-080, D-184. Preserve everything in `docs/BAKER_MUST_KEEP.md`; screens move, they aren't rewritten.

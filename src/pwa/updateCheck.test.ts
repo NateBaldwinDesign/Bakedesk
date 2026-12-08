@@ -36,4 +36,14 @@ describe('checkForUpdate', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     expect(await checkForUpdate()).toBe('offline');
   });
+
+  it('finishes an in-flight check safely if the app unmounts', async () => {
+    let finish = () => {};
+    const pending = new Promise<void>((resolve) => { finish = resolve; });
+    rememberRegistration(registration({ update: () => pending }));
+    const result = checkForUpdate();
+    rememberRegistration(undefined);
+    finish();
+    expect(await result).toBe('latest');
+  });
 });

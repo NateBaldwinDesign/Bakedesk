@@ -1,5 +1,9 @@
 # Changelog
 
+## Site update
+
+- **App updates are picked up more reliably.** The storefront and admin now check for a new app on opening, returning to a tab or Home Screen app, reconnecting, and every minute while visible. Tabs also catch updates activated by another tab. Reloading still waits if something has been typed on the current screen. Offline devices update when they reconnect and resume; publishing may take time to reach the host's caches. No shop script update or reinstall is required (UPDATE-03, D-191).
+
 ## Shop script 0.87.0 and site update
 
 - **Payment options appear as soon as the order is saved.** **Place order and pay** now gets the payment details back with the order, instead of asking the shop a second time. While it works, the dialog shows the bakery loader: "Saving your order and writing up your invoice…". Your own checkout no longer sends you a false "customer opened the invoice" alert (PAY-CHECKOUT-03, D-189).
