@@ -8,7 +8,7 @@ export const adminPaths = {
   order: (orderId: string) => withId('/admin/order', orderId),
   orderEdit: (orderId: string) => withId('/admin/order/edit', orderId),
   good: (goodId: string) => withId('/admin/good', goodId),
-  drop: (dropId: string) => withId('/admin/schedule/drop', dropId),
+  drop: (dropId: string) => withId('/admin/drop', dropId),
 };
 
 /** Joins the saved site address (the site's home page) and an app path; empty when the address isn't known. */

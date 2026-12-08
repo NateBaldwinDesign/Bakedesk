@@ -1,4 +1,7 @@
-/** The Print tab: pick a report, dates and options, preview it, then print or download it (plan Section 9). */
+/**
+ * The Print Center: pick a report, dates and options, preview it, then print or download it (plan Section 9).
+ * Inside a drop it prints only that drop's orders and has no dates to pick (NAV-DROPS-01).
+ */
 import { useMemo, useState, type ChangeEvent } from 'react';
 import { Alert, Button, Group, NativeSelect, SegmentedControl, SimpleGrid, Skeleton, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
 import { IconDownload, IconPrinter } from '@tabler/icons-react';
@@ -24,7 +27,7 @@ import { useGoods } from '../goods/goodsApi';
 import { useAdminContext } from '../shell/AdminShell';
 import { BakeListSheet } from './BakeListSheet';
 import { OpenOrdersSheet, type SheetOptions } from './OpenOrdersSheet';
-import { useReportOrders } from './printApi';
+import { useDropReportOrders, useReportOrders } from './printApi';
 import '../../styles/print.css';
 
 type Report = 'orders' | 'bake';
@@ -47,7 +50,20 @@ function downloadCsv(fileName: string, text: string) {
   URL.revokeObjectURL(url);
 }
 
-export function PrintScreen() {
+/** The drop a Bake & print tab is for. */
+export interface PrintDrop {
+  dropId: string;
+  name: string;
+  pickupDate: string;
+}
+
+/** The days a drop's orders are due, so the reports cover every one of them; the pickup day when it has none. */
+function dropRange(drop: PrintDrop, orders: readonly { dueDate: string }[] | undefined): { from: string; to: string } {
+  const dates = (orders ?? []).map((order) => order.dueDate).sort();
+  return { from: dates[0] ?? drop.pickupDate, to: dates.at(-1) ?? drop.pickupDate };
+}
+
+export function PrintScreen({ drop }: { drop?: PrintDrop } = {}) {
   const { shopId } = useAdminContext();
   const online = useOnline();
   const [params] = useSearchParams();
@@ -61,10 +77,14 @@ export function PrintScreen() {
   const [bakeSwitches, setBakeSwitches] = useState<BakeSwitches>({ orderCount: true, pieces: true, notes: false });
   const [splitChoice, setSplitChoice] = useState<boolean | null>(null);
 
-  const range = preset === 'custom' ? custom : presetRange(preset, today);
-  const checked = reportsOrdersPayload.safeParse(range);
-  const rangeProblem = checked.success ? null : (checked.error.issues[0]?.message ?? 'Check the dates.');
-  const orders = useReportOrders(shopId, range.from, range.to, checked.success);
+  const chosen = preset === 'custom' ? custom : presetRange(preset, today);
+  const checked = reportsOrdersPayload.safeParse(chosen);
+  const rangeProblem = drop || checked.success ? null : (checked.error.issues[0]?.message ?? 'Check the dates.');
+  const ready = drop !== undefined || checked.success;
+  const rangeOrders = useReportOrders(shopId, chosen.from, chosen.to, drop === undefined && checked.success);
+  const dropOrders = useDropReportOrders(shopId, drop?.dropId ?? '', drop !== undefined);
+  const orders = drop ? dropOrders : rangeOrders;
+  const range = drop ? dropRange(drop, dropOrders.data?.orders) : chosen;
   const shop = useQuery({ queryKey: ['ping', shopId], queryFn: ({ signal }) => ping(shopId, { signal }), staleTime: 5 * 60_000 });
   const shopName = shop.data?.data.shopName || 'Your shop';
 
@@ -81,7 +101,8 @@ export function PrintScreen() {
   );
   const list = orders.data && goods.data ? bakeList(orders.data.orders, goods.data.goods, categories, filter, goods.data.boxContents) : null;
   const hasRows = bake ? Boolean(list?.total.length) : Boolean(report?.orderCount);
-  const summary = `${rangeText(range.from, range.to)} · ${reportStatuses(filter).join(', ')}`;
+  const dates = rangeText(range.from, range.to);
+  const summary = `${drop ? `${drop.name || 'Drop'} · ` : ''}${dates} · ${reportStatuses(filter).join(', ')}`;
   const toggle = (key: keyof SheetOptions) => (event: ChangeEvent<HTMLInputElement>) =>
     setOptions({ ...options, [key]: event.currentTarget.checked });
   const toggleBake = (key: keyof BakeSwitches) => (event: ChangeEvent<HTMLInputElement>) =>
@@ -95,9 +116,11 @@ export function PrintScreen() {
   return (
     <Stack gap="section">
       <Stack gap="lg" className="bd-no-print">
-        <Title order={1}>
-          Print
-        </Title>
+        {!drop && (
+          <Title order={1}>
+            Print
+          </Title>
+        )}
 
         <SegmentedControl
           fullWidth
@@ -110,25 +133,27 @@ export function PrintScreen() {
           ]}
         />
 
-        <Stack gap="sm">
-          <NativeSelect
-            label="Dates"
-            value={preset}
-            onChange={(event) => setPreset(event.currentTarget.value as DatePreset)}
-            data={DATE_PRESETS.map((value) => ({ value, label: DATE_PRESET_LABELS[value] }))}
-          />
-          {preset === 'custom' && (
-            <SimpleGrid cols={2}>
-              <TextInput label="From" type="date" value={custom.from} onChange={(event) => setCustom({ ...custom, from: event.currentTarget.value })} />
-              <TextInput label="To" type="date" value={custom.to} onChange={(event) => setCustom({ ...custom, to: event.currentTarget.value })} />
-            </SimpleGrid>
-          )}
-          {rangeProblem && (
-            <Text size="sm" c={STATUS_COLOR.error}>
-              {rangeProblem}
-            </Text>
-          )}
-        </Stack>
+        {!drop && (
+          <Stack gap="sm">
+            <NativeSelect
+              label="Dates"
+              value={preset}
+              onChange={(event) => setPreset(event.currentTarget.value as DatePreset)}
+              data={DATE_PRESETS.map((value) => ({ value, label: DATE_PRESET_LABELS[value] }))}
+            />
+            {preset === 'custom' && (
+              <SimpleGrid cols={2}>
+                <TextInput label="From" type="date" value={custom.from} onChange={(event) => setCustom({ ...custom, from: event.currentTarget.value })} />
+                <TextInput label="To" type="date" value={custom.to} onChange={(event) => setCustom({ ...custom, to: event.currentTarget.value })} />
+              </SimpleGrid>
+            )}
+            {rangeProblem && (
+              <Text size="sm" c={STATUS_COLOR.error}>
+                {rangeProblem}
+              </Text>
+            )}
+          </Stack>
+        )}
 
         <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
           <Switch label="Include complete" checked={includeComplete} onChange={(event) => setIncludeComplete(event.currentTarget.checked)} />
@@ -197,10 +222,12 @@ export function PrintScreen() {
             </Stack>
           </Alert>
         )}
-        {!online && !orders.data && checked.success && <Text size="sm">You’re offline. Connect to the internet to load these dates.</Text>}
+        {!online && !orders.data && ready && (
+          <Text size="sm">You’re offline. Connect to the internet to load {drop ? 'this drop’s orders' : 'these dates'}.</Text>
+        )}
       </Stack>
 
-      {(orders.isPending || (bake && goods.isPending)) && checked.success && online && (
+      {(orders.isPending || (bake && goods.isPending)) && ready && online && (
         <Stack gap="sm" aria-label="Loading your orders">
           <Skeleton height={60} />
           <Skeleton height={240} />
@@ -212,7 +239,7 @@ export function PrintScreen() {
           options={bakeOptions}
           shopName={shopName}
           summary={summary}
-          rangeText={rangeText(range.from, range.to)}
+          rangeText={dates}
           printedAt={printedText(new Date())}
           dayText={shortDate}
         />

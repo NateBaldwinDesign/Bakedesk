@@ -5,7 +5,7 @@ import { EditPage } from '../../components/EditPage';
 import { shortDate } from '../../components/dates/formatDate';
 import type { MessagesListData, ShopMessage } from '../../logic/messageContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
-import { BackToMore } from '../settings/BackToMore';
+import { InboxNav } from '../inbox/InboxNav';
 import { useAdminContext } from '../shell/AdminShell';
 import { messagesKey, useMessages } from './messagesApi';
 import { patch, useInstantSave } from '../sync/useInstantSave';
@@ -102,7 +102,7 @@ export function MessagesScreen() {
     );
   }
   return (
-    <EditPage back={<BackToMore />} title="Messages" description="Customers asking about goods that aren’t open for ordering. Reply by email or text.">
+    <EditPage back={<InboxNav current="Messages" />} title="Messages" description="Customers asking about goods that aren’t open for ordering. Reply by email or text.">
       {body}
     </EditPage>
   );

@@ -1615,3 +1615,12 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Release:** script 0.85.0: paste and deploy, no `setup`. `MIN_SCRIPT_VERSION` stays 0.84.0. No package, service, schema or permission change.
 - **Date:** 2026-12-08
 
+## D-190 The admin is built around drops (NAV-DROPS-01)
+- **Context:** customers can order only during a drop, and the baker never prints or plans across two drops. Orders, Schedule and Print as separate tabs made the baker pick dates and filters that a drop already answers.
+- **Decision:** the tabs are **Drops**, **Farmstand**, **Goods**, **Inbox** and **Settings**. Each drop has a page (`#/admin/drop?id=`) with **Orders**, **Bake & print** and **Details** tabs. `/admin` opens the current drop (open now, or closed with pickup still to come), else the next one, else the Drops list. The Drops list adds **Find an order** across every drop and an **Orders without a drop** list for older orders.
+- **Orders:** `orders.list` and `reports.orders` take a `dropId` (or `null` for orders without one); the list and editor carry each order's `dropId`. Every new order picks a current or upcoming drop; the pickup day fills an empty due date. Drop limits still don't apply to orders the baker adds.
+- **Moved:** pause and blocked days go to Settings › Ordering rules. The month calendar is removed; the delivery route moves to a drop's Bake & print tab. Messages and Reviews share the Inbox tab, which counts unanswered messages; the Drops tab counts requests waiting in every drop.
+- **Old links:** `#/admin/orders`, `#/admin/schedule…`, `#/admin/print`, `#/admin/messages` and `#/admin/reviews` redirect to their new places, so emails and bookmarks keep working.
+- **Release:** script 0.86.0 adds the `dropId` filters; `MIN_SCRIPT_VERSION` is 0.86.0. Paste and deploy a new version, no `setup`. No package, service, schema or permission change.
+- **Budget:** the admin first load is measured as the shell, the landing route and the drop page (236.7 / 240 KB). The drop's Orders list and Details editor load just after, as the Orders list did before (D-037).
+- **Date:** 2026-12-08

@@ -21,6 +21,7 @@ import { orderTotals, unitPrice } from '../../src/logic/totals';
 import { amountDueNow } from '../../src/logic/invoice';
 import { orderChanges } from '../../src/logic/orderChanges';
 import { ShopError, type ShopEnv } from './Env';
+import { readDrops } from './Drops';
 import { readGoods as readGoodRecords } from './Goods';
 import { emailCustomer, longDay, orderEmailLook, orderLink, updatedInvoiceEmail } from './Notify';
 import { findOrder, itemsByOrder, orderRow, type OrderRow } from './Orders';
@@ -260,6 +261,14 @@ export function replaceItems(env: ShopEnv, orderId: string, lines: OrderLine[], 
   );
 }
 
+function chosenDrop(env: ShopEnv, dropId: string | undefined): string {
+  if (dropId === undefined) throw new ShopError('BAD_REQUEST', 'Choose the drop for this order.');
+  if (!readDrops(env, 'orders.save').some((drop) => drop.dropId === dropId)) {
+    throw new ShopError('BAD_REQUEST', 'That drop isn’t in your Sheet anymore. Reload and choose another.');
+  }
+  return dropId;
+}
+
 /**
  * Prices fixed goods from the Goods tab (never from the request), checks the date and each item against
  * the shop's rules, and saves only when there are no warnings or the baker chose to save anyway.
@@ -270,6 +279,8 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
     const settings = readSettings(env);
     const today = shopToday(env, settings);
     const existing = input.orderId === undefined ? null : findOrder(env, input.orderId);
+    // A new order belongs to a drop that's in the Sheet; an edit keeps the order's drop (NAV-DROPS-01).
+    const dropId = existing ? existing.drop_id : chosenDrop(env, input.dropId);
     if (!existing && input.paidSoFar === 'deposit') throw new ShopError('BAD_REQUEST', 'Create the order with Nothing yet, then record the actual partial payment on its order page.');
     // A test order never holds stock (TEST-01).
     const holdsStock = existing?.status !== 'Canceled' && existing?.is_test !== true;
@@ -372,6 +383,7 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
         ...values,
         order_id: orderId,
         order_number: orderNumber,
+        drop_id: dropId,
         source: 'manual',
         invoice_token: newInvoiceToken(env),
         invoice_sent_at: totals !== null && totals.total > 0 ? now : '',

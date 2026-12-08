@@ -17,6 +17,7 @@ const SITE_URL = `${window.location.origin}${window.location.pathname}`;
 const detail = (changes: Partial<OrderDetail> = {}): OrderDetail => ({
   orderId: 'o1',
   orderNumber: '1001',
+  dropId: '',
   status: 'Request',
   source: 'storefront',
   customerName: 'Ada Baker',
@@ -84,7 +85,7 @@ describe('OrderDetailScreen', () => {
     renderScreen({ colorScheme, accent: '#2255aa' });
     expect(await screen.findByRole('heading', { name: 'Ada Baker' })).toBeInTheDocument();
     expect(screen.getByText('Request')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to Orders' })).toHaveAttribute('href', '/admin/orders');
+    expect(screen.getByRole('link', { name: 'Back to orders without a drop' })).toHaveAttribute('href', '/admin/drops/none');
     expect(screen.getByText('The customer says they sent payment')).toBeInTheDocument();
 
     const customer = screen.getByRole('region', { name: 'Contact' });
@@ -261,7 +262,15 @@ describe('OrderDetailScreen', () => {
     stubShop({ 'orders.get': fail('NOT_FOUND', 'No order o1.') });
     renderScreen();
     expect(await screen.findByText('Order not found')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to Orders' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Drops' })).toHaveAttribute('href', '/admin/drops');
+  });
+
+  it('names the order’s drop and goes back to it', async () => {
+    const pies = { dropId: 'd1', name: 'Holiday pies', message: '', pickupDate: '2026-12-24', opensOn: '2026-12-01', closesOn: '2026-12-20', goods: [], ended: false, photoUrl: '', colors: null, ordered: {} };
+    stubShop({ 'orders.get': ok(detail({ dropId: 'd1' })), 'drops.list': ok({ drops: [pies], today: '2026-12-01' }) });
+    renderScreen();
+    expect(await screen.findByText('Drop: Holiday pies')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to the drop' })).toHaveAttribute('href', '/admin/drop?id=d1');
   });
 
   it('shows an error with Try again', async () => {

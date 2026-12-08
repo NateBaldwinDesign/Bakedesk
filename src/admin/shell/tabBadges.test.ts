@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'vitest';
+import { isTabActive } from './tabBadges';
+
+describe('isTabActive (NAV-DROPS-01)', () => {
+  it.each([
+    ['/admin/drops', '/admin/drops', true],
+    ['/admin/drops', '/admin/drop', true],
+    ['/admin/drops', '/admin/drops/none', true],
+    ['/admin/drops', '/admin/orders/new', true],
+    ['/admin/drops', '/admin/order', true],
+    ['/admin/drops', '/admin/goods', false],
+    ['/admin/inbox', '/admin/inbox/reviews', true],
+    ['/admin/goods', '/admin/goods/archived', true],
+    ['/admin/goods', '/admin/goodsx', false],
+    ['/admin/more', '/admin/drops', false],
+  ])('keeps %s lit at %s: %s', (to, pathname, lit) => {
+    expect(isTabActive(to, pathname)).toBe(lit);
+  });
+});

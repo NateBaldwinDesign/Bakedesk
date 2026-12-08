@@ -119,6 +119,27 @@ describe('orders.list (P3-T02)', () => {
     expect(list(call('orders.list', { view: 'requests' })).orders[0]?.customerMarkedPaid).toBe(true);
   });
 
+  it('lists one drop’s orders, or those without a drop, with that drop’s counts (NAV-DROPS-01)', async () => {
+    const { env, call } = await signedInShop();
+    env.tabs.appendRows('Orders', [
+      order({ order_id: 'a-req', drop_id: 'drop_a', status: 'Request', amount_paid: '' }),
+      order({ order_id: 'a-open', drop_id: 'drop_a', amount_paid: '24.00' }),
+      order({ order_id: 'b-req', drop_id: 'drop_b', status: 'Request', amount_paid: '' }),
+      order({ order_id: 'loose', status: 'Request', amount_paid: '' }),
+    ]);
+    env.tabs.appendRows('Payments', [{ payment_id: 'p-a', order_id: 'a-open', amount: '24.00', date: '2026-11-30' }]);
+    const forDrop = list(call('orders.list', { view: 'all', dropId: 'drop_a' }));
+    expect(forDrop.orders.map((o) => o.orderId).sort()).toEqual(['a-open', 'a-req']);
+    expect(forDrop.orders.every((o) => o.dropId === 'drop_a')).toBe(true);
+    expect(forDrop).toMatchObject({ requestCount: 3, dropRequestCount: 1 });
+    const loose = list(call('orders.list', { view: 'all', dropId: null }));
+    expect(loose.orders.map((o) => o.orderId)).toEqual(['loose']);
+    expect(loose.dropRequestCount).toBe(1);
+    const every = list(call('orders.list', { view: 'all' }));
+    expect(every.orders).toHaveLength(4);
+    expect(every.dropRequestCount).toBeUndefined();
+  });
+
   it('refuses an unknown segment', async () => {
     const { call } = await signedInShop();
     expect(errorOf(call('orders.list', { view: 'archived' }))?.code).toBe('BAD_REQUEST');
@@ -126,6 +147,13 @@ describe('orders.list (P3-T02)', () => {
 });
 
 describe('orders.get (P3-T02)', () => {
+  it('names the order’s drop (NAV-DROPS-01)', async () => {
+    const { env, call } = await signedInShop();
+    env.tabs.appendRows('Orders', [order({ order_id: 'in-drop', drop_id: 'drop_a' }), order({ order_id: 'loose' })]);
+    expect(detail(call('orders.get', { orderId: 'in-drop' })).dropId).toBe('drop_a');
+    expect(detail(call('orders.get', { orderId: 'loose' })).dropId).toBe('');
+  });
+
   it('returns the whole order with its items, answers, adjustments and payments', async () => {
     const { env, call } = await signedInShop();
     env.tabs.appendRows('Orders', [

@@ -1,6 +1,5 @@
 /** The Orders list and order detail, through the shop script (plan Section 8). */
-import { useSyncExternalStore } from 'react';
-import { keepPreviousData, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
 import {
   editorDataSchema,
@@ -9,7 +8,6 @@ import {
   ordersListDataSchema,
   ordersSaveDataSchema,
   type EmailResult,
-  type OrdersListData,
   type OrdersSavePayload,
   type OrderView,
 } from '../../logic/orderContracts';
@@ -23,32 +21,29 @@ export const ORDERS_POLL_MS = 60_000;
 const worthRetrying = (failures: number, error: unknown) =>
   !(error instanceof ApiError && (error.code === 'NOT_FOUND' || error.code === 'UNAUTHORIZED')) && failures < 1;
 
-/** The newest count of waiting requests from any Orders list already loaded, without asking the shop again. */
-export function useLatestRequestCount(shopId: string): number | undefined {
-  const queryClient = useQueryClient();
-  const cache = queryClient.getQueryCache();
-  return useSyncExternalStore(
-    (onChange) => cache.subscribe(onChange),
-    () => {
-      const lists = cache.findAll({ queryKey: [...ordersKey(shopId), 'list'] }).filter((query) => query.state.data);
-      const newest = lists.sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)[0];
-      return (newest?.state.data as OrdersListData | undefined)?.requestCount;
-    },
-  );
-}
+/** Which orders a list holds: every drop (undefined), orders without a drop (null), or one drop (NAV-DROPS-01). */
+export type DropFilter = string | null | undefined;
+const dropKey = (dropId: DropFilter) => (dropId === undefined ? 'all-drops' : (dropId ?? 'no-drop'));
 
 /** One Orders list; shared by the list screen and background loading (D-073). */
-export const ordersListQuery = (shopId: string, view: OrderView, search: string) =>
+export const ordersListQuery = (shopId: string, view: OrderView, search: string, dropId?: DropFilter) =>
   queryOptions({
-    queryKey: [...ordersKey(shopId), 'list', view, search],
+    queryKey: [...ordersKey(shopId), 'list', view, search, dropKey(dropId)],
     queryFn: async ({ signal }) =>
-      (await adminCall(shopId, 'orders.list', { schema: ordersListDataSchema, payload: { view, search }, signal })).data,
+      (
+        await adminCall(shopId, 'orders.list', {
+          schema: ordersListDataSchema,
+          payload: dropId === undefined ? { view, search } : { view, search, dropId },
+          signal,
+        })
+      ).data,
     retry: worthRetrying,
   });
 
-export function useOrders(shopId: string, view: OrderView, search: string) {
+export function useOrders(shopId: string, view: OrderView, search: string, dropId?: DropFilter, enabled = true) {
   return useQuery({
-    ...ordersListQuery(shopId, view, search),
+    ...ordersListQuery(shopId, view, search, dropId),
+    enabled,
     refetchInterval: ORDERS_POLL_MS,
     // Keeps the last list on screen while another segment or search loads.
     placeholderData: keepPreviousData,

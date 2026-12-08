@@ -1,17 +1,15 @@
 /**
  * The side navigation for tablets and wider screens (D-038, D-043). Its own chunk, loaded only on wide screens,
  * so Mantine's NavLink stays out of the admin's first load. A list page's view tabs become NavLinks nested under its
- * section; focused flows such as editing one good keep their own tabs.
+ * section; focused flows such as editing one good keep their own tabs. A section with sublinks shows its count on the
+ * sublink it belongs to, so the open and close arrow stays.
  */
 import { useState, type ReactNode } from 'react';
 import { Badge, NavLink } from '@mantine/core';
-import { Link, NavLink as RouterNavLink, useLocation } from 'react-router';
-import { ORDER_VIEWS } from '../../logic/orderContracts';
+import { Link, useLocation } from 'react-router';
 import { GOODS_STATUS_LABELS, GOODS_STATUS_VIEWS, goodsStatusPath, readGoodsStatus, readGoodsType } from '../goods/goodsViewParam';
-import { useLatestRequestCount } from '../orders/ordersApi';
-import { ORDER_VIEW_LABELS, orderViewPath, readOrderView } from '../orders/orderViewParam';
-import { SCHEDULE_PAGES } from '../schedule/ScheduleHeader';
 import { ADMIN_TABS } from './AdminShell';
+import { isTabActive, useTabBadges } from './tabBadges';
 import classes from './SideNav.module.css';
 
 const navClassNames = { root: classes.navLink, label: classes.label, children: classes.children };
@@ -38,24 +36,9 @@ function SubLinks({ links }: { links: SubLink[] }) {
   ));
 }
 
-function useSectionLinks(shopId: string): Partial<Record<(typeof ADMIN_TABS)[number]['to'], SubLink[]>> {
+function useSectionLinks(counts: Partial<Record<string, ReactNode>>): Partial<Record<(typeof ADMIN_TABS)[number]['to'], SubLink[]>> {
   const { pathname, search } = useLocation();
   const params = new URLSearchParams(search);
-  const requestCount = useLatestRequestCount(shopId) ?? 0;
-
-  const orderView = pathname === '/admin/orders' ? readOrderView(params) : undefined;
-  const orders: SubLink[] = ORDER_VIEWS.map((view) => ({
-    key: view,
-    label: ORDER_VIEW_LABELS[view],
-    to: orderViewPath(view),
-    active: orderView === view,
-    rightSection:
-      view === 'requests' && requestCount > 0 ? (
-        <Badge size="sm" circle aria-label={`${requestCount} new`}>
-          {requestCount}
-        </Badge>
-      ) : undefined,
-  }));
 
   const goodsStatus = pathname === '/admin/goods' ? readGoodsStatus(params) : undefined;
   // Picking a status keeps the Goods or Boxes tab (BOX-01).
@@ -67,26 +50,46 @@ function useSectionLinks(shopId: string): Partial<Record<(typeof ADMIN_TABS)[num
     active: goodsStatus === status,
   }));
 
-  const onDrops = pathname.startsWith('/admin/schedule/drops');
-  const schedule: SubLink[] = SCHEDULE_PAGES.map((page) => ({
-    key: page.value,
-    label: page.label,
-    to: page.to,
-    active: page.value === 'drops' ? onDrops : pathname === '/admin/schedule',
-  }));
-  return { '/admin/orders': orders, '/admin/schedule': schedule, '/admin/goods': goods };
+  const inbox: SubLink[] = [
+    { key: 'messages', label: 'Messages', to: '/admin/inbox', active: pathname === '/admin/inbox', rightSection: counts['/admin/inbox'] },
+    { key: 'reviews', label: 'Reviews', to: '/admin/inbox/reviews', active: pathname === '/admin/inbox/reviews' },
+  ];
+  return { '/admin/goods': goods, '/admin/inbox': inbox };
 }
 
 export function SideNav({ shopId }: { shopId: string }) {
   const { pathname } = useLocation();
-  const sectionLinks = useSectionLinks(shopId);
+  const badges = useTabBadges(shopId);
+  const counts = Object.fromEntries(
+    Object.entries(badges).map(([to, badge]) => [
+      to,
+      badge && (
+        <Badge size="sm" circle aria-label={badge.label}>
+          {badge.count}
+        </Badge>
+      ),
+    ]),
+  );
+  const sectionLinks = useSectionLinks(counts);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
 
   return ADMIN_TABS.map((tab) => {
     const icon = <tab.Icon aria-hidden size={22} stroke={1.75} />;
     const links = sectionLinks[tab.to];
+    const count = counts[tab.to];
     if (!links) {
-      return <NavLink key={tab.to} component={RouterNavLink} to={tab.to} label={tab.label} leftSection={icon} classNames={navClassNames} />;
+      return (
+        <NavLink
+          key={tab.to}
+          component={Link}
+          to={tab.to}
+          label={tab.label}
+          leftSection={icon}
+          rightSection={count}
+          aria-current={isTabActive(tab.to, pathname) ? 'page' : undefined}
+          classNames={navClassNames}
+        />
+      );
     }
     const opened = !closed.has(tab.to);
     const toggle = (open: boolean) =>
@@ -107,7 +110,7 @@ export function SideNav({ shopId }: { shopId: string }) {
         opened={opened}
         onChange={toggle}
         classNames={navClassNames}
-        data-section-active={pathname.startsWith(tab.to) || undefined}
+        data-section-active={isTabActive(tab.to, pathname) || undefined}
       >
         <SubLinks links={links} />
       </NavLink>

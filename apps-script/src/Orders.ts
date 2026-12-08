@@ -156,11 +156,14 @@ function matchesSearch(row: OrderRow, search: string): boolean {
 const dueKey = (row: OrderRow) => `${row.due_date ?? '9999-99-99'} ${row.due_time ?? '99:99'}`;
 
 export function listOrders(payload: unknown, env: ShopEnv): OrdersListData {
-  const { view, search } = parsePayload(ordersListPayload, payload);
+  const { view, search, dropId } = parsePayload(ordersListPayload, payload);
   // Not written to the Log: the list refreshes every minute and would fill it. The screen shows them instead.
   const read = verifiedOrders(env);
   const newestFirst = view === 'complete' || view === 'all';
-  const matches = read.rows
+  // undefined: every drop; null: orders without a drop; otherwise that drop's orders (NAV-DROPS-01).
+  const inDrop = (row: OrderRow) => dropId === undefined || row.drop_id === (dropId ?? '');
+  const dropRows = read.rows.filter(inDrop);
+  const matches = dropRows
     .filter((row) => inView(view, row.status) && matchesSearch(row, search))
     .sort((a, b) => (newestFirst ? dueKey(b).localeCompare(dueKey(a)) : dueKey(a).localeCompare(dueKey(b))));
   const items = itemsByOrder(env);
@@ -184,12 +187,19 @@ export function listOrders(payload: unknown, env: ShopEnv): OrdersListData {
       needsReminder: textReminders(env, row, settings),
       delivery: row.fulfillment === 'delivery',
       isTest: row.is_test,
+      dropId: row.drop_id,
     }),
   );
   return {
     orders,
     requestCount: read.rows.filter((row) => row.status === 'Request').length,
     overdueCount: read.rows.filter((row) => overdueOrder(row, today)).length,
+    ...(dropId === undefined
+      ? {}
+      : {
+          dropRequestCount: dropRows.filter((row) => row.status === 'Request').length,
+          dropOverdueCount: dropRows.filter((row) => overdueOrder(row, today)).length,
+        }),
     truncated: matches.length > ORDER_LIST_LIMIT,
     problems: read.skipped,
   };
@@ -268,6 +278,7 @@ export function getOrder(payload: unknown, env: ShopEnv): OrderDetail {
     invoiceToken: row.invoice_token,
     needsReminder: textReminders(env, { ...row, amount_paid: amountPaid, status: paymentStatus(row.status, row.total, amountPaid) }, readSettings(env)),
     isTest: row.is_test,
+    dropId: row.drop_id,
   };
 }
 

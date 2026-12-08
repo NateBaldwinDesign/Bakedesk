@@ -7,7 +7,7 @@ import { shortDate } from '../../components/dates/formatDate';
 import { showInstantSaved } from '../../components/savedToast';
 import { REVIEWS_SHOWN_MAX, type Review, type ReviewsListData } from '../../logic/reviewContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
-import { BackToMore } from '../settings/BackToMore';
+import { InboxNav } from '../inbox/InboxNav';
 import { SectionSwitch } from '../settings/SectionSwitch';
 import { useAdminContext } from '../shell/AdminShell';
 import { patch, useInstantSave } from '../sync/useInstantSave';
@@ -146,7 +146,7 @@ export function ReviewsScreen() {
     );
   }
   return (
-    <EditPage back={<BackToMore />} title="Reviews" description="What customers say about you, best stars first. Pick up to 6 to show on your storefront.">
+    <EditPage back={<InboxNav current="Reviews" />} title="Reviews" description="What customers say about you, best stars first. Pick up to 6 to show on your storefront.">
       <Stack gap="lg">
         <ReviewsSwitch shopId={shopId} />
         {body}

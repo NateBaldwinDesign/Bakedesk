@@ -16,7 +16,7 @@ function Loading() {
 /** Somewhere to go other than the broken screen, since Reload reopens the same one. */
 function wayOut(pathname: string): { to: string; label: string } {
   if (!pathname.startsWith('/admin')) return { to: '/', label: 'Go to the shop' };
-  if (pathname.startsWith('/admin/more')) return { to: '/admin/orders', label: 'Go to Orders' };
+  if (pathname.startsWith('/admin/more')) return { to: '/admin/drops', label: 'Go to Drops' };
   return { to: '/admin/more', label: 'Go to More' };
 }
 
@@ -42,6 +42,15 @@ export function RouteError() {
       </Group>
     </StandalonePage>
   );
+}
+
+/** Sends an old admin address to where its page lives now, keeping the address's details (NAV-DROPS-01). */
+function MovedTo({ to, add = {} }: { to: string; add?: Record<string, string> }) {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  Object.entries(add).forEach(([key, value]) => params.set(key, value));
+  const query = params.toString();
+  return <Navigate to={query === '' ? to : `${to}?${query}`} replace />;
 }
 
 function NotFound() {
@@ -91,8 +100,28 @@ export const routes: RouteObject[] = [
         path: 'admin',
         lazy: async () => ({ Component: (await import('./admin/shell/AdminShell')).AdminShell }),
         children: [
-          { index: true, element: <Navigate to="orders" replace /> },
-          { path: 'orders', lazy: async () => ({ Component: (await import('./admin/orders/OrdersScreen')).OrdersScreen }) },
+          { index: true, lazy: async () => ({ Component: (await import('./admin/drops/AdminLanding')).AdminLanding }) },
+          { path: 'drops', lazy: async () => ({ Component: (await import('./admin/drops/DropsScreen')).DropsScreen }) },
+          {
+            path: 'drops/new',
+            lazy: async () => ({ Component: (await import('./admin/drops/DropEditorScreen')).DropEditorScreen }),
+          },
+          {
+            path: 'drops/none',
+            lazy: async () => ({ Component: (await import('./admin/drops/NoDropOrdersScreen')).NoDropOrdersScreen }),
+          },
+          { path: 'drop', lazy: async () => ({ Component: (await import('./admin/drops/DropScreen')).DropScreen }) },
+          { path: 'inbox', lazy: async () => ({ Component: (await import('./admin/messages/MessagesScreen')).MessagesScreen }) },
+          { path: 'inbox/reviews', lazy: async () => ({ Component: (await import('./admin/reviews/ReviewsScreen')).ReviewsScreen }) },
+          // Old addresses from alert emails, calendar events and bookmarks (NAV-DROPS-01).
+          { path: 'orders', element: <MovedTo to="/admin" /> },
+          { path: 'schedule', element: <MovedTo to="/admin/drops" /> },
+          { path: 'schedule/drops', element: <MovedTo to="/admin/drops" /> },
+          { path: 'schedule/drops/new', element: <MovedTo to="/admin/drops/new" /> },
+          { path: 'schedule/drop', element: <MovedTo to="/admin/drop" add={{ tab: 'details' }} /> },
+          { path: 'print', element: <MovedTo to="/admin/drops" /> },
+          { path: 'more/messages', element: <MovedTo to="/admin/inbox" /> },
+          { path: 'more/reviews', element: <MovedTo to="/admin/inbox/reviews" /> },
           { path: 'orders/new', lazy: async () => ({ Component: (await import('./admin/orders/OrderEditorScreen')).OrderEditorScreen }) },
           { path: 'farmstand', lazy: async () => ({ Component: (await import('./admin/farmstand/FarmstandScreen')).FarmstandScreen }) },
           {
@@ -102,16 +131,6 @@ export const routes: RouteObject[] = [
           {
             path: 'order',
             lazy: async () => ({ Component: (await import('./admin/orders/OrderDetailScreen')).OrderDetailScreen }),
-          },
-          { path: 'schedule', lazy: async () => ({ Component: (await import('./admin/schedule/ScheduleScreen')).ScheduleScreen }) },
-          { path: 'schedule/drops', lazy: async () => ({ Component: (await import('./admin/drops/DropsScreen')).DropsScreen }) },
-          {
-            path: 'schedule/drops/new',
-            lazy: async () => ({ Component: (await import('./admin/drops/DropEditorScreen')).DropEditorScreen }),
-          },
-          {
-            path: 'schedule/drop',
-            lazy: async () => ({ Component: (await import('./admin/drops/DropEditorScreen')).DropEditorScreen }),
           },
           { path: 'goods', lazy: async () => ({ Component: (await import('./admin/goods/GoodsScreen')).GoodsScreen }) },
           {
@@ -124,10 +143,11 @@ export const routes: RouteObject[] = [
             path: 'good',
             lazy: async () => ({ Component: (await import('./admin/goods/GoodEditorScreen')).GoodEditorScreen }),
           },
-          { path: 'print', lazy: async () => ({ Component: (await import('./admin/print/PrintScreen')).PrintScreen }) },
           { path: 'more', lazy: async () => ({ Component: (await import('./admin/settings/MoreScreen')).MoreScreen }) },
-          { path: 'more/messages', lazy: async () => ({ Component: (await import('./admin/messages/MessagesScreen')).MessagesScreen }) },
-          { path: 'more/reviews', lazy: async () => ({ Component: (await import('./admin/reviews/ReviewsScreen')).ReviewsScreen }) },
+          {
+            path: 'more/ordering',
+            lazy: async () => ({ Component: (await import('./admin/settings/OrderingRulesScreen')).OrderingRulesScreen }),
+          },
           {
             path: 'more/storefront',
             lazy: async () => ({ Component: (await import('./admin/settings/StorefrontContentScreen')).StorefrontContentScreen }),

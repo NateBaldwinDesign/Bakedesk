@@ -9,9 +9,12 @@ import type { SettingsData } from '../../logic/contracts';
 import type { DropsListData } from '../../logic/dropContracts';
 import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
 import type { GoodRecord, GoodsData } from '../../logic/goodsContracts';
+import type { OrderSummary, OrdersListData } from '../../logic/orderContracts';
 import { saveSessionToken } from '../auth/session';
 import { saveQueue } from '../sync/saveQueue';
 import { DropEditorScreen } from './DropEditorScreen';
+import { NoDropOrdersScreen } from './NoDropOrdersScreen';
+import { DropScreen } from './DropScreen';
 import { DropsScreen } from './DropsScreen';
 
 vi.mock('../../components/photo', async (importOriginal) => ({
@@ -50,9 +53,10 @@ const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<Outlet context={{ shopId: SHOP }} />}>
-          <Route path="/admin/schedule/drops" element={<DropsScreen />} />
-          <Route path="/admin/schedule/drops/new" element={<DropEditorScreen />} />
-          <Route path="/admin/schedule/drop" element={<DropEditorScreen />} />
+          <Route path="/admin/drops" element={<DropsScreen />} />
+          <Route path="/admin/drops/new" element={<DropEditorScreen />} />
+          <Route path="/admin/drop" element={<DropScreen />} />
+          <Route path="/admin/drops/none" element={<NoDropOrdersScreen />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -76,7 +80,7 @@ describe('Drops (BK-02)', () => {
       'settings.get': ok(shopSettings({ section_upcoming_drop_on: 'FALSE' })),
       'settings.save': ok(shopSettings({})),
     });
-    renderAt('/admin/schedule/drops');
+    renderAt('/admin/drops');
     const toggle = await screen.findByRole('switch', { name: /Show coming soon drops on storefront/ });
     expect(toggle).not.toBeChecked();
     await userEvent.click(toggle);
@@ -88,33 +92,32 @@ describe('Drops (BK-02)', () => {
 
   it.each(['light', 'dark'] as const)('lists drops with their state in words, in %s mode', async (colorScheme) => {
     stubShop({ 'drops.list': ok(list([drop, { ...drop, dropId: 'd0', name: 'Fall bread', ended: true, ordered: {} }])) });
-    renderAt('/admin/schedule/drops', { colorScheme, accent: '#2255aa' });
+    renderAt('/admin/drops', { colorScheme, accent: '#2255aa' });
     const open = await screen.findByRole('link', { name: 'Holiday pies' });
     expect(within(open).getByText('Open')).toBeInTheDocument();
     expect(within(open).getByText(/4 ordered/)).toBeInTheDocument();
     expect(within(screen.getByRole('link', { name: 'Fall bread' })).getByText('Closed')).toBeInTheDocument();
-    // Drops is a page of Schedule now (SC-01), with Schedule's page switch instead of a way back to Settings.
-    expect(screen.getByRole('heading', { level: 1, name: 'Schedule' })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Drops' })).toBeChecked();
+    // Drops is a main tab now (NAV-DROPS-01), with no way back to Settings.
+    expect(screen.getByRole('heading', { level: 1, name: 'Drops' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Back to Settings' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'New drop' })).toHaveAttribute('href', '/admin/schedule/drops/new');
+    expect(screen.getByRole('link', { name: 'New drop' })).toHaveAttribute('href', '/admin/drops/new');
     expect(screen.getByText(/Review each order in Requests, then send its invoice/)).toBeInTheDocument();
   });
 
   it('says when there are no drops yet, and asks for a script update when drops are unknown', async () => {
     stubShop({ 'drops.list': ok(list([])) });
-    const { unmount } = renderAt('/admin/schedule/drops');
+    const { unmount } = renderAt('/admin/drops');
     expect(await screen.findByText(/No drops yet/)).toBeInTheDocument();
     expect(screen.getByText(/customers pay after you review their order and send an invoice/)).toBeInTheDocument();
     unmount();
     stubShop({ 'drops.list': fail('NOT_FOUND', 'Unknown action') });
-    renderAt('/admin/schedule/drops');
+    renderAt('/admin/drops');
     expect(await screen.findByText(/Update your shop script/)).toBeInTheDocument();
   });
 
   it('creates a drop with a good and its limits, offering only goods with a set price', async () => {
     const shop = stubShop({ 'drops.list': ok(list([])), 'goods.list': ok(goods), 'drops.save': ok(list()) });
-    renderAt('/admin/schedule/drops/new');
+    renderAt('/admin/drops/new');
     await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), 'Holiday pies');
     await userEvent.click(screen.getByRole('button', { name: 'Save drop' }));
     expect(await screen.findByText('Add at least one good.')).toBeInTheDocument();
@@ -139,7 +142,7 @@ describe('Drops (BK-02)', () => {
 
   it('ends an open drop after asking', async () => {
     const shop = stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods), 'drops.save': ok(list()) });
-    renderAt('/admin/schedule/drop?id=d1');
+    renderAt('/admin/drop?id=d1&tab=details');
     await userEvent.click(await screen.findByRole('button', { name: 'End drop now' }));
     await userEvent.click(await screen.findByRole('button', { name: 'End drop' }));
     expect(await screen.findByText('Drop ended')).toBeInTheDocument();
@@ -149,7 +152,7 @@ describe('Drops (BK-02)', () => {
   it('reopens a drop ended early when its close date moves, or with Reopen drop', async () => {
     const ended = { ...drop, ended: true };
     let shop = stubShop({ 'drops.list': ok(list([ended])), 'goods.list': ok(goods), 'drops.save': ok(list([drop])) });
-    const { unmount } = renderAt('/admin/schedule/drop?id=d1');
+    const { unmount } = renderAt('/admin/drop?id=d1&tab=details');
     expect(await screen.findByText(/You ended this drop early/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'End drop now' })).not.toBeInTheDocument();
     const close = screen.getByLabelText('Orders close');
@@ -163,7 +166,7 @@ describe('Drops (BK-02)', () => {
     saveQueue.clear(SHOP);
     notifications.clean();
     shop = stubShop({ 'drops.list': ok(list([ended])), 'goods.list': ok(goods), 'drops.save': ok(list([drop])) });
-    renderAt('/admin/schedule/drop?id=d1');
+    renderAt('/admin/drop?id=d1&tab=details');
     await userEvent.click(await screen.findByRole('button', { name: 'Reopen drop' }));
     expect(await screen.findByText('Drop reopened')).toBeInTheDocument();
     await waitFor(() => expect(sentRequests(shop).find((r) => r.action === 'drops.save')?.payload).toMatchObject({ dropId: 'd1', ended: false }));
@@ -173,7 +176,7 @@ describe('Drops (BK-02)', () => {
     const withPhoto = list([{ ...drop, photoUrl: 'https://lh3.googleusercontent.com/d/abc' }]);
     const shop = stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods), 'drops.uploadPhoto': ok(withPhoto), 'drops.removePhoto': ok(list()) });
     const user = userEvent.setup();
-    const { container } = renderAt('/admin/schedule/drop?id=d1');
+    const { container } = renderAt('/admin/drop?id=d1&tab=details');
     expect(await screen.findByRole('button', { name: 'Add photo' })).toBeInTheDocument();
     await user.upload(container.ownerDocument.querySelector('input[type=file]') as HTMLInputElement, new File(['x'], 'pie.jpg', { type: 'image/jpeg' }));
     expect(await screen.findByRole('img', { name: 'Photo for Holiday pies' })).toBeInTheDocument();
@@ -186,7 +189,7 @@ describe('Drops (BK-02)', () => {
   it('lists an overlap the shop refuses with the changes that didn’t save (DR-01, D-134)', async () => {
     const message = 'These dates overlap “Fall bread”. Run one drop at a time: open this one after that drop’s pickup day.';
     stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods), 'drops.save': fail('CONFLICT', message) });
-    renderAt('/admin/schedule/drop?id=d1');
+    renderAt('/admin/drop?id=d1&tab=details');
     await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), '!');
     await userEvent.click(screen.getByRole('button', { name: 'Save drop' }));
     expect(await screen.findByText('Drop saved')).toBeInTheDocument();
@@ -195,7 +198,7 @@ describe('Drops (BK-02)', () => {
 
   it('saves changes to a drop while offline and holds them to send later', async () => {
     const shop = stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods) });
-    renderAt('/admin/schedule/drop?id=d1');
+    renderAt('/admin/drop?id=d1&tab=details');
     const name = await screen.findByRole('textbox', { name: /^Name/ });
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
@@ -210,7 +213,7 @@ describe('Drops (BK-02)', () => {
 describe('Drop colors in the editor (DR-02)', () => {
   it('loads the color choices only when the switch is on, and saves them', async () => {
     const shop = stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods), 'drops.save': ok(list()) });
-    renderAt('/admin/schedule/drop?id=d1');
+    renderAt('/admin/drop?id=d1&tab=details');
     const colorSwitch = await screen.findByRole('switch', { name: /Use special colors for this drop/ });
     expect(colorSwitch).not.toBeChecked();
     expect(screen.queryByRole('textbox', { name: /^Accent color/ })).not.toBeInTheDocument();
@@ -231,7 +234,7 @@ describe('Drop colors in the editor (DR-02)', () => {
   it('goes back to the shop’s own colors when the switch is turned off', async () => {
     const colored = { ...drop, colors: { accent: '#2A6F4E', tint: 'none' as const, exactLight: false, exactDark: true, secondary: 'none' } };
     const shop = stubShop({ 'drops.list': ok(list([colored])), 'goods.list': ok(goods), 'drops.save': ok(list()) });
-    renderAt('/admin/schedule/drop?id=d1');
+    renderAt('/admin/drop?id=d1&tab=details');
     expect(await screen.findByRole('textbox', { name: /^Accent color/ })).toHaveValue('#2A6F4E');
     await userEvent.click(screen.getByRole('switch', { name: /Use special colors for this drop/ }));
     expect(screen.queryByRole('textbox', { name: /^Accent color/ })).not.toBeInTheDocument();
@@ -244,7 +247,7 @@ describe('Drop colors in the editor (DR-02)', () => {
 describe('Drop hero icons in the editor (SF-HEROICONS-01)', () => {
   it.each(['light', 'dark'] as const)('shows the icon picker only when the switch is on, and saves the picks (%s mode)', async (colorScheme) => {
     const shop = stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods), 'drops.save': ok(list()) });
-    renderAt('/admin/schedule/drop?id=d1', { colorScheme });
+    renderAt('/admin/drop?id=d1&tab=details', { colorScheme });
     const iconSwitch = await screen.findByRole('switch', { name: /Use special hero icons for this drop/ });
     expect(iconSwitch).not.toBeChecked();
     expect(screen.queryByRole('combobox', { name: 'Left icon' })).not.toBeInTheDocument();
@@ -267,7 +270,7 @@ describe('Test mode on the Drops page (TEST-01)', () => {
 
   it.each(['light', 'dark'] as const)('marks test drops and shows the test link to copy (%s)', async (colorScheme) => {
     stubShop({ 'drops.list': ok(list([{ ...drop, test: true }])), 'settings.get': ok(shopSettings({ test_link_code: CODE })) });
-    renderAt('/admin/schedule/drops', { colorScheme });
+    renderAt('/admin/drops', { colorScheme });
     expect(await screen.findByText('Test')).toBeInTheDocument();
     expect(await screen.findByText(new RegExp(`#/\\?test=${CODE}$`))).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copy test link' })).toBeInTheDocument();
@@ -281,7 +284,7 @@ describe('Test mode on the Drops page (TEST-01)', () => {
       'settings.get': ok(shopSettings({})),
       'settings.newTestLink': () => ok(shopSettings({ test_link_code: codes.shift() ?? '' })),
     });
-    renderAt('/admin/schedule/drops');
+    renderAt('/admin/drops');
     await userEvent.click(await screen.findByRole('button', { name: 'Make a test link' }));
     expect(await screen.findByText(new RegExp(`test=${CODE}$`))).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Make a new link' }));
@@ -291,12 +294,76 @@ describe('Test mode on the Drops page (TEST-01)', () => {
 
   it('saves the Test drop switch', async () => {
     const shop = stubShop({ 'drops.list': ok(list([])), 'goods.list': ok(goods), 'drops.save': ok(list()) });
-    renderAt('/admin/schedule/drops/new');
+    renderAt('/admin/drops/new');
     await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), 'Trial run');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: /^Add a good/ }), 'g1');
     await userEvent.click(screen.getByRole('switch', { name: /Test drop/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Save drop' }));
     expect(await screen.findByText('Drop saved')).toBeInTheDocument();
     expect(sentRequests(shop).find((r) => r.action === 'drops.save')?.payload).toMatchObject({ name: 'Trial run', test: true });
+  });
+});
+
+const orderSummary = (changes: Partial<OrderSummary> = {}): OrderSummary => ({
+  orderId: 'o1', orderNumber: '1001', dropId: 'd1', status: 'Confirmed', customerName: 'Ada Baker', dueDate: '2026-12-07', dueTime: null,
+  itemSummary: '2 × Apple pie', total: 5200, balanceDue: 0, customerMarkedPaid: false, canceledByCustomer: false, needsReminder: [], delivery: false,
+  ...changes,
+});
+const ordersList = (orders: OrderSummary[]): OrdersListData => ({ orders, requestCount: 0, truncated: false, problems: [] });
+
+describe('Drop page and Drops list (NAV-DROPS-01)', () => {
+  it.each(['light', 'dark'] as const)('shows the drop’s orders first, then switches tabs, in %s mode', async (colorScheme) => {
+    const shop = stubShop({
+      'drops.list': ok(list()),
+      'orders.list': ok(ordersList([orderSummary()])),
+      'reports.orders': ok({ orders: [], problems: [] }),
+      'goods.list': ok(goods),
+      'settings.get': ok(shopSettings({})),
+    });
+    renderAt('/admin/drop?id=d1', { colorScheme, accent: '#2255aa' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Holiday pies' })).toBeInTheDocument();
+    expect(screen.getByText('Pickup Mon, Dec 7')).toBeInTheDocument();
+    expect(screen.getByText(/4 ordered/)).toBeInTheDocument();
+    expect(await screen.findByText('Ada Baker')).toBeInTheDocument();
+    expect(sentRequests(shop).find((r) => r.action === 'orders.list')?.payload).toMatchObject({ dropId: 'd1' });
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Bake & print' }));
+    expect(await screen.findByRole('button', { name: 'Plan delivery route' })).toBeInTheDocument();
+    await waitFor(() => expect(sentRequests(shop).find((r) => r.action === 'reports.orders')?.payload).toEqual({ dropId: 'd1' }));
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Details' }));
+    expect(await screen.findByRole('textbox', { name: /^Name/ })).toHaveValue('Holiday pies');
+  });
+
+  it('says so when the drop is gone, with a way back', async () => {
+    stubShop({ 'drops.list': ok(list()) });
+    renderAt('/admin/drop?id=gone');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Drop not found' })).toBeInTheDocument();
+    expect(screen.getByText('This drop isn’t in your Sheet anymore.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Back to Drops/ })).toHaveAttribute('href', '/admin/drops');
+  });
+
+  it('finds an order in any drop and names its drop', async () => {
+    const shop = stubShop({
+      'drops.list': ok(list()),
+      'settings.get': ok(shopSettings({})),
+      'orders.list': ok(ordersList([orderSummary(), orderSummary({ orderId: 'o2', orderNumber: '1002', dropId: '', customerName: 'Ada Lovelace' })])),
+    });
+    renderAt('/admin/drops');
+    await userEvent.type(await screen.findByRole('searchbox', { name: 'Find an order' }), 'Ada');
+    const found = await screen.findByRole('list', { name: 'Orders found' });
+    expect(within(found).getByText('Holiday pies')).toBeInTheDocument();
+    expect(within(found).getByText('No drop')).toBeInTheDocument();
+    expect(sentRequests(shop).find((r) => r.action === 'orders.list')?.payload).toMatchObject({ search: 'Ada' });
+    expect(screen.getByRole('link', { name: 'Orders without a drop' })).toHaveAttribute('href', '/admin/drops/none');
+  });
+
+  it('lists orders without a drop, with a way back to Drops', async () => {
+    const shop = stubShop({ 'orders.list': ok(ordersList([orderSummary({ dropId: '', customerName: 'Old Order' })])) });
+    renderAt('/admin/drops/none');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Orders without a drop' })).toBeInTheDocument();
+    expect(await screen.findByText('Old Order')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Back to Drops/ })).toHaveAttribute('href', '/admin/drops');
+    expect(sentRequests(shop).find((r) => r.action === 'orders.list')?.payload).toMatchObject({ dropId: null });
   });
 });

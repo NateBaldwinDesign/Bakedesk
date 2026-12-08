@@ -20,10 +20,10 @@ const message = (changes: Partial<ShopMessage> = {}): ShopMessage => ({
 
 const renderAt = (options: Parameters<typeof renderWithProviders>[1] = {}) =>
   renderWithProviders(
-    <MemoryRouter initialEntries={['/admin/more/messages']}>
+    <MemoryRouter initialEntries={['/admin/inbox']}>
       <Routes>
         <Route element={<Outlet context={{ shopId: SHOP }} />}>
-          <Route path="/admin/more/messages" element={<MessagesScreen />} />
+          <Route path="/admin/inbox" element={<MessagesScreen />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 describe('Messages (BK-03)', () => {
-  it.each(['light', 'dark'] as const)('lists messages with the good, contact links and a back control, in %s mode', async (colorScheme) => {
+  it.each(['light', 'dark'] as const)('lists messages with the good, contact links and the Inbox switch, in %s mode', async (colorScheme) => {
     stubShop({ 'messages.list': ok({ messages: [message(), message({ messageId: 'm2', name: LONG, goodName: '', message: LONG, answered: true })] }) });
     renderAt({ colorScheme, accent: '#2255aa' });
     const card = await screen.findByLabelText('Message from Ada Baker');
@@ -50,7 +50,8 @@ describe('Messages (BK-03)', () => {
     expect(within(card).getByRole('link', { name: 'ada@example.com' })).toHaveAttribute('href', 'mailto:ada@example.com');
     expect(within(card).getByRole('link', { name: '(555) 123-4567' })).toHaveAttribute('href', 'tel:5551234567');
     expect(within(screen.getByLabelText(`Message from ${LONG}`)).getByText('Answered')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Settings/ })).toBeInTheDocument();
+    // Inbox is a main tab now, so the Inbox switch replaces the back control (NAV-DROPS-01).
+    expect(screen.getByRole('radio', { name: 'Messages' })).toBeChecked();
   });
 
   it('marks a message answered at once and sends it in the background (D-134)', async () => {

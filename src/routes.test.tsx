@@ -34,9 +34,9 @@ describe('RouteError', () => {
     expect(await screen.findByRole('link', { name: 'Go to More' })).toHaveAttribute('href', '/admin/more');
   });
 
-  it('offers Orders when Settings itself is the broken screen', async () => {
+  it('offers Drops when Settings itself is the broken screen', async () => {
     renderBrokenAt('/admin/more/alerts');
-    expect(await screen.findByRole('link', { name: 'Go to Orders' })).toHaveAttribute('href', '/admin/orders');
+    expect(await screen.findByRole('link', { name: 'Go to Drops' })).toHaveAttribute('href', '/admin/drops');
   });
 
   it('sends customers back to the shop', async () => {
@@ -78,6 +78,35 @@ describe('ROUTE_PATHS (D-136)', () => {
 
   it('has no :param addresses, since GitHub Pages serves only fixed ones (IDs go after ?)', () => {
     expect(found.filter((path) => path.includes(':'))).toEqual([]);
+  });
+});
+
+describe('Old admin addresses (NAV-DROPS-01)', () => {
+  /** The route table's element for an old admin address. */
+  const oldRoute = (path: string) => routes[0]?.children?.find((route) => route.path === 'admin')?.children?.find((route) => route.path === path);
+
+  it.each([
+    ['/admin/orders?view=requests', 'orders', '/admin?view=requests'],
+    ['/admin/schedule', 'schedule', '/admin/drops'],
+    ['/admin/schedule/drops', 'schedule/drops', '/admin/drops'],
+    ['/admin/schedule/drops/new', 'schedule/drops/new', '/admin/drops/new'],
+    ['/admin/schedule/drop?id=d1', 'schedule/drop', '/admin/drop?id=d1&tab=details'],
+    ['/admin/print?from=2026-12-01', 'print', '/admin/drops?from=2026-12-01'],
+    ['/admin/more/messages', 'more/messages', '/admin/inbox'],
+    ['/admin/more/reviews', 'more/reviews', '/admin/inbox/reviews'],
+  ])('sends %s to %s', async (from, path, to) => {
+    const element = oldRoute(path)?.element;
+    expect(element).toBeDefined();
+    const router = createMemoryRouter(
+      [
+        { path: `/admin/${path}`, element },
+        { path: '*', Component: () => null },
+      ],
+      { initialEntries: [from] },
+    );
+    renderWithProviders(<RouterProvider router={router} />);
+    await act(async () => {});
+    expect(`${router.state.location.pathname}${router.state.location.search}`).toBe(to);
   });
 });
 

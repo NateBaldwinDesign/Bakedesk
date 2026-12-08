@@ -106,8 +106,8 @@ describe('admin sign-in gate', () => {
   it('keeps the admin open offline with a stored session', async () => {
     saveSessionToken(SHOP, SESSION_TOKEN);
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
-    renderAt('/admin/orders');
-    expect(await screen.findByRole('heading', { name: 'Orders' })).toBeInTheDocument();
+    renderAt('/admin/drops');
+    expect(await screen.findByRole('heading', { name: 'Drops' })).toBeInTheDocument();
     expect(readSessionToken(SHOP)).toBe(SESSION_TOKEN);
   });
 
@@ -133,16 +133,18 @@ describe('admin sign-in gate', () => {
 describe('admin', () => {
   beforeEach(() => saveSessionToken(SHOP, SESSION_TOKEN));
 
-  it('opens the Orders screen with six tabs and the shop name from the shop', async () => {
-    renderAt('/admin');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Orders' })).toBeInTheDocument();
+  it('opens the Drops list when there is no current drop, with five tabs and the shop name from the shop', async () => {
+    stubShop({ ...SIGNED_IN, 'drops.list': ok({ drops: [], today: '2026-11-30' }) });
+    const router = renderAt('/admin');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Drops' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/admin/drops');
     expect(await screen.findByText('Crumb & Co')).toBeInTheDocument();
     // The page title is the page's only H1; the shop name in the top bar is not a heading.
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
 
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('link').map((t) => t.textContent)).toEqual(['Orders', 'Farmstand', 'Schedule', 'Goods', 'Print', 'Settings']);
-    expect(within(nav).getByRole('link', { name: 'Orders' })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getAllByRole('link').map((t) => t.textContent)).toEqual(['Drops', 'Farmstand', 'Goods', 'Inbox', 'Settings']);
+    expect(within(nav).getByRole('link', { name: 'Drops' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('keeps the tabs at the bottom on a phone', async () => {
@@ -162,58 +164,45 @@ describe('admin', () => {
     });
 
     it('shows a side navigation instead of bottom tabs', async () => {
-      renderAt('/admin/schedule');
+      stubShop({ ...SIGNED_IN, 'drops.list': ok({ drops: [], today: '2026-11-30' }) });
+      renderAt('/admin/drops');
       const nav = await screen.findByRole('navigation', { name: 'Main' });
       expect(nav.closest('footer')).toBeNull();
-      expect(await within(nav).findByRole('link', { name: 'Calendar' })).toHaveAttribute('aria-current', 'page');
-      expect(within(nav).getByRole('button', { name: 'Schedule' })).toBeInTheDocument();
+      expect(await within(nav).findByRole('link', { name: 'Drops' })).toHaveAttribute('aria-current', 'page');
+      expect(within(nav).getByRole('button', { name: 'Inbox' })).toBeInTheDocument();
       expect(within(nav).getAllByRole('link').map((t) => t.textContent)).toEqual([
-        'Requests',
-        'Open',
-        'Complete',
-        'All',
-        'Farmstand',
-        'Calendar',
         'Drops',
+        'Farmstand',
         'All',
         'Active',
         'Hidden',
         'Archived',
-        'Print',
+        'Messages',
+        'Reviews',
         'Settings',
       ]);
-
-      // Drops lives under Schedule (SC-01).
-      await userEvent.click(within(nav).getByRole('link', { name: 'Drops' }));
-      expect(await screen.findByRole('heading', { level: 1, name: 'Drops' })).toBeInTheDocument();
-      expect(within(nav).getByRole('link', { name: 'Drops' })).toHaveAttribute('aria-current', 'page');
-      expect(within(nav).getByRole('link', { name: 'Calendar' })).not.toHaveAttribute('aria-current');
-      expect(screen.queryByRole('radiogroup', { name: 'Schedule pages' })).not.toBeInTheDocument();
 
       await userEvent.click(within(nav).getByRole('link', { name: 'Settings' }));
       expect(await screen.findByText(/app version/i)).toBeInTheDocument();
       expect(within(nav).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
+      expect(within(nav).getByRole('link', { name: 'Drops' })).not.toHaveAttribute('aria-current');
     });
 
-    it('picks the Orders list from nested links under Orders instead of the segment tabs', async () => {
-      const list = { orders: [], requestCount: 2, truncated: false, problems: [] };
-      const shop = stubShop({ ...SIGNED_IN, 'orders.list': ok(list) });
-      renderAt('/admin/orders');
+    it('keeps Drops lit on a drop’s page and counts new requests on it (NAV-DROPS-01)', async () => {
+      const pies = { dropId: 'd1', name: 'Holiday pies', message: '', pickupDate: '2026-12-07', opensOn: '2026-11-28', closesOn: '2026-12-05', goods: [], ended: false, photoUrl: '', colors: null, ordered: {} };
+      const list = { orders: [], requestCount: 2, dropRequestCount: 1, truncated: false, problems: [] };
+      const shop = stubShop({ ...SIGNED_IN, 'drops.list': ok({ drops: [pies], today: '2026-11-30' }), 'orders.list': ok(list) });
+      renderAt('/admin/drop?id=d1&tab=orders');
       const nav = await screen.findByRole('navigation', { name: 'Main' });
-      expect(await screen.findByRole('heading', { name: 'Open orders' })).toBeInTheDocument();
-      expect(screen.queryByRole('radiogroup', { name: 'Which orders' })).not.toBeInTheDocument();
-      expect(await within(nav).findByRole('button', { name: 'Orders' })).toBeInTheDocument();
-      expect(within(nav).getByRole('link', { name: 'Open' })).toHaveAttribute('aria-current', 'page');
-      expect(await within(nav).findByLabelText('2 new')).toBeInTheDocument();
-
-      await userEvent.click(within(nav).getByRole('link', { name: /Requests/ }));
-      expect(await screen.findByRole('heading', { name: 'Order requests' })).toBeInTheDocument();
-      expect(within(nav).getByRole('link', { name: /Requests/ })).toHaveAttribute('aria-current', 'page');
-      expect(within(nav).getByRole('link', { name: 'Open' })).not.toHaveAttribute('aria-current');
+      expect(await screen.findByRole('heading', { level: 1, name: 'Holiday pies' })).toBeInTheDocument();
+      const drops = within(nav).getByRole('link', { name: /Drops/ });
+      expect(drops).toHaveAttribute('aria-current', 'page');
+      expect(await within(drops).findByLabelText('2 new')).toBeInTheDocument();
       await waitFor(() =>
         expect(sentRequests(shop).filter((r) => r.action === 'orders.list').map((r) => r.payload)).toContainEqual({
-          view: 'requests',
+          view: 'open',
           search: '',
+          dropId: 'd1',
         }),
       );
     });
@@ -259,7 +248,7 @@ describe('admin', () => {
   });
 
   it('moves between tabs and links back to the storefront from the header', async () => {
-    renderAt('/admin/orders');
+    renderAt('/admin/drops');
     expect(within(await screen.findByRole('banner')).getByRole('link', { name: 'View storefront' })).toHaveAttribute('href', '/');
     await userEvent.click(await screen.findByRole('link', { name: 'Settings' }));
     expect(await screen.findByText(/app version/i)).toBeInTheDocument();

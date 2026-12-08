@@ -881,7 +881,7 @@ describe('Goods in a drop (BOX-03)', () => {
     const card = await screen.findByRole('region', { name: 'In a drop' });
     expect(within(card).getByText('Holiday cookies')).toBeInTheDocument();
     expect(within(card).getByText('Open')).toBeInTheDocument();
-    expect(within(card).getByRole('link', { name: 'Open the drop' })).toHaveAttribute('href', '/admin/schedule/drop?id=d1');
+    expect(within(card).getByRole('link', { name: 'Open the drop' })).toHaveAttribute('href', '/admin/drop?id=d1');
     expect(screen.getByRole('switch', { name: /^For sale/ })).toBeDisabled();
     expect(screen.getByRole('combobox', { name: /^Status/ })).toBeDisabled();
     expect(screen.queryByRole('combobox', { name: 'Offer it on' })).not.toBeInTheDocument();

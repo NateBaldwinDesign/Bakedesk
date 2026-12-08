@@ -20,7 +20,7 @@ describe('Settings screen', () => {
     const links: Array<[string, string]> = [
       ['Brand', '/admin/more/brand'],
       ['Storefront content', '/admin/more/storefront'],
-      ['Reviews', '/admin/more/reviews'],
+      ['Ordering rules', '/admin/more/ordering'],
       ['Categories and tags', '/admin/more/categories'],
       ['Payment methods', '/admin/more/payments'],
       ['Alerts', '/admin/more/alerts'],
@@ -32,11 +32,13 @@ describe('Settings screen', () => {
       expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
     }
     expect(screen.getByRole('link', { name: 'Payment methods' })).toHaveAccessibleDescription('How customers pay you');
-    // Drops moved to Schedule (SC-01).
+    // Drops are their own tab, and Messages and Reviews live in Inbox (NAV-DROPS-01).
     expect(screen.queryByRole('link', { name: 'Drops' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Messages' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Reviews' })).not.toBeInTheDocument();
   });
 
-  it('groups the links under Messaging, Storefront and Admin', () => {
+  it('groups the links under Messaging, Storefront, Ordering and Admin', () => {
     renderWithProviders(
       <MemoryRouter>
         <MoreScreen />
@@ -44,8 +46,9 @@ describe('Settings screen', () => {
     );
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
     const groups: Record<string, string[]> = {
-      Messaging: ['Messages', 'Alerts', 'Emails'],
-      Storefront: ['Brand', 'Storefront content', 'Categories and tags', 'Reviews', 'Appearance', 'Payment methods'],
+      Messaging: ['Alerts', 'Emails'],
+      Storefront: ['Brand', 'Storefront content', 'Categories and tags', 'Appearance', 'Payment methods'],
+      Ordering: ['Ordering rules'],
       Admin: ['Google Calendar', 'Backups'],
     };
     for (const [heading, names] of Object.entries(groups)) {

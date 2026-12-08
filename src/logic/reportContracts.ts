@@ -1,6 +1,6 @@
 /**
  * Request and reply for `reports.orders`, the orders behind the Print Center (plan Section 9).
- * Kept apart from contracts.ts so only the Print tab downloads it (D-033).
+ * Kept apart from contracts.ts so only the Bake & print tab downloads it (D-033).
  */
 import { z } from 'zod';
 import { orderSchema } from './model';
@@ -17,6 +17,8 @@ export const reportsOrdersPayload = z
   .refine(({ from, to }) => dayNumber(to) - dayNumber(from) < REPORT_MAX_DAYS, {
     message: `Pick ${REPORT_MAX_DAYS} days or fewer.`,
   });
+/** One drop's orders, whatever their dates (NAV-DROPS-01). */
+export const reportsDropPayload = z.object({ dropId: z.string().trim().min(1, 'Choose a drop.').max(64) });
 export type ReportsOrdersPayload = z.infer<typeof reportsOrdersPayload>;
 
 export const printOrderSchema = orderSchema.extend({

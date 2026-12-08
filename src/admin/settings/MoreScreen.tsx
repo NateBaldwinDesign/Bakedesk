@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Card, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
-import { IconArchive, IconBell, IconBuildingStore, IconCalendar, IconCash, IconChevronRight, IconIdBadge2, IconMail, IconMessage, IconPalette, IconStar, IconTags } from '@tabler/icons-react';
+import { IconArchive, IconBell, IconBuildingStore, IconCalendar, IconCalendarOff, IconCash, IconChevronRight, IconIdBadge2, IconMail, IconMessage, IconPalette, IconTags } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { APP_BUILD, APP_VERSION } from '../../config';
 import { ScreenPlaceholder } from '../../components/ScreenPlaceholder';
@@ -16,7 +16,6 @@ const SETTINGS_GROUPS: ReadonlyArray<{ id: string; title: string; links: readonl
     id: 'messaging',
     title: 'Messaging',
     links: [
-      { to: '/admin/more/messages', title: 'Messages', description: 'Customers asking about goods', Icon: IconMessage },
       { to: '/admin/more/alerts', title: 'Alerts', description: 'Email alerts, customer reminders', Icon: IconBell },
       { to: '/admin/more/emails', title: 'Emails', description: 'How your invoices and reminders look', Icon: IconMail },
     ],
@@ -28,9 +27,15 @@ const SETTINGS_GROUPS: ReadonlyArray<{ id: string; title: string; links: readonl
       { to: '/admin/more/brand', title: 'Brand', description: 'Logo, shop name, our story and contact', Icon: IconIdBadge2 },
       { to: '/admin/more/storefront', title: 'Storefront content', description: 'Headline, banner, gallery, policies and questions', Icon: IconBuildingStore },
       { to: '/admin/more/categories', title: 'Categories and tags', description: 'How your menu is grouped and filtered', Icon: IconTags },
-      { to: '/admin/more/reviews', title: 'Reviews', description: 'What customers say, and which to show', Icon: IconStar },
       { to: '/admin/more/appearance', title: 'Appearance', description: 'Accent color and light or dark mode', Icon: IconPalette },
       { to: '/admin/more/payments', title: 'Payment methods', description: 'How customers pay you', Icon: IconCash },
+    ],
+  },
+  {
+    id: 'ordering',
+    title: 'Ordering',
+    links: [
+      { to: '/admin/more/ordering', title: 'Ordering rules', description: 'Pause orders, block days', Icon: IconCalendarOff },
     ],
   },
   {

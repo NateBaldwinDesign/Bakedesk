@@ -19,3 +19,16 @@ export const reportOrdersQuery = (shopId: string, from: string, to: string) =>
 export function useReportOrders(shopId: string, from: string, to: string, enabled: boolean) {
   return useQuery({ ...reportOrdersQuery(shopId, from, to), enabled });
 }
+
+/** One drop's orders, whatever their dates (NAV-DROPS-01). */
+export const dropReportOrdersQuery = (shopId: string, dropId: string) =>
+  queryOptions({
+    queryKey: ['reports', shopId, 'drop', dropId],
+    queryFn: async ({ signal }) =>
+      (await adminCall(shopId, 'reports.orders', { schema: reportsOrdersDataSchema, payload: { dropId }, signal })).data,
+    retry: worthRetrying,
+  });
+
+export function useDropReportOrders(shopId: string, dropId: string, enabled: boolean) {
+  return useQuery({ ...dropReportOrdersQuery(shopId, dropId), enabled });
+}

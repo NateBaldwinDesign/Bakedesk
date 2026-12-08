@@ -18,6 +18,8 @@ export const ordersListPayload = z.object({
   view: z.enum(ORDER_VIEWS).default('open'),
   /** Part of a name, phone number or order number. */
   search: z.string().trim().max(100, 'Keep the search under 100 characters.').default(''),
+  /** Leave out for every drop; null lists orders without a drop; a drop ID lists that drop's orders (NAV-DROPS-01). */
+  dropId: z.string().trim().max(64).nullable().optional(),
 });
 
 const cents = z.number().int();
@@ -47,6 +49,8 @@ export const orderSummarySchema = z.object({
   delivery: z.boolean().default(false),
   /** A test order from the test link (TEST-01). Older scripts don't send it. */
   isTest: z.boolean().optional(),
+  /** The drop this order belongs to; empty for older orders. Older scripts don't send it. */
+  dropId: z.string().default(''),
 });
 export type OrderSummary = z.infer<typeof orderSummarySchema>;
 
@@ -55,6 +59,9 @@ export const ordersListDataSchema = z.object({
   /** Requests waiting for the baker, whatever the segment or search. */
   requestCount: z.number().int(),
   overdueCount: z.number().int().optional(),
+  /** Requests and overdue orders in the chosen drop; only sent when the list asks for one drop (or none). */
+  dropRequestCount: z.number().int().optional(),
+  dropOverdueCount: z.number().int().optional(),
   /** More orders matched than ORDER_LIST_LIMIT. */
   truncated: z.boolean(),
   /** Plain-English notes about Orders rows the script couldn't read. */
@@ -116,6 +123,8 @@ export const orderDetailSchema = z.object({
   needsReminder: z.array(z.enum(REMINDER_KINDS)).default([]),
   /** A test order from the test link (TEST-01). Older scripts don't send it. */
   isTest: z.boolean().optional(),
+  /** The drop this order belongs to; empty for older orders. Older scripts don't send it. */
+  dropId: z.string().default(''),
 });
 export type OrderDetail = z.infer<typeof orderDetailSchema>;
 
@@ -246,6 +255,8 @@ export type EmailResult = (typeof EMAIL_RESULTS)[number];
 export const ordersSavePayload = z.object({
   /** Leave out to add a new order. */
   orderId: z.string().trim().min(1).max(64).optional(),
+  /** New orders only: the drop the order belongs to; the script requires it and edits keep the saved drop (NAV-DROPS-01). */
+  dropId: z.string().trim().min(1, 'Choose the drop for this order.').max(64).optional(),
   customer: z.object({
     name: z.string().trim().min(1, 'Add the customer’s name.').max(120, 'Keep the name under 120 characters.'),
     email: z.union([z.literal(''), z.string().trim().email('Use an email address like you@example.com.').max(254)]).default(''),

@@ -1,16 +1,15 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { AppShell, Button, Image, Text, UnstyledButton } from '@mantine/core';
+import { AppShell, Badge, Button, Image, Text, UnstyledButton } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import {
   IconBread,
   IconBuildingStore,
-  IconCalendar,
-  IconPrinter,
-  IconReceipt,
+  IconCalendarEvent,
+  IconInbox,
   IconSettings,
   IconWorld,
 } from '@tabler/icons-react';
-import { Link, NavLink, Outlet, useOutletContext } from 'react-router';
+import { Link, Outlet, useLocation, useOutletContext } from 'react-router';
 import { ApiError, ping } from '../../api/client';
 import { GOOGLE_CLIENT_ID, SHOP_ID } from '../../config';
 import { checkSession } from '../auth/authApi';
@@ -26,6 +25,7 @@ import { InstallBanner } from './InstallBanner';
 import { useIsWideScreen } from './useIsWideScreen';
 import { useScrollToTop } from './useScrollToTop';
 import { usePrefetchAdminData } from './usePrefetchAdminData';
+import { isTabActive, useTabBadges } from './tabBadges';
 import classes from './AdminShell.module.css';
 import { LiveUpdates } from './LiveUpdates';
 import { UnsentChanges } from '../sync/UnsentChanges';
@@ -42,17 +42,49 @@ const FarmstandSwitch = lazy(() =>
   import('../farmstand/FarmstandSwitch').then((module) => ({ default: module.FarmstandSwitch })),
 );
 
+/** The main pages, organized around drops (NAV-DROPS-01). */
 export const ADMIN_TABS = [
-  { to: '/admin/orders', label: 'Orders', Icon: IconReceipt },
+  { to: '/admin/drops', label: 'Drops', Icon: IconCalendarEvent },
   { to: '/admin/farmstand', label: 'Farmstand', Icon: IconBuildingStore },
-  { to: '/admin/schedule', label: 'Schedule', Icon: IconCalendar },
   { to: '/admin/goods', label: 'Goods', Icon: IconBread },
-  { to: '/admin/print', label: 'Print', Icon: IconPrinter },
+  { to: '/admin/inbox', label: 'Inbox', Icon: IconInbox },
   { to: '/admin/more', label: 'Settings', Icon: IconSettings },
 ] as const;
 
+/** The floating pill of tabs on phones, with counts on Drops and Inbox. */
+function PhoneTabs({ shopId }: { shopId: string }) {
+  const { pathname } = useLocation();
+  const badges = useTabBadges(shopId);
+  return (
+    <nav aria-label="Main" className={classes.tabs}>
+      {ADMIN_TABS.map((tab) => {
+        const badge = badges[tab.to];
+        return (
+          <UnstyledButton
+            key={tab.to}
+            component={Link}
+            to={tab.to}
+            aria-current={isTabActive(tab.to, pathname) ? 'page' : undefined}
+            className={classes.tab}
+          >
+            <span className={classes.tabIcon}>
+              <tab.Icon aria-hidden size={24} stroke={1.75} />
+              {badge && (
+                <Badge size="xs" circle className={classes.tabBadge} aria-label={badge.label}>
+                  {badge.count}
+                </Badge>
+              )}
+            </span>
+            <span>{tab.label}</span>
+          </UnstyledButton>
+        );
+      })}
+    </nav>
+  );
+}
+
 /**
- * The admin frame: shop name on top and the six main pages (plan Section 8), clear of the iPhone notch and home bar.
+ * The admin frame: shop name on top and the five main pages (plan Section 8), clear of the iPhone notch and home bar.
  * Phones get a floating pill of tabs at the bottom; tablets and wider screens get a side navigation with no
  * background of its own, and the page floats in a rounded panel beside it (D-072).
  */
@@ -187,14 +219,7 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
         </AppShell.Navbar>
       ) : (
         <AppShell.Footer className={classes.footer}>
-          <nav aria-label="Main" className={classes.tabs}>
-            {ADMIN_TABS.map((tab) => (
-              <UnstyledButton key={tab.to} component={NavLink} to={tab.to} className={classes.tab}>
-                <tab.Icon aria-hidden size={24} stroke={1.75} />
-                <span>{tab.label}</span>
-              </UnstyledButton>
-            ))}
-          </nav>
+          <PhoneTabs shopId={shopId} />
         </AppShell.Footer>
       )}
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiResponse } from '../../src/logic/contracts';
 import { editorDataSchema, ordersSaveDataSchema, orderDetailSchema, type OrdersSavePayload } from '../../src/logic/orderContracts';
-import { signedInShop } from './testEnv';
+import { signedInShop, TEST_DROP_ROW } from './testEnv';
 
 const data = <T>(reply: ApiResponse, schema: { parse: (value: unknown) => T }) => {
   if (!reply.ok) throw new Error(reply.error.message);
@@ -27,10 +27,12 @@ const GOODS: Record<string, string>[] = [
 async function shop() {
   const signedIn = await signedInShop();
   signedIn.env.tabs.appendRows('Goods', GOODS);
+  signedIn.env.tabs.appendRows('Drops', [TEST_DROP_ROW]);
   return signedIn;
 }
 
 const order = (overrides: Partial<OrdersSavePayload> = {}): OrdersSavePayload => ({
+  dropId: TEST_DROP_ROW.drop_id,
   customer: { name: 'Ada Lovelace', email: 'ada@example.com', phone: '(555) 010-0100' },
   dueDate: '2026-12-10',
   dueTime: '10:00',
@@ -79,6 +81,22 @@ describe('orders.editorData (P3-T02)', () => {
 });
 
 describe('orders.save (P3-T02)', () => {
+  it('puts a new order in the chosen drop, and keeps the drop when editing (NAV-DROPS-01)', async () => {
+    const { env, call } = await shop();
+    const saved = data(call('orders.save', order()), ordersSaveDataSchema);
+    const row = () => env.tabs.readRows('Orders').find((candidate) => candidate.order_id === saved.orderId);
+    expect(row()?.drop_id).toBe(TEST_DROP_ROW.drop_id);
+    data(call('orders.save', order({ orderId: saved.orderId, dropId: 'drop_other' })), ordersSaveDataSchema);
+    expect(row()?.drop_id).toBe(TEST_DROP_ROW.drop_id);
+  });
+
+  it('refuses a new order without a drop, or with one that isn’t in the Sheet (NAV-DROPS-01)', async () => {
+    const { env, call } = await shop();
+    expect(errorOf(call('orders.save', order({ dropId: undefined })))).toMatchObject({ code: 'BAD_REQUEST', message: 'Choose the drop for this order.' });
+    expect(errorOf(call('orders.save', order({ dropId: 'drop_gone' })))?.code).toBe('BAD_REQUEST');
+    expect(env.tabs.readRows('Orders')).toHaveLength(0);
+  });
+
   it('keeps an agreed deadline and legacy deposit when policy or pickup changes, until explicitly edited', async () => {
     const { env, call } = await shop();
     const first = data(call('orders.save', order()), ordersSaveDataSchema);

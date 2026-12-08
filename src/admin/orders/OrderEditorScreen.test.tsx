@@ -44,9 +44,13 @@ const editorData = (changes: Partial<EditorData> = {}): EditorData => ({
   ...changes,
 });
 
+const pies = { dropId: 'd1', name: 'Holiday pies', message: '', pickupDate: '2026-12-07', opensOn: '2026-11-28', closesOn: '2026-12-05', goods: [], ended: false, photoUrl: '', colors: null, ordered: {} };
+const dropsList = ok({ drops: [pies, { ...pies, dropId: 'd2', name: 'Spring bread', pickupDate: '2027-03-06' }], today: '2026-11-30' });
+
 const savedOrder = {
   orderId: 'o1',
   orderNumber: '2026-0007',
+  dropId: 'd1',
   status: 'Confirmed',
   source: 'manual',
   customerName: 'Grace Hopper',
@@ -126,12 +130,14 @@ describe('OrderEditorScreen', () => {
       ok({ saved: false, orderId: '', orderNumber: '', warnings: ['That day is sooner than your lead time of 3 days.'] }),
       ok({ saved: true, orderId: 'new1', orderNumber: '2026-0001', warnings: [] }),
     ];
-    const shop = stubShop({ 'orders.editorData': ok(editorData()), 'orders.save': () => replies.shift() as FakeReply });
-    renderScreen('/admin/orders/new', { colorScheme, accent: '#2255aa' });
+    const shop = stubShop({ 'orders.editorData': ok(editorData()), 'drops.list': dropsList, 'orders.save': () => replies.shift() as FakeReply });
+    renderScreen('/admin/orders/new?drop=d1', { colorScheme, accent: '#2255aa' });
     const user = userEvent.setup();
 
     expect(await screen.findByRole('heading', { name: 'New order' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to Orders' })).toHaveAttribute('href', '/admin/orders');
+    expect(screen.getByRole('link', { name: 'Back to the drop' })).toHaveAttribute('href', '/admin/drop?id=d1');
+    expect(screen.getByLabelText(/^Drop/)).toHaveValue('d1');
+    expect(screen.getByLabelText(/^Due date/)).toHaveValue('2026-12-07');
     expect(screen.getByRole('button', { name: 'Save order' })).toBeDisabled();
 
     await user.type(screen.getByLabelText(/^Phone/, { selector: 'input' }), '555 0100');
@@ -142,7 +148,8 @@ describe('OrderEditorScreen', () => {
     await user.type(screen.getByLabelText(/^Name/, { selector: 'input' }), 'Ada Baker');
     expect(screen.getByRole('textbox', { name: 'Email' })).toHaveValue('ada@example.com');
 
-    await user.type(screen.getByLabelText(/Due date/), '2026-12-01');
+    await user.clear(screen.getByLabelText(/^Due date/));
+    await user.type(screen.getByLabelText(/^Due date/), '2026-12-01');
     expect(screen.getByText(/sooner than your lead time of 3 days\. You can still save it\./)).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText('Add a good'), 'Chocolate Chip');
@@ -167,6 +174,7 @@ describe('OrderEditorScreen', () => {
     const saves = sentRequests(shop).filter((request) => request.action === 'orders.save');
     expect(saves.map((request) => (request.payload as { override: boolean }).override)).toEqual([false, true]);
     expect(saves[1]?.payload).toMatchObject({
+      dropId: 'd1',
       customer: { name: 'Ada Baker', email: 'ada@example.com', phone: '555-0100' },
       dueDate: '2026-12-01',
       lines: [{ goodId: 'choc', qty: 1, unitPrice: null }],
@@ -175,6 +183,21 @@ describe('OrderEditorScreen', () => {
       paidSoFar: 'full',
       paidMethod: 'cashapp',
     });
+  });
+
+  it('makes a new order pick its drop, which starts the due date on pickup day', async () => {
+    const shop = stubShop({ 'orders.editorData': ok(editorData()), 'drops.list': dropsList });
+    renderScreen('/admin/orders/new');
+    const user = userEvent.setup();
+    expect(await screen.findByRole('heading', { name: 'New order' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Drops' })).toHaveAttribute('href', '/admin/drops');
+    await user.type(screen.getByLabelText(/^Name/, { selector: 'input' }), 'Ada Baker');
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
+    expect(screen.getByText('Choose the drop for this order')).toBeInTheDocument();
+    expect(sentRequests(shop).some((request) => request.action === 'orders.save')).toBe(false);
+
+    await user.selectOptions(screen.getByLabelText(/^Drop/), 'Spring bread (pickup Sat, Mar 6)');
+    expect(screen.getByLabelText(/^Due date/)).toHaveValue('2027-03-06');
   });
 
   it('edits an existing order with its values filled in', async () => {
@@ -253,7 +276,7 @@ describe('OrderEditorScreen', () => {
 
   it('shows a question for certain goods once one of them is in the order (P5-T02)', async () => {
     const flavor = { questionId: 'q2', label: 'Cookie size', type: 'text' as const, options: [], required: false, scope: 'good' as const, scopeIds: ['choc'] };
-    stubShop({ 'orders.editorData': ok(editorData({ questions: [flavor] })) });
+    stubShop({ 'orders.editorData': ok(editorData({ questions: [flavor] })), 'drops.list': dropsList });
     renderScreen('/admin/orders/new');
     const user = userEvent.setup();
     expect(await screen.findByRole('heading', { name: 'New order' })).toBeInTheDocument();
@@ -287,7 +310,7 @@ describe('OrderEditorScreen', () => {
   });
 
   it('notes Sheet rows it couldn’t read and an empty Goods tab', async () => {
-    stubShop({ 'orders.editorData': ok(editorData({ goods: [], problems: ['Goods: row 3 has a price BakeDesk can’t read.'] })) });
+    stubShop({ 'orders.editorData': ok(editorData({ goods: [], problems: ['Goods: row 3 has a price BakeDesk can’t read.'] })), 'drops.list': dropsList });
     renderScreen('/admin/orders/new');
     expect(await screen.findByText('Goods: row 3 has a price BakeDesk can’t read.')).toBeInTheDocument();
     expect(screen.getByLabelText('Add a good')).toBeDisabled();

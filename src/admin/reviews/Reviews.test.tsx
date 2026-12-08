@@ -28,10 +28,10 @@ const settings = (values: Record<string, string> = {}): SettingsData => ({
 
 const renderAt = (options: Parameters<typeof renderWithProviders>[1] = {}) =>
   renderWithProviders(
-    <MemoryRouter initialEntries={['/admin/more/reviews']}>
+    <MemoryRouter initialEntries={['/admin/inbox/reviews']}>
       <Routes>
         <Route element={<Outlet context={{ shopId: SHOP }} />}>
-          <Route path="/admin/more/reviews" element={<ReviewsScreen />} />
+          <Route path="/admin/inbox/reviews" element={<ReviewsScreen />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -49,7 +49,7 @@ afterEach(() => {
 });
 
 describe('Reviews (SF-R10)', () => {
-  it.each(['light', 'dark'] as const)('lists reviews in the order the shop sends, with stars and a back control, in %s mode', async (colorScheme) => {
+  it.each(['light', 'dark'] as const)('lists reviews in the order the shop sends, with stars and the Inbox switch, in %s mode', async (colorScheme) => {
     stubShop({
       'settings.get': ok(settings()),
       'reviews.list': ok({ reviews: [review({ shown: true }), review({ reviewId: 'r2', stars: 3, name: LONG, review: LONG })] }),
@@ -61,7 +61,8 @@ describe('Reviews (SF-R10)', () => {
     expect(within(screen.getByLabelText(`Review from ${LONG}`)).getByRole('img', { name: '3 of 5 stars' })).toBeInTheDocument();
     expect(screen.getAllByLabelText(/^Review from/).map((el) => el.getAttribute('aria-label'))).toEqual(['Review from Ada Baker', `Review from ${LONG}`]);
     expect(screen.getByText(/1 of 6 shown/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Settings/ })).toBeInTheDocument();
+    // Inbox is a main tab now, so the Inbox switch replaces the back control (NAV-DROPS-01).
+    expect(screen.getByRole('radio', { name: 'Reviews' })).toBeChecked();
   });
 
   it('shows a review on the storefront', async () => {

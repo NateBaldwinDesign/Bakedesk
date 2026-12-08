@@ -1,11 +1,11 @@
 /** `reports.orders`: full orders for the Print Center's Open Orders sheet and Bake List (plan Section 9). */
 import { z } from 'zod';
 import type { Order } from '../../src/logic/model';
-import { reportsOrdersPayload, type PrintOrder, type ReportsOrdersData } from '../../src/logic/reportContracts';
+import { reportsDropPayload, reportsOrdersPayload, type PrintOrder, type ReportsOrdersData } from '../../src/logic/reportContracts';
 import { textCell } from '../../src/logic/sheetCells';
 import { fullyPaid } from '../../src/logic/payments';
 import type { ShopEnv } from './Env';
-import { answersJson, itemsByOrder, lenientJson, verifiedOrders } from './Orders';
+import { answersJson, itemsByOrder, lenientJson, verifiedOrders, type OrderRow } from './Orders';
 import { parsePayload, readTable } from './Table';
 
 const questionLabels = z.object({ label: textCell, print_label: textCell });
@@ -23,14 +23,24 @@ function printLabels(env: ShopEnv): Map<string, string> {
   return labels;
 }
 
-export function reportOrders(payload: unknown, env: ShopEnv): ReportsOrdersData {
+/** One drop's orders whatever their dates, or every order due in a range (NAV-DROPS-01). */
+function reportFilter(payload: unknown): (row: OrderRow) => boolean {
+  if (typeof payload === 'object' && payload !== null && 'dropId' in payload) {
+    const { dropId } = parsePayload(reportsDropPayload, payload);
+    return (row) => row.drop_id === dropId;
+  }
   const { from, to } = parsePayload(reportsOrdersPayload, payload);
+  return (row) => row.due_date !== null && row.due_date >= from && row.due_date <= to;
+}
+
+export function reportOrders(payload: unknown, env: ShopEnv): ReportsOrdersData {
+  const wanted = reportFilter(payload);
   const read = verifiedOrders(env);
   const items = itemsByOrder(env);
   const labels = printLabels(env);
   const orders = read.rows.flatMap((row): PrintOrder[] => {
     const dueDate = row.due_date;
-    if (dueDate === null || dueDate < from || dueDate > to || row.status === 'Canceled' || row.is_test || !fullyPaid(row.total, row.amount_paid ?? 0)) return [];
+    if (dueDate === null || !wanted(row) || row.status === 'Canceled' || row.is_test || !fullyPaid(row.total, row.amount_paid ?? 0)) return [];
     return [
       {
         orderId: row.order_id,

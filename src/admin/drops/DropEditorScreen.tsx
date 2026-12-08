@@ -1,15 +1,19 @@
-/** Create or change a drop: name, message, photo, dates and goods with their limits and featured flag (BK-02, DR-01). */
-import { lazy, Suspense, useState } from 'react';
+/**
+ * Create or change a drop: name, message, photo, dates and goods with their limits and featured flag (BK-02, DR-01).
+ * A saved drop's form is its page's Details tab (NAV-DROPS-01).
+ */
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { ActionIcon, Alert, Button, Card, Group, NativeSelect, SimpleGrid, Skeleton, Stack, Switch, Text, TextInput, Textarea } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { modals } from '@mantine/modals';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { IconChevronLeft, IconTrash } from '@tabler/icons-react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { IconTrash } from '@tabler/icons-react';
+import { useNavigate } from 'react-router';
 import { AFTER_SAVE, EditPage } from '../../components/EditPage';
 import { useOnline } from '../../components/OfflineBanner';
 import { DROP_LIMITS, type DropsListData, type DropsSaveInput } from '../../logic/dropContracts';
 import { dropState } from '../../logic/drops';
+import { adminPaths } from '../../logic/siteLinks';
 import type { GoodRecord } from '../../logic/goodsContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useGoods } from '../goods/goodsApi';
@@ -17,7 +21,7 @@ import { useAdminContext } from '../shell/AdminShell';
 import { dropFormProblem, dropFormValues, dropPayload, newDropValues, staysEnded, type DropFormValues } from './dropForm';
 import { dropsKey, saveDrop, useDrops } from './dropsApi';
 import { DropPhoto } from './DropPhoto';
-import { dropsErrorText } from './DropsScreen';
+import { BackToDrops, dropsErrorText } from './dropParts';
 import { showInstantSaved, showSaved } from '../../components/savedToast';
 import { patch, useInstantSave } from '../sync/useInstantSave';
 import { BakeryLoader } from '../../components/BakeryLoader';
@@ -26,14 +30,6 @@ import { HeroIconsPicker } from '../../components/HeroIconsPicker';
 const DropColorChoices = lazy(async () => ({ default: (await import('./DropColorChoices')).DropColorChoices }));
 
 const wrap = { overflowWrap: 'anywhere' } as const;
-
-function BackToDrops() {
-  return (
-    <Button component={Link} to="/admin/schedule/drops" variant="subtle" leftSection={<IconChevronLeft aria-hidden size={20} />} mih={44} px="xs" style={{ alignSelf: 'flex-start' }}>
-      Back to Drops
-    </Button>
-  );
-}
 
 /** The list as `drops.save` leaves it after changing a saved drop: newest pickup first. Its photo and orders stay. */
 function withSavedDrop(old: DropsListData, drop: DropsSaveInput): DropsListData {
@@ -58,7 +54,19 @@ function withSavedDrop(old: DropsListData, drop: DropsSaveInput): DropsListData 
 /** Goods a drop can sell: not archived, with a set price. */
 const canDrop = (good: GoodRecord) => good.status !== 'Archived' && good.priceType === 'fixed' && good.price !== null;
 
-function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: DropsListData; goods: readonly GoodRecord[]; dropId: string }) {
+function DropForm({
+  shopId,
+  data,
+  goods,
+  dropId,
+  header,
+}: {
+  shopId: string;
+  data: DropsListData;
+  goods: readonly GoodRecord[];
+  dropId: string;
+  header?: ReactNode;
+}) {
   const online = useOnline();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -76,7 +84,7 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
       queryClient.setQueryData(dropsKey(shopId), list);
       form.resetDirty();
       showSaved(message);
-      void navigate('/admin/schedule/drops', AFTER_SAVE);
+      void navigate('/admin/drops', AFTER_SAVE);
     },
   });
   const saveChange = useInstantSave(shopId);
@@ -96,7 +104,7 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
       patches: [patch<DropsListData>(dropsKey(shopId), (old) => withSavedDrop(old, payload))],
     });
     showInstantSaved(message);
-    void navigate('/admin/schedule/drops', AFTER_SAVE);
+    void navigate(adminPaths.drop(saved.dropId), AFTER_SAVE);
   };
   const submit = (ended: boolean) => {
     const found = dropFormProblem(form.values);
@@ -117,6 +125,7 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
     <EditPage
       back={<BackToDrops />}
       title={saved ? saved.name || 'Drop' : 'New drop'}
+      description={header}
       save={{
         label: 'Save drop',
         onSubmit: (event) => {
@@ -257,10 +266,14 @@ function DropForm({ shopId, data, goods, dropId }: { shopId: string; data: Drops
   );
 }
 
+/** New drop (`/admin/drops/new`). */
 export function DropEditorScreen() {
+  return <DropEditor dropId="" />;
+}
+
+/** The drop form; `dropId` is empty for a drop not saved yet. `header` is the drop page's summary and tabs. */
+export function DropEditor({ dropId, header }: { dropId: string; header?: ReactNode }) {
   const { shopId } = useAdminContext();
-  // `schedule/drops/new` has no ID: a drop not saved yet.
-  const dropId = useSearchParams()[0].get('id') ?? '';
   const drops = useDrops(shopId);
   const goods = useGoods(shopId);
   if (drops.data && goods.data) {
@@ -271,11 +284,11 @@ export function DropEditorScreen() {
         </EditPage>
       );
     }
-    return <DropForm key={dropId} shopId={shopId} data={drops.data} goods={goods.data.goods} dropId={dropId} />;
+    return <DropForm key={dropId} shopId={shopId} data={drops.data} goods={goods.data.goods} dropId={dropId} header={header} />;
   }
   const failed = drops.error ?? goods.error;
   return (
-    <EditPage back={<BackToDrops />} title={dropId === '' ? 'New drop' : 'Drop'}>
+    <EditPage back={<BackToDrops />} title={dropId === '' ? 'New drop' : 'Drop'} description={header}>
       {failed ? (
         <Alert color={STATUS_COLOR.error} title="Couldn’t load the drop">
           <Stack gap="sm" align="flex-start">

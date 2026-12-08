@@ -1,4 +1,4 @@
-/** One order as a tappable row, and a grouped list of them (the Orders list and the Schedule's List view). */
+/** One order as a tappable row, and a grouped list of them (a drop's Orders and Find an order). */
 import { Badge, Card, Group, Stack, Text } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
 import { Link } from 'react-router';
@@ -23,7 +23,8 @@ function balanceText(order: OrderSummary): string {
   return order.balanceDue > 0 ? `${formatCents(order.balanceDue)} due` : order.total !== null && order.total > 0 ? 'Paid in full' : 'Needs review';
 }
 
-export function OrderRow({ order }: { order: OrderSummary }) {
+/** `dropName` names the order's drop, for lists that mix drops (NAV-DROPS-01). */
+export function OrderRow({ order, dropName }: { order: OrderSummary; dropName?: string }) {
   return (
     <li className={classes.item}>
       <Link
@@ -39,6 +40,11 @@ export function OrderRow({ order }: { order: OrderSummary }) {
             <OrderStatusBadge status={order.status} />
           </Group>
           <Text size="sm">{dueText(order)}</Text>
+          {dropName !== undefined && (
+            <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
+              {dropName}
+            </Text>
+          )}
           <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
             {order.itemSummary}
           </Text>
@@ -84,11 +90,20 @@ export function OrderRow({ order }: { order: OrderSummary }) {
 }
 
 /** Orders as one grouped list with inset dividers. */
-export function OrderRows({ orders, label }: { orders: readonly OrderSummary[]; label: string }) {
+export function OrderRows({
+  orders,
+  label,
+  dropName,
+}: {
+  orders: readonly OrderSummary[];
+  label: string;
+  /** Names each order's drop, for lists that mix drops. */
+  dropName?: (order: OrderSummary) => string;
+}) {
   return (
     <Card withBorder padding={0} component="ul" className={classes.group} aria-label={label}>
       {orders.map((order) => (
-        <OrderRow key={order.orderId} order={order} />
+        <OrderRow key={order.orderId} order={order} dropName={dropName?.(order)} />
       ))}
     </Card>
   );

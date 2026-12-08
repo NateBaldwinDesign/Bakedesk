@@ -21,8 +21,8 @@ export function upgradePath(address: string): string {
   if (first === 'good' && second !== undefined && third === undefined) return withRest(`/?good=${encodeURIComponent(second)}`);
   if (first !== 'admin') return withRest(url.pathname);
   if ((second === 'more' || second === 'schedule') && third === 'drops' && fifth === undefined) {
-    if (fourth === undefined) return withRest('/admin/schedule/drops');
-    return withRest(fourth === 'new' ? '/admin/schedule/drops/new' : adminPaths.drop(fourth));
+    if (fourth === undefined) return withRest('/admin/drops');
+    return withRest(fourth === 'new' ? '/admin/drops/new' : adminPaths.drop(fourth));
   }
   if (second === 'orders' && third !== undefined && third !== 'new') {
     if (fourth === 'edit' && fifth === undefined) return withRest(adminPaths.orderEdit(third));

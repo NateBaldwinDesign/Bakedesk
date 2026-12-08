@@ -10,18 +10,11 @@ export const ORDER_VIEW_LABELS: Record<OrderView, string> = {
   all: 'All',
 };
 
-/** The Orders heading on wide screens, where the side navigation replaces the segment tabs (D-043). */
-export const ORDER_VIEW_TITLES: Record<OrderView, string> = {
-  requests: 'Order requests',
-  open: 'Open orders',
-  complete: 'Complete orders',
-  all: 'All orders',
-};
-
 /** Reads `?view=` from the Orders address. */
 export function readOrderView(params: URLSearchParams): OrderView {
   const view = params.get('view');
   return ORDER_VIEWS.find((known) => known === view) ?? DEFAULT_ORDER_VIEW;
 }
 
-export const orderViewPath = (view: OrderView) => `/admin/orders?view=${view}`;
+/** Adding an order inside a drop picks that drop for it (NAV-DROPS-01). */
+export const newOrderPath = (dropId: string | null) => (dropId ? `/admin/orders/new?drop=${encodeURIComponent(dropId)}` : '/admin/orders/new');

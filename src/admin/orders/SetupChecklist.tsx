@@ -54,7 +54,7 @@ export function setupSteps(homeScreenApp: boolean): Step[] {
       note: 'Tap Set up my Sheet to add the tabs and settings your shop needs.',
     },
     { label: 'Goods and prices', state: 'later' },
-    { label: 'Schedule and days off', state: 'later' },
+    { label: 'Ordering rules and days off', state: 'later' },
     { label: 'Colors and storefront page', state: 'later' },
   ];
 }

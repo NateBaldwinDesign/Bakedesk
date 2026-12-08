@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
-type Manifest = Record<string, { file: string; imports?: string[]; css?: string[] }>;
+type Manifest = Record<string, { file: string; name?: string; imports?: string[]; css?: string[] }>;
 
 export interface Budget {
   name: string;
@@ -21,7 +21,8 @@ export interface Budget {
 export const BUDGETS: Budget[] = [
   {
     name: 'Admin first load',
-    routes: ['src/admin/shell/AdminShell.tsx', 'src/admin/orders/OrdersScreen.tsx'],
+    // The baker lands on the current drop's page (NAV-DROPS-01); its orders list loads just after, as before (D-037).
+    routes: ['src/admin/shell/AdminShell.tsx', 'src/admin/drops/AdminLanding.tsx', 'src/admin/drops/DropScreen.tsx'],
     maxKb: 240, // D-047 allowed over 200 KB; D-086 raised it to 220 KB; D-119: the owner raised it to 240 KB
     enforced: true,
   },
@@ -43,6 +44,17 @@ export const BUDGETS: Budget[] = [
   },
 ];
 
+/**
+ * The manifest key for a route module. A module that lazy routes also import directly is put in a shared
+ * chunk keyed by its chunk name (`_AdminShell-hash.js`) instead of its path.
+ */
+export function routeKey(manifest: Manifest, route: string): string | undefined {
+  if (manifest[route]) return route;
+  const name = route.split('/').at(-1)?.replace(/\.tsx?$/, '');
+  const shared = Object.keys(manifest).filter((key) => key.startsWith('_') && manifest[key]!.name === name);
+  return shared.length === 1 ? shared[0] : undefined;
+}
+
 /** Every file a visitor downloads before the page shows: the entry, the routes and their static imports. */
 export function firstLoadFiles(manifest: Manifest, routes: string[]): { js: string[]; css: string[] } {
   const seen = new Set<string>();
@@ -51,7 +63,7 @@ export function firstLoadFiles(manifest: Manifest, routes: string[]): { js: stri
     seen.add(key);
     manifest[key].imports?.forEach(visit);
   };
-  ['index.html', ...routes].forEach(visit);
+  ['index.html', ...routes.map((route) => routeKey(manifest, route) ?? route)].forEach(visit);
   const chunks = [...seen].map((key) => manifest[key]!);
   return { js: chunks.map((c) => c.file), css: [...new Set(chunks.flatMap((c) => c.css ?? []))] };
 }
@@ -64,7 +76,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const manifest = JSON.parse(readFileSync(new URL('.vite/manifest.json', dist), 'utf8')) as Manifest;
   let failed = false;
   for (const budget of BUDGETS) {
-    const missing = budget.routes.filter((r) => !manifest[r]);
+    const missing = budget.routes.filter((r) => !routeKey(manifest, r));
     if (missing.length) throw new Error(`${budget.name}: not in the build manifest: ${missing.join(', ')}`);
     const { js, css } = firstLoadFiles(manifest, budget.routes);
     const jsKb = gzipKb(dist, js);

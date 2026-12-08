@@ -14,33 +14,26 @@ type Step = (queryClient: QueryClient, shopId: string) => Promise<unknown>;
 
 export const PREFETCH_STEPS: Step[] = [
   async (queryClient, shopId) => {
-    const [{ ordersListQuery }, { DEFAULT_ORDER_VIEW }] = await Promise.all([
-      import('../orders/ordersApi'),
-      import('../orders/orderViewParam'),
-      import('../orders/OrdersList'),
+    const [{ dropsQuery }] = await Promise.all([
+      import('../drops/dropsApi'),
+      import('../drops/DropsScreen'),
+      import('../drops/DropScreen'),
     ]);
-    await queryClient.prefetchQuery(ordersListQuery(shopId, DEFAULT_ORDER_VIEW, ''));
+    await queryClient.prefetchQuery(dropsQuery(shopId));
   },
   async (queryClient, shopId) => {
-    const [{ scheduleQuery, thisMonthOnDevice }] = await Promise.all([
-      import('../schedule/scheduleApi'),
-      import('../schedule/ScheduleScreen'),
-    ]);
-    await queryClient.prefetchQuery(scheduleQuery(shopId, thisMonthOnDevice()));
+    // Fills the Drops tab's count of new requests.
+    const [{ ordersListQuery }] = await Promise.all([import('../orders/ordersApi'), import('../orders/OrdersList')]);
+    await queryClient.prefetchQuery(ordersListQuery(shopId, 'requests', ''));
   },
   async (queryClient, shopId) => {
     const [{ goodsQuery }] = await Promise.all([import('../goods/goodsApi'), import('../goods/GoodsScreen')]);
     await queryClient.prefetchQuery(goodsQuery(shopId));
   },
   async (queryClient, shopId) => {
-    const [{ reportOrdersQuery }, { presetRange }, { todayDate }] = await Promise.all([
-      import('../print/printApi'),
-      import('../../logic/printCenter'),
-      import('../../components/dates/formatDate'),
-      import('../print/PrintScreen'),
-    ]);
-    const { from, to } = presetRange('today', todayDate());
-    await queryClient.prefetchQuery(reportOrdersQuery(shopId, from, to));
+    // Fills the Inbox tab's count of unanswered messages.
+    const [{ messagesQuery }] = await Promise.all([import('../messages/messagesApi'), import('../messages/MessagesScreen')]);
+    await queryClient.prefetchQuery(messagesQuery(shopId));
   },
   async (queryClient, shopId) => {
     const [{ faqQuery }] = await Promise.all([
@@ -57,7 +50,9 @@ export const PREFETCH_STEPS: Step[] = [
  * Appearance is left out: it carries the color engine, which loads only on that screen.
  */
 export const SCREEN_CODE: Array<() => Promise<unknown>> = [
-  () => import('../orders/OrdersScreen'),
+  () => import('../print/PrintScreen'),
+  () => import('../drops/NoDropOrdersScreen'),
+  () => import('../drops/AdminLanding'),
   () => import('../orders/OrderDetailScreen'),
   () => import('../orders/OrderEditorScreen'),
   () => import('../goods/GoodEditorScreen'),
@@ -66,7 +61,6 @@ export const SCREEN_CODE: Array<() => Promise<unknown>> = [
   () => import('../farmstand/FarmstandScreen'),
   () => import('../drops/DropsScreen'),
   () => import('../drops/DropEditorScreen'),
-  () => import('../messages/MessagesScreen'),
   () => import('../reviews/ReviewsScreen'),
   () => import('../settings/BrandScreen'),
   () => import('../settings/CategoriesScreen'),
@@ -75,6 +69,7 @@ export const SCREEN_CODE: Array<() => Promise<unknown>> = [
   () => import('../settings/EmailsScreen'),
   () => import('../settings/BackupScreen'),
   () => import('../settings/CalendarScreen'),
+  () => import('../settings/OrderingRulesScreen'),
 ];
 
 /** Loads each step in turn; a list already in the cache and still fresh is not asked for again. */

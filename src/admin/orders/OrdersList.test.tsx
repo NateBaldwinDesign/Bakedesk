@@ -6,13 +6,14 @@ import { renderWithProviders } from '../../../tests/renderWithProviders';
 import { fail, ok, PING, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/fakeShop';
 import type { OrderSummary, OrdersListData } from '../../logic/orderContracts';
 import { saveSessionToken } from '../auth/session';
-import { OrdersScreen } from './OrdersScreen';
+import { OrdersList } from './OrdersList';
 
 const SHOP = `AKfycb${'f'.repeat(60)}`;
 
 const summary = (changes: Partial<OrderSummary> = {}): OrderSummary => ({
   orderId: 'o1',
   orderNumber: '1001',
+  dropId: 'd1',
   status: 'Confirmed',
   customerName: 'Ada Baker',
   dueDate: '2026-12-24',
@@ -35,12 +36,15 @@ const list = (changes: Partial<OrdersListData> = {}): OrdersListData => ({
   ...changes,
 });
 
-const renderScreen = (options: Parameters<typeof renderWithProviders>[1] = {}, path = '/admin/orders') =>
+const DROP = '/admin/drop?id=d1';
+
+const renderScreen = (options: Parameters<typeof renderWithProviders>[1] = {}, path = DROP, dropId: string | null = 'd1') =>
   renderWithProviders(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<Outlet context={{ shopId: SHOP }} />}>
-          <Route path="/admin/orders" element={<OrdersScreen />} />
+          <Route path="/admin/drop" element={<OrdersList dropId={dropId} />} />
+          <Route path="/admin/drops/none" element={<OrdersList dropId={dropId} />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -58,13 +62,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('OrdersScreen', () => {
+describe('OrdersList (one drop’s orders, NAV-DROPS-01)', () => {
   it.each(['light', 'dark'] as const)('keeps overdue follow-up visible with partial and reported payments in %s mode', async (colorScheme) => {
     stubShop({ ping: PING, 'orders.list': ok(list({
       overdueCount: 1, requestCount: 1,
       orders: [summary({ status: 'Request', paymentOverdue: true, paymentDueDate: '2026-12-21', customerMarkedPaid: true })],
     })) });
-    renderScreen({ colorScheme, accent: '#2255aa' }, '/admin/orders?view=requests');
+    renderScreen({ colorScheme, accent: '#2255aa' }, `${DROP}&view=requests`);
     expect(await screen.findByText('1 order has overdue payment')).toBeInTheDocument();
     const card = screen.getByRole('link', { name: 'Order 1001, Ada Baker' });
     expect(within(card).getByText('Payment overdue')).toBeInTheDocument();
@@ -97,7 +101,7 @@ describe('OrdersScreen', () => {
 
   it('marks orders the customer canceled', async () => {
     stubShop({ ping: PING, 'orders.list': ok(list({ orders: [summary({ status: 'Canceled', canceledByCustomer: true })] })) });
-    renderScreen({}, '/admin/orders?view=complete');
+    renderScreen({}, `${DROP}&view=complete`);
     const card = await screen.findByRole('link', { name: 'Order 1001, Ada Baker' });
     expect(within(card).getByText('Canceled by customer')).toBeInTheDocument();
   });
@@ -111,7 +115,7 @@ describe('OrdersScreen', () => {
 
   it('tags finished orders that still have money owed (BK-01)', async () => {
     stubShop({ ping: PING, 'orders.list': ok(list({ orders: [summary({ status: 'Complete' }), summary({ orderId: 'o2', orderNumber: '1002', customerName: 'Grace', status: 'Complete', balanceDue: 0 })] })) });
-    renderScreen({}, '/admin/orders?view=complete');
+    renderScreen({}, `${DROP}&view=complete`);
     expect(within(await screen.findByRole('link', { name: 'Order 1001, Ada Baker' })).getByText('Balance owed')).toBeInTheDocument();
     expect(within(screen.getByRole('link', { name: 'Order 1002, Grace' })).queryByText('Balance owed')).not.toBeInTheDocument();
   });
@@ -121,15 +125,15 @@ describe('OrdersScreen', () => {
     renderScreen();
     expect(await screen.findByText('No open orders. Orders with full payment verified will show up here.')).toBeInTheDocument();
     expect(screen.getByLabelText('3 new')).toBeInTheDocument();
-    expect(listRequests(shop)[0]).toEqual({ view: 'open', search: '' });
+    expect(listRequests(shop)[0]).toEqual({ view: 'open', search: '', dropId: 'd1' });
 
     await userEvent.click(screen.getByText('Requests'));
     expect(await screen.findByText(/No unpaid orders/)).toBeInTheDocument();
-    expect(listRequests(shop)).toContainEqual({ view: 'requests', search: '' });
+    expect(listRequests(shop)).toContainEqual({ view: 'requests', search: '', dropId: 'd1' });
 
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search orders' }), 'ada');
     expect(await screen.findByText('No orders match “ada”.')).toBeInTheDocument();
-    await waitFor(() => expect(listRequests(shop)).toContainEqual({ view: 'requests', search: 'ada' }));
+    await waitFor(() => expect(listRequests(shop)).toContainEqual({ view: 'requests', search: 'ada', dropId: 'd1' }));
   });
 
   it.each([
@@ -137,8 +141,23 @@ describe('OrdersScreen', () => {
     ['?view=nonsense', 'open'],
   ])('opens the list named in the address (%s)', async (query, view) => {
     const shop = stubShop({ ping: PING, 'orders.list': ok(list({ orders: [] })) });
-    renderScreen({}, `/admin/orders${query}`);
-    await waitFor(() => expect(listRequests(shop)[0]).toEqual({ view, search: '' }));
+    renderScreen({}, `${DROP}&${query.slice(1)}`);
+    await waitFor(() => expect(listRequests(shop)[0]).toEqual({ view, search: '', dropId: 'd1' }));
+  });
+
+  it('counts this drop’s requests, and adds new orders to this drop', async () => {
+    stubShop({ ping: PING, 'orders.list': ok(list({ requestCount: 9, dropRequestCount: 2 })) });
+    renderScreen();
+    expect(await screen.findByLabelText('2 new')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'New order' })).toHaveAttribute('href', '/admin/orders/new?drop=d1');
+  });
+
+  it('lists the orders without a drop', async () => {
+    const shop = stubShop({ ping: PING, 'orders.list': ok(list()) });
+    renderScreen({}, '/admin/drops/none', null);
+    expect(await screen.findByRole('link', { name: 'Order 1001, Ada Baker' })).toBeInTheDocument();
+    expect(listRequests(shop)[0]).toEqual({ view: 'open', search: '', dropId: null });
+    expect(screen.getByRole('link', { name: 'New order' })).toHaveAttribute('href', '/admin/orders/new');
   });
 
   it('shows rows it could not read and the truncation note', async () => {

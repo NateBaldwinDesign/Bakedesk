@@ -6,7 +6,7 @@ describe('adminPaths (D-136)', () => {
     expect(adminPaths.order('o1')).toBe('/admin/order?id=o1');
     expect(adminPaths.orderEdit('o1')).toBe('/admin/order/edit?id=o1');
     expect(adminPaths.good('g1')).toBe('/admin/good?id=g1');
-    expect(adminPaths.drop('d1')).toBe('/admin/schedule/drop?id=d1');
+    expect(adminPaths.drop('d1')).toBe('/admin/drop?id=d1');
   });
 
   it('escapes IDs', () => {

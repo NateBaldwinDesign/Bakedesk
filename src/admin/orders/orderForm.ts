@@ -33,6 +33,8 @@ export interface LineValues {
 }
 
 export interface OrderFormValues {
+  /** The drop the order belongs to. Chosen for new orders only; edits keep the saved drop (NAV-DROPS-01). */
+  dropId: string;
   name: string;
   email: string;
   phone: string;
@@ -124,12 +126,14 @@ export function dateHint(date: string, editor: EditorData): string | null {
   return max !== null && (editor.dateCounts[date] ?? 0) >= max ? dateProblemText('full', editor.rules) : null;
 }
 
-export function blankOrder(editor: EditorData): OrderFormValues {
+/** A new order, in `drop` when the baker came from one; its due date starts on the drop's pickup day. */
+export function blankOrder(editor: EditorData, drop?: { dropId: string; pickupDate: string }): OrderFormValues {
   return {
+    dropId: drop?.dropId ?? '',
     name: '',
     email: '',
     phone: '',
-    dueDate: '',
+    dueDate: drop?.pickupDate ?? '',
     paymentDueDate: '',
     dueTime: '',
     fulfillment: 'pickup',
@@ -162,6 +166,7 @@ export function orderValues(order: OrderDetail, editor: EditorData): OrderFormVa
     };
   });
   const values: OrderFormValues = {
+    dropId: order.dropId,
     name: order.customerName,
     email: order.customerEmail,
     phone: order.customerPhone,
@@ -188,7 +193,7 @@ export function orderValues(order: OrderDetail, editor: EditorData): OrderFormVa
 /** What the shop script receives. It re-prices everything it can from the Sheet. */
 export function toPayload(values: OrderFormValues, editor: EditorData, orderId: string | undefined, override: boolean): OrdersSavePayload {
   return {
-    ...(orderId ? { orderId } : {}),
+    ...(orderId ? { orderId } : { dropId: values.dropId }),
     customer: {
       name: values.name.trim(),
       email: values.email.trim(),

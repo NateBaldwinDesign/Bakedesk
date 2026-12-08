@@ -26,10 +26,14 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
 import { useOnline } from '../../components/OfflineBanner';
 import { formatCents } from '../../components/formatMoney';
+import { shortDate } from '../../components/dates/formatDate';
+import type { DropsListData } from '../../logic/dropContracts';
 import { PAYMENT_METHOD_LABELS, PAYMENT_METHODS, type EditorData, type OrderDetail } from '../../logic/orderContracts';
 import { questionsFor } from '../../logic/questions';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
+import { dropChoices } from '../drops/dropPage';
+import { useDrops } from '../drops/dropsApi';
 import {
   blankOrder,
   dateHint,
@@ -226,7 +230,16 @@ function offlineNote(emailing: boolean, editing: boolean): string {
   return 'You’re offline. Saving works again when you’re back online.';
 }
 
-function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorData; order?: OrderDetail }) {
+interface OrderFormProps {
+  shopId: string;
+  editor: EditorData;
+  order?: OrderDetail;
+  /** New orders: the drops to choose from, and the drop the baker came from. */
+  drops?: DropsListData;
+  fromDrop?: string;
+}
+
+function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const online = useOnline();
@@ -236,9 +249,11 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
   const canEmailUpdate = order !== undefined && order.invoiceSentAt !== '' && order.status !== 'Canceled';
   const [emailUpdate, setEmailUpdate] = useState(true);
   const saveEdit = useSaveOrder(shopId);
+  const choices = drops ? dropChoices(drops, fromDrop) : [];
   const form = useForm<OrderFormValues>({
-    initialValues: order ? orderValues(order, editor) : blankOrder(editor),
+    initialValues: order ? orderValues(order, editor) : blankOrder(editor, choices.find((drop) => drop.dropId === fromDrop)),
     validate: {
+      dropId: (value) => (order || value !== '' ? null : 'Choose the drop for this order'),
       name: (value) => (value.trim() === '' ? 'Add the customer’s name' : null),
       email: (value) => (value.trim() === '' || looksLikeEmail(value.trim()) ? null : 'Use an email address like you@example.com'),
       dueDate: (value) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? null : 'Choose the due date'),
@@ -317,6 +332,12 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
     form.setValues(customer ? { name, email: customer.email, phone: customer.phone } : { name });
   };
 
+  // Picking a drop starts the due date on its pickup day, unless one is already set.
+  const changeDrop = (dropId: string) => {
+    const drop = choices.find((choice) => choice.dropId === dropId);
+    form.setValues((values) => ({ dropId, dueDate: values.dueDate || (drop?.pickupDate ?? '') }));
+  };
+
   const addGood = (goodId: string | null) => {
     const good = findGood(editor, goodId);
     if (good) form.insertListItem('lines', newGoodLine(good));
@@ -327,7 +348,7 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
     <Box pos="relative">
       <ContentBusy visible={save.isPending} label="Saving the order" />
       <EditPage
-        back={<Back orderId={order?.orderId ?? ''} />}
+        back={<Back orderId={order?.orderId ?? ''} dropId={fromDrop} />}
         title={order ? `Edit order ${order.orderNumber}` : 'New order'}
         save={{ label: 'Save order', onSubmit: submit(false), dirty: form.isDirty(), saving: save.isPending, disabled: waits && !online }}
         feedback={
@@ -392,6 +413,19 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
           </Section>
 
           <Section title="Due">
+            {!order && (
+              <NativeSelect
+                label="Drop"
+                required
+                description={choices.length === 0 ? 'Add a drop first. Every new order belongs to one.' : undefined}
+                data={[
+                  { value: '', label: 'Choose a drop', disabled: true },
+                  ...choices.map((drop) => ({ value: drop.dropId, label: `${drop.name} (pickup ${shortDate(drop.pickupDate)})` })),
+                ]}
+                {...form.getInputProps('dropId')}
+                onChange={(event) => changeDrop(event.currentTarget.value)}
+              />
+            )}
             <TextInput label="Due date" type="date" required {...form.getInputProps('dueDate')} />
             <TextInput
               label="Payment deadline"
@@ -541,18 +575,23 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
   );
 }
 
-function Back({ orderId }: { orderId: string }) {
+function Back({ orderId, dropId }: { orderId: string; dropId: string }) {
+  const [to, label] = orderId
+    ? [adminPaths.order(orderId), 'Back to the order']
+    : dropId
+      ? [adminPaths.drop(dropId), 'Back to the drop']
+      : ['/admin/drops', 'Back to Drops'];
   return (
     <Button
       component={Link}
-      to={orderId ? adminPaths.order(orderId) : '/admin/orders'}
+      to={to}
       variant="subtle"
       leftSection={<IconChevronLeft aria-hidden size={20} />}
       mih={44}
       px="xs"
       style={{ alignSelf: 'flex-start' }}
     >
-      {orderId ? 'Back to the order' : 'Back to Orders'}
+      {label}
     </Button>
   );
 }
@@ -560,11 +599,15 @@ function Back({ orderId }: { orderId: string }) {
 /** Adds a new order, or edits one when the route has an order ID (plan Section 8). */
 export function OrderEditorScreen() {
   const { shopId } = useAdminContext();
-  const orderId = useSearchParams()[0].get('id') ?? '';
+  const [params] = useSearchParams();
+  const orderId = params.get('id') ?? '';
+  const fromDrop = params.get('drop') ?? '';
   const needsOrder = orderId !== '';
   const editor = useEditorData(shopId, orderId);
   const order = useOrder(shopId, orderId, needsOrder);
-  const failed = editor.error ?? (needsOrder ? order.error : null);
+  // A new order picks its drop, so the drops load first.
+  const drops = useDrops(shopId);
+  const failed = editor.error ?? (needsOrder ? order.error : drops.error);
   const notFound = failed instanceof ApiError && failed.code === 'NOT_FOUND';
 
   let body: ReactNode;
@@ -584,6 +627,7 @@ export function OrderEditorScreen() {
             onClick={() => {
               void editor.refetch();
               if (needsOrder) void order.refetch();
+              else void drops.refetch();
             }}
           >
             Try again
@@ -591,17 +635,21 @@ export function OrderEditorScreen() {
         </Stack>
       </Alert>
     );
-  } else if (!editor.data || (needsOrder && !order.data)) {
+  } else if (!editor.data || (needsOrder ? !order.data : !drops.data)) {
     body = (
       <BakeryLoader name="Loading the order form" />
     );
   } else {
-    return <OrderForm shopId={shopId} editor={editor.data} order={needsOrder ? order.data : undefined} />;
+    return needsOrder ? (
+      <OrderForm shopId={shopId} editor={editor.data} order={order.data} />
+    ) : (
+      <OrderForm shopId={shopId} editor={editor.data} drops={drops.data} fromDrop={fromDrop} />
+    );
   }
 
   return (
     <Stack gap="md">
-      <Back orderId={orderId} />
+      <Back orderId={orderId} dropId={fromDrop} />
       {body}
     </Stack>
   );

@@ -252,6 +252,16 @@ function addDriveItem(env: TestEnv, item: DriveItem): string {
 }
 
 /** A set-up shop with the owner signed in, and a helper that calls admin actions with that session. */
+/** A Drops row new manual orders can belong to (NAV-DROPS-01). */
+export const TEST_DROP_ROW = {
+  drop_id: 'drop_test',
+  name: 'Winter drop',
+  pickup_date: '2026-12-10',
+  opens_on: '2026-11-20',
+  closes_on: '2026-12-08',
+  goods_json: '[]',
+};
+
 export async function signedInShop() {
   const { handleRequest } = await import('./Main');
   const { runSetup } = await import('./Setup');

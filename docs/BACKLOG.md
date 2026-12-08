@@ -34,6 +34,16 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### NAV-DROPS-01 Admin built around drops - done locally
+- **Goal:** orders, printing and pickup planning each belong to one drop, so the admin tabs become Drops, Farmstand, Goods, Inbox and Settings (D-190).
+- **Spec files:** Sections 6, 8 and 13; D-073, D-080, D-184. Preserve everything in `docs/BAKER_MUST_KEEP.md`; screens move, they aren't rewritten.
+- **Skills:** admin-screen, mantine-ui, apps-script-endpoint, release-and-report.
+- **Files:** script `Orders.ts`, `OrderEditor.ts`, `Reports.ts` (0.86.0); `orderContracts.ts`, `reportContracts.ts`; `src/admin/drops/` (`DropScreen`, `DropsScreen`, `AdminLanding`, `NoDropOrdersScreen`, `dropPage.ts`); `src/admin/inbox/`; `OrdersList`, `OrderEditorScreen`, `OrderDetailScreen`, `PrintScreen`, `OrderingRulesScreen`; shell, side nav, tab badges, prefetch; `routes.tsx`, `legacyAddress.ts`; their tests. Removed: `OrdersScreen`, `ScheduleScreen` and its month calendar.
+- **Acceptance met:** `/admin` opens the current or next drop, otherwise the Drops list. A drop page has Orders, Bake & print and Details tabs; Bake & print prints only that drop's orders (no date range) and keeps the delivery route. The Drops list has **Find an order** (every drop) and **Orders without a drop**. Every new order picks a drop. Pause and blocked days live in Settings › Ordering rules. Messages and Reviews share the new Inbox tab, which counts unanswered messages. Old addresses redirect.
+- **Verification:** `npm run verify` passes: 178 test files, 2,252 tests, typecheck, lint (one existing warning in `BoxContentsTab`), color and package checks, script and site builds, and bundle limits (admin 236.7 / 240 KB). No browser or device test was run.
+- **Human check:** after pasting and deploying script 0.86.0 or later, on iPhone (Home Screen app, light and dark, larger text): open the admin and check it lands on the current drop; switch the three drop tabs; print the Open Orders sheet and Bake List from Bake & print; add an order from a drop; search for an old order from Drops; open an old bookmarked Orders or Schedule link; check the Inbox badge and both Inbox pages.
+- **Out of scope:** drop limits on orders the baker adds, Farmstand and Goods, script email links (redirects cover them).
+
 ### SYNC-02 Customer emails send in the background - done locally
 - **Goal:** the admin can keep moving around while order actions that email the customer finish (D-188, updates D-134).
 - **Files:** `saveQueue.ts`, `useInstantSave.ts`, `LiveUpdates.tsx`, `OrderActions.tsx`, `ordersApi.ts`, `client.ts`, `InvoiceScreen.tsx`, script `Conflicts.ts`, and their tests.

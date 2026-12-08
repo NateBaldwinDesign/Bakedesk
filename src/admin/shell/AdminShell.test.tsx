@@ -82,7 +82,7 @@ describe('AdminShell farmstand (FS-02)', () => {
     expect(await within(banner).findByTestId('farmstand-switch')).toBeInTheDocument();
     expect(within(banner).getByRole('link', { name: 'View storefront' })).toHaveAttribute('href', '/');
     const tabs = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Orders', 'Farmstand', 'Schedule', 'Goods', 'Print', 'Settings']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Drops', 'Farmstand', 'Goods', 'Inbox', 'Settings']);
     expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Farmstand' })).toHaveAttribute(
       'href',
       '/admin/farmstand',

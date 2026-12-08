@@ -97,6 +97,25 @@ describe('reports.orders (P4-T01)', () => {
     expect(errorOf(call('reports.orders', { from: '2026-01-01', to: '2026-12-31' }))?.code).toBe('BAD_REQUEST');
   });
 
+  it('returns one drop’s paid orders, whatever their dates (NAV-DROPS-01)', async () => {
+    const { env, call } = await signedInShop();
+    env.tabs.appendRows('Orders', [
+      order({ order_id: 'in', drop_id: 'drop_1', due_date: '2026-12-19' }),
+      order({ order_id: 'in-late', drop_id: 'drop_1', due_date: '2027-03-01' }),
+      order({ order_id: 'unpaid', drop_id: 'drop_1' }),
+      order({ order_id: 'gone', drop_id: 'drop_1', status: 'Canceled' }),
+      order({ order_id: 'other', drop_id: 'drop_2' }),
+      order({ order_id: 'none' }),
+    ]);
+    env.tabs.appendRows(
+      'Payments',
+      ['in', 'in-late', 'gone', 'other', 'none'].map((id) => ({ payment_id: `p-${id}`, order_id: id, date: '2026-11-30', amount: '24.00' })),
+    );
+    const reply = data(call('reports.orders', { dropId: 'drop_1' }));
+    expect(reply.orders.map((o) => o.orderId).sort()).toEqual(['in', 'in-late']);
+    expect(errorOf(call('reports.orders', { dropId: '' }))?.code).toBe('BAD_REQUEST');
+  });
+
   it('is for the signed-in owner only', async () => {
     const { handleRequest } = await import('./Main');
     const { env } = await signedInShop();

@@ -14,6 +14,8 @@ import { textReminderReasons, type TextReminderReason } from '../../logic/remind
 import { paymentMethodLabel, type OrderDetail } from '../../logic/orderContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
+import { useDrops } from '../drops/dropsApi';
+import { adminPaths } from '../../logic/siteLinks';
 import { InspirationPhotos } from './InspirationPhotos';
 import { useOrderActions, useSaveOrder } from './OrderActions';
 import { OrderStatusBadge } from './OrderStatusBadge';
@@ -26,18 +28,24 @@ const errorText = (error: unknown) => (error instanceof ApiError ? error.message
 const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
 const money = (cents: number | null) => (cents === null ? 'Not priced yet' : formatCents(cents));
 
-function BackToOrders() {
+/** Orders live in their drop (NAV-DROPS-01): back goes to the order's drop, or to the orders without one. */
+function BackToDrop({ order }: { order: OrderDetail | undefined }) {
+  const [to, label] = !order
+    ? ['/admin/drops', 'Back to Drops']
+    : order.dropId
+      ? [adminPaths.drop(order.dropId), 'Back to the drop']
+      : ['/admin/drops/none', 'Back to orders without a drop'];
   return (
     <Button
       component={Link}
-      to="/admin/orders"
+      to={to}
       variant="subtle"
       leftSection={<IconChevronLeft aria-hidden size={20} />}
       mih={44}
       px="xs"
       style={{ alignSelf: 'flex-start' }}
     >
-      Back to Orders
+      {label}
     </Button>
   );
 }
@@ -271,6 +279,7 @@ function summaryLine(order: OrderDetail): string {
  */
 function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
   const { actionBar, removePaymentButton, notReceivedButton } = useOrderActions(shopId, order);
+  const dropName = useDrops(shopId).data?.drops.find((drop) => drop.dropId === order.dropId)?.name;
   return (
     <Stack gap="section">
       <Stack gap="md" component="header">
@@ -282,6 +291,11 @@ function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
             <Text c="dimmed" style={wrap}>
               {summaryLine(order)}
             </Text>
+            {dropName && (
+              <Text c="dimmed" style={wrap}>
+                Drop: {dropName}
+              </Text>
+            )}
           </Stack>
           <OrderStatusBadge status={order.status} size="lg" />
         </Group>
@@ -446,7 +460,7 @@ export function OrderDetailScreen() {
 
   return (
     <Stack gap="md">
-      <BackToOrders />
+      <BackToDrop order={order.data} />
       {order.isPending ? (
         <BakeryLoader name="Loading the order" />
       ) : notFound ? (

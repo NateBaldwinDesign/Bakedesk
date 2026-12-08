@@ -139,7 +139,7 @@ describe('desiredEvents: drops', () => {
     });
     const pickup = events.get('drop-pickup:d1');
     expect(pickup).toMatchObject({ title: 'Drop pickup: Spring Drop (1 order)', timing: { kind: 'allDay', start: '2026-05-16', end: '2026-05-16' }, busy: true });
-    expect(pickup?.description).toContain(`${SITE}admin/schedule/drop?id=d1`);
+    expect(pickup?.description).toContain(`${SITE}admin/drop?id=d1`);
     expect(events.has('order:x')).toBe(false);
   });
 

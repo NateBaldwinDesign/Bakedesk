@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ApiResponse } from '../../src/logic/contracts';
 import { invoiceDataSchema } from '../../src/logic/invoiceContracts';
 import { orderDetailSchema, ordersListDataSchema } from '../../src/logic/orderContracts';
-import { signedInShop } from './testEnv';
+import { signedInShop, TEST_DROP_ROW } from './testEnv';
 
 const TOKEN = 'Abc123'.repeat(5) + 'xy';
 const OTHER = 'Zzz999'.repeat(5) + 'zz';
@@ -187,7 +187,9 @@ describe('invoice.cancel (P5-T03, D-060)', () => {
 describe('order links (P5-T03)', () => {
   it('gives every new storefront and manual order its own link code', async () => {
     const { env, call } = await shop();
+    env.tabs.appendRows('Drops', [TEST_DROP_ROW]);
     call('orders.save', {
+      dropId: TEST_DROP_ROW.drop_id,
       customer: { name: 'Cy', email: '', phone: '' },
       dueDate: '2026-12-12',
       fulfillment: 'pickup',

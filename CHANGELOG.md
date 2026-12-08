@@ -1,5 +1,10 @@
 # Changelog
 
+## Shop script 0.86.0 and site update
+
+- **The admin is built around drops.** The tabs are now **Drops**, **Farmstand**, **Goods**, **Inbox** and **Settings**. Opening the admin takes you to the current drop. Each drop has its own page with **Orders**, **Bake & print** and **Details** tabs, so printing only ever covers that drop. **Find an order** and **Orders without a drop** are on the Drops list. Every new order picks a drop. Pause and blocked days moved to **Settings › Ordering rules**; Messages and Reviews share the **Inbox** tab. Old links still work (NAV-DROPS-01, D-190).
+- Paste the new script, then **Deploy > Manage deployments > Edit > New version > Deploy**, keeping the same URL. No `setup` run, new permission or package. The site needs script 0.86.0 or later.
+
 ## Shop script 0.85.0 and site update
 
 - **Customer emails no longer hold you up.** **Confirm payment received** with **Email a receipt**, **Send invoice** and **Payment hasn't arrived** now change the order at once, like other quick saves, and work offline. The email goes out in the background. You only see a pop-up if an email didn't go out (no address, Gmail's daily limit, or a send problem); it stays until you close it (SYNC-02, D-188).

@@ -75,7 +75,7 @@ footer.footer {
   padding-inline: var(--mantine-spacing-xs);
   border-radius: 62.5rem;
 
-  /* Six tabs keep their one-line labels on a 390 px phone. */
+  /* Five tabs keep their one-line labels on a 390 px phone. */
   @media (max-width: 25em) {
     padding-inline: 0.25rem;
   }
@@ -101,6 +101,19 @@ footer.footer {
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
   transition: color 150ms ease-out;
+}
+
+/* Holds a tab's count badge at the icon's top right. */
+.tabIcon {
+  position: relative;
+  display: inline-flex;
+}
+
+.tabBadge {
+  position: absolute;
+  top: -0.25rem;
+  inset-inline-end: -0.625rem;
+  pointer-events: none;
 }
 
 /* iOS-style: the current tab is tinted, nothing else moves. */

@@ -41,6 +41,25 @@ afterEach(() => {
 });
 
 describe('PrintScreen: Open Orders sheet (P4-T01)', () => {
+  it.each(['light', 'dark'] as const)('prints only one drop’s orders, with no dates to pick, in %s mode (NAV-DROPS-01)', async (colorScheme) => {
+    const shop = stubShop({ 'reports.orders': ok({ orders, problems: [] }), ping: PING });
+    renderWithProviders(
+      <MemoryRouter initialEntries={['/admin/drop?id=d1&tab=bake']}>
+        <Routes>
+          <Route element={<Outlet context={{ shopId: SHOP }} />}>
+            <Route path="/admin/drop" element={<PrintScreen drop={{ dropId: 'd1', name: 'Holiday pies', pickupDate: '2026-12-19' }} />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+      { colorScheme, accent: '#2255aa' },
+    );
+    const paper = await sheet();
+    expect(within(paper).getByText(/Holiday pies · Fri, Dec 18 – Sun, Dec 20 · Paid/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('From')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    expect(sentRequests(shop).filter((r) => r.action === 'reports.orders').map((r) => r.payload)).toEqual([{ dropId: 'd1' }]);
+  });
+
   it.each(['light', 'dark'] as const)('shows A, B and C grouped by day with the footer in %s mode', async (colorScheme) => {
     const shop = stubShop({ 'reports.orders': ok({ orders, problems: [] }), ping: PING });
     renderScreen(undefined, { colorScheme, accent: '#2255aa' });

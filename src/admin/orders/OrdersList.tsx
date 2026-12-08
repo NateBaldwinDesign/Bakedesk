@@ -1,4 +1,4 @@
-/** The Orders list. Its own chunk so the admin's first load stays within budget (D-037). */
+/** One drop's Orders list, or the orders without a drop. Its own chunk so the admin's first load stays within budget (D-037). */
 import { useEffect, useState } from 'react';
 import {
   ActionIcon,
@@ -10,7 +10,6 @@ import {
   Stack,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { IconPlus, IconRefresh, IconSearch } from '@tabler/icons-react';
@@ -19,12 +18,10 @@ import { ApiError, friendlyError } from '../../api/client';
 import { ORDER_LIST_LIMIT, type OrderView } from '../../logic/orderContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
-import { useIsWideScreen } from '../shell/useIsWideScreen';
 import { DeleteTestOrders } from './DeleteTestOrders';
 import { OrderRows } from './OrderRow';
 import { useOrders } from './ordersApi';
-import { ORDER_VIEW_LABELS, ORDER_VIEW_TITLES, readOrderView } from './orderViewParam';
-import { SetupChecklist } from './SetupChecklist';
+import { newOrderPath, ORDER_VIEW_LABELS, readOrderView } from './orderViewParam';
 import { BakeryLoader } from '../../components/BakeryLoader';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
@@ -37,7 +34,7 @@ const EMPTY_TEXT: Record<OrderView, string> = {
 };
 
 /** Shows the number of waiting requests on the Home Screen icon, where the phone supports it. */
-function useAppBadge(count: number | undefined) {
+export function useAppBadge(count: number | undefined) {
   useEffect(() => {
     if (count === undefined || !('setAppBadge' in navigator)) return;
     const badge = count > 0 ? navigator.setAppBadge(count) : navigator.clearAppBadge();
@@ -45,20 +42,31 @@ function useAppBadge(count: number | undefined) {
   }, [count]);
 }
 
-/** The Orders list: segments, search and order cards (plan Section 8). */
-export function OrdersList() {
+/**
+ * The Orders list: segments, search and order cards (plan Section 8). It shows one drop's orders, or the orders
+ * without a drop when `dropId` is null (NAV-DROPS-01). The page around it gives the title.
+ */
+export function OrdersList({ dropId }: { dropId: string | null }) {
   const { shopId } = useAdminContext();
-  // The list lives in the address, so the side navigation on wide screens can pick it too (D-043).
+  // The segment lives in the address, so a link can open it (D-043).
   const [searchParams, setSearchParams] = useSearchParams();
   const view = readOrderView(searchParams);
-  const setView = (next: OrderView) => setSearchParams({ view: next }, { replace: true });
-  const isWide = useIsWideScreen();
+  const setView = (next: OrderView) =>
+    setSearchParams(
+      (current) => {
+        const params = new URLSearchParams(current);
+        params.set('view', next);
+        return params;
+      },
+      { replace: true },
+    );
   const [search, setSearch] = useState('');
   const [debouncedSearch] = useDebouncedValue(search.trim(), 300);
-  const orders = useOrders(shopId, view, debouncedSearch);
+  const orders = useOrders(shopId, view, debouncedSearch, dropId);
   useAppBadge(orders.data?.requestCount);
 
-  const requestCount = orders.data?.requestCount ?? 0;
+  const requestCount = orders.data?.dropRequestCount ?? orders.data?.requestCount ?? 0;
+  const overdueCount = orders.data?.dropOverdueCount ?? orders.data?.overdueCount ?? 0;
   const segments = [
     {
       value: 'requests',
@@ -81,10 +89,9 @@ export function OrdersList() {
   return (
     <Stack gap="section">
       <Stack gap="md">
-        <Group justify="space-between">
-          <Title order={1}>{isWide ? ORDER_VIEW_TITLES[view] : 'Orders'}</Title>
+        <Group justify="flex-end">
           <Group gap="xs">
-            <Button component={Link} to="/admin/orders/new" leftSection={<IconPlus aria-hidden size={18} />}>
+            <Button component={Link} to={newOrderPath(dropId)} leftSection={<IconPlus aria-hidden size={18} />}>
               New order
             </Button>
             <ActionIcon
@@ -98,9 +105,7 @@ export function OrdersList() {
             </ActionIcon>
           </Group>
         </Group>
-        {!isWide && (
-          <SegmentedControl fullWidth data={segments} value={view} onChange={(value) => setView(value as OrderView)} aria-label="Which orders" />
-        )}
+        <SegmentedControl fullWidth data={segments} value={view} onChange={(value) => setView(value as OrderView)} aria-label="Which orders" />
         <TextInput
           type="search"
           label="Search orders"
@@ -111,8 +116,8 @@ export function OrdersList() {
           onChange={(event) => setSearch(event.currentTarget.value)}
         />
       </Stack>
-      {(orders.data?.overdueCount ?? 0) > 0 && (
-        <Alert color={STATUS_COLOR.error} title={`${orders.data?.overdueCount} ${orders.data?.overdueCount === 1 ? 'order has' : 'orders have'} overdue payment`} role="alert">
+      {overdueCount > 0 && (
+        <Alert color={STATUS_COLOR.error} title={`${overdueCount} ${overdueCount === 1 ? 'order has' : 'orders have'} overdue payment`} role="alert">
           <Stack gap="sm" align="flex-start">
             <Text size="sm">Check payment accounts, then record any payment received or cancel these orders. Do not fulfill unpaid orders.</Text>
             <Button variant="light" onClick={() => setView('requests')}>Review Requests</Button>
@@ -160,14 +165,3 @@ export function OrdersList() {
   );
 }
 
-
-/** The Orders tab's content: the setup checklist until the shop is ready, then the list. */
-export function OrdersTab() {
-  const { shopId } = useAdminContext();
-  return (
-    <Stack gap="section">
-      <SetupChecklist shopId={shopId} />
-      <OrdersList />
-    </Stack>
-  );
-}
