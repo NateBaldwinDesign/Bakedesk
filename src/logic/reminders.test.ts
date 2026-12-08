@@ -6,20 +6,30 @@ const NOW = new Date('2026-12-01T15:00:00Z');
 const ON = { balance: true, pickup: true };
 
 const order = (facts: Partial<ReminderFacts> = {}): ReminderFacts => ({
-  status: 'Confirmed',
+  status: 'Request',
   dueDate: '2026-12-03',
   balanceDue: 2000,
   invoiceSent: true,
   balanceRemindedAt: '',
   pickupRemindedAt: '',
+  paymentDueDate: '2026-12-02',
+  paymentRemindedAt: '',
   ...facts,
 });
 
 describe('remindersDue', () => {
-  it('reminds about a balance when the order is 2 days away or less', () => {
+  it('uses the saved payment deadline for Requests, once, without reminding unpaid customers about pickup', () => {
+    const request = order({ status: 'Request', dueDate: '2026-12-05', paymentDueDate: '2026-12-02', paymentRemindedAt: '' });
+    expect(remindersDue(request, TODAY, NOW, ON)).toEqual(['balance']);
+    expect(remindersDue({ ...request, paymentRemindedAt: NOW.toISOString() }, TODAY, NOW, ON)).toEqual([]);
+    expect(remindersDue({ ...request, paymentDueDate: null }, TODAY, NOW, ON)).toEqual([]);
+    expect(remindersDue({ ...request, dueDate: '2026-12-02', paymentDueDate: '2026-11-29' }, TODAY, NOW, ON)).toEqual([]);
+  });
+  it('reminds the day before the saved payment deadline and retries only through the due day', () => {
     expect(remindersDue(order(), TODAY, NOW, ON)).toEqual(['balance']);
-    expect(remindersDue(order({ dueDate: TODAY }), TODAY, NOW, ON)).toEqual(['balance']);
-    expect(remindersDue(order({ dueDate: '2026-12-04' }), TODAY, NOW, ON)).toEqual([]);
+    expect(remindersDue(order({ paymentDueDate: TODAY }), TODAY, NOW, ON)).toEqual(['balance']);
+    expect(remindersDue(order({ paymentDueDate: '2026-12-03' }), TODAY, NOW, ON)).toEqual([]);
+    expect(remindersDue(order({ paymentDueDate: '2026-11-30' }), TODAY, NOW, ON)).toEqual([]);
     expect(remindersDue(order({ dueDate: '2026-11-30' }), TODAY, NOW, ON)).toEqual([]);
   });
 
@@ -29,30 +39,30 @@ describe('remindersDue', () => {
     expect(remindersDue(order({ invoiceSent: false }), TODAY, NOW, ON)).toEqual([]);
   });
 
-  it('sends a balance reminder at most about every 48 hours', () => {
-    expect(remindersDue(order({ balanceRemindedAt: '2026-11-30T15:00:00Z' }), TODAY, NOW, ON)).toEqual([]);
-    // The daily job runs a few seconds apart each morning, so two days later still counts.
+  it('uses the new once-per-deadline stamp without reinterpreting legacy balance reminders', () => {
+    expect(remindersDue(order({ paymentRemindedAt: '2026-11-30T15:00:00Z' }), TODAY, NOW, ON)).toEqual([]);
     expect(remindersDue(order({ balanceRemindedAt: '2026-11-29T15:00:09Z' }), TODAY, NOW, ON)).toEqual(['balance']);
   });
 
   it('reminds about pickup the day before, once', () => {
-    const tomorrow = order({ dueDate: '2026-12-02', balanceDue: 0 });
+    const tomorrow = order({ status: 'Paid', dueDate: '2026-12-02', balanceDue: 0 });
     expect(remindersDue(tomorrow, TODAY, NOW, ON)).toEqual(['pickup']);
     expect(remindersDue({ ...tomorrow, pickupRemindedAt: '2026-12-01T15:00:00Z' }, TODAY, NOW, ON)).toEqual([]);
-    expect(remindersDue(order({ dueDate: '2026-12-02' }), TODAY, NOW, ON)).toEqual(['balance', 'pickup']);
+    expect(remindersDue({ ...tomorrow, balanceDue: -100 }, TODAY, NOW, ON)).toEqual(['pickup']);
+    expect(remindersDue(order({ dueDate: '2026-12-02' }), TODAY, NOW, ON)).toEqual(['balance']);
   });
 
-  it('skips requests, canceled and complete orders', () => {
-    for (const status of ['Request', 'Canceled', 'Complete'] as const) {
+  it('skips canceled and complete orders, but keeps Requests eligible for payment reminders', () => {
+    for (const status of ['Canceled', 'Complete'] as const) {
       expect(remindersDue(order({ status, dueDate: '2026-12-02' }), TODAY, NOW, ON)).toEqual([]);
     }
     expect(remindersDue(order({ status: 'Paid', dueDate: '2026-12-02', balanceDue: 0 }), TODAY, NOW, ON)).toEqual(['pickup']);
-    expect(remindersDue(order({ status: 'Pending Deposit' }), TODAY, NOW, ON)).toEqual(['balance']);
+    expect(remindersDue(order({ status: 'Request' }), TODAY, NOW, ON)).toEqual(['balance']);
   });
 
   it('follows the owner’s switches and skips orders with no date', () => {
     const both = order({ dueDate: '2026-12-02' });
-    expect(remindersDue(both, TODAY, NOW, { balance: false, pickup: true })).toEqual(['pickup']);
+    expect(remindersDue(both, TODAY, NOW, { balance: false, pickup: true })).toEqual([]);
     expect(remindersDue(both, TODAY, NOW, { balance: true, pickup: false })).toEqual(['balance']);
     expect(remindersDue(order({ dueDate: null }), TODAY, NOW, ON)).toEqual([]);
   });
@@ -81,12 +91,13 @@ describe('textReminderReasons (OR-02)', () => {
     expect(textReminderReasons(facts({ status: 'Paid', dueDate: TODAY }), TODAY)).toEqual(['soon']);
     expect(textReminderReasons(facts({ status: 'Paid', dueDate: '2026-12-03' }), TODAY)).toEqual(['soon']);
     expect(textReminderReasons(facts({ status: 'Paid', dueDate: '2026-12-04' }), TODAY)).toEqual([]);
-    expect(textReminderReasons(facts({ dueDate: '2026-11-30', balanceDue: 1000 }), TODAY)).toEqual(['owes', 'past']);
+    expect(textReminderReasons(facts({ dueDate: '2026-11-30', balanceDue: 1000 }), TODAY)).toEqual(['owes']);
+    expect(textReminderReasons(facts({ status: 'Paid', dueDate: '2026-11-30' }), TODAY)).toEqual(['past']);
     expect(textReminderReasons(facts({ status: 'Complete', dueDate: '2026-11-30' }), TODAY)).toEqual([]);
   });
 
-  it('never flags requests or canceled orders', () => {
-    expect(textReminderReasons(facts({ status: 'Request', dueDate: TODAY, balanceDue: 5000 }), TODAY)).toEqual([]);
+  it('flags unpaid Requests but never canceled orders', () => {
+    expect(textReminderReasons(facts({ status: 'Request', dueDate: TODAY, balanceDue: 5000 }), TODAY)).toEqual(['unpaid']);
     expect(textReminderReasons(facts({ status: 'Canceled', dueDate: TODAY, balanceDue: 5000 }), TODAY)).toEqual([]);
   });
 });

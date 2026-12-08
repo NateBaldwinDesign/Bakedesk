@@ -127,7 +127,6 @@ function TotalsSection({ order }: { order: OrderDetail }) {
         />
       ))}
       <Row label="Total" value={money(order.total)} strong />
-      {order.depositRequired !== null && order.depositRequired > 0 && <Row label="Deposit needed" value={formatCents(order.depositRequired)} />}
       <Row label="Paid so far" value={formatCents(order.amountPaid)} />
       <Row label="Balance due" value={money(order.balanceDue)} strong />
       </Stack>
@@ -164,7 +163,7 @@ function smsLink(phone: string, message: string): string {
 export function reminderText(order: OrderDetail): string {
   const day = order.dueDate ? longDate(order.dueDate) : 'soon';
   const when = order.needsReminder.includes('pickup') ? `tomorrow, ${day}` : `on ${day}`;
-  const balance = order.needsReminder.includes('balance') && order.balanceDue ? ` Balance due: ${formatCents(order.balanceDue)}.` : '';
+  const balance = order.needsReminder.includes('balance') && order.balanceDue ? ` Payment of ${formatCents(order.balanceDue)} must be received${order.paymentDueDate ? ` by ${longDate(order.paymentDueDate)}` : ''}. Unpaid orders will be canceled and cannot be fulfilled.` : '';
   const link = order.invoiceToken ? ` Your order: ${customerLink(order.invoiceToken)}` : '';
   return `Hi ${order.customerName}, a reminder that your order ${order.orderNumber} is ${when}.${balance}${link}`;
 }
@@ -201,7 +200,7 @@ function ReminderNeeded({ shopId, order }: { shopId: string; order: OrderDetail 
 }
 
 const REASON_TEXT: Record<TextReminderReason, string> = {
-  unpaid: 'Deposit not paid',
+  unpaid: 'Payment not verified',
   owes: 'Money still owed',
   soon: 'Due soon',
   past: 'Date has passed',
@@ -218,10 +217,12 @@ export function manualReminderText(order: OrderDetail, today: string): string {
     else if (due === addDays(today, 1)) when = ` Your ${kind} is tomorrow, ${longDate(due)}.`;
     else when = ` Your ${kind} is on ${longDate(due)}.`;
   }
-  const depositLeft = Math.max(0, (order.depositRequired ?? 0) - order.amountPaid);
-  let owed = '';
-  if (order.status === 'Pending Deposit' && depositLeft > 0) owed = ` Deposit due: ${formatCents(depositLeft)}.`;
-  else if ((order.balanceDue ?? 0) > 0) owed = ` Balance due: ${formatCents(order.balanceDue ?? 0)}.`;
+  const owed = (order.balanceDue ?? 0) > 0
+    ? ` Balance due: ${formatCents(order.balanceDue ?? 0)}.${order.paymentDueDate ? ` Payment must be received by ${longDate(order.paymentDueDate)}. Unpaid orders will be canceled and cannot be fulfilled.` : ''}`
+    : '';
+  if (order.status === 'Request' || order.status === 'Pending Deposit' || order.status === 'Confirmed') {
+    when = due ? ` Requested ${kind} date: ${longDate(due)}.` : '';
+  }
   const link = order.invoiceToken ? ` Your order: ${customerLink(order.invoiceToken)}` : '';
   return `Hi ${order.customerName}, a reminder about your order ${order.orderNumber}.${when}${owed}${link}`;
 }
@@ -311,6 +312,11 @@ function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
             </Stack>
           </Alert>
         )}
+        {order.paymentOverdue && (
+          <Alert color={STATUS_COLOR.error} title="Payment overdue - check before canceling" role="alert">
+            {money(order.balanceDue)} remains unverified. Check your payment account, then record what arrived or cancel this order from More actions. Do not fulfill it.
+          </Alert>
+        )}
         {order.needsReminder.length > 0 ? <ReminderNeeded shopId={shopId} order={order} /> : <TextAReminder order={order} />}
         {actionBar}
       </Stack>
@@ -319,6 +325,7 @@ function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
         <Stack gap="section" className={classes.side}>
             <ContactSection order={order} />
             <Section title="Due">
+              <Text size="sm">{order.paymentDueDate ? `Payment due ${longDate(order.paymentDueDate)}` : 'Payment deadline not set'}</Text>
               <Text size="sm">{dueLine(order)}</Text>
               <Text size="sm">{order.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}</Text>
               {order.fulfillment === 'delivery' && order.address && (

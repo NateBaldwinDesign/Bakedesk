@@ -22,6 +22,7 @@ import { APP_NAME, SHOP_ID } from '../config';
 import { NotSetUp } from '../components/NotSetUp';
 import { StandalonePage } from '../components/StandalonePage';
 import { formatCents } from '../components/formatMoney';
+import { DEFAULT_PAYMENT_DAYS, paymentDeadline, paymentOverdue } from '../logic/paymentDeadline';
 import { MonthCalendar } from '../components/dates/MonthCalendar';
 import { longDate } from '../components/dates/formatDate';
 import { orderSubmitDataSchema, SUBMIT_LIMITS, type FormQuestion, type OrderSubmitData, type PublicDrop, type StorefrontData } from '../logic/storefrontContracts';
@@ -124,6 +125,13 @@ export function RequestPage({ shopId }: { shopId: string }) {
       <Stack gap="md">
         <Title order={1}>This drop isn’t taking orders</Title>
         <Text>It may have closed or sold out. The menu shows what you can order now.</Text>
+      </Stack>
+    );
+  } else if (drop && paymentOverdue(paymentDeadline(drop.pickupDate, data.ordering.paymentPolicyDays ?? DEFAULT_PAYMENT_DAYS), data.ordering.today)) {
+    body = (
+      <Stack gap="md">
+        <Title order={1}>Ordering is closed for this pickup date</Title>
+        <Text>The payment deadline has passed. Please contact the shop.</Text>
       </Stack>
     );
   } else if (cart.length === 0) {
@@ -418,8 +426,13 @@ function RequestForm({
             <Text fw={700}>{formatCents(estimate.total)}</Text>
           </Group>
           <Text size="sm" c="dimmed">
-            The baker reviews your order, then sends you an invoice with the final price.
+            {estimate.needsBaker ? 'The baker will confirm the price before asking you to pay.' : 'Pay the full amount after submitting. Your order is confirmed only after the baker verifies payment.'}
           </Text>
+          {values.dueDate && (
+            <Text size="sm">
+              Payment must be received by {longDate(paymentDeadline(values.dueDate, ordering.paymentPolicyDays ?? DEFAULT_PAYMENT_DAYS))}. Unpaid orders will be canceled and cannot be fulfilled.
+            </Text>
+          )}
           <Text size="sm" c="dimmed" className={classes.wrap}>
             {values.name.trim()} · {[values.email.trim(), values.phone.trim()].filter(Boolean).join(' · ')}
           </Text>
@@ -480,6 +493,10 @@ function downloadCalendar(text: string) {
 
 function Sent({ data, sent, values, drop }: { data: StorefrontData; sent: OrderSubmitData; values: RequestValues; drop: PublicDrop | null }) {
   const place = values.fulfillment === 'delivery' ? values.address.trim() : data.ordering.pickupAddress;
+  const payable = sent.total !== null && sent.total > 0;
+  const next = payable
+    ? 'Please pay the full amount now. Your order is confirmed only after the baker verifies payment.'
+    : 'The baker will confirm the price before asking you to pay.';
   if (drop) {
     return (
       <Stack gap="md">
@@ -488,16 +505,15 @@ function Sent({ data, sent, values, drop }: { data: StorefrontData; sent: OrderS
           Thank you! Your order number is <strong>{sent.orderNumber}</strong>. Pickup is {longDate(drop.pickupDate)}.
         </Text>
         <Text>
-          {data.shop.name} will review your order and get back to you
-          {values.email.trim() ? ' by email' : values.phone.trim() ? ' by phone' : ''}.
+          {next}
         </Text>
         {sent.orderToken && (
           <Stack gap={4}>
             <Button component={Link} to={`/#/i/${sent.orderToken}`} size="lg" w="fit-content">
-              View your order
+              {payable ? 'Pay now' : 'View your order'}
             </Button>
             <Text size="sm" c="dimmed">
-              Bookmark that page or save its link. Payment will be available after the baker sends your invoice.
+              Bookmark that page or save its link to return to your order.
             </Text>
           </Stack>
         )}
@@ -508,8 +524,7 @@ function Sent({ data, sent, values, drop }: { data: StorefrontData; sent: OrderS
     <Stack gap="md">
       <Title order={1}>Order sent</Title>
       <Text>
-        Thank you! {data.shop.name} will review your order and get back to you
-        {values.email.trim() ? ' by email' : values.phone.trim() ? ' by phone' : ''}.
+        Thank you! {next}
       </Text>
       {sent.orderNumber && (
         <Text>
@@ -519,7 +534,7 @@ function Sent({ data, sent, values, drop }: { data: StorefrontData; sent: OrderS
       {sent.orderToken && (
         <Stack gap={4}>
           <Button component={Link} to={`/#/i/${sent.orderToken}`} w="fit-content">
-            View your order
+            {payable ? 'Pay now' : 'View your order'}
           </Button>
           <Text size="sm" c="dimmed">
             Bookmark that page or save its link: it shows your order and lets you pay or cancel.

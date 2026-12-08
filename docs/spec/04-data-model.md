@@ -54,11 +54,17 @@
 
 ### Status model
 
-`Request` (customer submitted, not approved) → `Pending Deposit` (invoice sent, deposit not received) → `Confirmed` (deposit received) → `Paid` (balance cleared) → `Complete` (handed off). `Canceled` can be set from any status and releases reserved stock and capacity.
+`Request` (not verified fully paid) → `Paid` (recorded Payments cover a known positive total) → `Complete` (handed off). `Canceled` releases reserved stock and capacity, once. This owner-approved policy (PAY-WORKFLOW-01, D-184) replaces review-before-invoice, including for drops and test orders.
 
-Every new storefront order, including drops and test orders, starts as `Request` with no invoice sent. The baker reviews it and taps **Send invoice** to move it to Open and make payment available. Drops still use their own pickup day and require the full amount after approval; they never skip review (D-175). Existing orders are not reset.
+Every new storefront order starts as `Request`; a known positive total immediately issues the full-balance invoice and **Pay now** link. Custom/unpriced and zero-dollar work stays unresolved until the baker prices or otherwise resolves it. No Pay Later control. Sending an invoice or reporting payment never proves payment. The baker checks the receiving account and records the actual amount; partial payments remain Requests.
 
-**Automatic transitions:** payments reaching `deposit_required` move `Pending Deposit` to `Confirmed`; payments reaching `total` move the order to `Paid`. If `deposit_mode` is `none`, sending an invoice goes straight to `Confirmed`. The baker can always override a status. `balance_due = total - amount_paid`, recomputed by the server on every change.
+**Payment authority:** sum actual Payments, not cached `amount_paid` or a stored status. Removing money or raising an unfinished order's total beyond coverage returns it to Request. No override may mark unpaid work Paid or Complete. Legacy Pending Deposit/Confirmed values remain readable but unfinished underpaid records appear in Requests. Preserve Complete/Canceled history; underpaid historical Complete orders are excluded from production and calendar outputs. No bulk rewrite of old rows or deposit settings.
 
-**Open orders** (used by printing and the default Orders list) = `Pending Deposit`, `Confirmed` and `Paid`. `Request` is included only when the baker turns that toggle on.
+**Open orders** = verified, fully paid unfinished work. Printing, Bake List, fulfillment calendar events, delivery routes, pickup reminders and automatic completion all require full positive payment. Requests cannot be added to production reports.
+
+**Payment deadline:** `payment_policy_days` is a whole number 0–365, default 3. Save `payment_due_date` on each new order, calculated in shop-calendar days before pickup/delivery. The whole deadline day is available in the shop timezone; checkout closes afterward, including drops, even with stock left. Later policy or pickup-date edits do not move an existing deadline. Only an explicit order-deadline edit changes it, clearing `payment_reminded_at` and `payment_overdue_alerted_at`. Legacy blanks stay blank until explicitly assigned.
+
+**Overdue orders:** show a persistent admin warning and send a deduplicated owner email through the daily job. Check the payment account and cancel by hand; never auto-cancel or release stock on a timer. Customer copy: “Payment must be received by [date]. Unpaid orders will be canceled and cannot be fulfilled.” This does not promise automatic cancellation. Farmstand is unchanged.
+
+**Schema 16:** add Orders columns `payment_due_date`, `payment_reminded_at`, `payment_overdue_alerted_at` and Settings key `payment_policy_days`. Keep old deposit and balance-reminder fields as history. Additive setup preserves existing values and customized report tabs.
 

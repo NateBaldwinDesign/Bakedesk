@@ -393,6 +393,12 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
 
           <Section title="Due">
             <TextInput label="Due date" type="date" required {...form.getInputProps('dueDate')} />
+            <TextInput
+              label="Payment deadline"
+              type="date"
+              description="Changing this explicitly changes this order’s payment reminder. Changing the shop policy or pickup date does not move an agreed deadline. Leave blank on a new order to use the shop policy."
+              {...form.getInputProps('paymentDueDate')}
+            />
             {hint && (
               <Alert color={STATUS_COLOR.warning} p="xs">
                 <Text size="sm">{hint} You can still save it.</Text>
@@ -473,13 +479,9 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
                   />
                 ))}
                 <Row label="Total" value={formatCents(totals.total)} strong />
-                <Row label="Deposit needed" value={formatCents(totals.depositRequired)} />
               </Stack>
             )}
-            <Switch label="Set the deposit by hand" {...form.getInputProps('depositOn', { type: 'checkbox' })} />
-            {form.values.depositOn && (
-              <NumberInput label="Deposit" prefix="$" decimalScale={2} min={0} allowNegative={false} {...form.getInputProps('deposit')} />
-            )}
+            <Text size="sm">The full balance must be verified before fulfillment.</Text>
           </Section>
 
           <Section title="Notes">
@@ -514,21 +516,11 @@ function OrderForm({ shopId, editor, order }: { shopId: string; editor: EditorDa
             <Section title="Payment">
               <Radio.Group label="Payment so far" {...form.getInputProps('paidSoFar')}>
                 <Stack gap="sm" mt="xs">
-                  <Radio value="none" label="Nothing yet" description="You’ll send an invoice from the order page." />
-                  <Radio
-                    value="deposit"
-                    label="Deposit paid"
-                    disabled={!totals || totals.depositRequired <= 0}
-                    description={
-                      totals && totals.depositRequired > 0
-                        ? `Records the ${formatCents(totals.depositRequired)} deposit.`
-                        : 'This order has no deposit.'
-                    }
-                  />
+                  <Radio value="none" label="Nothing yet" description="It stays in Requests until you verify full payment." />
                   <Radio
                     value="full"
                     label="Paid in full"
-                    disabled={!totals}
+                    disabled={!totals || totals.total <= 0}
                     description={totals ? `Records ${formatCents(totals.total)}.` : 'Price every item first.'}
                   />
                 </Stack>

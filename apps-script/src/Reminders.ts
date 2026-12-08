@@ -9,11 +9,12 @@ import { boolCell } from '../../src/logic/sheetCells';
 import { ordersMarkRemindedPayload, type OrdersMarkRemindedData } from '../../src/logic/orderContracts';
 import { remindersDue, type ReminderKind, type ReminderSwitches } from '../../src/logic/reminders';
 import { balanceDue } from '../../src/logic/totals';
+import { paymentStatus } from '../../src/logic/payments';
 import { alertOwner } from './Alerts';
 import type { ShopEnv } from './Env';
 import { emailCustomer, emailLook, orderLink, reminderEmail } from './Notify';
-import { findOrder, orderRow, type OrderRow } from './Orders';
-import { writeOrder } from './Payments';
+import { findOrder, overdueOrder, verifiedOrders, type OrderRow } from './Orders';
+import { paidSoFar, writeOrder } from './Payments';
 import { shopToday } from './Schedule';
 import { readSettings } from './Settings';
 import { logLine, parsePayload, updateRow, type RowValues } from './Table';
@@ -41,6 +42,8 @@ function dueFor(env: ShopEnv, row: OrderRow, settings: Record<string, string>): 
       invoiceSent: row.invoice_sent_at !== '',
       balanceRemindedAt: row.balance_reminded_at,
       pickupRemindedAt: row.pickup_reminded_at,
+      paymentDueDate: row.payment_due_date,
+      paymentRemindedAt: row.payment_reminded_at,
     },
     shopToday(env, settings),
     env.now(),
@@ -53,7 +56,7 @@ export const textReminders = (env: ShopEnv, row: OrderRow, settings: Record<stri
   hasEmail(row) ? [] : dueFor(env, row, settings);
 
 const stamps = (kinds: readonly ReminderKind[], now: string): RowValues<'Orders'> => ({
-  ...(kinds.includes('balance') ? { balance_reminded_at: now } : {}),
+  ...(kinds.includes('balance') ? { payment_reminded_at: now } : {}),
   ...(kinds.includes('pickup') ? { pickup_reminded_at: now } : {}),
 });
 
@@ -62,17 +65,14 @@ export interface ReminderRun {
   waiting: number;
 }
 
-/** BK-01: Paid and Confirmed orders whose date has passed become Complete. Returns how many changed. */
+/** Only verified, fully paid past orders become Complete. Returns how many changed. */
 export function runAutoComplete(env: ShopEnv): number {
   return env.withLock((): number => {
     const today = shopToday(env, readSettings(env));
     const numbers: string[] = [];
-    for (const raw of env.tabs.readRows('Orders')) {
-      const parsed = orderRow.safeParse(raw);
-      if (!parsed.success) continue;
-      const row = parsed.data;
+    for (const row of verifiedOrders(env).rows) {
       if (row.is_test) continue;
-      if (!completesToday({ status: row.status, dueDate: row.due_date }, today)) continue;
+      if (!completesToday({ status: row.status, dueDate: row.due_date, total: row.total, amountPaid: row.amount_paid ?? 0 }, today)) continue;
       writeOrder(env, row, 'Complete');
       numbers.push(row.order_number);
     }
@@ -86,15 +86,13 @@ export function runAutoComplete(env: ShopEnv): number {
 
 /** Run by the daily trigger at 8 am: emails every reminder due today, once. */
 export function runReminders(env: ShopEnv): ReminderRun {
+  const look = emailLook(env, readSettings(env));
   const result = env.withLock((): ReminderRun => {
     const run: ReminderRun = { sent: 0, waiting: 0 };
     const settings = readSettings(env);
-    const look = emailLook(env, settings);
     const site = (settings.site_url ?? '').trim();
-    for (const raw of env.tabs.readRows('Orders')) {
-      const parsed = orderRow.safeParse(raw);
-      if (!parsed.success || !hasEmail(parsed.data)) continue;
-      const row = parsed.data;
+    for (const row of verifiedOrders(env).rows) {
+      if (!hasEmail(row)) continue;
       const kinds = dueFor(env, row, settings);
       if (kinds.length === 0) continue;
       if (env.mail.remainingQuota() <= EMAIL_RESERVE) {
@@ -106,6 +104,7 @@ export function runReminders(env: ShopEnv): ReminderRun {
         customerName: row.customer_name,
         orderNumber: row.order_number,
         dueDate: row.due_date ?? '',
+        paymentDueDate: row.payment_due_date,
         delivery: row.fulfillment.toLowerCase() === 'delivery',
         pickup: kinds.includes('pickup'),
         balance: kinds.includes('balance') ? balance : null,
@@ -118,7 +117,24 @@ export function runReminders(env: ShopEnv): ReminderRun {
     return run;
   });
   if (result.waiting > 0) alertOwner(env, { kind: 'remindersWaiting', count: result.waiting });
+  alertOverduePayments(env);
   return result;
+}
+
+/** Separate from customer reminders: once successfully emailed, the persistent admin warning remains. */
+export function alertOverduePayments(env: ShopEnv): void {
+  const look = emailLook(env, readSettings(env));
+  env.withLock(() => {
+    const today = shopToday(env, readSettings(env));
+    for (const row of verifiedOrders(env).rows) {
+      if (!overdueOrder(row, today) || row.payment_overdue_alerted_at !== '') continue;
+      const result = alertOwner(env, {
+        kind: 'paymentOverdue', orderId: row.order_id, orderNumber: row.order_number,
+        customerName: row.customer_name, deadline: row.payment_due_date ?? '',
+      }, look);
+      if (result.email === 'sent') updateRow(env, 'Orders', 'order_id', row.order_id, { payment_overdue_alerted_at: env.now().toISOString() });
+    }
+  });
 }
 
 /** orders.markReminded: the baker texted this order's reminders, so it stops showing "Needs reminder". */
@@ -126,7 +142,9 @@ export function markReminded(payload: unknown, env: ShopEnv): OrdersMarkReminded
   const { orderId } = parsePayload(ordersMarkRemindedPayload, payload);
   return env.withLock(() => {
     const settings = readSettings(env);
-    const row = findOrder(env, orderId);
+    const found = findOrder(env, orderId);
+    const paid = paidSoFar(env, orderId);
+    const row = { ...found, amount_paid: paid, status: paymentStatus(found.status, found.total, paid) };
     const kinds = dueFor(env, row, settings);
     if (kinds.length > 0) updateRow(env, 'Orders', 'order_id', row.order_id, stamps(kinds, env.now().toISOString()));
     return { needsReminder: [] };

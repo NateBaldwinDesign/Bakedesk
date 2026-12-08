@@ -86,7 +86,6 @@ const signedMoney = (cents: number) => (cents < 0 ? `−${formatCents(-cents)}` 
 
 function Items({ invoice }: { invoice: InvoiceData }) {
   const { order } = invoice;
-  const hasDeposit = order.invoiceSent && order.depositRequired !== null && order.depositRequired > 0;
   return (
     <Stack gap="xs" component="section" aria-label="Your items">
       <Title order={2}>Your items</Title>
@@ -106,7 +105,6 @@ function Items({ invoice }: { invoice: InvoiceData }) {
         <Row key={`${adjustment.name}-${index}`} label={adjustment.name} value={signedMoney(adjustment.amount)} />
       ))}
       <Row label={order.invoiceSent ? 'Total' : 'Estimated total'} value={money(order.total)} strong />
-      {hasDeposit && <Row label="Deposit" value={formatCents(order.depositRequired ?? 0)} />}
       {order.amountPaid > 0 && <Row label="Paid so far" value={formatCents(order.amountPaid)} />}
       {order.amountPaid > 0 && order.balanceDue !== null && <Row label="Balance" value={formatCents(order.balanceDue)} strong />}
     </Stack>
@@ -148,7 +146,7 @@ function MarkSent({ shopId, token, invoice }: { shopId: string; token: string; i
 
   if (invoice.order.customerMarkedPaid) {
     return (
-      <Alert color={STATUS_COLOR.info} title="Thanks for paying" role="status">
+      <Alert color={STATUS_COLOR.info} title="Payment reported - awaiting verification" role="status">
         We’re waiting for {invoice.shop.name} to confirm your payment.
       </Alert>
     );
@@ -204,12 +202,21 @@ function MarkSent({ shopId, token, invoice }: { shopId: string; token: string; i
 function Pay({ shopId, token, invoice }: { shopId: string; token: string; invoice: InvoiceData }) {
   const { amountDue, order } = invoice;
   if (amountDue === null || amountDue <= 0) return null;
-  const isDeposit = order.depositRequired !== null && order.amountPaid < order.depositRequired;
+  if (order.paymentOverdue) {
+    return (
+      <Stack gap="sm" component="section" aria-label="Pay">
+        <Alert color={STATUS_COLOR.warning} title="Payment deadline passed">
+          Please contact {invoice.shop.name} before sending a payment. If you already paid, let us know below so we can check it. Your order is not confirmed.
+        </Alert>
+        <MarkSent shopId={shopId} token={token} invoice={invoice} />
+      </Stack>
+    );
+  }
   const note = `${invoice.shop.name} order ${order.orderNumber}`;
   return (
     <Stack gap="sm" component="section" aria-label="Pay">
       <Title order={2}>
-        {isDeposit ? 'Deposit due' : 'Amount due'}: {formatCents(amountDue)}
+        Amount due: {formatCents(amountDue)}
       </Title>
       {invoice.paymentMethods.length > 0 || invoice.cashNote !== '' ? (
         <>
@@ -315,6 +322,12 @@ function OrderPage({ shopId, token, invoice }: { shopId: string; token: string; 
             {shop.name} will check it and send your invoice. Prices here are an estimate until then.
           </Alert>
         )}
+        {order.paymentDueDate && order.status !== 'Canceled' && order.status !== 'Complete' && order.status !== 'Paid' && (
+          <Text size="sm">
+            Payment must be received by {longDate(order.paymentDueDate)}. Unpaid orders will be canceled and cannot be fulfilled.
+          </Text>
+        )}
+        {!order.paymentDueDate && order.status === 'Request' && <Text size="sm">Payment deadline not set. Please check with {shop.name}.</Text>}
       </Stack>
       <Stack gap={4} component="section" aria-label="When and where">
         <Title order={2}>{order.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}</Title>

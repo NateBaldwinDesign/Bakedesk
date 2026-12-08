@@ -392,20 +392,31 @@ export const build = (look: EmailLook, subject: string, layout: Layout): EmailCo
 
 /* ---------- Customer emails (P5-T04, P6-T02) ---------- */
 
+interface PaymentEmailPolicy {
+  paymentDueDate?: string | null;
+  paymentOverdue?: boolean;
+}
+
+function paymentPolicyText(facts: PaymentEmailPolicy): string {
+  if (facts.paymentOverdue) return ' Payment is overdue. Please contact us before sending a new payment. Unpaid orders cannot be fulfilled.';
+  return facts.paymentDueDate ? ` Payment must be received by ${longDay(facts.paymentDueDate)}. Unpaid orders will be canceled and cannot be fulfilled.` : '';
+}
+
 export function invoiceEmail(
   look: EmailLook,
-  facts: { customerName: string; orderNumber: string; total: number; amountDue: number | null; dueDate: string | null; link: string },
+  facts: { customerName: string; orderNumber: string; total: number; amountDue: number | null; dueDate: string | null; link: string } & PaymentEmailPolicy,
 ): EmailContent {
   const due = facts.amountDue !== null && facts.amountDue > 0;
+  const payable = due && !facts.paymentOverdue;
   return build(look, `Invoice ${facts.orderNumber}`, {
     greeting: `Hi ${facts.customerName},`,
-    intro: `Here’s your invoice for order ${facts.orderNumber}.${due ? ' You can pay from your order page.' : ''}`,
+    intro: `Here’s your invoice for order ${facts.orderNumber}.${payable ? ' You can pay from your order page.' : ''}${due ? paymentPolicyText(facts) : ''}`,
     rows: [
       ...(facts.dueDate ? [['For', longDay(facts.dueDate)] as [string, string]] : []),
       ['Total', money(facts.total)],
-      ...(due ? [['Due now', money(facts.amountDue ?? 0)] as [string, string]] : []),
+      ...(due ? [[facts.paymentOverdue ? 'Still due' : 'Due now', money(facts.amountDue ?? 0)] as [string, string]] : []),
     ],
-    button: due ? 'View and pay' : 'View your order',
+    button: payable ? 'View and pay' : 'View your order',
     link: facts.link,
     signoff: look.signoff,
   });
@@ -431,37 +442,39 @@ export function paymentEmail(
 /** After the baker edits an order whose invoice was sent (OR-04): what changed, then the new total and what's due. */
 export function updatedInvoiceEmail(
   look: EmailLook,
-  facts: { customerName: string; orderNumber: string; changes: [string, string][]; total: number; amountDue: number | null; link: string },
+  facts: { customerName: string; orderNumber: string; changes: [string, string][]; total: number; amountDue: number | null; link: string } & PaymentEmailPolicy,
 ): EmailContent {
   const due = facts.amountDue !== null && facts.amountDue > 0;
   return build(look, `Updated invoice ${facts.orderNumber}`, {
     greeting: `Hi ${facts.customerName},`,
-    intro: `We updated your order ${facts.orderNumber}. Here’s what changed:`,
+    intro: `We updated your order ${facts.orderNumber}. Here’s what changed:${due ? paymentPolicyText(facts) : ''}`,
     rows: [
       ...facts.changes,
       ['New total', money(facts.total)],
-      ...(due ? [['Due now', money(facts.amountDue ?? 0)] as [string, string]] : []),
+      ...(due ? [[facts.paymentOverdue ? 'Still due' : 'Due now', money(facts.amountDue ?? 0)] as [string, string]] : []),
     ],
-    button: due ? 'View and pay' : 'View your order',
+    button: due && !facts.paymentOverdue ? 'View and pay' : 'View your order',
     link: facts.link,
     signoff: look.signoff,
   });
 }
 
-/** Sent as soon as a customer's order request or drop order arrives (REQ-EMAIL-01): the baker reviews it before invoicing. */
+/** Payment is offered immediately; only the baker's recorded payment confirms the order. */
 export function requestReceivedEmail(
   look: EmailLook,
-  facts: { customerName: string; orderNumber: string; dueDate: string; items: { qty: number; text: string }[]; total: number | null; link: string },
+  facts: { customerName: string; orderNumber: string; dueDate: string; paymentDueDate?: string; items: { qty: number; text: string }[]; total: number | null; link: string },
 ): EmailContent {
-  return build(look, `Order request received ${facts.orderNumber}`, {
+  const payable = facts.total !== null && facts.total > 0;
+  return build(look, `Order received ${facts.orderNumber}`, {
     greeting: `Hi ${facts.customerName},`,
-    intro: `We got your order request ${facts.orderNumber}. Thank you! We’ll look it over and send your invoice. You don’t need to pay anything yet.`,
+    intro: `We got your order ${facts.orderNumber}. Thank you! ${payable ? 'Please pay the full amount using your private order link. Your order is confirmed only after we verify payment.' : 'We’ll confirm the price before asking you to pay.'}${paymentPolicyText(facts)}`,
     rows: [
       ['For', longDay(facts.dueDate)],
       ...facts.items.map((item): [string, string] => ['Item', `${item.qty} × ${item.text}`]),
-      ['Estimated total', facts.total === null ? 'We’ll confirm the price' : money(facts.total)],
+      ['Total', facts.total === null ? 'We’ll confirm the price' : money(facts.total)],
+      ...(facts.paymentDueDate ? [['Payment due', longDay(facts.paymentDueDate)] as [string, string]] : []),
     ],
-    button: 'View your order',
+    button: payable ? 'Pay now' : 'View your order',
     link: facts.link,
     signoff: look.signoff,
   });
@@ -470,14 +483,14 @@ export function requestReceivedEmail(
 /** When the customer tapped "I sent payment" but it never arrived (OR-03). */
 export function paymentNotReceivedEmail(
   look: EmailLook,
-  facts: { customerName: string; orderNumber: string; amountDue: number | null; link: string },
+  facts: { customerName: string; orderNumber: string; amountDue: number | null; link: string } & PaymentEmailPolicy,
 ): EmailContent {
   const due = facts.amountDue !== null && facts.amountDue > 0;
   return build(look, `Payment not received yet ${facts.orderNumber}`, {
     greeting: `Hi ${facts.customerName},`,
-    intro: `Thanks for letting us know you sent a payment for order ${facts.orderNumber}. It hasn’t arrived yet. Please check that it went through, or reply to this email if you think it did.`,
+    intro: `Thanks for letting us know you sent a payment for order ${facts.orderNumber}. It hasn’t arrived yet. Please check that it went through, or reply to this email if you think it did.${due ? paymentPolicyText(facts) : ''}`,
     rows: due ? [['Still due', money(facts.amountDue ?? 0)]] : [],
-    button: 'View and pay',
+    button: facts.paymentOverdue ? 'View your order' : 'View and pay',
     link: facts.link,
     signoff: look.signoff,
   });
@@ -486,10 +499,11 @@ export function paymentNotReceivedEmail(
 /** A reminder before the order date (P6-T02): the pickup or delivery tomorrow, the balance still owed, or both. */
 export function reminderEmail(
   look: EmailLook,
-  facts: { customerName: string; orderNumber: string; dueDate: string; delivery: boolean; pickup: boolean; balance: number | null; link: string },
+  facts: { customerName: string; orderNumber: string; dueDate: string; paymentDueDate?: string | null; delivery: boolean; pickup: boolean; balance: number | null; link: string },
 ): EmailContent {
   const day = longDay(facts.dueDate);
-  const rows: [string, string][] = [['For', day], ...(facts.balance === null ? [] : [['Balance due', money(facts.balance)] as [string, string]])];
+  const rows: [string, string][] = [['For', day], ...(facts.balance === null ? [] : [['Balance due', money(facts.balance)] as [string, string]]),
+    ...(facts.paymentDueDate && !facts.pickup ? [['Payment due', longDay(facts.paymentDueDate)] as [string, string]] : [])];
   const layout = {
     greeting: `Hi ${facts.customerName},`,
     rows,
@@ -504,9 +518,9 @@ export function reminderEmail(
       intro: `Just a reminder: your order ${facts.orderNumber} will be ${ready} tomorrow, ${day}.`,
     });
   }
-  return build(look, `Balance due ${facts.orderNumber}`, {
+  return build(look, `Payment due ${facts.orderNumber}`, {
     ...layout,
-    intro: `Your order ${facts.orderNumber} is coming up on ${day}. There’s still a balance to pay.`,
+    intro: `Payment for order ${facts.orderNumber} must be received${facts.paymentDueDate ? ` by ${longDay(facts.paymentDueDate)}` : ''}. Unpaid orders will be canceled and cannot be fulfilled. If you already sent payment, please let us know through your order page so we can check it.`,
   });
 }
 
@@ -520,7 +534,7 @@ const SAMPLE_LINK = '#';
 export function previewEmail(look: EmailLook, sample: EmailSample, link = SAMPLE_LINK): EmailContent {
   switch (sample) {
     case 'invoice':
-      return invoiceEmail(look, { customerName: 'Sam Rivera', orderNumber: '2026-0006', total: 4200, amountDue: 2100, dueDate: '2026-12-19', link });
+      return invoiceEmail(look, { customerName: 'Sam Rivera', orderNumber: '2026-0006', total: 4200, amountDue: 4200, dueDate: '2026-12-19', paymentDueDate: '2026-12-16', link });
     case 'alert':
       return build(look, 'New order request 2026-0006 for Saturday, December 19', {
         greeting: '',

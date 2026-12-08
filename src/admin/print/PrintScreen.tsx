@@ -55,7 +55,6 @@ export function PrintScreen() {
   const today = todayDate();
   const [preset, setPreset] = useState<DatePreset>(linked ? 'custom' : 'today');
   const [custom, setCustom] = useState({ from: linked?.from ?? today, to: isDate(linked?.to ?? null) ? (linked?.to ?? today) : (linked?.from ?? today) });
-  const [includeRequests, setIncludeRequests] = useState(false);
   const [includeComplete, setIncludeComplete] = useState(false);
   const [options, setOptions] = useState<SheetOptions>({ groupByDay: true, contact: true, balance: true, internalNotes: false });
   const [reportKind, setReportKind] = useState<Report>('orders');
@@ -74,7 +73,7 @@ export function PrintScreen() {
   const multiDay = range.from !== range.to;
   const bakeOptions: BakeListOptions = { ...bakeSwitches, splitByDay: multiDay && (splitChoice ?? true) };
 
-  const filter = { ...range, includeRequests, includeComplete };
+  const filter = { ...range, includeComplete };
   const report = orders.data ? openOrdersReport(orders.data.orders, filter) : null;
   const categories = useMemo(
     () => (goods.data?.categories ?? []).map((category, index) => ({ ...category, sort: index })),
@@ -132,7 +131,6 @@ export function PrintScreen() {
         </Stack>
 
         <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
-          <Switch label="Include requests" checked={includeRequests} onChange={(event) => setIncludeRequests(event.currentTarget.checked)} />
           <Switch label="Include complete" checked={includeComplete} onChange={(event) => setIncludeComplete(event.currentTarget.checked)} />
           {bake ? (
             <>

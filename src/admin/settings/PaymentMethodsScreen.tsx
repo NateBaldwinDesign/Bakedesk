@@ -1,4 +1,4 @@
-import { Alert, Button, Radio, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { ApiError, friendlyError } from '../../api/client';
 import { EditPage } from '../../components/EditPage';
@@ -10,23 +10,9 @@ import { BackToMore } from './BackToMore';
 import { useInstantSettings, useShopSettings } from './settingsApi';
 import { showInstantSaved } from '../../components/savedToast';
 import { BakeryLoader } from '../../components/BakeryLoader';
+import { paymentPolicyDays, MAX_PAYMENT_DAYS } from '../../logic/paymentDeadline';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
-
-type DepositMode = 'percent' | 'flat' | 'none';
-const asMode = (value: string | undefined): DepositMode => (value === 'flat' || value === 'none' ? value : 'percent');
-
-/** Plain-English check of the deposit; the shop script checks it again on save. */
-export function depositProblem(mode: DepositMode, value: string): string | null {
-  if (mode === 'none') return null;
-  const text = value.trim().replace(/^\$/, '');
-  const number = Number(text);
-  if (text === '' || !Number.isFinite(number) || number < 0) {
-    return mode === 'percent' ? 'Use a percent from 0 to 100.' : 'Use a dollar amount like 25 or 25.50.';
-  }
-  if (mode === 'percent') return number <= 100 ? null : 'Use a percent from 0 to 100.';
-  return /^\d+(\.\d{1,2})?$/.test(text) ? null : 'Use a dollar amount like 25 or 25.50.';
-}
 
 const LINK_FIELDS = [
   { field: 'venmo', method: 'venmo', label: 'Venmo username', name: 'Venmo', placeholder: '@yourname' },
@@ -39,8 +25,7 @@ function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   const values = data.settings;
   const form = useForm({
     initialValues: {
-      depositMode: asMode(values.deposit_mode),
-      depositValue: values.deposit_value ?? '',
+      paymentDays: String(paymentPolicyDays(values.payment_policy_days)),
       venmo: values.venmo_handle ?? '',
       cashapp: values.cashapp_cashtag ?? '',
       paypal: values.paypal_handle ?? '',
@@ -49,7 +34,7 @@ function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       cash: values.cash_note ?? '',
     },
     validate: {
-      depositValue: (value, all) => depositProblem(all.depositMode, value),
+      paymentDays: (value) => value.trim() !== '' && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= MAX_PAYMENT_DAYS ? null : 'Use a whole number from 0 to 365.',
     },
   });
 
@@ -57,8 +42,7 @@ function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
     form.resetDirty(entered);
     void saveSettings(
       {
-        deposit_mode: entered.depositMode,
-        deposit_value: entered.depositValue.trim().replace(/^\$/, ''),
+        payment_policy_days: entered.paymentDays.trim(),
         venmo_handle: entered.venmo.trim(),
         cashapp_cashtag: entered.cashapp.trim(),
         paypal_handle: entered.paypal.trim(),
@@ -70,7 +54,6 @@ function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
     );
     showInstantSaved('Payment settings saved');
   };
-  const mode = form.values.depositMode;
 
   return (
     <PaymentPage
@@ -84,30 +67,16 @@ function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       <Stack gap="section">
         <Stack gap="sm">
           <Title order={2} size="h4">
-            Deposit
+            Full payment before fulfillment
           </Title>
-          <Radio.Group
-            label="How much to ask for up front"
-            description="Used for new invoices. Orders you’ve already priced keep their deposit."
-            {...form.getInputProps('depositMode')}
-          >
-            <Stack gap="xs" mt="xs">
-              <Radio value="percent" label="Percent of the total" />
-              <Radio value="flat" label="Flat amount" />
-              <Radio value="none" label="No deposit" />
-            </Stack>
-          </Radio.Group>
-          {mode !== 'none' && (
-            <TextInput
-              key={mode}
-              label={mode === 'percent' ? 'Deposit percent' : 'Deposit amount'}
-              inputMode="decimal"
-              leftSection={mode === 'flat' ? '$' : undefined}
-              rightSection={mode === 'percent' ? '%' : undefined}
-              maxLength={10}
-              {...form.getInputProps('depositValue')}
-            />
-          )}
+          <Text size="sm">Customers pay the full amount. Check your payment account, then record what arrived. Only fully paid orders appear in Open.</Text>
+          <TextInput
+            label="Payment due (days before pickup or delivery)"
+            description="New orders only; existing deadlines stay the same. A reminder goes the day before payment is due. Overdue orders need your check and cancellation."
+            inputMode="numeric"
+            maxLength={3}
+            {...form.getInputProps('paymentDays')}
+          />
         </Stack>
 
         <Stack gap="sm">
@@ -115,7 +84,7 @@ function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
             Payment methods
           </Title>
           <Text size="sm" c="dimmed">
-            Customers see these on their order page once you send the invoice. Leave a box blank to hide that method.
+            Customers see these immediately on a priced order. Leave a box blank to hide that method. Existing provider fees may still apply.
           </Text>
           {LINK_FIELDS.map(({ field, method, label, name, placeholder }) => {
             const entered = form.values[field].trim();
@@ -141,13 +110,13 @@ function PaymentForm({ shopId, data }: { shopId: string; data: SettingsData }) {
           />
           <TextInput
             label="Cash"
-            description="How customers can pay in cash, for example “Cash at pickup”. Leave blank if you don’t take cash."
+            description="Explain how to pay before the payment deadline. Cash at pickup does not meet advance payment. Leave blank if you don’t take cash."
             maxLength={200}
             {...form.getInputProps('cash')}
           />
           <Textarea
             label="Payment notes"
-            description="Shown to customers with the payment methods, for example when deposits are refundable."
+            description="Shown to customers with the payment methods, for example your payment reference or refund policy."
             autosize
             minRows={3}
             maxLength={1000}
@@ -164,13 +133,13 @@ function PaymentPage(props: Pick<Parameters<typeof EditPage>[0], 'save' | 'feedb
     <EditPage
       back={<BackToMore />}
       title="Payment methods"
-      description="The deposit you ask for, and how customers can pay you."
+      description="When full payment is due, and how customers can pay you."
       {...props}
     />
   );
 }
 
-/** Deposit and payment methods (plan Section 8, P5-T03 part 2). */
+/** Full-payment policy and payment methods (plan Section 8). */
 export function PaymentMethodsScreen() {
   const { shopId } = useAdminContext();
   const settings = useShopSettings(shopId);

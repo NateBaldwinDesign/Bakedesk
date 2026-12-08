@@ -34,6 +34,16 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### PAY-WORKFLOW-01 Payment before fulfillment - done locally
+- **Goal:** immediate Pay now for known positive totals; unpaid work remains Requests and only verified full payment qualifies for Open, production or fulfillment.
+- **Spec files:** Sections 4, 6, 8, 9 and 10; D-184; owner-approved replacements for K1/K2/K14 and tightening K11.
+- **Skills:** shared-logic-tdd, apps-script-endpoint, sheet-schema-change, storefront-and-invoice, mantine-ui, admin-screen, print-report, security-review, onboarding-docs, release-and-report.
+- **Files:** shared payment/deadline/report/email rules and contracts; order/payment/reminder/settings/script handlers; customer/admin/print views; regression tests, schema, versions and related docs.
+- **Acceptance met:** immediate full-balance instructions without Pay Later; ledger-backed full verification; partial/false claims stay Requests; guarded repricing/removal/status changes; saved 3-day default deadlines preserved until explicitly edited; inclusive shop-time cutoff including drops; one reminder with success-only stamps/retries; persistent overdue warning and deduplicated owner alert; manual cancellation only, stock released once. Unpriced/zero work unresolved. Paid-only production/calendar/routes/completion. Farmstand, legacy history and private links preserved.
+- **Rollout:** script/minimum 0.84.0, schema 16; coordinate site/script while paused, run additive setup, review legacy deadlines. Old customized Sheet reports are preserved and must be explicitly refreshed by the owner; use Print Center meanwhile.
+- **Verification:** full `npm run verify` passed: 175 test files, 2,179 tests, typecheck, lint (one unrelated existing warning), color/package checks, script/site builds and all unchanged bundle budgets. Project security checklist completed in the session report. No browser/device/live-account operation, new dependency/service, commit, push or deployment.
+- **Human check:** use the Setup update guide; inspect real payment-app handoffs, saved dates, partial/full verification, overdue/cancel stock, customer/owner emails and paid-only reports on desktop and iPhone Safari/Home Screen in light/dark and larger text. Check the new Sheet formulas in Google Sheets before production use.
+
 ### SF-FONT-01 Shadows Into Light Two for storefront eyebrows ✅ Done
 - **Goal:** replace Parisienne with Shadows Into Light Two on storefront eyebrows, including the shop hero and section labels.
 - **Spec files:** Section 10.1; D-150, D-183.

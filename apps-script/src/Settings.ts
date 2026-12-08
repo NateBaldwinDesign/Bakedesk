@@ -253,6 +253,7 @@ const RULES: Record<string, Rule> = {
   farmstand_goods_json: farmstandGoods,
   notify_email_on: yesNo,
   lead_time_days: wholeNumber(0, 365),
+  payment_policy_days: wholeNumber(0, 365),
   booking_horizon_months: wholeNumber(1, 24),
   max_orders_per_day: wholeNumber(1, 1000, true),
   deposit_mode: oneOf('percent', 'flat', 'none'),

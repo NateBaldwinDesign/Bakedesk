@@ -71,7 +71,7 @@ describe('runSetup', () => {
     const report = runSetup(env, '0.3.0');
     expect(report.createdTabs).toContain('Report: Open Orders');
     expect(report.createdTabs).not.toContain('Report: Bake List');
-    const [first, ...rest] = sheetReportCells('Report: Open Orders', { Orders: TABS.Orders, OrderItems: TABS.OrderItems });
+    const [first, ...rest] = sheetReportCells('Report: Open Orders', { Orders: TABS.Orders, OrderItems: TABS.OrderItems, Payments: TABS.Payments });
     expect(env.sheet.get('Report: Open Orders')).toEqual({ headers: first, rows: rest });
     expect(env.sheet.get('Report: Bake List')).toEqual({ headers: ['My own version'], rows: [] });
   });

@@ -17,6 +17,8 @@ export interface ReminderFacts {
   balanceRemindedAt: string;
   /** ISO time of the pickup reminder, or blank. */
   pickupRemindedAt: string;
+  paymentDueDate?: string | null;
+  paymentRemindedAt?: string;
 }
 
 export interface ReminderSwitches {
@@ -24,32 +26,28 @@ export interface ReminderSwitches {
   pickup: boolean;
 }
 
-/** Owner's choice: balance reminders start 2 days before the order date (D-067). */
-export const BALANCE_REMINDER_DAYS = 2;
-/** "At most once per 48 hours", less a little so the daily job a few seconds early still counts. */
-const BALANCE_REMINDER_GAP_MS = 46 * 60 * 60 * 1000;
-const REMINDED_STATUSES: readonly OrderStatus[] = ['Pending Deposit', 'Confirmed', 'Paid'];
-
-export function remindersDue(order: ReminderFacts, today: string, now: Date, switches: ReminderSwitches): ReminderKind[] {
+export function remindersDue(order: ReminderFacts, today: string, _now: Date, switches: ReminderSwitches): ReminderKind[] {
   const due = order.dueDate;
-  if (due === null || due < today || !REMINDED_STATUSES.includes(order.status)) return [];
+  if (due === null || due < today || order.status === 'Complete' || order.status === 'Canceled') return [];
   const kinds: ReminderKind[] = [];
-  const lastBalance = Date.parse(order.balanceRemindedAt);
+  const deadline = order.paymentDueDate;
   if (
     switches.balance &&
     order.invoiceSent &&
     (order.balanceDue ?? 0) > 0 &&
-    due <= addDays(today, BALANCE_REMINDER_DAYS) &&
-    (Number.isNaN(lastBalance) || now.getTime() - lastBalance >= BALANCE_REMINDER_GAP_MS)
+    deadline &&
+    today >= addDays(deadline, -1) &&
+    today <= deadline &&
+    !order.paymentRemindedAt
   ) {
     kinds.push('balance');
   }
-  if (switches.pickup && due === addDays(today, 1) && order.pickupRemindedAt === '') kinds.push('pickup');
+  if (switches.pickup && order.status === 'Paid' && order.balanceDue !== null && order.balanceDue <= 0 && due === addDays(today, 1) && order.pickupRemindedAt === '') kinds.push('pickup');
   return kinds;
 }
 
 /**
- * Why the baker might text a customer a reminder by hand (OR-02): the deposit isn't paid, money is still owed, the
+ * Why the baker might text a customer a reminder by hand (OR-02): payment isn't verified, money is still owed, the
  * order is due within 2 days, or its date passed while it's still open. Shown on the order page; nothing is saved.
  */
 export const TEXT_REMINDER_REASONS = ['unpaid', 'owes', 'soon', 'past'] as const;
@@ -64,11 +62,11 @@ export interface TextReminderFacts {
 export const TEXT_REMINDER_SOON_DAYS = 2;
 
 export function textReminderReasons(order: TextReminderFacts, today: string): TextReminderReason[] {
-  if (order.status === 'Request' || order.status === 'Canceled') return [];
+  if (order.status === 'Canceled') return [];
   const open = OPEN_STATUSES.includes(order.status);
   const due = order.dueDate;
   const reasons: TextReminderReason[] = [];
-  if (order.status === 'Pending Deposit') reasons.push('unpaid');
+  if (order.status === 'Pending Deposit' || order.status === 'Request') reasons.push('unpaid');
   else if ((order.balanceDue ?? 0) > 0) reasons.push('owes');
   if (open && due !== null && due >= today && due <= addDays(today, TEXT_REMINDER_SOON_DAYS)) reasons.push('soon');
   if (open && due !== null && due < today) reasons.push('past');

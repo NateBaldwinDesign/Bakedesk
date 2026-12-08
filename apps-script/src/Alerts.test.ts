@@ -101,7 +101,7 @@ describe('owner alerts (P6-T01)', () => {
     expect(email?.body).toContain('View the order');
     expect(email?.htmlBody).not.toContain('Open the order');
     if (dropName) {
-      expect(email?.body).toContain('Review the order and send an invoice when you’re ready.');
+      expect(email?.body).toContain('Verify the full payment before fulfillment.');
       expect(email?.htmlBody).not.toContain('invoice is ready');
     }
     expect(env.tabs.readRows('Orders')[0]?.status).toBe('Pending Deposit');

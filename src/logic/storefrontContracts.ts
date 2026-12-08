@@ -74,6 +74,7 @@ export const orderingSchema = z.object({
   deliveryOn: z.boolean(),
   /** Off: outside a drop, goods offer only Message to order (DR-01). Older scripts always took requests. */
   requestsOn: z.boolean().default(true),
+  paymentPolicyDays: z.number().int().min(0).max(365).optional(),
   termsText: z.string(),
   termsRequired: z.boolean(),
 });

@@ -4,6 +4,7 @@ import { askedQuestions, calendarFile, dayProblem, dropStartValues, photosAllowe
 
 const ordering: Ordering = {
   today: '2026-11-30',
+  paymentPolicyDays: 0,
   rules: { paused: false, leadTimeDays: 2, maxOrdersPerDay: 2, bookingHorizonMonths: 1, blockedDates: ['2026-12-10'] },
   booked: [
     { date: '2026-12-04', orders: 2, goods: {} },
@@ -54,6 +55,10 @@ const goods = [
 const item = (goodId: string, qty = 1) => ({ goodId, qty, itemNote: '' });
 
 describe('dayProblem', () => {
+  it('allows the entire payment deadline day and closes the next day without claiming stock sold out', () => {
+    expect(dayProblem('2026-12-03', { ...ordering, paymentPolicyDays: 3 }, goods, [item('pie')])).toBeNull();
+    expect(dayProblem('2026-12-02', { ...ordering, paymentPolicyDays: 3 }, goods, [item('pie')])).toMatch(/Ordering is closed/);
+  });
   it('follows the shop’s lead time, horizon, blocked days and daily limit', () => {
     const cart = [item('pie')];
     expect(dayProblem('2026-12-01', ordering, goods, cart)).toMatch(/can’t take/);

@@ -4,9 +4,10 @@ import { balanceOwed, completesToday } from './autoComplete';
 describe('completesToday (BK-01)', () => {
   const today = '2026-12-02';
 
-  it('completes Paid and Confirmed orders the day after their due date, or later', () => {
-    expect(completesToday({ status: 'Paid', dueDate: '2026-12-01' }, today)).toBe(true);
-    expect(completesToday({ status: 'Confirmed', dueDate: '2026-11-15' }, today)).toBe(true);
+  it('completes only Paid orders with full verified payment after the due date', () => {
+    expect(completesToday({ status: 'Paid', dueDate: '2026-12-01', total: 3000, amountPaid: 3000 }, today)).toBe(true);
+    expect(completesToday({ status: 'Confirmed', dueDate: '2026-11-15', total: 3000, amountPaid: 1000 }, today)).toBe(false);
+    expect(completesToday({ status: 'Paid', dueDate: '2026-12-01', total: 3000, amountPaid: 2999 }, today)).toBe(false);
   });
 
   it('waits until the due date has passed', () => {

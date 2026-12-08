@@ -69,6 +69,19 @@ afterEach(() => {
 });
 
 describe('Customer order page (P5-T03)', () => {
+  it('does not thank an unverified payment claim as if payment were received', async () => {
+    show(ok(invoice({ status: 'Request', customerMarkedPaid: true, paymentDueDate: '2026-12-21' })));
+    expect(await screen.findByText('Payment reported - awaiting verification')).toBeInTheDocument();
+    expect(screen.queryByText('Thanks for paying')).not.toBeInTheDocument();
+    expect(screen.getByText(/Payment must be received by Monday, December 21/)).toBeInTheDocument();
+  });
+
+  it('does not invite a new payment on an overdue order but can report an earlier payment', async () => {
+    show(ok(invoice({ status: 'Request', paymentOverdue: true, paymentDueDate: '2026-12-21' }, { paymentMethods: [] })));
+    expect(await screen.findByText('Payment deadline passed')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Pay with Venmo' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'I sent payment' })).toBeInTheDocument();
+  });
   it.each([
     ['light', undefined],
     ['dark', undefined],
@@ -84,7 +97,7 @@ describe('Customer order page (P5-T03)', () => {
     expect(within(items).getByText('−$4.00')).toBeInTheDocument();
     expect(within(items).getByText('Total')).toBeInTheDocument();
     const pay = screen.getByRole('region', { name: 'Pay' });
-    expect(within(pay).getByRole('heading', { name: 'Deposit due: $10.00' })).toBeInTheDocument();
+    expect(within(pay).getByRole('heading', { name: 'Amount due: $10.00' })).toBeInTheDocument();
     const venmo = within(pay).getByRole('link', { name: 'Pay with Venmo' });
     expect(venmo).toHaveAttribute('href', expect.stringContaining('venmo.com'));
     expect(venmo).toHaveAttribute('rel', 'noopener noreferrer');

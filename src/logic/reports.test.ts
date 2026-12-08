@@ -8,16 +8,27 @@ describe('openOrdersReport (Section 9.5)', () => {
   it('lists A, B and C by due date and time, with balances and a footer', () => {
     const report = openOrdersReport(seed.orders, range);
     expect(report.days.map((day) => [day.date, day.orders.map((o) => [o.orderId, o.balanceDue])])).toEqual([
-      ['2026-12-19', [['A', 2250], ['B', 3600]]],
+      ['2026-12-19', [['A', 0], ['B', 0]]],
       ['2026-12-20', [['C', 0]]],
     ]);
-    expect(report).toMatchObject({ orderCount: 3, balanceDue: 5850 });
+    expect(report).toMatchObject({ orderCount: 3, balanceDue: 0 });
   });
 
-  it('adds D when requests are included', () => {
+  it('never mixes unpaid requests into production, even for an old client requesting them', () => {
     const report = openOrdersReport(seed.orders, { ...range, includeRequests: true });
-    expect(report.days[1]?.orders.map((o) => o.orderId)).toEqual(['C', 'D']);
-    expect(report).toMatchObject({ orderCount: 4, balanceDue: 9450 });
+    expect(report.days[1]?.orders.map((o) => o.orderId)).toEqual(['C']);
+    expect(report).toMatchObject({ orderCount: 3, balanceDue: 0 });
+  });
+
+  it('rejects a Paid label without full positive payment, and preserves completed history outside production', () => {
+    const base = seed.orders[0]!;
+    const invalid = [
+      { ...base, amountPaid: base.total! - 1 },
+      { ...base, total: null },
+      { ...base, total: 0 },
+      { ...base, status: 'Complete' as const, amountPaid: 0 },
+    ];
+    expect(openOrdersReport(invalid, { ...range, includeComplete: true }).orderCount).toBe(0);
   });
 
   it('never includes canceled orders, and complete ones only when asked', () => {
@@ -63,9 +74,9 @@ describe('bakeList (Section 9.5)', () => {
     expect(list.total[0]?.unitLabel).toBe('dozen');
   });
 
-  it('includes requests when asked', () => {
+  it('does not add unpaid requests even when an old client asks', () => {
     const snick = bakeList(seed.orders, seed.goods, seed.categories, { ...range, includeRequests: true }).total[1];
-    expect(snick).toMatchObject({ name: 'Snickerdoodle Cookies', qty: 3, pieces: 36, orderCount: 2 });
+    expect(snick).toMatchObject({ name: 'Snickerdoodle Cookies', qty: 1, pieces: 12, orderCount: 1 });
   });
 
   it('groups variants and one-off lines ignoring case and extra spaces, joins notes, and drops zero totals', () => {

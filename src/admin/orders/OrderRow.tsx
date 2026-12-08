@@ -20,7 +20,7 @@ export function dueText(order: Pick<OrderSummary, 'dueDate' | 'dueTime'>): strin
 function balanceText(order: OrderSummary): string {
   if (order.balanceDue === null) return 'Not priced yet';
   if (order.status === 'Canceled') return 'Canceled';
-  return order.balanceDue > 0 ? `${formatCents(order.balanceDue)} due` : 'Paid in full';
+  return order.balanceDue > 0 ? `${formatCents(order.balanceDue)} due` : order.total !== null && order.total > 0 ? 'Paid in full' : 'Needs review';
 }
 
 export function OrderRow({ order }: { order: OrderSummary }) {
@@ -55,6 +55,10 @@ export function OrderRow({ order }: { order: OrderSummary }) {
               <Badge color={STATUS_COLOR.warning} variant="outline">
                 Says they paid
               </Badge>
+            )}
+            {order.paymentOverdue && <Badge color={STATUS_COLOR.error}>Payment overdue</Badge>}
+            {order.total !== null && order.balanceDue !== null && order.balanceDue > 0 && order.balanceDue < order.total && (
+              <Badge color={STATUS_COLOR.warning} variant="outline">Partly paid</Badge>
             )}
             {order.canceledByCustomer && (
               <Badge color={STATUS_COLOR.error} variant="outline">

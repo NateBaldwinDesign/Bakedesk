@@ -5,6 +5,7 @@ import { photoUrlFor as photoUrl } from '../../src/logic/drive';
 import { shopHeader } from '../../src/logic/headerLogo';
 import { heroIconsOf } from '../../src/logic/heroIcons';
 import { stockLeft } from '../../src/logic/availability';
+import { paymentPolicyDays } from '../../src/logic/paymentDeadline';
 import type { Drop } from '../../src/logic/dropContracts';
 import { boxAllergens, boxContentsOf, boxIngredientNames, startsLater } from '../../src/logic/boxes';
 import { dropGood, lockedGoodIds, showingDrop, testDrop, type ShowingDrop } from '../../src/logic/drops';
@@ -269,6 +270,7 @@ function ordering(env: ShopEnv, settings: Record<string, string>, test: boolean)
     pickupAddress: settings.default_pickup_address ?? '',
     deliveryOn: yes(settings.delivery_on),
     requestsOn: test || yes(settings.storefront_requests),
+    paymentPolicyDays: paymentPolicyDays(settings.payment_policy_days),
     termsText: settings.terms_text ?? '',
     termsRequired: yes(settings.terms_required),
   };

@@ -35,6 +35,8 @@ export const orderSummarySchema = z.object({
   /** Null until every line has a price. */
   total: cents.nullable(),
   balanceDue: cents.nullable(),
+  paymentDueDate: z.iso.date().nullable().optional(),
+  paymentOverdue: z.boolean().optional(),
   /** The customer tapped 'I sent payment'. */
   customerMarkedPaid: z.boolean(),
   /** The customer canceled it from their order page (D-060). Older scripts don't send it. */
@@ -52,6 +54,7 @@ export const ordersListDataSchema = z.object({
   orders: z.array(orderSummarySchema),
   /** Requests waiting for the baker, whatever the segment or search. */
   requestCount: z.number().int(),
+  overdueCount: z.number().int().optional(),
   /** More orders matched than ORDER_LIST_LIMIT. */
   truncated: z.boolean(),
   /** Plain-English notes about Orders rows the script couldn't read. */
@@ -100,6 +103,8 @@ export const orderDetailSchema = z.object({
   depositRequired: cents.nullable(),
   amountPaid: cents,
   balanceDue: cents.nullable(),
+  paymentDueDate: z.iso.date().nullable().optional(),
+  paymentOverdue: z.boolean().optional(),
   payments: z.array(
     z.object({ paymentId: z.string(), date: z.string().nullable(), amount: cents, method: z.string(), note: z.string() }),
   ),
@@ -247,6 +252,8 @@ export const ordersSavePayload = z.object({
     phone: z.string().trim().max(40, 'Keep the phone number under 40 characters.').default(''),
   }),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose the due date.'),
+  /** Omit to keep the agreed deadline; null explicitly leaves a legacy order without one. */
+  paymentDueDate: z.iso.date().nullable().optional(),
   dueTime: z.union([z.literal(''), z.string().regex(/^\d{2}:\d{2}$/, 'Use a time like 14:30.')]).default(''),
   fulfillment: z.enum(['pickup', 'delivery', 'shipping']).default('pickup'),
   address: z.string().trim().max(300, 'Keep the address under 300 characters.').default(''),

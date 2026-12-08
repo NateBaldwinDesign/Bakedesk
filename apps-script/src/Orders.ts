@@ -16,6 +16,9 @@ import {
 import { itemText } from '../../src/logic/printCenter';
 import { boolCell, dateCell, intCell, moneyCell, textCell, timeCell } from '../../src/logic/sheetCells';
 import { balanceDue } from '../../src/logic/totals';
+import { fullyPaid, paymentStatus } from '../../src/logic/payments';
+import { paymentOverdue } from '../../src/logic/paymentDeadline';
+import { shopToday } from './Schedule';
 import { ShopError, type ShopEnv } from './Env';
 import { textReminders } from './Reminders';
 import { readSettings } from './Settings';
@@ -58,6 +61,9 @@ export const orderRow = z.object({
   invoice_token: textCell,
   balance_reminded_at: textCell,
   pickup_reminded_at: textCell,
+  payment_due_date: z.string().default('').pipe(dateCell),
+  payment_reminded_at: z.string().default(''),
+  payment_overdue_alerted_at: z.string().default(''),
   drop_id: textCell,
   // Optional so orders still read before setup adds the column (TEST-01).
   is_test: z.string().optional().transform((text) => boolCell.safeParse(text ?? '').data ?? false),
@@ -85,6 +91,24 @@ export const paymentRow = z.object({
   method: textCell,
   note: textCell,
 });
+
+/** Payment rows are the evidence; a status or manually changed amount_paid cell is not. */
+export function verifiedOrders(env: ShopEnv) {
+  const read = readTable(env, 'Orders', orderRow);
+  const payments = readTable(env, 'Payments', paymentRow);
+  const totals = new Map<string, number>();
+  for (const payment of payments.rows) totals.set(payment.order_id, (totals.get(payment.order_id) ?? 0) + payment.amount);
+  return {
+    rows: read.rows.map((row) => {
+      const paid = totals.get(row.order_id) ?? 0;
+      return { ...row, amount_paid: paid, status: paymentStatus(row.status, row.total, paid) };
+    }),
+    skipped: [...read.skipped, ...payments.skipped],
+  };
+}
+
+export const overdueOrder = (row: OrderRow, today: string): boolean =>
+  !row.is_test && paymentStatus(row.status, row.total, row.amount_paid ?? 0) === 'Request' && paymentOverdue(row.payment_due_date, today);
 
 export const answersJson = z.array(z.object({ label: z.string(), value: z.union([z.string(), z.number(), z.boolean()]) }));
 export const adjustmentsJson = z.array(z.object({ name: z.string(), kind: z.enum(['tax', 'fee', 'discount']), amount: z.number().int() }));
@@ -134,13 +158,14 @@ const dueKey = (row: OrderRow) => `${row.due_date ?? '9999-99-99'} ${row.due_tim
 export function listOrders(payload: unknown, env: ShopEnv): OrdersListData {
   const { view, search } = parsePayload(ordersListPayload, payload);
   // Not written to the Log: the list refreshes every minute and would fill it. The screen shows them instead.
-  const read = readTable(env, 'Orders', orderRow);
+  const read = verifiedOrders(env);
   const newestFirst = view === 'complete' || view === 'all';
   const matches = read.rows
     .filter((row) => inView(view, row.status) && matchesSearch(row, search))
     .sort((a, b) => (newestFirst ? dueKey(b).localeCompare(dueKey(a)) : dueKey(a).localeCompare(dueKey(b))));
   const items = itemsByOrder(env);
   const settings = readSettings(env);
+  const today = shopToday(env, settings);
   const orders = matches.slice(0, ORDER_LIST_LIMIT).map(
     (row): OrderSummary => ({
       orderId: row.order_id,
@@ -152,6 +177,8 @@ export function listOrders(payload: unknown, env: ShopEnv): OrdersListData {
       itemSummary: itemSummary((items.get(row.order_id) ?? []).map((line) => ({ qty: line.qty ?? 0, goodName: line.good_name }))),
       total: row.total,
       balanceDue: balanceDue(row.total, row.amount_paid ?? 0),
+      paymentDueDate: row.payment_due_date,
+      paymentOverdue: overdueOrder(row, today),
       customerMarkedPaid: row.customer_marked_paid_at !== '',
       canceledByCustomer: row.status === 'Canceled' && row.canceled_by_customer_at !== '',
       needsReminder: textReminders(env, row, settings),
@@ -162,6 +189,7 @@ export function listOrders(payload: unknown, env: ShopEnv): OrdersListData {
   return {
     orders,
     requestCount: read.rows.filter((row) => row.status === 'Request').length,
+    overdueCount: read.rows.filter((row) => overdueOrder(row, today)).length,
     truncated: matches.length > ORDER_LIST_LIMIT,
     problems: read.skipped,
   };
@@ -185,11 +213,11 @@ export function getOrder(payload: unknown, env: ShopEnv): OrderDetail {
   const payments = readTable(env, 'Payments', paymentRow)
     .rows.filter((payment) => payment.order_id === orderId)
     .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
-  const amountPaid = row.amount_paid ?? 0;
+  const amountPaid = payments.reduce((sum, payment) => sum + payment.amount, 0);
   return {
     orderId: row.order_id,
     orderNumber: row.order_number,
-    status: row.status,
+    status: paymentStatus(row.status, row.total, amountPaid),
     source: row.source,
     customerName: row.customer_name,
     customerEmail: row.customer_email,
@@ -225,6 +253,8 @@ export function getOrder(payload: unknown, env: ShopEnv): OrderDetail {
     depositRequired: row.deposit_required,
     amountPaid,
     balanceDue: balanceDue(row.total, amountPaid),
+    paymentDueDate: row.payment_due_date,
+    paymentOverdue: overdueOrder({ ...row, amount_paid: amountPaid }, shopToday(env, readSettings(env))),
     payments: payments.map((payment) => ({
       paymentId: payment.payment_id,
       date: payment.date,
@@ -236,19 +266,19 @@ export function getOrder(payload: unknown, env: ShopEnv): OrderDetail {
     customerMarkedPaidAt: row.customer_marked_paid_at,
     canceledByCustomerAt: row.status === 'Canceled' ? row.canceled_by_customer_at : '',
     invoiceToken: row.invoice_token,
-    needsReminder: textReminders(env, row, readSettings(env)),
+    needsReminder: textReminders(env, { ...row, amount_paid: amountPaid, status: paymentStatus(row.status, row.total, amountPaid) }, readSettings(env)),
     isTest: row.is_test,
   };
 }
 
 /** Every order with a due date, in the shape the calendar and routes use. */
 export function calendarOrders(env: ShopEnv, action: string): CalendarOrder[] {
-  const read = readTable(env, 'Orders', orderRow);
+  const read = verifiedOrders(env);
   logSkipped(env, action, read);
   const items = itemsByOrder(env);
   return read.rows.flatMap((row) => {
     // Test orders stay off the calendar and routes (TEST-01).
-    if (!row.due_date || row.is_test) return [];
+    if (!row.due_date || row.is_test || !fullyPaid(row.total, row.amount_paid ?? 0)) return [];
     return [
       {
         orderId: row.order_id,

@@ -60,14 +60,13 @@ describe('PaymentMethodsScreen', () => {
     const shop = stubShop({ 'settings.get': ok(settings()), 'settings.save': ok(settings()) });
     renderScreen({ colorScheme, accent: '#2255aa' });
     expect(await screen.findByRole('textbox', { name: 'Venmo username' })).toHaveValue('@crumbco');
-    expect(screen.getByRole('radio', { name: 'Percent of the total' })).toBeChecked();
-    expect(screen.getByRole('textbox', { name: 'Deposit percent' })).toHaveValue('50');
+    expect(screen.queryByRole('radio', { name: 'Percent of the total' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Payment due (days before pickup or delivery)' })).toHaveValue('3');
     expect(screen.getByRole('link', { name: 'Back to Settings' })).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('radio', { name: 'Flat amount' }));
-    const amount = screen.getByRole('textbox', { name: 'Deposit amount' });
+    const amount = screen.getByRole('textbox', { name: 'Payment due (days before pickup or delivery)' });
     await userEvent.clear(amount);
-    await userEvent.type(amount, '20');
+    await userEvent.type(amount, '5');
     await userEvent.type(screen.getByRole('textbox', { name: 'Cash App $cashtag' }), '$crumbco');
     await userEvent.type(screen.getByRole('textbox', { name: 'Zelle email or phone' }), 'pay@crumb.test');
     await userEvent.type(screen.getByRole('textbox', { name: 'Cash' }), '  Cash at pickup  ');
@@ -77,8 +76,7 @@ describe('PaymentMethodsScreen', () => {
     expect(await screen.findByText('Payment settings saved')).toBeInTheDocument();
     await waitFor(() => expect(savedValues(shop)).toBeDefined());
     expect(savedValues(shop)).toEqual({
-      deposit_mode: 'flat',
-      deposit_value: '20',
+      payment_policy_days: '5',
       venmo_handle: '@crumbco',
       cashapp_cashtag: '$crumbco',
       paypal_handle: '',
@@ -88,14 +86,18 @@ describe('PaymentMethodsScreen', () => {
     });
   });
 
-  it('hides the amount when there is no deposit', async () => {
+  it('saves a same-day payment policy without changing legacy deposit settings', async () => {
     const shop = stubShop({ 'settings.get': ok(settings()), 'settings.save': ok(settings()) });
     renderScreen();
-    await userEvent.click(await screen.findByRole('radio', { name: 'No deposit' }));
+    const days = await screen.findByRole('textbox', { name: 'Payment due (days before pickup or delivery)' });
+    await userEvent.clear(days);
+    await userEvent.type(days, '0');
     expect(screen.queryByRole('textbox', { name: /Deposit percent|Deposit amount/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save payment settings' }));
     expect(await screen.findByText('Payment settings saved')).toBeInTheDocument();
-    await waitFor(() => expect(savedValues(shop)).toMatchObject({ deposit_mode: 'none', deposit_value: '50' }));
+    await waitFor(() => expect(savedValues(shop)).toMatchObject({ payment_policy_days: '0' }));
+    expect(savedValues(shop)).not.toHaveProperty('deposit_mode');
+    expect(savedValues(shop)).not.toHaveProperty('deposit_value');
   });
 
   it('warns when a username won’t make a Pay button, but still saves', async () => {
@@ -109,13 +111,14 @@ describe('PaymentMethodsScreen', () => {
     await waitFor(() => expect(savedValues(shop)).toMatchObject({ paypal_handle: 'my paypal' }));
   });
 
-  it('asks for a sensible deposit before saving', async () => {
+  it('requires a valid whole number of days before saving', async () => {
     const shop = stubShop({ 'settings.get': ok(settings({ deposit_value: '' })) });
     renderScreen();
-    const percent = await screen.findByRole('textbox', { name: 'Deposit percent' });
-    await userEvent.type(percent, '150');
+    const percent = await screen.findByRole('textbox', { name: 'Payment due (days before pickup or delivery)' });
+    await userEvent.clear(percent);
+    await userEvent.type(percent, '366');
     await userEvent.click(screen.getByRole('button', { name: 'Save payment settings' }));
-    expect(await screen.findByText('Use a percent from 0 to 100.')).toBeInTheDocument();
+    expect(await screen.findByText('Use a whole number from 0 to 365.')).toBeInTheDocument();
     expect(savedValues(shop)).toBeUndefined();
   });
 

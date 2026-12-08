@@ -1,5 +1,12 @@
 # Changelog
 
+## Shop script 0.84.0 and site update
+
+- **Pay now, fulfill only after full payment.** Regular, drop and manual orders offer the full balance without waiting for review. Unpaid/partly paid, zero and unpriced work stays in **Requests**; only verified full payment makes it **Open**. **I sent payment** remains an unverified claim. No Pay Later button or payment-provider integration (PAY-WORKFLOW-01, D-184).
+- **Payment deadlines:** **Settings > Payment methods** starts at 3 days before pickup/delivery. Each order keeps its saved deadline even if policy or pickup changes. One reminder before the deadline, persistent overdue warnings and an owner alert replace automatic cancellation: check payment and cancel by hand. Unpaid stock stays held until canceled.
+- Production reports, calendars, routes, pickup reminders and completion require full recorded payment. Existing Complete/Canceled history, private links, payment handles and deposit data are preserved; Farmstand is unchanged.
+- Coordinate the site/script release with ordering paused; paste the script, run **setup** for additive schema 16, then **Deploy > Manage deployments > Edit > New version > Deploy** with the same URL. Review legacy unpaid orders with no deadline. Customized Sheet report tabs are not overwritten: use the app's **Print** tab until following **Refresh the Sheet reports for paid-only orders** in `docs/SETUP.md`. No new package, permission or service.
+
 ## Site update
 
 - **Simpler goods filters.** Menu and Farmstand now have one **Category** picker that picks a single category, and the **Tags** picker is gone. Instead, the search box also finds goods by their tags, so typing "vegan" shows goods tagged Vegan, as well as matching names and descriptions (SF-FILTER-02, D-182). No script update needed.

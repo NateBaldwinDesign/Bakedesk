@@ -11,7 +11,7 @@ const errorOf = (reply: ApiResponse) => (reply.ok ? null : reply.error);
 
 const order = (fields: Record<string, string>) => ({
   order_number: `2026-${fields.order_id ?? 'x'}`,
-  status: 'Confirmed',
+  status: 'Request',
   customer_name: 'Ada Lovelace',
   customer_phone: '(555) 010-0100',
   due_date: '2026-12-19',
@@ -51,14 +51,15 @@ describe('reports.orders (P4-T01)', () => {
       { question_id: 'q1', label: 'How did you hear about us?', print_label: 'Heard via', type: 'text', active: 'TRUE' },
       { question_id: 'q2', label: 'Allergies', print_label: '', type: 'text', active: 'TRUE' },
     ]);
+    env.tabs.appendRows('Payments', ['a', 'done'].map((id) => ({ payment_id: `p-${id}`, order_id: id, date: '2026-11-30', amount: '24.00' })));
 
     const reply = data(call('reports.orders', { from: '2026-12-19', to: '2026-12-20' }));
-    expect(reply.orders.map((o) => o.orderId).sort()).toEqual(['a', 'done', 'request']);
+    expect(reply.orders.map((o) => o.orderId).sort()).toEqual(['a', 'done']);
     const a = reply.orders.find((o) => o.orderId === 'a');
     expect(a).toEqual({
       orderId: 'a',
       orderNumber: '2026-a',
-      status: 'Confirmed',
+      status: 'Paid',
       customerName: 'Ada Lovelace',
       customerPhone: '(555) 010-0100',
       dueDate: '2026-12-19',
@@ -68,7 +69,7 @@ describe('reports.orders (P4-T01)', () => {
       customerNotes: 'Ring twice',
       internalNotes: 'Regular',
       total: 2400,
-      amountPaid: 1000,
+      amountPaid: 2400,
       answers: [
         { label: 'Heard via', value: 'Instagram' },
         { label: 'Allergies', value: 'Nuts' },
@@ -78,12 +79,13 @@ describe('reports.orders (P4-T01)', () => {
         { goodId: null, goodName: 'Birthday cake', variant: '', qty: 1, unitPrice: null, itemNote: 'Blue icing' },
       ],
     });
-    expect(reply.orders.find((o) => o.orderId === 'request')).toMatchObject({ total: null, amountPaid: 0, fulfillment: 'pickup' });
+    expect(reply.orders.find((o) => o.orderId === 'request')).toBeUndefined();
   });
 
   it('reports rows it cannot read instead of failing', async () => {
     const { env, call } = await signedInShop();
     env.tabs.appendRows('Orders', [order({ order_id: 'ok' }), order({ order_id: 'bad', status: 'Maybe' })]);
+    env.tabs.appendRows('Payments', [{ payment_id: 'p-ok', order_id: 'ok', date: '2026-11-30', amount: '24.00' }]);
     const reply = data(call('reports.orders', { from: '2026-12-19', to: '2026-12-19' }));
     expect(reply.orders.map((o) => o.orderId)).toEqual(['ok']);
     expect(reply.problems).toHaveLength(1);

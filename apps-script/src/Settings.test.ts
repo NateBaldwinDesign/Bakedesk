@@ -53,6 +53,16 @@ describe('settings.get', () => {
 });
 
 describe('settings.save', () => {
+  it('validates payment-policy days without altering old deposit settings', async () => {
+    const { env, call } = await signedInShop();
+    for (const value of ['-1', '1.5', '366', 'three', '']) {
+      expect(call('settings.save', { values: { payment_policy_days: value } })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    }
+    expect(call('settings.save', { values: { payment_policy_days: '0' } }).ok).toBe(true);
+    expect(env.tabs.readRows('Settings').find((row) => row.key === 'payment_policy_days')?.value).toBe('0');
+    expect(env.tabs.readRows('Settings').find((row) => row.key === 'deposit_value')?.value).toBe('50');
+  });
+
   it('saves several settings at once in the Sheet text form, and returns the settings and theme', async () => {
     const { env, call } = await signedInShop();
     const reply = call('settings.save', {

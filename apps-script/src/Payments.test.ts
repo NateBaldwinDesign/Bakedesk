@@ -42,23 +42,23 @@ const itemStatus = (env: Awaited<ReturnType<typeof shop>>['env'], id = 'o1') =>
   env.tabs.readRows('OrderItems').find((row) => row.order_id === id)?.order_status;
 
 describe('orders.addPayment (P3-T03)', () => {
-  it('records a deposit, recomputes the balance and confirms the order', async () => {
+  it('records a partial payment and keeps the order in Requests', async () => {
     const { env, call } = await shop();
     env.cache.put(STOREFRONT_CACHE_KEY, 'old', 300);
     const reply = data(call('orders.addPayment', { orderId: 'o1', amount: 1500, method: 'venmo', note: 'Deposit' }), ordersAddPaymentDataSchema);
-    expect(reply).toEqual({ saved: true, status: 'Confirmed', warnings: [], email: 'off' });
+    expect(reply).toEqual({ saved: true, status: 'Request', warnings: [], email: 'off' });
 
     const payment = env.tabs.readRows('Payments')[0];
     expect(payment).toMatchObject({ order_id: 'o1', date: '2026-11-30', amount: '15.00', method: 'venmo', note: 'Deposit' });
     expect(payment?.payment_id).toMatch(/^pay_[a-z0-9]{10}$/);
-    expect(orderCells(env)).toMatchObject({ status: 'Confirmed', amount_paid: '15.00', balance_due: '15.00', customer_marked_paid_at: '' });
-    expect(itemStatus(env)).toBe('Confirmed');
+    expect(orderCells(env)).toMatchObject({ status: 'Request', amount_paid: '15.00', balance_due: '15.00', customer_marked_paid_at: '' });
+    expect(itemStatus(env)).toBe('Request');
     expect(itemStatus(env, 'o2')).toBe('Request');
     expect(env.cache.get(STOREFRONT_CACHE_KEY)).toBeNull();
     expect(env.tabs.readRows('Log').at(-1)?.message).toMatch(/\$15\.00 .*2026-0001/);
 
     const detail = data(call('orders.get', { orderId: 'o1' }), orderDetailSchema);
-    expect(detail).toMatchObject({ status: 'Confirmed', amountPaid: 1500, balanceDue: 1500, customerMarkedPaidAt: '' });
+    expect(detail).toMatchObject({ status: 'Request', amountPaid: 1500, balanceDue: 1500, customerMarkedPaidAt: '' });
     expect(detail.payments).toHaveLength(1);
   });
 
@@ -87,7 +87,7 @@ describe('orders.addPayment (P3-T03)', () => {
   it('records a payment on an order that has no total yet without a warning', async () => {
     const { call } = await shop('Request', { total: '', deposit_required: '', balance_due: '' });
     const reply = data(call('orders.addPayment', { orderId: 'o1', amount: 500, method: 'other' }), ordersAddPaymentDataSchema);
-    expect(reply).toEqual({ saved: true, status: 'Confirmed', warnings: [], email: 'off' });
+    expect(reply).toEqual({ saved: true, status: 'Request', warnings: [], email: 'off' });
   });
 
   it('refuses bad amounts, methods and dates, and unknown orders', async () => {
@@ -113,10 +113,10 @@ describe('orders.deletePayment (P3-T03)', () => {
     call('orders.addPayment', { orderId: 'o1', amount: 1500, method: 'cash' });
     const [first] = env.tabs.readRows('Payments');
     const reply = data(call('orders.deletePayment', { orderId: 'o1', paymentId: first?.payment_id }), orderStatusDataSchema);
-    expect(reply.status).toBe('Confirmed');
+    expect(reply.status).toBe('Request');
     expect(env.tabs.readRows('Payments')).toHaveLength(1);
-    expect(orderCells(env)).toMatchObject({ status: 'Confirmed', amount_paid: '15.00', balance_due: '15.00', paid_at: '' });
-    expect(itemStatus(env)).toBe('Confirmed');
+    expect(orderCells(env)).toMatchObject({ status: 'Request', amount_paid: '15.00', balance_due: '15.00', paid_at: '' });
+    expect(itemStatus(env)).toBe('Request');
   });
 
   it('refuses a payment that belongs to another order or doesn’t exist', async () => {
@@ -130,8 +130,11 @@ describe('orders.deletePayment (P3-T03)', () => {
 });
 
 describe('orders.setStatus (P3-T03)', () => {
-  it('lets the baker pick any status and stamps Complete', async () => {
+  it('allows completion only after recording the full payment', async () => {
     const { env, call } = await shop('Paid');
+    expect(call('orders.setStatus', { orderId: 'o1', status: 'Complete' })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    expect(call('orders.setStatus', { orderId: 'o1', status: 'Paid' })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    call('orders.addPayment', { orderId: 'o1', amount: 3000, method: 'venmo' });
     expect(data(call('orders.setStatus', { orderId: 'o1', status: 'Complete' }), orderStatusDataSchema).status).toBe('Complete');
     expect(orderCells(env)).toMatchObject({ status: 'Complete', completed_at: '2026-11-30T12:00:00.000Z' });
     expect(itemStatus(env)).toBe('Complete');
@@ -152,7 +155,7 @@ describe('orders.setStatus (P3-T03)', () => {
     expect(stock()).toBe('3');
     call('orders.setStatus', { orderId: 'o1', status: 'Canceled' });
     expect(stock()).toBe('3');
-    call('orders.setStatus', { orderId: 'o1', status: 'Confirmed' });
+    call('orders.setStatus', { orderId: 'o1', status: 'Request' });
     expect(stock()).toBe('1');
     call('orders.setStatus', { orderId: 'o1', status: 'Paid' });
     expect(stock()).toBe('1');
@@ -165,27 +168,27 @@ describe('orders.setStatus (P3-T03)', () => {
 });
 
 describe('orders.sendInvoice (P3-T03)', () => {
-  it('moves a Request to Pending Deposit and makes a long random invoice code once', async () => {
+  it('keeps a Request unpaid and makes a long random invoice code once', async () => {
     const { env, call } = await shop('Request');
-    expect(data(call('orders.sendInvoice', { orderId: 'o1' }), orderStatusDataSchema).status).toBe('Pending Deposit');
+    expect(data(call('orders.sendInvoice', { orderId: 'o1' }), orderStatusDataSchema).status).toBe('Request');
     const sent = orderCells(env);
     expect(sent.invoice_token).toMatch(/^[A-Za-z0-9]{32}$/);
     expect(sent.invoice_sent_at).toBe('2026-11-30T12:00:00.000Z');
-    expect(itemStatus(env)).toBe('Pending Deposit');
+    expect(itemStatus(env)).toBe('Request');
 
     env.clock.now = new Date('2026-12-01T12:00:00Z');
     call('orders.sendInvoice', { orderId: 'o1' });
     expect(orderCells(env)).toMatchObject({ invoice_token: sent.invoice_token, invoice_sent_at: '2026-12-01T12:00:00.000Z' });
   });
 
-  it('goes straight to Confirmed when no deposit is needed', async () => {
+  it('does not confirm an unpaid order even without a deposit', async () => {
     const { call } = await shop('Request', { deposit_required: '0' });
-    expect(data(call('orders.sendInvoice', { orderId: 'o1' }), orderStatusDataSchema).status).toBe('Confirmed');
+    expect(data(call('orders.sendInvoice', { orderId: 'o1' }), orderStatusDataSchema).status).toBe('Request');
   });
 
   it('refuses an order that isn’t priced yet or is canceled', async () => {
     const unpriced = await shop('Request', { total: '' });
-    expect(errorOf(unpriced.call('orders.sendInvoice', { orderId: 'o1' }))?.message).toMatch(/Price every item/);
+    expect(errorOf(unpriced.call('orders.sendInvoice', { orderId: 'o1' }))?.message).toMatch(/total above \$0/);
     const canceled = await shop('Canceled');
     expect(errorOf(canceled.call('orders.sendInvoice', { orderId: 'o1' }))?.code).toBe('BAD_REQUEST');
     expect(orderCells(canceled.env).invoice_token ?? '').toBe('');
@@ -203,12 +206,12 @@ describe('emailing the customer (P5-T04)', () => {
       { key: 'contact_email', value: 'hello@crumb.example' },
     ]);
     const reply = data(call('orders.sendInvoice', { orderId: 'o1', email: true, siteUrl: SITE }), orderStatusDataSchema);
-    expect(reply).toEqual({ status: 'Pending Deposit', email: 'sent' });
+    expect(reply).toEqual({ status: 'Request', email: 'sent' });
     expect(env.mailbox).toHaveLength(1);
     const [sent] = env.mailbox;
     expect(sent).toMatchObject({ to: 'ada@example.com', name: 'Crumb & Co', replyTo: 'hello@crumb.example' });
     expect(sent?.htmlBody).toContain(`${SITE}#/i/${orderCells(env).invoice_token}`);
-    expect(sent?.body).toContain('Due now: $15.00');
+    expect(sent?.body).toContain('Due now: $30.00');
     expect(env.tabs.readRows('Log').some((row) => row.message === 'Emailed the invoice for order 2026-0001.')).toBe(true);
   });
 
@@ -218,7 +221,7 @@ describe('emailing the customer (P5-T04)', () => {
     expect(off.env.mailbox).toHaveLength(0);
     const none = await shop('Request', { customer_email: 'not an email' });
     expect(data(none.call('orders.sendInvoice', { orderId: 'o1', email: true, siteUrl: SITE }), orderStatusDataSchema)).toEqual({
-      status: 'Pending Deposit',
+      status: 'Request',
       email: 'noAddress',
     });
     expect(none.env.mailbox).toHaveLength(0);
@@ -237,7 +240,7 @@ describe('emailing the customer (P5-T04)', () => {
     };
     broken.env.logError = (line) => void errors.push(line);
     expect(data(broken.call('orders.sendInvoice', { orderId: 'o1', email: true, siteUrl: SITE }), orderStatusDataSchema)).toEqual({
-      status: 'Pending Deposit',
+      status: 'Request',
       email: 'failed',
     });
     expect(errors.join()).toMatch(/too many times/);
@@ -272,11 +275,12 @@ describe('orders.paymentNotReceived (OR-03)', () => {
   it('clears “the customer says they sent payment” and emails what is still due', async () => {
     const { env, call } = await shop('Pending Deposit', withEmail);
     const reply = data(call('orders.paymentNotReceived', { orderId: 'o1', email: true, siteUrl: SITE }), orderStatusDataSchema);
-    expect(reply).toEqual({ status: 'Pending Deposit', email: 'sent' });
+    expect(reply).toEqual({ status: 'Request', email: 'sent' });
+    expect(orderCells(env).status).toBe('Request');
     expect(orderCells(env).customer_marked_paid_at).toBe('');
     expect(env.mailbox[0]?.to).toBe('ada@example.com');
     expect(env.mailbox[0]?.subject).toMatch(/Payment not received yet 2026-0001$/);
-    expect(env.mailbox[0]?.body).toContain('Still due: $15.00');
+    expect(env.mailbox[0]?.body).toContain('Still due: $30.00');
     expect(env.mailbox[0]?.htmlBody).toContain(`${SITE}#/i/${'T'.repeat(32)}`);
   });
 

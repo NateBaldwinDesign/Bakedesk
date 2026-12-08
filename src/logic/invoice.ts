@@ -18,11 +18,9 @@ export const METHOD_SETTING: Record<LinkMethod, string> = {
  * What the customer should pay now: the rest of the deposit while it isn't fully paid, then the balance.
  * Null when there's no price yet; 0 when nothing is owed.
  */
-export function amountDueNow({ total, deposit, paid }: { total: number | null; deposit: number | null; paid: number }): number | null {
+export function amountDueNow({ total, paid }: { total: number | null; deposit: number | null; paid: number }): number | null {
   if (total === null) return null;
-  const balance = Math.max(total - paid, 0);
-  const depositLeft = Math.max((deposit ?? 0) - paid, 0);
-  return depositLeft > 0 ? Math.min(depositLeft, balance) : balance;
+  return Math.max(total - paid, 0);
 }
 
 /** Customers can cancel on their own only before anything is paid and before the order is confirmed (D-060). */

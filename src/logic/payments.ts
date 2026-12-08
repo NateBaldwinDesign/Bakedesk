@@ -11,31 +11,23 @@ interface Money {
   deposit: number | null;
 }
 
-const fullyPaid = (total: number | null, paid: number) => total !== null && total > 0 && paid >= total;
+export const fullyPaid = (total: number | null, paid: number): boolean => total !== null && total > 0 && paid >= total;
 
-/**
- * The status after the amount paid changes from `before` to `after` (cents). Reaching the deposit confirms a
- * Request or Pending Deposit order; reaching the total makes it Paid. Removing a payment moves Paid back, and
- * moves Confirmed back only when that payment had reached the deposit. Complete and Canceled never change.
- */
-export function statusAfterPayments(status: OrderStatus, { total, deposit, before, after }: Money & { before: number; after: number }): OrderStatus {
+/** Legacy active statuses remain readable, but only recorded full payment opens an order. */
+export function paymentStatus(status: OrderStatus, total: number | null, paid: number): OrderStatus {
   if (status === 'Complete' || status === 'Canceled') return status;
-  const need = deposit ?? 0;
-  if (after > before) {
-    if (fullyPaid(total, after)) return 'Paid';
-    if ((status === 'Request' || status === 'Pending Deposit') && after >= need) return 'Confirmed';
-    return status;
-  }
-  if (after < before) {
-    if (status === 'Paid' && !fullyPaid(total, after)) return after >= need ? 'Confirmed' : 'Pending Deposit';
-    if (status === 'Confirmed' && need > 0 && before >= need && after < need) return 'Pending Deposit';
-  }
-  return status;
+  return fullyPaid(total, paid) ? 'Paid' : 'Request';
 }
 
-/** The status after the invoice is sent: only a Request moves on, counting payments already recorded. */
-export function statusAfterInvoice(status: OrderStatus, { total, deposit, paid }: Money & { paid: number }): OrderStatus {
-  if (status !== 'Request') return status;
-  if (fullyPaid(total, paid)) return 'Paid';
-  return paid >= (deposit ?? 0) ? 'Confirmed' : 'Pending Deposit';
+/**
+ * Full verified coverage makes an unfinished order Paid; partial/no payment keeps it a Request.
+ * Legacy deposit/before inputs remain readable without granting fulfillment eligibility.
+ */
+export function statusAfterPayments(status: OrderStatus, { total, after }: Money & { before: number; after: number }): OrderStatus {
+  return paymentStatus(status, total, after);
+}
+
+/** Sending an invoice is not proof of payment. */
+export function statusAfterInvoice(status: OrderStatus, { total, paid }: Money & { paid: number }): OrderStatus {
+  return paymentStatus(status, total, paid);
 }

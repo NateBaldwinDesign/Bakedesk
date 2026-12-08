@@ -50,7 +50,7 @@ Common errors the admin detects and explains: a `/dev` URL instead of `/exec`; a
 ### 13.4 Open questions for the owner (defaults in brackets)
 
 1. Do your goods have flavors or sizes that need separate lines on the Bake List? \[yes, as optional options\]
-2. Should the Open Orders print include unapproved Requests? \[no, behind a toggle\]
+2. Should the Open Orders print include unpaid Requests? \[no, never; confirmed in D-184\]
 3. What contact details must customers give? \[name plus email or phone\]
 4. Is a Google Doc for the method and Sheet rows for ingredient quantities the right recipe split? \[yes\]
 5. Is a one-time setup of about 10 minutes per baker acceptable, or should v1 stay owner-only for now? \[acceptable; same code either way\]

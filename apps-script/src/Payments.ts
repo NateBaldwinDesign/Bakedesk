@@ -14,7 +14,8 @@ import {
 } from '../../src/logic/orderContracts';
 import type { OrderStatus } from '../../src/logic/model';
 import { amountDueNow } from '../../src/logic/invoice';
-import { statusAfterInvoice, statusAfterPayments } from '../../src/logic/payments';
+import { fullyPaid, paymentStatus, statusAfterInvoice, statusAfterPayments } from '../../src/logic/payments';
+import { paymentOverdue } from '../../src/logic/paymentDeadline';
 import { centsToDollars, type CellValue } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
 import { emailCustomer, orderEmailLook, invoiceEmail, orderLink, paymentEmail, paymentNotReceivedEmail } from './Notify';
@@ -127,15 +128,22 @@ export function setStatus(payload: unknown, env: ShopEnv): OrderStatusData {
   const input = parsePayload(ordersSetStatusPayload, payload);
   return env.withLock((): OrderStatusData => {
     const order = findOrder(env, input.orderId);
+    if (input.status !== 'Canceled' && input.status !== 'Request' && !fullyPaid(order.total, paidSoFar(env, order.order_id))) {
+      throw new ShopError('BAD_REQUEST', 'Verify and record the full payment before confirming or completing this order.');
+    }
+    if (input.status === 'Pending Deposit' || input.status === 'Confirmed') {
+      throw new ShopError('BAD_REQUEST', 'Use Request for unpaid orders or Paid after recording the full payment.');
+    }
     const restoring = input.status !== 'Canceled' && order.status === 'Canceled';
-    writeOrder(env, order, input.status, restoring ? { canceled_by_customer_at: '' } : {});
+    const status = paymentStatus(input.status, order.total, paidSoFar(env, order.order_id));
+    writeOrder(env, order, status, restoring ? { canceled_by_customer_at: '' } : {});
     const canceling = input.status === 'Canceled' && order.status !== 'Canceled';
     if ((canceling || restoring) && !order.is_test) {
       const held = heldQty(env, order.order_id);
       changeTotalStock(env, new Map([...held].map(([goodId, qty]) => [goodId, canceling ? -qty : qty])), 'orders.setStatus', order.order_number);
     }
     logLine(env, 'info', 'orders.setStatus', `Changed order ${order.order_number} from ${order.status} to ${input.status}.`);
-    return { status: input.status };
+    return { status };
   });
 }
 
@@ -154,7 +162,7 @@ export function sendInvoice(payload: unknown, env: ShopEnv): OrderStatusData {
   return env.withLock((): OrderStatusData => {
     const order = findOrder(env, input.orderId);
     if (order.status === 'Canceled') throw new ShopError('BAD_REQUEST', 'This order is canceled. Change its status first.');
-    if (order.total === null) throw new ShopError('BAD_REQUEST', 'Price every item before sending the invoice.');
+    if (order.total === null || order.total <= 0) throw new ShopError('BAD_REQUEST', 'Set a total above $0 before sending the invoice.');
     const paid = paidSoFar(env, order.order_id);
     const status = statusAfterInvoice(order.status, { total: order.total, deposit: order.deposit_required, paid });
     const token = order.invoice_token || newInvoiceToken(env);
@@ -168,6 +176,8 @@ export function sendInvoice(payload: unknown, env: ShopEnv): OrderStatusData {
       total: order.total,
       amountDue: amountDueNow({ total: order.total, deposit: order.deposit_required, paid }),
       dueDate: order.due_date,
+      paymentDueDate: order.payment_due_date,
+      paymentOverdue: paymentOverdue(order.payment_due_date, shopToday(env, readSettings(env))),
       link: orderLink(input.siteUrl, token),
     });
     return { status, email: emailCustomer(env, order.customer_email, look, content, `the invoice for order ${order.order_number}`) };
@@ -183,19 +193,23 @@ export function paymentNotReceived(payload: unknown, env: ShopEnv): OrderStatusD
   return env.withLock((): OrderStatusData => {
     const order = findOrder(env, input.orderId);
     if (order.customer_marked_paid_at === '') throw new ShopError('BAD_REQUEST', 'The customer hasn’t said they sent payment.');
+    const paid = paidSoFar(env, order.order_id);
+    const status = paymentStatus(order.status, order.total, paid);
     const token = order.invoice_token || (input.email ? newInvoiceToken(env) : '');
-    writeOrder(env, order, order.status, { customer_marked_paid_at: '', ...(token ? { invoice_token: token } : {}) });
+    writeOrder(env, order, status, { customer_marked_paid_at: '', ...(token ? { invoice_token: token } : {}) });
     logLine(env, 'info', 'orders.paymentNotReceived', `Marked the payment for order ${order.order_number} as not received.`);
-    if (!input.email) return { status: order.status, email: 'off' };
+    if (!input.email) return { status, email: 'off' };
     const look = orderEmailLook(env, readSettings(env), order);
-    const amountDue = order.total === null ? null : amountDueNow({ total: order.total, deposit: order.deposit_required, paid: paidSoFar(env, order.order_id) });
+    const amountDue = order.total === null ? null : amountDueNow({ total: order.total, deposit: order.deposit_required, paid });
     const content = paymentNotReceivedEmail(look, {
       customerName: order.customer_name,
       orderNumber: order.order_number,
       amountDue,
+      paymentDueDate: order.payment_due_date,
+      paymentOverdue: paymentOverdue(order.payment_due_date, shopToday(env, readSettings(env))),
       link: orderLink(input.siteUrl, token),
     });
     const email = emailCustomer(env, order.customer_email, look, content, `a payment-not-received note for order ${order.order_number}`);
-    return { status: order.status, email };
+    return { status, email };
   });
 }

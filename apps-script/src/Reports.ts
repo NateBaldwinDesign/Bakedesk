@@ -3,8 +3,9 @@ import { z } from 'zod';
 import type { Order } from '../../src/logic/model';
 import { reportsOrdersPayload, type PrintOrder, type ReportsOrdersData } from '../../src/logic/reportContracts';
 import { textCell } from '../../src/logic/sheetCells';
+import { fullyPaid } from '../../src/logic/payments';
 import type { ShopEnv } from './Env';
-import { answersJson, itemsByOrder, lenientJson, orderRow } from './Orders';
+import { answersJson, itemsByOrder, lenientJson, verifiedOrders } from './Orders';
 import { parsePayload, readTable } from './Table';
 
 const questionLabels = z.object({ label: textCell, print_label: textCell });
@@ -24,12 +25,12 @@ function printLabels(env: ShopEnv): Map<string, string> {
 
 export function reportOrders(payload: unknown, env: ShopEnv): ReportsOrdersData {
   const { from, to } = parsePayload(reportsOrdersPayload, payload);
-  const read = readTable(env, 'Orders', orderRow);
+  const read = verifiedOrders(env);
   const items = itemsByOrder(env);
   const labels = printLabels(env);
   const orders = read.rows.flatMap((row): PrintOrder[] => {
     const dueDate = row.due_date;
-    if (dueDate === null || dueDate < from || dueDate > to || row.status === 'Canceled' || row.is_test) return [];
+    if (dueDate === null || dueDate < from || dueDate > to || row.status === 'Canceled' || row.is_test || !fullyPaid(row.total, row.amount_paid ?? 0)) return [];
     return [
       {
         orderId: row.order_id,

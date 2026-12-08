@@ -84,8 +84,8 @@ export function CartSheet({
         </Group>
         <Text size="sm" c="dimmed">
           {drop
-            ? `Pickup ${longDate(drop.pickupDate)}. The baker reviews your order before sending your invoice.`
-            : `${estimate.needsBaker ? 'Some items are priced by the baker. ' : ''}This is an estimate. The baker confirms the final price when they send your invoice.`}
+            ? `Pickup ${longDate(drop.pickupDate)}. Full payment is required before fulfillment.`
+            : `${estimate.needsBaker ? 'Some items are priced by the baker. ' : ''}The shop checks the total when you submit. Full payment is required before fulfillment.`}
         </Text>
       </Stack>
       {paused ? (

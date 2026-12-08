@@ -30,8 +30,8 @@ import { BakeryLoader } from '../../components/BakeryLoader';
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 
 const EMPTY_TEXT: Record<OrderView, string> = {
-  requests: 'No new requests. New requests from your storefront will show up here.',
-  open: 'No open orders. Orders you accept will show up here.',
+  requests: 'No unpaid orders. Orders waiting for payment or pricing will show up here.',
+  open: 'No open orders. Orders with full payment verified will show up here.',
   complete: 'No finished orders yet.',
   all: 'No orders yet. New requests from your storefront will show up here.',
 };
@@ -111,6 +111,14 @@ export function OrdersList() {
           onChange={(event) => setSearch(event.currentTarget.value)}
         />
       </Stack>
+      {(orders.data?.overdueCount ?? 0) > 0 && (
+        <Alert color={STATUS_COLOR.error} title={`${orders.data?.overdueCount} ${orders.data?.overdueCount === 1 ? 'order has' : 'orders have'} overdue payment`} role="alert">
+          <Stack gap="sm" align="flex-start">
+            <Text size="sm">Check payment accounts, then record any payment received or cancel these orders. Do not fulfill unpaid orders.</Text>
+            <Button variant="light" onClick={() => setView('requests')}>Review Requests</Button>
+          </Stack>
+        </Alert>
+      )}
       {orders.isPending ? (
         <BakeryLoader name="Loading orders" />
       ) : orders.isError && !orders.data ? (

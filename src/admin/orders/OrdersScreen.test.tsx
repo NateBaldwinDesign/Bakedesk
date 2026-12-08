@@ -59,6 +59,21 @@ afterEach(() => {
 });
 
 describe('OrdersScreen', () => {
+  it.each(['light', 'dark'] as const)('keeps overdue follow-up visible with partial and reported payments in %s mode', async (colorScheme) => {
+    stubShop({ ping: PING, 'orders.list': ok(list({
+      overdueCount: 1, requestCount: 1,
+      orders: [summary({ status: 'Request', paymentOverdue: true, paymentDueDate: '2026-12-21', customerMarkedPaid: true })],
+    })) });
+    renderScreen({ colorScheme, accent: '#2255aa' }, '/admin/orders?view=requests');
+    expect(await screen.findByText('1 order has overdue payment')).toBeInTheDocument();
+    const card = screen.getByRole('link', { name: 'Order 1001, Ada Baker' });
+    expect(within(card).getByText('Payment overdue')).toBeInTheDocument();
+    expect(within(card).getByText('Partly paid')).toBeInTheDocument();
+    expect(within(card).getByText('Says they paid')).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search orders' }), 'other');
+    expect(screen.getByText('1 order has overdue payment')).toBeInTheDocument();
+  });
+
   it.each(['light', 'dark'] as const)('shows orders as one grouped list with status, due date and balance in %s mode', async (colorScheme) => {
     stubShop({
       ping: PING,
@@ -104,12 +119,12 @@ describe('OrdersScreen', () => {
   it('starts on Open, switches segments, shows the request count and searches', async () => {
     const shop = stubShop({ ping: PING, 'orders.list': ok(list({ orders: [], requestCount: 3 })) });
     renderScreen();
-    expect(await screen.findByText('No open orders. Orders you accept will show up here.')).toBeInTheDocument();
+    expect(await screen.findByText('No open orders. Orders with full payment verified will show up here.')).toBeInTheDocument();
     expect(screen.getByLabelText('3 new')).toBeInTheDocument();
     expect(listRequests(shop)[0]).toEqual({ view: 'open', search: '' });
 
     await userEvent.click(screen.getByText('Requests'));
-    expect(await screen.findByText(/No new requests/)).toBeInTheDocument();
+    expect(await screen.findByText(/No unpaid orders/)).toBeInTheDocument();
     expect(listRequests(shop)).toContainEqual({ view: 'requests', search: '' });
 
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search orders' }), 'ada');

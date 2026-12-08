@@ -6,7 +6,7 @@ import { DEFAULT_ACCENT, DEFAULT_TINT } from './colorInput';
 import { DEFAULT_EMAIL_SIGNOFF, EMAIL_LOGO_HEIGHT } from './email';
 
 /** Bump when a tab or column is added, so `setup` can record which layout the Sheet has. */
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 /** Settings rows an older version made and setup now removes: ntfy (D-069), then Telegram phone alerts (D-113). */
 export const RETIRED_SETTINGS = [
@@ -55,7 +55,8 @@ export const TABS = {
     'photo_file_ids', 'subtotal', 'adjustments_json', 'total', 'deposit_required', 'amount_paid', 'balance_due',
     'invoice_token', 'invoice_sent_at', 'invoice_first_viewed_at', 'customer_marked_paid_at', 'paid_at',
     'completed_at', 'receipt_pdf_file_id', 'canceled_by_customer_at',
-    'balance_reminded_at', 'pickup_reminded_at', 'drop_id', 'is_test', ...STAMPS,
+    'balance_reminded_at', 'pickup_reminded_at', 'drop_id', 'is_test',
+    'payment_due_date', 'payment_reminded_at', 'payment_overdue_alerted_at', ...STAMPS,
   ],
   OrderItems: [
     'order_id', 'line_no', 'good_id', 'good_name', 'variant', 'qty', 'unit_price', 'line_total', 'item_note',
@@ -164,6 +165,7 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     /** Off: outside a drop, customers send a Message to order instead of a request (DR-01, D-088). */
     pub('storefront_requests', 'FALSE'),
     pub('lead_time_days', '3'),
+    pub('payment_policy_days', '3'),
     pub('max_orders_per_day', '5'),
     pub('booking_horizon_months', '3'),
     pub('deposit_mode', 'percent'),

@@ -89,7 +89,7 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         <Stack gap="lg">
           <Switch
             label="Email me"
-            description="For new requests, when a customer opens their invoice, and when they say they sent payment. Emails go to the Google account that owns the shop."
+            description="For new requests, invoice views, reported payments and overdue payments that need your check. Emails go to the Google account that owns the shop."
             checked={emailOn}
             onChange={(event) => setEmailOn(event.currentTarget.checked)}
           />
@@ -110,13 +110,13 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
           </Text>
           <Switch
             label="Balance reminders"
-            description="Two days before the order date, when the invoice is sent and a balance is still owed."
+            description="Once, the day before each order’s saved payment deadline, while money is still owed. If email fails, retried by the deadline."
             checked={reminderBalance}
             onChange={(event) => setReminderBalance(event.currentTarget.checked)}
           />
           <Switch
             label="Pickup and delivery reminders"
-            description="The day before the order date."
+            description="The day before pickup or delivery, only after full payment is verified."
             checked={reminderPickup}
             onChange={(event) => setReminderPickup(event.currentTarget.checked)}
           />

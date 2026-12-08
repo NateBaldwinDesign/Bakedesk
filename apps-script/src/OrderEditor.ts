@@ -15,15 +15,16 @@ import {
   type FormQuestion,
 } from '../../src/logic/orderContracts';
 import { boolCell, centsToDollars, intCell, moneyCell, textCell } from '../../src/logic/sheetCells';
-import { statusAfterPayments } from '../../src/logic/payments';
+import { paymentStatus } from '../../src/logic/payments';
+import { paymentDeadline, paymentPolicyDays } from '../../src/logic/paymentDeadline';
 import { orderTotals, unitPrice } from '../../src/logic/totals';
 import { amountDueNow } from '../../src/logic/invoice';
 import { orderChanges } from '../../src/logic/orderChanges';
 import { ShopError, type ShopEnv } from './Env';
 import { readGoods as readGoodRecords } from './Goods';
-import { emailCustomer, orderEmailLook, orderLink, updatedInvoiceEmail } from './Notify';
+import { emailCustomer, longDay, orderEmailLook, orderLink, updatedInvoiceEmail } from './Notify';
 import { findOrder, itemsByOrder, orderRow, type OrderRow } from './Orders';
-import { newInvoiceToken } from './Payments';
+import { newInvoiceToken, paidSoFar } from './Payments';
 import { readRules, shopToday } from './Schedule';
 import { changeTotalStock, heldQty, qtyByGood, withHeldBack } from './Stock';
 import { readSettings } from './Settings';
@@ -166,7 +167,7 @@ export function getEditorData(payload: unknown, env: ShopEnv): EditorData {
       .filter((row) => row.customer_id !== '' && row.name !== '')
       .map((row) => ({ customerId: row.customer_id, name: row.name, email: row.email, phone: row.phone }))
       .sort((a, b) => a.name.localeCompare(b.name)),
-    deposit: depositRule(settings),
+    deposit: { mode: 'percent', value: 100 },
     rules: readRules(env, settings),
     dateCounts,
     problems: [...goods.skipped, ...customers.skipped, ...questions.skipped],
@@ -269,6 +270,7 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
     const settings = readSettings(env);
     const today = shopToday(env, settings);
     const existing = input.orderId === undefined ? null : findOrder(env, input.orderId);
+    if (!existing && input.paidSoFar === 'deposit') throw new ShopError('BAD_REQUEST', 'Create the order with Nothing yet, then record the actual partial payment on its order page.');
     // A test order never holds stock (TEST-01).
     const holdsStock = existing?.status !== 'Canceled' && existing?.is_test !== true;
     const held = existing && holdsStock ? heldQty(env, existing.order_id) : new Map<string, number>();
@@ -322,12 +324,14 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
       if (!found) throw new ShopError('BAD_REQUEST', 'One of the taxes, fees or discounts is no longer in your Sheet. Reload and try again.');
       return found;
     });
-    const totals = orderTotals(lines, chosen, depositRule(settings));
-    const deposit = totals === null ? null : input.depositOverride === null ? totals.depositRequired : Math.min(input.depositOverride, totals.total);
+    const totals = orderTotals(lines, chosen, { mode: 'percent', value: 100 });
+    const deposit = totals?.total ?? null;
     const upfront = existing ? 0 : paidUpfront(input.paidSoFar, totals?.total ?? null, deposit);
-    const amountPaid = existing?.amount_paid ?? upfront;
-    const status =
-      existing?.status ?? statusAfterPayments('Request', { total: totals?.total ?? null, deposit, before: 0, after: upfront });
+    const amountPaid = existing ? paidSoFar(env, existing.order_id) : upfront;
+    const status = paymentStatus(existing?.status ?? 'Request', totals?.total ?? null, amountPaid);
+    const paymentDueDate = input.paymentDueDate !== undefined
+      ? input.paymentDueDate
+      : existing ? existing.payment_due_date : paymentDeadline(input.dueDate, paymentPolicyDays(settings.payment_policy_days));
     const now = env.now().toISOString();
 
     const values = {
@@ -337,6 +341,8 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
       customer_email: input.customer.email,
       customer_phone: input.customer.phone,
       due_date: input.dueDate,
+      payment_due_date: paymentDueDate ?? '',
+      ...(existing && paymentDueDate !== existing.payment_due_date ? { payment_reminded_at: '', payment_overdue_alerted_at: '' } : {}),
       due_time: input.dueTime,
       fulfillment: input.fulfillment,
       address: input.address,
@@ -346,10 +352,10 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
       subtotal: dollars(totals?.subtotal ?? null),
       adjustments_json: JSON.stringify(totals?.applied ?? []),
       total: dollars(totals?.total ?? null),
-      deposit_required: dollars(deposit),
+      deposit_required: dollars(existing ? existing.deposit_required : deposit),
       amount_paid: dollars(amountPaid),
       balance_due: totals === null ? '' : dollars(totals.total - amountPaid),
-      ...(!existing && status === 'Paid' ? { paid_at: now } : {}),
+      ...(status === 'Paid' && existing?.status !== 'Paid' ? { paid_at: now } : status === 'Request' ? { paid_at: '' } : {}),
       updated_at: now,
     };
 
@@ -368,6 +374,7 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
         order_number: orderNumber,
         source: 'manual',
         invoice_token: newInvoiceToken(env),
+        invoice_sent_at: totals !== null && totals.total > 0 ? now : '',
         created_at: now,
       });
       if (upfront > 0) {
@@ -428,17 +435,23 @@ function emailUpdatedInvoice(
       address: input.address,
       items: lines.map((line) => ({ name: itemName(line.goodName, line.variant), qty: line.qty })),
       total,
-      deposit,
+      deposit: was.deposit_required,
     },
   );
+  if (input.paymentDueDate !== undefined && input.paymentDueDate !== was.payment_due_date) {
+    changes.push(['Payment deadline', input.paymentDueDate ? longDay(input.paymentDueDate) : 'Not set']);
+  }
   if (changes.length === 0) return 'off';
   const look = orderEmailLook(env, settings, was);
+  const deadline = input.paymentDueDate !== undefined ? input.paymentDueDate : was.payment_due_date;
   const content = updatedInvoiceEmail(look, {
     customerName: input.customer.name,
     orderNumber: was.order_number,
     changes,
     total,
-    amountDue: amountDueNow({ total, deposit, paid: was.amount_paid ?? 0 }),
+    amountDue: amountDueNow({ total, deposit, paid: paidSoFar(env, was.order_id) }),
+    paymentDueDate: deadline,
+    paymentOverdue: Boolean(deadline && deadline < shopToday(env, settings)),
     link: orderLink(input.siteUrl, was.invoice_token),
   });
   return emailCustomer(env, input.customer.email, look, content, `the updated invoice for order ${was.order_number}`);

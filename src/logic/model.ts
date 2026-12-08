@@ -8,7 +8,7 @@ import { z } from 'zod';
 export const ORDER_STATUSES = ['Request', 'Pending Deposit', 'Confirmed', 'Paid', 'Complete', 'Canceled'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 /** What the Orders list and the print reports show by default (plan Section 4, status model). */
-export const OPEN_STATUSES: readonly OrderStatus[] = ['Pending Deposit', 'Confirmed', 'Paid'];
+export const OPEN_STATUSES: readonly OrderStatus[] = ['Paid'];
 
 const cents = z.number().int();
 const count = z.number().int().nonnegative();

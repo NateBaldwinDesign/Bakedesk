@@ -125,7 +125,7 @@ describe('order.submit in test mode (TEST-01)', () => {
     expect(orderSubmitDataSchema.parse(reply.data).orderToken).toMatch(/^[A-Za-z0-9]{32}$/);
     expect(env.tabs.readRows('Orders')[0]).toMatchObject({
       drop_id: dropId, is_test: 'TRUE', customer_name: 'Nate', status: 'Request',
-      invoice_sent_at: '', invoice_first_viewed_at: '', deposit_required: '20.00',
+      invoice_sent_at: '2026-11-30T12:00:00.000Z', invoice_first_viewed_at: '', deposit_required: '20.00',
     });
     expect(env.tabs.readRows('OrderItems')[0]?.order_status).toBe('Request');
     expect(goodStock('g2')).toBe('4');
@@ -137,7 +137,7 @@ describe('order.submit in test mode (TEST-01)', () => {
     expect(submit({ dropId, testCode: code }).ok).toBe(true);
     const toCustomer = env.mailbox.filter((mail) => mail.to === 'nate@example.com');
     expect(toCustomer).toHaveLength(1);
-    expect(toCustomer[0]?.subject).toContain('Test order: Order request received');
+    expect(toCustomer[0]?.subject).toContain('Test order: Order received');
   });
 
   it('doesn’t count test orders against the request-received email cap (REQ-EMAIL-02)', async () => {

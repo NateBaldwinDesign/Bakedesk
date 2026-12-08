@@ -14,7 +14,7 @@ The Print tab opens a **Print Center** with two reports: the **Open Orders sheet
 
 ### 9.2 Open Orders sheet
 
-**Filters:** date range with presets (Today, Tomorrow, This week, Next 7 days, Next 30 days, Custom); statuses (default Pending Deposit, Confirmed and Paid, with toggles to include Requests or Complete); group by due date (on by default); toggles for contact info (on), balance due (on) and internal notes (off).
+**Filters:** date range with presets (Today, Tomorrow, This week, Next 7 days, Next 30 days, Custom); verified Paid orders, optionally paid Complete orders; group by due date (on by default); toggles for contact info (on), balance due (on) and internal notes (off). No Include Requests option; even an old client requesting it cannot add unpaid work.
 
 **Columns:** Done checkbox | Due (date and time) | Customer and phone | Items (one line each: quantity x name, variant, item note in italics) | Details (order-form answers using each question's `print_label`, customer notes, internal notes if on, and the pickup or delivery address) | Fulfillment | Balance due.
 
@@ -30,16 +30,16 @@ The Print tab opens a **Print Center** with two reports: the **Open Orders sheet
 
 ### 9.4 Live reports inside Google Sheets (nice to have, Phase 4)
 
-`setup()` also adds 'Report: Open Orders' and 'Report: Bake List' tabs with date-range input cells and `QUERY` formulas over `OrderItems` (possible because it carries copies of due date and order status). The baker can print the same summaries straight from Google Sheets without opening the app.
+`setup()` adds 'Report: Open Orders' and 'Report: Bake List' only when missing. New formulas join OrderItems to Orders and aggregate actual Payments, require a positive covered total, and exclude canceled and test orders. B3/B4 set the dates; B6 optionally includes fully paid Complete orders. Old/customized tabs are not overwritten and may retain unsafe unpaid-order rules: use the app's Print Center until the owner explicitly preserves and refreshes those report tabs (see SETUP). No source data is deleted.
 
 ### 9.5 Test fixture (commit as `tests/fixtures/seed.json`)
 
-Goods: Chocolate Chip Cookies ($18 per dozen, 12 pieces per dozen), Snickerdoodle Cookies ($18 per dozen, 12 pieces per dozen), Sourdough Loaf ($9 each, Flavor option: Plain +$0, Rosemary +$1). Deposit mode: 50 percent. No tax or fees. Accent color: default (`#4F5D2F`).
+Goods: Chocolate Chip Cookies ($18 per dozen, 12 pieces per dozen), Snickerdoodle Cookies ($18 per dozen, 12 pieces per dozen), Sourdough Loaf ($9 each, saved Flavor: Plain +$0, Rosemary +$1). Historical deposit mode: 50 percent, ignored by the payment-first workflow. No tax or fees. The fixture retains its original accent independently of the current default.
 
 | Order | Customer | Due | Status | Lines | Paid |
 | --- | --- | --- | --- | --- | --- |
-| A | Maya Lopez | Sat 2026-12-19 10:00, pickup | Confirmed | 2 dz Chocolate Chip; 1 Sourdough (Plain); note: no nuts | $22.50 |
-| B | Jon Reyes | Sat 2026-12-19 11:30, pickup | Pending Deposit | 1 dz Chocolate Chip; 1 dz Snickerdoodle; note: gift box | $0.00 |
+| A | Maya Lopez | Sat 2026-12-19 10:00, pickup | Paid | 2 dz Chocolate Chip; 1 Sourdough (Plain); note: no nuts | $45.00 |
+| B | Jon Reyes | Sat 2026-12-19 11:30, pickup | Paid | 1 dz Chocolate Chip; 1 dz Snickerdoodle; note: gift box | $36.00 |
 | C | Priya Shah | Sun 2026-12-20 09:00, delivery to 12 Oak St | Paid | 6 Sourdough (Rosemary) | $60.00 |
 | D | Sam Webb | Sun 2026-12-20 14:00, pickup | Request | 2 dz Snickerdoodle | $0.00 |
 | E | Lena Ortiz | Sat 2026-12-19 | Canceled | 3 dz Chocolate Chip | $0.00 |
@@ -47,8 +47,8 @@ Goods: Chocolate Chip Cookies ($18 per dozen, 12 pieces per dozen), Snickerdoodl
 
 **Expected, range 2026-12-19 to 2026-12-20, default statuses:**
 
-- **Open Orders sheet:** three rows in this order: A, B, C. Balances due $22.50, $36.00 and $0.00. Footer: 3 orders, $58.50 balance due.
+- **Open Orders sheet:** three rows in this order: A, B, C. All balances $0.00. Footer: 3 orders, $0.00 balance due.
 - **Bake List, split by day:** Sat Dec 19: Chocolate Chip Cookies 3 dozen (36 pieces, 2 orders); Snickerdoodle Cookies 1 dozen (12 pieces, 1 order); Sourdough Loaf, Plain, 1 loaf (1 order). Sun Dec 20: Sourdough Loaf, Rosemary, 6 loaves (1 order). Range total: Chocolate Chip 3 dozen; Snickerdoodle 1 dozen; Sourdough Plain 1; Sourdough Rosemary 6.
-- **With 'include Requests' on:** the Open Orders sheet adds D (4 orders, $94.50 balance due) and the Snickerdoodle range total becomes 3 dozen (36 pieces).
+- **Old 'include Requests' input:** ignored; D never appears in production and Snickerdoodle remains 1 dozen (12 pieces).
 - **Never included by default:** E (canceled) and F (outside the range and Complete).
 

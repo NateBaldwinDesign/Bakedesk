@@ -55,13 +55,45 @@ function base(): OrderSubmitInput {
 }
 
 describe('order.submit (P5-T01 part 3)', () => {
+  it('allows the last second of the payment day in the shop timezone, but not the next day', async () => {
+    const { env, ok, submit, orders } = await shop();
+    setSetting(env, 'lead_time_days', '0');
+    env.clock.now = new Date('2026-12-03T06:59:59Z');
+    expect(ok().total).toBe(600);
+    env.clock.now = new Date('2026-12-03T07:00:00Z');
+    env.store.clear();
+    expect(submit()).toMatchObject({ ok: false, error: { code: 'UNAVAILABLE_DATE', message: expect.stringContaining('Ordering is closed') } });
+    expect(orders()).toHaveLength(1);
+  });
+
+  it('offers the full invoice immediately but stays a Request with a saved payment deadline', async () => {
+    const { env, ok, orders } = await shop();
+    const reply = ok();
+    expect(orders()[0]).toMatchObject({
+      status: 'Request', payment_due_date: '2026-12-02', deposit_required: '6.00',
+      invoice_sent_at: expect.any(String),
+    });
+    expect(orders()[0]?.invoice_sent_at).not.toBe('');
+    const invoice = handleRequest(JSON.stringify({ action: 'invoice.get', payload: { token: reply.orderToken } }), env);
+    expect(invoice).toMatchObject({ ok: true, data: { amountDue: 600, order: { status: 'Request', paymentDueDate: '2026-12-02' } } });
+  });
+
+  it('blocks late checkout without calling available goods sold out', async () => {
+    const { env, submit, orders } = await shop();
+    setSetting(env, 'lead_time_days', '0');
+    expect(submit({ dueDate: '2026-12-01' })).toMatchObject({
+      ok: false, error: { code: 'UNAVAILABLE_DATE', message: expect.stringContaining('Ordering is closed') },
+    });
+    expect(orders()).toHaveLength(0);
+  });
+
   it('emails the customer that their request arrived, and still alerts the owner (REQ-EMAIL-01)', async () => {
     const { env, ok } = await shop();
     setSetting(env, 'site_url', 'https://shop.example.com/');
     const reply = ok();
     const toCustomer = env.mailbox.filter((mail) => mail.to === 'ada@example.com');
     expect(toCustomer).toHaveLength(1);
-    expect(toCustomer[0]?.subject).toContain('Order request received 2026-0001');
+    expect(toCustomer[0]?.subject).toContain('Order received 2026-0001');
     expect(toCustomer[0]?.subject).not.toContain('Test order');
     expect(toCustomer[0]?.body).toContain(`https://shop.example.com/#/i/${reply.orderToken}`);
     expect(env.mailbox.some((mail) => mail.to !== 'ada@example.com')).toBe(true);
@@ -74,7 +106,7 @@ describe('order.submit (P5-T01 part 3)', () => {
     earlier(3, '2026-11-30T08:00:00.000Z');
     earlier(5, '2026-11-29T08:00:00.000Z');
     earlier(2, '2026-11-30T09:00:00.000Z', 'bo@example.com');
-    const received = () => env.mailbox.filter((mail) => mail.to === 'ada@example.com' && mail.subject.includes('Order request received'));
+    const received = () => env.mailbox.filter((mail) => mail.to === 'ada@example.com' && mail.subject.includes('Order received'));
     ok();
     expect(received()).toHaveLength(1);
     env.store.clear();
@@ -87,7 +119,7 @@ describe('order.submit (P5-T01 part 3)', () => {
   it('sends no customer email when the request has only a phone number', async () => {
     const { env, ok } = await shop();
     ok({ customer: { name: 'Ada', email: '', phone: '555 010 0100' } });
-    expect(env.mailbox.filter((mail) => mail.subject.includes('Order request received'))).toHaveLength(0);
+    expect(env.mailbox.filter((mail) => mail.subject.includes('Order received'))).toHaveLength(0);
     expect(env.tabs.readRows('Orders')).toHaveLength(1);
   });
 
@@ -107,7 +139,7 @@ describe('order.submit (P5-T01 part 3)', () => {
       customer_notes: 'Thank you',
       subtotal: '6.00',
       total: '6.00',
-      deposit_required: '3.00',
+      deposit_required: '6.00',
       amount_paid: '0.00',
     });
     expect(env.tabs.readRows('OrderItems')[0]).toMatchObject({ good_name: 'Cookies', variant: '', unit_price: '3.00', item_note: 'Extra crispy' });

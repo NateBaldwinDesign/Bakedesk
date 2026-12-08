@@ -9,6 +9,7 @@
  * nothing counted against stock.
  */
 import { newlySoldOut } from '../../src/logic/soldOut';
+import { paymentDeadline, paymentOverdue, paymentPolicyDays } from '../../src/logic/paymentDeadline';
 import { itemText } from '../../src/logic/printCenter';
 import { alertOwner } from './Alerts';
 import { checkDate, checkGood, stockLeft } from '../../src/logic/availability';
@@ -24,7 +25,7 @@ import { orderPhotosFolder } from './DriveFolders';
 import { droppedQty, readDrops, testDropIds } from './Drops';
 import { ShopError, type ShopEnv } from './Env';
 import { readGoods } from './Goods';
-import { bookedOrders, depositRule, nextOrderNumber, readQuestions, replaceItems, upsertCustomer } from './OrderEditor';
+import { bookedOrders, nextOrderNumber, readQuestions, replaceItems, upsertCustomer } from './OrderEditor';
 import { readRules, shopToday } from './Schedule';
 import { emailCustomer, orderEmailLook, orderLink, requestReceivedEmail } from './Notify';
 import { newInvoiceToken } from './Payments';
@@ -204,6 +205,10 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
     // A drop has its own day, so only a pause stops it; lead time, full days and blocked dates are for requests.
     const dateProblem = drop ? (rules.paused ? 'paused' : null) : checkDate(input.dueDate, today, rules, others);
     if (dateProblem) throw new ShopError('UNAVAILABLE_DATE', requestDateText(dateProblem));
+    const paymentDueDate = paymentDeadline(input.dueDate, paymentPolicyDays(settings.payment_policy_days));
+    if (paymentOverdue(paymentDueDate, today)) {
+      throw new ShopError('UNAVAILABLE_DATE', `Ordering is closed for this ${input.fulfillment === 'delivery' ? 'delivery' : 'pickup'} date. Please choose another date or contact the shop.`);
+    }
 
     if (input.fulfillment === 'delivery') {
       if (!yes(settings.delivery_on)) throw new ShopError('BAD_REQUEST', 'We only offer pickup right now. Please choose pickup.');
@@ -216,7 +221,7 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
     const { lines, used, photosAllowed } = priceLines(env, input, others, { drop, locked: lockedGoodIds(drops, today) });
 
     const automatic = listAdjustments(env).adjustments.filter((adjustment) => adjustment.active && adjustment.autoApply);
-    const totals = orderTotals(lines, automatic, drop ? { mode: 'percent', value: 100 } : depositRule(settings));
+    const totals = orderTotals(lines, automatic, { mode: 'percent', value: 100 });
     if (drop && totals === null) throw new ShopError('CONFLICT', 'Something in this drop needs a price first. Please contact the shop.');
     const status = 'Request';
     const now = env.now().toISOString();
@@ -244,8 +249,9 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
       amount_paid: dollars(0),
       balance_due: dollars(totals?.total ?? null),
       invoice_token: orderToken,
-      invoice_sent_at: '',
+      invoice_sent_at: totals !== null && totals.total > 0 ? now : '',
       invoice_first_viewed_at: '',
+      payment_due_date: paymentDueDate,
       drop_id: drop?.dropId ?? '',
       is_test: test,
       created_at: now,
@@ -263,10 +269,10 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
     const kind = drop ? `drop order (${drop.name})` : 'request';
     logLine(env, 'info', 'order.submit', `New ${test ? `test ${kind}` : kind} ${orderNumber} from ${input.customer.name} on the storefront.`);
     const photoFolder = photosAllowed && input.photos.length > 0 ? orderPhotosFolder(env, orderNumber) : null;
-    return { orderId, orderNumber, orderToken, total: totals?.total ?? null, photoFolder, lines, soldOut, dropName: drop?.name ?? '', test };
+    return { orderId, orderNumber, orderToken, total: totals?.total ?? null, paymentDueDate, photoFolder, lines, soldOut, dropName: drop?.name ?? '', test };
   });
 
-  const { orderId, orderNumber, orderToken, total, photoFolder, lines, soldOut, dropName, test } = written;
+  const { orderId, orderNumber, orderToken, total, paymentDueDate, photoFolder, lines, soldOut, dropName, test } = written;
   if (photoFolder) {
     const fileIds = savePhotos(env, photoFolder, orderNumber, input.photos);
     try {
@@ -288,14 +294,14 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
     test,
   });
   if (soldOut.length > 0) alertOwner(env, { kind: 'soldOut', goods: soldOut });
-  emailRequestReceived(env, { email: input.customer.email, name: input.customer.name, dueDate: input.dueDate, orderNumber, orderToken, total, lines, test });
+  emailRequestReceived(env, { email: input.customer.email, name: input.customer.name, dueDate: input.dueDate, paymentDueDate, orderNumber, orderToken, total, lines, test });
   return { orderNumber, total, orderToken };
 }
 
 /** Tells the customer their request arrived (REQ-EMAIL-01), test orders too. A problem is logged; the order still stands. */
 function emailRequestReceived(
   env: ShopEnv,
-  order: { email: string; name: string; dueDate: string; orderNumber: string; orderToken: string; total: number | null; lines: OrderLine[]; test: boolean },
+  order: { email: string; name: string; dueDate: string; paymentDueDate: string; orderNumber: string; orderToken: string; total: number | null; lines: OrderLine[]; test: boolean },
 ): void {
   if (order.email === '') return;
   if (!order.test && requestsToAddressToday(env, order.email) > REQUEST_EMAILS_PER_DAY) {
@@ -309,6 +315,7 @@ function emailRequestReceived(
     customerName: order.name,
     orderNumber: order.orderNumber,
     dueDate: order.dueDate,
+    paymentDueDate: order.paymentDueDate,
     items: order.lines.map((line) => ({ qty: line.qty, text: itemText(line) })),
     total: order.total,
     link: site === '' ? '' : orderLink(site, order.orderToken),

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { amountDueNow, bareHandle, customerCanCancel, paymentLink } from './invoice';
 
 describe('amountDueNow', () => {
-  it('asks for the rest of the deposit first, then the balance', () => {
-    expect(amountDueNow({ total: 6000, deposit: 2000, paid: 0 })).toBe(2000);
-    expect(amountDueNow({ total: 6000, deposit: 2000, paid: 500 })).toBe(1500);
+  it('asks for the full remaining balance regardless of a legacy deposit', () => {
+    expect(amountDueNow({ total: 6000, deposit: 2000, paid: 0 })).toBe(6000);
+    expect(amountDueNow({ total: 6000, deposit: 2000, paid: 500 })).toBe(5500);
     expect(amountDueNow({ total: 6000, deposit: 2000, paid: 2000 })).toBe(4000);
   });
 

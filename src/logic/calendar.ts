@@ -11,7 +11,7 @@ import { adminPaths, siteLink } from './siteLinks';
 import type { OrderStatus } from './model';
 
 /** Orders the baker has agreed to make. Complete stays so the week's history remains. */
-export const CALENDAR_STATUSES: readonly OrderStatus[] = ['Confirmed', 'Paid', 'Complete'];
+export const CALENDAR_STATUSES: readonly OrderStatus[] = ['Paid', 'Complete'];
 
 /** Events are kept from a week ago to about 13 months ahead; older ones are left alone. */
 export const CALENDAR_DAYS_BEFORE = 7;

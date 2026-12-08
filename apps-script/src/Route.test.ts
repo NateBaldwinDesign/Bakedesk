@@ -37,6 +37,7 @@ async function shop(home = HOME) {
     delivery('d', '4 Ash Ct', { fulfillment: 'pickup' }),
     delivery('e', '5 Fir Way', { due_date: '2026-12-04' }),
   ]);
+  signedIn.env.tabs.appendRows('Payments', ['a', 'b', 'd', 'e'].map((id) => ({ payment_id: `p-${id}`, order_id: id, date: '2026-11-30', amount: '30.00' })));
   return signedIn;
 }
 

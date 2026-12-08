@@ -9,7 +9,7 @@ const SITE = 'https://baker.example/Bakedesk/';
 const order = (id: string, cells: Record<string, string> = {}) => ({
   order_id: id,
   order_number: `2026-${id}`,
-  status: 'Confirmed',
+  status: 'Paid',
   customer_name: 'Ada Baker',
   customer_email: 'ada@example.com',
   customer_phone: '555-0100',
@@ -31,6 +31,7 @@ async function shop() {
   const signedIn = await signedInShop();
   signedIn.env.tabs.appendRows('Orders', [order('o1'), order('o2', { status: 'Request' }), order('o3', { status: 'Paid', due_time: '', due_date: '2026-12-04' })]);
   signedIn.env.tabs.appendRows('OrderItems', [{ order_id: 'o1', line_no: '1', good_id: 'loaf', good_name: 'Sourdough Loaf', variant: '', qty: '2' }]);
+  signedIn.env.tabs.appendRows('Payments', ['o1', 'o3'].map((id) => ({ payment_id: `pay-${id}`, order_id: id, date: '2026-11-30', amount: '30.00' })));
   return signedIn;
 }
 
@@ -112,6 +113,7 @@ describe('calendar.get and calendar.save (CAL-01)', () => {
   it('makes a limited number of changes per sync and says more are coming', async () => {
     const { env, call } = await shop();
     env.tabs.appendRows('Orders', Array.from({ length: MAX_CALENDAR_CHANGES + 5 }, (_, index) => order(`m${index}`)));
+    env.tabs.appendRows('Payments', Array.from({ length: MAX_CALENDAR_CHANGES + 5 }, (_, index) => ({ payment_id: `p${index}`, order_id: `m${index}`, date: '2026-11-30', amount: '30.00' })));
     expect(turnOn(call)).toMatchObject({ added: MAX_CALENDAR_CHANGES, more: true });
     expect(data(call('calendar.sync'), calendarSyncDataSchema)).toMatchObject({ added: 7, more: false });
   });
@@ -134,13 +136,13 @@ describe('keeping the calendar up to date (CAL-01)', () => {
     const [bakedeskId] = bakedeskCalendar(env) ?? [''];
     expect(call('orders.setStatus', { orderId: 'o1', status: 'Canceled' }).ok).toBe(true);
     expect(titles(env, bakedeskId)).toEqual(['Pickup: Ada Baker (#2026-o3)']);
-    expect(call('orders.setStatus', { orderId: 'o2', status: 'Confirmed' }).ok).toBe(true);
+    expect(call('orders.addPayment', { orderId: 'o2', amount: 3000, method: 'cash' }).ok).toBe(true);
     expect(titles(env, bakedeskId)).toEqual(['Pickup: Ada Baker (#2026-o2)', 'Pickup: Ada Baker (#2026-o3)']);
   });
 
   it('leaves the calendar alone while sync is off', async () => {
     const { env, call } = await shop();
-    expect(call('orders.setStatus', { orderId: 'o2', status: 'Confirmed' }).ok).toBe(true);
+    expect(call('orders.addPayment', { orderId: 'o2', amount: 3000, method: 'cash' }).ok).toBe(true);
     expect([...env.calendars.values()].every((calendar) => calendar.events.size === 0)).toBe(true);
   });
 

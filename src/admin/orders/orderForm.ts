@@ -13,6 +13,8 @@ import {
   type PaymentMethod,
 } from '../../logic/orderContracts';
 import { balanceDue, orderTotals, unitPrice, type OrderTotals } from '../../logic/totals';
+import { paymentStatus } from '../../logic/payments';
+import { paymentOverdue } from '../../logic/paymentDeadline';
 
 export interface LineValues {
   /** Keeps React keys steady while lines are added and removed. */
@@ -35,6 +37,7 @@ export interface OrderFormValues {
   email: string;
   phone: string;
   dueDate: string;
+  paymentDueDate?: string;
   dueTime: string;
   fulfillment: 'pickup' | 'delivery';
   address: string;
@@ -107,13 +110,9 @@ export function liveTotals(values: OrderFormValues, editor: EditorData): OrderTo
       qty: quantity(line.qty),
     })),
     adjustments,
-    editor.deposit,
+    { mode: 'percent', value: 100 },
   );
-  if (totals === null || !values.depositOn) return totals;
-  return {
-    ...totals,
-    depositRequired: Math.min(toCents(values.deposit) ?? 0, totals.total),
-  };
+  return totals;
 }
 
 /** A plain-English warning about the due date, matching what the shop script will say. */
@@ -131,6 +130,7 @@ export function blankOrder(editor: EditorData): OrderFormValues {
     email: '',
     phone: '',
     dueDate: '',
+    paymentDueDate: '',
     dueTime: '',
     fulfillment: 'pickup',
     address: '',
@@ -166,6 +166,7 @@ export function orderValues(order: OrderDetail, editor: EditorData): OrderFormVa
     email: order.customerEmail,
     phone: order.customerPhone,
     dueDate: order.dueDate ?? '',
+    paymentDueDate: order.paymentDueDate ?? '',
     dueTime: order.dueTime ?? '',
     fulfillment: order.fulfillment === 'delivery' ? 'delivery' : 'pickup',
     address: order.address,
@@ -181,14 +182,11 @@ export function orderValues(order: OrderDetail, editor: EditorData): OrderFormVa
     paidSoFar: 'none',
     paidMethod: 'venmo',
   };
-  const computed = liveTotals(values, editor);
-  values.depositOn = order.depositRequired !== null && computed !== null && computed.depositRequired !== order.depositRequired;
   return values;
 }
 
 /** What the shop script receives. It re-prices everything it can from the Sheet. */
 export function toPayload(values: OrderFormValues, editor: EditorData, orderId: string | undefined, override: boolean): OrdersSavePayload {
-  const totals = liveTotals(values, editor);
   return {
     ...(orderId ? { orderId } : {}),
     customer: {
@@ -197,6 +195,7 @@ export function toPayload(values: OrderFormValues, editor: EditorData, orderId: 
       phone: values.phone.trim(),
     },
     dueDate: values.dueDate,
+    ...(orderId && values.paymentDueDate !== undefined ? { paymentDueDate: values.paymentDueDate || null } : values.paymentDueDate ? { paymentDueDate: values.paymentDueDate } : {}),
     dueTime: values.dueTime,
     fulfillment: values.fulfillment,
     address: values.fulfillment === 'delivery' ? values.address : '',
@@ -212,7 +211,7 @@ export function toPayload(values: OrderFormValues, editor: EditorData, orderId: 
       .filter(([, value]) => value.trim() !== '')
       .map(([label, value]) => ({ label, value })),
     adjustmentIds: values.adjustmentIds,
-    depositOverride: values.depositOn ? (totals?.depositRequired ?? toCents(values.deposit) ?? 0) : null,
+    depositOverride: null,
     customerNotes: values.customerNotes,
     internalNotes: values.internalNotes,
     paidSoFar: orderId ? 'none' : values.paidSoFar,
@@ -280,12 +279,16 @@ export function editedOrder(order: OrderDetail, values: OrderFormValues, editor:
     };
   });
   const total = totals?.total ?? null;
+  const status = paymentStatus(order.status, total, order.amountPaid);
+  const deadline = values.paymentDueDate === undefined ? order.paymentDueDate : values.paymentDueDate || null;
   return {
     ...order,
     customerName: values.name.trim(),
     customerEmail: values.email.trim(),
     customerPhone: values.phone.trim(),
     dueDate: values.dueDate || null,
+    paymentDueDate: deadline,
+    paymentOverdue: !order.isTest && status === 'Request' && paymentOverdue(deadline, editor.today),
     dueTime: values.dueTime || null,
     fulfillment: values.fulfillment,
     address: values.fulfillment === 'delivery' ? values.address.trim() : '',
@@ -298,7 +301,8 @@ export function editedOrder(order: OrderDetail, values: OrderFormValues, editor:
     subtotal: totals?.subtotal ?? null,
     adjustments: totals?.applied ?? [],
     total,
-    depositRequired: totals?.depositRequired ?? null,
+    status,
+    depositRequired: order.depositRequired,
     balanceDue: balanceDue(total, order.amountPaid),
   };
 }
@@ -306,11 +310,14 @@ export function editedOrder(order: OrderDetail, values: OrderFormValues, editor:
 /** The Orders list row for an order, after it changed on screen. */
 export const editedSummary = (summary: OrderSummary, order: OrderDetail): OrderSummary => ({
   ...summary,
+  status: order.status,
   customerName: order.customerName,
   dueDate: order.dueDate,
   dueTime: order.dueTime,
   itemSummary: itemSummary(order.lines),
   total: order.total,
   balanceDue: order.balanceDue,
+  paymentDueDate: order.paymentDueDate,
+  paymentOverdue: order.paymentOverdue,
   delivery: order.fulfillment === 'delivery',
 });

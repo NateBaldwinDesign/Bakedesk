@@ -34,7 +34,7 @@ import {
   type OrderSummary,
   type PaymentMethod,
 } from '../../logic/orderContracts';
-import { statusAfterPayments } from '../../logic/payments';
+import { fullyPaid, paymentStatus, statusAfterPayments } from '../../logic/payments';
 import { balanceDue } from '../../logic/totals';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { addPayment, emailNote, ordersKey, paymentNotReceived, sendInvoice, siteUrl } from './ordersApi';
@@ -44,10 +44,7 @@ import { editedSummary } from './orderForm';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 
-type PaymentKind = 'Record deposit' | 'Mark as paid' | 'Confirm payment received';
-
-/** The deposit is the whole total, as for drops or a 100% deposit, so the first payment is the full payment. */
-const paysInFull = (order: OrderDetail) => order.total !== null && order.total > 0 && (order.depositRequired ?? 0) >= order.total;
+type PaymentKind = 'Confirm payment received';
 
 interface Change {
   run: () => Promise<OrderStatusData>;
@@ -95,6 +92,7 @@ export function useSaveOrder(shopId: string) {
         patch<OrdersListData>(queryKey, (old) => ({
           ...old,
           requestCount: Math.max(0, old.requestCount + requests),
+          ...(old.overdueCount === undefined ? {} : { overdueCount: Math.max(0, old.overdueCount + Number(Boolean(next.paymentOverdue)) - Number(Boolean(order.paymentOverdue))) }),
           orders: old.orders.map((row) => (row.orderId === order.orderId ? summary(row) : row)),
         })),
       );
@@ -115,7 +113,7 @@ function withPayments(order: OrderDetail, payments: OrderDetail['payments']): Or
   const before = sum(order.payments);
   const after = sum(payments);
   const status = statusAfterPayments(order.status, { total: order.total, deposit: order.depositRequired, before, after });
-  return { ...order, payments, amountPaid: after, balanceDue: balanceDue(order.total, after), status };
+  return { ...order, payments, amountPaid: after, balanceDue: balanceDue(order.total, after), status, paymentOverdue: status === 'Request' && order.paymentOverdue };
 }
 
 /** The script's warning about paying more than is owed; checked here so a payment can save at once. */
@@ -150,27 +148,19 @@ function useOrderChange(shopId: string) {
   return { change, notice, report, say };
 }
 
-/** What's still owed toward the deposit or the total, for the amount field. */
-function amountOwed(order: OrderDetail, kind: PaymentKind): number {
-  const owed = kind === 'Record deposit' ? (order.depositRequired ?? 0) - order.amountPaid : (order.balanceDue ?? 0);
-  return Math.max(0, owed);
-}
-
 function PaymentForm({
   shopId,
   order,
-  kind,
   onSaved,
 }: {
   shopId: string;
   order: OrderDetail;
-  kind: PaymentKind;
   /** `email` is undefined for a payment saved at once, which needs no reload. */
   onSaved: (status: OrderStatus, email: EmailResult | undefined) => void;
 }) {
   const online = useOnline();
   const saveOrder = useSaveOrder(shopId);
-  const owed = amountOwed(order, kind);
+  const owed = Math.max(0, order.balanceDue ?? 0);
   const [amount, setAmount] = useState<string | number>(owed > 0 ? owed / 100 : '');
   const [method, setMethod] = useState<PaymentMethod>('venmo');
   const [date, setDate] = useState(todayDate());
@@ -292,16 +282,18 @@ function PaymentForm({
   );
 }
 
-function StatusForm({ current, onSave }: { current: OrderStatus; onSave: (status: OrderStatus) => void }) {
+function StatusForm({ current, paid, onSave }: { current: OrderStatus; paid: boolean; onSave: (status: OrderStatus) => void }) {
   const [status, setStatus] = useState<OrderStatus>(current);
   return (
     <Stack gap="sm">
-      <Text size="sm">Use this to fix the status by hand. Payments stay as they are.</Text>
+      <Text size="sm">Payments stay as they are. Paid and Complete require the full payment to be recorded.</Text>
       <NativeSelect
         label="Status"
         value={status}
         onChange={(event) => setStatus(event.currentTarget.value as OrderStatus)}
-        data={[...ORDER_STATUSES]}
+        data={ORDER_STATUSES.filter((value) => value !== 'Confirmed' && value !== 'Pending Deposit').map((value) => ({
+          value, label: value, disabled: (value === 'Request' && paid) || (!paid && (value === 'Paid' || value === 'Complete')),
+        }))}
       />
       <Button onClick={() => onSave(status)} disabled={status === current}>
         Save status
@@ -325,7 +317,7 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
   // A bottom sheet rather than a dropdown Menu: Menu's positioning code would add 12 KB to the admin's first load.
   const [moreOpen, setMoreOpen] = useState(false);
   const busy = change.isPending;
-  const unpriced = order.total === null;
+  const unpriced = order.total === null || order.total <= 0;
 
   const confirmInvoice = () => {
     const canEmail = order.customerEmail !== '';
@@ -336,9 +328,7 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
       children: (
         <Stack gap="sm">
           <Text size="sm">
-            {order.depositRequired
-              ? `Check the total ${formatCents(order.total ?? 0)} and the deposit ${formatCents(order.depositRequired)} first.`
-              : `Check the total ${formatCents(order.total ?? 0)} first. No deposit is needed, so the order will be Confirmed.`}
+            Check the total {formatCents(order.total ?? 0)} first. The full balance is due. This stays in Requests until payment is verified.
           </Text>
           {canEmail ? (
             <Checkbox
@@ -407,7 +397,7 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
       payload: { orderId: order.orderId, status },
       label: `Change order ${order.orderNumber} to ${status}`,
       order,
-      next: { ...order, status, ...(restoring ? { canceledByCustomerAt: '' } : {}) },
+      next: { ...order, status: paymentStatus(status, order.total, order.amountPaid), paymentOverdue: status === 'Request' && order.paymentOverdue, ...(restoring ? { canceledByCustomerAt: '' } : {}) },
       // Canceling gives the order's goods back to stock, and restoring takes them again.
       alsoChanges: canceling || restoring ? order.lines.flatMap((line) => line.goodId ?? []) : [],
     });
@@ -426,7 +416,7 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
   const confirmRemovePayment = (paymentId: string, amount: number) =>
     modals.openConfirmModal({
       title: 'Remove this payment?',
-      children: <Text size="sm">{`The ${formatCents(amount)} payment comes off the order, and the status moves back if it no longer covers the deposit or total.`}</Text>,
+      children: <Text size="sm">{`The ${formatCents(amount)} payment comes off the order. An unfinished order returns to Requests if full payment is no longer covered.`}</Text>,
       labels: { confirm: 'Remove payment', cancel: 'Keep it' },
       confirmProps: { color: STATUS_COLOR.error },
       onConfirm: () => {
@@ -448,33 +438,27 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
   const primary = (() => {
     switch (order.status) {
       case 'Request':
+        if (order.invoiceSentAt !== '' && !unpriced) {
+          return <Button onClick={() => setPaying('Confirm payment received')}>Confirm payment received</Button>;
+        }
         return (
           <Stack gap={4}>
             <Button onClick={confirmInvoice} disabled={!online || unpriced} loading={busy}>
               Send invoice
             </Button>
-            {unpriced && <Text size="sm">Price every item before sending the invoice.</Text>}
+            {unpriced && <Text size="sm">Set a total above $0 before requesting payment.</Text>}
           </Stack>
         );
       case 'Pending Deposit':
-        return paysInFull(order) ? (
-          <Button onClick={() => setPaying('Confirm payment received')}>
-            Confirm payment received
-          </Button>
-        ) : (
-          <Button onClick={() => setPaying('Record deposit')}>
-            Record deposit
-          </Button>
-        );
       case 'Confirmed':
         return (
-          <Button onClick={() => setPaying('Mark as paid')}>
-            Mark as paid
+          <Button onClick={() => setPaying('Confirm payment received')}>
+            Confirm payment received
           </Button>
         );
       case 'Paid':
         return (
-          <Button onClick={() => setStatus('Complete')}>
+          <Button disabled={!fullyPaid(order.total, order.amountPaid)} onClick={() => setStatus('Complete')}>
             Mark complete
           </Button>
         );
@@ -502,15 +486,15 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
       </Group>
       <Drawer opened={moreOpen} onClose={() => setMoreOpen(false)} position="bottom" title="More actions">
         <Stack gap="sm">
-          {order.status === 'Pending Deposit' && !paysInFull(order) && (
+          {order.status === 'Request' && !unpriced && order.invoiceSentAt === '' && (
             <Button
               variant="default"
               onClick={() => {
                 setMoreOpen(false);
-                setPaying('Mark as paid');
+                setPaying('Confirm payment received');
               }}
             >
-              Mark as paid
+              Confirm payment received
             </Button>
           )}
           <Button
@@ -554,7 +538,6 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
           <PaymentForm
             shopId={shopId}
             order={order}
-            kind={paying}
             onSaved={(status, email) => {
               setPaying(undefined);
               const message = `Payment recorded. ${nowStatus(status)}${emailNote(email, 'a receipt')}`;
@@ -566,6 +549,7 @@ export function useOrderActions(shopId: string, order: OrderDetail) {
       </Drawer>
       <Modal opened={changingStatus} onClose={() => setChangingStatus(false)} title="Change status">
         <StatusForm
+          paid={fullyPaid(order.total, order.amountPaid)}
           current={order.status}
           onSave={(status) => {
             setChangingStatus(false);

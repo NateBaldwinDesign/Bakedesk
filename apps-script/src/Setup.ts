@@ -32,7 +32,7 @@ export function runSetup(env: ShopEnv, scriptVersion: string): SetupReport {
     }
 
     // Report tabs are only added when missing: the baker may change them, or delete one to get a fresh copy.
-    const headers = { Orders: env.tabs.headers('Orders') ?? TABS.Orders, OrderItems: env.tabs.headers('OrderItems') ?? TABS.OrderItems };
+    const headers = { Orders: env.tabs.headers('Orders') ?? TABS.Orders, OrderItems: env.tabs.headers('OrderItems') ?? TABS.OrderItems, Payments: env.tabs.headers('Payments') ?? TABS.Payments };
     for (const tab of SHEET_REPORT_TABS) {
       if (env.tabs.headers(tab) !== null) continue;
       env.tabs.createReport(tab, sheetReportCells(tab, headers));

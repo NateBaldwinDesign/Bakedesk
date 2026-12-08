@@ -63,7 +63,7 @@ describe('invoice.get (P5-T03)', () => {
     const invoice = data(visit('invoice.get', { token: TOKEN }));
     expect(invoice.order).toMatchObject({ orderNumber: '2026-0001', customerName: 'Ada', place: '1 Main St', total: 3000, invoiceSent: true });
     expect(invoice.order.lines).toEqual([{ goodName: 'Pie', variant: '', qty: 1, lineTotal: 3000, itemNote: '' }]);
-    expect(invoice.amountDue).toBe(1500);
+    expect(invoice.amountDue).toBe(3000);
     expect(invoice.paymentMethods).toEqual([
       { method: 'venmo', handle: '@crumbs' },
       { method: 'zelle', handle: 'baker@example.com' },
@@ -170,7 +170,7 @@ describe('invoice.cancel (P5-T03, D-060)', () => {
 
     const detail = orderDetailSchema.parse((call('orders.get', { orderId: 'o1' }) as { data: unknown }).data);
     expect(detail.canceledByCustomerAt).toBe('2026-11-30T12:00:00.000Z');
-    call('orders.setStatus', { orderId: 'o1', status: 'Pending Deposit' });
+    call('orders.setStatus', { orderId: 'o1', status: 'Request' });
     expect(cells().canceled_by_customer_at).toBe('');
   });
 

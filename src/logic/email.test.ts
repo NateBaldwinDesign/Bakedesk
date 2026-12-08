@@ -232,11 +232,28 @@ describe('build', () => {
 });
 
 describe('customer email templates', () => {
+  it('keeps the saved payment deadline on invoices and avoids asking for a fresh overdue payment', () => {
+    const facts = { customerName: 'Ada', orderNumber: '7', total: 5200, amountDue: 5200, dueDate: '2026-12-19', paymentDueDate: '2026-12-16', link: LINK };
+    for (const email of [invoiceEmail(look, facts), updatedInvoiceEmail(look, { ...facts, changes: [['Added', '1 loaf']] })]) {
+      expect(email.body).toContain('Payment must be received by Wednesday, December 16');
+      expect(email.body).toContain('Unpaid orders will be canceled and cannot be fulfilled.');
+      expect(email.body).toContain('Due now: $52.00');
+    }
+    for (const email of [
+      invoiceEmail(look, { ...facts, paymentOverdue: true }),
+      updatedInvoiceEmail(look, { ...facts, changes: [], paymentOverdue: true }),
+      paymentNotReceivedEmail(look, { ...facts, paymentOverdue: true }),
+    ]) {
+      expect(email.body).toContain('Please contact us before sending a new payment');
+      expect(email.body).not.toContain('View and pay');
+    }
+  });
+
   it('names the payment and reminder emails after the shop', () => {
     expect(paymentEmail(look, { customerName: 'A', orderNumber: '7', amount: 1, paid: 1, balance: 0, link: LINK }).subject).toBe('Crumb & Co: Payment received 7');
     const facts = { customerName: 'A', orderNumber: '7', dueDate: '2026-12-19', delivery: false, balance: 500, link: LINK };
     expect(reminderEmail(look, { ...facts, pickup: true }).subject).toBe('Crumb & Co: Your order 7 is tomorrow');
-    expect(reminderEmail(look, { ...facts, pickup: false }).subject).toBe('Crumb & Co: Balance due 7');
+    expect(reminderEmail(look, { ...facts, pickup: false }).subject).toBe('Crumb & Co: Payment due 7');
   });
 
   it('lists what changed in the updated invoice, then the new total and what is due (OR-04)', () => {
@@ -267,27 +284,29 @@ describe('customer email templates', () => {
 describe('requestReceivedEmail (REQ-EMAIL-01)', () => {
   const facts = { customerName: 'Ada', orderNumber: '2026-0007', dueDate: '2026-12-19', items: [{ qty: 2, text: 'Sourdough loaf' }], total: 4200, link: LINK };
 
-  it('thanks the customer, says what they asked for and that the invoice comes after review', () => {
-    const email = requestReceivedEmail(look, facts);
-    expect(email.subject).toBe('Crumb & Co: Order request received 2026-0007');
+  it('gives immediate payment instructions without claiming payment is verified', () => {
+    const email = requestReceivedEmail(look, { ...facts, paymentDueDate: '2026-12-16' });
+    expect(email.subject).toBe('Crumb & Co: Order received 2026-0007');
     expect(email.body).toContain('Hi Ada,');
-    expect(email.body).toContain('We got your order request 2026-0007.');
-    expect(email.body).toContain('send your invoice');
+    expect(email.body).toContain('We got your order 2026-0007.');
+    expect(email.body).toContain('confirmed only after we verify payment');
+    expect(email.body).toContain('Payment must be received by Wednesday, December 16');
+    expect(email.body).toContain('Unpaid orders will be canceled and cannot be fulfilled.');
     expect(email.body).toContain('For: Saturday, December 19');
     expect(email.body).toContain('Item: 2 × Sourdough loaf');
-    expect(email.body).toContain('Estimated total: $42.00');
-    expect(email.htmlBody).toContain('View your order');
+    expect(email.body).toContain('Total: $42.00');
+    expect(email.htmlBody).toContain('Pay now');
   });
 
   it('says the price comes later when something isn’t priced, and has no button without a site address', () => {
     const email = requestReceivedEmail(look, { ...facts, total: null, link: '' });
-    expect(email.body).toContain('Estimated total: We’ll confirm the price');
+    expect(email.body).toContain('Total: We’ll confirm the price');
     expect(email.htmlBody).not.toContain('View your order');
   });
 
   it('marks a test order', () => {
     const email = requestReceivedEmail(testOrderLook(look), facts);
-    expect(email.subject).toBe('Crumb & Co: Test order: Order request received 2026-0007');
+    expect(email.subject).toBe('Crumb & Co: Test order: Order received 2026-0007');
     expect(email.body.startsWith(TEST_ORDER_NOTE)).toBe(true);
   });
 });

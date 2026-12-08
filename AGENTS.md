@@ -3,7 +3,7 @@
 Read this whole file before every task. It is the only always-loaded rule file. `docs/BUILD_PLAN.md` is the full spec; read only the parts your task needs (see "Where to read" below).
 
 ## What this is
-- BakeDesk is a free PWA for a home bakery: the home page `#/` is the customer storefront; the baker's admin is at `#/admin` behind Google sign-in. It has a public order form, request → invoice → paid workflow, availability calendar, goods catalog, and two print reports (Open Orders sheet and Bake List).
+- BakeDesk is a free PWA for a home bakery: the home page `#/` is the customer storefront; the baker's admin is at `#/admin` behind Google sign-in. Orders offer payment immediately, stay Requests until verified fully paid, then become Open (D-184). It has an availability calendar, goods catalog, and two paid-only production reports (Open Orders sheet and Bake List).
 - v1 serves one shop (D-019). The baker's data lives only in their own Google account: a Sheet, a Drive folder and an Apps Script web app (the **shop script**). Keep the shop ID a parameter so more shops can return later.
 - The site is static on GitHub Pages and installs on iPhone from Safari. There is no shared server or database.
 - Every color comes from Chromagentic. The baker picks one accent color (default rust red `#A4462A`) and the full light and dark theme is generated from it.

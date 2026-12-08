@@ -117,7 +117,7 @@ The agent must pause for the owner:
 
 ## 1. Goal, scope and decisions
 
-**Goal:** a free, phone-first app that a home baker runs on their own Google account. It covers a public order form, a request-to-invoice-to-paid workflow, an availability calendar, order tracking, and a goods catalog whose photos and recipes live in the baker's Google Drive. It adds two print outputs Bakesy lacks: an **Open Orders sheet** (who ordered what, with details) and a **Bake List** (total quantity of each item to bake). v1 serves one shop, the owner's. The code keeps the shop ID as a parameter so more shops can be added later without a rewrite.
+**Goal:** a free, phone-first app that a home baker runs on their own Google account. It covers a public order form, immediate payment instructions with manual full-payment verification, an availability calendar, order tracking, and a goods catalog whose photos and recipes live in the baker's Google Drive. It adds two print outputs Bakesy lacks: an **Open Orders sheet** (who ordered what, with details) and a **Bake List** (total quantity of each item to bake). v1 serves one shop, the owner's. The code keeps the shop ID as a parameter so more shops can be added later without a rewrite.
 
 **Why these features:** the research ranked these baker pains highest: orders scattered across DMs, unpaid or abandoned orders, unpaid time on inquiries, incomplete order details, overbooking, and weak pricing and records. Each feature below answers one of them.
 
@@ -147,7 +147,7 @@ The agent must pause for the owner:
 | Owner alerts | Email and iPhone push (method chosen in the Phase 0 spike) | ✅ |
 | Device | iPhone, installed as a PWA from Safari | ✅ |
 | Owner setup of about 15 minutes is acceptable | Step-by-step guide in `docs/SETUP.md` | ✅ |
-| Open orders | Pending Deposit, Confirmed and Paid; unapproved Requests behind a toggle | ⚠️ |
+| Open orders | Verified, fully paid orders only; unpaid work remains in Requests (D-184) | Confirmed |
 | Flavors and sizes | Optional options per good, totaled separately on the Bake List | ⚠️ |
 | Customer contact | Name plus at least one of email or phone | ⚠️ |
 | Recipe storage | Google Doc holds the method; Sheet rows hold ingredient quantities | ⚠️ |
@@ -297,13 +297,19 @@ Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level f
 
 ### Status model
 
-`Request` (customer submitted, not approved) → `Pending Deposit` (invoice sent, deposit not received) → `Confirmed` (deposit received) → `Paid` (balance cleared) → `Complete` (handed off). `Canceled` can be set from any status and releases reserved stock and capacity.
+`Request` (not verified fully paid) → `Paid` (recorded Payments cover a known positive total) → `Complete` (handed off). `Canceled` releases reserved stock and capacity, once. This owner-approved policy (PAY-WORKFLOW-01, D-184) replaces review-before-invoice, including for drops and test orders.
 
-Every new storefront order, including drops and test orders, starts as `Request` with no invoice sent. The baker reviews it and taps **Send invoice** to move it to Open and make payment available. Drops still use their own pickup day and require the full amount after approval; they never skip review (D-175). Existing orders are not reset.
+Every new storefront order starts as `Request`; a known positive total immediately issues the full-balance invoice and **Pay now** link. Custom/unpriced and zero-dollar work stays unresolved until the baker prices or otherwise resolves it. No Pay Later control. Sending an invoice or reporting payment never proves payment. The baker checks the receiving account and records the actual amount; partial payments remain Requests.
 
-**Automatic transitions:** payments reaching `deposit_required` move `Pending Deposit` to `Confirmed`; payments reaching `total` move the order to `Paid`. If `deposit_mode` is `none`, sending an invoice goes straight to `Confirmed`. The baker can always override a status. `balance_due = total - amount_paid`, recomputed by the server on every change.
+**Payment authority:** sum actual Payments, not cached `amount_paid` or a stored status. Removing money or raising an unfinished order's total beyond coverage returns it to Request. No override may mark unpaid work Paid or Complete. Legacy Pending Deposit/Confirmed values remain readable but unfinished underpaid records appear in Requests. Preserve Complete/Canceled history; underpaid historical Complete orders are excluded from production and calendar outputs. No bulk rewrite of old rows or deposit settings.
 
-**Open orders** (used by printing and the default Orders list) = `Pending Deposit`, `Confirmed` and `Paid`. `Request` is included only when the baker turns that toggle on.
+**Open orders** = verified, fully paid unfinished work. Printing, Bake List, fulfillment calendar events, delivery routes, pickup reminders and automatic completion all require full positive payment. Requests cannot be added to production reports.
+
+**Payment deadline:** `payment_policy_days` is a whole number 0–365, default 3. Save `payment_due_date` on each new order, calculated in shop-calendar days before pickup/delivery. The whole deadline day is available in the shop timezone; checkout closes afterward, including drops, even with stock left. Later policy or pickup-date edits do not move an existing deadline. Only an explicit order-deadline edit changes it, clearing `payment_reminded_at` and `payment_overdue_alerted_at`. Legacy blanks stay blank until explicitly assigned.
+
+**Overdue orders:** show a persistent admin warning and send a deduplicated owner email through the daily job. Check the payment account and cancel by hand; never auto-cancel or release stock on a timer. Customer copy: “Payment must be received by [date]. Unpaid orders will be canceled and cannot be fulfilled.” This does not promise automatic cancellation. Farmstand is unchanged.
+
+**Schema 16:** add Orders columns `payment_due_date`, `payment_reminded_at`, `payment_overdue_alerted_at` and Settings key `payment_policy_days`. Keep old deposit and balance-reminder fields as history. Additive setup preserves existing values and customized report tabs.
 
 ## 5. Sign-in, one-shop model and security
 
@@ -352,7 +358,7 @@ A Home Screen web app keeps its storage separate from Safari, and Google sign-in
 | --- | --- | --- |
 | `ping` | none | script version, shop name, whether setup is complete |
 | `storefront.get` | none | public settings (including About, policies, contact and social links), the shop theme (`ShopTheme`, Section 15.4), categories, sellable Active goods in `sort` order with `featured` (image URL, options, price rules), active FAQ entries, form questions, blocked dates, and per-date remaining capacity and stock for the booking horizon |
-| `order.submit` | customer, due date and time, fulfillment, address, lines (good, option choices, quantity, note), answers, notes, photos, honeypot, elapsed time | order number, estimated total and private order token; always saves a Request, including drops, with payment unavailable until the baker sends its invoice (D-175) |
+| `order.submit` | customer, due date and time, fulfillment, address, lines (good, option choices, quantity, note), answers, notes, photos, honeypot, elapsed time | order number, total and private order token; saves Request, including drops, with immediate full-payment instructions for positive known totals and a saved payment deadline (D-184) |
 | `invoice.get` | invoice token | that order's summary, the shop theme, payment instructions and receipt data; records the first view and alerts the owner once |
 | `invoice.markSent` | token, method, note | acknowledges the customer's 'I sent payment' and alerts the owner |
 
@@ -370,7 +376,8 @@ A Home Screen web app keeps its storage separate from Safari, and Google sign-in
 ### Server rules
 
 - **Availability.** A due date is orderable only if it is not blocked, falls inside the lead time and booking horizon, orders are not paused, and the day's non-canceled order count is below the daily cap. For each good: the date must match `available_dates` and `available_weekdays` when set; stock must cover the quantity under `stock_mode` (`total` or `per_date`). Requests reserve stock and capacity the moment they arrive; canceling releases them. Admin edits may override these checks with a warning.
-- **Totals** (integer cents): line total = (unit price + option price changes) x quantity; discounts apply to the subtotal; fees are added; tax applies to subtotal minus discounts plus fees marked taxable; round half up per line. Deposit follows `deposit_mode`. A good with `variable` or `none` price leaves the order total empty until the baker prices it, and such an order cannot be invoiced until priced.
+- **Totals** (integer cents): line total = (unit price + option price changes) x quantity; discounts apply to the subtotal; fees are added; tax applies to subtotal minus discounts plus fees marked taxable; round half up per line. New invoices ask for the full outstanding balance, ignoring old deposit settings. A good with `variable` or `none` price leaves the order total empty until the baker prices it; unknown or zero totals cannot be invoiced or treated as paid.
+- **Payment deadlines:** recompute and validate the payment cutoff inside the submission lock, including stale carts and drops that bypass ordinary lead time. “Ordering is closed for this pickup or delivery date” is distinct from “Sold out.” Do not silently backfill legacy deadlines.
 - **Theme.** `Theme.ts` calls `buildShopTheme(accent_color, tint_color, exact buttons)` from `src/logic/theme.ts`. Cache the result in `CacheService` for 6 hours under the key `theme:{accent}:{tint}:{THEME_GENERATOR_VERSION}` (with `exact-light`, `exact-dark` or `exact-lightdark` before the version when exact buttons are on); a cache miss rebuilds it. `settings.save` with a new accent or tint clears that cache and the storefront cache.
 - **Caching.** Cache `storefront.get` for 5 minutes in `CacheService` and clear it on any write to settings, goods, blocked dates or orders. Admin reads load whole tabs through one helper layer (`readTable`, `appendRow`, `updateRow`, batched `setValues`); that is comfortable to roughly 5,000 rows per tab.
 - **Time.** All date logic runs in the shop timezone with `Utilities.formatDate`.
@@ -433,8 +440,8 @@ A bottom tab bar holds five tabs: **Orders**, **Schedule**, **Goods**, **Print**
 | Screen | What it does |
 | --- | --- |
 | **Orders list** | Segments: Requests (with a count badge), Open, Complete, All. Search by name, phone or order number. Sorted by due date. Each card shows customer, due date and time, an item summary (for example '2 dz Chocolate Chip +1'), a status chip and balance due. Pull to refresh; poll every 60 seconds while open and update the app badge where supported. |
-| **Order detail** | One sticky primary action that follows the status: Request gives 'Review and send invoice'; Pending Deposit gives 'Record deposit'; Confirmed gives 'Record payment'; Paid gives 'Mark complete'. Sections: customer (tap to call, text or email), due date and fulfillment, items with quantities, variants and notes, order-form answers, inspiration photos (tap to zoom), customer and internal notes, payments (amount paid, balance, history, and a flag when the customer tapped 'I sent payment'), and invoice (copy link, share by text with a prefilled message, email, receipt PDF). The overflow menu offers edit, duplicate, print this order and cancel. |
-| **Order editor** | Find or create the customer; pick due date and time with availability hints (admin can override with a warning); add goods from photo tiles with quantity steppers honoring minimum, maximum and step, option pickers, and custom one-off lines; answer order-level questions; toggle adjustments; set or override the deposit; add notes. A toggle marks an order as 'already agreed' so no email or invoice is sent. |
+| **Order detail** | Payable Requests give **Confirm payment received**, with an editable actual amount/method; unpriced/legacy unsent orders retain pricing and invoice actions. Paid gives **Mark complete**. Show saved deadline or **Payment deadline not set**, partial payment, unverified claim, and a prominent overdue warning with actual balance and check-then-cancel instructions. Retain customer, fulfillment, items, answers, photos, notes, payment history, private link, text/email/receipt and overflow actions. |
+| **Order editor** | Find or create the customer; pick fulfillment date/time with availability warnings; add goods/custom lines, questions, adjustments and notes. New manual orders choose Nothing yet or Paid in full; the latter records an actual payment. Partial payments are recorded from the order detail. No deposit controls. Existing orders have a separate explicit payment-deadline field; changing pickup or policy alone preserves it. |
 | **Request review** | The editor opened on a customer request, where the baker prices any variable-price goods and taps 'Send invoice'. The invoice is emailed when an email exists; otherwise the share sheet opens with the invoice link and a prefilled message. |
 | **Schedule** | Two pages, **Calendar** and **Drops** (D-107). Calendar: a month with order counts per day, full and blocked days, and a dot on drop pickup days, or a **List view** of unfinished orders by due date (overdue first). Tapping a day opens a sheet with that day's orders and drop, capacity used, a block or unblock control with a reason, and a 'Print this day' shortcut. A 'Pause orders' switch sits at the top. Drops: the drop list and editor. |
 | **Goods** | The catalog grid and good editor from Section 7. |
@@ -468,7 +475,7 @@ The Print tab opens a **Print Center** with two reports: the **Open Orders sheet
 
 ### 9.2 Open Orders sheet
 
-**Filters:** date range with presets (Today, Tomorrow, This week, Next 7 days, Next 30 days, Custom); statuses (default Pending Deposit, Confirmed and Paid, with toggles to include Requests or Complete); group by due date (on by default); toggles for contact info (on), balance due (on) and internal notes (off).
+**Filters:** date range with presets (Today, Tomorrow, This week, Next 7 days, Next 30 days, Custom); verified Paid orders, optionally paid Complete orders; group by due date (on by default); toggles for contact info (on), balance due (on) and internal notes (off). No Include Requests option; even an old client requesting it cannot add unpaid work.
 
 **Columns:** Done checkbox | Due (date and time) | Customer and phone | Items (one line each: quantity x name, variant, item note in italics) | Details (order-form answers using each question's `print_label`, customer notes, internal notes if on, and the pickup or delivery address) | Fulfillment | Balance due.
 
@@ -484,16 +491,16 @@ The Print tab opens a **Print Center** with two reports: the **Open Orders sheet
 
 ### 9.4 Live reports inside Google Sheets (nice to have, Phase 4)
 
-`setup()` also adds 'Report: Open Orders' and 'Report: Bake List' tabs with date-range input cells and `QUERY` formulas over `OrderItems` (possible because it carries copies of due date and order status). The baker can print the same summaries straight from Google Sheets without opening the app.
+`setup()` adds 'Report: Open Orders' and 'Report: Bake List' only when missing. New formulas join OrderItems to Orders and aggregate actual Payments, require a positive covered total, and exclude canceled and test orders. B3/B4 set the dates; B6 optionally includes fully paid Complete orders. Old/customized tabs are not overwritten and may retain unsafe unpaid-order rules: use the app's Print Center until the owner explicitly preserves and refreshes those report tabs (see SETUP). No source data is deleted.
 
 ### 9.5 Test fixture (commit as `tests/fixtures/seed.json`)
 
-Goods: Chocolate Chip Cookies ($18 per dozen, 12 pieces per dozen), Snickerdoodle Cookies ($18 per dozen, 12 pieces per dozen), Sourdough Loaf ($9 each, Flavor option: Plain +$0, Rosemary +$1). Deposit mode: 50 percent. No tax or fees. Accent color: default (`#4F5D2F`).
+Goods: Chocolate Chip Cookies ($18 per dozen, 12 pieces per dozen), Snickerdoodle Cookies ($18 per dozen, 12 pieces per dozen), Sourdough Loaf ($9 each, saved Flavor: Plain +$0, Rosemary +$1). Historical deposit mode: 50 percent, ignored by the payment-first workflow. No tax or fees. The fixture retains its original accent independently of the current default.
 
 | Order | Customer | Due | Status | Lines | Paid |
 | --- | --- | --- | --- | --- | --- |
-| A | Maya Lopez | Sat 2026-12-19 10:00, pickup | Confirmed | 2 dz Chocolate Chip; 1 Sourdough (Plain); note: no nuts | $22.50 |
-| B | Jon Reyes | Sat 2026-12-19 11:30, pickup | Pending Deposit | 1 dz Chocolate Chip; 1 dz Snickerdoodle; note: gift box | $0.00 |
+| A | Maya Lopez | Sat 2026-12-19 10:00, pickup | Paid | 2 dz Chocolate Chip; 1 Sourdough (Plain); note: no nuts | $45.00 |
+| B | Jon Reyes | Sat 2026-12-19 11:30, pickup | Paid | 1 dz Chocolate Chip; 1 dz Snickerdoodle; note: gift box | $36.00 |
 | C | Priya Shah | Sun 2026-12-20 09:00, delivery to 12 Oak St | Paid | 6 Sourdough (Rosemary) | $60.00 |
 | D | Sam Webb | Sun 2026-12-20 14:00, pickup | Request | 2 dz Snickerdoodle | $0.00 |
 | E | Lena Ortiz | Sat 2026-12-19 | Canceled | 3 dz Chocolate Chip | $0.00 |
@@ -501,9 +508,9 @@ Goods: Chocolate Chip Cookies ($18 per dozen, 12 pieces per dozen), Snickerdoodl
 
 **Expected, range 2026-12-19 to 2026-12-20, default statuses:**
 
-- **Open Orders sheet:** three rows in this order: A, B, C. Balances due $22.50, $36.00 and $0.00. Footer: 3 orders, $58.50 balance due.
+- **Open Orders sheet:** three rows in this order: A, B, C. All balances $0.00. Footer: 3 orders, $0.00 balance due.
 - **Bake List, split by day:** Sat Dec 19: Chocolate Chip Cookies 3 dozen (36 pieces, 2 orders); Snickerdoodle Cookies 1 dozen (12 pieces, 1 order); Sourdough Loaf, Plain, 1 loaf (1 order). Sun Dec 20: Sourdough Loaf, Rosemary, 6 loaves (1 order). Range total: Chocolate Chip 3 dozen; Snickerdoodle 1 dozen; Sourdough Plain 1; Sourdough Rosemary 6.
-- **With 'include Requests' on:** the Open Orders sheet adds D (4 orders, $94.50 balance due) and the Snickerdoodle range total becomes 3 dozen (36 pieces).
+- **Old 'include Requests' input:** ignored; D never appears in production and Snickerdoodle remains 1 dozen (12 pieces).
 - **Never included by default:** E (canceled) and F (outside the range and Complete).
 
 ## 10. Storefront, invoices, payments, notifications and reminders
@@ -518,21 +525,21 @@ Goods: Chocolate Chip Cookies ($18 per dozen, 12 pieces per dozen), Snickerdoodl
 - Good page (`#/good/GOOD_ID`, or `?drop=DROP_ID` for a drop's good; BK-08): photo, price and stock badge, tags, description, when it's offered, quantity available, allergens ("None" when the baker left them empty), an **Ingredients** disclosure, closed at first, with ingredient names only (only when the good's **Show ingredients** is on; SF-05), then option pickers, a quantity stepper honoring minimum, maximum and step, an item note, and 'Add to order'. Adding goes back to the menu at the same spot.
 - The cart lives in memory and `sessionStorage` and shows an estimated total labeled as an estimate the baker confirms. Customers see "cart" and "order", never "request" (D-092). While it has items, a full-width **request bar** (Mantine `ActionBar`) sits at the bottom of the menu and good pages with the number of items, the total, **View cart**, **Submit order** and **Cancel** (asks first, then empties the cart); a drop order gets its own row above it with **View order** and **Place order** (BK-09).
 - **Request form steps** (a Mantine `Stepper`): (1) due date and time, with a calendar that shows only orderable dates (blocks, lead time, daily cap, per-good rules and stock) and time slots through a question; (2) pickup (showing the default pickup address) or delivery with an address; (3) the order-level questions, notes, and up to 3 inspiration photos when any chosen good allows them; (4) name, email and/or phone (at least one), the terms checkbox when required, and the privacy note; (5) review and submit.
-- On success, show the order number, what happens next ('the baker will review and send an invoice') and an optional 'Add to calendar' file. On a `CONFLICT` error, refresh availability and keep everything the customer typed.
-- Drops keep their shorter checkout and pickup details, but also wait for review. Their cart shows an estimated total; confirmation links say **View your order**, never promise immediate payment, and use `/#/i/TOKEN` to keep the private token out of the host request (D-136, D-175).
+- Before submission show the full known amount, calculated payment deadline and cancellation policy. On success, show the order number and **Pay now** for a positive total, otherwise pricing/review help. Payment is confirmed only after the baker records receipt. On a `CONFLICT` error, refresh availability and keep everything the customer typed.
+- Drops keep their shorter checkout and pickup details but follow the same immediate-pay/full-verification policy and payment cutoff. Private links use `/#/i/TOKEN` so the token never reaches the host (D-136, D-184).
 
 ### 10.2 Invoice page (`#/i/TOKEN`)
 
-- Calls `invoice.get`, applies the shop theme, and shows shop branding, order number, status chip, due date and fulfillment, itemized lines, adjustments, total, deposit due, amount paid and balance.
-- Before the baker sends an invoice, including for a drop, show the estimate and review-pending message only: no amount due, payment instructions or 'I sent payment'. The script refuses payment notices until an invoice is sent (D-175).
-- **Payment instructions** for each enabled method, with the amount defaulting to the deposit while unpaid and the balance after. Venmo, Cash App and PayPal show deep links that carry the amount and order number (patterns: `https://venmo.com/USERNAME?txn=pay&amount=AMOUNT&note=NOTE`, `https://cash.app/$CASHTAG/AMOUNT`, `https://paypal.me/HANDLE/AMOUNT`; verify each on a real iPhone in Phase 5 because these formats can change). Zelle shows the baker's email or phone with a copy button (Mantine `CopyButton`), since Zelle has no link.
-- **'I sent payment'** button (method plus optional note) calls `invoice.markSent`, alerts the baker and shows 'waiting for the baker to confirm'.
+- Calls `invoice.get`, applies the shop theme, and shows branding, order number, payment state, fulfillment, lines, adjustments, full total, recorded payment, balance and saved payment deadline (or **Payment deadline not set** for legacy orders).
+- Positive priced submissions issue payment instructions immediately. Unknown/zero and legacy unsent orders wait for pricing/invoice issuance, never counting as paid.
+- **Payment instructions** ask for the full remaining balance. Venmo, Cash App and PayPal retain their amount/order handoffs; Zelle shows the configured contact with Copy. Existing cash notes remain, but cash at pickup does not meet advance payment. No provider callback or new service is added; commercial fees may apply (D-184).
+- **'I sent payment'** calls `invoice.markSent` and says **Payment reported - awaiting verification**. It never writes a payment. Overdue links remain readable and allow reporting earlier payment/contacting the baker, but suppress fresh payment instructions and do not promise fulfillment.
 - **Receipt:** once any payment exists, a 'Print or save receipt' button uses `print.css` to show a receipt with the payments list. A PDF copy saved to `Receipts` in Drive when an order becomes Paid is a Phase 8 option.
 - An unknown token shows a friendly not-found message in the default theme.
 
 ### 10.3 Owner notifications
 
-**Events:** new request; invoice first viewed; customer tapped 'I sent payment'; optional morning digest of today's and tomorrow's orders.
+**Events:** new request; invoice first viewed; customer tapped 'I sent payment'; payment overdue (once successfully emailed for each saved deadline). Overdue warnings remain visible even after an alert or a payment claim.
 
 | Channel | How it works |
 | --- | --- |
@@ -549,7 +556,8 @@ Spike S3 tests both push options on a real iPhone. The one that delivers reliabl
 - **Logo size and position (EM-03, D-181):** when a logo is selected, Logo height (pixels) accepts whole numbers 32 to 192 (default 96) and Logo position offers Left (default) or Center. Private settings `email_header_logo_height` and `email_header_logo_align` apply to the heading logo only, in customer emails, owner alerts and previews. Keep the image's proportions and constrain it to the email width. The text fallback stays left-aligned; the footer is unchanged. The script refuses invalid saved values; missing or unreadable Sheet values use the defaults.
 - Emails send from the baker's Gmail with reply-to set to the baker: order request received (sent for every storefront request and drop order, test orders included, at most 4 a day per address, REQ-EMAIL-01, D-177, D-178), invoice, payment received (with receipt link) and reminders. Use plain HTML templates in `Notify.ts` that carry the shop name and the shop theme's light-mode `accent` and `text-on-accent` hex values for the header band and buttons (email clients need sRGB hex; Section 15.4 provides it). Body text stays dark on white for every email client.
 - When a customer has no email, 'Send by text' opens the iPhone share sheet (or an `sms:` link) with a prefilled message and the invoice link.
-- A daily time-driven trigger at 08:00 shop time sends **balance reminders** for orders with a balance and a due date within N days (default 3, at most one per 48 hours per order) and **pickup reminders** the day before. Skip Canceled and Complete orders, log each send, and let the baker turn each type off. Orders without an email show a 'Needs reminder' chip with a 'Text reminder' button.
+- Initial, invoice and updated-invoice emails use the full balance and saved deadline/cancellation policy, not a recalculation from current policy. Overdue invoice emails ask the customer to contact the baker before sending new payment.
+- The daily trigger around 08:00 shop time sends **one payment reminder the day before the saved payment deadline**, retrying through the due day after a failure or quota limit. Stamp only successful delivery; no late customer payment reminders. Pickup reminders require full verified payment. Keep switches, the 10-email reserve, phone-only **Needs reminder** and failure logging. Exclude canceled, completed and test work. The same job sends deduplicated overdue owner alerts, never automatic cancellation or stock release.
 
 ## 11. PWA and iPhone requirements
 
@@ -656,7 +664,7 @@ Common errors the admin detects and explains: a `/dev` URL instead of `/exec`; a
 ### 13.4 Open questions for the owner (defaults in brackets)
 
 1. Do your goods have flavors or sizes that need separate lines on the Bake List? \[yes, as optional options\]
-2. Should the Open Orders print include unapproved Requests? \[no, behind a toggle\]
+2. Should the Open Orders print include unpaid Requests? \[no, never; confirmed in D-184\]
 3. What contact details must customers give? \[name plus email or phone\]
 4. Is a Google Doc for the method and Sheet rows for ingredient quantities the right recipe split? \[yes\]
 5. Is a one-time setup of about 10 minutes per baker acceptable, or should v1 stay owner-only for now? \[acceptable; same code either way\]

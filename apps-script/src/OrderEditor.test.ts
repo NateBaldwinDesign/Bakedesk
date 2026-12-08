@@ -71,7 +71,7 @@ describe('orders.editorData (P3-T02)', () => {
       { questionId: 'q2', label: 'Allergies?', type: 'text', options: [], required: false, scope: 'all', scopeIds: [] },
     ]);
     expect(editor.customers.map((customer) => customer.name)).toEqual(['Ada', 'Zoe']);
-    expect(editor.deposit).toEqual({ mode: 'percent', value: 50 });
+    expect(editor.deposit).toEqual({ mode: 'percent', value: 100 });
     expect(editor.rules).toMatchObject({ leadTimeDays: 3, maxOrdersPerDay: 5, paused: false });
     expect(editor.dateCounts).toEqual({ '2026-12-10': 1 });
     expect(editor.problems.join(' ')).toMatch(/Goods.*price/);
@@ -79,6 +79,35 @@ describe('orders.editorData (P3-T02)', () => {
 });
 
 describe('orders.save (P3-T02)', () => {
+  it('keeps an agreed deadline and legacy deposit when policy or pickup changes, until explicitly edited', async () => {
+    const { env, call } = await shop();
+    const first = data(call('orders.save', order()), ordersSaveDataSchema);
+    env.tabs.updateCells('Orders', 0, {
+      deposit_required: '12.00', payment_reminded_at: '2026-11-29T12:00:00Z', payment_overdue_alerted_at: '2026-11-29T12:00:00Z',
+    });
+    expect(call('settings.save', { values: { payment_policy_days: '5' } }).ok).toBe(true);
+    data(call('orders.save', order({ orderId: first.orderId, dueDate: '2026-12-11' })), ordersSaveDataSchema);
+    expect(env.tabs.readRows('Orders')[0]).toMatchObject({
+      payment_due_date: '2026-12-07', deposit_required: '12.00', payment_reminded_at: '2026-11-29T12:00:00Z', payment_overdue_alerted_at: '2026-11-29T12:00:00Z',
+    });
+    data(call('orders.save', order()), ordersSaveDataSchema);
+    expect(env.tabs.readRows('Orders')[1]?.payment_due_date).toBe('2026-12-05');
+    data(call('orders.save', order({ orderId: first.orderId, dueDate: '2026-12-11', paymentDueDate: '2026-12-08' })), ordersSaveDataSchema);
+    expect(env.tabs.readRows('Orders')[0]).toMatchObject({ payment_due_date: '2026-12-08', payment_reminded_at: '', payment_overdue_alerted_at: '' });
+    env.tabs.updateCells('Orders', 0, { payment_due_date: '' });
+    data(call('orders.save', order({ orderId: first.orderId })), ordersSaveDataSchema);
+    expect(data(call('orders.get', { orderId: first.orderId }), orderDetailSchema).paymentDueDate).toBeNull();
+  });
+
+  it('returns a fully paid unfinished order to Requests when repriced above its recorded payments', async () => {
+    const { env, call } = await shop();
+    const first = data(call('orders.save', order({ paidSoFar: 'full', paidMethod: 'cash' })), ordersSaveDataSchema);
+    data(call('orders.save', order({ orderId: first.orderId, lines: [{ goodId: 'choc', qty: 3 }] })), ordersSaveDataSchema);
+    expect(env.tabs.readRows('Orders')[0]).toMatchObject({ status: 'Request', total: '54.00', amount_paid: '36.00', balance_due: '18.00', paid_at: '' });
+    expect(env.tabs.readRows('Payments')).toHaveLength(1);
+    expect(call('orders.setStatus', { orderId: first.orderId, status: 'Complete' })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+  });
+
   it('adds a manual request: prices from the Goods tab, numbers it, saves the customer and items', async () => {
     const { env, call } = await shop();
     env.tabs.appendRows('Adjustments', [
@@ -105,7 +134,8 @@ describe('orders.save (P3-T02)', () => {
       source: 'manual',
       subtotal: '79.00',
       total: '86.90',
-      deposit_required: '43.45',
+      deposit_required: '86.90',
+      payment_due_date: '2026-12-07',
       amount_paid: '0.00',
       balance_due: '86.90',
       internal_notes: "'=SUM(A1)",
@@ -142,14 +172,14 @@ describe('orders.save (P3-T02)', () => {
     expect(env.tabs.readRows('Orders')[0]?.subtotal).toBe('130.00');
   });
 
-  it('leaves totals blank until every line has a price, and honors a deposit override', async () => {
+  it('leaves totals blank until every line has a price, and requests full payment instead of an old deposit override', async () => {
     const { env, call } = await shop();
     data(call('orders.save', order({ lines: [{ goodId: 'custom', qty: 1 }] })), ordersSaveDataSchema);
     expect(env.tabs.readRows('Orders')[0]).toMatchObject({ subtotal: '', total: '', deposit_required: '', balance_due: '' });
     expect(env.tabs.readRows('OrderItems')[0]?.unit_price).toBe('');
 
     data(call('orders.save', order({ lines: [{ goodId: 'custom', qty: 1, unitPrice: 25000 }], depositOverride: 10000 })), ordersSaveDataSchema);
-    expect(env.tabs.readRows('Orders')[1]).toMatchObject({ total: '250.00', deposit_required: '100.00' });
+    expect(env.tabs.readRows('Orders')[1]).toMatchObject({ total: '250.00', deposit_required: '250.00' });
   });
 
   it('edits keep the number, status and payments, and replace only that order’s items', async () => {
@@ -157,17 +187,18 @@ describe('orders.save (P3-T02)', () => {
     const first = data(call('orders.save', order()), ordersSaveDataSchema);
     data(call('orders.save', order({ customer: { name: 'Grace' } })), ordersSaveDataSchema);
     env.tabs.updateCells('Orders', 0, { status: 'Pending Deposit', amount_paid: '10.00' });
+    env.tabs.appendRows('Payments', [{ payment_id: 'p-old', order_id: first.orderId, date: '2026-11-29', amount: '10.00' }]);
 
     const edited = data(
       call('orders.save', order({ orderId: first.orderId, lines: [{ goodId: 'choc', qty: 1 }, { goodId: null, name: 'Box', qty: 1, unitPrice: 200 }] })),
       ordersSaveDataSchema,
     );
     expect(edited).toMatchObject({ saved: true, orderNumber: '2026-0001' });
-    expect(env.tabs.readRows('Orders')[0]).toMatchObject({ status: 'Pending Deposit', total: '20.00', amount_paid: '10.00', balance_due: '10.00' });
+    expect(env.tabs.readRows('Orders')[0]).toMatchObject({ status: 'Request', total: '20.00', amount_paid: '10.00', balance_due: '10.00' });
     expect(env.tabs.readRows('OrderItems').map((item) => [item.order_id === first.orderId, item.good_name, item.order_status])).toEqual([
       [false, 'Chocolate Chip', 'Request'],
-      [true, 'Chocolate Chip', 'Pending Deposit'],
-      [true, 'Box', 'Pending Deposit'],
+      [true, 'Chocolate Chip', 'Request'],
+      [true, 'Box', 'Request'],
     ]);
     const detail = data(call('orders.get', { orderId: first.orderId }), orderDetailSchema);
     expect(detail.lines.map((line) => line.goodId)).toEqual(['choc', null]);
@@ -226,18 +257,18 @@ describe('orders.save: payment already received (P3-T03)', () => {
     expect(env.tabs.readRows('OrderItems').every((item) => item.order_status === 'Paid')).toBe(true);
   });
 
-  it('records the deposit and starts the order Confirmed', async () => {
+  it('rejects old clients trying to confirm an unspecified deposit as a full payment', async () => {
     const { env, call } = await shop();
-    call('orders.save', order({ depositOverride: 2000, paidSoFar: 'deposit', paidMethod: 'venmo' }));
-    expect(env.tabs.readRows('Orders')[0]).toMatchObject({ status: 'Confirmed', amount_paid: '20.00', deposit_required: '20.00' });
-    expect(env.tabs.readRows('Payments')).toMatchObject([{ amount: '20.00', method: 'venmo' }]);
+    expect(call('orders.save', order({ depositOverride: 2000, paidSoFar: 'deposit', paidMethod: 'venmo' }))).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    expect(env.tabs.readRows('Orders')).toEqual([]);
+    expect(env.tabs.readRows('Payments')).toEqual([]);
   });
 
   it('refuses a deposit when there is none, and payment on an unpriced order', async () => {
     const { env, call } = await shop();
     expect(call('orders.save', order({ depositOverride: 0, paidSoFar: 'deposit' }))).toMatchObject({
       ok: false,
-      error: { message: 'This order has no deposit. Choose “Paid in full” or “Nothing yet”.' },
+      error: { message: 'Create the order with Nothing yet, then record the actual partial payment on its order page.' },
     });
     expect(call('orders.save', order({ lines: [{ goodId: null, name: 'Mystery box', qty: 1, unitPrice: null }], paidSoFar: 'full' }))).toMatchObject({
       ok: false,
@@ -326,6 +357,7 @@ describe('orders.save emails the updated invoice (OR-04)', () => {
 
     const fresh = await shop();
     const saved = data(fresh.call('orders.save', order()), ordersSaveDataSchema);
+    fresh.env.tabs.updateCells('Orders', 0, { invoice_sent_at: '' });
     const edit = order({ orderId: saved.orderId, dueDate: '2026-12-11', email: true, siteUrl: SITE });
     expect(data(fresh.call('orders.save', edit), ordersSaveDataSchema).email).toBe('off');
     expect(fresh.env.mailbox).toHaveLength(0);

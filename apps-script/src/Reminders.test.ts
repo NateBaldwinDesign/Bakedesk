@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiResponse } from '../../src/logic/contracts';
 import { ordersListDataSchema, orderDetailSchema } from '../../src/logic/orderContracts';
-import { runAutoComplete, runReminders } from './Reminders';
+import { alertOverduePayments, runAutoComplete, runReminders } from './Reminders';
+import { listOrders } from './Orders';
+import { setStatus } from './Payments';
 import { OWNER, signedInShop } from './testEnv';
 
 const TOKEN = 'Abc123'.repeat(5) + 'xy';
@@ -11,7 +13,7 @@ const errorOf = (reply: ApiResponse) => (reply.ok ? null : reply.error);
 const order = (id: string, cells: Record<string, string>) => ({
   order_id: id,
   order_number: `2026-000${id.slice(1)}`,
-  status: 'Confirmed',
+  status: 'Request',
   customer_name: 'Ada Baker',
   customer_email: 'ada@example.com',
   due_date: '2026-12-01',
@@ -21,6 +23,7 @@ const order = (id: string, cells: Record<string, string>) => ({
   balance_due: '20.00',
   invoice_token: TOKEN,
   invoice_sent_at: '2026-11-20T10:00:00Z',
+  payment_due_date: '2026-12-01',
   ...cells,
 });
 
@@ -31,11 +34,16 @@ async function shop() {
   const saved = signedIn.call('alerts.save', { emailOn: true, push: 'none', siteUrl: SITE });
   if (!saved.ok) throw new Error(saved.error.message);
   signedIn.env.tabs.appendRows('Orders', [
-    order('o1', {}),
+    order('o1', { status: 'Paid', amount_paid: '30.00', balance_due: '0' }),
     order('o2', { status: 'Paid', amount_paid: '30.00', balance_due: '0', due_date: '2026-12-02' }),
     order('o3', { customer_email: '', customer_phone: '555-0100', customer_name: 'Bo' }),
     order('o4', { status: 'Request', invoice_sent_at: '' }),
     order('o5', { due_date: '2026-12-02', fulfillment: 'delivery' }),
+  ]);
+  signedIn.env.tabs.appendRows('Payments', [
+    { payment_id: 'p1', order_id: 'o1', date: '2026-11-29', amount: '30.00' },
+    { payment_id: 'p2', order_id: 'o2', date: '2026-11-29', amount: '30.00' },
+    { payment_id: 'p5', order_id: 'o5', date: '2026-11-29', amount: '10.00' },
   ]);
   return signedIn;
 }
@@ -44,17 +52,66 @@ const cell = (env: Awaited<ReturnType<typeof shop>>['env'], id: string, column: 
   env.tabs.readRows('Orders').find((row) => row.order_id === id)?.[column] ?? '';
 
 describe('daily reminders (P6-T02)', () => {
-  it('emails each customer once, with the balance and the pickup in one email', async () => {
+  it('retries a failed payment email on its due day, stamps only successful delivery and never repeats it', async () => {
+    const { env } = await shop();
+    const send = env.mail.send;
+    env.mail.send = () => { throw new Error('Temporary mail failure'); };
+    expect(runReminders(env)).toEqual({ sent: 0, waiting: 0 });
+    expect(cell(env, 'o5', 'payment_reminded_at')).toBe('');
+    env.mail.send = send;
+    env.clock.now = new Date('2026-12-01T15:00:00Z');
+    expect(runReminders(env)).toEqual({ sent: 2, waiting: 0 });
+    expect(cell(env, 'o5', 'payment_reminded_at')).toBe('2026-12-01T15:00:00.000Z');
+    expect(runReminders(env)).toEqual({ sent: 0, waiting: 0 });
+  });
+
+  it('keeps overdue claims and partial payments visible, alerts once after success, and cancels only by hand', async () => {
+    const { env } = await shop();
+    env.tabs.appendRows('Goods', [{ good_id: 'held', name: 'Pie', stock_mode: 'total', stock: '1', price: '30' }]);
+    env.tabs.appendRows('OrderItems', [{ order_id: 'o5', line_no: '1', good_id: 'held', qty: '2' }]);
+    env.tabs.updateCells('Orders', 4, { customer_marked_paid_at: '2026-12-01T12:00:00Z' });
+    env.tabs.appendRows('Orders', [
+      order('test', { is_test: 'TRUE' }), order('done', { status: 'Complete' }), order('canceled', { status: 'Canceled' }),
+      order('legacy', { payment_due_date: '' }),
+    ]);
+    env.clock.now = new Date('2026-12-02T07:00:00Z');
+    const list = listOrders({ view: 'requests' }, env);
+    expect(list.overdueCount).toBe(3);
+    expect(list.orders.find((row) => row.orderId === 'o5')).toMatchObject({ paymentOverdue: true, customerMarkedPaid: true, balanceDue: 2000 });
+    env.mailQuota = 0;
+    alertOverduePayments(env);
+    expect(cell(env, 'o5', 'payment_overdue_alerted_at')).toBe('');
+    env.mailQuota = 100;
+    // Theme fallback must not acquire a second lock while the alert is sent.
+    const accent = env.tabs.readRows('Settings').findIndex((row) => row.key === 'accent_color');
+    env.tabs.updateCells('Settings', accent, { value: 'not a color' });
+    alertOverduePayments(env);
+    expect(cell(env, 'o5', 'payment_overdue_alerted_at')).not.toBe('');
+    const alerts = env.mailbox.filter((mail) => mail.to === OWNER && mail.subject.includes('payment overdue'));
+    expect(alerts).toHaveLength(3);
+    alertOverduePayments(env);
+    expect(env.mailbox.filter((mail) => mail.subject.includes('payment overdue'))).toHaveLength(3);
+    expect(cell(env, 'o5', 'status')).toBe('Request');
+    expect(env.tabs.readRows('Goods')[0]?.stock).toBe('1');
+    const cancel = () => setStatus({ orderId: 'o5', status: 'Canceled' }, env);
+    expect(cancel().status).toBe('Canceled');
+    expect(cancel().status).toBe('Canceled');
+    expect(env.tabs.readRows('Goods')[0]?.stock).toBe('3');
+  });
+
+  it('emails payment reminders to Requests and pickup reminders only to fully paid orders', async () => {
     const { env } = await shop();
     expect(runReminders(env)).toEqual({ sent: 2, waiting: 0 });
     const [first, second] = env.mailbox;
     expect(first?.to).toBe('ada@example.com');
     expect(first?.subject).toBe('Crumb & Co: Your order 2026-0001 is tomorrow');
     expect(first?.body).toContain('ready for pickup tomorrow, Tuesday, December 1');
-    expect(first?.body).toContain('Balance due: $20.00');
+    expect(first?.body).not.toContain('Balance due');
     expect(first?.body).toContain(`${SITE}#/i/${TOKEN}`);
-    expect(second?.subject).toBe('Crumb & Co: Balance due 2026-0005');
-    expect(cell(env, 'o1', 'balance_reminded_at')).toBe('2026-11-30T12:00:00.000Z');
+    expect(second?.subject).toBe('Crumb & Co: Payment due 2026-0005');
+    expect(second?.body).toContain('Balance due: $20.00');
+    expect(second?.body).toContain('Payment due: Tuesday, December 1');
+    expect(cell(env, 'o5', 'payment_reminded_at')).toBe('2026-11-30T12:00:00.000Z');
     expect(cell(env, 'o1', 'pickup_reminded_at')).toBe('2026-11-30T12:00:00.000Z');
     expect(env.tabs.readRows('Log').some((row) => row.message === 'Emailed a reminder for order 2026-0001.')).toBe(true);
 
@@ -84,8 +141,8 @@ describe('daily reminders (P6-T02)', () => {
 
   it('marks orders with no email as needing a text, until the baker texts them', async () => {
     const { call } = await shop();
-    const list = ordersListDataSchema.parse((call('orders.list', { view: 'open', search: '' }) as { data: unknown }).data);
-    expect(list.orders.find((row) => row.orderId === 'o3')?.needsReminder).toEqual(['balance', 'pickup']);
+    const list = ordersListDataSchema.parse((call('orders.list', { view: 'all', search: '' }) as { data: unknown }).data);
+    expect(list.orders.find((row) => row.orderId === 'o3')?.needsReminder).toEqual(['balance']);
     expect(list.orders.find((row) => row.orderId === 'o1')?.needsReminder).toEqual([]);
 
     const marked = call('orders.markReminded', { orderId: 'o3' });
@@ -94,7 +151,7 @@ describe('daily reminders (P6-T02)', () => {
     expect(detail.needsReminder).toEqual([]);
   });
 
-  it('completes Paid and Confirmed orders the day after their due date (BK-01)', async () => {
+  it('completes only fully paid orders and leaves unpaid legacy work for review', async () => {
     const { env } = await shop();
     env.tabs.appendRows('Orders', [
       order('o6', { status: 'Paid', amount_paid: '30.00', balance_due: '0', due_date: '2026-11-29' }),
@@ -103,15 +160,16 @@ describe('daily reminders (P6-T02)', () => {
       order('o9', { status: 'Paid', due_date: '2026-11-30' }),
     ]);
     env.tabs.appendRows('OrderItems', [{ order_id: 'o6', line_no: '1', order_status: 'Paid' }]);
-    expect(runAutoComplete(env)).toBe(2);
+    env.tabs.appendRows('Payments', [{ payment_id: 'p6', order_id: 'o6', date: '2026-11-28', amount: '30.00' }]);
+    expect(runAutoComplete(env)).toBe(1);
     expect(cell(env, 'o6', 'status')).toBe('Complete');
     expect(cell(env, 'o6', 'completed_at')).toBe('2026-11-30T12:00:00.000Z');
     expect(env.tabs.readRows('OrderItems').find((row) => row.order_id === 'o6')?.order_status).toBe('Complete');
-    expect(cell(env, 'o7', 'status')).toBe('Complete');
+    expect(cell(env, 'o7', 'status')).toBe('Request');
     expect(cell(env, 'o7', 'balance_due')).toBe('20.00');
     expect(cell(env, 'o8', 'status')).toBe('Pending Deposit');
     expect(cell(env, 'o9', 'status')).toBe('Paid');
-    expect(env.tabs.readRows('Log').some((row) => row.message === 'Marked 2 past orders complete: 2026-0006, 2026-0007.')).toBe(true);
+    expect(env.tabs.readRows('Log').some((row) => row.message === 'Marked 1 past order complete: 2026-0006.')).toBe(true);
     expect(runAutoComplete(env)).toBe(0);
   });
 

@@ -24,18 +24,18 @@
   "adjustments": [],
   "orders": [
     {
-      "orderId": "A", "orderNumber": "2026-0001", "status": "Confirmed", "customerName": "Maya Lopez", "customerPhone": "555-0101",
+      "orderId": "A", "orderNumber": "2026-0001", "status": "Paid", "customerName": "Maya Lopez", "customerPhone": "555-0101",
       "dueDate": "2026-12-19", "dueTime": "10:00", "fulfillment": "pickup", "address": "", "customerNotes": "No nuts", "internalNotes": "",
-      "total": 4500, "amountPaid": 2250,
+      "total": 4500, "amountPaid": 4500,
       "lines": [
         { "goodId": "choc", "goodName": "Chocolate Chip Cookies", "variant": "", "qty": 2, "unitPrice": 1800, "itemNote": "" },
         { "goodId": "sour", "goodName": "Sourdough Loaf", "variant": "Flavor: Plain", "qty": 1, "unitPrice": 900, "itemNote": "" }
       ]
     },
     {
-      "orderId": "B", "orderNumber": "2026-0002", "status": "Pending Deposit", "customerName": "Jon Reyes", "customerPhone": "555-0102",
+      "orderId": "B", "orderNumber": "2026-0002", "status": "Paid", "customerName": "Jon Reyes", "customerPhone": "555-0102",
       "dueDate": "2026-12-19", "dueTime": "11:30", "fulfillment": "pickup", "address": "", "customerNotes": "Gift box", "internalNotes": "",
-      "total": 3600, "amountPaid": 0,
+      "total": 3600, "amountPaid": 3600,
       "lines": [
         { "goodId": "choc", "goodName": "Chocolate Chip Cookies", "variant": "", "qty": 1, "unitPrice": 1800, "itemNote": "" },
         { "goodId": "snick", "goodName": "Snickerdoodle Cookies", "variant": "", "qty": 1, "unitPrice": 1800, "itemNote": "" }

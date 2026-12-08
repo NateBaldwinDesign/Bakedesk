@@ -100,6 +100,27 @@ afterEach(() => {
 });
 
 describe('OrderEditorScreen', () => {
+  it('preserves the saved payment deadline when pickup changes, and sends an explicitly edited deadline', async () => {
+    const shop = stubShop({
+      'orders.editorData': ok(editorData()),
+      'orders.get': ok({ ...savedOrder, paymentDueDate: '2026-12-09' }),
+      'orders.save': ok({ saved: true, orderId: 'o1', orderNumber: '2026-0007', warnings: [] }),
+    });
+    renderScreen('/admin/order/edit?id=o1');
+    const user = userEvent.setup();
+    const deadline = await screen.findByLabelText('Payment deadline');
+    expect(deadline).toHaveValue('2026-12-09');
+    await user.clear(screen.getByLabelText(/^Due date/));
+    await user.type(screen.getByLabelText(/^Due date/), '2026-12-13');
+    expect(deadline).toHaveValue('2026-12-09');
+    await user.clear(deadline);
+    await user.type(deadline, '2026-12-10');
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
+    await waitFor(() => expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).toMatchObject({
+      orderId: 'o1', dueDate: '2026-12-13', paymentDueDate: '2026-12-10',
+    }));
+  });
+
   it.each(['light', 'dark'] as const)('adds an order with live totals, then saves anyway after a warning (%s)', async (colorScheme) => {
     const replies: FakeReply[] = [
       ok({ saved: false, orderId: '', orderNumber: '', warnings: ['That day is sooner than your lead time of 3 days.'] }),
@@ -127,14 +148,14 @@ describe('OrderEditorScreen', () => {
     await user.selectOptions(screen.getByLabelText('Add a good'), 'Chocolate Chip');
     const totals = screen.getByRole('region', { name: 'Totals' });
     expect(within(totals).getByText('$19.80')).toBeInTheDocument();
-    expect(within(totals).getByText('$9.90')).toBeInTheDocument();
+    expect(within(totals).queryByText('Deposit needed')).not.toBeInTheDocument();
 
     await user.type(screen.getByRole('textbox', { name: 'Allergies?' }), 'Nuts');
     const paid = screen.getByRole('radiogroup', { name: 'Payment so far' });
     expect(within(paid).getByRole('radio', { name: /Nothing yet/ })).toBeChecked();
     expect(screen.queryByLabelText('Paid by')).not.toBeInTheDocument();
-    expect(within(paid).getByText('Records the $9.90 deposit.')).toBeInTheDocument();
-    await user.click(within(paid).getByRole('radio', { name: /Deposit paid/ }));
+    expect(within(paid).queryByRole('radio', { name: /Deposit paid/ })).not.toBeInTheDocument();
+    await user.click(within(paid).getByRole('radio', { name: /Paid in full/ }));
     await user.selectOptions(screen.getByLabelText('Paid by'), 'Cash App');
     await user.click(screen.getByRole('button', { name: 'Save order' }));
     expect(await screen.findByText('This order breaks your shop’s rules')).toBeInTheDocument();
@@ -151,7 +172,7 @@ describe('OrderEditorScreen', () => {
       lines: [{ goodId: 'choc', qty: 1, unitPrice: null }],
       answers: [{ label: 'Allergies?', value: 'Nuts' }],
       adjustmentIds: ['tax'],
-      paidSoFar: 'deposit',
+      paidSoFar: 'full',
       paidMethod: 'cashapp',
     });
   });

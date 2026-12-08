@@ -1,6 +1,7 @@
 /** The data behind the Open Orders sheet and the Bake List (plan Section 9). The UI only lays it out. */
 import { OPEN_STATUSES, type Category, type Good, type Order, type OrderStatus } from './model';
 import { balanceDue } from './totals';
+import { fullyPaid } from './payments';
 
 export interface ReportFilter {
   from: string;
@@ -11,7 +12,6 @@ export interface ReportFilter {
 
 export function reportStatuses(filter: ReportFilter): OrderStatus[] {
   return [
-    ...(filter.includeRequests ? (['Request'] as const) : []),
     ...OPEN_STATUSES,
     ...(filter.includeComplete ? (['Complete'] as const) : []),
   ];
@@ -23,7 +23,7 @@ const byName = (a: string, b: string) => a.localeCompare(b, 'en', { sensitivity:
 export function selectOrders<T extends Order>(orders: readonly T[], filter: ReportFilter): T[] {
   const statuses = reportStatuses(filter);
   return orders
-    .filter((order) => statuses.includes(order.status) && order.dueDate >= filter.from && order.dueDate <= filter.to)
+    .filter((order) => statuses.includes(order.status) && fullyPaid(order.total, order.amountPaid) && order.dueDate >= filter.from && order.dueDate <= filter.to)
     .sort(
       (a, b) =>
         a.dueDate.localeCompare(b.dueDate) ||

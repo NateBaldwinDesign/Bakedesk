@@ -56,7 +56,9 @@ export const invoiceDataSchema = z.object({
     depositRequired: cents.nullable(),
     amountPaid: cents,
     balanceDue: cents.nullable(),
-    /** False until the baker sends the invoice; until then the prices are an estimate and there are no payment links. */
+    paymentDueDate: z.iso.date().nullable().optional(),
+    paymentOverdue: z.boolean().optional(),
+    /** Positive priced submissions issue immediately; unpriced/zero and legacy unsent orders wait for pricing. */
     invoiceSent: z.boolean(),
     customerMarkedPaid: z.boolean(),
     canceledByCustomer: z.boolean(),

@@ -8,6 +8,8 @@ import { alertOwner } from './Alerts';
 import { amountDueNow, customerCanCancel, LINK_METHODS, METHOD_SETTING } from '../../src/logic/invoice';
 import { invoiceCancelPayload, invoiceGetPayload, invoiceMarkSentPayload, type InvoiceData } from '../../src/logic/invoiceContracts';
 import { paymentMethodLabel } from '../../src/logic/orderContracts';
+import { paymentStatus } from '../../src/logic/payments';
+import { paymentOverdue } from '../../src/logic/paymentDeadline';
 import { DRIVE_FILE_ID, drivePhotoUrl } from '../../src/logic/drive';
 import { showingDrop } from '../../src/logic/drops';
 import { shopHeader } from '../../src/logic/headerLogo';
@@ -50,11 +52,12 @@ function openDropTheme(env: ShopEnv, settings: Record<string, string>): InvoiceD
 
 function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
   const settings = readSettings(env);
-  const paid = order.amount_paid ?? 0;
+  const paid = paidSoFar(env, order.order_id);
   const sent = order.invoice_sent_at !== '';
   const open = order.status !== 'Canceled' && order.status !== 'Complete';
   const due = sent && open ? amountDueNow({ total: order.total, deposit: order.deposit_required, paid }) : null;
-  const payNow = due !== null && due > 0;
+  const overdue = open && paymentStatus(order.status, order.total, paid) === 'Request' && paymentOverdue(order.payment_due_date, shopToday(env, settings));
+  const payNow = due !== null && due > 0 && !overdue;
   const logo = (settings.logo_file_id ?? '').trim();
   const delivery = order.fulfillment.toLowerCase() === 'delivery';
   return {
@@ -69,7 +72,7 @@ function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
     dropTheme: openDropTheme(env, settings),
     order: {
       orderNumber: order.order_number,
-      status: order.status,
+      status: paymentStatus(order.status, order.total, paid),
       customerName: order.customer_name,
       dueDate: order.due_date,
       dueTime: order.due_time,
@@ -91,6 +94,8 @@ function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
       depositRequired: order.deposit_required,
       amountPaid: paid,
       balanceDue: order.total === null ? null : order.total - paid,
+      paymentDueDate: order.payment_due_date,
+      paymentOverdue: overdue,
       invoiceSent: sent,
       customerMarkedPaid: order.customer_marked_paid_at !== '',
       canceledByCustomer: order.status === 'Canceled' && order.canceled_by_customer_at !== '',

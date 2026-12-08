@@ -8,7 +8,7 @@ const SITE = 'https://baker.github.io/bakedesk/';
 const order = (overrides: Partial<CalendarOrder> = {}): CalendarOrder => ({
   orderId: 'o1',
   orderNumber: '1042',
-  status: 'Confirmed',
+  status: 'Paid',
   customerName: 'Jane Doe',
   dueDate: '2026-05-12',
   dueTime: '10:30',
@@ -51,10 +51,10 @@ describe('desiredEvents: orders', () => {
     expect(event).toMatchObject({ timing: { kind: 'allDay', start: '2026-05-12', end: '2026-05-12' }, busy: false });
   });
 
-  it('includes Confirmed, Paid and Complete orders only', () => {
+  it('includes Paid and Complete orders only, after the server verifies payment', () => {
     const statuses = ['Request', 'Pending Deposit', 'Confirmed', 'Paid', 'Complete', 'Canceled'] as const;
     const events = build(statuses.map((status, index) => order({ orderId: `o${index}`, status })));
-    expect(events.map((event) => event.key).sort()).toEqual(['order:o2', 'order:o3', 'order:o4']);
+    expect(events.map((event) => event.key).sort()).toEqual(['order:o3', 'order:o4']);
   });
 
   it('titles shipping orders and leaves out the link when the site address is unknown', () => {

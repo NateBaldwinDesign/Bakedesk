@@ -11,7 +11,7 @@ import type { SettingsData } from '../../src/logic/contracts';
 import type { SoldOut } from '../../src/logic/soldOut';
 import { adminPaths, siteLink } from '../../src/logic/siteLinks';
 import type { ShopEnv } from './Env';
-import { build, emailLook, longDay, money, type Layout } from './Notify';
+import { build, emailLook, longDay, money, type EmailLook, type Layout } from './Notify';
 import { getSettings, putSettings, readSettings } from './Settings';
 import { logLine, parsePayload } from './Table';
 
@@ -31,6 +31,7 @@ export type OwnerAlert =
     }
   | { kind: 'viewed'; orderId: string; orderNumber: string; customerName: string }
   | { kind: 'paymentSent'; orderId: string; orderNumber: string; customerName: string; method: PaymentMethod; note: string }
+  | { kind: 'paymentOverdue'; orderId: string; orderNumber: string; customerName: string; deadline: string }
   | { kind: 'remindersWaiting'; count: number }
   | { kind: 'soldOut'; goods: readonly SoldOut[] }
   /** A customer's message to order (BK-03). */
@@ -61,7 +62,7 @@ function message(alert: OwnerAlert): Message {
           intro:
             drop === ''
               ? `${alert.customerName} sent a new order request.`
-              : `${alert.customerName} ordered from your drop “${drop}”. Review the order and send an invoice when you’re ready.`,
+              : `${alert.customerName} ordered from your drop “${drop}”. Payment instructions are available. Verify the full payment before fulfillment.`,
           rows: [
             ['For', day],
             ...alert.items.map((item): [string, string] => ['Item', item.text]),
@@ -73,6 +74,15 @@ function message(alert: OwnerAlert): Message {
         }
       };
     }
+    case 'paymentOverdue':
+      return {
+        subject: `Action needed: payment overdue for order ${alert.orderNumber}`,
+        layout: {
+          greeting: '',
+          intro: `${alert.customerName}’s order is not verified fully paid. Check your payment account, then record any payment received or cancel the order. Do not fulfill it while payment is outstanding.`,
+          rows: [['Payment deadline', longDay(alert.deadline)]], button: 'Check the order', link: '', footer,
+        },
+      };
     case 'viewed':
       return {
         subject: `${alert.customerName} opened the invoice for order ${alert.orderNumber}`,
@@ -175,14 +185,15 @@ function linkFor(settings: Record<string, string>, alert: OwnerAlert): string {
     case 'request':
     case 'viewed':
     case 'paymentSent':
+    case 'paymentOverdue':
       return siteLink(site, adminPaths.order(alert.orderId));
   }
 }
 
 const problem = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** Emails the alert when the owner turned email on. Never throws. Call it outside the script lock. */
-export function alertOwner(env: ShopEnv, alert: OwnerAlert): AlertsTestData {
+/** Call outside the script lock, or supply an email look resolved before taking the lock. Never throws. */
+export function alertOwner(env: ShopEnv, alert: OwnerAlert, resolvedLook?: EmailLook): AlertsTestData {
   const result: AlertsTestData = { email: 'off' };
   try {
     const settings = readSettings(env);
@@ -196,7 +207,7 @@ export function alertOwner(env: ShopEnv, alert: OwnerAlert): AlertsTestData {
           result.email = 'limit';
           logLine(env, 'warn', 'alerts', `Didn’t email you about “${content.subject}”: Gmail’s daily email limit is reached.`);
         } else {
-          const look = emailLook(env, settings);
+          const look = resolvedLook ?? emailLook(env, settings);
           env.mail.send({ to: env.ownerEmail(), ...build(look, content.subject, { ...content.layout, link }), name: 'BakeDesk', replyTo: '' });
           result.email = 'sent';
         }

@@ -84,16 +84,41 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 6. **Set up your Sheet.** After you sign in (below), tap **Set up my Sheet** on the Orders screen. Or, in Apps Script, choose `setup` in the function menu and click **Run**. It adds the tabs your shop needs (Settings, Goods, Orders and more), each with its header row, and fills Settings with starting values, such as your accent color `#A4462A`. Running it again is safe: it only adds what is missing and never changes or deletes what you have typed.
 
 **Updating the script later:**
-Script 0.78.2 makes **all new orders, including drops and test drops, wait in Requests** until you review them and choose **Send invoice**. Existing orders stay as they are.
+Script **0.84.0** replaces review-before-payment. Customers can pay immediately; an order stays in **Requests** until you check your payment account and record the full amount. Only then is it **Open** and eligible for baking, delivery or completion. **I sent payment** is a claim, not a confirmed payment.
 
-1. Publish the site update, so the script download and checkout wording are current.
-2. Copy the new script using **Getting the script** above.
-3. In Apps Script, paste it over the old general code in `shop.gs` (or `Code.gs` if that is your general script file), then save.
-4. Choose **Deploy > Manage deployments > Edit > New version > Deploy** for the existing web app. Keep its deployment URL.
-5. Place a fresh drop order. It should appear in **Requests** and **View your order** should show that it is waiting for review, without payment buttons.
-6. Review that order and choose **Send invoice**. It should move to **Open**, and its customer page should now show how to pay the full amount.
+1. In the current admin, turn on **Pause orders** before publishing either half of this update.
+2. Publish the prepared site release, which includes the 0.84.0 script download. Keep orders paused while the site asks for the newer script.
+3. Copy that script using **Getting the script** above. Do not copy the old live script before the release is published.
+4. In Apps Script, replace the general code in `shop.gs` (or `Code.gs`) with that copy.
+5. Click **Save**.
+6. Choose **setup** in the function picker and click **Run**. Schema 16 adds the payment policy and three Orders columns without resetting existing orders, payments, deposit settings or deadlines.
+7. Choose **Deploy > Manage deployments > Edit > New version > Deploy** for the existing web app. Keep its deployment URL.
+8. Under **Settings > Payment methods**, check **Payment due (days before pickup or delivery)**. It starts at **3** days; whole numbers 0–365 are allowed. Keep your payment handles and instructions.
+9. In **Requests**, review existing unpaid work. A blank deadline says **Payment deadline not set**; use **Edit order > Payment deadline** only when you want to assign one. Policy and pickup-date changes never silently move a saved deadline.
+10. Use the app's **Print** tab for production. Do not use old Google Sheet report tabs until completing **Refresh the Sheet reports for paid-only orders** below.
+11. Turn **Pause orders** off when the site and script are both current.
+12. Place a fresh test-drop order. **Pay now** should show the full amount and deadline, while the admin still lists a **Request**. Report payment without sending money; it must remain a Request.
+13. On that test order, use **Confirm payment received** to record a partial amount, then the rest. Only the full recorded total should move it to **Open**. Test orders stay out of real stock and production reports.
 
-No new permissions or Sheet changes are needed for this review update. If upgrading from before 0.78.0, run `setup` once for that version's Test mode columns. If a new order still lands in Open, check that you updated the deployment to **New version**, not just saved the editor. Older test orders remain in their previous status; use a new order to check this change.
+Payment is due by the end of the saved deadline day in your shop timezone. New checkout closes afterward, including drops, even if stock remains. Thursday pickup with a 3-day policy means Monday payment, a Sunday reminder and Tuesday's overdue warning. One payment reminder is sent; a failed send can retry through Monday. Legacy orders need an explicitly saved deadline before deadline reminders apply.
+
+**Cancellation is your action, not an automatic job.** An overdue banner stays visible, and the daily job sends an owner alert once successfully (when owner emails are enabled). Check the receiving account, then record any payment or cancel the order. The stock stays reserved until you cancel. The customer policy says: “Payment must be received by [date]. Unpaid orders will be canceled and cannot be fulfilled.”
+
+No new permissions, payment service or package is needed. Venmo, Cash App, PayPal and Zelle still use your configured instructions; BakeDesk does not detect their receipts. Existing providers may charge business-payment fees. Cash at pickup does not meet advance payment.
+
+**Having trouble?** An update warning means the existing web deployment still runs an older version: choose **New version**, not just Save. If an order appears unpaid despite a Paid/Confirmed Sheet cell, check its actual Payments rows: a status or cached amount is not proof. Do not delete history or invent payments to make it appear Open. After rollout, reload other admin devices so their old deposit controls are not used.
+
+**Refresh the Sheet reports for paid-only orders:**
+Setup deliberately leaves existing/customized **Report: Open Orders** and **Report: Bake List** tabs unchanged. Those old formulas may still include unpaid work. The app's **Print** tab already applies the new payment rule.
+
+1. Preserve any custom formulas or notes you need before changing a report tab.
+2. Only when you choose to refresh them, open the **Report: Open Orders** tab menu in Google Sheets and choose **Rename**. Name it **Legacy Open Orders - do not use**.
+3. Rename **Report: Bake List** to **Legacy Bake List - do not use**.
+4. In Apps Script, choose **setup** and click **Run**. Missing report tabs are recreated with paid-only formulas; the renamed originals and all source data stay untouched.
+5. In each new report tab, set B3/B4 to a range containing a real verified paid order and an unpaid one. Only the paid order should appear; test orders never appear.
+6. Check a fully paid Complete order with B6 set to TRUE. B5 now describes the payment rule, not Include Requests.
+
+**Having trouble?** A formula error or unexpected row means do not bake from that tab. Use the app's **Print** tab and share the error with whoever maintains the shop. The new formulas need the Orders, OrderItems and Payments headers that setup adds; never delete those source tabs to fix a report.
 
 For **Firebase sign-in for admin devices** (script 0.76.0), follow these steps. If you haven't done **Make the storefront load fast** below, the new steps just do nothing; that's fine.
 1. Copy the new script using **Getting the script** above.
@@ -179,7 +204,7 @@ For other updates:
 
 **Having trouble?** A logo choice is unavailable until that logo is added in Brand. If the logo is removed later, emails show your shop name instead. When a mail app blocks images, the logo's alt text is your shop name; how it displays depends on the mail app. A logo keeps its original colors in both modes, so choose one that reads on your header background. If saving fails, check that you updated the existing script deployment, not just its editor.
 
-**Print from your Sheet (optional):** `setup` adds two tabs, **Report: Open Orders** and **Report: Bake List**. Each one shows the next 7 days. To see other dates, type them in B3 (From) and B4 (To); type TRUE in B5 or B6 to include requests or complete orders. Then use **File > Print** in Google Sheets. If a report tab stops working, delete it and run `setup` again for a fresh copy. The app's **Print** tab does the same with more options.
+**Print from your Sheet (optional):** after **Refresh the Sheet reports for paid-only orders**, the new **Report: Open Orders** and **Report: Bake List** tabs show the next 7 days of verified fully paid work. B3/B4 set the dates; TRUE in B6 includes paid Complete orders. B5 is not a request switch. Print with **File > Print**. Preserve customized old tabs and use the app's **Print** tab until the new formulas have been checked.
 
 **Instant saves:** most changes in the app show at once and are sent to your Sheet in the background. The top of the app says **Saving…** while they go, **N unsent** while you're offline (they're sent when you're back), and **N didn't save** if one couldn't be saved; tap it to see why and try again. Wait for **Saving…** to finish before you sign out. New items, emails, invoices and photos still wait for your Sheet (D-134).
 
@@ -514,6 +539,6 @@ Sources: [GitHub project-specific custom domains](https://docs.github.com/en/pag
 2. In the admin, open **Drops**. Under **Test link**, tap **Make a test link**, then **Copy test link**. Keep it private; anyone with it can place test orders.
 3. Make a drop and turn on **Test drop**. Customers can't see it.
 4. Open the test link on your phone. A **Test mode** notice shows at the top. Order from the test drop, or send a regular request even if requests are turned off. Use an email address you can check: with script 0.80.0 or later, it gets the **Order request received** email, marked as a test.
-5. Test orders show **Test order** in Orders. Send the invoice and record a payment as usual; the emails start with a test note. Nothing comes out of your stock, reports or prints.
+5. Test orders show **Test order** in Orders and offer payment instructions immediately for known positive totals. A payment claim stays unverified; record a simulated payment only on the test order to check the full-payment transition. Emails start with a test note. Nothing comes out of your stock, reports or prints.
 6. When it looks right, turn **Test drop** off. The drop goes live on its dates.
 7. On the Orders list, tap **Delete test orders** to clear them. To stop an old test link working, tap **Make a new link**.

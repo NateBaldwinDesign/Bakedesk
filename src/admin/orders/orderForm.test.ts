@@ -5,6 +5,7 @@ import {
   blankOrder,
   dateHint,
   editedOrder,
+  editedSummary,
   editWarnings,
   liveTotals,
   needsScriptCheck,
@@ -70,7 +71,7 @@ describe('order form helpers', () => {
     expect(values.adjustmentIds).toEqual(['tax']);
     // A choice saved before options were removed (D-093) keeps its saved price.
     values.lines = [{ ...newGoodLine(CAKE), variant: 'Size: 8 inch', variantPrice: 5500 }, { ...newCustomLine(), name: 'Candles', price: 3 }];
-    expect(liveTotals(values, EDITOR)).toMatchObject({ subtotal: 5800, total: 6380, depositRequired: 3190 });
+    expect(liveTotals(values, EDITOR)).toMatchObject({ subtotal: 5800, total: 6380, depositRequired: 6380 });
 
     values.depositOn = true;
     values.deposit = 100;
@@ -127,7 +128,7 @@ describe('order form helpers', () => {
       fulfillment: 'delivery',
       answers: { Allergies: 'Nuts' },
       adjustmentIds: ['off'],
-      depositOn: true,
+      depositOn: false,
       deposit: 10,
     });
     expect(values.lines.map(({ goodId, name, variant, variantPrice, price }) => ({ goodId, name, variant, variantPrice, price }))).toEqual([
@@ -192,6 +193,18 @@ describe('order form helpers', () => {
       ]);
       expect(next.total).toBe(liveTotals(values, editor)?.total);
       expect(next.balanceDue).toBe((next.total ?? 0) - 500);
+    });
+
+    it('updates overdue and payment eligibility immediately after repricing or explicitly changing the deadline', () => {
+      const paid = { ...order, status: 'Paid' as const, amountPaid: 1000, paymentDueDate: '2026-11-29', paymentOverdue: false };
+      const values = orderValues(paid, editor);
+      values.adjustmentIds = [];
+      values.lines[0]!.qty = 3;
+      const repriced = editedOrder(paid, values, editor);
+      expect(repriced).toMatchObject({ status: 'Request', paymentOverdue: true, balanceDue: 500 });
+      expect(editedSummary({ ...repriced, status: 'Paid', itemSummary: '', customerMarkedPaid: false, canceledByCustomer: false, delivery: false }, repriced).status).toBe('Request');
+      values.paymentDueDate = '2026-12-01';
+      expect(editedOrder(repriced, values, editor).paymentOverdue).toBe(false);
     });
   });
 });

@@ -52,18 +52,21 @@ describe('orders.list (P3-T02)', () => {
       { order_id: 'early', line_no: '2', good_name: 'Sourdough', qty: '1' },
       { order_id: 'early', line_no: '1', good_name: 'Chocolate Chip', qty: '2' },
     ]);
+    env.tabs.appendRows('Payments', [{ payment_id: 'p-late', order_id: 'late', amount: '24.00', date: '2026-11-30' }]);
     const reply = list(call('orders.list'));
-    expect(reply.orders.map((o) => o.orderId)).toEqual(['early', 'same-day-later', 'late']);
-    expect(reply.orders[0]).toMatchObject({
-      status: 'Pending Deposit',
+    expect(reply.orders.map((o) => o.orderId)).toEqual(['late']);
+    const requests = list(call('orders.list', { view: 'requests' }));
+    expect(requests.orders.map((o) => o.orderId)).toEqual(['early', 'same-day-later', 'req']);
+    expect(requests.orders[0]).toMatchObject({
+      status: 'Request',
       dueTime: '09:30',
       itemSummary: '2 × Chocolate Chip +1',
       total: 2400,
       balanceDue: 2400,
       customerMarkedPaid: false,
     });
-    expect(reply.orders[2]?.balanceDue).toBe(0);
-    expect(reply).toMatchObject({ requestCount: 1, truncated: false, problems: [] });
+    expect(reply.orders[0]?.balanceDue).toBe(0);
+    expect(reply).toMatchObject({ requestCount: 3, truncated: false, problems: [] });
   });
 
   it('filters by segment; Complete and All show the newest first', async () => {
@@ -96,7 +99,7 @@ describe('orders.list (P3-T02)', () => {
     const { env, call } = await signedInShop();
     env.tabs.appendRows('Orders', [order({ order_id: 'good' }), order({ order_id: 'bad', total: 'lots' })]);
     const logRows = env.tabs.readRows('Log').length;
-    const reply = list(call('orders.list'));
+    const reply = list(call('orders.list', { view: 'all' }));
     expect(reply.orders.map((o) => o.orderId)).toEqual(['good']);
     expect(reply.problems).toEqual([expect.stringContaining('Orders row 3 was skipped: total "lots"')]);
     expect(env.tabs.readRows('Log')).toHaveLength(logRows);
@@ -105,7 +108,7 @@ describe('orders.list (P3-T02)', () => {
   it(`stops at ${ORDER_LIST_LIMIT} orders and says so`, async () => {
     const { env, call } = await signedInShop();
     env.tabs.appendRows('Orders', Array.from({ length: ORDER_LIST_LIMIT + 1 }, () => order({})));
-    const reply = list(call('orders.list'));
+    const reply = list(call('orders.list', { view: 'all' }));
     expect(reply.orders).toHaveLength(ORDER_LIST_LIMIT);
     expect(reply.truncated).toBe(true);
   });
@@ -113,7 +116,7 @@ describe('orders.list (P3-T02)', () => {
   it('flags orders where the customer says they sent payment', async () => {
     const { env, call } = await signedInShop();
     env.tabs.appendRows('Orders', [order({ customer_marked_paid_at: '2026-12-01T10:00:00Z' })]);
-    expect(list(call('orders.list')).orders[0]?.customerMarkedPaid).toBe(true);
+    expect(list(call('orders.list', { view: 'requests' })).orders[0]?.customerMarkedPaid).toBe(true);
   });
 
   it('refuses an unknown segment', async () => {

@@ -52,24 +52,24 @@ describe('PrintScreen: Open Orders sheet (P4-T01)', () => {
     expect(customers).toEqual(['Maya Lopez', 'Jon Reyes', 'Priya Shah']);
     expect(within(paper).getByText('Heard via: Instagram')).toBeInTheDocument();
     expect(within(paper).getByText('Address: 12 Oak St')).toBeInTheDocument();
-    expect(within(paper).getByText('3 orders · $58.50 balance due')).toBeInTheDocument();
-    expect(within(paper).getByText(/Sat, Dec 19 – Sun, Dec 20 · Pending Deposit, Confirmed, Paid/)).toBeInTheDocument();
+    expect(within(paper).getByText('3 orders · $0.00 balance due')).toBeInTheDocument();
+    expect(within(paper).getByText(/Sat, Dec 19 – Sun, Dec 20 · Paid/)).toBeInTheDocument();
     expect(sentRequests(shop).find((r) => r.action === 'reports.orders')).toMatchObject({
       payload: { from: '2026-12-19', to: '2026-12-20' },
       token: SESSION_TOKEN,
     });
   });
 
-  it('adds requests, and hides balances, phones and day headings when switched off', async () => {
+  it('keeps unpaid requests out, and hides balances, phones and day headings when switched off', async () => {
     stubShop({ 'reports.orders': ok({ orders, problems: [] }), ping: PING });
     renderScreen();
     const paper = await sheet();
-    await userEvent.click(screen.getByRole('switch', { name: 'Include requests' }));
-    expect(within(paper).getByText('4 orders · $94.50 balance due')).toBeInTheDocument();
-    expect(within(paper).getByText('Sam Webb')).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Include requests' })).not.toBeInTheDocument();
+    expect(within(paper).getByText('3 orders · $0.00 balance due')).toBeInTheDocument();
+    expect(within(paper).queryByText('Sam Webb')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('switch', { name: 'Balance due' }));
     await userEvent.click(screen.getByRole('switch', { name: 'Group by day' }));
-    expect(within(paper).getByText('4 orders')).toBeInTheDocument();
+    expect(within(paper).getByText('3 orders')).toBeInTheDocument();
     expect(within(paper).queryByRole('columnheader', { name: 'Balance due' })).not.toBeInTheDocument();
     expect(within(paper).queryByText(/· 2 orders/)).not.toBeInTheDocument();
     expect(within(paper).getAllByText('555-0101').length).toBeGreaterThan(0);
@@ -204,13 +204,13 @@ describe('PrintScreen: Bake List (P4-T01)', () => {
     await sheet();
     await openBakeList();
     const paper = await bakeSheet();
-    await userEvent.click(screen.getByRole('switch', { name: 'Include requests' }));
-    expect(rowText(paper, 'Snickerdoodle Cookies').at(-1)).toEqual(['Snickerdoodle Cookies', '3', 'dozen', '36', '2']);
+    expect(screen.queryByRole('switch', { name: 'Include requests' })).not.toBeInTheDocument();
+    expect(rowText(paper, 'Snickerdoodle Cookies').at(-1)).toEqual(['Snickerdoodle Cookies', '1', 'dozen', '12', '1']);
     await userEvent.click(screen.getByRole('switch', { name: 'Split by day' }));
     await userEvent.click(screen.getByRole('switch', { name: 'Pieces' }));
     await userEvent.click(screen.getByRole('switch', { name: 'Order count' }));
     expect(within(paper).queryByText('Sat, Dec 19')).not.toBeInTheDocument();
-    expect(rowText(paper, 'Snickerdoodle Cookies')).toEqual([['Snickerdoodle Cookies', '3', 'dozen']]);
+    expect(rowText(paper, 'Snickerdoodle Cookies')).toEqual([['Snickerdoodle Cookies', '1', 'dozen']]);
   });
 
   it('shows item notes only when asked', async () => {

@@ -1,6 +1,6 @@
 ## 1. Goal, scope and decisions
 
-**Goal:** a free, phone-first app that a home baker runs on their own Google account. It covers a public order form, a request-to-invoice-to-paid workflow, an availability calendar, order tracking, and a goods catalog whose photos and recipes live in the baker's Google Drive. It adds two print outputs Bakesy lacks: an **Open Orders sheet** (who ordered what, with details) and a **Bake List** (total quantity of each item to bake). v1 serves one shop, the owner's. The code keeps the shop ID as a parameter so more shops can be added later without a rewrite.
+**Goal:** a free, phone-first app that a home baker runs on their own Google account. It covers a public order form, immediate payment instructions with manual full-payment verification, an availability calendar, order tracking, and a goods catalog whose photos and recipes live in the baker's Google Drive. It adds two print outputs Bakesy lacks: an **Open Orders sheet** (who ordered what, with details) and a **Bake List** (total quantity of each item to bake). v1 serves one shop, the owner's. The code keeps the shop ID as a parameter so more shops can be added later without a rewrite.
 
 **Why these features:** the research ranked these baker pains highest: orders scattered across DMs, unpaid or abandoned orders, unpaid time on inquiries, incomplete order details, overbooking, and weak pricing and records. Each feature below answers one of them.
 
@@ -30,7 +30,7 @@
 | Owner alerts | Email and iPhone push (method chosen in the Phase 0 spike) | ✅ |
 | Device | iPhone, installed as a PWA from Safari | ✅ |
 | Owner setup of about 15 minutes is acceptable | Step-by-step guide in `docs/SETUP.md` | ✅ |
-| Open orders | Pending Deposit, Confirmed and Paid; unapproved Requests behind a toggle | ⚠️ |
+| Open orders | Verified, fully paid orders only; unpaid work remains in Requests (D-184) | Confirmed |
 | Flavors and sizes | Optional options per good, totaled separately on the Bake List | ⚠️ |
 | Customer contact | Name plus at least one of email or phone | ⚠️ |
 | Recipe storage | Google Doc holds the method; Sheet rows hold ingredient quantities | ⚠️ |

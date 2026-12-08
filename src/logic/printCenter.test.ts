@@ -61,8 +61,8 @@ describe('openOrdersCsv (Section 9.5)', () => {
     const rows = openOrdersCsv(report, { contact: true, balance: true, internalNotes: false });
     expect(rows[0]).toEqual(['Due date', 'Due time', 'Order', 'Customer', 'Phone', 'Items', 'Details', 'Fulfillment', 'Status', 'Balance due']);
     expect(rows.slice(1).map((row) => [row[3], row.at(-1)])).toEqual([
-      ['Maya Lopez', '22.50'],
-      ['Jon Reyes', '36.00'],
+      ['Maya Lopez', '0.00'],
+      ['Jon Reyes', '0.00'],
       ['Priya Shah', '0.00'],
     ]);
     expect(rows[1]?.slice(5, 7)).toEqual(['2 × Chocolate Chip Cookies; 1 × Sourdough Loaf, Flavor: Plain', 'Note: No nuts']);

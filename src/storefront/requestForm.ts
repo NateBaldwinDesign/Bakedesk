@@ -4,6 +4,7 @@
  */
 import { addDays, checkDate, checkGood } from '../logic/availability';
 import { questionsFor } from '../logic/questions';
+import { DEFAULT_PAYMENT_DAYS, paymentDeadline, paymentOverdue } from '../logic/paymentDeadline';
 import { looksLikeEmail, phoneDigits, requestDateText, type FormQuestion, type OrderSubmitInput, type Ordering, type PublicDrop, type PublicGood } from '../logic/storefrontContracts';
 import type { CartItem } from './cart';
 import { asGood, bookedOrders } from './goodAction';
@@ -31,6 +32,7 @@ export function dayProblem(date: string, ordering: Ordering, goods: readonly Pub
   const orders = bookedOrders(ordering);
   const problem = checkDate(date, ordering.today, ordering.rules, orders);
   if (problem) return requestDateText(problem);
+  if (paymentOverdue(paymentDeadline(date, ordering.paymentPolicyDays ?? DEFAULT_PAYMENT_DAYS), ordering.today)) return 'Ordering is closed for this date. Please choose another date or contact the shop.';
 
   const wanted = new Map<string, number>();
   for (const item of cart) wanted.set(item.goodId, (wanted.get(item.goodId) ?? 0) + item.qty);
