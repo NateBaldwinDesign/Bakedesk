@@ -34,6 +34,16 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### PAY-CHECKOUT-01 Make payment the next checkout step - done locally
+- **Goal:** prevent an unpaid order from looking confirmed, and make full payment the clear next action.
+- **Spec files:** Sections 10, 11 and 14; D-184, D-185. Preserve K1/K2/K3/K14.
+- **Skills:** storefront-and-invoice, mantine-ui, frontend-design, ui-ux-pro-max, ios-pwa-check, theming-and-color, security-review, release-and-report.
+- **Files:** `RequestScreen.tsx`, `InvoiceScreen.tsx`, lazy `CheckoutPaymentPrompt.tsx`, their existing tests, BUILD_PLAN/regenerated Section 10, changelog, decisions and this card.
+- **Acceptance met:** regular/drop/test submissions open the private invoice directly. Known positive estimates say **Place order and pay**; the authoritative unpaid invoice opens **Payment required** with existing payment methods and a quiet **View invoice**. No Pay Later or automatic payment confirmation. Payment remains above pickup/items after dismissal and on saved links. Paid, canceled, Complete, overdue, unpriced/zero, unissued and claimed work never gets a new-payment prompt; offline invoices do not open it. Existing errors preserve form/cart.
+- **Verification:** 60 focused checkout/invoice tests pass, including light/dark/non-default accent, regular/test-drop routing, guarded prompts, keyboard dismissal/focus, configured methods and payment-link/dismissal causing no writes. Full `npm run verify` passed: 175 files, 2,203 tests, typecheck, lint (one existing warning), color/package checks, script/site builds and unchanged bundle limits. Invoice first load is 221.9/230 KB; the payment sheet loads only for checkout. Mechanical UI checks found no issues. No commit, push, deployment, browser/device or live-account action in this follow-up.
+- **Human check:** on desktop and a 390 px iPhone in Safari/Home Screen, light/dark and larger text: place a test order, inspect the prompt, open each configured payment app without sending money, return and view the invoice, report payment, and confirm only the baker's recorded full payment opens the order. Check long instructions, scrolling and home-bar clearance.
+- **Out of scope:** payment integrations, payment/deadline/cancellation rules, admin changes, new packages/services and Google data.
+
 ### PAY-WORKFLOW-01 Payment before fulfillment - done locally
 - **Goal:** immediate Pay now for known positive totals; unpaid work remains Requests and only verified full payment qualifies for Open, production or fulfillment.
 - **Spec files:** Sections 4, 6, 8, 9 and 10; D-184; owner-approved replacements for K1/K2/K14 and tightening K11.

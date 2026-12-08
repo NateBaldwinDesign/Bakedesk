@@ -1,5 +1,9 @@
 # Changelog
 
+## Site update
+
+- **Checkout goes straight to payment.** **Place order and pay** opens the private invoice and its **Payment required** prompt, with the amount, deadline and configured payment methods. **View invoice** only closes the prompt; it does not confirm payment. Payment stays above pickup and items, and unpaid invoices no longer say **Order received**. No new script update, service or payment integration (PAY-CHECKOUT-01, D-185).
+
 ## Shop script 0.84.0 and site update
 
 - **Pay now, fulfill only after full payment.** Regular, drop and manual orders offer the full balance without waiting for review. Unpaid/partly paid, zero and unpriced work stays in **Requests**; only verified full payment makes it **Open**. **I sent payment** remains an unverified claim. No Pay Later button or payment-provider integration (PAY-WORKFLOW-01, D-184).

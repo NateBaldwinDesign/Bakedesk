@@ -2,11 +2,11 @@
  * The customer's private order page at `#/i/CODE` (plan Section 10.2, P5-T03, D-060). No sign-in: the long code
  * in the link is the key. Shows the order, what to pay and how, "I sent payment", and cancel while nothing is paid.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Anchor, Badge, Button, CopyButton, Divider, Group, NativeSelect, Stack, Text, Textarea, Title } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { ApiError, callShop } from '../api/client';
 import { SHOP_ID } from '../config';
 import { NotSetUp } from '../components/NotSetUp';
@@ -24,9 +24,12 @@ import { STATUS_COLOR } from '../theme/shopTheme';
 import { BakeryLoader } from '../components/BakeryLoader';
 
 const invoiceKey = (shopId: string, token: string) => ['invoice', shopId, token];
+const CheckoutPaymentPrompt = lazy(async () => ({
+  default: (await import('../components/CheckoutPaymentPrompt')).CheckoutPaymentPrompt,
+}));
 
 const STATUS_WORDS: Record<OrderStatus, { label: string; color: string }> = {
-  Request: { label: 'Order received', color: 'accent' },
+  Request: { label: 'Not confirmed', color: STATUS_COLOR.warning },
   'Pending Deposit': { label: 'Waiting for payment', color: STATUS_COLOR.warning },
   Confirmed: { label: 'Confirmed', color: STATUS_COLOR.success },
   Paid: { label: 'Paid', color: STATUS_COLOR.success },
@@ -199,25 +202,10 @@ function MarkSent({ shopId, token, invoice }: { shopId: string; token: string; i
   );
 }
 
-function Pay({ shopId, token, invoice }: { shopId: string; token: string; invoice: InvoiceData }) {
-  const { amountDue, order } = invoice;
-  if (amountDue === null || amountDue <= 0) return null;
-  if (order.paymentOverdue) {
-    return (
-      <Stack gap="sm" component="section" aria-label="Pay">
-        <Alert color={STATUS_COLOR.warning} title="Payment deadline passed">
-          Please contact {invoice.shop.name} before sending a payment. If you already paid, let us know below so we can check it. Your order is not confirmed.
-        </Alert>
-        <MarkSent shopId={shopId} token={token} invoice={invoice} />
-      </Stack>
-    );
-  }
-  const note = `${invoice.shop.name} order ${order.orderNumber}`;
+function PaymentOptions({ invoice, amount }: { invoice: InvoiceData; amount: number }) {
+  const note = `${invoice.shop.name} order ${invoice.order.orderNumber}`;
   return (
-    <Stack gap="sm" component="section" aria-label="Pay">
-      <Title order={2}>
-        Amount due: {formatCents(amountDue)}
-      </Title>
+    <>
       {invoice.paymentMethods.length > 0 || invoice.cashNote !== '' ? (
         <>
           {invoice.paymentMethods.length > 0 && (
@@ -226,7 +214,7 @@ function Pay({ shopId, token, invoice }: { shopId: string; token: string; invoic
             </Text>
           )}
           {invoice.paymentMethods.map(({ method, handle }) => (
-            <PayWith key={method} method={method} handle={handle} amount={amountDue} note={note} />
+            <PayWith key={method} method={method} handle={handle} amount={amount} note={note} />
           ))}
           {invoice.cashNote !== '' && (
             <Stack gap={0}>
@@ -243,7 +231,55 @@ function Pay({ shopId, token, invoice }: { shopId: string; token: string; invoic
           {invoice.paymentNotes}
         </Text>
       )}
+    </>
+  );
+}
+
+function Pay({ shopId, token, invoice }: { shopId: string; token: string; invoice: InvoiceData }) {
+  const { amountDue, order } = invoice;
+  const navigationState: unknown = useLocation().state;
+  const promptRequested = navigationState !== null && typeof navigationState === 'object'
+    && 'paymentPrompt' in navigationState && navigationState.paymentPrompt === true;
+  const [promptOpen, setPromptOpen] = useState(promptRequested);
+  const paymentHeading = useRef<HTMLHeadingElement>(null);
+  const { online } = useNetwork();
+  if (
+    order.status === 'Canceled' || order.status === 'Complete' || !order.invoiceSent
+    || order.total === null || order.total <= 0 || amountDue === null || amountDue <= 0
+  ) return null;
+  if (order.paymentOverdue) {
+    return (
+      <Stack gap="sm" component="section" aria-label="Pay">
+        <Alert color={STATUS_COLOR.warning} title="Payment deadline passed">
+          Please contact {invoice.shop.name} before sending a payment. If you already paid, let us know below so we can check it. Your order is not confirmed.
+        </Alert>
+        <MarkSent shopId={shopId} token={token} invoice={invoice} />
+      </Stack>
+    );
+  }
+  return (
+    <Stack gap="sm" component="section" aria-label="Pay">
+      <Title order={2} ref={paymentHeading} tabIndex={-1}>
+        Amount due: {formatCents(amountDue)}
+      </Title>
+      <Text fw={600}>
+        Your order will not be fulfilled until full payment is received and verified.
+      </Text>
+      <PaymentOptions invoice={invoice} amount={amountDue} />
       <MarkSent shopId={shopId} token={token} invoice={invoice} />
+      {promptRequested && online && !order.customerMarkedPaid && (
+        <Suspense fallback={<BakeryLoader label="Loading payment options…" />}>
+          <CheckoutPaymentPrompt
+            opened={promptOpen}
+            onClose={() => setPromptOpen(false)}
+            onExit={() => paymentHeading.current?.focus()}
+            amount={amountDue}
+            dueDate={order.paymentDueDate}
+          >
+            <PaymentOptions invoice={invoice} amount={amountDue} />
+          </CheckoutPaymentPrompt>
+        </Suspense>
+      )}
     </Stack>
   );
 }
@@ -283,7 +319,12 @@ function CancelOrder({ shopId, token }: { shopId: string; token: string }) {
 function OrderPage({ shopId, token, invoice }: { shopId: string; token: string; invoice: InvoiceData }) {
   const { shop, order } = invoice;
   const { online } = useNetwork();
-  const status = STATUS_WORDS[order.status];
+  const paymentRequired = order.status !== 'Canceled' && order.status !== 'Complete'
+    && order.invoiceSent && order.total !== null && order.total > 0
+    && invoice.amountDue !== null && invoice.amountDue > 0;
+  const status = paymentRequired
+    ? { label: order.customerMarkedPaid ? 'Payment reported' : 'Payment required', color: STATUS_COLOR.warning }
+    : STATUS_WORDS[order.status];
   const when = order.dueDate
     ? `${longDate(order.dueDate)}${order.dueTime ? `, ${clockTime(order.dueTime)}` : ''}`
     : 'Day to be set';
@@ -329,13 +370,13 @@ function OrderPage({ shopId, token, invoice }: { shopId: string; token: string; 
         )}
         {!order.paymentDueDate && order.status === 'Request' && <Text size="sm">Payment deadline not set. Please check with {shop.name}.</Text>}
       </Stack>
+      <Pay shopId={shopId} token={token} invoice={invoice} />
       <Stack gap={4} component="section" aria-label="When and where">
         <Title order={2}>{order.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}</Title>
         <Text>{when}</Text>
         {order.place && <Text style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>{order.place}</Text>}
       </Stack>
       <Items invoice={invoice} />
-      {order.status !== 'Canceled' && <Pay shopId={shopId} token={token} invoice={invoice} />}
       {invoice.payments.length > 0 && (
         <Stack gap="xs" component="section" aria-label="Payments">
           <Title order={2}>Payments</Title>

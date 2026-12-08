@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { renderWithProviders } from '../../tests/renderWithProviders';
 import { fail, ok, sentRequests, stubShop, type FakeReply } from '../../tests/fakeShop';
 import { buildShopTheme, DEFAULT_ACCENT } from '../logic/theme';
@@ -96,11 +96,31 @@ const shop = (changes: Partial<StorefrontData['ordering']> = {}, paused = false)
   },
 });
 
+function InvoiceDestination() {
+  const location = useLocation();
+  return (
+    <>
+      <h1>Invoice</h1>
+      <output aria-label="Invoice address">{location.pathname}{location.search}{location.hash}</output>
+      <output aria-label="Payment prompt">{JSON.stringify(location.state)}</output>
+    </>
+  );
+}
+
+function RequestRoutes() {
+  return (
+    <Routes>
+      <Route path="/request" element={<RequestPage shopId={SHOP} />} />
+      <Route path="/" element={<InvoiceDestination />} />
+    </Routes>
+  );
+}
+
 const open = (data: StorefrontData, submit: FakeReply | (() => FakeReply), options: Parameters<typeof renderWithProviders>[1] = {}) => {
   const mock = stubShop({ 'storefront.get': ok(data), 'order.submit': submit });
   renderWithProviders(
-    <MemoryRouter>
-      <RequestPage shopId={SHOP} />
+    <MemoryRouter initialEntries={['/request']}>
+      <RequestRoutes />
     </MemoryRouter>,
     options,
   );
@@ -171,11 +191,12 @@ describe('RequestPage (P5-T01 part 3)', () => {
     expect(screen.getByText('2 × Apple Pie')).toBeInTheDocument();
     expect(screen.getAllByText('$60.00')).toHaveLength(2);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Submit order' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Order sent' })).toBeInTheDocument();
-    expect(screen.getByText('1042')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add to calendar' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Pay now' })).toHaveAttribute('href', `/#/i/${'K'.repeat(32)}`);
+    expect(screen.getByText(/Your order will not be fulfilled until full payment/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Invoice' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Invoice address')).toHaveTextContent(`/#/i/${'K'.repeat(32)}`);
+    expect(screen.getByLabelText('Payment prompt')).toHaveTextContent('"paymentPrompt":true');
+    expect(screen.queryByRole('heading', { name: 'Order sent' })).not.toBeInTheDocument();
 
     const sent = sentRequests(mock).find((request) => request.action === 'order.submit');
     expect(sent?.payload).toMatchObject({
@@ -195,7 +216,7 @@ describe('RequestPage (P5-T01 part 3)', () => {
   it('keeps everything typed when the day fills up, and goes back to the calendar', async () => {
     const mock = open(shop(), fail('UNAVAILABLE_DATE', FULL));
     await fillIn();
-    await userEvent.click(screen.getByRole('button', { name: 'Submit order' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(FULL);
     expect(screen.getByRole('heading', { level: 1, name: 'Choose a day' })).toBeInTheDocument();
     expect(sentRequests(mock).filter((request) => request.action === 'storefront.get').length).toBeGreaterThan(1);
@@ -206,10 +227,19 @@ describe('RequestPage (P5-T01 part 3)', () => {
     expect(screen.getByLabelText(/Your name/)).toHaveValue('Ada');
   });
 
+  it.each([null, 0])('opens the private invoice even when the script returns an unresolved total of %s', async (total) => {
+    open(shop(), ok({ orderNumber: '1042', total, orderToken: 'K'.repeat(32) }));
+    await fillIn();
+    await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
+    expect(await screen.findByRole('heading', { name: 'Invoice' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Invoice address')).toHaveTextContent(`/#/i/${'K'.repeat(32)}`);
+    expect(screen.queryByRole('heading', { name: 'Order sent' })).not.toBeInTheDocument();
+  });
+
   it('shows the shop’s message when a good sold out', async () => {
     open(shop(), fail('CONFLICT', 'Apple Pie is sold out that day.'));
     await fillIn();
-    await userEvent.click(screen.getByRole('button', { name: 'Submit order' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Apple Pie is sold out that day.');
     expect(screen.getByRole('heading', { level: 1, name: 'Check and send' })).toBeInTheDocument();
   });
@@ -248,7 +278,7 @@ describe('RequestPage (P5-T01 part 3)', () => {
     await userEvent.type(screen.getByLabelText('Phone'), '555 123 4567');
     await next();
     expect(screen.getByText(/Connect to the internet/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Submit order' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Place order and pay' })).toBeDisabled();
   });
 
   it('shows a retry when the form can’t load', async () => {
@@ -279,7 +309,7 @@ describe('RequestPage inspiration photos (P5-T01 part 4)', () => {
       expect(screen.getAllByRole('img', { name: /Your photo/ })).toHaveLength(2);
     });
     expect(screen.getByText('2 photos')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Submit order' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
     await screen.findByRole('heading', { level: 1, name: 'Order sent' });
     expect(sentRequests(mock).find((request) => request.action === 'order.submit')?.payload).toMatchObject({ photos: ['/9j/a', '/9j/c'] });
   });
@@ -310,14 +340,14 @@ describe('RequestPage for a drop (BK-02)', () => {
     const mock = stubShop({ 'storefront.get': ok(data), 'order.submit': submit });
     renderWithProviders(
       <MemoryRouter initialEntries={['/request?drop=d1']}>
-        <RequestPage shopId={SHOP} />
+        <RequestRoutes />
       </MemoryRouter>,
     );
     return mock;
   };
 
-  it('skips the day and pickup steps and offers full payment immediately', async () => {
-    const mock = openDrop({ ...shop(), goods: [], drops: [drop] });
+  it.each([false, true])('skips the day and pickup steps and goes straight to payment (test mode: %s)', async (testMode) => {
+    const mock = openDrop({ ...shop(), testMode, goods: [], drops: [drop] });
     expect(await screen.findByRole('heading', { level: 1, name: 'A few details' })).toBeInTheDocument();
     expect(screen.getByText('Step 1 of 3')).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: /Pickup time/ }), 'Morning');
@@ -326,12 +356,12 @@ describe('RequestPage for a drop (BK-02)', () => {
     await userEvent.type(screen.getByLabelText('Email'), 'ada@example.com');
     await userEvent.click(screen.getByLabelText('I agree to the terms'));
     await next();
-    expect(screen.getByText(/Pay the full amount after submitting/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Place order' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Order sent' })).toBeInTheDocument();
-    expect(screen.getByText(/Please pay the full amount now/)).toBeInTheDocument();
-    expect(screen.getByText(/Pickup is Monday, December 7/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Pay now' })).toHaveAttribute('href', `/#/i/${'D'.repeat(32)}`);
+    expect(screen.getByText(/Your order will not be fulfilled until full payment/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Invoice' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Invoice address')).toHaveTextContent(`/#/i/${'D'.repeat(32)}`);
+    expect(screen.getByLabelText('Payment prompt')).toHaveTextContent('"paymentPrompt":true');
+    expect(screen.queryByRole('heading', { name: 'Order sent' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Pay later' })).not.toBeInTheDocument();
     expect(sentRequests(mock).find((request) => request.action === 'order.submit')?.payload).toMatchObject({
       dropId: 'd1',
@@ -362,6 +392,6 @@ describe('RequestPage with a saved menu (STORE-FAST-01)', () => {
     expect(waiting).toBeDisabled();
 
     answer(Response.json({ ...ok(shop()), version: '0.2.0', serverTime: '2026-11-30T12:00:00Z' }));
-    expect(await screen.findByRole('button', { name: 'Submit order' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Place order and pay' })).toBeEnabled();
   });
 });

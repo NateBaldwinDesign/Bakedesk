@@ -16,7 +16,7 @@ import {
 } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, callShop } from '../api/client';
 import { APP_NAME, SHOP_ID } from '../config';
 import { NotSetUp } from '../components/NotSetUp';
@@ -90,6 +90,7 @@ export function RequestScreen() {
 
 export function RequestPage({ shopId }: { shopId: string }) {
   const { data, error, isPending, refetch, isFetching, liveChecked } = useStorefront(shopId);
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const dropId = params.get('drop');
   const [requestCart, setRequestCart] = useCart(shopId);
@@ -151,7 +152,11 @@ export function RequestPage({ shopId }: { shopId: string }) {
         liveChecked={liveChecked}
         onSent={(result, values) => {
           setCart([]);
-          setSent({ result, values });
+          if (result.orderToken) {
+            void navigate(`/#/i/${result.orderToken}`, { replace: true, state: { paymentPrompt: true } });
+          } else {
+            setSent({ result, values });
+          }
         }}
       />
     );
@@ -425,8 +430,10 @@ function RequestForm({
             <Text fw={700}>Estimated total</Text>
             <Text fw={700}>{formatCents(estimate.total)}</Text>
           </Group>
-          <Text size="sm" c="dimmed">
-            {estimate.needsBaker ? 'The baker will confirm the price before asking you to pay.' : 'Pay the full amount after submitting. Your order is confirmed only after the baker verifies payment.'}
+          <Text fw={600}>
+            {estimate.needsBaker || estimate.total <= 0
+              ? 'The baker will confirm the price before asking you to pay.'
+              : 'Your order will not be fulfilled until full payment is received and verified. Choose a payment method on the next screen.'}
           </Text>
           {values.dueDate && (
             <Text size="sm">
@@ -468,7 +475,9 @@ function RequestForm({
               loading={submit.isPending}
               disabled={!online || !liveChecked}
             >
-              {liveChecked ? (drop ? 'Place order' : 'Submit order') : 'Checking today’s menu…'}
+              {liveChecked
+                ? (!estimate.needsBaker && estimate.total > 0 ? 'Place order and pay' : drop ? 'Place order' : 'Submit order')
+                : 'Checking today’s menu…'}
             </Button>
           ) : (
             <Button onClick={next}>Next</Button>

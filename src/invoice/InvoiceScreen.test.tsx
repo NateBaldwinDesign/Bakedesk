@@ -49,13 +49,18 @@ const invoice = (order: OrderPart = {}, rest: Partial<Omit<InvoiceData, 'order'>
   ...rest,
 });
 
-const show = (reply: ReturnType<typeof ok> | ReturnType<typeof fail>, more: Parameters<typeof stubShop>[0] = {}, options = {}) => {
+const show = (
+  reply: ReturnType<typeof ok> | ReturnType<typeof fail>,
+  more: Parameters<typeof stubShop>[0] = {},
+  options: Parameters<typeof renderWithProviders>[1] & { fromCheckout?: boolean } = {},
+) => {
   const mock = stubShop({ 'invoice.get': reply, ...more });
+  const { fromCheckout = false, ...providerOptions } = options;
   renderWithProviders(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[{ pathname: '/', hash: `#/i/${TOKEN}`, state: fromCheckout ? { paymentPrompt: true } : null }]}>
       <InvoiceView shopId={SHOP} token={TOKEN} />
     </MemoryRouter>,
-    options,
+    providerOptions,
   );
   return mock;
 };
@@ -69,6 +74,96 @@ afterEach(() => {
 });
 
 describe('Customer order page (P5-T03)', () => {
+  it.each([
+    ['light', undefined],
+    ['dark', undefined],
+    ['light', '#2255aa'],
+  ] as const)('leads checkout with payment methods, not a confirmation (%s, %s)', async (colorScheme, accent) => {
+    const mock = show(ok(invoice({ status: 'Request', paymentDueDate: '2026-12-21' }, {
+      amountDue: 2000,
+      paymentMethods: [
+        { method: 'venmo', handle: '@crumbco' },
+        { method: 'paypal', handle: 'crumbco' },
+        { method: 'cashapp', handle: '$crumbco' },
+        { method: 'zelle', handle: 'pay@crumb.test' },
+      ],
+      cashNote: 'Arrange cash payment with the shop before the deadline.',
+    })), {}, { colorScheme, accent, fromCheckout: true });
+    const prompt = await screen.findByRole('dialog', { name: 'Payment required' });
+    expect(within(prompt).getByRole('heading', { name: 'Pay $20.00 to confirm your order' })).toBeInTheDocument();
+    expect(within(prompt).getByText(/Your order will not be fulfilled until full payment is received and verified/)).toBeInTheDocument();
+    expect(within(prompt).getByText(/Monday, December 21/)).toBeInTheDocument();
+    for (const method of ['Venmo', 'PayPal', 'Cash App']) {
+      expect(within(prompt).getByRole('link', { name: `Pay with ${method}` })).toHaveAttribute('rel', 'noopener noreferrer');
+    }
+    expect(within(prompt).getByRole('link', { name: 'Pay with Venmo' })).toHaveAttribute('href', expect.stringContaining('20.00'));
+    expect(within(prompt).getByText('pay@crumb.test')).toBeInTheDocument();
+    expect(within(prompt).getByText('Arrange cash payment with the shop before the deadline.')).toBeInTheDocument();
+    await waitFor(() => expect(prompt.contains(document.activeElement)).toBe(true));
+
+    await userEvent.click(within(prompt).getByRole('button', { name: 'View invoice' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByText('Payment required')).toBeInTheDocument();
+    const pay = screen.getByRole('region', { name: 'Pay' });
+    const handoff = screen.getByRole('region', { name: 'When and where' });
+    expect(pay.compareDocumentPosition(handoff) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(pay).getByText(/Your order will not be fulfilled until full payment/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /pay later/i })).not.toBeInTheDocument();
+    expect(sentRequests(mock).filter(({ action }) => action !== 'invoice.get')).toEqual([]);
+  });
+
+  it('lets the customer dismiss the payment prompt with Escape without confirming payment', async () => {
+    show(ok(invoice({ status: 'Request' })), {}, { fromCheckout: true });
+    const prompt = await screen.findByRole('dialog', { name: 'Payment required' });
+    await waitFor(() => expect(prompt.contains(document.activeElement)).toBe(true));
+    await userEvent.tab();
+    expect(prompt.contains(document.activeElement)).toBe(true);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Amount due: $10.00' })).toHaveFocus());
+    expect(screen.getByText('Payment required')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'I sent payment' })).toBeInTheDocument();
+  });
+
+  it('does not imply a payment was made when a payment link is opened', async () => {
+    const mock = show(ok(invoice({ status: 'Request' })), {}, { fromCheckout: true });
+    const prompt = await screen.findByRole('dialog', { name: 'Payment required' });
+    await userEvent.click(within(prompt).getByRole('link', { name: 'Pay with Venmo' }));
+    expect(prompt).toBeInTheDocument();
+    expect(within(prompt).getByText(/After sending payment, return to your invoice/)).toBeInTheDocument();
+    expect(sentRequests(mock).filter(({ action }) => action !== 'invoice.get')).toEqual([]);
+  });
+
+  it('explains missing payment methods without inventing a way to pay', async () => {
+    show(ok(invoice({ status: 'Request' }, { paymentMethods: [] })), {}, { fromCheckout: true });
+    const prompt = await screen.findByRole('dialog', { name: 'Payment required' });
+    expect(within(prompt).getByText('Crumb & Co will let you know how to pay.')).toBeInTheDocument();
+    expect(within(prompt).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(prompt).getByRole('button', { name: 'View invoice' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['already paid', { status: 'Paid', amountPaid: 2000, balanceDue: 0 }, { amountDue: 0 }],
+    ['canceled', { status: 'Canceled' }, {}],
+    ['complete', { status: 'Complete' }, {}],
+    ['overdue', { paymentOverdue: true }, {}],
+    ['payment reported', { customerMarkedPaid: true }, {}],
+    ['unpriced', { total: null, invoiceSent: false }, { amountDue: null }],
+    ['zero total', { total: 0 }, { amountDue: 0 }],
+    ['not issued', { invoiceSent: false }, {}],
+  ] satisfies [string, OrderPart, Partial<Omit<InvoiceData, 'order'>>][])('does not open a new-payment prompt for %s orders', async (_label, order, rest) => {
+    show(ok(invoice(order, rest)), {}, { fromCheckout: true });
+    await screen.findByRole('heading', { level: 1, name: 'Order BD-1042' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps a revisited invoice usable without reopening the checkout prompt', async () => {
+    show(ok(invoice({ status: 'Request' })));
+    await screen.findByRole('region', { name: 'Pay' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('Payment required')).toBeInTheDocument();
+  });
+
   it('does not thank an unverified payment claim as if payment were received', async () => {
     show(ok(invoice({ status: 'Request', customerMarkedPaid: true, paymentDueDate: '2026-12-21' })));
     expect(await screen.findByText('Payment reported - awaiting verification')).toBeInTheDocument();
@@ -90,7 +185,7 @@ describe('Customer order page (P5-T03)', () => {
     show(ok(invoice()), {}, { colorScheme, accent });
     expect(await screen.findByRole('heading', { level: 1, name: 'Order BD-1042' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Crumb & Co' })).toHaveAttribute('href', '/');
-    expect(screen.getByText('Waiting for payment')).toBeInTheDocument();
+    expect(screen.getByText('Payment required')).toBeInTheDocument();
     expect(screen.getByText('Thursday, December 24, 2:30 PM')).toBeInTheDocument();
     const items = screen.getByRole('region', { name: 'Your items' });
     expect(within(items).getByText('2 × Sourdough (Large)')).toBeInTheDocument();
@@ -216,6 +311,8 @@ describe('Customer order page (P5-T03)', () => {
       ),
     );
     expect(await screen.findByRole('heading', { name: 'Amount due: $10.00' })).toBeInTheDocument();
+    expect(screen.getByText('Payment required')).toBeInTheDocument();
+    expect(screen.queryByText('Confirmed')).not.toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Payments' })).getByText('Tuesday, December 1')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cancel my order' })).not.toBeInTheDocument();
   });
@@ -242,8 +339,9 @@ describe('Customer order page (P5-T03)', () => {
 
   it('warns when offline', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    show(ok(invoice()));
+    show(ok(invoice()), {}, { fromCheckout: true });
     expect(await screen.findByText('You’re offline')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('keeps very long names and notes readable', async () => {
