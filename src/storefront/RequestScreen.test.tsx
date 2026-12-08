@@ -274,7 +274,7 @@ describe('RequestPage (P5-T01 part 3)', () => {
   });
 
   describe('Immediate payment prompt (PAY-CHECKOUT-02)', () => {
-    it('opens before submission resolves, prepares payment in place and reuses the invoice on navigation', async () => {
+    it('opens before submission resolves and, with an older script, prepares payment in place and reuses the invoice on navigation', async () => {
       const mock = open(shop(), ok({ orderNumber: '1042', total: 6000, orderToken: TOKEN }));
       const answerNormally = mock.getMockImplementation()!;
       let finishSubmit: (reply: Response) => void = () => { throw new Error('Submission has not started'); };
@@ -288,21 +288,22 @@ describe('RequestPage (P5-T01 part 3)', () => {
       await fillIn();
       await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
       const prompt = screen.getByRole('dialog', { name: 'Payment required' });
-      expect(within(prompt).getByText('Estimated amount: $60.00')).toBeInTheDocument();
-      expect(within(prompt).getByText(/Your order will not be fulfilled until full payment/)).toBeInTheDocument();
-      expect(within(prompt).getByRole('button', { name: 'View invoice' })).toBeDisabled();
+      expect(within(prompt).getByRole('status')).toHaveTextContent('Saving your order and writing up your invoice…');
+      expect(within(prompt).queryByRole('button', { name: 'View invoice' })).not.toBeInTheDocument();
       expect(screen.queryByRole('link', { name: /Pay with/ })).not.toBeInTheDocument();
       expect(sentRequests(mock).filter(({ action }) => action === 'invoice.get')).toHaveLength(0);
 
       await act(async () => finishSubmit(Response.json({ ...ok({ orderNumber: '1042', total: 6500, orderToken: TOKEN }), version: '0.84.0', serverTime: '2026-11-30T12:00:00Z' })));
       await waitFor(() => expect(sentRequests(mock).filter(({ action }) => action === 'invoice.get')).toHaveLength(1));
+      expect(sentRequests(mock).find(({ action }) => action === 'invoice.get')?.payload).toEqual({ token: TOKEN, checkout: true });
       expect(screen.getByRole('dialog')).toBe(prompt);
-      expect(within(prompt).getByRole('heading', { name: 'Pay $65.00 to confirm your order' })).toBeInTheDocument();
+      expect(within(prompt).getByRole('status')).toHaveTextContent('Your order is in! Getting your payment options ready…');
       expect(screen.queryByRole('heading', { name: 'Invoice' })).not.toBeInTheDocument();
       expect(screen.queryByRole('link', { name: /Pay with/ })).not.toBeInTheDocument();
 
       await act(async () => finishInvoice(Response.json({ ...ok(savedInvoice(6500)), version: '0.84.0', serverTime: '2026-11-30T12:00:00Z' })));
       const pay = await within(prompt).findByRole('link', { name: 'Pay with Venmo' });
+      expect(within(prompt).getByRole('heading', { name: 'Pay $65.00 to confirm your order' })).toBeInTheDocument();
       expect(pay).toHaveAttribute('href', expect.stringContaining('amount=65.00'));
       expect(pay).toHaveAttribute('href', expect.stringContaining('order%201042'));
       await userEvent.click(within(prompt).getByRole('button', { name: 'View invoice' }));
@@ -310,6 +311,19 @@ describe('RequestPage (P5-T01 part 3)', () => {
       expect(screen.queryByText('Finding your order…')).not.toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(sentRequests(mock).map(({ action }) => action).filter((action) => action !== 'storefront.get')).toEqual(['order.submit', 'invoice.get']);
+    });
+
+    it('shows payment options from the order reply alone, with no second call (PAY-CHECKOUT-03)', async () => {
+      const mock = open(shop(), ok({ orderNumber: '1042', total: 6500, orderToken: TOKEN, invoice: savedInvoice(6500) }));
+      await fillIn();
+      await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
+      const prompt = screen.getByRole('dialog', { name: 'Payment required' });
+      const pay = await within(prompt).findByRole('link', { name: 'Pay with Venmo' });
+      expect(pay).toHaveAttribute('href', expect.stringContaining('amount=65.00'));
+      expect(within(prompt).queryByRole('status')).not.toBeInTheDocument();
+      await userEvent.click(within(prompt).getByRole('button', { name: 'View invoice' }));
+      expect(await screen.findByRole('heading', { name: 'Order 1042' })).toBeInTheDocument();
+      expect(sentRequests(mock).map(({ action }) => action).filter((action) => action !== 'storefront.get')).toEqual(['order.submit']);
     });
 
     it('retries invoice preparation without placing a second order', async () => {

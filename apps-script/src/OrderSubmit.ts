@@ -27,6 +27,8 @@ import { ShopError, type ShopEnv } from './Env';
 import { readGoods } from './Goods';
 import { bookedOrders, nextOrderNumber, readQuestions, replaceItems, upsertCustomer } from './OrderEditor';
 import { readRules, shopToday } from './Schedule';
+import { checkoutInvoice } from './Invoice';
+import type { InvoiceData } from '../../src/logic/invoiceContracts';
 import { emailCustomer, orderEmailLook, orderLink, requestReceivedEmail } from './Notify';
 import { newInvoiceToken } from './Payments';
 import { changeTotalStock } from './Stock';
@@ -295,7 +297,18 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
   });
   if (soldOut.length > 0) alertOwner(env, { kind: 'soldOut', goods: soldOut });
   emailRequestReceived(env, { email: input.customer.email, name: input.customer.name, dueDate: input.dueDate, paymentDueDate, orderNumber, orderToken, total, lines, test });
-  return { orderNumber, total, orderToken };
+  return { orderNumber, total, orderToken, invoice: paymentDetails(env, orderNumber, orderToken, total) };
+}
+
+/** Payment details for checkout, so the customer doesn't wait for a second call (PAY-CHECKOUT-03). The order is already saved, so a problem here only falls back to that call. */
+function paymentDetails(env: ShopEnv, orderNumber: string, orderToken: string, total: number | null): InvoiceData | undefined {
+  if (total === null || total <= 0) return undefined;
+  try {
+    return checkoutInvoice(env, orderToken);
+  } catch (error) {
+    logLine(env, 'warn', 'order.submit', `Couldn’t include the payment details for order ${orderNumber}; checkout will load them instead. ${error instanceof Error ? error.message : ''}`.trim());
+    return undefined;
+  }
 }
 
 /** Tells the customer their request arrived (REQ-EMAIL-01), test orders too. A problem is logged; the order still stands. */

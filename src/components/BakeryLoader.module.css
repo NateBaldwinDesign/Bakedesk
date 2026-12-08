@@ -7,6 +7,12 @@
   padding: var(--mantine-spacing-xl) var(--mantine-spacing-md);
 }
 
+/* Inside a dialog: just tall enough for the icon and its words. */
+.screen[data-compact] {
+  min-height: 0;
+  padding: var(--mantine-spacing-lg) 0;
+}
+
 /* Whole screen: covers everything, clear of the notch and home bar. */
 .screen[data-full] {
   position: fixed;

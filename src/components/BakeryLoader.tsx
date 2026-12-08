@@ -13,16 +13,19 @@ export default function BakeryLoader({
   label = 'Just a moment…',
   name,
   fullScreen = false,
+  compact = false,
 }: {
   label?: string;
   /** What screen readers hear, when it should say more than the label (for example "Loading orders"). */
   name?: string;
   fullScreen?: boolean;
+  /** Fits inside a dialog instead of filling the page. */
+  compact?: boolean;
 }) {
   const step = useBakeryStep();
   const Icon = BAKERY_ICONS[step];
   return (
-    <div className={classes.screen} data-full={fullScreen ? '' : undefined} role="status" aria-busy="true" aria-label={name}>
+    <div className={classes.screen} data-full={fullScreen ? '' : undefined} data-compact={compact ? '' : undefined} role="status" aria-busy="true" aria-label={name}>
       <Stack align="center" gap="md" className={classes.content}>
         <span key={step} className={classes.icon} data-step={step}>
           <Icon aria-hidden size={64} stroke={1.5} />

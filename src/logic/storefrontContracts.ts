@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type { DateProblem } from './availability';
 import { shopThemeSchema } from './contracts';
 import { shopHeaderSchema } from './headerLogo';
+import { invoiceDataSchema } from './invoiceContracts';
 import { base64Length, JPEG_BASE64 } from './drive';
 import { availabilityRulesSchema, goodSchema } from './model';
 import { formQuestionSchema, type FormQuestion } from './orderContracts';
@@ -308,5 +309,7 @@ export const orderSubmitDataSchema = z.object({
   total: z.number().int().nullable(),
   /** The private order page code (P5-T03); blank for dropped spam and older scripts. */
   orderToken: z.string().default(''),
+  /** The order's payment details (PAY-CHECKOUT-03), so checkout can show payment options without a second call. Missing from older scripts. */
+  invoice: invoiceDataSchema.optional(),
 });
 export type OrderSubmitData = z.infer<typeof orderSubmitDataSchema>;

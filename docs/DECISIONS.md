@@ -1615,6 +1615,15 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Release:** script 0.85.0: paste and deploy, no `setup`. `MIN_SCRIPT_VERSION` stays 0.84.0. No package, service, schema or permission change.
 - **Date:** 2026-12-08
 
+## D-189 Send payment details with the order (PAY-CHECKOUT-03)
+- **Context:** after **Place order and pay**, the customer's invoice email arrived and the checkout showed the saved order about 4 seconds before the dialog showed payment options. Checkout waited for a second shop-script call (`invoice.get`) and for the invoice page code. That call also counted as the customer opening the invoice, so the baker could get a false "opened the invoice" alert.
+- **Decision:** `order.submit` adds the saved order's invoice data (the same `invoiceDataSchema` as `invoice.get`) to its reply for priced orders. Checkout uses it straight away and puts it in the invoice cache, so **View invoice** needs no call either. The invoice page code preloads separately and never holds back payment options. If building the details fails after saving, the script logs it and leaves them out; the order is never refused for it.
+- **Older scripts:** with no details in the reply, checkout falls back to `invoice.get` with `checkout: true`, which skips the first-view stamp, Log line and owner alert. `MIN_SCRIPT_VERSION` doesn't change.
+- **Loader:** while waiting, the dialog shows the animated `BakeryLoader` (a compact size for dialogs) instead of skeletons. Its words name only steps the browser can see: "Saving your order and writing up your invoice…" during submission, and "Your order is in! Getting your payment options ready…" only during the older-script fallback. No timed or invented steps, so it never claims an email went out.
+- **Payment safety:** unchanged. Links still need the accepted order's validated invoice; the same paid, canceled, Complete, overdue, unissued, claimed and offline guards apply.
+- **Release:** script 0.87.0: paste and deploy a new version, no `setup`. No package, service, schema or permission change.
+- **Date:** 2026-12-07
+
 ## D-190 The admin is built around drops (NAV-DROPS-01)
 - **Context:** customers can order only during a drop, and the baker never prints or plans across two drops. Orders, Schedule and Print as separate tabs made the baker pick dates and filters that a drop already answers.
 - **Decision:** the tabs are **Drops**, **Farmstand**, **Goods**, **Inbox** and **Settings**. Each drop has a page (`#/admin/drop?id=`) with **Orders**, **Bake & print** and **Details** tabs. `/admin` opens the current drop (open now, or closed with pickup still to come), else the next one, else the Drops list. The Drops list adds **Find an order** across every drop and an **Orders without a drop** list for older orders.
@@ -1624,3 +1633,4 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Release:** script 0.86.0 adds the `dropId` filters; `MIN_SCRIPT_VERSION` is 0.86.0. Paste and deploy a new version, no `setup`. No package, service, schema or permission change.
 - **Budget:** the admin first load is measured as the shell, the landing route and the drop page (236.7 / 240 KB). The drop's Orders list and Details editor load just after, as the Orders list did before (D-037).
 - **Date:** 2026-12-08
+

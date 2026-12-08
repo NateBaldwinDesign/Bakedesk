@@ -8,7 +8,6 @@ import {
   NativeSelect,
   Progress,
   SegmentedControl,
-  Skeleton,
   Stack,
   Text,
   Textarea,
@@ -110,13 +109,9 @@ export function RequestPage({ shopId }: { shopId: string }) {
     ...invoiceQueryOptions(shopId, token),
     enabled: token !== '',
     retry: false,
-    queryFn: async ({ signal }) => {
-      const [prepared] = await Promise.all([
-        loadInvoice(shopId, token, signal),
-        import('../invoice/InvoiceScreen'),
-      ]);
-      return prepared;
-    },
+    // Newer scripts send the payment details with the order; this call is only for older ones.
+    initialData: sent?.result.invoice,
+    queryFn: ({ signal }) => loadInvoice(shopId, token, signal, true),
   });
   const prepared = invoice.data;
   const amountDue = prepared?.amountDue;
@@ -128,6 +123,7 @@ export function RequestPage({ shopId }: { shopId: string }) {
   const viewInvoice = () => {
     if (prepared) void navigate(`/#/i/${token}`, { replace: true });
   };
+  const preparingLabel = sent === null ? 'Saving your order and writing up your invoice…' : 'Your order is in! Getting your payment options ready…';
   const paymentDetails = invoice.error ? (
     <Alert color={STATUS_COLOR.error} title="We couldn’t prepare your payment options" role="alert">
       <Stack gap="sm">
@@ -140,12 +136,7 @@ export function RequestPage({ shopId }: { shopId: string }) {
   ) : prepared ? (
     payable && online ? <PaymentOptions invoice={prepared} amount={amountDue} /> : null
   ) : (
-    <Stack gap="sm" role="status" aria-live="polite">
-      <Text>Preparing your payment options…</Text>
-      <Text size="sm" c="dimmed">The final amount and payment details will appear here.</Text>
-      <Skeleton height={44} />
-      <Skeleton height={44} />
-    </Stack>
+    <BakeryLoader compact label={preparingLabel} />
   );
   const drop = (dropId !== null && data?.drops?.find((candidate) => candidate.dropId === dropId && candidate.state === 'open')) || null;
 
@@ -232,6 +223,7 @@ export function RequestPage({ shopId }: { shopId: string }) {
         onSent={(result, values) => {
           setCart([]);
           setSent({ result, values });
+          if (result.orderToken) void import('../invoice/InvoiceScreen').catch(() => undefined);
           if (!result.orderToken || result.total === null || result.total <= 0) setPromptOpen(false);
         }}
       />
@@ -253,7 +245,7 @@ export function RequestPage({ shopId }: { shopId: string }) {
           onExit={() => action.current?.focus()}
           onViewInvoice={viewInvoice}
           canViewInvoice={Boolean(prepared)}
-          estimated={sent === null}
+          preparing={prepared || invoice.error ? undefined : preparingLabel}
           amount={prepared?.amountDue ?? sent?.result.total ?? paymentPreview}
           dueDate={prepared ? prepared.order.paymentDueDate : undefined}
         >

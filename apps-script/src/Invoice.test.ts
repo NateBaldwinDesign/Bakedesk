@@ -107,6 +107,15 @@ describe('invoice.get (P5-T03)', () => {
     expect(env.tabs.readRows('Log').filter((row) => row.action === 'invoice.get')).toHaveLength(1);
   });
 
+  it('doesn’t stamp the first view or alert the owner when checkout asks (PAY-CHECKOUT-03)', async () => {
+    const { env, visit, cells } = await shop();
+    visit('invoice.get', { token: TOKEN, checkout: true });
+    expect(cells().invoice_first_viewed_at).toBe('');
+    expect(env.tabs.readRows('Log').filter((row) => row.action === 'invoice.get')).toHaveLength(0);
+    visit('invoice.get', { token: TOKEN });
+    expect(cells().invoice_first_viewed_at).not.toBe('');
+  });
+
   it('shows an estimate with no payment links before the invoice is sent', async () => {
     const { visit, cells } = await shop({ status: 'Request', invoice_sent_at: '' });
     const invoice = data(visit('invoice.get', { token: TOKEN }));

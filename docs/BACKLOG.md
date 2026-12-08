@@ -51,6 +51,14 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Human check:** on iPhone (Home Screen app), light and dark: confirm a payment with a receipt and move to another screen straight away; check the receipt arrives. Send an invoice offline, go back online, and check it sends once. On the customer's invoice in Safari, tap **Let them know** and close the tab at once; check the admin shows the report.
 - **Out of scope:** other customer buttons (Cancel my order, checkout), the order editor's **Email the customer the updated invoice** box.
 
+### PAY-CHECKOUT-03 Payment options ready as soon as the order is saved - done locally
+- **Goal:** remove the wait between the saved order and the payment options, and show a friendly animated loader while the dialog prepares.
+- **Spec files:** Section 10; D-187, D-189. Preserve K1/K2/K3/K14.
+- **Files:** `OrderSubmit.ts`, `Invoice.ts`, `storefrontContracts.ts`, `invoiceContracts.ts`, `invoiceApi.ts`, `RequestScreen.tsx`, `CheckoutPaymentPrompt.tsx`, `BakeryLoader`, their tests and directly related docs.
+- **Acceptance met:** `order.submit` returns the payment details, so checkout shows payment links without `invoice.get`; **View invoice** uses them without another call. Older scripts fall back to `invoice.get` marked `checkout`, which never stamps the first view or alerts the owner. The dialog shows the bakery loader with honest step messages. Invoice page code no longer delays payment options.
+- **Human check:** after updating the script, place a test order on iPhone (Safari and Home Screen, light and dark). Payment options should appear about when the invoice email arrives; check no "opened the invoice" alert arrives until you actually open the invoice link.
+- **Out of scope:** making the script itself faster (email sending, Sheet writes), payment rules, providers, admin.
+
 ### PAY-CHECKOUT-02 Open payment immediately on the order screen - done locally
 - **Goal:** show payment-required feedback immediately on **Place order and pay**, without waiting for submission, redirecting, then loading the invoice.
 - **Spec files:** Sections 10, 11 and 14; D-184/D-185/D-187. Preserve K1/K2/K3/K14.

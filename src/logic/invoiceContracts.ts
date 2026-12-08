@@ -11,7 +11,10 @@ export const INVOICE_TOKEN = /^[A-Za-z0-9]{24,64}$/;
 
 const tokenPayload = z.object({ token: z.string().regex(INVOICE_TOKEN, 'We couldn’t find that order.') });
 
-export const invoiceGetPayload = tokenPayload;
+export const invoiceGetPayload = tokenPayload.extend({
+  /** Set by the checkout right after ordering (PAY-CHECKOUT-03), so it doesn't count as the customer opening the invoice. */
+  checkout: z.boolean().optional(),
+});
 export const invoiceCancelPayload = tokenPayload;
 export const invoiceMarkSentPayload = tokenPayload.extend({
   method: z.enum(PAYMENT_METHODS),

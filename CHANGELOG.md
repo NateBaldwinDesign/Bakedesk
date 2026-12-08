@@ -1,5 +1,10 @@
 # Changelog
 
+## Shop script 0.87.0 and site update
+
+- **Payment options appear as soon as the order is saved.** **Place order and pay** now gets the payment details back with the order, instead of asking the shop a second time. While it works, the dialog shows the bakery loader: "Saving your order and writing up your invoice…". Your own checkout no longer sends you a false "customer opened the invoice" alert (PAY-CHECKOUT-03, D-189).
+- Paste the new script, then **Deploy > Manage deployments > Edit > New version > Deploy**, keeping the same URL. No `setup` run, new permission or package. Until you update, the site still works, just with the older, slower step.
+
 ## Shop script 0.86.0 and site update
 
 - **The admin is built around drops.** The tabs are now **Drops**, **Farmstand**, **Goods**, **Inbox** and **Settings**. Opening the admin takes you to the current drop. Each drop has its own page with **Orders**, **Bake & print** and **Details** tabs, so printing only ever covers that drop. **Find an order** and **Orders without a drop** are on the Drops list. Every new order picks a drop. Pause and blocked days moved to **Settings › Ordering rules**; Messages and Reviews share the **Inbox** tab. Old links still work (NAV-DROPS-01, D-190).

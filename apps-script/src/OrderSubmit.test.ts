@@ -78,6 +78,24 @@ describe('order.submit (P5-T01 part 3)', () => {
     expect(invoice).toMatchObject({ ok: true, data: { amountDue: 600, order: { status: 'Request', paymentDueDate: '2026-12-02' } } });
   });
 
+  it('returns the payment details with the order, without counting it as the customer opening the invoice (PAY-CHECKOUT-03)', async () => {
+    const { env, ok, orders } = await shop();
+    setSetting(env, 'venmo_handle', 'annathan');
+    const reply = ok();
+    expect(reply.invoice).toMatchObject({
+      amountDue: 600,
+      paymentMethods: [{ method: 'venmo', handle: 'annathan' }],
+      order: { orderNumber: '2026-0001', status: 'Request', paymentDueDate: '2026-12-02', invoiceSent: true },
+    });
+    expect(orders()[0]?.invoice_first_viewed_at).toBe('');
+    expect(env.tabs.readRows('Log').some((row) => /opened the invoice/.test(row.message ?? ''))).toBe(false);
+  });
+
+  it('leaves out payment details when the baker sets the price', async () => {
+    const { ok } = await shop();
+    expect(ok({ lines: [{ goodId: 'g3', qty: 1, note: '' }] }).invoice).toBeUndefined();
+  });
+
   it('blocks late checkout without calling available goods sold out', async () => {
     const { env, submit, orders } = await shop();
     setSetting(env, 'lead_time_days', '0');
@@ -127,7 +145,7 @@ describe('order.submit (P5-T01 part 3)', () => {
     const { env, ok, orders } = await shop();
     env.store.set(STOREFRONT_CACHE_KEY, 'old');
     const reply = ok();
-    expect(reply).toEqual({ orderNumber: '2026-0001', total: 600, orderToken: expect.stringMatching(/^[A-Za-z0-9]{32}$/) });
+    expect(reply).toMatchObject({ orderNumber: '2026-0001', total: 600, orderToken: expect.stringMatching(/^[A-Za-z0-9]{32}$/) });
     expect(env.tabs.readRows('Orders')[0]?.invoice_token).toBe(reply.orderToken);
     expect(orders()[0]).toMatchObject({
       status: 'Request',

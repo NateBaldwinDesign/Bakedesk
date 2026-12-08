@@ -113,10 +113,15 @@ function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
   };
 }
 
+/** The order's payment details for checkout, right after it is placed (PAY-CHECKOUT-03). Not a customer view: nothing is stamped or alerted. */
+export function checkoutInvoice(env: ShopEnv, token: string): InvoiceData {
+  return invoiceData(env, findByToken(env, token));
+}
+
 export function getInvoice(payload: unknown, env: ShopEnv): InvoiceData {
-  const { token } = parsePayload(invoiceGetPayload, payload);
+  const { token, checkout } = parsePayload(invoiceGetPayload, payload);
   const order = findByToken(env, token);
-  if (order.invoice_sent_at !== '' && order.invoice_first_viewed_at === '') {
+  if (checkout !== true && order.invoice_sent_at !== '' && order.invoice_first_viewed_at === '') {
     env.withLock(() => updateRow(env, 'Orders', 'order_id', order.order_id, { invoice_first_viewed_at: env.now().toISOString() }));
     logLine(env, 'info', 'invoice.get', `The customer opened the invoice for order ${order.order_number}.`);
     alertOwner(env, { kind: 'viewed', orderId: order.order_id, orderNumber: order.order_number, customerName: order.customer_name });
