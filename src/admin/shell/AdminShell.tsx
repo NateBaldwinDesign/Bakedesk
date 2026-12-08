@@ -127,6 +127,7 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
   const logo = settings.data ? logoUrl(settings.data.settings) : '';
   useShopIcon(logo);
   const isWide = useIsWideScreen();
+  const showShopName = isWide || !logo;
   // Nothing saved yet and the shop is being asked: the screens load underneath while the loader shows.
   const coldStart = settings.data === undefined && settings.fetchStatus === 'fetching';
 
@@ -140,11 +141,24 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
       className={classes.shell}
     >
       <AppShell.Header className={classes.header}>
-        {/* The shop name labels the frame; each page's own title is its H1. */}
-        {logo && <Image src={logo} alt="" w={40} h={40} fit="contain" radius="sm" className={classes.logo} />}
-        <Text ff="heading" fw={700} fz="var(--mantine-h4-font-size)" className={classes.title}>
-          {shopName}
-        </Text>
+        {/* The logo labels the frame on phones; each page's own title is its H1. */}
+        {logo && (
+          <Image
+            src={logo}
+            alt={showShopName ? '' : shopName}
+            w={40}
+            h={40}
+            fit="contain"
+            radius="sm"
+            mr={showShopName ? undefined : 'auto'}
+            className={classes.logo}
+          />
+        )}
+        {showShopName && (
+          <Text ff="heading" fw={700} fz="var(--mantine-h4-font-size)" className={classes.title}>
+            {shopName}
+          </Text>
+        )}
         <UnsentChanges shopId={shopId} />
         <Suspense fallback={null}>
           <FarmstandSwitch shopId={shopId} wide={isWide} />

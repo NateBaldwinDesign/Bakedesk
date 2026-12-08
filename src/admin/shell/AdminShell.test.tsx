@@ -9,6 +9,7 @@ const { settingsState } = vi.hoisted(() => ({
   settingsState: { data: undefined as unknown, fetchStatus: 'fetching', isSuccess: false },
 }));
 const logo = vi.hoisted(() => ({ url: '' }));
+const viewport = vi.hoisted(() => ({ wide: false }));
 
 vi.mock('../../config', async (importOriginal) => ({ ...(await importOriginal<object>()), SHOP_ID: 'shop-1' }));
 vi.mock('../auth/session', () => ({ useSessionToken: () => 'token-1' }));
@@ -16,6 +17,7 @@ vi.mock('../auth/authApi', async (importOriginal) => ({ ...(await importOriginal
 vi.mock('../../api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), ping: () => new Promise(() => {}) }));
 vi.mock('./LiveUpdates', () => ({ LiveUpdates: () => null }));
 vi.mock('./usePrefetchAdminData', () => ({ usePrefetchAdminData: () => {} }));
+vi.mock('./useIsWideScreen', () => ({ useIsWideScreen: () => viewport.wide }));
 vi.mock('../farmstand/FarmstandSwitch', () => ({
   FarmstandSwitch: ({ wide }: { wide: boolean }) => <span data-testid="farmstand-switch">{wide ? 'wide' : 'narrow'}</span>,
 }));
@@ -32,23 +34,43 @@ beforeEach(() => {
   settingsState.data = undefined;
   settingsState.fetchStatus = 'fetching';
   logo.url = '';
+  viewport.wide = false;
 });
 
 describe('AdminShell header logo', () => {
-  it.each(['light', 'dark'] as const)('shows the shop logo beside the shop name (%s)', async (colorScheme) => {
+  it.each(['light', 'dark'] as const)('shows the shop logo beside the shop name on desktop (%s)', async (colorScheme) => {
+    settingsState.data = { settings: {}, theme: undefined };
+    logo.url = 'https://example.com/logo.png';
+    viewport.wide = true;
+    renderShell(colorScheme);
+    const banner = await screen.findByRole('banner');
+    expect(banner.querySelector('img')).toHaveAttribute('src', 'https://example.com/logo.png');
+    expect(banner.querySelector('img')).toHaveAttribute('alt', '');
+    expect(banner).toHaveTextContent('Your shop');
+  });
+
+  it.each(['light', 'dark'] as const)('shows only the logo on mobile, with the shop name as its accessible text (%s)', async (colorScheme) => {
     settingsState.data = { settings: {}, theme: undefined };
     logo.url = 'https://example.com/logo.png';
     renderShell(colorScheme);
     const banner = await screen.findByRole('banner');
-    expect(banner.querySelector('img')).toHaveAttribute('src', 'https://example.com/logo.png');
-    expect(banner).toHaveTextContent('Your shop');
+    expect(within(banner).getByRole('img', { name: 'Your shop' })).toHaveAttribute('src', logo.url);
+    expect(within(banner).queryByText('Your shop')).not.toBeInTheDocument();
+    expect(within(banner).getByRole('link', { name: 'View storefront' })).toBeInTheDocument();
   });
 
-  it('shows no picture when the shop has no logo', async () => {
+  it.each([
+    ['light', false],
+    ['dark', false],
+    ['light', true],
+    ['dark', true],
+  ] as const)('keeps the name when there is no logo (%s, desktop: %s)', async (colorScheme, wide) => {
     settingsState.data = { settings: {}, theme: undefined };
-    renderShell('light');
+    viewport.wide = wide;
+    renderShell(colorScheme);
     const banner = await screen.findByRole('banner');
     expect(banner.querySelector('img')).toBeNull();
+    expect(within(banner).getByText('Your shop')).toBeVisible();
   });
 });
 
