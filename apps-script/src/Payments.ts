@@ -102,6 +102,7 @@ export function addPayment(payload: unknown, env: ShopEnv): OrdersAddPaymentData
       paid,
       balance: order.total === null ? null : order.total - paid,
       link: orderLink(input.siteUrl, token),
+      note: input.note,
     });
     const email = emailCustomer(env, order.customer_email, look, content, `a payment receipt for order ${order.order_number}`);
     return { saved: true, status, warnings, email };

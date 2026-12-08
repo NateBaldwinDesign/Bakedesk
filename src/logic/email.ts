@@ -429,7 +429,7 @@ export function invoiceEmail(
 
 export function paymentEmail(
   look: EmailLook,
-  facts: { customerName: string; orderNumber: string; amount: number; paid: number; balance: number | null; link: string },
+  facts: { customerName: string; orderNumber: string; amount: number; paid: number; balance: number | null; link: string; note?: string },
 ): EmailContent {
   return build(look, `Payment received ${facts.orderNumber}`, {
     greeting: `Hi ${facts.customerName},`,
@@ -437,6 +437,7 @@ export function paymentEmail(
     rows: [
       ['Paid so far', money(facts.paid)],
       facts.balance === 0 ? ['Balance', 'Paid in full'] : ['Balance due', facts.balance === null ? 'Not priced yet' : money(facts.balance)],
+      ...(facts.note?.trim() ? [['Note from the baker', facts.note.trim()] as [string, string]] : []),
     ],
     button: 'View your order and receipt',
     link: facts.link,

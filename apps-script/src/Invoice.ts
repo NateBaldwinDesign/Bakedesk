@@ -139,7 +139,13 @@ export function markSent(payload: unknown, env: ShopEnv): InvoiceData {
     const key = `marksent:${env.sha256Hex(input.token)}`;
     if (env.cache.get(key) !== null) throw new ShopError('RATE_LIMITED', 'Thanks, we already got your note. Please wait a minute before sending another.');
     const now = env.now().toISOString();
-    updateRow(env, 'Orders', 'order_id', order.order_id, { customer_marked_paid_at: now, updated_at: now });
+    updateRow(env, 'Orders', 'order_id', order.order_id, {
+      customer_marked_paid_at: now,
+      updated_at: now,
+      ...(input.note ? {
+        customer_notes: [order.customer_notes, `Payment sent (${paymentMethodLabel(input.method)}, ${now}):\n${input.note}`].filter(Boolean).join('\n\n'),
+      } : {}),
+    });
     env.cache.put(key, '1', MARK_SENT_SECONDS);
     const note = input.note === '' ? '' : `: “${input.note}”`;
     logLine(env, 'info', 'invoice.markSent', `The customer says they sent payment for order ${order.order_number} by ${paymentMethodLabel(input.method)}${note}.`);

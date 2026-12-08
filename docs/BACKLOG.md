@@ -34,6 +34,18 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### PAY-NOTES-01 Keep payment notes visible and include them in related emails - done locally
+- **Goal:** customer payment reports and baker payment confirmations keep their optional notes visible on the order and in the related email body.
+- **Spec files:** Sections 5, 6, 8, 10 and 14.
+- **Skills:** apps-script-endpoint, mantine-ui, admin-screen, security-review, release-and-report.
+- **Files:** script `Invoice.ts`, `Payments.ts`, `Main.ts` (0.91.1); shared `email.ts`; `OrderDetailScreen.tsx`; existing endpoint, alert and order-detail tests.
+- **Acceptance met:** new customer payment notes append to the existing customer notes with method and timestamp, preserving original and successive notes after verification. Existing baker payment notes also appear in Notes, while remaining in Payments. The customer receipt includes only that payment's optional baker note; owner payment alerts retain their existing customer-note row. Blank notes produce no email note section. HTML is escaped; subjects, private internal notes, payment amounts, status rules, alert settings and email opt-outs stay unchanged.
+- **Assumptions:** reuse existing notes and payment storage; no new Sheet columns, API fields, packages or services. Old customer payment notes stored only in Log are not backfilled, and sent emails are not changed.
+- **Verification:** regressions failed before the fix; 144 focused tests and full `npm run verify` passed (179 files, 2,379 tests), including builds and bundle limits. Existing lint and chunk-size warnings remain. Security review confirmed token checks, length caps, rate limit, locked writes and formula/HTML escaping remain in place; no additional private data is returned.
+- **Release:** publish the site and redeploy shop script 0.91.1 at its existing URL; no setup or data migration. Committed at the owner's request; no push, deployment, browser/device test or live-account action was performed.
+- **Human check:** after publishing, report a payment with a note, then confirm it with a different note and email receipt enabled. On iPhone Safari/Home Screen in light and dark mode, check both notes in Notes, the owner alert and customer receipt. Repeat with blank notes and confirm there is no note section in either email.
+- **Dependencies:** existing payment report, confirmation and email flows; no unfinished card.
+
 ### SF-HERO-POSITION-01 Raise the floating hero icons - done locally
 - **Goal:** move both desktop and phone hero icon groups 40px higher.
 - **Spec files:** Sections 10 and 14.

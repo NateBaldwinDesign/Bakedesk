@@ -199,6 +199,23 @@ describe('emailing the customer (P5-T04)', () => {
   const SITE = 'https://baker.github.io/Bakedesk/';
   const withEmail = { customer_email: 'ada@example.com' };
 
+  it.each(['Received from Ada & Bo <thanks>', '', '   '])('includes only a nonblank payment note in the receipt body (%j)', async (note) => {
+    const { env, call } = await shop('Request', { ...withEmail, internal_notes: 'Private baker note' });
+    const saved = data(call('orders.addPayment', { orderId: 'o1', amount: 3000, method: 'zelle', note, email: true, siteUrl: SITE }), ordersAddPaymentDataSchema);
+    expect(saved).toMatchObject({ saved: true, status: 'Paid', email: 'sent' });
+    const sent = env.mailbox[0];
+    expect(sent?.subject).toBe('Your shop: Payment received 2026-0001');
+    if (note.trim()) {
+      expect(sent?.body).toContain(`Note from the baker: ${note}`);
+      expect(sent?.htmlBody).toContain('Received from Ada &amp; Bo &lt;thanks&gt;');
+      expect(data(call('orders.get', { orderId: 'o1' }), orderDetailSchema).payments[0]?.note).toBe(note);
+    } else {
+      expect(sent?.body).not.toContain('Note from the baker');
+      expect(sent?.htmlBody).not.toContain('Note from the baker');
+    }
+    expect(JSON.stringify(sent)).not.toContain('Private baker note');
+  });
+
   it('emails the invoice when asked, from the shop with replies going to the shop', async () => {
     const { env, call } = await shop('Request', withEmail);
     env.tabs.appendRows('Settings', [

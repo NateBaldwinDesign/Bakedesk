@@ -349,7 +349,7 @@ function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
                 </Text>
               )}
             </Section>
-            {(order.customerNotes || order.internalNotes) && (
+            {(order.customerNotes || order.internalNotes || order.payments.some((payment) => payment.note.trim())) && (
               <Section title="Notes">
                 {order.customerNotes && (
                   <Text size="sm" style={wrap}>
@@ -367,6 +367,14 @@ function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
                     {order.internalNotes}
                   </Text>
                 )}
+                {order.payments.filter((payment) => payment.note.trim()).map((payment) => (
+                  <Text key={payment.paymentId} size="sm" style={wrap}>
+                    <Text span fw={500}>
+                      Your payment note{payment.date ? ` (${longDate(payment.date)})` : ''}:{' '}
+                    </Text>
+                    {payment.note}
+                  </Text>
+                ))}
               </Section>
             )}
           </Stack>

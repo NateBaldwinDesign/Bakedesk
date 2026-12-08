@@ -137,6 +137,29 @@ describe('invoice.get (P5-T03)', () => {
 });
 
 describe('invoice.markSent (P5-T03)', () => {
+  it('keeps successive payment notes with the original customer notes, even after verification', async () => {
+    const { env, call, visit, cells } = await shop({ customer_notes: 'No walnuts, please.' });
+    data(visit('invoice.markSent', { token: TOKEN, method: 'venmo', note: 'Sent from Ada' }));
+    expect(cells().customer_notes).toBe('No walnuts, please.\n\nPayment sent (Venmo, 2026-11-30T12:00:00.000Z):\nSent from Ada');
+    env.clock.now = new Date('2026-11-30T12:02:00Z');
+    env.cache.remove(`marksent:${env.sha256Hex(TOKEN)}`);
+    data(visit('invoice.markSent', { token: TOKEN, method: 'zelle', note: 'The rest is from Bo' }));
+    call('orders.addPayment', { orderId: 'o1', amount: 3000, method: 'zelle' });
+    const detail = orderDetailSchema.parse((call('orders.get', { orderId: 'o1' }) as { data: unknown }).data);
+    expect(detail.customerNotes).toContain('No walnuts, please.');
+    expect(detail.customerNotes).toContain('Sent from Ada');
+    expect(detail.customerNotes).toContain('Payment sent (Zelle, 2026-11-30T12:02:00.000Z):\nThe rest is from Bo');
+    expect(detail.internalNotes).toBe('Secret baker note');
+    expect(detail.customerMarkedPaidAt).toBe('');
+    expect(JSON.stringify(data(visit('invoice.get', { token: TOKEN })))).not.toContain('The rest is from Bo');
+  });
+
+  it('leaves customer notes unchanged when no payment note is entered', async () => {
+    const { visit, cells } = await shop({ customer_notes: 'Original request' });
+    data(visit('invoice.markSent', { token: TOKEN, method: 'venmo', note: '  ' }));
+    expect(cells().customer_notes).toBe('Original request');
+  });
+
   it('flags the order for the baker and notes the method in the Log', async () => {
     const { env, call, visit, cells } = await shop();
     const invoice = data(visit('invoice.markSent', { token: TOKEN, method: 'venmo', note: 'Sent from Ada' }));
@@ -159,6 +182,16 @@ describe('invoice.markSent (P5-T03)', () => {
     expect(cells().customer_marked_paid_at).toBe('');
     visit('invoice.markSent', { token: TOKEN, method: 'other', note: '=HYPERLINK("x")' });
     expect(String(env.tabs.readRows('Log').at(-1)?.message)).toMatch(/^The customer says/);
+    expect(cells().customer_notes).toBe('Payment sent (Other, 2026-11-30T12:00:00.000Z):\n=HYPERLINK("x")');
+  });
+
+  it('refuses an invalid private link without changing notes or reporting payment', async () => {
+    const { visit, cells } = await shop({ customer_notes: 'Original request' });
+    for (const token of ['', 'short', 'x'.repeat(32)]) {
+      expect(visit('invoice.markSent', { token, method: 'venmo', note: 'Not mine' }).ok).toBe(false);
+    }
+    expect(cells().customer_notes).toBe('Original request');
+    expect(cells().customer_marked_paid_at).toBe('');
   });
 
   it('refuses when nothing is due yet', async () => {

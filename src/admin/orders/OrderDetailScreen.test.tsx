@@ -70,6 +70,15 @@ afterEach(() => {
 });
 
 describe('OrderDetailScreen', () => {
+  it.each(['light', 'dark'] as const)('shows payment notes in Notes even without original order notes in %s mode', async (colorScheme) => {
+    stubShop({ 'orders.get': ok(detail({ customerNotes: '', internalNotes: '' })) });
+    renderScreen({ colorScheme, accent: '#2255aa' });
+    const notes = await screen.findByRole('region', { name: 'Notes' });
+    expect(within(notes).getByText(/Your payment note.*December 1/)).toBeInTheDocument();
+    expect(within(notes).getByText(/Thanks!/)).toBeInTheDocument();
+    expect(within(await screen.findByRole('region', { name: 'Payments' })).getByText('Thanks!')).toBeInTheDocument();
+  });
+
   it.each(['light', 'dark'] as const)('keeps the overdue warning and actual balance beside an unverified claim in %s mode', async (colorScheme) => {
     stubShop({ 'orders.get': ok(detail({ paymentOverdue: true })) });
     renderScreen({ colorScheme, accent: '#2255aa' });

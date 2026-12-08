@@ -84,6 +84,20 @@ describe('alerts.save (P6-T01)', () => {
 });
 
 describe('owner alerts (P6-T01)', () => {
+  it.each(['Sent by Ada & Bo <today>', '', '   '])('includes only a nonblank customer payment note in both email bodies (%j)', async (note) => {
+    const { env, visit } = await shop();
+    expect(visit('invoice.markSent', { token: TOKEN, method: 'venmo', note }).ok).toBe(true);
+    const sent = env.mailbox.at(-1);
+    expect(sent?.subject).toBe('Your shop: Ada Baker says they sent payment for order 2026-0001');
+    if (note.trim()) {
+      expect(sent?.body).toContain(`Note: ${note}`);
+      expect(sent?.htmlBody).toContain('Sent by Ada &amp; Bo &lt;today&gt;');
+    } else {
+      expect(sent?.body).not.toContain('Note:');
+      expect(sent?.htmlBody).not.toContain('>Note<');
+    }
+  });
+
   it.each(['', 'Holiday Cookie Drop'])('labels the order link as viewing, not opening a status (%s)', async (dropName) => {
     const { env } = await shop();
     alertOwner(env, {
