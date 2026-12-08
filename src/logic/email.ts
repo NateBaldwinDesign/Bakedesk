@@ -239,6 +239,7 @@ export const orderLink = (siteUrl: string, token: string) => `${siteUrl}#/i/${to
 export interface Layout {
   /** Left out when blank. */
   greeting: string;
+  /** A blank line starts a new paragraph. */
   intro: string;
   rows: [label: string, value: string][];
   button: string;
@@ -305,6 +306,8 @@ function footerHtml(look: EmailLook, c: EmailColors, closing: string): string {
   return parts.join('');
 }
 
+const introParagraphs = (intro: string) => intro.split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean);
+
 function html(look: EmailLook, layout: Layout): string {
   const c = look.light;
   const band = look.headerStyle === 'band';
@@ -351,7 +354,9 @@ function html(look: EmailLook, layout: Layout): string {
       ? `<p class="bd-rule" style="margin:0 0 24px;padding:12px;border:2px dashed ${c.border};font-weight:700">${escapeHtml(TEST_ORDER_NOTE)}</p>`
       : '',
     layout.greeting ? `<p style="margin:0 0 12px">${escapeHtml(layout.greeting)}</p>` : '',
-    `<p style="margin:0 0 32px">${escapeHtml(layout.intro)}</p>`,
+    introParagraphs(layout.intro)
+      .map((paragraph, i, all) => `<p style="margin:0 0 ${i === all.length - 1 ? 32 : 16}px">${escapeHtml(paragraph)}</p>`)
+      .join(''),
     rows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 32px">${rows}</table>` : '',
     button,
     signoff ? `<p style="margin:0 0 32px">${escapeHtml(signoff)}</p>` : '',
@@ -368,7 +373,7 @@ function text(look: EmailLook, layout: Layout): string {
   return [
     ...(look.testOrder === true ? [TEST_ORDER_NOTE, ''] : []),
     ...(layout.greeting ? [layout.greeting, ''] : []),
-    layout.intro,
+    introParagraphs(layout.intro).join('\n\n'),
     '',
     ...layout.rows.map(([label, value]) => `${label}: ${value}`),
     '',
@@ -465,9 +470,16 @@ export function requestReceivedEmail(
   facts: { customerName: string; orderNumber: string; dueDate: string; paymentDueDate?: string; items: { qty: number; text: string }[]; total: number | null; link: string },
 ): EmailContent {
   const payable = facts.total !== null && facts.total > 0;
+  const thanks = `Thank you for your order! We got order ${facts.orderNumber} and can’t wait to get it ready for you.`;
+  const payBy = facts.paymentDueDate
+    ? ` Please pay by ${longDay(facts.paymentDueDate)}. Unpaid orders will be canceled, and we won’t be able to fill them.`
+    : '';
+  const intro = payable
+    ? `${thanks} To hold your spot, please pay the full amount${facts.link ? ' with the Pay now button below' : ''}.\n\nYour order is confirmed once we’ve checked your payment.${payBy}`
+    : `${thanks} We’ll let you know the final price soon, and then you can pay.${payBy ? `\n\n${payBy.trim()}` : ''}`;
   return build(look, `Order received ${facts.orderNumber}`, {
     greeting: `Hi ${facts.customerName},`,
-    intro: `We got your order ${facts.orderNumber}. Thank you! ${payable ? 'Please pay the full amount using your private order link. Your order is confirmed only after we verify payment.' : 'We’ll confirm the price before asking you to pay.'}${paymentPolicyText(facts)}`,
+    intro,
     rows: [
       ['For', longDay(facts.dueDate)],
       ...facts.items.map((item): [string, string] => ['Item', `${item.qty} × ${item.text}`]),

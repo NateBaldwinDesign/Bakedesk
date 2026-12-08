@@ -288,10 +288,11 @@ describe('requestReceivedEmail (REQ-EMAIL-01)', () => {
     const email = requestReceivedEmail(look, { ...facts, paymentDueDate: '2026-12-16' });
     expect(email.subject).toBe('Crumb & Co: Order received 2026-0007');
     expect(email.body).toContain('Hi Ada,');
-    expect(email.body).toContain('We got your order 2026-0007.');
-    expect(email.body).toContain('confirmed only after we verify payment');
-    expect(email.body).toContain('Payment must be received by Wednesday, December 16');
-    expect(email.body).toContain('Unpaid orders will be canceled and cannot be fulfilled.');
+    expect(email.body).toContain(
+      'Thank you for your order! We got order 2026-0007 and can’t wait to get it ready for you. To hold your spot, please pay the full amount with the Pay now button below.\n\n' +
+        'Your order is confirmed once we’ve checked your payment. Please pay by Wednesday, December 16. Unpaid orders will be canceled, and we won’t be able to fill them.',
+    );
+    expect(email.htmlBody).toContain('the Pay now button below.</p><p style="margin:0 0 32px">Your order is confirmed once');
     expect(email.body).toContain('For: Saturday, December 19');
     expect(email.body).toContain('Item: 2 × Sourdough loaf');
     expect(email.body).toContain('Total: $42.00');
@@ -301,7 +302,9 @@ describe('requestReceivedEmail (REQ-EMAIL-01)', () => {
   it('says the price comes later when something isn’t priced, and has no button without a site address', () => {
     const email = requestReceivedEmail(look, { ...facts, total: null, link: '' });
     expect(email.body).toContain('Total: We’ll confirm the price');
+    expect(email.body).toContain('We’ll let you know the final price soon, and then you can pay.');
     expect(email.htmlBody).not.toContain('View your order');
+    expect(requestReceivedEmail(look, { ...facts, link: '' }).body).toContain('please pay the full amount.\n\n');
   });
 
   it('marks a test order', () => {
