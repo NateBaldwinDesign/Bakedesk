@@ -11,7 +11,7 @@
 import { newlySoldOut } from '../../src/logic/soldOut';
 import { paymentDeadline, paymentOverdue, paymentPolicyDays } from '../../src/logic/paymentDeadline';
 import { itemName, itemText } from '../../src/logic/printCenter';
-import { isAddOnLine } from '../../src/logic/addOns';
+import { isAddOnLine, offeredAddOns } from '../../src/logic/addOns';
 import type { GoodRecord } from '../../src/logic/goodsContracts';
 import { alertOwner } from './Alerts';
 import { checkDate, checkGood, stockLeft } from '../../src/logic/availability';
@@ -131,7 +131,15 @@ function priceLines(
     used.set(good, (used.get(good) ?? 0) + line.qty);
     lines.push({ goodId: good.goodId, goodName: good.name, variant: '', qty: line.qty, unitPrice: unitPrice(good), itemNote: line.note });
     const lineNo = lines.length;
-    for (const addOn of chosenAddOns(records.get(good.goodId), line.addOnIds ?? [], records)) {
+    const record = records.get(good.goodId);
+    const chosen = chosenAddOns(record, (line.addOnIds ?? []).filter((id) => records.get(id)?.alwaysIncluded !== true), records);
+    const gifts = includedAddOns(record, records).filter((addOn) => {
+      const left = stockLeft(addOn, input.dueDate, others);
+      return left === null || (used.get(addOn) ?? 0) + line.qty <= left;
+    });
+    const order = record?.addOnIds ?? [];
+    const addOns = [...chosen, ...gifts].sort((a, b) => order.indexOf(a.goodId) - order.indexOf(b.goodId));
+    for (const addOn of addOns) {
       used.set(addOn, (used.get(addOn) ?? 0) + line.qty);
       lines.push({ goodId: addOn.goodId, goodName: addOn.name, variant: '', qty: line.qty, unitPrice: unitPrice(addOn), itemNote: '', addOnFor: lineNo });
     }
@@ -158,6 +166,14 @@ function chosenAddOns(good: GoodRecord | undefined, addOnIds: readonly string[],
     if (addOn.price === null) throw new ShopError('CONFLICT', `${addOn.name} needs a price first. Please contact the shop.`);
     return addOn;
   });
+}
+
+/**
+ * The free gifts a good comes with (ADDON-02): Active, Always included add-ons it offers. Added whether or not the
+ * browser sent them; one that's run out is left off quietly rather than refusing the order.
+ */
+function includedAddOns(good: GoodRecord | undefined, records: ReadonlyMap<string, GoodRecord>): GoodRecord[] {
+  return good ? offeredAddOns(good, [...records.values()]).filter((addOn) => addOn.alwaysIncluded === true) : [];
 }
 
 /** Each good's count in the drop, across all its orders so far. */

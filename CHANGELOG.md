@@ -1,5 +1,10 @@
 # Changelog
 
+## Shop script 0.89.0 and site update
+
+- **Free gifts with a good.** An add-on can now be **Always included (free gift)**, like a free ornament with a box. Customers see it as a free gift with a gift icon and can't untick it; it shows under its good on the cart, checkout, receipt and invoice at no charge (ADDON-02, D-193).
+- Paste the new script, click **Save**, run `setup` once (or tap **Set up my Sheet**) to add the new Goods column, then **Deploy > Manage deployments > Edit > New version > Deploy**, keeping the same URL. The site needs 0.89.0.
+
 ## Site update
 
 - **App updates are picked up more reliably.** The storefront and admin now check for a new app on opening, returning to a tab or Home Screen app, reconnecting, and every minute while visible. Tabs also catch updates activated by another tab. Reloading still waits if something has been typed on the current screen. Offline devices update when they reconnect and resume; publishing may take time to reach the host's caches. No shop script update or reinstall is required (UPDATE-03, D-191).

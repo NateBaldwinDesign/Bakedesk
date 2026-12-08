@@ -121,7 +121,7 @@ describe('the drop order (BK-02)', () => {
 });
 
 describe('add-ons on cart lines (ADDON-01)', () => {
-  const giftBox = { addOnId: 'gift', name: 'Gift box', description: '', price: 200, imageUrl: '', tagIds: [], stockLeft: null, dailyStock: null };
+  const giftBox = { addOnId: 'gift', name: 'Gift box', description: '', price: 200, imageUrl: '', tagIds: [], stockLeft: null, dailyStock: null, included: false };
   const ribbon = { ...giftBox, addOnId: 'ribbon', name: 'Ribbon', price: 0 };
   const cookies = good({ goodId: 'c', name: 'Cookie box', price: 1500, addOns: [giftBox, ribbon] });
 
@@ -148,6 +148,19 @@ describe('add-ons on cart lines (ADDON-01)', () => {
     expect(withOfferedAddOns([{ goodId: 'c', qty: 1, itemNote: '', addOnIds: ['gone', 'gift'] }], [cookies])).toEqual([
       { goodId: 'c', qty: 1, itemNote: '', addOnIds: ['gift'] },
     ]);
+  });
+
+  it('adds a free gift to every line of its good, whether or not it was ticked, unless it has run out (ADDON-02)', () => {
+    const ornament = { ...giftBox, addOnId: 'orn', name: 'Ornament', price: 0, included: true };
+    const box = good({ goodId: 'b', name: 'Holiday box', price: 3000, addOns: [giftBox, ornament] });
+    const lines = cartLines([{ goodId: 'b', qty: 2, itemNote: '', addOnIds: ['gift'] }, { goodId: 'b', qty: 1, itemNote: '' }], [box]);
+    expect(lines[0]?.addOns).toEqual([
+      { addOnId: 'gift', name: 'Gift box', unitPrice: 200, lineTotal: 400 },
+      { addOnId: 'orn', name: 'Ornament', unitPrice: 0, lineTotal: 0, included: true },
+    ]);
+    expect(lines[1]?.addOns).toEqual([{ addOnId: 'orn', name: 'Ornament', unitPrice: 0, lineTotal: 0, included: true }]);
+    const soldOut = good({ goodId: 'b', name: 'Holiday box', price: 3000, addOns: [{ ...ornament, stockLeft: 0 }] });
+    expect(cartLines([{ goodId: 'b', qty: 1, itemNote: '', addOnIds: ['orn'] }], [soldOut])[0]?.addOns).toEqual([]);
   });
 
   it('says an add-on is sold out when none are left', () => {

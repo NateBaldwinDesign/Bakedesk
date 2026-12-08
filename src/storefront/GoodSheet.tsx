@@ -6,8 +6,8 @@
  * form parts stay out of the storefront's first load.
  */
 import { useState, type ReactNode } from 'react';
-import { Accordion, AspectRatio, Badge, Button, Checkbox, Group, Image, NumberInput, Stack, Text, Textarea, Title, UnstyledButton } from '@mantine/core';
-import { IconArrowLeft, IconChevronRight } from '@tabler/icons-react';
+import { Accordion, AspectRatio, Badge, Button, Checkbox, Group, Image, NumberInput, Stack, Text, Textarea, ThemeIcon, Title, UnstyledButton } from '@mantine/core';
+import { IconArrowLeft, IconChevronRight, IconGift } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import { SidePanel } from '../components/SidePanel';
 import { formatCents } from '../components/formatMoney';
@@ -43,6 +43,37 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 function tagNamesOf(tagIds: readonly string[], data: StorefrontData): string[] {
   const names = new Map(data.tags.map((tag) => [tag.tagId, tag.name]));
   return tagIds.flatMap((tagId) => names.get(tagId) ?? []);
+}
+
+/** Free gifts that come with every one ordered (ADDON-02): no tick box, since customers can't take them off. */
+function IncludedGifts({ gifts }: { gifts: readonly PublicAddOn[] }) {
+  return (
+    <Stack gap="xs" component="section" aria-label="Free gift included">
+      {gifts.map((gift) => (
+        <Group key={gift.addOnId} gap="sm" wrap="nowrap" align="flex-start">
+          <ThemeIcon variant="light" size="lg" radius="xl" aria-hidden>
+            <IconGift size={20} />
+          </ThemeIcon>
+          <Stack gap={2} miw={0} flex={1}>
+            <Text fw={600} className={classes.wrap}>
+              Free gift: {gift.name}
+            </Text>
+            <Text size="sm" c="dimmed">
+              Included with every one you order, on us.
+            </Text>
+            {gift.description && (
+              <Text size="sm" className={classes.prose}>
+                {gift.description}
+              </Text>
+            )}
+          </Stack>
+          {gift.imageUrl && (
+            <Image src={photoAtWidth(gift.imageUrl, PHOTO_WIDTH.thumb)} alt="" w={48} h={48} fit="cover" radius="sm" flex="none" loading="lazy" />
+          )}
+        </Group>
+      ))}
+    </Stack>
+  );
 }
 
 /** The add-ons a good offers, as tick boxes (ADDON-01). Each is charged for every one of the good ordered. */
@@ -238,6 +269,8 @@ function GoodPanel({
   const [qty, setQty] = useState<number>(rules.min);
   const [note, setNote] = useState('');
   const [addOnIds, setAddOnIds] = useState<string[]>([]);
+  const gifts = good.addOns.filter((addOn) => addOn.included && !addOnSoldOut(addOn));
+  const choices = good.addOns.filter((addOn) => !addOn.included);
   const [messaging, setMessaging] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
 
@@ -248,11 +281,11 @@ function GoodPanel({
   const price = unitPrice(good);
   const badge = inPersonOnly ? null : goodNote(good, action);
   const isBox = good.boxContents.length > 0;
-  const addOnsEach = good.addOns.reduce((sum, addOn) => sum + (addOnIds.includes(addOn.addOnId) && !addOnSoldOut(addOn) ? addOn.price : 0), 0);
+  const addOnsEach = choices.reduce((sum, addOn) => sum + (addOnIds.includes(addOn.addOnId) && !addOnSoldOut(addOn) ? addOn.price : 0), 0);
 
   const add = () => {
     if (reason) return;
-    const chosen = good.addOns.filter((addOn) => addOnIds.includes(addOn.addOnId) && !addOnSoldOut(addOn)).map((addOn) => addOn.addOnId);
+    const chosen = choices.filter((addOn) => addOnIds.includes(addOn.addOnId) && !addOnSoldOut(addOn)).map((addOn) => addOn.addOnId);
     onAdd({ goodId: good.goodId, qty: snapQty(qty, rules), itemNote: note.trim(), ...(chosen.length ? { addOnIds: chosen } : {}) }, choice);
     notifications.show({ message: `Added ${good.name} to your ${drop ? 'order' : 'cart'}.` });
   };
@@ -351,7 +384,8 @@ function GoodPanel({
               value={note}
               onChange={(event) => setNote(event.currentTarget.value)}
             />
-            {good.addOns.length > 0 && <AddOnChoices addOns={good.addOns} data={data} value={addOnIds} onChange={setAddOnIds} />}
+            {gifts.length > 0 && <IncludedGifts gifts={gifts} />}
+            {choices.length > 0 && <AddOnChoices addOns={choices} data={data} value={addOnIds} onChange={setAddOnIds} />}
           </Stack>
         )}
         {messaging && <MessageForm shopId={shopId} goodId={good.goodId} goodName={good.name} />}

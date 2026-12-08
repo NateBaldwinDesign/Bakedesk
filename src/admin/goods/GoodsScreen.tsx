@@ -159,7 +159,7 @@ function GoodSummary({ good, category, offeredCount }: { good: GoodRecord; categ
             {good.status}
           </Badge>
         </Group>
-        <Text size="sm">{addOn ? addOnPriceText(good.price, formatCents) : priceText(good, formatCents)}</Text>
+        <Text size="sm">{addOn ? addOnPriceText(good.price, formatCents, good.alwaysIncluded) : priceText(good, formatCents)}</Text>
         {offeredCount !== undefined && (
           <Text size="sm" c="dimmed">
             {offeredCount === 0 ? 'Not on any good yet' : `On ${offeredCount} ${offeredCount === 1 ? 'good' : 'goods'}`}

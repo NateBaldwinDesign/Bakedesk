@@ -973,6 +973,33 @@ describe('Add-ons (ADDON-01)', () => {
     expect(sentRequests(sent).find((request) => request.action === 'goods.save')?.payload).not.toHaveProperty('good.addOnIds');
   });
 
+  it.each(['light', 'dark'] as const)('saves an Always included add-on as a free gift at $0 and labels its card (ADDON-02, %s)', async (colorScheme) => {
+    const ornament = good({ goodId: 'a4', name: 'Ornament', kind: 'addon', sellable: false, categoryId: '', price: 0, unitLabel: '', alwaysIncluded: true });
+    const withGift = data([bread, cookie, gift, card, ornament]);
+    const sent = stubShop({ 'goods.list': ok(withGift), 'goods.save': ok({ ...withGift, goodId: 'a1' }), 'settings.get': ok(shopSettings({})) });
+    renderAt('/admin/good?id=a1', { colorScheme, accent: '#2255aa' });
+    const user = userEvent.setup();
+
+    const always = await screen.findByRole('switch', { name: /Always included \(free gift\)/ });
+    expect(always).not.toBeChecked();
+    expect(screen.getByRole('textbox', { name: /^Price/ })).toBeInTheDocument();
+    await user.click(always);
+    expect(screen.queryByRole('textbox', { name: /^Price/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save add-on' }));
+    await waitFor(() =>
+      expect(sentRequests(sent).find((request) => request.action === 'goods.save')?.payload).toMatchObject({
+        good: { goodId: 'a1', price: 0, alwaysIncluded: true },
+      }),
+    );
+  });
+
+  it('shows an Always included add-on as a free gift on the Add-ons tab', async () => {
+    const ornament = good({ goodId: 'a4', name: 'Ornament', kind: 'addon', sellable: false, categoryId: '', price: 0, unitLabel: '', alwaysIncluded: true });
+    stubShop({ 'goods.list': ok(data([bread, ornament])), 'settings.get': ok(shopSettings({})) });
+    renderAt('/admin/goods?type=addons');
+    expect(within(await screen.findByRole('link', { name: 'Ornament' })).getByText('Free gift, always included')).toBeInTheDocument();
+  });
+
   it('lists the goods that offer an add-on', async () => {
     stubShop({ 'goods.list': ok(shop) });
     renderAt('/admin/good?id=a1');

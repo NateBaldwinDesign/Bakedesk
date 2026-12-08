@@ -725,7 +725,7 @@ describe('Good page and request (P5-T01 part 2, BK-08)', () => {
 });
 
 describe('Add-ons in the good panel and cart (ADDON-01)', () => {
-  const addOn = { description: '', imageUrl: '', tagIds: [], stockLeft: null, dailyStock: null };
+  const addOn = { description: '', imageUrl: '', tagIds: [], stockLeft: null, dailyStock: null, included: false };
   const addOnShop = (): StorefrontData => {
     const data = cookieShop();
     data.tags = [{ tagId: 't1', name: 'Gift ready' }];
@@ -768,6 +768,37 @@ describe('Add-ons in the good panel and cart (ADDON-01)', () => {
     const extras = within(list).getByRole('list', { name: 'Add-ons for Chocolate Chip' });
     expect(within(extras).getByText(`+ Gift box ${LONG} · $6.00`)).toBeInTheDocument();
     expect(within(extras).getByText('+ Card · Free')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('shows a free gift with no tick box and lists it in the cart (ADDON-02, %s mode)', async (colorScheme, accent) => {
+    const data = addOnShop();
+    data.goods[0] = {
+      ...data.goods[0]!,
+      addOns: [
+        { ...addOn, addOnId: 'orn', name: `Ornament ${LONG}`, price: 0, included: true, description: 'Hand painted.' },
+        { ...addOn, addOnId: 'gone', name: 'Pin', price: 0, included: true, stockLeft: 0 },
+        { ...addOn, addOnId: 'a2', name: 'Card', price: 0 },
+      ],
+    };
+    show(data, { colorScheme, accent });
+    const sheet = await openGood('Chocolate Chip');
+    const gift = within(sheet).getByRole('region', { name: 'Free gift included' });
+    expect(within(gift).getByText(`Free gift: Ornament ${LONG}`)).toBeInTheDocument();
+    expect(within(gift).getByText('Included with every one you order, on us.')).toBeInTheDocument();
+    expect(within(sheet).queryByRole('checkbox', { name: /Ornament/ })).not.toBeInTheDocument();
+    expect(within(sheet).queryByText(/Pin/)).not.toBeInTheDocument();
+    expect(within(sheet).getByRole('checkbox', { name: /Card/ })).toBeInTheDocument();
+
+    await userEvent.click(within(sheet).getByRole('button', { name: /Add to order/ }));
+    const bar = await screen.findByRole('group', { name: 'Your cart' });
+    await userEvent.click(within(bar).getByRole('button', { name: 'View cart' }));
+    const list = await screen.findByRole('dialog', { name: 'Your cart' });
+    const extras = within(list).getByRole('list', { name: 'Add-ons for Chocolate Chip' });
+    expect(within(extras).getByText(`+ Ornament ${LONG} · Free gift`)).toBeInTheDocument();
+    expect(within(extras).queryByText(/Pin/)).not.toBeInTheDocument();
   });
 
   it('shows no add-ons when a good offers none', async () => {

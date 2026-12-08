@@ -427,6 +427,22 @@ describe('order.submit with add-ons (ADDON-01)', () => {
     expect(orders()).toHaveLength(0);
   });
 
+  it('always adds a free gift at $0, whether or not it was sent, and leaves it off quietly once it runs out (ADDON-02)', async () => {
+    const { env, ok } = await withAddOns();
+    env.tabs.appendRows('Goods', [{ good_id: 'orn', name: 'Ornament', kind: 'addon', price: '3', addon_included: 'TRUE', stock_mode: 'total', stock: '3' }]);
+    const index = env.tabs.readRows('Goods').findIndex((row) => row.good_id === 'g1');
+    env.tabs.updateCells('Goods', index, { addon_ids: 'orn | gift | card' });
+    expect(ok({ lines: [{ goodId: 'g1', qty: 2, note: '', addOnIds: ['gift'] }] }).total).toBe(1000);
+    expect(env.tabs.readRows('OrderItems').map((row) => [row.line_no, row.good_name, row.line_total, row.addon_for])).toEqual([
+      ['1', 'Cookies', '6.00', ''],
+      ['2', 'Ornament', '0.00', '1'],
+      ['3', 'Gift box', '4.00', '1'],
+    ]);
+    expect(env.tabs.readRows('Goods').find((row) => row.good_id === 'orn')?.stock).toBe('1');
+    ok({ customer: { name: 'Bo', email: 'bo@example.com', phone: '' }, lines: [{ goodId: 'g1', qty: 2, note: '', addOnIds: ['orn'] }] });
+    expect(env.tabs.readRows('OrderItems').filter((row) => row.good_name === 'Ornament')).toHaveLength(1);
+  });
+
   it('refuses ordering an add-on on its own', async () => {
     const { submit } = await withAddOns();
     expect(submit({ lines: [{ goodId: 'gift', qty: 1, note: '' }] })).toMatchObject({ ok: false });
@@ -438,15 +454,17 @@ describe('storefront.get add-ons (ADDON-01)', () => {
     const { env } = await shop();
     env.tabs.appendRows('Goods', [
       { good_id: 'gift', name: 'Gift box', kind: 'addon', price: '2', stock_mode: 'total', stock: '4', featured: 'TRUE' },
+      { good_id: 'orn', name: 'Ornament', kind: 'addon', price: '3', addon_included: 'TRUE' },
       { good_id: 'hid', name: 'Ribbon', kind: 'addon', price: '1', status: 'Hidden' },
     ]);
     const index = env.tabs.readRows('Goods').findIndex((row) => row.good_id === 'g1');
-    env.tabs.updateCells('Goods', index, { addon_ids: 'hid | gift' });
+    env.tabs.updateCells('Goods', index, { addon_ids: 'hid | gift | orn' });
     const reply = handleRequest(JSON.stringify({ action: 'storefront.get', payload: {} }), env);
     const data = storefrontDataSchema.parse((reply as { data: unknown }).data);
     expect(data.goods.map((good) => good.goodId)).not.toContain('gift');
     expect(data.goods.find((good) => good.goodId === 'g1')?.addOns).toEqual([
-      { addOnId: 'gift', name: 'Gift box', description: '', price: 200, imageUrl: '', tagIds: [], stockLeft: 4, dailyStock: null },
+      { addOnId: 'gift', name: 'Gift box', description: '', price: 200, imageUrl: '', tagIds: [], stockLeft: 4, dailyStock: null, included: false },
+      { addOnId: 'orn', name: 'Ornament', description: '', price: 0, imageUrl: '', tagIds: [], stockLeft: null, dailyStock: null, included: true },
     ]);
     expect(data.goods.find((good) => good.goodId === 'g2')?.addOns).toEqual([]);
   });

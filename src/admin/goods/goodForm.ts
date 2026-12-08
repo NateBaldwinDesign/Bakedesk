@@ -36,6 +36,8 @@ export interface GoodFormValues {
   showIngredients: boolean;
   /** The add-ons a good or box offers, in order (ADDON-01). Always empty on an add-on. */
   addOnIds: string[];
+  /** An add-on only: a free gift customers always get and can't take off (ADDON-02). */
+  alwaysIncluded: boolean;
 }
 
 export type AvailableWhen = 'any' | 'weekdays' | 'dates';
@@ -76,6 +78,7 @@ export const blankGood = (kind: GoodKind = 'good'): GoodFormValues => ({
   featured: false,
   showIngredients: false,
   addOnIds: [],
+  alwaysIncluded: false,
 });
 
 /**
@@ -143,6 +146,7 @@ export function goodValues(good: GoodRecord): GoodFormValues {
     featured: good.featured,
     showIngredients: good.showIngredients,
     addOnIds: [...good.addOnIds],
+    alwaysIncluded: good.alwaysIncluded === true,
   };
 }
 
@@ -159,7 +163,7 @@ export function toGoodPayload(values: GoodFormValues, goodId: string | undefined
     sellable: values.sellable,
     status: values.status,
     priceType: values.kind === 'addon' ? 'fixed' : values.priceType,
-    price: values.kind === 'addon' || values.priceType === 'fixed' ? toCents(values.price) : null,
+    price: values.kind === 'addon' && values.alwaysIncluded ? 0 : values.kind === 'addon' || values.priceType === 'fixed' ? toCents(values.price) : null,
     unitLabel: values.unitLabel.trim(),
     piecesPerUnit: orNull(values.piecesPerUnit),
     minQty: orNull(values.minQty),
@@ -173,7 +177,7 @@ export function toGoodPayload(values: GoodFormValues, goodId: string | undefined
     allowInspirationPhotos: values.allowInspirationPhotos,
     featured: values.featured,
     showIngredients: values.showIngredients,
-    ...(values.kind === 'addon' ? {} : { addOnIds: values.addOnIds }),
+    ...(values.kind === 'addon' ? { alwaysIncluded: values.alwaysIncluded } : { addOnIds: values.addOnIds }),
   };
 }
 
@@ -208,6 +212,7 @@ export function withSavedGood(good: GoodRecord, saved: GoodsSaveInput): GoodReco
     showIngredients: saved.showIngredients ?? false,
     featured: saved.featured ?? good.featured,
     addOnIds: saved.addOnIds ? unique(saved.addOnIds) : good.addOnIds,
+    ...(saved.alwaysIncluded === undefined ? {} : { alwaysIncluded: saved.alwaysIncluded }),
   };
 }
 
@@ -215,7 +220,7 @@ export function withSavedGood(good: GoodRecord, saved: GoodsSaveInput): GoodReco
 export const goodRules = {
   name: (value: string) => (value.trim() === '' ? 'Add a name.' : null),
   price: (value: Amount, values: GoodFormValues) => {
-    if ((values.kind !== 'addon' && values.priceType !== 'fixed') || value !== '') return null;
+    if ((values.kind !== 'addon' && values.priceType !== 'fixed') || value !== '' || (values.kind === 'addon' && values.alwaysIncluded)) return null;
     return values.kind === 'addon' ? 'Add a price for this add-on. Use 0 if it’s free.' : 'Add a price, or choose “Set per order”.';
   },
   maxQty: (value: Amount, values: GoodFormValues) =>
@@ -244,8 +249,8 @@ export function priceText(
 }
 
 /** An add-on's price as customers see it: "Free" at $0 (ADDON-01). */
-export const addOnPriceText = (price: number | null, formatCents: (cents: number) => string): string =>
-  price === null ? 'No price yet' : price === 0 ? 'Free' : formatCents(price);
+export const addOnPriceText = (price: number | null, formatCents: (cents: number) => string, alwaysIncluded = false): string =>
+  alwaysIncluded ? 'Free gift, always included' : price === null ? 'No price yet' : price === 0 ? 'Free' : formatCents(price);
 
 /** The goods and boxes that offer this add-on, in list order. */
 export const offeredOn = (goods: readonly GoodRecord[], addOnId: string): GoodRecord[] =>

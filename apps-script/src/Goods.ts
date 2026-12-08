@@ -66,6 +66,7 @@ const goodRow = z
     show_ingredients: textCell,
     kind: textCell,
     addon_ids: textCell,
+    addon_included: textCell,
   })
   .transform((row, ctx): GoodRecord => {
     const bad = (column: string, message: string) => ctx.addIssue({ code: 'custom', path: [column], message });
@@ -93,6 +94,7 @@ const goodRow = z
       allow_inspiration_photos: optionalBool(row.allow_inspiration_photos),
       featured: optionalBool(row.featured),
       show_ingredients: optionalBool(row.show_ingredients),
+      addon_included: optionalBool(row.addon_included),
     };
     for (const [column, value] of Object.entries(flags)) if (value === undefined) bad(column, 'should be TRUE or FALSE');
     return {
@@ -129,6 +131,8 @@ const goodRow = z
       tagIds: [...new Set(listOf(row.tag_ids))],
       showIngredients: flags.show_ingredients ?? false,
       addOnIds: addOn ? [] : [...new Set(listOf(row.addon_ids))],
+      // A free gift is always $0, whatever the price cell says (ADDON-02).
+      ...(addOn && flags.addon_included ? { alwaysIncluded: true, priceType: 'fixed' as const, price: 0 } : {}),
     };
   })
   .pipe(goodRecordSchema);
@@ -239,6 +243,7 @@ function asAddOn(good: GoodInput): GoodInput {
     allowInspirationPhotos: false,
     showIngredients: false,
     addOnIds: undefined,
+    ...(good.alwaysIncluded ? { alwaysIncluded: true, price: 0 } : { alwaysIncluded: false }),
   };
 }
 
@@ -275,6 +280,7 @@ function goodCells(good: GoodInput, tagIds: string[]) {
     show_ingredients: good.showIngredients,
     ...(good.featured === undefined ? {} : { featured: good.featured }),
     ...(good.addOnIds === undefined ? {} : { addon_ids: good.addOnIds.join(' | ') }),
+    ...(good.alwaysIncluded === undefined ? {} : { addon_included: good.alwaysIncluded }),
   };
 }
 
@@ -324,11 +330,13 @@ export function saveGoodLocked(payload: unknown, env: ShopEnv): string {
   if (kind === 'addon' && input.addOnIds && input.addOnIds.length > 0) {
     throw new ShopError('BAD_REQUEST', 'An add-on can’t offer other add-ons.');
   }
-  if (kind === 'addon' && (input.priceType !== 'fixed' || input.price === null)) {
+  if (kind === 'addon' && !input.alwaysIncluded && (input.priceType !== 'fixed' || input.price === null)) {
     throw new ShopError('BAD_REQUEST', 'Add a price for this add-on. Use 0 if it’s free.');
   }
   const good =
-    kind === 'addon' ? asAddOn(input) : { ...input, addOnIds: input.addOnIds && knownAddOnIds(input.addOnIds, records) };
+    kind === 'addon'
+      ? asAddOn(input)
+      : { ...input, addOnIds: input.addOnIds && knownAddOnIds(input.addOnIds, records), alwaysIncluded: undefined };
   checkGood(good, others, listCategories(env).categories.map((category) => category.categoryId));
   // Tags removed from the Sheet by hand are dropped rather than refused, so the baker can always save (like D-058).
   const knownTags = new Set(listTags(env).tags.map((tag) => tag.tagId));

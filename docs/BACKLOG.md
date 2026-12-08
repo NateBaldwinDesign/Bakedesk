@@ -34,6 +34,15 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### ADDON-02 Always included free-gift add-ons - done locally
+- **Goal:** an add-on can be a free gift that customers always get with the good and can't untick, like a free ornament with a box (D-193).
+- **Spec files:** Sections 4, 7 and 10; D-192.
+- **Skills:** sheet-schema-change, apps-script-endpoint, mantine-ui, storefront-and-invoice, release-and-report.
+- **Files:** `src/logic/schema.ts`, `goodsContracts.ts`, `storefrontContracts.ts`, `src/config.ts`; script `Goods.ts`, `Storefront.ts`, `OrderSubmit.ts`, `Main.ts` (0.89.0); admin `AddOnFields.tsx`, `goodForm.ts`, `GoodsScreen.tsx`; storefront `cart.ts`, `GoodSheet.tsx`, `RequestSheets.tsx`, `RequestScreen.tsx`; their tests.
+- **Acceptance met:** **Always included (free gift)** switch on the add-on, saved at $0; good panel shows a gift note with no tick box; cart and checkout show "Free gift"; the script always adds it, skipping it quietly when sold out.
+- **Verification:** see the session report; `npm run verify` passes. No browser or device test was run.
+- **Human check:** paste script 0.89.0, run `setup`, deploy a new version. Then in light and dark on iPhone, make an Ornament add-on with Always included on, offer it on a box, open the box on the storefront, order one, and check the cart, invoice and receipt show the ornament under the box as free.
+
 ### ADDON-01 Add-ons for goods and boxes - done locally
 - **Goal:** the baker makes add-ons (like a Gift box) and offers them on chosen goods and boxes; customers add them in the good panel, and every output lists them just under their good with a **+** (D-192).
 - **Spec files:** Sections 4, 7, 9 and 10; D-137, D-184.

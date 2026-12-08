@@ -59,6 +59,8 @@ export interface CartAddOn {
   name: string;
   unitPrice: number;
   lineTotal: number;
+  /** A free gift that comes with the good (ADDON-02); customers can't take it off. */
+  included?: true;
 }
 
 export interface CartLine {
@@ -90,9 +92,12 @@ export function cartLines(cart: readonly CartItem[], goods: readonly PublicGood[
         itemNote: item.itemNote,
         unitPrice: price,
         lineTotal: price === null ? null : price * item.qty,
-        addOns: (item.addOnIds ?? []).flatMap((id) => {
-          const addOn = good.addOns.find((candidate) => candidate.addOnId === id);
-          return addOn ? [{ addOnId: id, name: addOn.name, unitPrice: addOn.price, lineTotal: addOn.price * item.qty }] : [];
+        // Chosen add-ons, plus free gifts that come with every one (ADDON-02), in the good's order.
+        addOns: good.addOns.flatMap((addOn) => {
+          const gift = addOn.included;
+          if (gift ? addOnSoldOut(addOn) : !(item.addOnIds ?? []).includes(addOn.addOnId)) return [];
+          const line = { addOnId: addOn.addOnId, name: addOn.name, unitPrice: addOn.price, lineTotal: addOn.price * item.qty };
+          return [gift ? { ...line, included: true as const } : line];
         }),
       },
     ];

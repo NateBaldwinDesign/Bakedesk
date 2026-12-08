@@ -2,7 +2,7 @@
 
 Every good is one row in the Goods tab, with its photo in Drive and its recipe in Google Docs, so the baker can use all of it in Google's own apps with or without BakeDesk. The app creates and manages these assets; it never locks them in.
 
-**Add-ons (ADDON-01, D-192):** the Goods screen has a third tab, **Add-ons** (`?type=addons`), next to Goods and Boxes. An add-on has a name, description, tags, photo, status (Active, Hidden or Archived), a fixed price ($0 shows as **Free**) and the same stock choices as goods; its editor lists the goods and boxes it is **Offered on**. A good or box editor has an **Add-on options** section to pick up to 10 add-ons and set their order. Add-ons never appear on the Menu, in Featured, in drops, on the Farmstand, in the Gallery or inside a box. An add-on offered on any good can't be deleted.
+**Add-ons (ADDON-01, D-192):** the Goods screen has a third tab, **Add-ons** (`?type=addons`), next to Goods and Boxes. An add-on has a name, description, tags, photo, status (Active, Hidden or Archived), a fixed price ($0 shows as **Free**) and the same stock choices as goods; its editor lists the goods and boxes it is **Offered on**. A good or box editor has an **Add-on options** section to pick up to 10 add-ons and set their order. Add-ons never appear on the Menu, in Featured, in drops, on the Farmstand, in the Gallery or inside a box. An add-on offered on any good can't be deleted. An add-on's **Always included (free gift)** switch hides its price and saves it at $0; customers always get it and can't untick it (ADDON-02, D-193).
 
 ```
 BakeDesk - {Shop name}/       renamed when the shop name changes (D-120)

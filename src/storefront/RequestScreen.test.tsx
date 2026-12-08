@@ -454,7 +454,7 @@ describe('RequestPage add-ons (ADDON-01)', () => {
     const data = shop();
     data.goods = data.goods.map((good) =>
       good.goodId === 'pie'
-        ? { ...good, addOns: [{ addOnId: 'gift', name: 'Gift box', description: '', price: 250, imageUrl: '', tagIds: [], stockLeft: null, dailyStock: null }] }
+        ? { ...good, addOns: [{ addOnId: 'gift', name: 'Gift box', description: '', price: 250, imageUrl: '', tagIds: [], stockLeft: null, dailyStock: null, included: false }] }
         : good,
     );
     writeSessionJson(`cart:${SHOP}`, [{ goodId: 'pie', qty: 2, itemNote: '', addOnIds: ['gone', 'gift'] }]);

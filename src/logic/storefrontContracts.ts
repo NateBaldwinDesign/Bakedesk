@@ -48,6 +48,8 @@ export const publicAddOnSchema = z.object({
   tagIds: z.array(z.string()).default([]),
   stockLeft: z.number().int().nonnegative().nullable().default(null),
   dailyStock: z.number().int().nonnegative().nullable().default(null),
+  /** A free gift that comes with every one ordered; customers can't take it off (ADDON-02). Always $0. */
+  included: z.boolean().default(false),
 });
 export type PublicAddOn = z.infer<typeof publicAddOnSchema>;
 

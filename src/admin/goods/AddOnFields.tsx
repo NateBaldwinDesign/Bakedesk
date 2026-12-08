@@ -1,6 +1,6 @@
 /** The add-on editor's sale settings, and the Add-on options a good or box offers (ADDON-01, D-192). */
 import type { ReactNode } from 'react';
-import { Anchor, Badge, Button, Group, MultiSelect, NativeSelect, NumberInput, Stack, Text } from '@mantine/core';
+import { Anchor, Badge, Button, Group, MultiSelect, NativeSelect, NumberInput, Stack, Switch, Text } from '@mantine/core';
 import type { UseFormReturnType } from '@mantine/form';
 import { Link } from 'react-router';
 import { formatCents } from '../../components/formatMoney';
@@ -44,18 +44,25 @@ export function AddOnSaleTab({ form, goods, addOnId, stock }: { form: Form; good
         />
       </Section>
       <Section title="Price">
-        <div className={classes.pair}>
-          <NumberInput
-            label="Price"
-            description="Charged for each one of the good it’s added to. Use 0 if it’s free."
-            prefix="$"
-            decimalScale={2}
-            min={0}
-            allowNegative={false}
-            required
-            {...form.getInputProps('price')}
-          />
-        </div>
+        <Switch
+          label="Always included (free gift)"
+          description="Customers get one free with every one they order and can’t take it off. It shows as a free gift."
+          {...form.getInputProps('alwaysIncluded', { type: 'checkbox' })}
+        />
+        {!form.values.alwaysIncluded && (
+          <div className={classes.pair}>
+            <NumberInput
+              label="Price"
+              description="Charged for each one of the good it’s added to. Use 0 if it’s free."
+              prefix="$"
+              decimalScale={2}
+              min={0}
+              allowNegative={false}
+              required
+              {...form.getInputProps('price')}
+            />
+          </div>
+        )}
       </Section>
       {stock}
       <Section title="Offered on">
@@ -126,7 +133,7 @@ export function AddOnOptionsSection({ form, goods }: { form: Form; goods: readon
                       <StatusNote status={addOn.status} />
                     </Group>
                     <Text size="sm" style={{ flexShrink: 0 }}>
-                      {addOnPriceText(addOn.price, formatCents)}
+                      {addOnPriceText(addOn.price, formatCents, addOn.alwaysIncluded)}
                     </Text>
                   </Group>,
                 ];

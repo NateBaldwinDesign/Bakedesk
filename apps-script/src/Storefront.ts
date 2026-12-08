@@ -84,6 +84,7 @@ function publicAddOns(good: GoodRecord, extras: GoodExtras): PublicAddOn[] {
     tagIds: addOn.tagIds.filter((tagId) => extras.activeTags.has(tagId)),
     stockLeft: addOn.stockMode === 'total' ? Math.max(0, addOn.stock ?? 0) : null,
     dailyStock: addOn.stockMode === 'per_date' ? Math.max(0, addOn.stock ?? 0) : null,
+    included: addOn.alwaysIncluded === true,
   }));
 }
 

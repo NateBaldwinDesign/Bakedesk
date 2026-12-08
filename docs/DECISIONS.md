@@ -1651,3 +1651,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Storefront:** add-ons are outside "every good stays on the page" (K6, K7, K15): they never appear on the Menu, in Featured, in drops, on the Farmstand, in the Gallery or inside box contents. The cart count counts goods only; the total includes add-ons. Carts saved before this read as having no add-ons, and add-ons a good stops offering are dropped before sending.
 - **Release:** script 0.88.0, `SCHEMA_VERSION` 17, `MIN_SCRIPT_VERSION` 0.88.0. Paste, run `setup` once for the new columns, deploy a new version. No package, service or permission change. Storefront stays within budget (247.7 / 260 KB).
 - **Date:** 2026-12-08
+
+## D-193 Always included free-gift add-ons (ADDON-02)
+- **Context:** the baker gives a free ornament with a box. It isn't food, so it belongs as an add-on, but customers shouldn't be able to tick or untick it.
+- **Decision:** an add-on can be **Always included (free gift)** (Goods column `addon_included`). The setting belongs to the add-on, so it is a gift on every good that offers it. The shop script saves and reads it at $0 whatever the price cell says. On `order.submit` the script adds it to every line of a good that offers it, whether or not the browser sent it; if it has run out, it is left off quietly instead of refusing the order. Stock still counts down as for other add-ons.
+- **Storefront:** the good panel shows it with a gift icon as "Free gift: Ornament · Included with every one you order, on us." with no tick box; a sold-out gift is hidden. The cart and checkout list it under its good as "+ Ornament · Free gift". Receipts, invoices, emails and prints show it as a $0 add-on line (**Free**), as before.
+- **Admin:** a switch on the add-on's Price section hides the price; its Add-ons card says "Free gift, always included". The order editor is unchanged: the baker adds or removes it by hand there.
+- **Release:** script 0.89.0, `SCHEMA_VERSION` 18, `MIN_SCRIPT_VERSION` 0.89.0. Paste, run `setup` once for the new Goods column, deploy a new version. No package, service or permission change.
+- **Date:** 2026-12-08

@@ -515,7 +515,7 @@ function RequestForm({
                   <Text className={classes.wrap}>
                     + {line.qty} × {addOn.name}
                   </Text>
-                  <Text>{addOn.lineTotal === 0 ? 'Free' : formatCents(addOn.lineTotal)}</Text>
+                  <Text>{addOn.included ? 'Free gift' : addOn.lineTotal === 0 ? 'Free' : formatCents(addOn.lineTotal)}</Text>
                 </Group>
               )),
             ])}

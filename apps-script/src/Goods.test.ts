@@ -356,6 +356,15 @@ describe('add-ons (ADDON-01)', () => {
     expect(errorText(call('goods.save', { good: { ...giftBox, name: 'Card', price: null } }))).toMatch(/Add a price for this add-on/);
   });
 
+  it('saves an Always included add-on as a free gift at $0, and never on an ordinary good (ADDON-02)', async () => {
+    const { env, call } = await signedInShop();
+    const data = saved(call('goods.save', { good: { ...giftBox, name: 'Ornament', price: null, alwaysIncluded: true } }));
+    expect(data.goods.find((good) => good.goodId === data.goodId)).toMatchObject({ alwaysIncluded: true, price: 0 });
+    expect(env.tabs.readRows('Goods')[0]).toMatchObject({ addon_included: 'TRUE', price: '0.00' });
+    const plain = saved(call('goods.save', { good: { ...cookie, alwaysIncluded: true } }));
+    expect(plain.goods.find((good) => good.goodId === plain.goodId)?.alwaysIncluded).toBeUndefined();
+  });
+
   it('reads an add-on typed in the Sheet as never for sale or featured', async () => {
     const { env, call } = await signedInShop();
     env.tabs.appendRows('Goods', [{ good_id: 'gift', name: 'Gift box', kind: 'addon', price: '2', sellable: 'TRUE', featured: 'TRUE', addon_ids: 'x' }]);

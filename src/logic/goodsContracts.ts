@@ -43,6 +43,8 @@ export const goodRecordSchema = goodSchema.extend({
   showIngredients: z.boolean(),
   /** The add-ons this good or box offers, in the baker's order. Always empty on an add-on. */
   addOnIds: z.array(z.string()),
+  /** An add-on every customer gets free with each one ordered; they can't take it off (ADDON-02). Only on add-ons. */
+  alwaysIncluded: z.boolean().optional(),
 });
 export type GoodRecord = z.infer<typeof goodRecordSchema>;
 
@@ -128,6 +130,8 @@ export const goodsSavePayload = z.object({
       .max(MAX_ADDON_OPTIONS, `A good can offer up to ${MAX_ADDON_OPTIONS} add-ons.`)
       .refine((ids) => new Set(ids).size === ids.length, 'Each add-on can be added once.')
       .optional(),
+    /** An add-on only: a free gift that comes with every one ordered (ADDON-02). Saved at $0. */
+    alwaysIncluded: z.boolean().optional(),
   }),
 });
 export type GoodsSaveInput = z.input<typeof goodsSavePayload>['good'];

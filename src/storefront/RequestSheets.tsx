@@ -133,7 +133,7 @@ export function CartSheet({
                       <Stack gap={0} component="ul" aria-label={`Add-ons for ${line.name}`} className={classes.plainList}>
                         {line.addOns.map((addOn) => (
                           <Text key={addOn.addOnId} component="li" size="sm" className={classes.wrap}>
-                            + {addOn.name} · {addOn.lineTotal === 0 ? 'Free' : formatCents(addOn.lineTotal)}
+                            + {addOn.name} · {addOn.included ? 'Free gift' : addOn.lineTotal === 0 ? 'Free' : formatCents(addOn.lineTotal)}
                           </Text>
                         ))}
                       </Stack>
