@@ -27,26 +27,15 @@ export function testCodeFromHash(hash: string): string | null {
 /** The test code in a page address's query, like `?test=CODE`, or null. */
 const testCodeFromQuery = (search: string): string | null => codeSchema.safeParse(new URLSearchParams(search).get('test') ?? '').data ?? null;
 
-const withoutTest = (query: string): string => {
-  const params = new URLSearchParams(query);
-  params.delete('test');
-  const rest = params.toString();
-  return rest === '' ? '' : `?${rest}`;
-};
-
 /**
- * Saves the code from a test link for this tab and takes it out of the address, before the router tidies old `#/`
- * addresses into clean ones (D-136). Keeps the code out of the address bar, history and shared links.
+ * Saves the code from a test link for this tab before the router tidies old `#/` addresses into clean ones (D-136).
+ * The code stays in the address so the baker can see they're on a test page (TEST-02).
  */
 export function captureTestLink(): void {
-  const { pathname, search, hash } = window.location;
-  const code = testCodeFromHash(hash) ?? testCodeFromQuery(search);
+  const code = testCodeFromHash(window.location.hash) ?? testCodeFromQuery(window.location.search);
   if (code === null) return;
   writeSessionJson(KEY, code);
   state = null;
-  const [hashPath = '', hashQuery = ''] = hash.split('?');
-  const cleanHash = hashQuery === '' ? hash : `${hashPath}${withoutTest(hashQuery)}`;
-  window.history.replaceState(window.history.state, '', `${pathname}${withoutTest(search)}${cleanHash === '#/' ? '' : cleanHash}`);
 }
 
 let state: TestModeState | null = null;

@@ -13,13 +13,3 @@
   flex: 1;
   min-width: 0;
 }
-
-.popover {
-  max-height: 75dvh;
-  overflow-y: auto;
-}
-
-.count {
-  font-size: var(--mantine-font-size-xs);
-  margin-inline-start: var(--mantine-spacing-xs);
-}

@@ -1495,6 +1495,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Where:** the Test link card is on the Drops screen (not Settings), next to the drops it is for.
 - **Security:** the code is only returned to signed-in admins; the shop script checks it with a constant-time compare and refuses codes shorter than 24 characters. A wrong or old code just shows the normal storefront. The published storefront copy never includes test drops.
 - **Known limit:** test orders still add the customer to the Customers tab.
+- **Update (TEST-02, owner request):** the test code now stays in the address (`/?test=CODE`) so the baker can see she is on a test page; pages reached by a plain link, such as the request form, get it back. Anyone she shares a copied address with also gets test mode, so make a new test link if one is shared by mistake.
 - **Date:** 2026-12-08
 
 ## D-175 Every new storefront order needs manual review (ORDER-REVIEW-01)
@@ -1556,6 +1557,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:** Menu and Farmstand each have one clearable **Category** select (placeholder "All categories"). Search matches every word against the good's name, description and its tag names, still never ingredient lists. This replaces D-180's multi-select matching and tags picker; the rest of D-180 (lazy loading, phone popover, scoped choices, independent page address) stands.
 - **Page address:** `category` / `standCategory` hold one value; the old `tag` / `standTag` parameters are ignored and removed on the next change. Old links with several categories use the first.
 - **Unchanged:** no script release, schema change, package or service.
+- **Simplification (SF-FILTER-03):** the owner wants a plain category list, not a custom filter interface. Use one Mantine `NativeSelect` beside search on phones and larger screens, with **All categories** and category names only. Remove the lazy picker module, phone filter button, popover and associated state. This supersedes D-180's loading and phone presentation rules; search, scoped choices and independent page addresses remain unchanged.
 - **Date:** 2026-12-07
 
 ## D-181 Email heading logo height and position (EM-03)

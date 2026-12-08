@@ -3,6 +3,7 @@
 ## Site update
 
 - **Checkout goes straight to payment.** **Place order and pay** opens the private invoice and its **Payment required** prompt, with the amount, deadline and configured payment methods. **View invoice** only closes the prompt; it does not confirm payment. Payment stays above pickup and items, and unpaid invoices no longer say **Order received**. No new script update, service or payment integration (PAY-CHECKOUT-01, D-185).
+- **The test code stays in the address again.** When you open your test link, `?test=` and the code now stay in the address bar, even on the request form, so it's clear you're on a test page. **Leave test mode** removes it. Don't share an address copied while testing; if you do, make a new test link on the Drops screen (TEST-02).
 
 ## Shop script 0.84.0 and site update
 

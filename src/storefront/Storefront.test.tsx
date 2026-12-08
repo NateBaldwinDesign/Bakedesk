@@ -326,13 +326,11 @@ describe('Storefront (P5-T01)', () => {
   it('filters the menu by one category at a time (SF-FILTER-02)', async () => {
     show(fullShop());
     const menu = await screen.findByRole('region', { name: 'Menu' });
-    await userEvent.click(within(menu).getByRole('combobox', { name: 'Category' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Pies' }));
+    await userEvent.selectOptions(within(menu).getByRole('combobox', { name: 'Category' }), 'Pies');
     expect(within(menu).getByRole('status')).toHaveTextContent('2 goods');
     expect(within(menu).queryByRole('heading', { name: 'Cookies' })).not.toBeInTheDocument();
     expect(within(menu).getByRole('heading', { name: 'Pies' })).toBeInTheDocument();
-    await userEvent.click(within(menu).getByRole('combobox', { name: 'Category' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Cookies' }));
+    await userEvent.selectOptions(within(menu).getByRole('combobox', { name: 'Category' }), 'Cookies');
     expect(within(menu).getByRole('status')).toHaveTextContent('1 good');
     expect(within(menu).queryByRole('heading', { name: 'Pies' })).not.toBeInTheDocument();
     const href = within(menu).getByRole('link', { name: /Chocolate Chip/ }).getAttribute('href')!;
@@ -367,8 +365,7 @@ describe('Storefront (P5-T01)', () => {
     expect(within(menu).getByRole('link', { name: /Apple Pie/ })).toBeInTheDocument();
     expect(within(menu).queryByRole('link', { name: new RegExp(LONG) })).not.toBeInTheDocument();
 
-    await userEvent.click(within(menu).getByRole('combobox', { name: 'Category' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Pies' }));
+    await userEvent.selectOptions(within(menu).getByRole('combobox', { name: 'Category' }), 'Pies');
     expect(within(menu).getAllByRole('link')).toHaveLength(1);
     expect(within(menu).getByRole('link', { name: /Apple Pie/ })).toBeInTheDocument();
     await userEvent.clear(search);
@@ -426,13 +423,12 @@ describe('Storefront (P5-T01)', () => {
   it('keeps the filters after looking at a good and closing it (BK-08)', async () => {
     show(taggedShop());
     const menu = await screen.findByRole('region', { name: 'Menu' });
-    await userEvent.click(within(menu).getByRole('combobox', { name: 'Category' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Cookies' }));
+    await userEvent.selectOptions(within(menu).getByRole('combobox', { name: 'Category' }), 'Cookies');
     await userEvent.click(within(menu).getByRole('link', { name: /Chocolate Chip/ }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Chocolate Chip' })).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     const again = await screen.findByRole('region', { name: 'Menu' });
-    expect(within(again).getByRole('combobox', { name: 'Category' })).toHaveValue('Cookies');
+    expect(within(again).getByRole('combobox', { name: 'Category' })).toHaveValue('c1');
     expect(within(again).queryByRole('link', { name: /Apple Pie/ })).not.toBeInTheDocument();
   });
 
@@ -1437,10 +1433,10 @@ describe('Farmstand on the storefront (FS-03)', () => {
     await userEvent.type(within(menu).getByRole('searchbox'), 'fresh');
     expect(within(menu).queryByRole('link')).not.toBeInTheDocument();
     await userEvent.clear(within(menu).getByRole('searchbox'));
-    await userEvent.click(within(stand).getByRole('combobox', { name: 'Category' }));
-    expect(await screen.findByRole('option', { name: 'Farm produce' })).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 'Cookies' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('option', { name: 'Farm produce' }));
+    const category = within(stand).getByRole('combobox', { name: 'Category' });
+    expect(within(category).getByRole('option', { name: 'Farm produce' })).toBeInTheDocument();
+    expect(within(category).queryByRole('option', { name: 'Cookies' })).not.toBeInTheDocument();
+    await userEvent.selectOptions(category, 'Farm produce');
     await userEvent.type(within(menu).getByRole('searchbox'), 'chocolate');
     await userEvent.type(within(stand).getByRole('searchbox'), 'fresh');
     expect(within(menu).getAllByRole('link')).toHaveLength(1);

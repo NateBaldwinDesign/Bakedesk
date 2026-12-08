@@ -263,13 +263,13 @@ describe('test mode (TEST-01)', () => {
     expect(testCodeFromHash('#/')).toBeNull();
   });
 
-  it('keeps the code when the site tidies the test link into a clean address (D-136)', () => {
+  it('keeps the code, and shows it in the address, when the site tidies the test link into a clean address (D-136, TEST-02)', () => {
     window.history.replaceState(null, '', `/#/?test=${CODE}`);
     captureTestLink();
     const next = upgradeHashAddress(window.location.hash);
     if (next !== null) window.history.replaceState(null, '', next);
     expect(readTestCode()).toBe(CODE);
-    expect(window.location.href).not.toContain(CODE);
+    expect(window.location.search).toBe(`?test=${CODE}`);
     window.history.replaceState(null, '', '/');
   });
 
@@ -277,7 +277,7 @@ describe('test mode (TEST-01)', () => {
     window.history.replaceState(null, '', `/?good=g1&test=${CODE}`);
     captureTestLink();
     expect(readTestCode()).toBe(CODE);
-    expect(window.location.search).toBe('?good=g1');
+    expect(window.location.search).toBe(`?good=g1&test=${CODE}`);
     window.history.replaceState(null, '', '/');
   });
 

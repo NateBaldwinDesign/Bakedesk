@@ -1,12 +1,22 @@
 /** The strip that says the page is in test mode, or that the test link no longer works (TEST-01). */
 import { Alert, Button, Stack, Text } from '@mantine/core';
-import { useNavigate } from 'react-router';
+import { useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { leaveTestMode, useTestMode } from './testMode';
 
 export function TestModeNotice({ testMode }: { testMode: boolean }) {
-  const { expired } = useTestMode();
+  const { code, expired } = useTestMode();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Pages reached by a plain link lose the code; put it back so the address shows this is a test page (TEST-02).
+  useEffect(() => {
+    if (!testMode || code === null) return;
+    const params = new URLSearchParams(location.search);
+    if (params.get('test') === code) return;
+    params.set('test', code);
+    void navigate({ pathname: location.pathname, search: `?${params.toString()}`, hash: location.hash }, { replace: true, state: location.state, preventScrollReset: true });
+  }, [testMode, code, location, navigate]);
   if (testMode) {
     return (
       <Alert color={STATUS_COLOR.warning} title="Test mode" role="status">

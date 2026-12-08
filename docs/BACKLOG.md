@@ -85,6 +85,14 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Human check:** on desktop and a 390 px iPhone in Safari/Home Screen, light/dark and larger text: test the row/popover, long selections, clear actions, empty results, open-drop options and returning from either section's good details.
 - **Dependencies:** BK-08, SF-R01 and FS-04 (done).
 
+### SF-FILTER-03 Plain category picker - done locally
+- **Goal:** one simple category list beside search in Menu and Farmstand, on every screen size.
+- **Spec files:** Sections 10.1 and 14; D-182 update.
+- **Skills:** mantine-ui, storefront-and-invoice, ios-pwa-check, ui-ux-pro-max, release-and-report.
+- **Done locally:** use Mantine NativeSelect with All categories and category names only. Remove the lazy picker module, phone popover/filter button and selection-count state. Search, visible-goods choices, uncategorized goods, clear actions and independent section links are unchanged.
+- **Verification:** native single-choice regressions in light/dark and phone/desktop settings; existing Menu/Farmstand navigation and filtering tests. Full `npm run verify` passed; results are recorded in the session report.
+- **Human check:** on desktop and iPhone Safari/Home Screen, light/dark and larger text: open the native category list, change categories, select All categories and return from a good. No browser/device testing was run.
+
 ### SF-FILTER-02 One category and tag search ✅ Done
 - **Goal:** customers pick one category at a time and find goods by tag through search.
 - **Spec files:** Sections 10.1 and 11; D-182.
@@ -150,6 +158,12 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Change:** use the existing `/#/i/CODE` route for both confirmation links. The former `/i/CODE` path has no matching route. Preserve the private token in the URL fragment; no new route, script, email or status behavior.
 - **Acceptance:** regular requests and drop confirmations link to the supported private order address; regular-request coverage includes light/dark mode and a custom accent. The corrected expectations failed in four cases before the fix; all 45 targeted checkout/routing/order tests and `npm run verify` now pass (173 test files, 2,085 tests).
 - **Human check (updated by ORDER-REVIEW-01):** after the site and script updates are published, submit a fresh drop order and open **View your order**. It belongs in Requests until the baker sends its invoice. Verify the customer page and links in Safari/Home Screen; no live order or browser test was run by this session.
+
+### TEST-02 Show the test code in the address ✅ Done
+- **Goal:** the test code stays in the address bar, so it's clear the page is a test page.
+- **Done:** opening the test link no longer removes the code; storefront and request pages put it back if a link dropped it. **Leave test mode** removes it. D-174 update. No script change.
+- **Verification:** `TestModeNotice.test.tsx`, `storefrontApi.test.tsx`; full `npm run verify`.
+- **Human check:** on iPhone, open the test link, open a good, go to the request form and back: `test=` stays in the address. Tap **Leave test mode**: it goes away.
 
 ### TEST-01 Test mode: try drops and orders before customers can ✅ Done
 - **Goal:** the baker can open a secret test link on any phone, see test drops and place real test orders (invoices, order pages and emails all work) without customers seeing anything.
