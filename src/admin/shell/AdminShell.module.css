@@ -98,6 +98,7 @@ footer.footer {
   font-weight: 600;
   line-height: 1.2;
   color: var(--bd-color-text-subtle);
+  border-radius: var(--mantine-radius-xl);
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
   transition: color 150ms ease-out;
@@ -116,9 +117,10 @@ footer.footer {
   pointer-events: none;
 }
 
-/* iOS-style: the current tab is tinted, nothing else moves. */
+/* Tint the whole current tab like a secondary button; nothing moves. */
 .tab[aria-current='page'] {
-  color: var(--bd-color-accent-text);
+  color: var(--mantine-color-accent-light-color);
+  background-color: var(--mantine-color-accent-light);
 }
 
 .tab:active {

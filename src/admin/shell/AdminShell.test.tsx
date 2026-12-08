@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { AdminShell } from './AdminShell';
 import { renderWithProviders } from '../../../tests/renderWithProviders';
@@ -23,11 +23,15 @@ vi.mock('../farmstand/FarmstandSwitch', () => ({
 }));
 vi.mock('../settings/settingsApi', () => ({ useShopSettings: () => settingsState, logoUrl: () => logo.url }));
 
-function renderShell(colorScheme: 'light' | 'dark') {
-  const router = createMemoryRouter([{ path: '/admin', Component: AdminShell, children: [{ index: true, element: <h1>Orders</h1> }] }], {
-    initialEntries: ['/admin'],
+function renderShell(colorScheme: 'light' | 'dark', pathname = '/admin', accent = '#2255aa') {
+  const router = createMemoryRouter([{ path: '/admin', Component: AdminShell, children: [
+    { index: true, element: <h1>Orders</h1> },
+    { path: '*', element: <h1>Orders</h1> },
+  ] }], {
+    initialEntries: [pathname],
   });
-  renderWithProviders(<RouterProvider router={router} />, { colorScheme, accent: '#2255aa' });
+  renderWithProviders(<RouterProvider router={router} />, { colorScheme, accent });
+  return router;
 }
 
 beforeEach(() => {
@@ -111,6 +115,28 @@ describe('AdminShell start-up loader', () => {
     renderShell('light');
     expect(await screen.findByRole('heading', { name: 'Orders' })).toBeInTheDocument();
     expect(screen.queryByText('Getting your shop ready…')).not.toBeInTheDocument();
+  });
+});
+
+describe('AdminShell mobile selection', () => {
+  it('gives the whole selected tab the secondary-button accent background and matching text', () => {
+    const css = readFileSync('src/admin/shell/AdminShell.module.css', 'utf8');
+    const selectedRule = css.match(/\.tab\[aria-current='page'\]\s*\{([^}]+)\}/)?.[1];
+    expect(selectedRule).toBeDefined();
+    const style = document.createElement('div').style;
+    style.cssText = selectedRule ?? '';
+    expect(style.backgroundColor).toBe('var(--mantine-color-accent-light)');
+    expect(style.color).toBe('var(--mantine-color-accent-light-color)');
+  });
+
+  it.each(['light', 'dark'] as const)('moves selection between tabs with a muted accent (%s)', async (colorScheme) => {
+    settingsState.data = { settings: {}, theme: undefined };
+    const router = renderShell(colorScheme, '/admin/goods/archived', '#808080');
+    const nav = within(await screen.findByRole('navigation', { name: 'Main' }));
+    expect(nav.getByRole('link', { current: 'page' })).toHaveTextContent('Goods');
+    await act(() => router.navigate('/admin/inbox/reviews'));
+    expect(nav.getByRole('link', { current: 'page' })).toHaveTextContent('Inbox');
+    expect(nav.getByRole('link', { name: 'Goods' })).not.toHaveAttribute('aria-current');
   });
 });
 
