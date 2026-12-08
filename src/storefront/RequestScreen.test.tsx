@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { renderWithProviders } from '../../tests/renderWithProviders';
@@ -7,6 +7,8 @@ import { fail, ok, sentRequests, stubShop, type FakeReply } from '../../tests/fa
 import { buildShopTheme, DEFAULT_ACCENT } from '../logic/theme';
 import { storefrontDataSchema, type PublicGood, type StorefrontData } from '../logic/storefrontContracts';
 import { writeSessionJson } from '../storage';
+import { InvoiceView } from '../invoice/InvoiceScreen';
+import type { InvoiceData } from '../logic/invoiceContracts';
 import { RequestPage } from './RequestScreen';
 import { saveStorefrontCopy } from './storefrontApi';
 
@@ -15,6 +17,24 @@ vi.mock('../components/photo', async (original) => ({ ...(await original<object>
 
 const SHOP = `AKfycb${'s'.repeat(60)}`;
 const LONG = 'Extraordinarily '.repeat(12).trim();
+const TOKEN = 'K'.repeat(32);
+
+const savedInvoice = (amount = 6000, total: number | null = amount): InvoiceData => ({
+  shop: { name: 'Crumb & Co', logoUrl: '', contactEmail: '', contactPhone: '', headerNameOn: true },
+  theme: buildShopTheme(DEFAULT_ACCENT),
+  dropTheme: null,
+  order: {
+    orderNumber: '1042', status: 'Request', customerName: 'Ada', dueDate: '2026-12-02', dueTime: null,
+    fulfillment: 'delivery', place: '9 Elm Rd',
+    lines: [{ goodName: 'Apple Pie', variant: '', qty: 2, lineTotal: total, itemNote: '' }],
+    subtotal: total, adjustments: [], total, depositRequired: total, amountPaid: 0, balanceDue: total,
+    invoiceSent: total !== null && total > 0, customerMarkedPaid: false, canceledByCustomer: false,
+    paymentDueDate: '2026-12-02', paymentOverdue: false,
+  },
+  payments: [], amountDue: total === null ? null : amount,
+  paymentMethods: [{ method: 'venmo', handle: '@crumbco' }],
+  paymentNotes: '', cashNote: '', canCancel: true,
+});
 
 const pie: PublicGood = {
   goodId: 'pie',
@@ -103,6 +123,7 @@ function InvoiceDestination() {
       <h1>Invoice</h1>
       <output aria-label="Invoice address">{location.pathname}{location.search}{location.hash}</output>
       <output aria-label="Payment prompt">{JSON.stringify(location.state)}</output>
+      <InvoiceView shopId={SHOP} token={location.hash.slice('#/i/'.length)} />
     </>
   );
 }
@@ -116,8 +137,8 @@ function RequestRoutes() {
   );
 }
 
-const open = (data: StorefrontData, submit: FakeReply | (() => FakeReply), options: Parameters<typeof renderWithProviders>[1] = {}) => {
-  const mock = stubShop({ 'storefront.get': ok(data), 'order.submit': submit });
+const open = (data: StorefrontData, submit: FakeReply | (() => FakeReply), options: Parameters<typeof renderWithProviders>[1] = {}, invoice: FakeReply | (() => FakeReply) = ok(savedInvoice())) => {
+  const mock = stubShop({ 'storefront.get': ok(data), 'order.submit': submit, 'invoice.get': invoice });
   renderWithProviders(
     <MemoryRouter initialEntries={['/request']}>
       <RequestRoutes />
@@ -176,6 +197,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  act(() => window.dispatchEvent(new Event('online')));
 });
 
 describe('RequestPage (P5-T01 part 3)', () => {
@@ -193,9 +215,13 @@ describe('RequestPage (P5-T01 part 3)', () => {
 
     expect(screen.getByText(/Your order will not be fulfilled until full payment/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
+    const prompt = await screen.findByRole('dialog', { name: 'Payment required' });
+    expect(await within(prompt).findByRole('link', { name: 'Pay with Venmo' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Invoice' })).not.toBeInTheDocument();
+    await userEvent.click(within(prompt).getByRole('button', { name: 'View invoice' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Invoice' })).toBeInTheDocument();
     expect(screen.getByLabelText('Invoice address')).toHaveTextContent(`/#/i/${'K'.repeat(32)}`);
-    expect(screen.getByLabelText('Payment prompt')).toHaveTextContent('"paymentPrompt":true');
+    expect(screen.getByLabelText('Payment prompt')).not.toHaveTextContent('"paymentPrompt":true');
     expect(screen.queryByRole('heading', { name: 'Order sent' })).not.toBeInTheDocument();
 
     const sent = sentRequests(mock).find((request) => request.action === 'order.submit');
@@ -228,9 +254,10 @@ describe('RequestPage (P5-T01 part 3)', () => {
   });
 
   it.each([null, 0])('opens the private invoice even when the script returns an unresolved total of %s', async (total) => {
-    open(shop(), ok({ orderNumber: '1042', total, orderToken: 'K'.repeat(32) }));
+    open(shop(), ok({ orderNumber: '1042', total, orderToken: TOKEN }), {}, ok(savedInvoice(total ?? 0, total)));
     await fillIn();
     await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'View invoice' }));
     expect(await screen.findByRole('heading', { name: 'Invoice' })).toBeInTheDocument();
     expect(screen.getByLabelText('Invoice address')).toHaveTextContent(`/#/i/${'K'.repeat(32)}`);
     expect(screen.queryByRole('heading', { name: 'Order sent' })).not.toBeInTheDocument();
@@ -242,6 +269,119 @@ describe('RequestPage (P5-T01 part 3)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Apple Pie is sold out that day.');
     expect(screen.getByRole('heading', { level: 1, name: 'Check and send' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByRole('link', { name: /Pay with/ })).not.toBeInTheDocument();
+  });
+
+  describe('Immediate payment prompt (PAY-CHECKOUT-02)', () => {
+    it('opens before submission resolves, prepares payment in place and reuses the invoice on navigation', async () => {
+      const mock = open(shop(), ok({ orderNumber: '1042', total: 6000, orderToken: TOKEN }));
+      const answerNormally = mock.getMockImplementation()!;
+      let finishSubmit: (reply: Response) => void = () => { throw new Error('Submission has not started'); };
+      let finishInvoice: (reply: Response) => void = () => { throw new Error('Invoice has not started'); };
+      mock.mockImplementation((url, init) => {
+        const { action } = JSON.parse(String(init?.body)) as { action: string };
+        if (action === 'order.submit') return new Promise((resolve) => { finishSubmit = resolve; });
+        if (action === 'invoice.get') return new Promise((resolve) => { finishInvoice = resolve; });
+        return answerNormally(url, init);
+      });
+      await fillIn();
+      await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
+      const prompt = screen.getByRole('dialog', { name: 'Payment required' });
+      expect(within(prompt).getByText('Estimated amount: $60.00')).toBeInTheDocument();
+      expect(within(prompt).getByText(/Your order will not be fulfilled until full payment/)).toBeInTheDocument();
+      expect(within(prompt).getByRole('button', { name: 'View invoice' })).toBeDisabled();
+      expect(screen.queryByRole('link', { name: /Pay with/ })).not.toBeInTheDocument();
+      expect(sentRequests(mock).filter(({ action }) => action === 'invoice.get')).toHaveLength(0);
+
+      await act(async () => finishSubmit(Response.json({ ...ok({ orderNumber: '1042', total: 6500, orderToken: TOKEN }), version: '0.84.0', serverTime: '2026-11-30T12:00:00Z' })));
+      await waitFor(() => expect(sentRequests(mock).filter(({ action }) => action === 'invoice.get')).toHaveLength(1));
+      expect(screen.getByRole('dialog')).toBe(prompt);
+      expect(within(prompt).getByRole('heading', { name: 'Pay $65.00 to confirm your order' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Invoice' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /Pay with/ })).not.toBeInTheDocument();
+
+      await act(async () => finishInvoice(Response.json({ ...ok(savedInvoice(6500)), version: '0.84.0', serverTime: '2026-11-30T12:00:00Z' })));
+      const pay = await within(prompt).findByRole('link', { name: 'Pay with Venmo' });
+      expect(pay).toHaveAttribute('href', expect.stringContaining('amount=65.00'));
+      expect(pay).toHaveAttribute('href', expect.stringContaining('order%201042'));
+      await userEvent.click(within(prompt).getByRole('button', { name: 'View invoice' }));
+      expect(await screen.findByRole('heading', { name: 'Order 1042' })).toBeInTheDocument();
+      expect(screen.queryByText('Finding your order…')).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(sentRequests(mock).map(({ action }) => action).filter((action) => action !== 'storefront.get')).toEqual(['order.submit', 'invoice.get']);
+    });
+
+    it('retries invoice preparation without placing a second order', async () => {
+      let attempts = 0;
+      const mock = open(shop(), ok({ orderNumber: '1042', total: 6000, orderToken: TOKEN }), {}, () =>
+        ++attempts === 1 ? fail('SERVER', 'Please try again.') : ok(savedInvoice()));
+      await fillIn();
+      await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
+      const prompt = await screen.findByRole('dialog', { name: 'Payment required' });
+      expect(await within(prompt).findByRole('alert')).toHaveTextContent('Your order is saved; you do not need to place it again.');
+      expect(within(prompt).queryByRole('link', { name: /Pay with/ })).not.toBeInTheDocument();
+      await userEvent.click(within(prompt).getByRole('button', { name: 'Try again' }));
+      expect(await within(prompt).findByRole('link', { name: 'Pay with Venmo' })).toBeInTheDocument();
+      expect(sentRequests(mock).filter(({ action }) => action === 'order.submit')).toHaveLength(1);
+      expect(sentRequests(mock).filter(({ action }) => action === 'invoice.get')).toHaveLength(2);
+    });
+
+    it('can close while saving, without enabling another submission or reopening itself', async () => {
+      const mock = open(shop(), ok({ orderNumber: '1042', total: 6000, orderToken: TOKEN }));
+      const answerNormally = mock.getMockImplementation()!;
+      let finish: (reply: Response) => void = () => { throw new Error('Submission has not started'); };
+      mock.mockImplementation((url, init) => {
+        const { action } = JSON.parse(String(init?.body)) as { action: string };
+        return action === 'order.submit' ? new Promise((resolve) => { finish = resolve; }) : answerNormally(url, init);
+      });
+      await fillIn();
+      await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(screen.getByRole('button', { name: 'Place order and pay' })).toBeDisabled();
+      await act(async () => finish(Response.json({ ...ok({ orderNumber: '1042', total: 6000, orderToken: TOKEN }), version: '0.84.0', serverTime: '2026-11-30T12:00:00Z' })));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'View invoice' })).toBeEnabled());
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Place order and pay' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Order sent' })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Payment options' }));
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
+      expect(sentRequests(mock).filter(({ action }) => action === 'order.submit')).toHaveLength(1);
+    });
+
+    it.each([
+      ['paid', { status: 'Paid', amountPaid: 6000 }, 0],
+      ['canceled', { status: 'Canceled' }, 6000],
+      ['complete', { status: 'Complete' }, 6000],
+      ['overdue', { paymentOverdue: true }, 6000],
+      ['unissued', { invoiceSent: false }, 6000],
+      ['already reported', { customerMarkedPaid: true }, 6000],
+    ] satisfies [string, Partial<InvoiceData['order']>, number][])('does not offer fresh payment for %s work', async (_label, changes, amountDue) => {
+      const invoice = savedInvoice();
+      open(shop(), ok({ orderNumber: '1042', total: 6000, orderToken: TOKEN }), {}, ok({
+        ...invoice, order: { ...invoice.order, ...changes }, amountDue,
+      }));
+      await fillIn();
+      await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.getByRole('button', { name: 'View invoice' })).toBeEnabled());
+      expect(screen.queryByRole('link', { name: /Pay with/ })).not.toBeInTheDocument();
+    });
+
+    it('hides payment links and explains a lost connection after the order is saved', async () => {
+      open(shop(), ok({ orderNumber: '1042', total: 6000, orderToken: TOKEN }));
+      await fillIn();
+      await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
+      await screen.findByRole('link', { name: 'Pay with Venmo' });
+      await act(async () => {
+        vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+        window.dispatchEvent(new Event('offline'));
+      });
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(screen.getByRole('status')).toHaveTextContent('Your order is saved. Connect to the internet');
+      expect(screen.queryByRole('link', { name: /Pay with/ })).not.toBeInTheDocument();
+    });
   });
 
   it('offers only pickup when delivery is off', async () => {
@@ -337,7 +477,7 @@ describe('RequestPage for a drop (BK-02)', () => {
   const drop = { dropId: 'd1', name: 'Holiday pies', message: '', state: 'open' as const, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07', goods: [pie], photoUrl: '', featured: [], theme: null };
   const openDrop = (data: StorefrontData, submit: FakeReply = ok({ orderNumber: '1043', total: 6000, orderToken: 'D'.repeat(32) })) => {
     writeSessionJson(`cart:${SHOP}:drop`, [{ goodId: 'pie', qty: 2, itemNote: '' }]);
-    const mock = stubShop({ 'storefront.get': ok(data), 'order.submit': submit });
+    const mock = stubShop({ 'storefront.get': ok(data), 'order.submit': submit, 'invoice.get': ok(savedInvoice()) });
     renderWithProviders(
       <MemoryRouter initialEntries={['/request?drop=d1']}>
         <RequestRoutes />
@@ -358,9 +498,12 @@ describe('RequestPage for a drop (BK-02)', () => {
     await next();
     expect(screen.getByText(/Your order will not be fulfilled until full payment/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
+    const prompt = await screen.findByRole('dialog', { name: 'Payment required' });
+    await within(prompt).findByRole('link', { name: 'Pay with Venmo' });
+    await userEvent.click(within(prompt).getByRole('button', { name: 'View invoice' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Invoice' })).toBeInTheDocument();
     expect(screen.getByLabelText('Invoice address')).toHaveTextContent(`/#/i/${'D'.repeat(32)}`);
-    expect(screen.getByLabelText('Payment prompt')).toHaveTextContent('"paymentPrompt":true');
+    expect(screen.getByLabelText('Payment prompt')).not.toHaveTextContent('"paymentPrompt":true');
     expect(screen.queryByRole('heading', { name: 'Order sent' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Pay later' })).not.toBeInTheDocument();
     expect(sentRequests(mock).find((request) => request.action === 'order.submit')?.payload).toMatchObject({

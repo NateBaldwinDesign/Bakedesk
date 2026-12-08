@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type Ref } from 'react';
 import {
   Alert,
   Anchor,
@@ -8,6 +8,7 @@ import {
   NativeSelect,
   Progress,
   SegmentedControl,
+  Skeleton,
   Stack,
   Text,
   Textarea,
@@ -15,7 +16,7 @@ import {
   Title,
 } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, callShop } from '../api/client';
 import { APP_NAME, SHOP_ID } from '../config';
@@ -49,6 +50,9 @@ import { TestModeNotice } from './TestModeNotice';
 import { useCart } from './useCart';
 import classes from './Storefront.module.css';
 import { BakeryLoader } from '../components/BakeryLoader';
+import { CheckoutPaymentPrompt } from '../components/CheckoutPaymentPrompt';
+import { PaymentOptions } from '../components/PaymentOptions';
+import { invoiceQueryOptions, loadInvoice } from '../invoice/invoiceApi';
 
 const STEP_TITLES: Record<RequestStep, string> = {
   day: 'Choose a day',
@@ -97,6 +101,52 @@ export function RequestPage({ shopId }: { shopId: string }) {
   const [dropCart, setDropCart] = useCart(shopId, 'drop');
   const [cart, setCart] = dropId === null ? [requestCart, setRequestCart] : [dropCart, setDropCart];
   const [sent, setSent] = useState<{ result: OrderSubmitData; values: RequestValues } | null>(null);
+  const [promptOpen, setPromptOpen] = useState(false);
+  const [paymentPreview, setPaymentPreview] = useState<number | null>(null);
+  const action = useRef<HTMLButtonElement>(null);
+  const { online } = useNetwork();
+  const token = sent?.result.orderToken ?? '';
+  const invoice = useQuery({
+    ...invoiceQueryOptions(shopId, token),
+    enabled: token !== '',
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const [prepared] = await Promise.all([
+        loadInvoice(shopId, token, signal),
+        import('../invoice/InvoiceScreen'),
+      ]);
+      return prepared;
+    },
+  });
+  const prepared = invoice.data;
+  const amountDue = prepared?.amountDue;
+  const payable = prepared && prepared.order.invoiceSent && prepared.order.total !== null && prepared.order.total > 0
+    && typeof amountDue === 'number' && amountDue > 0
+    && prepared.order.status !== 'Canceled' && prepared.order.status !== 'Complete'
+    && !prepared.order.paymentOverdue && !prepared.order.customerMarkedPaid;
+  const showPrompt = promptOpen && online && (!prepared || Boolean(payable));
+  const viewInvoice = () => {
+    if (prepared) void navigate(`/#/i/${token}`, { replace: true });
+  };
+  const paymentDetails = invoice.error ? (
+    <Alert color={STATUS_COLOR.error} title="We couldn’t prepare your payment options" role="alert">
+      <Stack gap="sm">
+        <Text>{customerMessage(invoice.error)} Your order is saved; you do not need to place it again.</Text>
+        <Button variant="default" onClick={() => void invoice.refetch()} loading={invoice.isFetching}>
+          Try again
+        </Button>
+      </Stack>
+    </Alert>
+  ) : prepared ? (
+    payable && online ? <PaymentOptions invoice={prepared} amount={amountDue} /> : null
+  ) : (
+    <Stack gap="sm" role="status" aria-live="polite">
+      <Text>Preparing your payment options…</Text>
+      <Text size="sm" c="dimmed">The final amount and payment details will appear here.</Text>
+      <Skeleton height={44} />
+      <Skeleton height={44} />
+    </Stack>
+  );
   const drop = (dropId !== null && data?.drops?.find((candidate) => candidate.dropId === dropId && candidate.state === 'open')) || null;
 
   let body;
@@ -113,7 +163,30 @@ export function RequestPage({ shopId }: { shopId: string }) {
       </Stack>
     );
   } else if (sent) {
-    body = <Sent data={data} sent={sent.result} values={sent.values} drop={drop} />;
+    body = token ? (
+      <Stack gap="md">
+        <Title order={1}>Your invoice</Title>
+        <Text>Order {sent.result.orderNumber}</Text>
+        <Text>Your order will not be fulfilled until full payment is received and verified.</Text>
+        {!online && (
+          <Alert color={STATUS_COLOR.warning} title="You’re offline" role="status">
+            Your order is saved. Connect to the internet to prepare your payment options.
+          </Alert>
+        )}
+        {!showPrompt && paymentDetails}
+        {payable && online && (
+          <Button variant="light" onClick={() => {
+            setPaymentPreview(amountDue);
+            setPromptOpen(true);
+          }} w="fit-content">
+            Payment options
+          </Button>
+        )}
+        <Button ref={action} onClick={viewInvoice} disabled={!prepared} variant="subtle" w="fit-content">
+          View invoice
+        </Button>
+      </Stack>
+    ) : <Sent data={data} sent={sent.result} values={sent.values} drop={drop} />;
   } else if (data.shop.paused) {
     body = (
       <Stack gap="md">
@@ -150,13 +223,16 @@ export function RequestPage({ shopId }: { shopId: string }) {
         drop={drop}
         cart={cart}
         liveChecked={liveChecked}
+        submitRef={action}
+        onPlacing={(amount) => {
+          setPaymentPreview(amount);
+          setPromptOpen(true);
+        }}
+        onFailure={() => setPromptOpen(false)}
         onSent={(result, values) => {
           setCart([]);
-          if (result.orderToken) {
-            void navigate(`/#/i/${result.orderToken}`, { replace: true, state: { paymentPrompt: true } });
-          } else {
-            setSent({ result, values });
-          }
+          setSent({ result, values });
+          if (!result.orderToken || result.total === null || result.total <= 0) setPromptOpen(false);
         }}
       />
     );
@@ -170,6 +246,20 @@ export function RequestPage({ shopId }: { shopId: string }) {
         {body}
       </Stack>
       <StorefrontFooter name={data?.shop.name ?? APP_NAME} />
+      {paymentPreview !== null && (
+        <CheckoutPaymentPrompt
+          opened={showPrompt}
+          onClose={() => setPromptOpen(false)}
+          onExit={() => action.current?.focus()}
+          onViewInvoice={viewInvoice}
+          canViewInvoice={Boolean(prepared)}
+          estimated={sent === null}
+          amount={prepared?.amountDue ?? sent?.result.total ?? paymentPreview}
+          dueDate={prepared ? prepared.order.paymentDueDate : undefined}
+        >
+          {paymentDetails}
+        </CheckoutPaymentPrompt>
+      )}
     </>
   );
 }
@@ -211,6 +301,9 @@ function RequestForm({
   cart,
   liveChecked,
   onSent,
+  onPlacing,
+  onFailure,
+  submitRef,
 }: {
   shopId: string;
   data: StorefrontData;
@@ -220,6 +313,9 @@ function RequestForm({
   /** False while only a saved copy of the menu is showing; sending waits for the live one. */
   liveChecked: boolean;
   onSent: (result: OrderSubmitData, values: RequestValues) => void;
+  onPlacing: (amount: number) => void;
+  onFailure: () => void;
+  submitRef: Ref<HTMLButtonElement>;
 }) {
   const { ordering } = data;
   const queryClient = useQueryClient();
@@ -245,6 +341,7 @@ function RequestForm({
       ).data,
     onSuccess: (result) => onSent(result, values),
     onError: (failure) => {
+      onFailure();
       if (failure instanceof ApiError && (failure.code === 'CONFLICT' || failure.code === 'UNAVAILABLE_DATE')) {
         void queryClient.invalidateQueries({ queryKey: storefrontKey(shopId) });
         if (failure.code === 'UNAVAILABLE_DATE') setStepIndex(0);
@@ -433,7 +530,7 @@ function RequestForm({
           <Text fw={600}>
             {estimate.needsBaker || estimate.total <= 0
               ? 'The baker will confirm the price before asking you to pay.'
-              : 'Your order will not be fulfilled until full payment is received and verified. Choose a payment method on the next screen.'}
+              : 'Your order will not be fulfilled until full payment is received and verified. Choose a payment method after placing your order.'}
           </Text>
           {values.dueDate && (
             <Text size="sm">
@@ -468,8 +565,11 @@ function RequestForm({
           )}
           {step === 'review' ? (
             <Button
+              ref={submitRef}
               onClick={() => {
+                if (submit.isPending) return;
                 setProblem(null);
+                if (!estimate.needsBaker && estimate.total > 0) onPlacing(estimate.total);
                 submit.mutate();
               }}
               loading={submit.isPending}

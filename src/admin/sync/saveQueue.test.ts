@@ -53,6 +53,42 @@ beforeEach(() => {
 afterEach(() => localStorage.clear());
 
 describe('the save list', () => {
+  it('says when a change saved but its customer email didn’t go out, and keeps what it emails on the device (D-188)', async () => {
+    const { queue, answers, setOnline } = setup();
+    const notices: unknown[] = [];
+    queue.onEmailProblem((notice) => notices.push(notice));
+    setOnline(false);
+    queue.add(SHOP, { ...change('pay'), emailed: 'a receipt for order 2026-0008' });
+    queue.add(SHOP, change('no email'));
+    await flush();
+    const reopened = setup();
+    expect(reopened.queue.status(SHOP).pending[0]?.emailed).toBe('a receipt for order 2026-0008');
+
+    setOnline(true);
+    answers.push(
+      () => Promise.resolve({ serverTime: '2026-05-01T10:00:00.000Z', data: { saved: true, email: 'limit' } }),
+      () => Promise.resolve({ serverTime: '2026-05-01T10:00:00.000Z', data: { email: 'failed' } }),
+    );
+    queue.resume(SHOP);
+    await flush();
+    // Only a change that emails says so; the second one has no `emailed`.
+    expect(notices).toEqual([{ shopId: SHOP, emailed: 'a receipt for order 2026-0008', problem: 'limit' }]);
+  });
+
+  it('stays quiet when the email went out or was off', async () => {
+    const { queue, answers } = setup();
+    const notices: unknown[] = [];
+    queue.onEmailProblem((notice) => notices.push(notice));
+    answers.push(
+      () => Promise.resolve({ serverTime: '2026-05-01T10:00:00.000Z', data: { email: 'sent' } }),
+      () => Promise.resolve({ serverTime: '2026-05-01T10:00:00.000Z', data: { email: 'off' } }),
+    );
+    queue.add(SHOP, { ...change('a'), emailed: 'the invoice for order 1' });
+    queue.add(SHOP, { ...change('b'), emailed: 'the invoice for order 2' });
+    await flush();
+    expect(notices).toEqual([]);
+  });
+
   it('sends changes one at a time, in order, and empties when done', async () => {
     const { queue, sent } = setup();
     const settled: string[] = [];

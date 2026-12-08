@@ -23,6 +23,8 @@ export interface InstantChange {
   items: string[];
   /** The first patch's data is what the baker was looking at, so its load time is sent for the conflict check. */
   patches: CachePatch[];
+  /** Set when the change emails the customer, such as "a receipt for order 2026-0008" (D-188). */
+  emailed?: string;
 }
 
 /** Returns `save(change)`: shows the change at once, then sends it in the background. */
@@ -46,6 +48,7 @@ export function useInstantSave(shopId: string) {
         label: change.label,
         items: change.items,
         ...(readAt ? { readAt } : {}),
+        ...(change.emailed ? { emailed: change.emailed } : {}),
       });
     },
     [client, shopId],

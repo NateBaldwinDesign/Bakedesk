@@ -5,15 +5,10 @@ import { ApiError } from '../../api/client';
 import {
   editorDataSchema,
   orderDetailSchema,
-  ordersAddPaymentDataSchema,
   ordersDeleteTestsDataSchema,
   ordersListDataSchema,
   ordersSaveDataSchema,
-  orderStatusDataSchema,
-  type OrdersAddPaymentPayload,
   type EmailResult,
-  type OrdersPaymentNotReceivedPayload,
-  type OrdersSendInvoicePayload,
   type OrdersListData,
   type OrdersSavePayload,
   type OrderView,
@@ -82,18 +77,6 @@ export function useEditorData(shopId: string, orderId: string) {
 
 export async function saveOrder(shopId: string, payload: OrdersSavePayload) {
   return (await adminCall(shopId, 'orders.save', { schema: ordersSaveDataSchema, payload })).data;
-}
-
-export async function addPayment(shopId: string, payload: OrdersAddPaymentPayload) {
-  return (await adminCall(shopId, 'orders.addPayment', { schema: ordersAddPaymentDataSchema, payload })).data;
-}
-
-export async function sendInvoice(shopId: string, payload: OrdersSendInvoicePayload) {
-  return (await adminCall(shopId, 'orders.sendInvoice', { schema: orderStatusDataSchema, payload })).data;
-}
-
-export async function paymentNotReceived(shopId: string, payload: OrdersPaymentNotReceivedPayload) {
-  return (await adminCall(shopId, 'orders.paymentNotReceived', { schema: orderStatusDataSchema, payload })).data;
 }
 
 /** What to add to the notice about the customer email. Older shop scripts don't say, which reads as 'off'. */

@@ -52,6 +52,35 @@ describe('the conflict check', () => {
     expect(save({ seenAt: '2000-01-01T00:00:00.000Z', payload: { tag: { tagId, name: 'C', active: true } } }).ok).toBe(true);
   });
 
+  it.each(['orders.sendInvoice', 'orders.paymentNotReceived'])(
+    'refuses a %s retry after the first try saved, so the customer gets one email (D-188)',
+    async (action) => {
+      const { env, token } = await signedInShop();
+      env.tabs.appendRows('Orders', [
+        {
+          order_id: 'o1',
+          order_number: '2026-0001',
+          status: 'Request',
+          customer_name: 'Ada',
+          customer_email: 'ada@example.com',
+          total: '30.00',
+          customer_marked_paid_at: '2026-11-29T10:00:00Z',
+          updated_at: '2026-11-29T10:00:00Z',
+        },
+      ]);
+      const { handleRequest } = await import('./Main');
+      const send = () =>
+        handleRequest(
+          JSON.stringify({ action, token, seenAt: '2026-11-30T00:00:00.000Z', payload: { orderId: 'o1', email: true, siteUrl: 'https://x.example/' } }),
+          env,
+        );
+      expect(send().ok).toBe(true);
+      const retry = send();
+      expect(!retry.ok && retry.error.code).toBe('CONFLICT');
+      expect(env.mailbox).toHaveLength(1);
+    },
+  );
+
   it('asks for sign-in before saying anything about the item', async () => {
     const { env, tagId } = await shopWithTag();
     const { handleRequest } = await import('./Main');

@@ -5,6 +5,7 @@ import { AppProviders, createQueryClient } from '../../AppProviders';
 import { callShop } from '../../api/client';
 import { z } from 'zod';
 import { showSaved } from '../../components/savedToast';
+import { saveQueue, type EmailProblemNotice } from '../sync/saveQueue';
 import { LiveUpdates } from './LiveUpdates';
 
 const SHOP = `AKfycb${'a'.repeat(60)}`;
@@ -149,5 +150,27 @@ describe('LiveUpdates (D-114)', () => {
     expect(invalidate).not.toHaveBeenCalled();
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();
     expect(Object.keys(window.localStorage).some((key) => key.endsWith('shop-changed'))).toBe(true);
+  });
+});
+
+describe('email problems on the save list (D-188)', () => {
+  it.each(['light', 'dark'] as const)('shows a warning that stays until closed, in %s mode', async (colorScheme) => {
+    stubStorefront();
+    let hear: (notice: EmailProblemNotice) => void = () => {};
+    vi.spyOn(saveQueue, 'onEmailProblem').mockImplementation((listener) => {
+      hear = listener;
+      return () => {};
+    });
+    renderApp(colorScheme);
+
+    act(() => hear({ shopId: OTHER_SHOP, emailed: 'the invoice for order 2026-0001', problem: 'failed' }));
+    act(() => hear({ shopId: SHOP, emailed: 'a receipt for order 2026-0008', problem: 'limit' }));
+    expect(await screen.findByText('Email didn’t go out')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'The change saved, but Gmail’s daily email limit is reached, so a receipt for order 2026-0008 wasn’t emailed. Try Text the link instead.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/order 2026-0001/)).not.toBeInTheDocument();
   });
 });

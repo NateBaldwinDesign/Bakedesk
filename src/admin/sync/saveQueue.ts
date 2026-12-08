@@ -16,8 +16,26 @@ const changeSchema = z.object({
   /** The items it changes, such as `orders:o12`, so the device's own earlier changes don't look like conflicts. */
   items: z.array(z.string()),
   seenAt: z.string().optional(),
+  /** What the change emails the customer, such as "a receipt for order 2026-0008", for the email problem notice (D-188). */
+  emailed: z.string().optional(),
 });
 export type QueuedChange = z.infer<typeof changeSchema>;
+
+/** The shop saved the change, but its customer email didn't go out (D-188). */
+export const EMAIL_PROBLEMS = ['noAddress', 'limit', 'failed'] as const;
+export type EmailProblem = (typeof EMAIL_PROBLEMS)[number];
+
+export interface EmailProblemNotice {
+  shopId: string;
+  /** What the email was, from the queued change. */
+  emailed: string;
+  problem: EmailProblem;
+}
+
+function emailProblemIn(data: unknown): EmailProblem | undefined {
+  if (typeof data !== 'object' || data === null || !('email' in data)) return undefined;
+  return EMAIL_PROBLEMS.find((problem) => problem === data.email);
+}
 
 const failedSchema = changeSchema.extend({ message: z.string(), canRetry: z.boolean() });
 export type FailedChange = z.infer<typeof failedSchema>;
@@ -46,6 +64,8 @@ export interface NewChange {
   items: string[];
   /** When this device read the item (`dataUpdatedAt`, device clock). */
   readAt?: number;
+  /** Set when the change emails the customer: what the email is, such as "a receipt for order 2026-0008". */
+  emailed?: string;
 }
 
 export interface QueueDeps {
@@ -88,6 +108,7 @@ export function createSaveQueue(deps: QueueDeps) {
   const statusCache = new Map<string, { raw: string | null; phase: QueuePhase; status: QueueStatus }>();
   const listeners = new Set<() => void>();
   const settledListeners = new Set<(shopId: string) => void>();
+  const emailProblemListeners = new Set<(notice: EmailProblemNotice) => void>();
   const watched = new Set<string>();
 
   const load = (shopId: string): Saved => readJson(unsentKey(shopId), savedSchema) ?? EMPTY;
@@ -158,6 +179,11 @@ export function createSaveQueue(deps: QueueDeps) {
           pending: current.pending.filter((c) => c.id !== change.id),
           confirmed: { ...current.confirmed, ...Object.fromEntries(change.items.map((item) => [item, answer.serverTime])) },
         }));
+        const problem = change.emailed ? emailProblemIn(answer.data) : undefined;
+        if (change.emailed && problem) {
+          const notice = { shopId, emailed: change.emailed, problem };
+          [...emailProblemListeners].forEach((listener) => listener(notice));
+        }
         return 'next';
       } catch (thrown) {
         const error = thrown instanceof ApiError ? thrown : new ApiError('SERVER');
@@ -236,6 +262,7 @@ export function createSaveQueue(deps: QueueDeps) {
         label: change.label,
         items: change.items,
         ...(seenAt ? { seenAt } : {}),
+        ...(change.emailed ? { emailed: change.emailed } : {}),
       };
       store(shopId, (saved) => ({ ...saved, pending: [...saved.pending, queued] }));
       void run(shopId);
@@ -257,6 +284,7 @@ export function createSaveQueue(deps: QueueDeps) {
           label: change.label,
           items: change.items,
           ...(change.seenAt ? { seenAt: change.seenAt } : {}),
+          ...(change.emailed ? { emailed: change.emailed } : {}),
         };
         return { ...saved, failed: saved.failed.filter((c) => c.id !== id), pending: [...saved.pending, again] };
       });
@@ -301,6 +329,11 @@ export function createSaveQueue(deps: QueueDeps) {
     onSettled(listener: (shopId: string) => void): () => void {
       settledListeners.add(listener);
       return () => void settledListeners.delete(listener);
+    },
+    /** Hears when a change saved but its customer email didn't go out (D-188). */
+    onEmailProblem(listener: (notice: EmailProblemNotice) => void): () => void {
+      emailProblemListeners.add(listener);
+      return () => void emailProblemListeners.delete(listener);
     },
   };
 }

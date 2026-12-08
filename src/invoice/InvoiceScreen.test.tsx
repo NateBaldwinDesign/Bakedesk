@@ -278,12 +278,40 @@ describe('Customer order page (P5-T03)', () => {
     });
   });
 
-  it('shows the shop’s message when "I sent payment" is refused', async () => {
+  it('shows "I sent payment" as sent at once, and asks the browser to finish sending it (D-188)', async () => {
     const user = userEvent.setup();
-    show(ok(invoice()), { 'invoice.markSent': fail('RATE_LIMITED', 'Please wait a minute and try again.') });
+    const shop = show(ok(invoice()));
+    const calls: RequestInit[] = [];
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+      if ((JSON.parse(String(init.body)) as { action: string }).action !== 'invoice.markSent') return shop(url, init);
+      calls.push(init);
+      return new Promise(() => {});
+    });
     await user.click(await screen.findByRole('button', { name: 'I sent payment' }));
     await user.click(screen.getByRole('button', { name: 'Let them know' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Please wait a minute and try again.');
+    expect(await screen.findByText('We’re waiting for Crumb & Co to confirm your payment.')).toBeInTheDocument();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.keepalive).toBe(true);
+  });
+
+  it('goes back to the form with the shop’s message when "I sent payment" is refused', async () => {
+    const user = userEvent.setup();
+    show(ok(invoice()), { 'invoice.markSent': fail('BAD_REQUEST', 'There’s nothing to pay on this order right now.') });
+    await user.click(await screen.findByRole('button', { name: 'I sent payment' }));
+    await user.type(screen.getByLabelText('Note (optional)'), 'Sent from Ada L');
+    await user.click(screen.getByRole('button', { name: 'Let them know' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('There’s nothing to pay on this order right now.');
+    expect(screen.getByLabelText('Note (optional)')).toHaveValue('Sent from Ada L');
+    expect(screen.queryByText('We’re waiting for Crumb & Co to confirm your payment.')).not.toBeInTheDocument();
+  });
+
+  it('keeps showing it as sent when the shop already got the note', async () => {
+    const user = userEvent.setup();
+    show(ok(invoice()), { 'invoice.markSent': fail('RATE_LIMITED', 'Thanks, we already got your note.') });
+    await user.click(await screen.findByRole('button', { name: 'I sent payment' }));
+    await user.click(screen.getByRole('button', { name: 'Let them know' }));
+    await waitFor(() => expect(screen.getByText('We’re waiting for Crumb & Co to confirm your payment.')).toBeInTheDocument());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('cancels after asking, and shows the canceled order', async () => {

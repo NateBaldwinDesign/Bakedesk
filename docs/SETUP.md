@@ -84,6 +84,8 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 6. **Set up your Sheet.** After you sign in (below), tap **Set up my Sheet** on the Orders screen. Or, in Apps Script, choose `setup` in the function menu and click **Run**. It adds the tabs your shop needs (Settings, Goods, Orders and more), each with its header row, and fills Settings with starting values, such as your accent color `#A4462A`. Running it again is safe: it only adds what is missing and never changes or deletes what you have typed.
 
 **Updating the script later:**
+Script **0.85.0** sends customer emails in the background, so receipts, invoices and "payment hasn't arrived" notes no longer hold up the admin, and a retry never emails twice. After the 0.84.0 steps below are done: publish the site, paste the new script, click **Save**, then **Deploy > Manage deployments > Edit > New version > Deploy**, keeping the same URL. No `setup` run.
+
 Script **0.84.0** replaces review-before-payment. Customers can pay immediately; an order stays in **Requests** until you check your payment account and record the full amount. Only then is it **Open** and eligible for baking, delivery or completion. **I sent payment** is a claim, not a confirmed payment.
 
 1. In the current admin, turn on **Pause orders** before publishing either half of this update.

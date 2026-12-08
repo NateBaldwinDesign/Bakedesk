@@ -34,6 +34,22 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### SYNC-02 Customer emails send in the background - done locally
+- **Goal:** the admin can keep moving around while order actions that email the customer finish (D-188, updates D-134).
+- **Files:** `saveQueue.ts`, `useInstantSave.ts`, `LiveUpdates.tsx`, `OrderActions.tsx`, `ordersApi.ts`, `client.ts`, `InvoiceScreen.tsx`, script `Conflicts.ts`, and their tests.
+- **Acceptance met:** **Confirm payment received** with a receipt, **Send invoice** and **Payment hasn't arrived** change the order at once through the save list, also offline. Only a failed email shows a pop-up, which stays until closed. Script 0.85.0 refuses a retried invoice or not-received note, so it emails once. The customer's **Let them know** shows as reported at once, uses `keepalive`, and goes back to the form if refused.
+- **Human check:** on iPhone (Home Screen app), light and dark: confirm a payment with a receipt and move to another screen straight away; check the receipt arrives. Send an invoice offline, go back online, and check it sends once. On the customer's invoice in Safari, tap **Let them know** and close the tab at once; check the admin shows the report.
+- **Out of scope:** other customer buttons (Cancel my order, checkout), the order editor's **Email the customer the updated invoice** box.
+
+### PAY-CHECKOUT-02 Open payment immediately on the order screen - done locally
+- **Goal:** show payment-required feedback immediately on **Place order and pay**, without waiting for submission, redirecting, then loading the invoice.
+- **Spec files:** Sections 10, 11 and 14; D-184/D-185/D-187. Preserve K1/K2/K3/K14.
+- **Files:** request form, existing payment dialog, shared payment controls/invoice query, existing checkout tests and directly related docs.
+- **Acceptance met:** the dialog opens before either network reply and stays in place as preparation completes. Only authoritative accepted-order details enable payment links. The invoice and its page code prepare in the background; **View invoice** uses the prepared cache without a second initial fetch or prompt. Errors retain the form/cart or retry only the saved invoice. Closing while preparing does not duplicate the order or reopen the dialog. Existing paid-only fulfillment and fresh-payment guards remain.
+- **Verification:** deferred-response and cached-navigation regressions, invoice-only retry, pending dismissal, guarded-payment and offline tests; existing regular/drop/test/light/dark/non-default-accent coverage retained. Full verification recorded in the session report.
+- **Human check:** on iPhone Safari/Home Screen and desktop, light/dark and larger text, place a test order on a slow connection. Confirm the prompt appears immediately, methods fill in without a redirect, the invoice opens without another wait, and closing/reopening does not place another order. No real payment or browser/device test was run.
+- **Out of scope:** backend timing, APIs/contracts, payment integrations/policies, admin, packages/services, Google data, commit/push/deployment.
+
 ### PAY-CHECKOUT-01 Make payment the next checkout step - done locally
 - **Goal:** prevent an unpaid order from looking confirmed, and make full payment the clear next action.
 - **Spec files:** Sections 10, 11 and 14; D-184, D-185. Preserve K1/K2/K3/K14.

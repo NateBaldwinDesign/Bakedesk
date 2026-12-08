@@ -10,6 +10,9 @@ export function CheckoutPaymentPrompt({
   amount,
   dueDate,
   children,
+  estimated = false,
+  canViewInvoice = true,
+  onViewInvoice = onClose,
 }: {
   opened: boolean;
   onClose: () => void;
@@ -17,6 +20,9 @@ export function CheckoutPaymentPrompt({
   amount: number;
   dueDate: string | null | undefined;
   children: ReactNode;
+  estimated?: boolean;
+  canViewInvoice?: boolean;
+  onViewInvoice?: () => void;
 }) {
   return (
     <Drawer
@@ -30,12 +36,14 @@ export function CheckoutPaymentPrompt({
       closeButtonProps={{ 'aria-label': 'Close payment prompt' }}
     >
       <Stack gap="md" pb="env(safe-area-inset-bottom)">
-        <Title order={2}>Pay {formatCents(amount)} to confirm your order</Title>
+        <Title order={2}>
+          {estimated ? `Estimated amount: ${formatCents(amount)}` : `Pay ${formatCents(amount)} to confirm your order`}
+        </Title>
         <Text>Your order will not be fulfilled until full payment is received and verified.</Text>
         {dueDate && <Text fw={600}>Payment must be received by {longDate(dueDate)}.</Text>}
         {children}
         <Text size="sm">After sending payment, return to your invoice and choose “I sent payment” so the baker can check it.</Text>
-        <Button variant="subtle" onClick={onClose}>
+        <Button variant="subtle" onClick={onViewInvoice} disabled={!canViewInvoice}>
           View invoice
         </Button>
       </Stack>

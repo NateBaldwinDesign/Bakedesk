@@ -52,6 +52,8 @@ export interface CallOptions<T> {
   seenAt?: string;
   /** Sent by the save list (D-134): the list itself refreshes the screens once it has sent everything. */
   background?: boolean;
+  /** Lets the browser finish sending the request after the page closes; for short public actions only (D-188). */
+  keepalive?: boolean;
 }
 
 /** A successful signed-in call. The admin's `LiveUpdates` decides whether it was a save (D-114). */
@@ -76,7 +78,7 @@ export function onShopAnswer(listener: AnswerListener): () => void {
 }
 
 export async function callShop<T>(shopId: string, action: string, options: CallOptions<T>): Promise<ShopResult<T>> {
-  const { schema, payload, token, signal, seenAt, background = false, fetchImpl = fetch } = options;
+  const { schema, payload, token, signal, seenAt, background = false, keepalive = false, fetchImpl = fetch } = options;
   let response: Response;
   try {
     response = await fetchImpl(shopUrl(shopId), {
@@ -86,6 +88,7 @@ export async function callShop<T>(shopId: string, action: string, options: CallO
       redirect: 'follow',
       credentials: 'omit',
       signal,
+      ...(keepalive ? { keepalive } : {}),
     });
   } catch (error) {
     if (signal?.aborted) throw error;

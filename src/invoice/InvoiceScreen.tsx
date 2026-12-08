@@ -3,7 +3,7 @@
  * in the link is the key. Shows the order, what to pay and how, "I sent payment", and cancel while nothing is paid.
  */
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Anchor, Badge, Button, CopyButton, Divider, Group, NativeSelect, Stack, Text, Textarea, Title } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Divider, Group, NativeSelect, Stack, Text, Textarea, Title } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
@@ -15,15 +15,15 @@ import { ShopBrand, brandOf } from '../components/ShopBrand';
 import { StandalonePage } from '../components/StandalonePage';
 import { clockTime, longDate } from '../components/dates/formatDate';
 import { formatCents } from '../components/formatMoney';
-import { paymentLink, type LinkMethod } from '../logic/invoice';
+import { PaymentOptions } from '../components/PaymentOptions';
 import { INVOICE_TOKEN, invoiceDataSchema, type InvoiceData } from '../logic/invoiceContracts';
 import type { OrderStatus } from '../logic/model';
 import { PAYMENT_METHOD_LABELS, type PaymentMethod } from '../logic/orderContracts';
 import { saveShopTheme, useDropTheme } from '../theme/ShopThemeProvider';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { BakeryLoader } from '../components/BakeryLoader';
+import { invoiceKey, invoiceQueryOptions } from './invoiceApi';
 
-const invoiceKey = (shopId: string, token: string) => ['invoice', shopId, token];
 const CheckoutPaymentPrompt = lazy(async () => ({
   default: (await import('../components/CheckoutPaymentPrompt')).CheckoutPaymentPrompt,
 }));
@@ -48,9 +48,7 @@ const notFound = (failure: unknown) =>
 
 function useInvoice(shopId: string, token: string) {
   const query = useQuery({
-    queryKey: invoiceKey(shopId, token),
-    queryFn: async ({ signal }) =>
-      (await callShop(shopId, 'invoice.get', { schema: invoiceDataSchema, payload: { token }, signal })).data,
+    ...invoiceQueryOptions(shopId, token),
     retry: (failures, error) => !notFound(error) && failures < 1,
   });
   const theme = query.data?.theme;
@@ -61,8 +59,33 @@ function useInvoice(shopId: string, token: string) {
   return query;
 }
 
-/** "I sent payment" and "Cancel my order" both reply with the fresh order. */
-function useOrderAction(shopId: string, token: string, action: 'invoice.markSent' | 'invoice.cancel') {
+/**
+ * "I sent payment" shows as sent at once (D-188). The browser finishes sending it even if the customer closes the page,
+ * and the page goes back to the form with the shop's message if it didn't save. The shop's "we already got your note"
+ * means an earlier tap did save.
+ */
+function useMarkSent(shopId: string, token: string) {
+  const queryClient = useQueryClient();
+  const key = invoiceKey(shopId, token);
+  return useMutation({
+    mutationFn: async (extra: { method: PaymentMethod; note: string }) =>
+      (await callShop(shopId, 'invoice.markSent', { schema: invoiceDataSchema, payload: { token, ...extra }, keepalive: true })).data,
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const before = queryClient.getQueryData<InvoiceData>(key);
+      if (before) queryClient.setQueryData<InvoiceData>(key, { ...before, order: { ...before.order, customerMarkedPaid: true } });
+      return { before };
+    },
+    onSuccess: (fresh) => queryClient.setQueryData(key, fresh),
+    onError: (error, _extra, context) => {
+      if (error instanceof ApiError && error.code === 'RATE_LIMITED') return;
+      if (context?.before) queryClient.setQueryData(key, context.before);
+    },
+  });
+}
+
+/** "Cancel my order" replies with the fresh order. */
+function useOrderAction(shopId: string, token: string, action: 'invoice.cancel') {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (extra: Record<string, string>) =>
@@ -114,38 +137,12 @@ function Items({ invoice }: { invoice: InvoiceData }) {
   );
 }
 
-function PayWith({ method, handle, amount, note }: { method: LinkMethod; handle: string; amount: number; note: string }) {
-  const link = paymentLink(method, handle, amount, note);
-  const label = PAYMENT_METHOD_LABELS[method];
-  if (link) {
-    return (
-      <Button component="a" href={link} target="_blank" rel="noopener noreferrer" variant="light" fullWidth>
-        Pay with {label}
-      </Button>
-    );
-  }
-  return (
-    <Group justify="space-between" wrap="nowrap">
-      <Text style={{ overflowWrap: 'anywhere' }}>
-        {label}: <strong>{handle}</strong>
-      </Text>
-      <CopyButton value={handle}>
-        {({ copied, copy }) => (
-          <Button variant="subtle" onClick={copy} aria-label={`Copy the ${label} details`}>
-            {copied ? 'Copied' : 'Copy'}
-          </Button>
-        )}
-      </CopyButton>
-    </Group>
-  );
-}
-
 function MarkSent({ shopId, token, invoice }: { shopId: string; token: string; invoice: InvoiceData }) {
   const methods: PaymentMethod[] = [...invoice.paymentMethods.map((entry) => entry.method), 'cash', 'other'];
   const [open, setOpen] = useState(false);
   const [method, setMethod] = useState<PaymentMethod>(methods[0] ?? 'other');
   const [note, setNote] = useState('');
-  const send = useOrderAction(shopId, token, 'invoice.markSent');
+  const send = useMarkSent(shopId, token);
 
   if (invoice.order.customerMarkedPaid) {
     return (
@@ -191,7 +188,7 @@ function MarkSent({ shopId, token, invoice }: { shopId: string; token: string; i
         </Alert>
       )}
       <Group>
-        <Button type="submit" loading={send.isPending}>
+        <Button type="submit">
           Let them know
         </Button>
         <Button variant="subtle" onClick={() => setOpen(false)}>
@@ -199,39 +196,6 @@ function MarkSent({ shopId, token, invoice }: { shopId: string; token: string; i
         </Button>
       </Group>
     </Stack>
-  );
-}
-
-function PaymentOptions({ invoice, amount }: { invoice: InvoiceData; amount: number }) {
-  const note = `${invoice.shop.name} order ${invoice.order.orderNumber}`;
-  return (
-    <>
-      {invoice.paymentMethods.length > 0 || invoice.cashNote !== '' ? (
-        <>
-          {invoice.paymentMethods.length > 0 && (
-            <Text size="sm" c="dimmed">
-              Please add “{note}” to your payment.
-            </Text>
-          )}
-          {invoice.paymentMethods.map(({ method, handle }) => (
-            <PayWith key={method} method={method} handle={handle} amount={amount} note={note} />
-          ))}
-          {invoice.cashNote !== '' && (
-            <Stack gap={0}>
-              <Text fw={700}>Cash</Text>
-              <Text style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{invoice.cashNote}</Text>
-            </Stack>
-          )}
-        </>
-      ) : (
-        <Text>{invoice.shop.name} will let you know how to pay.</Text>
-      )}
-      {invoice.paymentNotes !== '' && (
-        <Text size="sm" style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
-          {invoice.paymentNotes}
-        </Text>
-      )}
-    </>
   );
 }
 

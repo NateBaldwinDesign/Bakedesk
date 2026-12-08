@@ -1,7 +1,14 @@
 # Changelog
 
+## Shop script 0.85.0 and site update
+
+- **Customer emails no longer hold you up.** **Confirm payment received** with **Email a receipt**, **Send invoice** and **Payment hasn't arrived** now change the order at once, like other quick saves, and work offline. The email goes out in the background. You only see a pop-up if an email didn't go out (no address, Gmail's daily limit, or a send problem); it stays until you close it (SYNC-02, D-188).
+- **I sent payment is instant for customers.** **Let them know** shows "Payment reported - awaiting verification" right away and finishes sending even if the customer closes the page. If the shop refuses it, the form comes back with the reason.
+- Paste the new script, then **Deploy > Manage deployments > Edit > New version > Deploy**, keeping the same URL. No `setup` run, new permission or package. The new script makes sure a retried invoice or "payment hasn't arrived" note is never emailed twice.
+
 ## Site update
 
+- **Payment prompt opens immediately.** Pressing **Place order and pay** opens the dialog on the order screen while the order and invoice are prepared in the background. Payment links fill in with the accepted order's final amount and reference. **View invoice** uses the prepared invoice instead of starting another loading step; retrying payment preparation never places another order. No script update or payment-policy change (PAY-CHECKOUT-02, D-187).
 - **Checkout goes straight to payment.** **Place order and pay** opens the private invoice and its **Payment required** prompt, with the amount, deadline and configured payment methods. **View invoice** only closes the prompt; it does not confirm payment. Payment stays above pickup and items, and unpaid invoices no longer say **Order received**. No new script update, service or payment integration (PAY-CHECKOUT-01, D-185).
 - **The test code stays in the address again.** When you open your test link, `?test=` and the code now stay in the address bar, even on the request form, so it's clear you're on a test page. **Leave test mode** removes it. Don't share an address copied while testing; if you do, make a new test link on the Drops screen (TEST-02).
 

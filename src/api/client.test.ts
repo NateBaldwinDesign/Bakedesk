@@ -25,6 +25,15 @@ describe('callShop', () => {
     expect(JSON.parse(init.body as string)).toEqual({ action: 'ping', token: 'secret' });
   });
 
+  it('asks the browser to finish sending only when told to (D-188)', async () => {
+    const fetchImpl = vi.fn(async () => json(okEnvelope({})));
+    await callShop(SHOP, 'invoice.markSent', { schema: z.unknown(), fetchImpl, keepalive: true });
+    await callShop(SHOP, 'invoice.get', { schema: z.unknown(), fetchImpl });
+    const inits = fetchImpl.mock.calls.map((call) => (call as unknown as [string, RequestInit])[1]);
+    expect(inits[0]?.keepalive).toBe(true);
+    expect(inits[1]).not.toHaveProperty('keepalive');
+  });
+
   it('turns a shop error into an ApiError with its code', async () => {
     const fetchImpl = vi.fn(async () =>
       json({ ok: false, error: { code: 'UNAUTHORIZED', message: 'Session expired' }, version: '0.1.0' }),

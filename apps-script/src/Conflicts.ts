@@ -28,6 +28,9 @@ export const CONFLICT_GUARDS: Readonly<Record<string, ConflictGuard>> = {
   'orders.setStatus': top('Orders', 'order_id', 'orderId'),
   'orders.addPayment': top('Orders', 'order_id', 'orderId'),
   'orders.deletePayment': top('Orders', 'order_id', 'orderId'),
+  // These email the customer, so a retry after a lost answer mustn't send the email twice (D-188).
+  'orders.sendInvoice': top('Orders', 'order_id', 'orderId'),
+  'orders.paymentNotReceived': top('Orders', 'order_id', 'orderId'),
   'orders.markReminded': top('Orders', 'order_id', 'orderId'),
   'drops.save': top('Drops', 'drop_id', 'dropId'),
   'messages.answer': top('Messages', 'message_id', 'messageId'),
