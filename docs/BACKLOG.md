@@ -34,6 +34,16 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### UI-NAV-SELECT-01 Make the selected mobile tab clearer - done locally
+- **Goal:** show selection across the whole button, even with a muted shop accent.
+- **Spec files:** Sections 11, 14 and 15.
+- **Skills:** mantine-ui, theming-and-color, ios-pwa-check, frontend-design, ui-ux-pro-max, release-and-report.
+- **Files:** `AdminShell.module.css`, `AdminShell.test.tsx`, this card.
+- **Acceptance met:** the current phone tab has a rounded accent-tint background and matching secondary-button text color. Layout, tap targets, badges, safe areas and desktop navigation stay unchanged.
+- **Assumption:** reuse the existing secondary-button colors rather than introduce new colors or change theme generation.
+- **Verification:** background regression failed before the fix; all 18 shell tests and `npm run verify` passed (179 files, 2,391 tests). Selection follows nested routes in light/dark with a muted gray accent. Existing lint and build warnings remain.
+- **Human check:** on iPhone Safari and the Home Screen app, switch tabs using a muted accent in light/dark mode and larger text; confirm the whole selected button is clearly highlighted. No browser/device testing, push or deployment performed.
+
 ### INV-HEADER-02 Correct invoice header spacing and logo position - done locally
 - **Goal:** the highlighted invoice header stack has a `3rem` gap, and the logo link sits in a full-width flex wrapper aligned from the email Logo position setting.
 - **Spec files:** Sections 10.2, 10.4 and 14; D-109, D-179, D-181.
@@ -45,16 +55,6 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Release:** publish the site and redeploy script 0.91.2 at its existing URL; no setup, new package, permission or data migration. Committed at the owner's request; no push, deployment or browser/device test was performed.
 - **Human check:** after publishing both updates, save Left then Center under Emails > Logo position. Open an existing invoice on desktop and iPhone Safari/Home Screen in light and dark mode; compare its logo position with the email header, check the 3rem spacing and tap the logo to return to the storefront.
 - **Dependencies:** INV-HEADER-01 and EM-03, already done.
-
-### UI-NAV-SELECT-01 Make the selected mobile tab clearer - done locally
-- **Goal:** show selection across the whole button, even with a muted shop accent.
-- **Spec files:** Sections 11, 14 and 15.
-- **Skills:** mantine-ui, theming-and-color, ios-pwa-check, frontend-design, ui-ux-pro-max, release-and-report.
-- **Files:** `AdminShell.module.css`, `AdminShell.test.tsx`, this card.
-- **Acceptance met:** the current phone tab has a rounded accent-tint background and matching secondary-button text color. Layout, tap targets, badges, safe areas and desktop navigation stay unchanged.
-- **Assumption:** reuse the existing secondary-button colors rather than introduce new colors or change theme generation.
-- **Verification:** background regression failed before the fix; all 18 shell tests and `npm run verify` passed (179 files, 2,391 tests). Selection follows nested routes in light/dark with a muted gray accent. Existing lint and build warnings remain.
-- **Human check:** on iPhone Safari and the Home Screen app, switch tabs using a muted accent in light/dark mode and larger text; confirm the whole selected button is clearly highlighted. No browser/device testing, push or deployment performed.
 
 ### PAY-NOTES-01 Keep payment notes visible and include them in related emails - done locally
 - **Goal:** customer payment reports and baker payment confirmations keep their optional notes visible on the order and in the related email body.
