@@ -1,5 +1,9 @@
 # Changelog
 
+## Site update
+
+- **Add-ons look like part of the good's list.** In the good panel, each add-on now shows like a box item, with its photo, name and a tap to see more, set in behind a **+** so it reads as an extra. A free gift sits under an **Add-on** heading marked **Free**; optional add-ons keep their tick box. On a box, add-ons come right after **In this box**, and **Ingredients** moves to the very bottom, below the note. Site only; no script update (ADDON-03, D-193).
+
 ## Shop script 0.90.0 and site update
 
 - **Customer notes are your choice for each good.** In **Goods > edit a good > Sale settings**, turn on **Allow customer notes** only for goods that accept them. It is off for all existing and new goods by default, including boxes. Customers otherwise see no **Note for the baker** field. Past orders and the separate order-level notes are unchanged (GOOD-NOTES-01, D-194).

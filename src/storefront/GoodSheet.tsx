@@ -1,13 +1,13 @@
 /**
  * One good in the side panel (BK-08, SF-R09): photo, price, tags, description, when it's offered (not for a drop's
  * good: the drop hero already gives its dates), how many are left, allergens and ingredient names, then its quantity
- * and note, with "Add to order" fixed at the bottom. A box lists what's in it, with its ingredients below the list;
- * each item opens a preview with Back to box (BOX-03). Loaded only when a customer opens a good, so the
- * form parts stay out of the storefront's first load.
+ * and note, with "Add to order" fixed at the bottom. A box lists what's in it, then its add-ons, quantity and note,
+ * with its ingredients last; each item and add-on opens a preview with a Back button (BOX-03, ADDON-03). Loaded only
+ * when a customer opens a good, so the form parts stay out of the storefront's first load.
  */
-import { useState, type ReactNode } from 'react';
-import { Accordion, AspectRatio, Badge, Button, Checkbox, Group, Image, NumberInput, Stack, Text, Textarea, ThemeIcon, Title, UnstyledButton } from '@mantine/core';
-import { IconArrowLeft, IconChevronRight, IconGift } from '@tabler/icons-react';
+import { useId, useState, type ReactNode } from 'react';
+import { Accordion, AspectRatio, Badge, Button, Checkbox, Group, Image, NumberInput, Stack, Text, Textarea, Title, UnstyledButton } from '@mantine/core';
+import { IconArrowLeft, IconChevronRight, IconGift, IconPlus } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import { SidePanel } from '../components/SidePanel';
 import { formatCents } from '../components/formatMoney';
@@ -45,87 +45,113 @@ function tagNamesOf(tagIds: readonly string[], data: StorefrontData): string[] {
   return tagIds.flatMap((tagId) => names.get(tagId) ?? []);
 }
 
-/** Free gifts that come with every one ordered (ADDON-02): no tick box, since customers can't take them off. */
-function IncludedGifts({ gifts }: { gifts: readonly PublicAddOn[] }) {
+/** The price line under an add-on's name. */
+function addOnPriceText(addOn: PublicAddOn): string {
+  if (addOnSoldOut(addOn)) return 'Sold out';
+  return addOn.price === 0 ? 'Free' : `+${formatCents(addOn.price)} each`;
+}
+
+/** One add-on, drawn like a box item but set in behind a plus so it reads as an extra, not part of the good (ADDON-03). */
+function AddOnRow({ addOn, onOpen, priced, children }: { addOn: PublicAddOn; onOpen: (addOnId: string) => void; priced: boolean; children?: ReactNode }) {
   return (
-    <Stack gap="xs" component="section" aria-label="Free gift included">
-      {gifts.map((gift) => (
-        <Group key={gift.addOnId} gap="sm" wrap="nowrap" align="flex-start">
-          <ThemeIcon variant="light" size="lg" radius="xl" aria-hidden>
-            <IconGift size={20} />
-          </ThemeIcon>
-          <Stack gap={2} miw={0} flex={1}>
-            <Text fw={600} className={classes.wrap}>
-              Free gift: {gift.name}
+    <Group gap="xs" wrap="nowrap">
+      <IconPlus size={20} aria-hidden className={classes.addOnPlus} />
+      {children}
+      <UnstyledButton className={classes.boxItem} flex={1} miw={0} onClick={() => onOpen(addOn.addOnId)}>
+        <Group gap="sm" wrap="nowrap">
+          {addOn.imageUrl ? (
+            <Image src={photoAtWidth(addOn.imageUrl, PHOTO_WIDTH.thumb)} alt="" w={56} h={56} fit="cover" radius="md" flex="none" loading="lazy" />
+          ) : (
+            <GoodPhotoStandIn kind={goodIconKind('', addOn.name)} iconSize={28} w={56} h={56} flex="none" className={classes.thumbStandIn} />
+          )}
+          <Stack gap={0} className={classes.boxItemName}>
+            <Text fw={600} inherit>
+              {addOn.name}
             </Text>
-            <Text size="sm" c="dimmed">
-              Included with every one you order, on us.
-            </Text>
-            {gift.description && (
-              <Text size="sm" className={classes.prose}>
-                {gift.description}
+            {priced && (
+              <Text size="sm" c="dimmed">
+                {addOnPriceText(addOn)}
               </Text>
             )}
           </Stack>
-          {gift.imageUrl && (
-            <Image src={photoAtWidth(gift.imageUrl, PHOTO_WIDTH.thumb)} alt="" w={48} h={48} fit="cover" radius="sm" flex="none" loading="lazy" />
-          )}
+          <IconChevronRight size={20} aria-hidden />
         </Group>
+      </UnstyledButton>
+    </Group>
+  );
+}
+
+/** Free gifts that come with every one ordered (ADDON-02): no tick box, since customers can't take them off. */
+function IncludedGifts({ gifts, onOpen }: { gifts: readonly PublicAddOn[]; onOpen: (addOnId: string) => void }) {
+  const headingId = useId();
+  return (
+    <Stack gap="xs" component="section" aria-labelledby={headingId}>
+      <Group gap="xs">
+        <Title order={3} size="h5" id={headingId}>
+          {gifts.length > 1 ? 'Add-ons' : 'Add-on'}
+        </Title>
+        <Badge variant="light" leftSection={<IconGift size={14} aria-hidden />}>
+          Free
+        </Badge>
+      </Group>
+      {gifts.map((gift) => (
+        <AddOnRow key={gift.addOnId} addOn={gift} onOpen={onOpen} priced={false} />
       ))}
     </Stack>
   );
 }
 
-/** The add-ons a good offers, as tick boxes (ADDON-01). Each is charged for every one of the good ordered. */
+/** The add-ons a good offers, each with a tick box (ADDON-01). Each is charged for every one of the good ordered. */
 function AddOnChoices({
   addOns,
-  data,
   value,
   onChange,
+  onOpen,
 }: {
   addOns: readonly PublicAddOn[];
-  data: StorefrontData;
   value: string[];
   onChange: (ids: string[]) => void;
+  onOpen: (addOnId: string) => void;
 }) {
   return (
-    <Checkbox.Group label="Add-ons (optional)" description="Each add-on is added to every one you order." value={value} onChange={onChange}>
-      <Stack gap="md" mt="xs">
-        {addOns.map((addOn) => {
-          const soldOut = addOnSoldOut(addOn);
-          const tags = tagNamesOf(addOn.tagIds, data);
-          return (
-            <Group key={addOn.addOnId} gap="sm" wrap="nowrap" align="flex-start">
-              <Checkbox
-                value={addOn.addOnId}
-                disabled={soldOut}
-                miw={0}
-                flex={1}
-                label={<span className={classes.wrap}>+ {addOn.name}</span>}
-                description={
-                  <Stack gap={4} component="span">
-                    <span>{soldOut ? 'Sold out' : addOn.price === 0 ? 'Free' : `+${formatCents(addOn.price)} each`}</span>
-                    {addOn.description && <span className={classes.prose}>{addOn.description}</span>}
-                    {tags.length > 0 && (
-                      <Group gap={4} component="span" aria-label={`Tags for ${addOn.name}`}>
-                        {tags.map((name) => (
-                          <Badge key={name} variant="outline" size="sm" component="span">
-                            {name}
-                          </Badge>
-                        ))}
-                      </Group>
-                    )}
-                  </Stack>
-                }
-              />
-              {addOn.imageUrl && (
-                <Image src={photoAtWidth(addOn.imageUrl, PHOTO_WIDTH.thumb)} alt="" w={48} h={48} fit="cover" radius="sm" flex="none" loading="lazy" />
-              )}
-            </Group>
-          );
-        })}
+    <Checkbox.Group
+      label={
+        <Title order={3} size="h5" component="span">
+          Add-ons (optional)
+        </Title>
+      }
+      description="Each add-on is added to every one you order."
+      value={value}
+      onChange={onChange}
+    >
+      <Stack gap="xs" mt="xs">
+        {addOns.map((addOn) => (
+          <AddOnRow key={addOn.addOnId} addOn={addOn} onOpen={onOpen} priced>
+            <Checkbox value={addOn.addOnId} disabled={addOnSoldOut(addOn)} aria-label={`${addOn.name}, ${addOnPriceText(addOn)}`} />
+          </AddOnRow>
+        ))}
       </Stack>
     </Checkbox.Group>
+  );
+}
+
+/** One add-on to look at only: its photo, price, tags and description; choosing stays on the good. */
+function AddOnPreview({ addOn, data }: { addOn: PublicAddOn; data: StorefrontData }) {
+  return (
+    <Stack gap="md">
+      <AspectRatio ratio={4 / 3}>
+        {addOn.imageUrl ? (
+          <Image src={addOn.imageUrl} alt={addOn.name} radius="md" />
+        ) : (
+          <GoodPhotoStandIn kind={goodIconKind('', addOn.name)} iconSize={80} className={classes.panelStandIn} />
+        )}
+      </AspectRatio>
+      <Text fw={600} size="lg">
+        {addOn.included ? 'Free gift, included with every one' : addOnPriceText(addOn)}
+      </Text>
+      <Tags names={tagNamesOf(addOn.tagIds, data)} />
+      {addOn.description && <Text className={classes.prose}>{addOn.description}</Text>}
+    </Stack>
   );
 }
 
@@ -308,6 +334,24 @@ function GoodPanel({
   );
 
   // The box's quantity and note are kept while a customer looks inside it.
+  const backLabel = isBox ? 'Back to box' : `Back to ${good.name}`;
+  const addOnPreview = good.addOns.find((addOn) => addOn.addOnId === previewId);
+  if (addOnPreview) {
+    return (
+      <SidePanel
+        opened={opened}
+        onClose={onClose}
+        title={addOnPreview.name}
+        footer={
+          <Button onClick={() => setPreviewId(null)} fullWidth size="lg" variant="default" leftSection={<IconArrowLeft size={20} aria-hidden />}>
+            {backLabel}
+          </Button>
+        }
+      >
+        <AddOnPreview addOn={addOnPreview} data={data} />
+      </SidePanel>
+    );
+  }
   const preview = good.boxContents.find((item) => item.goodId === previewId);
   if (preview) {
     return (
@@ -325,6 +369,13 @@ function GoodPanel({
       </SidePanel>
     );
   }
+
+  const addOnSections = (gifts.length > 0 || choices.length > 0) && (
+    <>
+      {gifts.length > 0 && <IncludedGifts gifts={gifts} onOpen={setPreviewId} />}
+      {choices.length > 0 && <AddOnChoices addOns={choices} value={addOnIds} onChange={setAddOnIds} onOpen={setPreviewId} />}
+    </>
+  );
 
   return (
     <SidePanel opened={opened} onClose={onClose} title={good.name} footer={footer}>
@@ -358,36 +409,40 @@ function GoodPanel({
         {isBox && (
           <Stack gap="md">
             <BoxContents items={good.boxContents} onOpen={setPreviewId} />
-            <Ingredients names={good.ingredients} />
+            {!reason && addOnSections}
           </Stack>
         )}
-        {!reason && (
+        {(!reason || isBox) && (
           <Stack gap="md">
-            <NumberInput
-              label={good.unitLabel.trim() ? `How many (${good.unitLabel.trim()})` : 'How many'}
-              description={rules.step > 1 ? `In steps of ${rules.step}` : undefined}
-              min={rules.min}
-              max={rules.max ?? undefined}
-              step={rules.step}
-              allowDecimal={false}
-              allowNegative={false}
-              value={qty}
-              onChange={(value) => setQty(typeof value === 'number' ? value : Number.NaN)}
-              onBlur={() => setQty((current) => snapQty(current, rules))}
-            />
-            {good.allowCustomerNotes === true && (
-              <Textarea
-                label="Note for the baker (optional)"
-                placeholder="For example: “Happy birthday, Sam” on top"
-                autosize
-                minRows={2}
-                maxLength={NOTE_MAX}
-                value={note}
-                onChange={(event) => setNote(event.currentTarget.value)}
-              />
+            {!reason && (
+              <>
+                <NumberInput
+                  label={good.unitLabel.trim() ? `How many (${good.unitLabel.trim()})` : 'How many'}
+                  description={rules.step > 1 ? `In steps of ${rules.step}` : undefined}
+                  min={rules.min}
+                  max={rules.max ?? undefined}
+                  step={rules.step}
+                  allowDecimal={false}
+                  allowNegative={false}
+                  value={qty}
+                  onChange={(value) => setQty(typeof value === 'number' ? value : Number.NaN)}
+                  onBlur={() => setQty((current) => snapQty(current, rules))}
+                />
+                {good.allowCustomerNotes === true && (
+                  <Textarea
+                    label="Note for the baker (optional)"
+                    placeholder="For example: “Happy birthday, Sam” on top"
+                    autosize
+                    minRows={2}
+                    maxLength={NOTE_MAX}
+                    value={note}
+                    onChange={(event) => setNote(event.currentTarget.value)}
+                  />
+                )}
+                {!isBox && addOnSections}
+              </>
             )}
-            {gifts.length > 0 && <IncludedGifts gifts={gifts} />}
-            {choices.length > 0 && <AddOnChoices addOns={choices} data={data} value={addOnIds} onChange={setAddOnIds} />}
+            {isBox && <Ingredients names={good.ingredients} />}
           </Stack>
         )}
         {messaging && <MessageForm shopId={shopId} goodId={good.goodId} goodName={good.name} />}

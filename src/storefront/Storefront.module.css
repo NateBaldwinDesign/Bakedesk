@@ -932,3 +932,9 @@
     position: relative;
   }
 }
+
+/* An add-on row sits in behind a plus, so it reads as an extra for the good above it (ADDON-03). */
+.addOnPlus {
+  flex: none;
+  color: var(--bd-color-text-subtle);
+}

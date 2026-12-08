@@ -56,6 +56,15 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Assumption:** other query-only tabs and filters on the same page follow the same rule; changing `?id=` still opens another record at the top.
 - **Human check:** on desktop and iPhone Safari/Home Screen, in light and dark mode, scroll down and switch the Goods tabs and a good's Sale settings/Recipe tabs; confirm no jump to the top. Open another page or good and confirm it starts at the top; Back still keeps its place. No browser/device test was run.
 
+### ADDON-03 Add-ons shown like box items - done locally
+- **Goal:** in the good panel, add-ons look like the **In this box** rows (photo, name, tap to view) but set in behind a **+**; a free gift shows under an **Add-on** heading marked **Free**; on a box, add-ons follow its contents and **Ingredients** comes last, below the note (D-193).
+- **Spec files:** Section 10; D-192, D-193.
+- **Skills:** mantine-ui, storefront-and-invoice, release-and-report.
+- **Files:** `src/storefront/GoodSheet.tsx`, `Storefront.module.css`, `Storefront.test.tsx`; changelog, decisions and this card.
+- **Acceptance met:** add-on rows open a look-only preview with Back to box (or Back to the good); optional add-ons keep a tick box beside the row; box order is In this box, add-ons, How many, note, Ingredients. No script, Sheet or checkout change.
+- **Verification:** `npm run verify` passes. No browser or device test was run.
+- **Human check:** on iPhone in light and dark, open a box with a free gift and an optional add-on: check the **+** indent, the **Free** label, the previews and that Ingredients is last.
+
 ### ADDON-02 Always included free-gift add-ons - done locally
 - **Goal:** an add-on can be a free gift that customers always get with the good and can't untick, like a free ornament with a box (D-193).
 - **Spec files:** Sections 4, 7 and 10; D-192.

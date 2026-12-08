@@ -759,14 +759,22 @@ describe('Add-ons in the good panel and cart (ADDON-01)', () => {
     ['dark', '#2255AA'],
   ] as const)('ticks add-ons, prices them per piece and lists them under the good in the cart (%s mode)', async (colorScheme, accent) => {
     show(addOnShop(), { colorScheme, accent });
-    const sheet = await openGood('Chocolate Chip');
-    const choices = within(sheet).getByRole('group', { name: 'Add-ons (optional)' });
+    let sheet = await openGood('Chocolate Chip');
+    let choices = within(sheet).getByRole('group', { name: 'Add-ons (optional)' });
     expect(within(choices).getByText('+$3.00 each')).toBeInTheDocument();
     expect(within(choices).getByText('Free')).toBeInTheDocument();
-    expect(within(choices).getByText('Tied with ribbon.')).toBeInTheDocument();
-    expect(within(choices).getByText('Gift ready')).toBeInTheDocument();
-    expect(within(choices).getByRole('checkbox', { name: /Candles/ })).toBeDisabled();
+    expect(within(choices).getByRole('checkbox', { name: 'Candles, Sold out' })).toBeDisabled();
     expect(within(choices).getByText('Sold out')).toBeInTheDocument();
+
+    // Each add-on opens a look-only preview with its description and tags, then goes back to the good.
+    await userEvent.click(within(choices).getByRole('button', { name: new RegExp(`Gift box ${LONG}`) }));
+    const preview = await screen.findByRole('dialog', { name: `Gift box ${LONG}` });
+    expect(within(preview).getByText('Tied with ribbon.')).toBeInTheDocument();
+    expect(within(preview).getByText('Gift ready')).toBeInTheDocument();
+    expect(within(preview).queryByRole('checkbox')).not.toBeInTheDocument();
+    await userEvent.click(within(preview).getByRole('button', { name: 'Back to Chocolate Chip' }));
+    sheet = await screen.findByRole('dialog', { name: 'Chocolate Chip' });
+    choices = within(sheet).getByRole('group', { name: 'Add-ons (optional)' });
 
     const qty = within(sheet).getByRole('textbox', { name: 'How many (dozen)' });
     await userEvent.clear(qty);
@@ -799,9 +807,10 @@ describe('Add-ons in the good panel and cart (ADDON-01)', () => {
     };
     show(data, { colorScheme, accent });
     const sheet = await openGood('Chocolate Chip');
-    const gift = within(sheet).getByRole('region', { name: 'Free gift included' });
-    expect(within(gift).getByText(`Free gift: Ornament ${LONG}`)).toBeInTheDocument();
-    expect(within(gift).getByText('Included with every one you order, on us.')).toBeInTheDocument();
+    const gift = within(sheet).getByRole('region', { name: 'Add-on' });
+    expect(within(gift).getByRole('heading', { name: 'Add-on' })).toBeInTheDocument();
+    expect(within(gift).getByText('Free')).toBeInTheDocument();
+    expect(within(gift).getByRole('button', { name: `Ornament ${LONG}` })).toBeInTheDocument();
     expect(within(sheet).queryByRole('checkbox', { name: /Ornament/ })).not.toBeInTheDocument();
     expect(within(sheet).queryByText(/Pin/)).not.toBeInTheDocument();
     expect(within(sheet).getByRole('checkbox', { name: /Card/ })).toBeInTheDocument();
@@ -1018,6 +1027,44 @@ describe('Good page details (BK-08)', () => {
     const box = await screen.findByRole('dialog', { name: 'Chocolate Chip' });
     expect(within(box).getByRole('textbox', { name: 'Note for the baker (optional)' })).toHaveValue('No nuts');
     expect(within(box).getByRole('button', { name: /Add to order/ })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('puts a box’s add-ons under its contents and its ingredients last (ADDON-03, %s mode)', async (colorScheme, accent) => {
+    const addOn = { description: 'Hand painted.', imageUrl: '', tagIds: [], stockLeft: null, dailyStock: null };
+    const data = cookieShop();
+    data.goods[0] = {
+      ...data.goods[0]!,
+      ingredients: ['Butter'],
+      allowCustomerNotes: true,
+      boxContents: [boxItem('c1', 'Snickerdoodle', 4)],
+      addOns: [
+        { ...addOn, addOnId: 'orn', name: 'Ornament', price: 0, included: true },
+        { ...addOn, addOnId: 'bow', name: 'Bow', price: 150, included: false },
+      ],
+    };
+    show(data, { colorScheme, accent }, {}, '/?good=g1');
+    const panel = await screen.findByRole('dialog', { name: 'Chocolate Chip' });
+    const order = [
+      within(panel).getByRole('heading', { name: 'In this box' }),
+      within(panel).getByRole('heading', { name: 'Add-on' }),
+      within(panel).getByRole('group', { name: 'Add-ons (optional)' }),
+      within(panel).getByRole('textbox', { name: /How many/ }),
+      within(panel).getByRole('textbox', { name: 'Note for the baker (optional)' }),
+      within(panel).getByRole('button', { name: 'Ingredients' }),
+    ];
+    order.slice(1).forEach((element, index) => {
+      expect(order[index]!.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    await userEvent.click(within(panel).getByRole('button', { name: 'Ornament' }));
+    const preview = await screen.findByRole('dialog', { name: 'Ornament' });
+    expect(within(preview).getByText('Free gift, included with every one')).toBeInTheDocument();
+    expect(within(preview).getByText('Hand painted.')).toBeInTheDocument();
+    await userEvent.click(within(preview).getByRole('button', { name: 'Back to box' }));
+    expect(await screen.findByRole('dialog', { name: 'Chocolate Chip' })).toBeInTheDocument();
   });
 
   it.each([
