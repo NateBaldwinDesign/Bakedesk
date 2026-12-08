@@ -37,7 +37,7 @@ const savedInvoice = (amount = 6000, total: number | null = amount): InvoiceData
 });
 
 const pie: PublicGood = {
-  goodId: 'pie',
+  addOns: [], goodId: 'pie',
   name: 'Apple Pie',
   categoryId: '',
   priceType: 'fixed',
@@ -443,6 +443,32 @@ describe('RequestPage (P5-T01 part 3)', () => {
       </MemoryRouter>,
     );
     expect(await screen.findByRole('heading', { level: 1, name: 'We couldn’t load the order form' })).toBeInTheDocument();
+  });
+});
+
+describe('RequestPage add-ons (ADDON-01)', () => {
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('lists each add-on under its good and sends only the ones still offered (%s mode)', async (colorScheme, accent) => {
+    const data = shop();
+    data.goods = data.goods.map((good) =>
+      good.goodId === 'pie'
+        ? { ...good, addOns: [{ addOnId: 'gift', name: 'Gift box', description: '', price: 250, imageUrl: '', tagIds: [], stockLeft: null, dailyStock: null }] }
+        : good,
+    );
+    writeSessionJson(`cart:${SHOP}`, [{ goodId: 'pie', qty: 2, itemNote: '', addOnIds: ['gone', 'gift'] }]);
+    const mock = open(data, ok({ orderNumber: '1042', total: 6500, orderToken: TOKEN }), { colorScheme, accent });
+    await fillIn();
+    expect(screen.getByText('2 × Apple Pie')).toBeInTheDocument();
+    expect(screen.getByText('+ 2 × Gift box')).toBeInTheDocument();
+    expect(screen.getByText('$5.00')).toBeInTheDocument();
+    expect(screen.getAllByText('$65.00').length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
+    await waitFor(() => expect(sentRequests(mock).some((request) => request.action === 'order.submit')).toBe(true));
+    expect(sentRequests(mock).find((request) => request.action === 'order.submit')?.payload).toMatchObject({
+      lines: [{ goodId: 'pie', qty: 2, note: '', addOnIds: ['gift'] }],
+    });
   });
 });
 

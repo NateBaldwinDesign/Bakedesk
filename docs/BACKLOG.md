@@ -34,6 +34,15 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### ADDON-01 Add-ons for goods and boxes - done locally
+- **Goal:** the baker makes add-ons (like a Gift box) and offers them on chosen goods and boxes; customers add them in the good panel, and every output lists them just under their good with a **+** (D-192).
+- **Spec files:** Sections 4, 7, 9 and 10; D-137, D-184.
+- **Skills:** sheet-schema-change, shared-logic-tdd, apps-script-endpoint, admin-screen, mantine-ui, storefront-and-invoice, print-report, security-review, release-and-report.
+- **Files:** `src/logic/schema.ts`, `model.ts`, `goodsContracts.ts`, `storefrontContracts.ts`, `orderContracts.ts`, `invoiceContracts.ts`, `addOns.ts`, `printCenter.ts`, `email.ts`, `farmstand.ts`; script `Goods.ts`, `Storefront.ts`, `OrderSubmit.ts`, `OrderEditor.ts`, `Orders.ts`, `Reports.ts`, `DeleteGood.ts`, `Boxes.ts`, `Drops.ts`, `Gallery.ts`, `Invoice.ts`, `Main.ts` (0.88.0); admin drop and gallery pickers; admin `GoodsScreen`, `GoodEditorScreen`, `AddOnFields`, `goodForm`, `orderForm`, `OrderEditorScreen`, `OrderDetailScreen`, `OpenOrdersSheet`; `Receipt.tsx`, `print.css`; storefront `cart.ts`, `GoodSheet.tsx`, `RequestSheets.tsx`, `RequestScreen.tsx`, `requestForm.ts`; invoice `InvoiceScreen.tsx`; their tests.
+- **Acceptance met:** Add-ons tab and editor (price, status, stock, tags, photo, Offered on); Add-on options picker on goods and boxes; add-ons never on Menu, Featured, drops, Farmstand, Gallery or in boxes; good panel tick boxes with Free and Sold out; per-piece pricing in the panel, cart, checkout and script; add-on lines under their good with **+** on the cart, checkout, receipt, invoice, emails, order detail and Open Orders sheet; own rows on the Bake List; order editor can add or remove a line's add-ons.
+- **Verification:** `npm run verify` passes: 179 test files, 2,325 tests, typecheck, lint (the existing `BoxContentsTab` warning only), color and package checks, script and site builds, and bundle limits (storefront 247.7 / 260 KB). No browser or device test was run.
+- **Human check:** paste script 0.88.0, run `setup`, deploy a new version. On iPhone in light and dark: make a Gift box add-on with a photo, a tag and a total stock of 2; add it to a cookie box; check the storefront doesn't list it; order 1 box with the gift box, then try 2 more (sold out); check the cart, invoice, receipt, email, order detail, Open Orders sheet and Bake List; edit the order to remove it.
+
 ### UPDATE-03 Reliable deployed app updates - done
 - **Goal:** storefront, admin and installed apps pick up deployed code without repeated manual refreshes.
 - **Spec files:** Section 11; D-055, D-057, D-172, D-191.

@@ -100,6 +100,15 @@ describe('drops.save and drops.list (BK-02)', () => {
     expect(save({ name: 'Second' })).toMatchObject({ ok: false, error: { code: 'CONFLICT', message: expect.stringMatching(/Cookies is already in the drop/) } });
   });
 
+  it('refuses an add-on in a drop (ADDON-01)', async () => {
+    const { env, save } = await shop();
+    env.tabs.appendRows('Goods', [{ good_id: 'gift', name: 'Gift box', price: '2', kind: 'addon' }]);
+    expect(save({ goods: [{ goodId: 'gift', minQty: null, maxQty: null, qty: null }] })).toMatchObject({
+      ok: false,
+      error: { message: expect.stringMatching(/Gift box is an add-on/) },
+    });
+  });
+
   it('allows one drop at a time: refuses one that overlaps another drop that isn’t closed (DR-01)', async () => {
     const { save, saved } = await shop();
     const first = saved().drops[0]?.dropId ?? '';

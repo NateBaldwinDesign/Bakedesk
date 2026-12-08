@@ -34,6 +34,8 @@ export interface GoodFormValues {
   allowInspirationPhotos: boolean;
   featured: boolean;
   showIngredients: boolean;
+  /** The add-ons a good or box offers, in order (ADDON-01). Always empty on an add-on. */
+  addOnIds: string[];
 }
 
 export type AvailableWhen = 'any' | 'weekdays' | 'dates';
@@ -54,7 +56,8 @@ export const blankGood = (kind: GoodKind = 'good'): GoodFormValues => ({
   tagIds: [],
   allergens: '',
   internalNotes: '',
-  sellable: true,
+  // An add-on is never sold on its own (ADDON-01).
+  sellable: kind !== 'addon',
   status: 'Active',
   priceType: 'fixed',
   price: '',
@@ -72,6 +75,7 @@ export const blankGood = (kind: GoodKind = 'good'): GoodFormValues => ({
   allowInspirationPhotos: false,
   featured: false,
   showIngredients: false,
+  addOnIds: [],
 });
 
 /**
@@ -138,6 +142,7 @@ export function goodValues(good: GoodRecord): GoodFormValues {
     allowInspirationPhotos: good.allowInspirationPhotos,
     featured: good.featured,
     showIngredients: good.showIngredients,
+    addOnIds: [...good.addOnIds],
   };
 }
 
@@ -153,8 +158,8 @@ export function toGoodPayload(values: GoodFormValues, goodId: string | undefined
     internalNotes: values.internalNotes.trim(),
     sellable: values.sellable,
     status: values.status,
-    priceType: values.priceType,
-    price: values.priceType === 'fixed' ? toCents(values.price) : null,
+    priceType: values.kind === 'addon' ? 'fixed' : values.priceType,
+    price: values.kind === 'addon' || values.priceType === 'fixed' ? toCents(values.price) : null,
     unitLabel: values.unitLabel.trim(),
     piecesPerUnit: orNull(values.piecesPerUnit),
     minQty: orNull(values.minQty),
@@ -168,6 +173,7 @@ export function toGoodPayload(values: GoodFormValues, goodId: string | undefined
     allowInspirationPhotos: values.allowInspirationPhotos,
     featured: values.featured,
     showIngredients: values.showIngredients,
+    ...(values.kind === 'addon' ? {} : { addOnIds: values.addOnIds }),
   };
 }
 
@@ -201,14 +207,17 @@ export function withSavedGood(good: GoodRecord, saved: GoodsSaveInput): GoodReco
     allowInspirationPhotos: saved.allowInspirationPhotos ?? false,
     showIngredients: saved.showIngredients ?? false,
     featured: saved.featured ?? good.featured,
+    addOnIds: saved.addOnIds ? unique(saved.addOnIds) : good.addOnIds,
   };
 }
 
 /** The same checks the shop script makes, shown next to the field (the script still checks on save). */
 export const goodRules = {
   name: (value: string) => (value.trim() === '' ? 'Add a name.' : null),
-  price: (value: Amount, values: GoodFormValues) =>
-    values.priceType === 'fixed' && value === '' ? 'Add a price, or choose “Set per order”.' : null,
+  price: (value: Amount, values: GoodFormValues) => {
+    if ((values.kind !== 'addon' && values.priceType !== 'fixed') || value !== '') return null;
+    return values.kind === 'addon' ? 'Add a price for this add-on. Use 0 if it’s free.' : 'Add a price, or choose “Set per order”.';
+  },
   maxQty: (value: Amount, values: GoodFormValues) =>
     value !== '' && values.minQty !== '' && values.minQty > value ? 'The largest order can’t be less than the smallest.' : null,
   stock: (value: Amount, values: GoodFormValues) =>
@@ -234,12 +243,20 @@ export function priceText(
   }
 }
 
+/** An add-on's price as customers see it: "Free" at $0 (ADDON-01). */
+export const addOnPriceText = (price: number | null, formatCents: (cents: number) => string): string =>
+  price === null ? 'No price yet' : price === 0 ? 'Free' : formatCents(price);
+
+/** The goods and boxes that offer this add-on, in list order. */
+export const offeredOn = (goods: readonly GoodRecord[], addOnId: string): GoodRecord[] =>
+  goods.filter((good) => good.kind !== 'addon' && good.addOnIds.includes(addOnId));
+
 export interface GoodsFilter {
   search: string;
   categoryId: string;
   status: GoodStatus | 'all';
   sellableOnly: boolean;
-  /** Goods or boxes; left out shows both. */
+  /** Goods, boxes or add-ons; left out shows them all. */
   kind?: GoodKind;
 }
 

@@ -25,7 +25,7 @@ vi.mock('../../components/photo', async (importOriginal) => ({
 const SHOP = `AKfycb${'g'.repeat(60)}`;
 
 const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
-  kind: 'good',
+  addOnIds: [], kind: 'good',
   goodId: 'g1',
   name: 'Sourdough',
   categoryId: 'bread',
@@ -912,5 +912,97 @@ describe('Goods in a drop (BOX-03)', () => {
     expect(await screen.findByText('Changed 1. 1 couldn’t be changed')).toBeInTheDocument();
     expect(screen.getByText(/in the drop “Holiday cookies”/)).toBeInTheDocument();
     await waitFor(() => expect(sentRequests(shop).some((request) => request.action === 'goods.bulkUpdate')).toBe(true));
+  });
+});
+
+describe('Add-ons (ADDON-01)', () => {
+  const cookie = good({ goodId: 'c1', name: 'Cookie box', kind: 'box', addOnIds: ['a1'] });
+  const gift = good({ goodId: 'a1', name: 'Gift box', kind: 'addon', sellable: false, categoryId: '', price: 200, unitLabel: '' });
+  const card = good({ goodId: 'a2', name: 'Card', kind: 'addon', sellable: false, categoryId: '', price: 0, unitLabel: '', status: 'Hidden' });
+  const bread = good();
+  const shop = data([bread, cookie, gift, card]);
+
+  it.each(['light', 'dark'] as const)('lists add-ons on their own tab, without the star, Select or Reorder (%s)', async (colorScheme) => {
+    stubShop({ 'goods.list': ok(shop), 'settings.get': ok(shopSettings({})) });
+    renderAt('/admin/goods?type=addons', { colorScheme, accent: '#2255aa' });
+
+    const giftCard = await screen.findByRole('link', { name: 'Gift box' });
+    expect(within(giftCard).getByText('$2.00')).toBeInTheDocument();
+    expect(within(giftCard).getByText('On 1 good')).toBeInTheDocument();
+    const cardCard = screen.getByRole('link', { name: 'Card' });
+    expect(within(cardCard).getByText('Free')).toBeInTheDocument();
+    expect(within(cardCard).getByText('Not on any good yet')).toBeInTheDocument();
+    expect(within(cardCard).queryByText('Not for sale')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Sourdough' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Feature/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Select' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reorder' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add an add-on' })).toHaveAttribute('href', '/admin/goods/new?kind=addon');
+  });
+
+  it('invites the baker to make the first add-on', async () => {
+    stubShop({ 'goods.list': ok(data([bread])), 'settings.get': ok(shopSettings({})) });
+    renderAt('/admin/goods?type=addons');
+    expect(await screen.findByText(/No add-ons yet\. An add-on is an extra customers can tick/)).toBeInTheDocument();
+  });
+
+  it('adds an add-on with only its own settings, asking for a price', async () => {
+    const sent = stubShop({ 'goods.list': ok(shop), 'goods.save': ok({ ...shop, goodId: 'a3' }) });
+    renderAt('/admin/goods/new?kind=addon');
+    const user = userEvent.setup();
+
+    expect(await screen.findByRole('heading', { name: 'New add-on' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Add-ons' })).toHaveAttribute('href', '/admin/goods?type=addons');
+    expect(screen.queryByRole('combobox', { name: 'Category' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Recipe' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /Featured/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /For sale/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Add-on options' })).not.toBeInTheDocument();
+    expect(screen.getByText('Not on any good yet. Open a good or box and add it under Add-on options.')).toBeInTheDocument();
+
+    await user.type(screen.getByRole('textbox', { name: /^Name/ }), 'Ribbon');
+    await user.click(screen.getByRole('button', { name: 'Save add-on' }));
+    expect(screen.getByText('Add a price for this add-on. Use 0 if it’s free.')).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: /^Price/ }), '0');
+    await user.click(screen.getByRole('button', { name: 'Save add-on' }));
+    await waitFor(() =>
+      expect(sentRequests(sent).find((request) => request.action === 'goods.save')?.payload).toEqual({
+        good: expect.objectContaining({ kind: 'addon', name: 'Ribbon', price: 0, priceType: 'fixed', sellable: false }),
+      }),
+    );
+    expect(sentRequests(sent).find((request) => request.action === 'goods.save')?.payload).not.toHaveProperty('good.addOnIds');
+  });
+
+  it('lists the goods that offer an add-on', async () => {
+    stubShop({ 'goods.list': ok(shop) });
+    renderAt('/admin/good?id=a1');
+    const offered = await screen.findByRole('region', { name: 'Offered on' });
+    expect(within(offered).getByRole('link', { name: 'Cookie box' })).toHaveAttribute('href', '/admin/good?id=c1');
+  });
+
+  it('picks add-ons for a good and saves them with the good', async () => {
+    const sent = stubShop({ 'goods.list': ok(shop), 'goods.save': ok({ ...shop, goodId: 'g1' }) });
+    renderAt('/admin/good?id=g1');
+    const user = userEvent.setup();
+
+    const section = await screen.findByRole('region', { name: 'Add-on options' });
+    await user.click(within(section).getByLabelText('Choose add-ons'));
+    await user.click(await screen.findByRole('option', { name: 'Card', hidden: true }));
+    await user.click(screen.getByRole('option', { name: 'Gift box', hidden: true }));
+    const offered = within(section).getByRole('list', { name: 'Add-ons offered, in order' });
+    expect(within(offered).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['+ CardHiddenFree', '+ Gift box$2.00']);
+    await user.click(screen.getByRole('button', { name: 'Save good' }));
+    await waitFor(() =>
+      expect(sentRequests(sent).find((request) => request.action === 'goods.save')?.payload).toMatchObject({
+        good: { goodId: 'g1', addOnIds: ['a2', 'a1'] },
+      }),
+    );
+  });
+
+  it('points to the Add-ons tab when the shop has none', async () => {
+    stubShop({ 'goods.list': ok(data([bread])) });
+    renderAt('/admin/good?id=g1');
+    const section = await screen.findByRole('region', { name: 'Add-on options' });
+    expect(within(section).getByRole('link', { name: 'Go to Add-ons' })).toHaveAttribute('href', '/admin/goods?type=addons');
   });
 });

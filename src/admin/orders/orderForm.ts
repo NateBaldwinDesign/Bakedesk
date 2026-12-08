@@ -1,4 +1,5 @@
 /** The order editor's form values and how they turn into a save (plan Section 8). */
+import { groupOrderLines } from '../../logic/addOns';
 import { checkDate, checkGood } from '../../logic/availability';
 import type { Good } from '../../logic/model';
 import {
@@ -30,6 +31,18 @@ export interface LineValues {
   /** Dollars, for custom lines and goods priced by hand. */
   price: number | string;
   itemNote: string;
+  /** The add-ons ticked on this good, in order (ADDON-01). Always empty on a custom line. */
+  addOnIds: string[];
+  /** Add-ons the saved order already had on this line, so one no longer offered can stay. */
+  keptAddOns: AddOnChoice[];
+}
+
+/** An add-on the baker can tick on a line. */
+export interface AddOnChoice {
+  addOnId: string;
+  name: string;
+  /** Cents each, or null when it has no price. */
+  price: number | null;
 }
 
 export interface OrderFormValues {
@@ -80,6 +93,8 @@ export function newGoodLine(good: Good): LineValues {
     variantPrice: null,
     price: '',
     itemNote: '',
+    addOnIds: [],
+    keptAddOns: [],
   };
 }
 
@@ -92,7 +107,26 @@ export const newCustomLine = (): LineValues => ({
   variantPrice: null,
   price: '',
   itemNote: '',
+  addOnIds: [],
+  keptAddOns: [],
 });
+
+/** The add-ons the baker can tick on a line: the Active ones its good offers, then any it already had. */
+export function addOnChoices(line: LineValues, editor: EditorData): AddOnChoice[] {
+  if (line.goodId === null) return [];
+  const offered = (editor.addOnOptions[line.goodId] ?? []).flatMap((id) => {
+    const addOn = editor.addOns.find((entry) => entry.addOnId === id && entry.status === 'Active');
+    return addOn ? [{ addOnId: addOn.addOnId, name: addOn.name, price: addOn.price }] : [];
+  });
+  const ids = new Set(offered.map((addOn) => addOn.addOnId));
+  return [...offered, ...line.keptAddOns.filter((addOn) => !ids.has(addOn.addOnId))];
+}
+
+/** The ticked add-ons on a line, with their prices. */
+function chosenAddOns(line: LineValues, editor: EditorData): AddOnChoice[] {
+  const choices = addOnChoices(line, editor);
+  return line.addOnIds.flatMap((id) => choices.find((addOn) => addOn.addOnId === id) ?? []);
+}
 
 /** The price of one unit as it will be saved, or null when it isn't priced yet. */
 export function linePrice(line: LineValues, editor: EditorData): number | null {
@@ -107,10 +141,10 @@ const quantity = (qty: number | string) => (typeof qty === 'number' && Number.is
 export function liveTotals(values: OrderFormValues, editor: EditorData): OrderTotals | null {
   const adjustments = editor.adjustments.filter((adjustment) => values.adjustmentIds.includes(adjustment.adjId));
   const totals = orderTotals(
-    values.lines.map((line) => ({
-      unitPrice: linePrice(line, editor),
-      qty: quantity(line.qty),
-    })),
+    values.lines.flatMap((line) => [
+      { unitPrice: linePrice(line, editor), qty: quantity(line.qty) },
+      ...chosenAddOns(line, editor).map((addOn) => ({ unitPrice: addOn.price, qty: quantity(line.qty) })),
+    ]),
     adjustments,
     { mode: 'percent', value: 100 },
   );
@@ -152,8 +186,8 @@ export function blankOrder(editor: EditorData, drop?: { dropId: string; pickupDa
 
 /** Fills the form from a saved order. */
 export function orderValues(order: OrderDetail, editor: EditorData): OrderFormValues {
-  const lines = order.lines.map((line): LineValues => {
-    const good = findGood(editor, line.goodId);
+  const asLine = (line: OrderDetail['lines'][number], good: Good | undefined, addOns: OrderDetail['lines']): LineValues => {
+    const kept = addOns.flatMap((addOn) => (addOn.goodId ? [{ addOnId: addOn.goodId, name: addOn.goodName, price: addOn.unitPrice }] : []));
     return {
       key: lineKey(),
       goodId: good ? good.goodId : null,
@@ -163,7 +197,15 @@ export function orderValues(order: OrderDetail, editor: EditorData): OrderFormVa
       variantPrice: good && line.variant !== '' ? line.unitPrice : null,
       price: pricedByHand(good) ? toDollars(line.unitPrice) : '',
       itemNote: line.itemNote,
+      addOnIds: kept.map((addOn) => addOn.addOnId),
+      keptAddOns: kept,
     };
+  };
+  // An add-on stays with its good. If the good can't be ordered any more, the add-on becomes its own custom line.
+  const lines = groupOrderLines(order.lines).flatMap((group) => {
+    const good = findGood(editor, group.line.goodId);
+    if (good) return [asLine(group.line, good, group.addOns)];
+    return [group.line, ...group.addOns].map((line) => asLine(line, undefined, []));
   });
   const values: OrderFormValues = {
     dropId: order.dropId,
@@ -211,6 +253,7 @@ export function toPayload(values: OrderFormValues, editor: EditorData, orderId: 
       variant: line.goodId === null ? '' : line.variant,
       unitPrice: pricedByHand(findGood(editor, line.goodId)) ? toCents(line.price) : null,
       itemNote: line.itemNote,
+      addOnIds: line.goodId === null ? [] : line.addOnIds,
     })),
     answers: Object.entries(values.answers)
       .filter(([, value]) => value.trim() !== '')
@@ -225,9 +268,13 @@ export function toPayload(values: OrderFormValues, editor: EditorData, orderId: 
   };
 }
 
-/** Goods whose stock depends on other orders the editor doesn't load, so only the shop script can check them. */
-export const needsScriptCheck = (values: OrderFormValues, editor: EditorData): boolean =>
-  values.lines.some((line) => findGood(editor, line.goodId)?.stockMode === 'per_date');
+/**
+ * Goods whose stock depends on other orders the editor doesn't load, so only the shop script can check them. The
+ * editor doesn't know add-on stock either, so an order with add-ons, before or after the edit, waits for the script.
+ */
+export const needsScriptCheck = (values: OrderFormValues, editor: EditorData, order?: OrderDetail): boolean =>
+  values.lines.some((line) => findGood(editor, line.goodId)?.stockMode === 'per_date' || (line.goodId !== null && line.addOnIds.length > 0)) ||
+  (order?.lines.some((line) => typeof line.addOnFor === 'number' && line.addOnFor > 0) ?? false);
 
 /** How many of each good the saved order holds, which counts as available while it's edited. */
 function heldByOrder(order: OrderDetail): Map<string, number> {
@@ -268,12 +315,14 @@ export function stockGoods(values: OrderFormValues, editor: EditorData, order: O
 /** The order as the shop script will save it, for showing an edit at once. The script re-prices it all again. */
 export function editedOrder(order: OrderDetail, values: OrderFormValues, editor: EditorData): OrderDetail {
   const totals = liveTotals(values, editor);
-  const lines = values.lines.map((line, index) => {
+  const lines: OrderDetail['lines'] = [];
+  for (const line of values.lines) {
     const good = findGood(editor, line.goodId);
     const qty = quantity(line.qty);
     const price = linePrice(line, editor);
-    return {
-      lineNo: index + 1,
+    const lineNo = lines.length + 1;
+    lines.push({
+      lineNo,
       goodId: good ? good.goodId : null,
       goodName: good ? good.name : line.name.trim(),
       variant: good ? line.variant : '',
@@ -281,8 +330,22 @@ export function editedOrder(order: OrderDetail, values: OrderFormValues, editor:
       unitPrice: price,
       lineTotal: price === null ? null : price * qty,
       itemNote: line.itemNote.trim(),
-    };
-  });
+    });
+    if (!good) continue;
+    for (const addOn of chosenAddOns(line, editor)) {
+      lines.push({
+        lineNo: lines.length + 1,
+        goodId: addOn.addOnId,
+        goodName: addOn.name,
+        variant: '',
+        qty,
+        unitPrice: addOn.price,
+        lineTotal: addOn.price === null ? null : addOn.price * qty,
+        itemNote: '',
+        addOnFor: lineNo,
+      });
+    }
+  }
   const total = totals?.total ?? null;
   const status = paymentStatus(order.status, total, order.amountPaid);
   const deadline = values.paymentDueDate === undefined ? order.paymentDueDate : values.paymentDueDate || null;

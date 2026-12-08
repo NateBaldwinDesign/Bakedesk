@@ -36,6 +36,9 @@ function checkCanDelete(env: ShopEnv, goodId: string): { index: number; row: Rec
   const box = env.tabs.readRows('BoxContents').find((line) => cell(line, 'good_id') === goodId);
   if (box) refuse(`${name} is in ${nameOf(cell(box, 'box_id'))}. Take it out of the box first.`);
 
+  const offeredOn = goods.find((other) => cell(other, 'addon_ids').split('|').some((id) => id.trim() === goodId));
+  if (offeredOn) refuse(`${name} is an add-on on ${cell(offeredOn, 'name') || 'a good'}. Take it off that good’s Add-on options first.`);
+
   const today = shopToday(env, readSettings(env));
   const drop = readDrops(env, 'goods.delete').find(
     (item) => dropState(item, today) !== 'closed' && item.goods.some((line) => line.goodId === goodId),

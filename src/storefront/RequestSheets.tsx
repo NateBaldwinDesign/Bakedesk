@@ -129,6 +129,15 @@ export function CartSheet({
                     <Text size="sm" fw={600}>
                       {line.lineTotal === null ? 'Price set by the baker' : formatCents(line.lineTotal)}
                     </Text>
+                    {line.addOns.length > 0 && (
+                      <Stack gap={0} component="ul" aria-label={`Add-ons for ${line.name}`} className={classes.plainList}>
+                        {line.addOns.map((addOn) => (
+                          <Text key={addOn.addOnId} component="li" size="sm" className={classes.wrap}>
+                            + {addOn.name} · {addOn.lineTotal === 0 ? 'Free' : formatCents(addOn.lineTotal)}
+                          </Text>
+                        ))}
+                      </Stack>
+                    )}
                   </Stack>
                   <NumberInput
                     label="Qty"

@@ -46,6 +46,12 @@
   overflow-wrap: anywhere;
 }
 
+/* An add-on line (ADDON-01) sits indented under its good. */
+.bd-report .bd-addon-line td:first-child,
+.bd-addon-item {
+  padding-left: 1.5rem;
+}
+
 .bd-report .bd-day th {
   background: #fff;
   font-weight: 700;

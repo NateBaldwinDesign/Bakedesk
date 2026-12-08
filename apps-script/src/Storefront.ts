@@ -10,6 +10,7 @@ import type { Drop } from '../../src/logic/dropContracts';
 import { boxAllergens, boxContentsOf, boxIngredientNames, startsLater } from '../../src/logic/boxes';
 import { dropGood, lockedGoodIds, showingDrop, testDrop, type ShowingDrop } from '../../src/logic/drops';
 import type { Order } from '../../src/logic/model';
+import { offeredAddOns } from '../../src/logic/addOns';
 import { boolCell } from '../../src/logic/sheetCells';
 import {
   heroLogoShapeOf,
@@ -17,6 +18,7 @@ import {
   storefrontDataSchema,
   type BoxItem,
   type Ordering,
+  type PublicAddOn,
   type PublicDrop,
   type PublicFarmstand,
   type PublicGood,
@@ -67,6 +69,22 @@ interface GoodExtras {
   activeTags: ReadonlySet<string>;
   boxes: ReadonlyMap<string, BoxView>;
   lines: readonly BoxLine[];
+  /** Every good in the Sheet, to find the add-ons each good offers (ADDON-01). */
+  rows: readonly GoodRecord[];
+}
+
+/** The add-ons customers can tick on a good (ADDON-01): Active ones, in the baker's order, with their stock. */
+function publicAddOns(good: GoodRecord, extras: GoodExtras): PublicAddOn[] {
+  return offeredAddOns(good, extras.rows).map((addOn) => ({
+    addOnId: addOn.goodId,
+    name: addOn.name,
+    description: addOn.description,
+    price: addOn.price ?? 0,
+    imageUrl: httpsOnly(addOn.imageUrl),
+    tagIds: addOn.tagIds.filter((tagId) => extras.activeTags.has(tagId)),
+    stockLeft: addOn.stockMode === 'total' ? Math.max(0, addOn.stock ?? 0) : null,
+    dailyStock: addOn.stockMode === 'per_date' ? Math.max(0, addOn.stock ?? 0) : null,
+  }));
 }
 
 /**
@@ -141,6 +159,7 @@ function publicGood(good: GoodRecord, extras: GoodExtras): PublicGood {
     boxContents: box?.contents ?? [],
     comingSoon: false,
     inBoxes: [],
+    addOns: publicAddOns(good, extras),
   };
 }
 
@@ -165,7 +184,7 @@ function dropGoods(
 ): PublicGood[] {
   return drop.goods.flatMap((item) => {
     const good = goods.get(item.goodId);
-    if (!good) return [];
+    if (!good || good.kind === 'addon') return [];
     const caps = [stockLeft(good, drop.pickupDate, booked), item.qty === null ? null : item.qty - (ordered[good.goodId] ?? 0)];
     const left = caps.filter((cap): cap is number => cap !== null);
     const sold = publicGood({ ...good, ...dropGood(good, item) }, extras);
@@ -226,7 +245,8 @@ function publicFarmstand(settings: Record<string, string>, rows: readonly GoodRe
   const usable = new Map(rows.filter(canFarmstand).map((good) => [good.goodId, good]));
   const items = parseFarmstandItems(settings.farmstand_goods_json).flatMap((item) => {
     const good = usable.get(item.goodId);
-    return good ? [{ good: publicGood(good, extras), status: item.status, qty: item.qty }] : [];
+    // Bought in person, so no add-ons to choose (ADDON-01).
+    return good ? [{ good: { ...publicGood(good, extras), addOns: [] }, status: item.status, qty: item.qty }] : [];
   });
   if (items.length === 0) return null;
   return {
@@ -288,7 +308,7 @@ function buildStorefront(env: ShopEnv, test: boolean): StorefrontData {
   const lines = readBoxContents(env, 'storefront.get');
   const names = ingredientNames(recipes);
   const activeTags = new Set(tags.map((tag) => tag.tagId));
-  const extras: GoodExtras = { ingredients: names, activeTags, boxes: boxViews(rows, lines, recipes, names, activeTags), lines };
+  const extras: GoodExtras = { ingredients: names, activeTags, boxes: boxViews(rows, lines, recipes, names, activeTags), lines, rows };
   const sold = [...sellable.values()].filter((good) => !locked.has(good.goodId)).map((good) => publicGood(good, extras));
   const goods = withBoxes(sold, extras, (good) => startsLater(good, today));
   const inDrops = new Map(rows.filter((good) => good.status !== 'Archived').map((good) => [good.goodId, good]));
@@ -298,6 +318,7 @@ function buildStorefront(env: ShopEnv, test: boolean): StorefrontData {
     [...goods, ...shownDrops.flatMap((drop) => drop.goods), ...(farmstand?.items.map((item) => item.good) ?? [])].flatMap((good) => [
       ...good.tagIds,
       ...good.boxContents.flatMap((item) => item.tagIds),
+      ...good.addOns.flatMap((addOn) => addOn.tagIds),
     ]),
   );
   return {

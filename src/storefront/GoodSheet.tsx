@@ -6,17 +6,17 @@
  * form parts stay out of the storefront's first load.
  */
 import { useState, type ReactNode } from 'react';
-import { Accordion, AspectRatio, Badge, Button, Group, Image, NumberInput, Stack, Text, Textarea, Title, UnstyledButton } from '@mantine/core';
+import { Accordion, AspectRatio, Badge, Button, Checkbox, Group, Image, NumberInput, Stack, Text, Textarea, Title, UnstyledButton } from '@mantine/core';
 import { IconArrowLeft, IconChevronRight } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import { SidePanel } from '../components/SidePanel';
 import { formatCents } from '../components/formatMoney';
 import { longDate } from '../components/dates/formatDate';
-import type { BoxItem, PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
+import type { BoxItem, PublicAddOn, PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
 import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
 import { unitPrice } from '../logic/totals';
 import { STATUS_COLOR } from '../theme/shopTheme';
-import { qtyRules, snapQty, type CartItem } from './cart';
+import { addOnSoldOut, qtyRules, snapQty, type CartItem } from './cart';
 import { goodAction, type GoodAction } from './goodAction';
 import { amountLabel, goodNote, iconKindOf, listText, offeredLabel, priceLabel } from './goodLabels';
 import { GoodPhotoStandIn } from '../components/GoodPhotoStandIn';
@@ -43,6 +43,59 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 function tagNamesOf(tagIds: readonly string[], data: StorefrontData): string[] {
   const names = new Map(data.tags.map((tag) => [tag.tagId, tag.name]));
   return tagIds.flatMap((tagId) => names.get(tagId) ?? []);
+}
+
+/** The add-ons a good offers, as tick boxes (ADDON-01). Each is charged for every one of the good ordered. */
+function AddOnChoices({
+  addOns,
+  data,
+  value,
+  onChange,
+}: {
+  addOns: readonly PublicAddOn[];
+  data: StorefrontData;
+  value: string[];
+  onChange: (ids: string[]) => void;
+}) {
+  return (
+    <Checkbox.Group label="Add-ons (optional)" description="Each add-on is added to every one you order." value={value} onChange={onChange}>
+      <Stack gap="md" mt="xs">
+        {addOns.map((addOn) => {
+          const soldOut = addOnSoldOut(addOn);
+          const tags = tagNamesOf(addOn.tagIds, data);
+          return (
+            <Group key={addOn.addOnId} gap="sm" wrap="nowrap" align="flex-start">
+              <Checkbox
+                value={addOn.addOnId}
+                disabled={soldOut}
+                miw={0}
+                flex={1}
+                label={<span className={classes.wrap}>+ {addOn.name}</span>}
+                description={
+                  <Stack gap={4} component="span">
+                    <span>{soldOut ? 'Sold out' : addOn.price === 0 ? 'Free' : `+${formatCents(addOn.price)} each`}</span>
+                    {addOn.description && <span className={classes.prose}>{addOn.description}</span>}
+                    {tags.length > 0 && (
+                      <Group gap={4} component="span" aria-label={`Tags for ${addOn.name}`}>
+                        {tags.map((name) => (
+                          <Badge key={name} variant="outline" size="sm" component="span">
+                            {name}
+                          </Badge>
+                        ))}
+                      </Group>
+                    )}
+                  </Stack>
+                }
+              />
+              {addOn.imageUrl && (
+                <Image src={photoAtWidth(addOn.imageUrl, PHOTO_WIDTH.thumb)} alt="" w={48} h={48} fit="cover" radius="sm" flex="none" loading="lazy" />
+              )}
+            </Group>
+          );
+        })}
+      </Stack>
+    </Checkbox.Group>
+  );
 }
 
 function Tags({ names }: { names: readonly string[] }) {
@@ -184,6 +237,7 @@ function GoodPanel({
   const rules = qtyRules(good);
   const [qty, setQty] = useState<number>(rules.min);
   const [note, setNote] = useState('');
+  const [addOnIds, setAddOnIds] = useState<string[]>([]);
   const [messaging, setMessaging] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
 
@@ -194,10 +248,12 @@ function GoodPanel({
   const price = unitPrice(good);
   const badge = inPersonOnly ? null : goodNote(good, action);
   const isBox = good.boxContents.length > 0;
+  const addOnsEach = good.addOns.reduce((sum, addOn) => sum + (addOnIds.includes(addOn.addOnId) && !addOnSoldOut(addOn) ? addOn.price : 0), 0);
 
   const add = () => {
     if (reason) return;
-    onAdd({ goodId: good.goodId, qty: snapQty(qty, rules), itemNote: note.trim() }, choice);
+    const chosen = good.addOns.filter((addOn) => addOnIds.includes(addOn.addOnId) && !addOnSoldOut(addOn)).map((addOn) => addOn.addOnId);
+    onAdd({ goodId: good.goodId, qty: snapQty(qty, rules), itemNote: note.trim(), ...(chosen.length ? { addOnIds: chosen } : {}) }, choice);
     notifications.show({ message: `Added ${good.name} to your ${drop ? 'order' : 'cart'}.` });
   };
 
@@ -214,7 +270,7 @@ function GoodPanel({
     </Stack>
   ) : (
     <Button onClick={add} fullWidth size="lg">
-      {price === null ? 'Add to order' : `Add to order · ${formatCents(price * snapQty(qty, rules))}`}
+      {price === null ? 'Add to order' : `Add to order · ${formatCents((price + addOnsEach) * snapQty(qty, rules))}`}
     </Button>
   );
 
@@ -295,6 +351,7 @@ function GoodPanel({
               value={note}
               onChange={(event) => setNote(event.currentTarget.value)}
             />
+            {good.addOns.length > 0 && <AddOnChoices addOns={good.addOns} data={data} value={addOnIds} onChange={setAddOnIds} />}
           </Stack>
         )}
         {messaging && <MessageForm shopId={shopId} goodId={good.goodId} goodName={good.name} />}

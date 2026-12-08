@@ -112,8 +112,8 @@ export function openUntilFor(now: Date, closeTime: string, timezone: string): Da
 }
 
 /** Goods the farmstand can show: Active, with a set price. A good doesn't need to be For sale on the menu. */
-export const canFarmstand = (good: { status: string; priceType: string; price: number | null }): boolean =>
-  good.status === 'Active' && good.priceType === 'fixed' && good.price !== null;
+export const canFarmstand = (good: { status: string; priceType: string; price: number | null; kind?: string }): boolean =>
+  good.status === 'Active' && good.priceType === 'fixed' && good.price !== null && good.kind !== 'addon';
 
 export type FarmstandNote = { kind: 'soldOut' | 'comingSoon' | 'count'; label: string };
 

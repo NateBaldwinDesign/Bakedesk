@@ -6,6 +6,7 @@ import {
   Box,
   Button,
   Card,
+  Checkbox,
   Divider,
   Group,
   NativeSelect,
@@ -37,6 +38,7 @@ import { useDrops } from '../drops/dropsApi';
 import {
   blankOrder,
   dateHint,
+  addOnChoices,
   editedOrder,
   editWarnings,
   findGood,
@@ -91,6 +93,39 @@ function Row({ label, value, strong = false }: { label: string; value: string; s
 }
 
 type Form = UseFormReturnType<OrderFormValues>;
+
+/** The add-ons the baker can tick on a good's line (ADDON-01). Each is charged at the line's quantity. */
+function LineAddOns({ form, editor, index }: { form: Form; editor: EditorData; index: number }) {
+  const line = form.values.lines[index];
+  const choices = line ? addOnChoices(line, editor) : [];
+  if (!line || choices.length === 0) return null;
+  const offered = new Set(line.goodId === null ? [] : (editor.addOnOptions[line.goodId] ?? []));
+  const active = new Set(editor.addOns.filter((addOn) => addOn.status === 'Active').map((addOn) => addOn.addOnId));
+  return (
+    <Checkbox.Group
+      label="Add-ons"
+      description="Each one is charged for every one ordered."
+      value={line.addOnIds}
+      onChange={(ids) => form.setFieldValue(`lines.${index}.addOnIds`, choices.map((addOn) => addOn.addOnId).filter((id) => ids.includes(id)))}
+    >
+      <Stack gap="xs" mt="xs">
+        {choices.map((addOn) => (
+          <Checkbox
+            key={addOn.addOnId}
+            value={addOn.addOnId}
+            label={`+ ${addOn.name}`}
+            description={[
+              addOn.price === null ? 'Not priced' : addOn.price === 0 ? 'Free' : `${formatCents(addOn.price)} each`,
+              offered.has(addOn.addOnId) && active.has(addOn.addOnId) ? '' : 'No longer offered',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          />
+        ))}
+      </Stack>
+    </Checkbox.Group>
+  );
+}
 
 function ItemLines({ form, editor }: { form: Form; editor: EditorData }) {
   return (
@@ -149,6 +184,7 @@ function ItemLines({ form, editor }: { form: Form; editor: EditorData }) {
                 {price === null ? 'Not priced yet' : `${formatCents(price)} each`}
               </Text>
             )}
+            {good && <LineAddOns form={form} editor={editor} index={index} />}
             <TextInput label="Note for this item" maxLength={500} {...form.getInputProps(`lines.${index}.itemNote`)} />
           </Stack>
         );
@@ -269,7 +305,7 @@ function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormPro
 
   const emailsUpdate = (values: OrderFormValues) => canEmailUpdate && emailUpdate && values.email.trim() !== '';
   // New orders, the updated-invoice email and per-date stock wait for the Sheet; other edits save at once (D-134).
-  const waitsForSheet = (values: OrderFormValues) => !order || emailsUpdate(values) || needsScriptCheck(values, editor);
+  const waitsForSheet = (values: OrderFormValues) => !order || emailsUpdate(values) || needsScriptCheck(values, editor, order);
   const payloadFor = (values: OrderFormValues, override: boolean) => ({
     ...toPayload(values, editor, order?.orderId, override),
     email: emailsUpdate(values),

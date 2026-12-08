@@ -22,6 +22,7 @@ export function saveBox(payload: unknown, env: ShopEnv): GoodsSaveData {
       const good = goods.find((candidate) => candidate.goodId === line.goodId);
       if (!good) refuse('A good in this box is no longer in the Sheet. Refresh and try again.');
       if (good.kind === 'box') refuse(`A box can’t hold another box (${good.name}).`);
+      if (good.kind === 'addon') refuse(`${good.name} is an add-on. Offer it under Add-on options instead.`);
       if (good.status === 'Archived') refuse(`${good.name} is archived. Take it out of the box, or unarchive it first.`);
       if (seen.has(good.goodId)) refuse(`${good.name} is in the box twice. Change its number instead.`);
       seen.add(good.goodId);

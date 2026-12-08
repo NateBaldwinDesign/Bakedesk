@@ -10,7 +10,9 @@
  */
 import { newlySoldOut } from '../../src/logic/soldOut';
 import { paymentDeadline, paymentOverdue, paymentPolicyDays } from '../../src/logic/paymentDeadline';
-import { itemText } from '../../src/logic/printCenter';
+import { itemName, itemText } from '../../src/logic/printCenter';
+import { isAddOnLine } from '../../src/logic/addOns';
+import type { GoodRecord } from '../../src/logic/goodsContracts';
 import { alertOwner } from './Alerts';
 import { checkDate, checkGood, stockLeft } from '../../src/logic/availability';
 import type { Drop } from '../../src/logic/dropContracts';
@@ -114,7 +116,8 @@ function priceLines(
     }
   }
   const used = new Map<Good, number>();
-  const lines = input.lines.map((line): OrderLine => {
+  const lines: OrderLine[] = [];
+  for (const line of input.lines) {
     const good = goods.get(line.goodId);
     if (!good) throw new ShopError('CONFLICT', 'Something in your cart isn’t on the menu anymore. Please check your cart.');
     if (sale.drop && !sale.drop.goods.some((item) => item.goodId === good.goodId)) {
@@ -126,15 +129,13 @@ function priceLines(
     const problem = checkGood(good, { date: input.dueDate, qty: line.qty }, others);
     if (problem) throw new ShopError(STOCK_PROBLEMS.has(problem) ? 'CONFLICT' : 'BAD_REQUEST', goodProblemText(problem, good));
     used.set(good, (used.get(good) ?? 0) + line.qty);
-    return {
-      goodId: good.goodId,
-      goodName: good.name,
-      variant: '',
-      qty: line.qty,
-      unitPrice: unitPrice(good),
-      itemNote: line.note,
-    };
-  });
+    lines.push({ goodId: good.goodId, goodName: good.name, variant: '', qty: line.qty, unitPrice: unitPrice(good), itemNote: line.note });
+    const lineNo = lines.length;
+    for (const addOn of chosenAddOns(records.get(good.goodId), line.addOnIds ?? [], records)) {
+      used.set(addOn, (used.get(addOn) ?? 0) + line.qty);
+      lines.push({ goodId: addOn.goodId, goodName: addOn.name, variant: '', qty: line.qty, unitPrice: unitPrice(addOn), itemNote: '', addOnFor: lineNo });
+    }
+  }
   for (const [good, qty] of used) {
     const left = stockLeft(good, input.dueDate, others);
     if (left !== null && qty > left) throw new ShopError('CONFLICT', goodProblemText('out_of_stock', good));
@@ -142,6 +143,21 @@ function priceLines(
   if (sale.drop) checkDropCounts(env, sale.drop, used);
   const photosAllowed = input.lines.some((line) => records.get(line.goodId)?.allowInspirationPhotos === true);
   return { lines, used, photosAllowed };
+}
+
+/**
+ * The add-ons a customer ticked on a good (ADDON-01), checked against the Sheet: each must still be offered on that
+ * good and Active. Their price comes from the Sheet, and they're the same number as the good.
+ */
+function chosenAddOns(good: GoodRecord | undefined, addOnIds: readonly string[], records: ReadonlyMap<string, GoodRecord>): GoodRecord[] {
+  return addOnIds.map((addOnId) => {
+    const addOn = records.get(addOnId);
+    if (!good || !addOn || addOn.kind !== 'addon' || addOn.status !== 'Active' || !good.addOnIds.includes(addOnId)) {
+      throw new ShopError('CONFLICT', `An add-on you chose${good ? ` for ${good.name}` : ''} isn’t offered anymore. Please check your cart.`);
+    }
+    if (addOn.price === null) throw new ShopError('CONFLICT', `${addOn.name} needs a price first. Please contact the shop.`);
+    return addOn;
+  });
 }
 
 /** Each good's count in the drop, across all its orders so far. */
@@ -329,7 +345,7 @@ function emailRequestReceived(
     orderNumber: order.orderNumber,
     dueDate: order.dueDate,
     paymentDueDate: order.paymentDueDate,
-    items: order.lines.map((line) => ({ qty: line.qty, text: itemText(line) })),
+    items: order.lines.map((line) => ({ qty: line.qty, text: itemName(line), addOn: isAddOnLine(line) })),
     total: order.total,
     link: site === '' ? '' : orderLink(site, order.orderToken),
   });

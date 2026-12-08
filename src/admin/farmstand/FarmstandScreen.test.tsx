@@ -15,7 +15,7 @@ import { FarmstandScreen } from './FarmstandScreen';
 const SHOP = `AKfycb${'f'.repeat(60)}`;
 
 const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
-  kind: 'good',
+  addOnIds: [], kind: 'good',
   goodId: 'g1', name: 'Apple pie', categoryId: '', status: 'Active', sellable: true, priceType: 'fixed', price: 2600, unitLabel: 'pie',
   piecesPerUnit: null, minQty: null, maxQty: null, qtyStep: null, availableDates: [], availableWeekdays: [], stockMode: 'none',
   stock: null, description: '', allergens: '', internalNotes: '', instantInvoice: false, allowInspirationPhotos: false, featured: false,

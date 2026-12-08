@@ -25,21 +25,24 @@ export function readGoodsStatus(params: URLSearchParams): GoodsStatusView {
   return GOOD_STATUSES.find((known) => known.toLowerCase() === status) ?? 'all';
 }
 
-/** Goods and boxes are listed apart (BOX-01). */
-export const GOODS_TYPES = ['goods', 'boxes'] as const;
+/** Goods, boxes and add-ons are listed apart (BOX-01, ADDON-01). */
+export const GOODS_TYPES = ['goods', 'boxes', 'addons'] as const;
 export type GoodsType = (typeof GOODS_TYPES)[number];
-export const GOODS_TYPE_LABELS: Record<GoodsType, string> = { goods: 'Goods', boxes: 'Boxes' };
-export const goodsTypeKind = (type: GoodsType): GoodKind => (type === 'boxes' ? 'box' : 'good');
+export const GOODS_TYPE_LABELS: Record<GoodsType, string> = { goods: 'Goods', boxes: 'Boxes', addons: 'Add-ons' };
+const TYPE_KIND: Record<GoodsType, GoodKind> = { goods: 'good', boxes: 'box', addons: 'addon' };
+export const goodsTypeKind = (type: GoodsType): GoodKind => TYPE_KIND[type];
+export const kindGoodsType = (kind: GoodKind): GoodsType => GOODS_TYPES.find((type) => TYPE_KIND[type] === kind) ?? 'goods';
 
-export const readGoodsType = (params: URLSearchParams): GoodsType => (params.get('type') === 'boxes' ? 'boxes' : 'goods');
+export const readGoodsType = (params: URLSearchParams): GoodsType =>
+  GOODS_TYPES.find((type) => type !== 'goods' && type === params.get('type')) ?? 'goods';
 
-/** The wide-screen heading, like "Hidden goods" or "All boxes". */
+/** The wide-screen heading, like "Hidden goods", "All boxes" or "Active add-ons". */
 export const goodsTitle = (status: GoodsStatusView, type: GoodsType) =>
-  type === 'boxes' ? GOODS_STATUS_TITLES[status].replace('goods', 'boxes') : GOODS_STATUS_TITLES[status];
+  type === 'goods' ? GOODS_STATUS_TITLES[status] : GOODS_STATUS_TITLES[status].replace('goods', GOODS_TYPE_LABELS[type].toLowerCase());
 
 export function goodsViewParams(status: GoodsStatusView, type: GoodsType): URLSearchParams {
   const params = new URLSearchParams();
-  if (type === 'boxes') params.set('type', 'boxes');
+  if (type !== 'goods') params.set('type', type);
   if (status !== 'all') params.set('status', status.toLowerCase());
   return params;
 }
@@ -49,13 +52,22 @@ export function goodsStatusPath(status: GoodsStatusView, type: GoodsType = 'good
   return query === '' ? '/admin/goods' : `/admin/goods?${query}`;
 }
 
-/** The Recipe tab is for goods; a box has Contents instead. */
+/** The Recipe tab is for goods; a box has Contents instead; an add-on has only its sale settings. */
 export const GOOD_TABS = ['sale', 'recipe', 'contents'] as const;
 export type GoodTab = (typeof GOOD_TABS)[number];
 
 export const GOOD_TAB_LABELS: Record<GoodTab, string> = { sale: 'Sale settings', recipe: 'Recipe', contents: 'Contents' };
 
-export const goodTabsFor = (kind: GoodKind): readonly GoodTab[] => (kind === 'box' ? ['sale', 'contents'] : ['sale', 'recipe']);
+export function goodTabsFor(kind: GoodKind): readonly GoodTab[] {
+  switch (kind) {
+    case 'box':
+      return ['sale', 'contents'];
+    case 'addon':
+      return ['sale'];
+    case 'good':
+      return ['sale', 'recipe'];
+  }
+}
 
 export function readGoodTab(params: URLSearchParams, kind: GoodKind = 'good'): GoodTab {
   return goodTabsFor(kind).find((tab) => tab === params.get('tab')) ?? 'sale';

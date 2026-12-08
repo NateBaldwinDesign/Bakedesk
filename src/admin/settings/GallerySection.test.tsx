@@ -24,7 +24,7 @@ const item = (n: number, changes: Partial<GalleryItem> = {}): GalleryItem => ({
 });
 
 const good = (changes: Partial<GoodRecord>): GoodRecord => ({
-  kind: 'good',
+  addOnIds: [], kind: 'good',
   goodId: 'g1', name: 'Sourdough', categoryId: '', status: 'Active', sellable: true, priceType: 'fixed', price: 1250, unitLabel: 'loaf',
   piecesPerUnit: null, minQty: null, maxQty: null, qtyStep: null, availableDates: [], availableWeekdays: [], stockMode: 'none', stock: null,
   description: '', allergens: '', internalNotes: '', instantInvoice: false, allowInspirationPhotos: false, featured: false, sort: 1,

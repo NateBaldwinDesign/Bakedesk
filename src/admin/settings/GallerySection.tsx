@@ -39,7 +39,7 @@ function AddPhotoForm({ shopId, onDone }: { shopId: string; onDone: () => void }
   const [file, setFile] = useState<File | null>(null);
   const [problem, setProblem] = useState('');
   const reset = useRef<() => void>(null);
-  const active = (goods.data?.goods ?? []).filter((good) => good.status === 'Active');
+  const active = (goods.data?.goods ?? []).filter((good) => good.status === 'Active' && good.kind !== 'addon');
   const picked = active.find((good) => good.goodId === goodId);
   const add = useMutation({
     mutationFn: async () =>

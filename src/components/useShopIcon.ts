@@ -39,7 +39,8 @@ export function drawHomeScreenIcon(logoUrl: string): Promise<string> {
         const at = iconPlacement(image.naturalWidth, image.naturalHeight, HOME_SCREEN_SIZE);
         context.imageSmoothingQuality = 'high';
         context.drawImage(image, at.x, at.y, at.width, at.height);
-        resolve(canvas.toDataURL('image/png'));
+        // A JPEG has no see-through pixels, so a transparent logo can never show black corners on iPhone.
+        resolve(canvas.toDataURL('image/jpeg', 0.92));
       } catch (error) {
         reject(error instanceof Error ? error : new Error('The logo could not be drawn.'));
       }

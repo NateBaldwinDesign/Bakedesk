@@ -17,7 +17,7 @@ const SHOP = `AKfycb${'s'.repeat(60)}`;
 const LONG = 'Extraordinarily '.repeat(12).trim();
 
 const good = (overrides: Partial<PublicGood>): PublicGood => ({
-  goodId: 'g',
+  addOns: [], goodId: 'g',
   name: 'Good',
   categoryId: '',
   priceType: 'fixed',
@@ -721,6 +721,59 @@ describe('Good page and request (P5-T01 part 2, BK-08)', () => {
     const sheet = await openGood('Chocolate Chip');
     expect(within(sheet).getByRole('status')).toHaveTextContent('Not taking orders right now');
     expect(within(sheet).queryByRole('button', { name: /Add to order/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Add-ons in the good panel and cart (ADDON-01)', () => {
+  const addOn = { description: '', imageUrl: '', tagIds: [], stockLeft: null, dailyStock: null };
+  const addOnShop = (): StorefrontData => {
+    const data = cookieShop();
+    data.tags = [{ tagId: 't1', name: 'Gift ready' }];
+    data.goods[0] = {
+      ...data.goods[0]!,
+      addOns: [
+        { ...addOn, addOnId: 'a1', name: `Gift box ${LONG}`, price: 300, tagIds: ['t1'], description: 'Tied with ribbon.' },
+        { ...addOn, addOnId: 'a2', name: 'Card', price: 0 },
+        { ...addOn, addOnId: 'a3', name: 'Candles', price: 200, stockLeft: 0 },
+      ],
+    };
+    return data;
+  };
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('ticks add-ons, prices them per piece and lists them under the good in the cart (%s mode)', async (colorScheme, accent) => {
+    show(addOnShop(), { colorScheme, accent });
+    const sheet = await openGood('Chocolate Chip');
+    const choices = within(sheet).getByRole('group', { name: 'Add-ons (optional)' });
+    expect(within(choices).getByText('+$3.00 each')).toBeInTheDocument();
+    expect(within(choices).getByText('Free')).toBeInTheDocument();
+    expect(within(choices).getByText('Tied with ribbon.')).toBeInTheDocument();
+    expect(within(choices).getByText('Gift ready')).toBeInTheDocument();
+    expect(within(choices).getByRole('checkbox', { name: /Candles/ })).toBeDisabled();
+    expect(within(choices).getByText('Sold out')).toBeInTheDocument();
+
+    const qty = within(sheet).getByRole('textbox', { name: 'How many (dozen)' });
+    await userEvent.clear(qty);
+    await userEvent.type(qty, '2');
+    await userEvent.click(within(choices).getByRole('checkbox', { name: /Gift box/ }));
+    await userEvent.click(within(choices).getByRole('checkbox', { name: /Card/ }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add to order · $42.00' }));
+
+    const bar = await screen.findByRole('group', { name: 'Your cart' });
+    expect(within(bar).getByText('2 items · about $42.00')).toBeInTheDocument();
+    await userEvent.click(within(bar).getByRole('button', { name: 'View cart' }));
+    const list = await screen.findByRole('dialog', { name: 'Your cart' });
+    const extras = within(list).getByRole('list', { name: 'Add-ons for Chocolate Chip' });
+    expect(within(extras).getByText(`+ Gift box ${LONG} · $6.00`)).toBeInTheDocument();
+    expect(within(extras).getByText('+ Card · Free')).toBeInTheDocument();
+  });
+
+  it('shows no add-ons when a good offers none', async () => {
+    show(cookieShop());
+    const sheet = await openGood('Chocolate Chip');
+    expect(within(sheet).queryByRole('group', { name: 'Add-ons (optional)' })).not.toBeInTheDocument();
   });
 });
 

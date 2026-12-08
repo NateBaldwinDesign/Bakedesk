@@ -79,6 +79,21 @@ describe('PrintScreen: Open Orders sheet (P4-T01)', () => {
     });
   });
 
+  it('lists an add-on indented just under its good (ADDON-01)', async () => {
+    const withAddOn = orders.map((order) =>
+      order.orderId === 'A'
+        ? { ...order, lines: [...order.lines, { goodId: 'gift', goodName: 'Gift box', variant: '', qty: 2, unitPrice: 200, itemNote: '', addOnFor: 1 }] }
+        : order,
+    );
+    stubShop({ 'reports.orders': ok({ orders: withAddOn, problems: [] }), ping: PING });
+    renderScreen();
+    const paper = await sheet();
+    const addOn = within(paper).getByText('+ 2 × Gift box');
+    expect(addOn).toHaveClass('bd-addon-item');
+    const first = orders.find((order) => order.orderId === 'A')?.lines[0];
+    expect(addOn.previousElementSibling?.textContent).toContain(`${first?.qty} × ${first?.goodName}`);
+  });
+
   it('keeps unpaid requests out, and hides balances, phones and day headings when switched off', async () => {
     stubShop({ 'reports.orders': ok({ orders, problems: [] }), ping: PING });
     renderScreen();

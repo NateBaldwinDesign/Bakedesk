@@ -11,6 +11,7 @@ import { ApiError, callShop } from '../api/client';
 import { SHOP_ID } from '../config';
 import { NotSetUp } from '../components/NotSetUp';
 import { PrintReceipt } from '../components/Receipt';
+import { groupOrderLines, isAddOnLine } from '../logic/addOns';
 import { ShopBrand, brandOf } from '../components/ShopBrand';
 import { StandalonePage } from '../components/StandalonePage';
 import { clockTime, longDate } from '../components/dates/formatDate';
@@ -115,9 +116,11 @@ function Items({ invoice }: { invoice: InvoiceData }) {
   return (
     <Stack gap="xs" component="section" aria-label="Your items">
       <Title order={2}>Your items</Title>
-      {order.lines.map((line, index) => (
-        <Stack key={`${line.goodName}-${index}`} gap={0}>
-          <Row label={`${line.qty} × ${line.goodName}${line.variant ? ` (${line.variant})` : ''}`} value={money(line.lineTotal)} />
+      {groupOrderLines(order.lines)
+        .flatMap((group) => [group.line, ...group.addOns])
+        .map((line, index) => (
+        <Stack key={`${line.goodName}-${index}`} gap={0} pl={isAddOnLine(line) ? 'lg' : undefined}>
+          <Row label={`${isAddOnLine(line) ? '+ ' : ''}${line.qty} × ${line.goodName}${line.variant ? ` (${line.variant})` : ''}`} value={money(line.lineTotal)} />
           {line.itemNote && (
             <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
               {line.itemNote}

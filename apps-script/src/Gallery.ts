@@ -86,7 +86,7 @@ function checkAdd(env: ShopEnv, goodId: string): GoodRecord | null {
   }
   if (goodId === '') return null;
   const good = readGoods(env, 'gallery.add').rows.find((row) => row.goodId === goodId);
-  if (!good || good.status !== 'Active') throw new ShopError('NOT_FOUND', 'That good isn’t on your menu anymore. Pick another.');
+  if (!good || good.status !== 'Active' || good.kind === 'addon') throw new ShopError('NOT_FOUND', 'That good isn’t on your menu anymore. Pick another.');
   return good;
 }
 

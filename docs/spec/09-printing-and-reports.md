@@ -16,7 +16,7 @@ A drop's **Bake & print** tab opens the **Print Center** for that drop's orders 
 
 **Filters:** date range with presets (Today, Tomorrow, This week, Next 7 days, Next 30 days, Custom); verified Paid orders, optionally paid Complete orders; group by due date (on by default); toggles for contact info (on), balance due (on) and internal notes (off). No Include Requests option; even an old client requesting it cannot add unpaid work.
 
-**Columns:** Done checkbox | Due (date and time) | Customer and phone | Items (one line each: quantity x name, variant, item note in italics) | Details (order-form answers using each question's `print_label`, customer notes, internal notes if on, and the pickup or delivery address) | Fulfillment | Balance due.
+**Columns:** Done checkbox | Due (date and time) | Customer and phone | Items (one line each: quantity x name, variant, item note in italics; an add-on sits indented just under its good as `+ 3 × Gift box`) | Details (order-form answers using each question's `print_label`, customer notes, internal notes if on, and the pickup or delivery address) | Fulfillment | Balance due.
 
 **Order:** due date, then due time, then customer name. Day heading rows read like 'Sat Dec 19 · 2 orders'. The footer shows total orders and total balance due.
 
@@ -24,7 +24,7 @@ A drop's **Bake & print** tab opens the **Print Center** for that drop's orders 
 
 **Filters:** the same date presets and statuses; 'Split by day' (on by default when the range spans more than one day, always followed by a range total); toggles to show order count per item, pieces, and item notes.
 
-**Aggregation:** group lines by good plus normalized variant (trimmed, collapsed spaces, case-insensitive); custom one-off lines group by lowercase name. Sum quantities. Show each total with its unit ('3 dozen') and, when enabled, pieces (`qty x pieces_per_unit`). Sort by category order, then name, then variant. Omit anything with a zero total.
+**Aggregation:** group lines by good plus normalized variant (trimmed, collapsed spaces, case-insensitive); custom one-off lines group by lowercase name. Add-ons get their own rows like goods. Sum quantities. Show each total with its unit ('3 dozen') and, when enabled, pieces (`qty x pieces_per_unit`). Sort by category order, then name, then variant. Omit anything with a zero total.
 
 **Columns:** Done checkbox | Item (name and variant) | Total quantity | Orders (count, optional) | Notes (distinct item notes, joined).
 

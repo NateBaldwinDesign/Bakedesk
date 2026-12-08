@@ -34,7 +34,7 @@ import type { GoodRecord, GoodsData, GoodStatus } from '../../logic/goodsContrac
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
 import { useIsWideScreen } from '../shell/useIsWideScreen';
-import { filterGoods, priceText, type GoodsFilter } from './goodForm';
+import { addOnPriceText, filterGoods, offeredOn, priceText, type GoodsFilter } from './goodForm';
 import { goodsKey, useGoods } from './goodsApi';
 import { patch, useInstantSave } from '../sync/useInstantSave';
 import { ReorderGoods } from './ReorderGoods';
@@ -100,6 +100,15 @@ function FeatureStar({ shopId, good }: { shopId: string; good: GoodRecord }) {
   );
 }
 
+/** An add-on can't be featured, so its card has no star (ADDON-01). */
+function AddOnCard({ good, offeredCount }: { good: GoodRecord; offeredCount: number }) {
+  return (
+    <Card withBorder h="100%" component={Link} to={adminPaths.good(good.goodId)} aria-label={good.name}>
+      <GoodSummary good={good} category="" offeredCount={offeredCount} />
+    </Card>
+  );
+}
+
 function GoodCard({ shopId, good, category }: { shopId: string; good: GoodRecord; category: string }) {
   return (
     <Box pos="relative">
@@ -129,8 +138,9 @@ function SelectableCard({ good, category, checked, onToggle }: { good: GoodRecor
   );
 }
 
-function GoodSummary({ good, category }: { good: GoodRecord; category: string }) {
+function GoodSummary({ good, category, offeredCount }: { good: GoodRecord; category: string; offeredCount?: number }) {
   const badge = STATUS_BADGE[good.status];
+  const addOn = good.kind === 'addon';
   return (
     <>
       <Card.Section>
@@ -149,7 +159,12 @@ function GoodSummary({ good, category }: { good: GoodRecord; category: string })
             {good.status}
           </Badge>
         </Group>
-        <Text size="sm">{priceText(good, formatCents)}</Text>
+        <Text size="sm">{addOn ? addOnPriceText(good.price, formatCents) : priceText(good, formatCents)}</Text>
+        {offeredCount !== undefined && (
+          <Text size="sm" c="dimmed">
+            {offeredCount === 0 ? 'Not on any good yet' : `On ${offeredCount} ${offeredCount === 1 ? 'good' : 'goods'}`}
+          </Text>
+        )}
         {good.featured && (
           <Text size="sm" fw={600}>
             Featured
@@ -160,7 +175,7 @@ function GoodSummary({ good, category }: { good: GoodRecord; category: string })
             {category}
           </Text>
         )}
-        {!good.sellable && (
+        {!good.sellable && !addOn && (
           <Text size="sm" c="dimmed">
             Not for sale
           </Text>
@@ -180,13 +195,16 @@ export function GoodsScreen() {
   const type = readGoodsType(searchParams);
   const kind = goodsTypeKind(type);
   const boxes = type === 'boxes';
+  const addOns = type === 'addons';
   const go = (nextStatus: GoodsStatusView, nextType: GoodsType) =>
     setSearchParams(goodsViewParams(nextStatus, nextType), { replace: true });
   const setStatus = (next: GoodsStatusView) => go(next, type);
   const [rest, setRest] = useState<Omit<GoodsFilter, 'status' | 'kind'>>({ search: '', categoryId: '', sellableOnly: false });
-  const filter: GoodsFilter = { ...rest, status, kind };
-  const addPath = boxes ? '/admin/goods/new?kind=box' : '/admin/goods/new';
-  const addLabel = boxes ? 'Add a box' : 'Add a good';
+  // Add-ons have no category and are never for sale on their own, so those filters don't apply to them.
+  const filter: GoodsFilter = addOns ? { ...rest, categoryId: '', sellableOnly: false, status, kind } : { ...rest, status, kind };
+  const addPath = boxes ? '/admin/goods/new?kind=box' : addOns ? '/admin/goods/new?kind=addon' : '/admin/goods/new';
+  const addLabel = boxes ? 'Add a box' : addOns ? 'Add an add-on' : 'Add a good';
+  const noun = boxes ? 'boxes' : addOns ? 'add-ons' : 'goods';
   const change = (changes: Partial<Omit<GoodsFilter, 'status' | 'kind'>>) => setRest((current) => ({ ...current, ...changes }));
   const [reordering, setReordering] = useState(false);
   const [selecting, setSelecting] = useState(false);
@@ -222,7 +240,9 @@ export function GoodsScreen() {
         <Text c="dimmed">
           {boxes
             ? 'No boxes yet. A box holds a set number of your goods, like a cookie box with 4 of each kind.'
-            : 'No goods yet. Add the first thing you bake and sell.'}
+            : addOns
+              ? 'No add-ons yet. An add-on is an extra customers can tick when they order a good, like a gift box. It’s never sold on its own.'
+              : 'No goods yet. Add the first thing you bake and sell.'}
         </Text>
         <Button component={Link} to={addPath} variant="light">
           {addLabel}
@@ -234,11 +254,13 @@ export function GoodsScreen() {
     const shown = filterGoods(goods.data.goods, filter);
     shownIds = shown.map((good) => good.goodId);
     body = shown.length === 0 ? (
-      <Text c="dimmed">{boxes ? 'No boxes match these filters.' : 'No goods match these filters.'}</Text>
+      <Text c="dimmed">{`No ${noun} match these filters.`}</Text>
     ) : (
       <SimpleGrid cols={{ base: 1, xs: 2, lg: 3 }} spacing="sm">
         {shown.map((good) =>
-          selecting ? (
+          addOns ? (
+            <AddOnCard key={good.goodId} good={good} offeredCount={offeredOn(goods.data.goods, good.goodId).length} />
+          ) : selecting ? (
             <SelectableCard
               key={good.goodId}
               good={good}
@@ -270,12 +292,12 @@ export function GoodsScreen() {
         <Group justify="space-between">
           <Title order={1}>{isWide ? goodsTitle(status, type) : 'Goods'}</Title>
           <Group gap="xs">
-            {goods.data && goods.data.goods.length > 0 && !selecting && (
+            {goods.data && goods.data.goods.length > 0 && !selecting && !addOns && (
               <Button variant="light" leftSection={<IconChecks aria-hidden size={18} />} onClick={() => setSelecting(true)}>
                 Select
               </Button>
             )}
-            {goods.data && goods.data.goods.length > 1 && (
+            {goods.data && goods.data.goods.length > 1 && !addOns && (
               <Button variant="light" leftSection={<IconArrowsSort aria-hidden size={18} />} onClick={() => setReordering(true)}>
                 Reorder
               </Button>
@@ -303,7 +325,7 @@ export function GoodsScreen() {
         </Group>
         <TextInput
           type="search"
-          label={boxes ? 'Search boxes' : 'Search goods'}
+          label={`Search ${noun}`}
           placeholder="Name, description or allergen"
           leftSection={<IconSearch aria-hidden size={18} />}
           value={filter.search}
@@ -319,7 +341,7 @@ export function GoodsScreen() {
             onChange={(value) => setStatus(value as GoodsStatusView)}
           />
         )}
-        {categories.length > 0 && (
+        {categories.length > 0 && !addOns && (
           <NativeSelect
             label="Category"
             data={[{ value: '', label: 'All categories' }, ...categories.map((category) => ({ value: category.categoryId, label: category.name }))]}
@@ -327,11 +349,13 @@ export function GoodsScreen() {
             onChange={(event) => change({ categoryId: event.currentTarget.value })}
           />
         )}
-        <Switch
-          label={boxes ? 'Only boxes for sale' : 'Only goods for sale'}
-          checked={filter.sellableOnly}
-          onChange={(event) => change({ sellableOnly: event.currentTarget.checked })}
-        />
+        {!addOns && (
+          <Switch
+            label={boxes ? 'Only boxes for sale' : 'Only goods for sale'}
+            checked={filter.sellableOnly}
+            onChange={(event) => change({ sellableOnly: event.currentTarget.checked })}
+          />
+        )}
       </Stack>
       {body}
       {selecting && (

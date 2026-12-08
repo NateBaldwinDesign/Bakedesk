@@ -27,6 +27,7 @@ describe('itemText and orderDetails', () => {
   it('reads a line as quantity × name, variant', () => {
     expect(itemText({ qty: 2, goodName: 'Sourdough Loaf', variant: 'Flavor: Plain' })).toBe('2 × Sourdough Loaf, Flavor: Plain');
     expect(itemText({ qty: 1, goodName: 'Cake', variant: '  ' })).toBe('1 × Cake');
+    expect(itemText({ qty: 3, goodName: 'Gift box', variant: '', addOnFor: 1 })).toBe('+ 3 × Gift box');
   });
 
   it('lists answers, notes and the address, with internal notes only when asked', () => {

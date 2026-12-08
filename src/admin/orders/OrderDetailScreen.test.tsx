@@ -130,6 +130,24 @@ describe('OrderDetailScreen', () => {
     expect(within(paper).getByText('−$6.00')).toBeInTheDocument();
   });
 
+  it('shows each add-on as its own line just under its good, on screen and on the receipt (ADDON-01)', async () => {
+    vi.spyOn(window, 'print').mockImplementation(() => {});
+    const lines: OrderDetail['lines'] = [
+      { lineNo: 1, goodId: 'box', goodName: 'Cookie box', variant: '', qty: 3, unitPrice: 2000, lineTotal: 6000, itemNote: '' },
+      { lineNo: 2, goodId: 'bread', goodName: 'Sourdough', variant: '', qty: 1, unitPrice: 1200, lineTotal: 1200, itemNote: '' },
+      { lineNo: 3, goodId: 'gift', goodName: 'Gift box', variant: '', qty: 3, unitPrice: 200, lineTotal: 600, itemNote: '', addOnFor: 1 },
+    ];
+    stubShop({ 'orders.get': ok(detail({ lines })) });
+    renderScreen();
+    const items = await screen.findByRole('region', { name: 'Items' });
+    expect(within(items).getAllByText(/ × /).map((text) => text.textContent)).toEqual(['3 × Cookie box', '+ 3 × Gift box', '1 × Sourdough']);
+    await userEvent.click(screen.getByRole('button', { name: 'Print receipt' }));
+    const paper = screen.getByRole('article', { name: 'Receipt' });
+    const rows = within(paper).getAllByRole('row').map((row) => row.textContent);
+    expect(rows.slice(1, 4)).toEqual(['3 × Cookie box$60.00', '+ 3 × Gift box$6.00', '1 × Sourdough$12.00']);
+    expect(within(paper).getAllByRole('row')[2]).toHaveClass('bd-addon-line');
+  });
+
   it('handles an unpriced pickup order with no items or payments', async () => {
     stubShop({
       'orders.get': ok(

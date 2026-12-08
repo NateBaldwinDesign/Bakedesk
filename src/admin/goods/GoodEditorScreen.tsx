@@ -37,8 +37,17 @@ import { AVAILABLE_WHEN, DatesEditor, OfferOnPicker, WeekdayChips } from './Offe
 import { RecipeTab } from './RecipeTab';
 import { deleteGood, goodsKey, saveGood, storeGoods, useGoods } from './goodsApi';
 import { patch, useInstantSave } from '../sync/useInstantSave';
-import { GOOD_TAB_LABELS, goodsStatusPath, goodTabPath, goodTabsFor, readGoodTab, type GoodTab } from './goodsViewParam';
+import {
+  GOOD_TAB_LABELS,
+  goodsStatusPath,
+  goodTabPath,
+  goodTabsFor,
+  kindGoodsType,
+  readGoodTab,
+  type GoodTab,
+} from './goodsViewParam';
 import { BoxContentsTab } from './BoxContentsTab';
+import { AddOnOptionsSection, AddOnSaleTab } from './AddOnFields';
 import { ContentBusy } from '../../components/ContentBusy';
 import { AFTER_SAVE, EditPage } from '../../components/EditPage';
 import { findByName, saveCategory, saveTag, storeCategories, storeTags } from '../settings/categoriesApi';
@@ -125,6 +134,8 @@ function GoodHeader({
         ? 'The category in your Sheet wasn’t found, so this good has none. Choose one, or save to keep none.'
         : undefined;
   const categoryInput = form.getInputProps('categoryId');
+  // An add-on isn't on the Menu, so it has no category (ADDON-01).
+  const addOn = form.values.kind === 'addon';
   return (
     <div className={classes.header}>
       {photo}
@@ -138,17 +149,19 @@ function GoodHeader({
           maxLength={2000}
           {...form.getInputProps('description')}
         />
-        <NativeSelect
-          label="Category"
-          description={categoryHelp}
-          data={[
-            { value: '', label: 'No category' },
-            ...categories.map((category) => ({ value: category.categoryId, label: category.name })),
-            { value: ADD_NEW, label: 'Add new category…', disabled: !online },
-          ]}
-          {...categoryInput}
-          onChange={(event) => (event.currentTarget.value === ADD_NEW ? addCategory.open() : categoryInput.onChange(event))}
-        />
+        {!addOn && (
+          <NativeSelect
+            label="Category"
+            description={categoryHelp}
+            data={[
+              { value: '', label: 'No category' },
+              ...categories.map((category) => ({ value: category.categoryId, label: category.name })),
+              { value: ADD_NEW, label: 'Add new category…', disabled: !online },
+            ]}
+            {...categoryInput}
+            onChange={(event) => (event.currentTarget.value === ADD_NEW ? addCategory.open() : categoryInput.onChange(event))}
+          />
+        )}
         <TagsField shopId={shopId} form={form} tags={tags} />
       </Stack>
       {addCategory.sheet}
@@ -163,7 +176,15 @@ function TagsField({ shopId, form, tags }: { shopId: string; form: Form; tags: G
   const shownTagIds = new Set(tags.map((tag) => tag.tagId));
   const hiddenTagIds = form.values.tagIds.filter((tagId) => !shownTagIds.has(tagId));
   return (
-    <Input.Wrapper label="Tags" labelElement="div" description="Customers can filter your menu by these, like “Gluten free”.">
+    <Input.Wrapper
+      label="Tags"
+      labelElement="div"
+      description={
+        form.values.kind === 'addon'
+          ? 'Shown as small labels next to the add-on, like “Gluten free”.'
+          : 'Customers can filter your menu by these, like “Gluten free”.'
+      }
+    >
       <Group gap="xs">
         <Chip.Group
           multiple
@@ -242,7 +263,7 @@ function DropHoldSection({ held }: { held: HeldBy }) {
   );
 }
 
-function SaleTab({ form, held }: { form: Form; held: HeldBy | null }) {
+function SaleTab({ form, held, goods }: { form: Form; held: HeldBy | null; goods: readonly GoodRecord[] }) {
   const { values } = form;
   const wide = useMatches({ base: false, sm: true });
   const setByDrop = held ? `Set by the drop “${held.drop.name}” until it’s over.` : undefined;
@@ -304,6 +325,8 @@ function SaleTab({ form, held }: { form: Form; held: HeldBy | null }) {
         </div>
       </Section>
 
+      <AddOnOptionsSection form={form} goods={goods} />
+
       <Section title="Quantity">
         <div className={classes.trio}>
           <NumberInput label="Smallest order" min={0} allowDecimal={false} allowNegative={false} {...form.getInputProps('minQty')} />
@@ -354,23 +377,30 @@ function SaleTab({ form, held }: { form: Form; held: HeldBy | null }) {
         )}
       </Section>
 
-      <Section title="How many you can make">
-        <div className={classes.pair}>
-          <NativeSelect
-            label="Limit"
-            data={[
-              { value: 'none', label: 'No limit' },
-              { value: 'total', label: 'A total number' },
-              { value: 'per_date', label: 'A number per day' },
-            ]}
-            {...form.getInputProps('stockMode')}
-          />
-          {values.stockMode !== 'none' && (
-            <NumberInput label="How many" min={0} allowDecimal={false} allowNegative={false} required {...form.getInputProps('stock')} />
-          )}
-        </div>
-      </Section>
+      <StockSection form={form} />
     </div>
+  );
+}
+
+function StockSection({ form }: { form: Form }) {
+  const { values } = form;
+  return (
+    <Section title="How many you can make">
+      <div className={classes.pair}>
+        <NativeSelect
+          label="Limit"
+          data={[
+            { value: 'none', label: 'No limit' },
+            { value: 'total', label: 'A total number' },
+            { value: 'per_date', label: 'A number per day' },
+          ]}
+          {...form.getInputProps('stockMode')}
+        />
+        {values.stockMode !== 'none' && (
+          <NumberInput label="How many" min={0} allowDecimal={false} allowNegative={false} required {...form.getInputProps('stock')} />
+        )}
+      </div>
+    </Section>
   );
 }
 
@@ -411,7 +441,11 @@ function DeleteSection({
   }
   return (
     <Section title={`Delete ${noun}`}>
-      <Text size="sm">{`Removes this ${noun} for good. It can’t be in a box, a drop that isn’t over, or an order that isn’t finished.`}</Text>
+      <Text size="sm">
+        {noun === 'add-on'
+          ? 'Removes this add-on for good. It can’t be in any good’s Add-on options, or an order that isn’t finished.'
+          : `Removes this ${noun} for good. It can’t be in a box, a drop that isn’t over, or an order that isn’t finished.`}
+      </Text>
       <Button variant="light" color={STATUS_COLOR.error} onClick={confirm} loading={deleting} disabled={!online} style={{ alignSelf: 'flex-start' }}>
         {`Delete ${noun}`}
       </Button>
@@ -427,12 +461,14 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
   const location = useLocation();
   const [searchParams] = useSearchParams();
   // A good can't become a box later, so a new box is chosen from the Boxes tab (BOX-01).
-  const kind: GoodKind = good?.kind ?? (searchParams.get('kind') === 'box' ? 'box' : 'good');
+  const newKind = searchParams.get('kind');
+  const kind: GoodKind = good?.kind ?? (newKind === 'box' || newKind === 'addon' ? newKind : 'good');
   const isBox = kind === 'box';
-  const noun = isBox ? 'box' : 'good';
+  const isAddOn = kind === 'addon';
+  const noun = isBox ? 'box' : isAddOn ? 'add-on' : 'good';
   const tab = readGoodTab(searchParams, kind);
   const tabs = goodTabsFor(kind);
-  const listPath = goodsStatusPath('all', isBox ? 'boxes' : 'goods');
+  const listPath = goodsStatusPath('all', kindGoodsType(kind));
   const setTab = (next: GoodTab) => void navigate(goodTabPath(location, next), { replace: true });
   const [editingIngredients, setEditingIngredients] = useState(false);
   const held = useHoldingDrop(shopId, good?.goodId);
@@ -515,7 +551,7 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
       <ContentBusy visible={create.isPending || remove.isPending} label={remove.isPending ? `Deleting the ${noun}` : `Saving the ${noun}`} />
       <Tabs value={tab} onChange={(value) => setTab(tabs.find((option) => option === value) ?? 'sale')}>
         <EditPage
-          back={<Back box={isBox} />}
+          back={<Back kind={kind} />}
           title={good ? `Edit ${good.name}` : `New ${noun}`}
           // While ingredients are open for editing they save on their own, so Save good waits.
           save={{
@@ -579,7 +615,7 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
               photo={<GoodPhoto shopId={shopId} good={good} />}
             />
             <div>
-              <Tabs.List>
+              <Tabs.List hidden={tabs.length === 1}>
                 {tabs.map((option) => (
                   <Tabs.Tab key={option} value={option}>
                     {GOOD_TAB_LABELS[option]}
@@ -588,7 +624,11 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
               </Tabs.List>
               <Tabs.Panel value="sale" pt="lg">
                 <Stack gap="section">
-                  <SaleTab form={form} held={held} />
+                  {isAddOn ? (
+                    <AddOnSaleTab form={form} goods={data.goods} addOnId={good?.goodId} stock={<StockSection form={form} />} />
+                  ) : (
+                    <SaleTab form={form} held={held} goods={data.goods} />
+                  )}
                   {good && (
                     <DeleteSection good={good} noun={noun} online={online} deleting={remove.isPending} onDelete={() => remove.mutate(good.goodId)} />
                   )}
@@ -607,18 +647,20 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
   );
 }
 
-function Back({ box = false }: { box?: boolean }) {
+const BACK_LABEL: Record<GoodKind, string> = { good: 'Back to Goods', box: 'Back to Boxes', addon: 'Back to Add-ons' };
+
+function Back({ kind = 'good' }: { kind?: GoodKind }) {
   return (
     <Button
       component={Link}
-      to={goodsStatusPath('all', box ? 'boxes' : 'goods')}
+      to={goodsStatusPath('all', kindGoodsType(kind))}
       variant="subtle"
       leftSection={<IconChevronLeft aria-hidden size={20} />}
       mih={44}
       px="xs"
       style={{ alignSelf: 'flex-start' }}
     >
-      {box ? 'Back to Boxes' : 'Back to Goods'}
+      {BACK_LABEL[kind]}
     </Button>
   );
 }

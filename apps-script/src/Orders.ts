@@ -80,6 +80,7 @@ const itemRow = z.object({
   unit_price: moneyCell,
   line_total: moneyCell,
   item_note: textCell,
+  addon_for: intCell,
 });
 export type ItemRow = z.infer<typeof itemRow>;
 
@@ -130,7 +131,14 @@ export function itemsByOrder(env: ShopEnv): Map<string, ItemRow[]> {
     lines.push(item);
     byOrder.set(item.order_id, lines);
   }
-  for (const lines of byOrder.values()) lines.sort((a, b) => (a.line_no ?? 0) - (b.line_no ?? 0));
+  for (const lines of byOrder.values()) {
+    lines.sort((a, b) => (a.line_no ?? 0) - (b.line_no ?? 0));
+    // An add-on line points at its good's place in the sorted list, so gaps in line numbers typed by hand don't matter (ADDON-01).
+    const place = new Map(lines.map((line, index) => [line.line_no ?? index + 1, index + 1]));
+    lines.forEach((line) => {
+      line.addon_for = line.addon_for === null ? null : (place.get(line.addon_for) ?? null);
+    });
+  }
   return byOrder;
 }
 
@@ -247,7 +255,7 @@ export function getOrder(payload: unknown, env: ShopEnv): OrderDetail {
     lines: lines.map((line, index) => {
       const qty = line.qty ?? 0;
       return {
-        lineNo: line.line_no ?? index + 1,
+        lineNo: index + 1,
         goodId: line.good_id || null,
         goodName: line.good_name,
         variant: line.variant,
@@ -255,6 +263,7 @@ export function getOrder(payload: unknown, env: ShopEnv): OrderDetail {
         unitPrice: line.unit_price,
         lineTotal: line.line_total ?? (line.unit_price === null ? null : line.unit_price * qty),
         itemNote: line.item_note,
+        ...(line.addon_for === null ? {} : { addOnFor: line.addon_for }),
       };
     }),
     subtotal: row.subtotal,

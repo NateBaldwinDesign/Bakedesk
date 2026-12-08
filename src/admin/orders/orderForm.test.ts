@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EditorData, OrderDetail } from '../../logic/orderContracts';
 import type { Good } from '../../logic/model';
 import {
+  addOnChoices,
   blankOrder,
   dateHint,
   editedOrder,
@@ -55,6 +56,8 @@ const EDITOR: EditorData = {
   rules: { paused: false, leadTimeDays: 3, maxOrdersPerDay: 2, bookingHorizonMonths: 3, blockedDates: ['2026-12-25'] },
   dateCounts: { '2026-12-10': 2 },
   problems: [],
+  addOns: [],
+  addOnOptions: {},
 };
 
 describe('order form helpers', () => {
@@ -206,5 +209,82 @@ describe('order form helpers', () => {
       values.paymentDueDate = '2026-12-01';
       expect(editedOrder(repriced, values, editor).paymentOverdue).toBe(false);
     });
+  });
+});
+
+describe('add-ons in the order editor (ADDON-01)', () => {
+  const editor: EditorData = {
+    ...EDITOR,
+    addOns: [
+      { addOnId: 'gift', name: 'Gift box', price: 200, status: 'Active' },
+      { addOnId: 'card', name: 'Card', price: 0, status: 'Active' },
+      { addOnId: 'old', name: 'Old ribbon', price: 100, status: 'Hidden' },
+    ],
+    addOnOptions: { cake: ['card', 'gift', 'old'] },
+  };
+  const order = {
+    orderId: 'o1',
+    status: 'Request',
+    customerName: 'Ada',
+    customerEmail: '',
+    customerPhone: '',
+    dueDate: '2026-12-11',
+    dueTime: null,
+    fulfillment: 'pickup',
+    address: '',
+    answers: [],
+    adjustments: [],
+    depositRequired: null,
+    amountPaid: 0,
+    customerNotes: '',
+    internalNotes: '',
+    lines: [
+      { lineNo: 1, goodId: 'cake', goodName: 'Layer Cake', variant: '', qty: 2, unitPrice: 4000, lineTotal: 8000, itemNote: '' },
+      { lineNo: 2, goodId: 'choc', goodName: 'Chocolate Chip', variant: '', qty: 1, unitPrice: 1800, lineTotal: 1800, itemNote: '' },
+      { lineNo: 3, goodId: 'old', goodName: 'Old ribbon', variant: '', qty: 2, unitPrice: 100, lineTotal: 200, itemNote: '', addOnFor: 1 },
+    ],
+  } as unknown as OrderDetail;
+
+  it('puts saved add-ons back on their good, and offers Active ones plus any already chosen', () => {
+    const values = orderValues(order, editor);
+    expect(values.lines.map((line) => [line.goodId, line.addOnIds])).toEqual([
+      ['cake', ['old']],
+      ['choc', []],
+    ]);
+    expect(addOnChoices(values.lines[0]!, editor).map((addOn) => addOn.name)).toEqual(['Card', 'Gift box', 'Old ribbon']);
+    expect(addOnChoices(values.lines[1]!, editor)).toEqual([]);
+    expect(addOnChoices(newCustomLine(), editor)).toEqual([]);
+  });
+
+  it('charges each add-on for every one ordered, and sends the ticked ones with their good', () => {
+    const values = orderValues(order, editor);
+    values.adjustmentIds = [];
+    values.lines[0]!.addOnIds = ['gift', 'old'];
+    expect(liveTotals(values, editor)?.subtotal).toBe(8000 + 400 + 200 + 1800);
+    expect(toPayload(values, editor, 'o1', false).lines.map((line) => line.addOnIds)).toEqual([['gift', 'old'], []]);
+    expect(editedOrder(order, values, editor).lines.map((line) => [line.lineNo, line.goodName, line.qty, line.lineTotal, line.addOnFor])).toEqual([
+      [1, 'Layer Cake', 2, 8000, undefined],
+      [2, 'Gift box', 2, 400, 1],
+      [3, 'Old ribbon', 2, 200, 1],
+      [4, 'Chocolate Chip', 1, 1800, undefined],
+    ]);
+  });
+
+  it('keeps an add-on as its own item when its good can no longer be ordered', () => {
+    const values = orderValues(order, { ...editor, goods: EDITOR.goods.filter((entry) => entry.goodId !== 'cake') });
+    expect(values.lines.map((line) => [line.goodId, line.name, line.addOnIds])).toEqual([
+      [null, 'Layer Cake', []],
+      [null, 'Old ribbon', []],
+      ['choc', '', []],
+    ]);
+  });
+
+  it('lets the shop script check an edit when add-ons are on the order before or after it', () => {
+    const plain = { ...order, lines: order.lines.slice(1, 2) };
+    const values = orderValues(plain, editor);
+    expect(needsScriptCheck(values, editor, plain)).toBe(false);
+    expect(needsScriptCheck(orderValues(order, editor), editor, order)).toBe(true);
+    values.lines = [{ ...newGoodLine(CAKE), addOnIds: ['gift'] }];
+    expect(needsScriptCheck(values, editor, plain)).toBe(true);
   });
 });

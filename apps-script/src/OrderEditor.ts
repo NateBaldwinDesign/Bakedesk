@@ -1,6 +1,7 @@
 /** `orders.editorData` and `orders.save`: the admin order editor (plan Sections 6 and 8, P3-T02 part 2). */
 import { z } from 'zod';
-import { checkDate, checkGood } from '../../src/logic/availability';
+import { checkDate, checkGood, stockLeft } from '../../src/logic/availability';
+import type { GoodRecord } from '../../src/logic/goodsContracts';
 import { goodSchema, type DepositRule, type Good, type Order, type OrderLine } from '../../src/logic/model';
 import {
   dateProblemText,
@@ -135,6 +136,7 @@ export function bookedOrders(env: ShopEnv, skipId: string): Order[] {
         qty: line.qty ?? 0,
         unitPrice: line.unit_price,
         itemNote: line.item_note,
+        ...(line.addon_for === null ? {} : { addOnFor: line.addon_for }),
       })),
     }));
 }
@@ -146,6 +148,7 @@ export function getEditorData(payload: unknown, env: ShopEnv): EditorData {
   const settings = readSettings(env);
   const today = shopToday(env, settings);
   const goods = readOrderGoods(env, 'orders.editorData');
+  const records = readGoodRecords(env, 'orders.editorData').rows;
   const customers = readTable(env, 'Customers', customerRow);
   const questions = readQuestions(env);
   logSkipped(env, 'orders.editorData', customers);
@@ -160,6 +163,7 @@ export function getEditorData(payload: unknown, env: ShopEnv): EditorData {
   return {
     today,
     goods: goods.rows.filter((good) => good.status === 'Active' && good.sellable),
+    ...editorAddOns(records),
     adjustments: listAdjustments(env)
       .adjustments.filter((adjustment) => adjustment.active)
       .map(({ adjId, name, kind, mode, amount, taxable, autoApply }) => ({ adjId, name, kind, mode, amount, taxable, autoApply })),
@@ -172,6 +176,18 @@ export function getEditorData(payload: unknown, env: ShopEnv): EditorData {
     rules: readRules(env, settings),
     dateCounts,
     problems: [...goods.skipped, ...customers.skipped, ...questions.skipped],
+  };
+}
+
+/** Every add-on that isn't Archived, and which add-ons each good offers (ADDON-01). */
+function editorAddOns(records: readonly GoodRecord[]): Pick<EditorData, 'addOns' | 'addOnOptions'> {
+  const addOnOptions: Record<string, string[]> = {};
+  for (const good of records) if (good.kind !== 'addon' && good.addOnIds.length > 0) addOnOptions[good.goodId] = good.addOnIds;
+  return {
+    addOns: records
+      .filter((good) => good.kind === 'addon' && good.status !== 'Archived')
+      .map((good) => ({ addOnId: good.goodId, name: good.name, price: good.price, status: good.status })),
+    addOnOptions,
   };
 }
 
@@ -257,6 +273,7 @@ export function replaceItems(env: ShopEnv, orderId: string, lines: OrderLine[], 
       item_note: line.itemNote,
       due_date: dueDate,
       order_status: status,
+      addon_for: line.addOnFor ?? '',
     })),
   );
 }
@@ -304,9 +321,14 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
       if (problem) warnings.push(dateProblemText(problem, rules));
     }
 
-    const lines = input.lines.map((line, index): OrderLine => {
+    const records = new Map(readGoodRecords(env, 'orders.save').rows.map((good) => [good.goodId, good]));
+    const keptAddOns = addOnsOnOrder(oldItems);
+    const addOnQty = new Map<string, number>();
+    const lines: OrderLine[] = [];
+    input.lines.forEach((line, index) => {
       if (line.goodId === null) {
-        return { goodId: null, goodName: line.name, variant: '', qty: line.qty, unitPrice: line.unitPrice, itemNote: line.itemNote };
+        lines.push({ goodId: null, goodName: line.name, variant: '', qty: line.qty, unitPrice: line.unitPrice, itemNote: line.itemNote });
+        return;
       }
       const good = goods.get(line.goodId);
       if (!good) {
@@ -315,15 +337,35 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
       const problem = checkGood(good, { date: input.dueDate, qty: line.qty }, others);
       if (problem) warnings.push(goodProblemText(problem, good));
       const saved = savedVariants.get(`${good.goodId}\n${line.variant}`);
-      return {
+      lines.push({
         goodId: good.goodId,
         goodName: good.name,
         variant: saved === undefined ? '' : line.variant,
         qty: line.qty,
         unitPrice: good.priceType === 'fixed' ? (saved ?? unitPrice(good)) : line.unitPrice,
         itemNote: line.itemNote,
-      };
+      });
+      const lineNo = lines.length;
+      for (const addOnId of line.addOnIds) {
+        const addOn = records.get(addOnId);
+        const priced = goods.get(addOnId);
+        if (!addOn || !priced || addOn.kind !== 'addon') {
+          throw new ShopError('BAD_REQUEST', `An add-on on item ${index + 1} isn’t in your Goods tab anymore. Take it off and try again.`);
+        }
+        // An add-on already on this good stays, even if it's now Hidden or no longer offered; a new one must be offered.
+        const offered = addOn.status === 'Active' && (records.get(good.goodId)?.addOnIds ?? []).includes(addOnId);
+        if (!offered && !keptAddOns.has(`${good.goodId}\n${addOnId}`)) {
+          throw new ShopError('BAD_REQUEST', `${addOn.name} isn’t offered on ${good.name}. Add it to the good’s Add-on options first.`);
+        }
+        addOnQty.set(addOnId, (addOnQty.get(addOnId) ?? 0) + line.qty);
+        lines.push({ goodId: addOn.goodId, goodName: addOn.name, variant: '', qty: line.qty, unitPrice: unitPrice(priced), itemNote: '', addOnFor: lineNo });
+      }
     });
+    for (const [addOnId, qty] of addOnQty) {
+      const addOn = goods.get(addOnId);
+      const left = addOn ? stockLeft(addOn, input.dueDate, others) : null;
+      if (addOn && left !== null && qty > left) warnings.push(goodProblemText('out_of_stock', addOn));
+    }
 
     if (warnings.length > 0 && !input.override) {
       return { saved: false, orderId: existing?.order_id ?? '', orderNumber: existing?.order_number ?? '', warnings };
@@ -411,6 +453,16 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
     const email = existing ? emailUpdatedInvoice(env, settings, input, existing, oldItems, lines, totals?.total ?? null, deposit) : 'off';
     return { saved: true, orderId, orderNumber, warnings, email };
   });
+}
+
+/** "goodId\naddOnId" for each add-on already on the order, so the baker can keep one that's no longer offered. */
+function addOnsOnOrder(items: readonly { good_id: string; addon_for: number | null }[]): Set<string> {
+  return new Set(
+    items.flatMap((item) => {
+      const parent = item.addon_for === null ? undefined : items[item.addon_for - 1];
+      return parent ? [`${parent.good_id}\n${item.good_id}`] : [];
+    }),
+  );
 }
 
 const itemName = (name: string, variant: string) => (variant ? `${name} (${variant})` : name);

@@ -84,6 +84,7 @@ function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
         qty: line.qty ?? 0,
         lineTotal: line.line_total ?? (line.unit_price === null ? null : line.unit_price * (line.qty ?? 0)),
         itemNote: line.item_note,
+        ...(line.addon_for === null ? {} : { addOnFor: line.addon_for }),
       })),
       subtotal: order.subtotal,
       adjustments: lenientJson(order.adjustments_json, adjustmentsJson, []).map(({ name, kind, amount }) => ({

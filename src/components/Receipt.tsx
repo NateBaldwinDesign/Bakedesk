@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, Text, Title } from '@mantine/core';
+import { groupOrderLines } from '../logic/addOns';
 import { longDate } from './dates/formatDate';
 import { formatCents } from './formatMoney';
 import '../styles/print.css';
@@ -13,7 +14,8 @@ export interface ReceiptData {
   shopName: string;
   orderNumber: string;
   customerName: string;
-  lines: { goodName: string; variant: string; qty: number; lineTotal: number | null; itemNote: string }[];
+  /** An add-on line (ADDON-01) carries the line number of its good in `addOnFor`. */
+  lines: { goodName: string; variant: string; qty: number; lineTotal: number | null; itemNote: string; addOnFor?: number | null; lineNo?: number }[];
   subtotal: number | null;
   /** Discounts are negative. */
   adjustments: { name: string; amount: number }[];
@@ -33,6 +35,22 @@ function Line({ label, value, strong = false }: { label: string; value: string; 
     <tr className={strong ? 'bd-strong' : undefined}>
       <td>{label}</td>
       <td className="bd-money">{value}</td>
+    </tr>
+  );
+}
+
+function ReceiptLine({ line, addOn = false }: { line: ReceiptData['lines'][number]; addOn?: boolean }) {
+  return (
+    <tr className={addOn ? 'bd-addon-line' : undefined}>
+      <td>
+        <div>
+          {addOn ? '+ ' : ''}
+          {line.qty} × {line.goodName}
+          {line.variant ? ` (${line.variant})` : ''}
+        </div>
+        {line.itemNote && <em>{line.itemNote}</em>}
+      </td>
+      <td className="bd-money">{money(line.lineTotal)}</td>
     </tr>
   );
 }
@@ -60,18 +78,10 @@ function Receipt({ receipt, printedOn }: { receipt: ReceiptData; printedOn: stri
           </tr>
         </thead>
         <tbody>
-          {receipt.lines.map((line, index) => (
-            <tr key={index}>
-              <td>
-                <div>
-                  {line.qty} × {line.goodName}
-                  {line.variant ? ` (${line.variant})` : ''}
-                </div>
-                {line.itemNote && <em>{line.itemNote}</em>}
-              </td>
-              <td className="bd-money">{money(line.lineTotal)}</td>
-            </tr>
-          ))}
+          {groupOrderLines(receipt.lines).flatMap((group, index) => [
+            <ReceiptLine key={index} line={group.line} />,
+            ...group.addOns.map((addOn, addOnIndex) => <ReceiptLine key={`${index}-${addOnIndex}`} line={addOn} addOn />),
+          ])}
           <Line label="Subtotal" value={money(receipt.subtotal)} />
           {receipt.adjustments.map((adjustment, index) => (
             <Line key={index} label={adjustment.name} value={signed(adjustment.amount)} />

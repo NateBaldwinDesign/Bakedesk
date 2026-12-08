@@ -338,3 +338,54 @@ describe('goods in a drop (BOX-03)', () => {
     expect(env.tabs.readRows('Goods')[0]).toMatchObject({ status: 'Hidden', featured: 'TRUE' });
   });
 });
+
+describe('add-ons (ADDON-01)', () => {
+  const giftBox: GoodsSaveInput = { kind: 'addon', name: 'Gift box', priceType: 'fixed', price: 200, featured: true, sellable: true, minQty: 2 };
+
+  it('saves an add-on that is never for sale on its own or featured', async () => {
+    const { env, call } = await signedInShop();
+    const data = saved(call('goods.save', { good: giftBox }));
+    const addOn = data.goods.find((good) => good.goodId === data.goodId);
+    expect(addOn).toMatchObject({ kind: 'addon', sellable: false, featured: false, price: 200, minQty: null, addOnIds: [] });
+    expect(env.tabs.readRows('Goods')[0]).toMatchObject({ kind: 'addon', sellable: 'FALSE', featured: 'FALSE' });
+  });
+
+  it('allows a free add-on but refuses one without a price', async () => {
+    const { call } = await signedInShop();
+    expect(saved(call('goods.save', { good: { ...giftBox, price: 0 } })).goods[0]?.price).toBe(0);
+    expect(errorText(call('goods.save', { good: { ...giftBox, name: 'Card', price: null } }))).toMatch(/Add a price for this add-on/);
+  });
+
+  it('reads an add-on typed in the Sheet as never for sale or featured', async () => {
+    const { env, call } = await signedInShop();
+    env.tabs.appendRows('Goods', [{ good_id: 'gift', name: 'Gift box', kind: 'addon', price: '2', sellable: 'TRUE', featured: 'TRUE', addon_ids: 'x' }]);
+    const data = goodsDataSchema.parse((call('goods.list') as { data: unknown }).data);
+    expect(data.goods[0]).toMatchObject({ kind: 'addon', sellable: false, featured: false, addOnIds: [] });
+  });
+
+  it('saves a good’s add-on options in order, drops unknown ones and leaves them alone when left out', async () => {
+    const { env, call } = await signedInShop();
+    env.tabs.appendRows('Goods', [
+      { good_id: 'gift', name: 'Gift box', kind: 'addon', price: '2' },
+      { good_id: 'card', name: 'Card', kind: 'addon', price: '1' },
+      { good_id: 'loaf', name: 'Loaf', price: '8' },
+    ]);
+    const data = saved(call('goods.save', { good: { ...cookie, addOnIds: ['card', 'loaf', 'gone', 'gift'] } }));
+    expect(data.goods.find((good) => good.goodId === data.goodId)?.addOnIds).toEqual(['card', 'gift']);
+    call('goods.save', { good: { ...cookie, goodId: data.goodId, name: 'Cookies' } });
+    expect(env.tabs.readRows('Goods').find((row) => row.good_id === data.goodId)?.addon_ids).toBe('card | gift');
+  });
+
+  it('refuses add-ons on an add-on, featuring one, and skips add-ons in a bulk edit', async () => {
+    const { env, call } = await signedInShop();
+    env.tabs.appendRows('Goods', [
+      { good_id: 'gift', name: 'Gift box', kind: 'addon', price: '2' },
+      { good_id: 'card', name: 'Card', kind: 'addon', price: '1' },
+    ]);
+    expect(errorText(call('goods.save', { good: { ...giftBox, goodId: 'gift', addOnIds: ['card'] } }))).toMatch(/can’t offer other add-ons/);
+    expect(errorText(call('goods.setFeatured', { goodId: 'gift', featured: true }))).toMatch(/can’t be featured/);
+    const bulk = goodsBulkUpdateDataSchema.parse((call('goods.bulkUpdate', { goodIds: ['gift'], changes: { status: 'Hidden' } }) as { data: unknown }).data);
+    expect(bulk.skipped[0]?.reason).toMatch(/Add-ons can’t be changed in a bulk edit/);
+    expect(env.tabs.readRows('Goods')[0]?.status ?? '').toBe('');
+  });
+});

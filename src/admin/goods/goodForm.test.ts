@@ -3,12 +3,14 @@ import { formatCents } from '../../components/formatMoney';
 import type { GoodRecord } from '../../logic/goodsContracts';
 import {
   addDateRange,
+  addOnPriceText,
   blankGood,
   filterGoods,
   goodRules,
   goodValues,
   matchCategory,
   moveItem,
+  offeredOn,
   onStorefront,
   priceText,
   toGoodPayload,
@@ -16,7 +18,7 @@ import {
 } from './goodForm';
 
 const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
-  kind: 'good',
+  addOnIds: [], kind: 'good',
   goodId: 'g1',
   name: 'Sourdough',
   categoryId: 'bread',
@@ -193,5 +195,26 @@ describe('goodForm', () => {
     expect(matchCategory(' breads ', categories)).toBe('cat-1');
     expect(matchCategory('cat-old', categories)).toBe('');
     expect(matchCategory('', categories)).toBe('');
+  });
+});
+
+describe('add-ons in the good form (ADDON-01)', () => {
+  it('sends a good’s add-on options in order, and none for an add-on', () => {
+    const values = goodValues(good({ addOnIds: ['gift', 'card'] }));
+    expect(toGoodPayload(values, 'g1').addOnIds).toEqual(['gift', 'card']);
+    expect(toGoodPayload({ ...blankGood('addon'), addOnIds: ['gift'] }, undefined)).not.toHaveProperty('addOnIds');
+    expect(withSavedGood(good(), toGoodPayload(values, 'g1')).addOnIds).toEqual(['gift', 'card']);
+  });
+
+  it('asks an add-on for a price, allowing $0', () => {
+    expect(goodRules.price('', blankGood('addon'))).toBe('Add a price for this add-on. Use 0 if it’s free.');
+    expect(goodRules.price(0, blankGood('addon'))).toBeNull();
+    expect(addOnPriceText(0, formatCents)).toBe('Free');
+    expect(addOnPriceText(250, formatCents)).toBe('$2.50');
+  });
+
+  it('finds the goods and boxes that offer an add-on', () => {
+    const goods = [good({ goodId: 'a', addOnIds: ['gift'] }), good({ goodId: 'b' }), good({ goodId: 'c', kind: 'box', addOnIds: ['gift'] })];
+    expect(offeredOn(goods, 'gift').map((g) => g.goodId)).toEqual(['a', 'c']);
   });
 });

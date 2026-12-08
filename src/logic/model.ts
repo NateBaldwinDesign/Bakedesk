@@ -49,6 +49,8 @@ export const orderLineSchema = z.object({
   /** Null until the baker prices a variable-price good. */
   unitPrice: cents.nullable(),
   itemNote: z.string(),
+  /** On an add-on line, the line number (from 1) of the good it was added to; otherwise left out or null (ADDON-01). */
+  addOnFor: z.number().int().positive().nullable().optional(),
 });
 export type OrderLine = z.infer<typeof orderLineSchema>;
 

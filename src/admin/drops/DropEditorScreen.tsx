@@ -52,7 +52,7 @@ function withSavedDrop(old: DropsListData, drop: DropsSaveInput): DropsListData 
 }
 
 /** Goods a drop can sell: not archived, with a set price. */
-const canDrop = (good: GoodRecord) => good.status !== 'Archived' && good.priceType === 'fixed' && good.price !== null;
+const canDrop = (good: GoodRecord) => good.kind !== 'addon' && good.status !== 'Archived' && good.priceType === 'fixed' && good.price !== null;
 
 function DropForm({
   shopId,

@@ -1,6 +1,7 @@
 /** The Open Orders sheet: the same component is the on-screen preview and the printout (plan Section 9.2). */
 import { Fragment } from 'react';
 import { Table, Text, Title } from '@mantine/core';
+import { groupOrderLines, isAddOnLine } from '../../logic/addOns';
 import { clockTime, shortDate } from '../../components/dates/formatDate';
 import { formatCents } from '../../components/formatMoney';
 import { FULFILLMENT_LABELS, itemText, orderDetails, type OpenOrdersOptions } from '../../logic/printCenter';
@@ -39,12 +40,14 @@ function OrderRow({ order, options }: { order: ReportOrder<PrintOrder>; options:
         {(order.status === 'Request' || order.status === 'Complete') && <div>{order.status}</div>}
       </Table.Td>
       <Table.Td>
-        {order.lines.map((line, index) => (
-          <div key={index}>
-            {itemText(line)}
-            {line.itemNote.trim() && <em> ({line.itemNote.trim()})</em>}
-          </div>
-        ))}
+        {groupOrderLines(order.lines)
+          .flatMap((group) => [group.line, ...group.addOns])
+          .map((line, index) => (
+            <div key={index} className={isAddOnLine(line) ? 'bd-addon-item' : undefined}>
+              {itemText(line)}
+              {line.itemNote.trim() && <em> ({line.itemNote.trim()})</em>}
+            </div>
+          ))}
       </Table.Td>
       <Table.Td>
         {details.map((line, index) => (

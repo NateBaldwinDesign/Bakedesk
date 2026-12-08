@@ -137,6 +137,9 @@ export function saveDrop(payload: unknown, env: ShopEnv): DropsListData {
     for (const item of input.goods) {
       const good = goods.get(item.goodId);
       if (!good || good.status === 'Archived') throw new ShopError('BAD_REQUEST', 'One of the goods in this drop isn’t in your Goods anymore.');
+      if (good.kind === 'addon') {
+        throw new ShopError('BAD_REQUEST', `${good.name} is an add-on. It comes with the goods that offer it, so it can’t be in a drop on its own.`);
+      }
       if (seen.has(item.goodId)) throw new ShopError('BAD_REQUEST', `${good.name} is in this drop twice.`);
       seen.add(item.goodId);
       if (good.priceType !== 'fixed' || good.price === null) {

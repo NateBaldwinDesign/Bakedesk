@@ -467,7 +467,7 @@ export function updatedInvoiceEmail(
 /** Payment is offered immediately; only the baker's recorded payment confirms the order. */
 export function requestReceivedEmail(
   look: EmailLook,
-  facts: { customerName: string; orderNumber: string; dueDate: string; paymentDueDate?: string; items: { qty: number; text: string }[]; total: number | null; link: string },
+  facts: { customerName: string; orderNumber: string; dueDate: string; paymentDueDate?: string; items: { qty: number; text: string; addOn?: boolean }[]; total: number | null; link: string },
 ): EmailContent {
   const payable = facts.total !== null && facts.total > 0;
   const thanks = `Thank you for your order! We got order ${facts.orderNumber} and can’t wait to get it ready for you.`;
@@ -482,7 +482,8 @@ export function requestReceivedEmail(
     intro,
     rows: [
       ['For', longDay(facts.dueDate)],
-      ...facts.items.map((item): [string, string] => ['Item', `${item.qty} × ${item.text}`]),
+      // An add-on sits just under its good with a + so it reads as part of it (ADDON-01).
+      ...facts.items.map((item): [string, string] => (item.addOn ? ['Add-on', `+ ${item.qty} × ${item.text}`] : ['Item', `${item.qty} × ${item.text}`])),
       ['Total', facts.total === null ? 'We’ll confirm the price' : money(facts.total)],
       ...(facts.paymentDueDate ? [['Payment due', longDay(facts.paymentDueDate)] as [string, string]] : []),
     ],

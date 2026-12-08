@@ -11,6 +11,7 @@ import { shopHeaderSchema } from './headerLogo';
 import { invoiceDataSchema } from './invoiceContracts';
 import { base64Length, JPEG_BASE64 } from './drive';
 import { availabilityRulesSchema, goodSchema } from './model';
+import { MAX_ADDON_OPTIONS } from './goodsContracts';
 import { formQuestionSchema, type FormQuestion } from './orderContracts';
 import { publicGalleryPhotoSchema } from './galleryContracts';
 import { publicReviewSchema } from './reviewContracts';
@@ -34,6 +35,22 @@ export const boxItemSchema = z.object({
 });
 export type BoxItem = z.infer<typeof boxItemSchema>;
 
+/**
+ * An add-on a good or box offers (ADDON-01): never sold on its own. Its price is per piece of the good it's added
+ * to. `stockLeft` and `dailyStock` work as on goods.
+ */
+export const publicAddOnSchema = z.object({
+  addOnId: z.string(),
+  name: z.string(),
+  description: z.string().default(''),
+  price: z.number().int().nonnegative(),
+  imageUrl: z.string().default(''),
+  tagIds: z.array(z.string()).default([]),
+  stockLeft: z.number().int().nonnegative().nullable().default(null),
+  dailyStock: z.number().int().nonnegative().nullable().default(null),
+});
+export type PublicAddOn = z.infer<typeof publicAddOnSchema>;
+
 /** A good as customers see it. `stockLeft` is set only for goods with one running total of stock. */
 export const publicGoodSchema = goodSchema
   .omit({ status: true, sellable: true, stock: true, piecesPerUnit: true })
@@ -56,6 +73,8 @@ export const publicGoodSchema = goodSchema
     comingSoon: z.boolean().default(false),
     /** The names of the boxes on the page that it comes in (BOX-02). */
     inBoxes: z.array(z.string()).default([]),
+    /** The Active add-ons customers can choose on this good, in the baker's order (ADDON-01). */
+    addOns: z.array(publicAddOnSchema).default([]),
   });
 export type PublicGood = z.infer<typeof publicGoodSchema>;
 
@@ -274,6 +293,12 @@ export const orderSubmitPayload = z.object({
         goodId: z.string().trim().min(1).max(64),
         qty: z.number().int().positive().max(10_000),
         note: z.string().trim().max(SUBMIT_LIMITS.itemNote),
+        /** The add-ons chosen on this good; the shop script checks and prices them (ADDON-01). */
+        addOnIds: z
+          .array(z.string().trim().min(1).max(64))
+          .max(MAX_ADDON_OPTIONS)
+          .refine((ids) => new Set(ids).size === ids.length, 'Each add-on can be added once.')
+          .optional(),
       }),
     )
     .min(1, 'Your cart is empty.')

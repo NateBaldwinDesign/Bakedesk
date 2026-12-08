@@ -19,7 +19,7 @@ const ordering: Ordering = {
 };
 
 const good = (changes: Partial<PublicGood>): PublicGood => ({
-  goodId: 'g',
+  addOns: [], goodId: 'g',
   name: 'Good',
   categoryId: '',
   priceType: 'fixed',
@@ -109,6 +109,12 @@ describe('requestPayload', () => {
       elapsedMs: 12_345,
     });
     expect(requestPayload({ ...values, fulfillment: 'delivery' }, [], 0, false).address).toBe('1 Main St');
+  });
+
+  it('sends the add-ons chosen on each line (ADDON-01)', () => {
+    expect(requestPayload(values, [{ goodId: 'pie', qty: 2, itemNote: '', addOnIds: ['gift'] }], 0, false).lines).toEqual([
+      { goodId: 'pie', qty: 2, note: '', addOnIds: ['gift'] },
+    ]);
   });
 
   it('sends the photos only when a chosen good takes them', () => {

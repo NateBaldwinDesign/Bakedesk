@@ -65,6 +65,7 @@ const goodRow = z
     tag_ids: textCell,
     show_ingredients: textCell,
     kind: textCell,
+    addon_ids: textCell,
   })
   .transform((row, ctx): GoodRecord => {
     const bad = (column: string, message: string) => ctx.addIssue({ code: 'custom', path: [column], message });
@@ -84,7 +85,9 @@ const goodRow = z
     const stockMode = (row.stock_mode || 'none').toLowerCase();
     if (!['none', 'total', 'per_date'].includes(stockMode)) bad('stock_mode', 'should be none, total or per_date');
     const kind = (row.kind || 'good').toLowerCase();
-    if (kind !== 'good' && kind !== 'box') bad('kind', 'should be good or box');
+    if (kind !== 'good' && kind !== 'box' && kind !== 'addon') bad('kind', 'should be good, box or addon');
+    // An add-on is never sold or featured on its own, whatever the Sheet says (ADDON-01).
+    const addOn = kind === 'addon';
     const flags = {
       instant_invoice: optionalBool(row.instant_invoice),
       allow_inspiration_photos: optionalBool(row.allow_inspiration_photos),
@@ -94,7 +97,7 @@ const goodRow = z
     for (const [column, value] of Object.entries(flags)) if (value === undefined) bad(column, 'should be TRUE or FALSE');
     return {
       goodId: row.good_id,
-      kind: kind === 'box' ? 'box' : 'good',
+      kind: kind === 'box' || kind === 'addon' ? kind : 'good',
       name: row.name,
       description: row.description,
       categoryId: row.category_id,
@@ -103,7 +106,7 @@ const goodRow = z
       imageUrl: row.image_url,
       imageFileId: row.image_file_id,
       status: (status ?? 'Active') as GoodRecord['status'],
-      sellable: sellable ?? false,
+      sellable: addOn ? false : (sellable ?? false),
       priceType: priceType as GoodRecord['priceType'],
       price: row.price,
       unitLabel: row.unit_label,
@@ -117,7 +120,7 @@ const goodRow = z
       stock: row.stock,
       instantInvoice: flags.instant_invoice ?? false,
       allowInspirationPhotos: flags.allow_inspiration_photos ?? false,
-      featured: flags.featured ?? false,
+      featured: addOn ? false : (flags.featured ?? false),
       sort: row.sort ?? 0,
       recipeDocId: row.recipe_doc_id,
       recipeUrl: row.recipe_url,
@@ -125,6 +128,7 @@ const goodRow = z
       yieldUnit: row.yield_unit,
       tagIds: [...new Set(listOf(row.tag_ids))],
       showIngredients: flags.show_ingredients ?? false,
+      addOnIds: addOn ? [] : [...new Set(listOf(row.addon_ids))],
     };
   })
   .pipe(goodRecordSchema);
@@ -212,6 +216,38 @@ const weekdaysCell = (days: readonly number[]) =>
     .map((day) => WEEKDAYS[day])
     .join(', ');
 
+/**
+ * An add-on keeps only its name, description, tags, status, fixed price and stock; it is never for sale on its own,
+ * featured, dated or limited per order (ADDON-01).
+ */
+function asAddOn(good: GoodInput): GoodInput {
+  return {
+    ...good,
+    categoryId: '',
+    allergens: '',
+    sellable: false,
+    featured: false,
+    priceType: 'fixed',
+    unitLabel: '',
+    piecesPerUnit: null,
+    minQty: null,
+    maxQty: null,
+    qtyStep: null,
+    availableDates: [],
+    availableWeekdays: [],
+    instantInvoice: false,
+    allowInspirationPhotos: false,
+    showIngredients: false,
+    addOnIds: undefined,
+  };
+}
+
+/** The add-ons a good may offer: add-ons still in the Sheet, in the chosen order. Others are dropped, like tags. */
+function knownAddOnIds(ids: readonly string[], goods: readonly GoodRecord[]): string[] {
+  const addOns = new Set(goods.filter((good) => good.kind === 'addon').map((good) => good.goodId));
+  return [...new Set(ids)].filter((id) => addOns.has(id));
+}
+
 /** Only the columns the Goods editor changes; photo, recipe, yield, sort and the unused options_json columns stay as they are. */
 function goodCells(good: GoodInput, tagIds: string[]) {
   return {
@@ -238,6 +274,7 @@ function goodCells(good: GoodInput, tagIds: string[]) {
     tag_ids: tagIds.join(' | '),
     show_ingredients: good.showIngredients,
     ...(good.featured === undefined ? {} : { featured: good.featured }),
+    ...(good.addOnIds === undefined ? {} : { addon_ids: good.addOnIds.join(' | ') }),
   };
 }
 
@@ -269,9 +306,9 @@ export function saveGood(payload: unknown, env: ShopEnv): GoodsSaveData {
 
 /** Caller holds the script lock. Shared with the create-only recipe importer; no read-response side effects. */
 export function saveGoodLocked(payload: unknown, env: ShopEnv): string {
-  const { good } = parsePayload(goodsSavePayload, payload);
+  const { good: input } = parsePayload(goodsSavePayload, payload);
   const stamp = env.now().toISOString();
-  let goodId = good.goodId ?? '';
+  let goodId: string = input.goodId ?? '';
   // Raw rows, so a good with a damaged cell still counts for names and sort order.
   const existing = env.tabs.readRows('Goods').map((row) => ({
     goodId: (row.good_id ?? '').trim(),
@@ -282,13 +319,23 @@ export function saveGoodLocked(payload: unknown, env: ShopEnv): string {
     throw new ShopError('NOT_FOUND', 'That good is no longer in the Sheet. Refresh and try again.');
   }
   const others = existing.filter((row) => row.goodId !== goodId);
+  const records = readGoods(env, 'goods.save').rows;
+  const kind = goodId ? (records.find((row) => row.goodId === goodId)?.kind ?? input.kind) : input.kind;
+  if (kind === 'addon' && input.addOnIds && input.addOnIds.length > 0) {
+    throw new ShopError('BAD_REQUEST', 'An add-on can’t offer other add-ons.');
+  }
+  if (kind === 'addon' && (input.priceType !== 'fixed' || input.price === null)) {
+    throw new ShopError('BAD_REQUEST', 'Add a price for this add-on. Use 0 if it’s free.');
+  }
+  const good =
+    kind === 'addon' ? asAddOn(input) : { ...input, addOnIds: input.addOnIds && knownAddOnIds(input.addOnIds, records) };
   checkGood(good, others, listCategories(env).categories.map((category) => category.categoryId));
   // Tags removed from the Sheet by hand are dropped rather than refused, so the baker can always save (like D-058).
   const knownTags = new Set(listTags(env).tags.map((tag) => tag.tagId));
   const tagIds = [...new Set(good.tagIds)].filter((id) => knownTags.has(id));
   const cells = { ...goodCells(good, tagIds), updated_at: stamp };
   if (goodId) {
-    const record = readGoods(env, 'goods.save').rows.find((row) => row.goodId === goodId);
+    const record = records.find((row) => row.goodId === goodId);
     const dropName = dropHolds(env, 'goods.save')(goodId);
     if (record && dropName && dropFieldsChanged(record, good)) throw new ShopError('CONFLICT', dropHoldReason(dropName));
     const before = env.tabs.readRows('Goods').find((row) => (row.good_id ?? '').trim() === goodId);
@@ -331,6 +378,9 @@ export function setGoodFeatured(payload: unknown, env: ShopEnv): GoodsData {
   env.withLock(() => {
     if (!env.tabs.readRows('Goods').some((row) => (row.good_id ?? '').trim() === goodId)) {
       throw new ShopError('NOT_FOUND', 'That good is no longer in the Sheet. Refresh and try again.');
+    }
+    if (featured && readGoods(env, 'goods.setFeatured').rows.some((good) => good.goodId === goodId && good.kind === 'addon')) {
+      throw new ShopError('BAD_REQUEST', 'Add-ons can’t be featured. They only show on the goods that offer them.');
     }
     updateRow(env, 'Goods', 'good_id', goodId, { featured, updated_at: env.now().toISOString() });
   });
@@ -399,6 +449,10 @@ export function bulkUpdateGoods(payload: unknown, env: ShopEnv): GoodsBulkUpdate
         const reason =
           name === undefined ? 'This good is no longer in the Sheet.' : 'A cell in this good’s row can’t be read. Fix it in the Sheet.';
         skipped.push({ goodId, name: name ?? '', reason });
+        continue;
+      }
+      if (good.kind === 'addon') {
+        skipped.push({ goodId, name: good.name, reason: 'Add-ons can’t be changed in a bulk edit. Open the add-on instead.' });
         continue;
       }
       const result = applyBulkChanges(good, cleaned, heldBy(goodId));

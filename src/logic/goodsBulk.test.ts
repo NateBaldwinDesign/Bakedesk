@@ -3,7 +3,7 @@ import { goodsBulkChangesSchema, type GoodRecord, type GoodsBulkChangesInput } f
 import { applyBulkChanges, dropHoldReason } from './goodsBulk';
 
 const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
-  kind: 'good',
+  addOnIds: [], kind: 'good',
   goodId: 'g1',
   name: 'Sourdough',
   categoryId: 'bread',

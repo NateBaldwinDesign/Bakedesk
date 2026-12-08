@@ -41,6 +41,8 @@ const editorData = (changes: Partial<EditorData> = {}): EditorData => ({
   rules: { paused: false, leadTimeDays: 3, maxOrdersPerDay: 5, bookingHorizonMonths: 3, blockedDates: [] },
   dateCounts: {},
   problems: [],
+  addOns: [],
+  addOnOptions: {},
   ...changes,
 });
 
@@ -358,5 +360,46 @@ describe('OrderEditorScreen updated invoice email (OR-04)', () => {
     renderScreen('/admin/order/edit?id=o1');
     expect(await screen.findByRole('heading', { name: 'Edit order 2026-0007' })).toBeInTheDocument();
     expect(screen.queryByRole('switch', { name: /^Email the customer the updated invoice/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Add-ons on an order (ADDON-01)', () => {
+  it.each(['light', 'dark'] as const)('ticks an add-on on a good, charging it for each one, in %s mode', async (colorScheme) => {
+    const shop = stubShop({
+      'orders.editorData': ok(
+        editorData({
+          adjustments: [],
+          addOns: [
+            { addOnId: 'gift', name: 'Gift box', price: 200, status: 'Active' },
+            { addOnId: 'card', name: 'Card', price: 0, status: 'Active' },
+          ],
+          addOnOptions: { choc: ['gift', 'card'] },
+        }),
+      ),
+      'orders.get': ok(savedOrder),
+      'orders.save': ok({ saved: true, orderId: 'o1', orderNumber: '2026-0007', warnings: [] }),
+    });
+    renderScreen('/admin/order/edit?id=o1', { colorScheme, accent: '#2255aa' });
+    const user = userEvent.setup();
+
+    const addOns = await screen.findByRole('group', { name: 'Add-ons' });
+    expect(within(addOns).getByRole('checkbox', { name: '+ Gift box' })).not.toBeChecked();
+    expect(within(addOns).getByText('$2.00 each')).toBeInTheDocument();
+    expect(within(addOns).getByText('Free')).toBeInTheDocument();
+    await user.click(within(addOns).getByRole('checkbox', { name: '+ Gift box' }));
+    expect(screen.getAllByText('$60.00').length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).toMatchObject({
+        lines: [{ goodId: 'choc', qty: 3, addOnIds: ['gift'] }],
+      }),
+    );
+  });
+
+  it('has no add-ons choice on a good that offers none', async () => {
+    stubShop({ 'orders.editorData': ok(editorData()), 'orders.get': ok(savedOrder) });
+    renderScreen('/admin/order/edit?id=o1');
+    expect(await screen.findByRole('textbox', { name: 'Quantity' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Add-ons' })).not.toBeInTheDocument();
   });
 });

@@ -381,3 +381,64 @@ describe('orders.save emails the updated invoice (OR-04)', () => {
     expect(fresh.env.mailbox).toHaveLength(0);
   });
 });
+
+describe('orders with add-ons (ADDON-01)', () => {
+  async function withAddOns() {
+    const signedIn = await shop();
+    signedIn.env.tabs.appendRows('Goods', [
+      { good_id: 'gift', name: 'Gift box', kind: 'addon', price: '2', stock_mode: 'total', stock: '3', sort: '7' },
+      { good_id: 'card', name: 'Card', kind: 'addon', price: '1', sort: '8' },
+      { good_id: 'gone', name: 'Bow', kind: 'addon', price: '1', status: 'Archived' },
+    ]);
+    signedIn.env.tabs.updateCells('Goods', 0, { addon_ids: 'gift | card' });
+    return signedIn;
+  }
+
+  it('lists add-ons and which goods offer them, and keeps add-ons off the goods list', async () => {
+    const { call } = await withAddOns();
+    const editor = data(call('orders.editorData', {}), editorDataSchema);
+    expect(editor.goods.map((good) => good.goodId)).not.toContain('gift');
+    expect(editor.addOns).toEqual([
+      { addOnId: 'gift', name: 'Gift box', price: 200, status: 'Active' },
+      { addOnId: 'card', name: 'Card', price: 100, status: 'Active' },
+    ]);
+    expect(editor.addOnOptions).toEqual({ choc: ['gift', 'card'] });
+  });
+
+  it('saves add-ons right after their good, at its number, and reads them back with addOnFor', async () => {
+    const { env, call } = await withAddOns();
+    const saved = data(call('orders.save', order({ lines: [{ goodId: 'choc', qty: 2, addOnIds: ['gift'] }, { goodId: 'cake', qty: 1 }] })), ordersSaveDataSchema);
+    expect(env.tabs.readRows('OrderItems').map((item) => [item.good_name, item.qty, item.addon_for])).toEqual([
+      ['Chocolate Chip', '2', ''],
+      ['Gift box', '2', '1'],
+      ['Layer Cake', '1', ''],
+    ]);
+    expect(env.tabs.readRows('Goods').find((row) => row.good_id === 'gift')?.stock).toBe('1');
+    const detail = data(call('orders.get', { orderId: saved.orderId }), orderDetailSchema);
+    expect(detail.lines.map((line) => [line.goodName, line.addOnFor ?? null])).toEqual([
+      ['Chocolate Chip', null],
+      ['Gift box', 1],
+      ['Layer Cake', null],
+    ]);
+    expect(detail.total).toBe(3600 + 400 + 4000);
+  });
+
+  it('keeps an add-on that’s no longer offered, but refuses adding one that isn’t', async () => {
+    const { env, call } = await withAddOns();
+    const saved = data(call('orders.save', order({ lines: [{ goodId: 'choc', qty: 1, addOnIds: ['card'] }] })), ordersSaveDataSchema);
+    env.tabs.updateCells('Goods', 0, { addon_ids: 'gift' });
+    expect(data(call('orders.save', order({ orderId: saved.orderId, lines: [{ goodId: 'choc', qty: 1, addOnIds: ['card'] }] })), ordersSaveDataSchema).saved).toBe(true);
+    expect(errorOf(call('orders.save', order({ lines: [{ goodId: 'cake', qty: 1, addOnIds: ['gift'] }] })))?.message).toBe(
+      'Gift box isn’t offered on Layer Cake. Add it to the good’s Add-on options first.',
+    );
+    expect(errorOf(call('orders.save', order({ lines: [{ goodId: 'choc', qty: 1, addOnIds: ['nope'] }] })))?.message).toMatch(/isn’t in your Goods tab/);
+  });
+
+  it('warns when an add-on runs out, saving nothing until the baker says save anyway', async () => {
+    const { env, call } = await withAddOns();
+    const reply = data(call('orders.save', order({ lines: [{ goodId: 'choc', qty: 4, addOnIds: ['gift'] }] })), ordersSaveDataSchema);
+    expect(reply.saved).toBe(false);
+    expect(reply.warnings.join(' ')).toMatch(/Gift box/);
+    expect(env.tabs.readRows('OrderItems')).toHaveLength(0);
+  });
+});

@@ -27,7 +27,7 @@ import { MonthCalendar } from '../components/dates/MonthCalendar';
 import { longDate } from '../components/dates/formatDate';
 import { orderSubmitDataSchema, SUBMIT_LIMITS, type FormQuestion, type OrderSubmitData, type PublicDrop, type StorefrontData } from '../logic/storefrontContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
-import { cartEstimate, cartLines, type CartItem } from './cart';
+import { cartEstimate, cartLines, withOfferedAddOns, type CartItem } from './cart';
 import {
   askedQuestions,
   calendarFile,
@@ -328,7 +328,7 @@ function RequestForm({
       (
         await callShop(shopId, 'order.submit', {
           schema: orderSubmitDataSchema,
-          payload: { ...requestPayload(values, cart, Date.now() - startedAt, withPhotos, drop?.dropId), testCode: readTestCode() ?? undefined },
+          payload: { ...requestPayload(values, withOfferedAddOns(cart, goods), Date.now() - startedAt, withPhotos, drop?.dropId), testCode: readTestCode() ?? undefined },
         })
       ).data,
     onSuccess: (result) => onSent(result, values),
@@ -503,14 +503,22 @@ function RequestForm({
             </Text>
           </Stack>
           <Stack gap="xs" component="ul" className={classes.plainList}>
-            {lines.map((line) => (
+            {lines.flatMap((line) => [
               <Group key={line.index} component="li" justify="space-between" wrap="nowrap" align="flex-start">
                 <Text className={classes.wrap}>
                   {line.qty} × {line.name}
                 </Text>
                 <Text>{line.lineTotal === null ? 'Price set by the baker' : formatCents(line.lineTotal)}</Text>
-              </Group>
-            ))}
+              </Group>,
+              ...line.addOns.map((addOn) => (
+                <Group key={`${line.index}-${addOn.addOnId}`} component="li" justify="space-between" wrap="nowrap" align="flex-start" pl="lg">
+                  <Text className={classes.wrap}>
+                    + {line.qty} × {addOn.name}
+                  </Text>
+                  <Text>{addOn.lineTotal === 0 ? 'Free' : formatCents(addOn.lineTotal)}</Text>
+                </Group>
+              )),
+            ])}
           </Stack>
           {withPhotos && values.photos.length > 0 && (
             <Text size="sm">{values.photos.length === 1 ? '1 photo' : `${values.photos.length} photos`}</Text>

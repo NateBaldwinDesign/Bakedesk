@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { DateProblem, GoodProblem } from './availability';
 import { availabilityRulesSchema, depositRuleSchema, goodSchema, ORDER_STATUSES, type AvailabilityRules } from './model';
 import { REMINDER_KINDS } from './reminders';
+import { GOOD_STATUSES, MAX_ADDON_OPTIONS } from './goodsContracts';
 
 /** The Orders list segments: Requests, Open, Complete and All. */
 export const ORDER_VIEWS = ['requests', 'open', 'complete', 'all'] as const;
@@ -102,6 +103,8 @@ export const orderDetailSchema = z.object({
       unitPrice: cents.nullable(),
       lineTotal: cents.nullable(),
       itemNote: z.string(),
+      /** On an add-on line, the line number of its good (ADDON-01). Older scripts don't send it. */
+      addOnFor: z.number().int().nullable().optional(),
     }),
   ),
   subtotal: cents.nullable(),
@@ -128,9 +131,9 @@ export const orderDetailSchema = z.object({
 });
 export type OrderDetail = z.infer<typeof orderDetailSchema>;
 
-/** "2 × Chocolate Chip +1": the first line and how many more (plan Section 8, Orders list). */
-export function itemSummary(lines: readonly { qty: number; goodName: string }[]): string {
-  const [first, ...rest] = lines;
+/** "2 × Chocolate Chip +1": the first line and how many more goods (plan Section 8, Orders list). Add-on lines aren't counted. */
+export function itemSummary(lines: readonly { qty: number; goodName: string; addOnFor?: number | null }[]): string {
+  const [first, ...rest] = lines.filter((line) => !line.addOnFor);
   if (!first) return 'No items yet';
   const more = rest.length > 0 ? ` +${rest.length}` : '';
   return `${first.qty} × ${first.goodName}${more}`;
@@ -191,6 +194,12 @@ export const editorDataSchema = z.object({
   dateCounts: z.record(z.string(), z.number().int()),
   /** Plain-English notes about Goods, Customers or FormQuestions rows the script couldn't read. */
   problems: z.array(z.string()),
+  /** Every add-on that isn't Archived (ADDON-01). */
+  addOns: z
+    .array(z.object({ addOnId: z.string(), name: z.string(), price: cents.nullable(), status: z.enum(GOOD_STATUSES) }))
+    .default([]),
+  /** The add-ons each good offers, by good ID, in the baker's order. */
+  addOnOptions: z.record(z.string(), z.array(z.string())).default({}),
 });
 export type EditorData = z.infer<typeof editorDataSchema>;
 
@@ -206,8 +215,12 @@ const saveLine = z
     /** Used only for custom lines and goods the baker prices by hand; fixed prices come from the Goods tab. */
     unitPrice: cents.nonnegative().max(10_000_000).nullable().default(null),
     itemNote: z.string().trim().max(500, 'Keep each item note under 500 characters.').default(''),
+    /** The add-ons chosen on this good, in order; each is charged at the line's quantity (ADDON-01). */
+    addOnIds: z.array(z.string().trim().min(1).max(64)).max(MAX_ADDON_OPTIONS).default([]),
   })
-  .refine((line) => line.goodId !== null || line.name !== '', { message: 'Name each custom item.', path: ['name'] });
+  .refine((line) => line.goodId !== null || line.name !== '', { message: 'Name each custom item.', path: ['name'] })
+  .refine((line) => line.goodId !== null || line.addOnIds.length === 0, { message: "Custom items can't have add-ons.", path: ['addOnIds'] })
+  .refine((line) => new Set(line.addOnIds).size === line.addOnIds.length, { message: 'Each add-on can be added once.', path: ['addOnIds'] });
 
 /** How the customer paid, as written in the Payments tab's `method` column. */
 export const PAYMENT_METHODS = ['venmo', 'zelle', 'cashapp', 'paypal', 'cash', 'other'] as const;

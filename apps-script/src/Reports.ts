@@ -67,6 +67,7 @@ export function reportOrders(payload: unknown, env: ShopEnv): ReportsOrdersData 
           qty: line.qty ?? 0,
           unitPrice: line.unit_price,
           itemNote: line.item_note,
+          ...(line.addon_for === null ? {} : { addOnFor: line.addon_for }),
         })),
       },
     ];

@@ -224,6 +224,21 @@ describe('Customer order page (P5-T03)', () => {
     expect(within(screen.getByRole('article', { name: 'Receipt' })).getByText('Order BD-1042 · Ada Lovelace')).toBeInTheDocument();
   });
 
+  it('lists an add-on just under its good with a plus, on the page and the receipt (ADDON-01)', async () => {
+    vi.spyOn(window, 'print').mockImplementation(() => {});
+    const lines = [
+      { goodName: 'Cookie box', variant: '', qty: 2, lineTotal: 4000, itemNote: '' },
+      { goodName: 'Sourdough', variant: '', qty: 1, lineTotal: 1200, itemNote: '' },
+      { goodName: 'Gift box', variant: '', qty: 2, lineTotal: 400, itemNote: '', addOnFor: 1 },
+    ];
+    show(ok(invoice({ lines, amountPaid: 1000, balanceDue: 1000 }, { payments: [{ date: '2026-12-01', amount: 1000 }] })));
+    const items = await screen.findByRole('region', { name: 'Your items' });
+    expect(within(items).getAllByText(/ × /).map((text) => text.textContent)).toEqual(['2 × Cookie box', '+ 2 × Gift box', '1 × Sourdough']);
+    await userEvent.click(screen.getByRole('button', { name: 'Print or save receipt' }));
+    const rows = within(screen.getByRole('article', { name: 'Receipt' })).getAllByRole('row');
+    expect(rows.slice(1, 4).map((row) => row.textContent)).toEqual(['2 × Cookie box$40.00', '+ 2 × Gift box$4.00', '1 × Sourdough$12.00']);
+  });
+
   it('has no receipt before any payment', async () => {
     show(ok(invoice()));
     expect(await screen.findByRole('region', { name: 'Pay' })).toBeInTheDocument();

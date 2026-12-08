@@ -127,7 +127,7 @@ export function requestPayload(
     dueDate: values.dueDate ?? '',
     fulfillment: values.fulfillment,
     address: values.fulfillment === 'delivery' ? values.address.trim() : '',
-    lines: cart.map((item) => ({ goodId: item.goodId, qty: item.qty, note: item.itemNote })),
+    lines: cart.map((item) => ({ goodId: item.goodId, qty: item.qty, note: item.itemNote, ...(item.addOnIds?.length ? { addOnIds: item.addOnIds } : {}) })),
     answers: Object.entries(values.answers)
       .filter(([, value]) => value.trim() !== '')
       .map(([questionId, value]) => ({ questionId, value: value.trim() })),

@@ -61,6 +61,17 @@ describe('goods.delete (GOODS-DELETE-01)', () => {
     expect(errorText(call('goods.delete', { goodId: '' }))).toMatch(/^BAD_REQUEST/);
   });
 
+  it('refuses an add-on still offered on a good (ADDON-01)', async () => {
+    const { env, call } = await shopWithArchived();
+    env.tabs.appendRows('Goods', [
+      { good_id: 'gift', name: 'Gift box', price: '2', kind: 'addon', status: 'Archived' },
+      { good_id: 'loaf', name: 'Loaf', price: '8', addon_ids: 'card | gift' },
+    ]);
+    expect(errorText(call('goods.delete', { goodId: 'gift' }))).toBe(
+      'BAD_REQUEST: Gift box is an add-on on Loaf. Take it off that good’s Add-on options first.',
+    );
+  });
+
   it('refuses a good still in a box, a drop that isn’t over, or an order that isn’t finished', async () => {
     const { env, call } = await shopWithArchived();
     env.tabs.appendRows('BoxContents', [{ box_id: 'box', line_no: '2', good_id: 'old', qty: '2' }]);

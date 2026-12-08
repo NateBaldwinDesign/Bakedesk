@@ -51,6 +51,8 @@ export const invoiceDataSchema = z.object({
         qty: z.number().int(),
         lineTotal: cents.nullable(),
         itemNote: z.string(),
+        /** On an add-on line, the line number of its good (ADDON-01). Older scripts don't send it. */
+        addOnFor: z.number().int().nullable().optional(),
       }),
     ),
     subtotal: cents.nullable(),

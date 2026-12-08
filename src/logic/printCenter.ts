@@ -1,4 +1,5 @@
 /** Date presets, details text and CSVs for the Print Center (plan Section 9). The screen only lays these out. */
+import { isAddOnLine } from './addOns';
 import { addDays } from './availability';
 import type { Order, OrderLine } from './model';
 import type { BakeList, BakeListRow, OpenOrdersReport } from './reports';
@@ -34,10 +35,15 @@ export function presetRange(preset: Exclude<DatePreset, 'custom'>, today: string
   }
 }
 
-/** "2 × Sourdough Loaf, Flavor: Plain". */
-export function itemText(line: Pick<OrderLine, 'qty' | 'goodName' | 'variant'>): string {
+/** "Sourdough Loaf, Flavor: Plain". */
+export function itemName(line: Pick<OrderLine, 'goodName' | 'variant'>): string {
   const variant = line.variant.trim();
-  return `${line.qty} × ${line.goodName.trim()}${variant ? `, ${variant}` : ''}`;
+  return `${line.goodName.trim()}${variant ? `, ${variant}` : ''}`;
+}
+
+/** "2 × Sourdough Loaf, Flavor: Plain", or "+ 2 × Gift box" for an add-on line (ADDON-01). */
+export function itemText(line: Pick<OrderLine, 'qty' | 'goodName' | 'variant' | 'addOnFor'>): string {
+  return `${isAddOnLine(line) ? '+ ' : ''}${line.qty} × ${itemName(line)}`;
 }
 
 export type DetailsOrder = Pick<Order, 'customerNotes' | 'internalNotes' | 'address'> & {

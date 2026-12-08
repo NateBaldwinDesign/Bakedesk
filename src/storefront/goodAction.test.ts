@@ -15,7 +15,7 @@ const ordering = (changes: Partial<Ordering['rules']> = {}, booked: Ordering['bo
 });
 
 const good = (changes: Partial<PublicGood> = {}): PublicGood => ({
-  goodId: 'g',
+  addOns: [], goodId: 'g',
   name: 'Good',
   categoryId: '',
   priceType: 'fixed',

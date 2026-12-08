@@ -34,4 +34,11 @@ describe('the Goods views in the address', () => {
     expect(readGoodTab(new URLSearchParams('tab=recipe'), 'box')).toBe('sale');
     expect(readGoodTab(new URLSearchParams('tab=contents'))).toBe('sale');
   });
+
+  it('lists add-ons on their own tab, with only Sale settings (ADDON-01)', () => {
+    expect(readGoodsType(new URLSearchParams('type=addons'))).toBe('addons');
+    expect(goodsStatusPath('Active', 'addons')).toBe('/admin/goods?type=addons&status=active');
+    expect(goodsTitle('Hidden', 'addons')).toBe('Hidden add-ons');
+    expect(readGoodTab(new URLSearchParams('tab=recipe'), 'addon')).toBe('sale');
+  });
 });

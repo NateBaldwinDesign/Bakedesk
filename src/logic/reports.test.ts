@@ -74,6 +74,23 @@ describe('bakeList (Section 9.5)', () => {
     expect(list.total[0]?.unitLabel).toBe('dozen');
   });
 
+  it('gives an add-on its own total row, at its good’s quantity (ADDON-01)', () => {
+    const base = seed.orders[0];
+    if (!base) throw new Error('seed');
+    const orders = [
+      { ...base, orderId: 'x', lines: [
+        { goodId: 'choc', goodName: 'Chocolate Chip Cookies', variant: '', qty: 3, unitPrice: 1800, itemNote: '' },
+        { goodId: 'gift', goodName: 'Gift box', variant: '', qty: 3, unitPrice: 200, itemNote: '', addOnFor: 1 },
+      ] },
+      { ...base, orderId: 'y', lines: [
+        { goodId: 'sour', goodName: 'Sourdough Loaf', variant: '', qty: 1, unitPrice: 1000, itemNote: '' },
+        { goodId: 'gift', goodName: 'Gift box', variant: '', qty: 1, unitPrice: 200, itemNote: '', addOnFor: 1 },
+      ] },
+    ];
+    const gift = bakeList(orders, seed.goods, seed.categories, range).total.find((item) => item.name === 'Gift box');
+    expect(gift).toMatchObject({ qty: 4, orderCount: 2 });
+  });
+
   it('does not add unpaid requests even when an old client asks', () => {
     const snick = bakeList(seed.orders, seed.goods, seed.categories, { ...range, includeRequests: true }).total[1];
     expect(snick).toMatchObject({ name: 'Snickerdoodle Cookies', qty: 1, pieces: 12, orderCount: 1 });

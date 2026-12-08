@@ -383,3 +383,71 @@ describe('order.submit inspiration photos (P5-T01 part 4)', () => {
   });
 });
 
+
+describe('order.submit with add-ons (ADDON-01)', () => {
+  async function withAddOns() {
+    const tools = await shop();
+    tools.env.tabs.appendRows('Goods', [
+      { good_id: 'gift', name: 'Gift box', kind: 'addon', price: '2', stock_mode: 'total', stock: '5' },
+      { good_id: 'card', name: 'Card', kind: 'addon', price: '0' },
+      { good_id: 'hid', name: 'Ribbon', kind: 'addon', price: '1', status: 'Hidden' },
+    ]);
+    const index = tools.env.tabs.readRows('Goods').findIndex((row) => row.good_id === 'g1');
+    tools.env.tabs.updateCells('Goods', index, { addon_ids: 'gift | card | hid' });
+    return tools;
+  }
+
+  it('prices each add-on from the Sheet at the good’s number, right after its good', async () => {
+    const { env, ok } = await withAddOns();
+    expect(ok({ lines: [{ goodId: 'g1', qty: 2, note: '', addOnIds: ['gift', 'card'] }] }).total).toBe(1000);
+    expect(env.tabs.readRows('OrderItems').map((row) => [row.line_no, row.good_name, row.qty, row.line_total, row.addon_for])).toEqual([
+      ['1', 'Cookies', '2', '6.00', ''],
+      ['2', 'Gift box', '2', '4.00', '1'],
+      ['3', 'Card', '2', '0.00', '1'],
+    ]);
+    expect(env.tabs.readRows('Goods').find((row) => row.good_id === 'gift')?.stock).toBe('3');
+  });
+
+  it('lists the add-on under its good in the customer’s email', async () => {
+    const { env, ok } = await withAddOns();
+    ok({ lines: [{ goodId: 'g1', qty: 2, note: '', addOnIds: ['gift'] }] });
+    const body = env.mailbox.find((mail) => mail.to === 'ada@example.com')?.body ?? '';
+    expect(body).toContain('2 × Cookies');
+    expect(body).toContain('+ 2 × Gift box');
+    expect(body).not.toContain('2 × 2 ×');
+  });
+
+  it('refuses add-ons that are hidden, not offered on the good, an ordinary good, or sold out', async () => {
+    const { submit, orders } = await withAddOns();
+    const refused = (goodId: string, addOnIds: string[], qty = 1) => submit({ lines: [{ goodId, qty, note: '', addOnIds }] });
+    expect(refused('g1', ['hid'])).toMatchObject({ ok: false, error: { code: 'CONFLICT', message: expect.stringMatching(/isn’t offered anymore/) } });
+    expect(refused('g2', ['gift'])).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+    expect(refused('g1', ['g2'])).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+    expect(refused('g1', ['gift'], 6)).toMatchObject({ ok: false, error: { code: 'CONFLICT', message: expect.stringMatching(/Gift box/) } });
+    expect(orders()).toHaveLength(0);
+  });
+
+  it('refuses ordering an add-on on its own', async () => {
+    const { submit } = await withAddOns();
+    expect(submit({ lines: [{ goodId: 'gift', qty: 1, note: '' }] })).toMatchObject({ ok: false });
+  });
+});
+
+describe('storefront.get add-ons (ADDON-01)', () => {
+  it('shows a good’s Active add-ons with their prices, and never shows an add-on on its own', async () => {
+    const { env } = await shop();
+    env.tabs.appendRows('Goods', [
+      { good_id: 'gift', name: 'Gift box', kind: 'addon', price: '2', stock_mode: 'total', stock: '4', featured: 'TRUE' },
+      { good_id: 'hid', name: 'Ribbon', kind: 'addon', price: '1', status: 'Hidden' },
+    ]);
+    const index = env.tabs.readRows('Goods').findIndex((row) => row.good_id === 'g1');
+    env.tabs.updateCells('Goods', index, { addon_ids: 'hid | gift' });
+    const reply = handleRequest(JSON.stringify({ action: 'storefront.get', payload: {} }), env);
+    const data = storefrontDataSchema.parse((reply as { data: unknown }).data);
+    expect(data.goods.map((good) => good.goodId)).not.toContain('gift');
+    expect(data.goods.find((good) => good.goodId === 'g1')?.addOns).toEqual([
+      { addOnId: 'gift', name: 'Gift box', description: '', price: 200, imageUrl: '', tagIds: [], stockLeft: 4, dailyStock: null },
+    ]);
+    expect(data.goods.find((good) => good.goodId === 'g2')?.addOns).toEqual([]);
+  });
+});

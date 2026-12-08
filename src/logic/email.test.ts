@@ -307,6 +307,11 @@ describe('requestReceivedEmail (REQ-EMAIL-01)', () => {
     expect(requestReceivedEmail(look, { ...facts, link: '' }).body).toContain('please pay the full amount.\n\n');
   });
 
+  it('lists an add-on just under its good with a +', () => {
+    const email = requestReceivedEmail(look, { ...facts, items: [{ qty: 3, text: 'Cookie box' }, { qty: 3, text: 'Gift box', addOn: true }] });
+    expect(email.body).toContain('Item: 3 × Cookie box\nAdd-on: + 3 × Gift box');
+  });
+
   it('marks a test order', () => {
     const email = requestReceivedEmail(testOrderLook(look), facts);
     expect(email.subject).toBe('Crumb & Co: Test order: Order received 2026-0007');

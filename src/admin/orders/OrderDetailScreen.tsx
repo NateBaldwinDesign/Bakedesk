@@ -8,6 +8,7 @@ import { ApiError, friendlyError, ping } from '../../api/client';
 import { clockTime, longDate, todayDate } from '../../components/dates/formatDate';
 import { formatCents } from '../../components/formatMoney';
 import { PrintReceipt } from '../../components/Receipt';
+import { groupOrderLines, isAddOnLine } from '../../logic/addOns';
 import { addDays } from '../../logic/availability';
 import { balanceOwed } from '../../logic/autoComplete';
 import { textReminderReasons, type TextReminderReason } from '../../logic/reminders';
@@ -378,10 +379,13 @@ function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
                   </Text>
                 ) : (
                   <Stack gap="sm">
-                    {order.lines.map((line) => (
-                      <Stack key={line.lineNo} gap={2}>
+                    {groupOrderLines(order.lines)
+                      .flatMap((group) => [group.line, ...group.addOns])
+                      .map((line) => (
+                      <Stack key={line.lineNo} gap={2} pl={isAddOnLine(line) ? 'lg' : undefined}>
                         <Group justify="space-between" wrap="nowrap" align="flex-start" gap="sm">
                           <Text style={wrap}>
+                            {isAddOnLine(line) ? '+ ' : ''}
                             {line.qty} × {line.goodName}
                             {line.variant ? ` (${line.variant})` : ''}
                           </Text>

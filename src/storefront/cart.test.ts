@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { PublicGood } from '../logic/storefrontContracts';
-import { addToCart, addToDropCart, cartDrop, cartEstimate, cartLines, cartSchema, changeQty, qtyRules, removeFromCart, snapQty, type CartItem } from './cart';
+import { addOnSoldOut, addToCart, addToDropCart, cartDrop, cartEstimate, cartLines, cartSchema, changeQty, qtyRules, removeFromCart, snapQty, withOfferedAddOns, type CartItem } from './cart';
 
 const good = (overrides: Partial<PublicGood>): PublicGood => ({
-  goodId: 'g',
+  addOns: [], goodId: 'g',
   name: 'Good',
   categoryId: '',
   priceType: 'fixed',
@@ -117,5 +117,42 @@ describe('the drop order (BK-02)', () => {
   it('starts over when a good from another drop is added, since one order fits one drop', () => {
     expect(addToDropCart(drops, [item('g1')], item('g2'))).toHaveLength(2);
     expect(addToDropCart(drops, [item('g1')], item('g3'))).toEqual([item('g3')]);
+  });
+});
+
+describe('add-ons on cart lines (ADDON-01)', () => {
+  const giftBox = { addOnId: 'gift', name: 'Gift box', description: '', price: 200, imageUrl: '', tagIds: [], stockLeft: null, dailyStock: null };
+  const ribbon = { ...giftBox, addOnId: 'ribbon', name: 'Ribbon', price: 0 };
+  const cookies = good({ goodId: 'c', name: 'Cookie box', price: 1500, addOns: [giftBox, ribbon] });
+
+  it('reads carts saved before add-ons as having none', () => {
+    expect(cartSchema.parse([{ goodId: 'c', qty: 1, itemNote: '' }])).toEqual([{ goodId: 'c', qty: 1, itemNote: '' }]);
+  });
+
+  it('keeps the same good with different add-ons on separate lines', () => {
+    const one = addToCart([], { goodId: 'c', qty: 1, itemNote: '', addOnIds: ['gift'] });
+    expect(addToCart(one, { goodId: 'c', qty: 2, itemNote: '' })).toHaveLength(2);
+    expect(addToCart(one, { goodId: 'c', qty: 2, itemNote: '', addOnIds: ['gift'] })).toEqual([{ goodId: 'c', qty: 3, itemNote: '', addOnIds: ['gift'] }]);
+  });
+
+  it('prices add-ons for every one ordered, and counts only goods', () => {
+    const lines = cartLines([{ goodId: 'c', qty: 3, itemNote: '', addOnIds: ['gift', 'ribbon', 'gone'] }], [cookies]);
+    expect(lines[0]?.addOns).toEqual([
+      { addOnId: 'gift', name: 'Gift box', unitPrice: 200, lineTotal: 600 },
+      { addOnId: 'ribbon', name: 'Ribbon', unitPrice: 0, lineTotal: 0 },
+    ]);
+    expect(cartEstimate(lines)).toEqual({ count: 3, total: 5100, needsBaker: false });
+  });
+
+  it('drops add-ons the good no longer offers before sending', () => {
+    expect(withOfferedAddOns([{ goodId: 'c', qty: 1, itemNote: '', addOnIds: ['gone', 'gift'] }], [cookies])).toEqual([
+      { goodId: 'c', qty: 1, itemNote: '', addOnIds: ['gift'] },
+    ]);
+  });
+
+  it('says an add-on is sold out when none are left', () => {
+    expect(addOnSoldOut({ ...giftBox, stockLeft: 0 })).toBe(true);
+    expect(addOnSoldOut({ ...giftBox, dailyStock: 0 })).toBe(true);
+    expect(addOnSoldOut({ ...giftBox, stockLeft: 2 })).toBe(false);
   });
 });

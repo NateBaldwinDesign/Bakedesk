@@ -77,6 +77,14 @@ describe('boxes (BOX-01)', () => {
     expect(refused('box', [{ goodId: 'choc', qty: 0 }])).toMatch(/^BAD_REQUEST: .*at least 1/);
   });
 
+  it('refuses an add-on in a box (ADDON-01)', async () => {
+    const { env, call } = await shopWithCookies();
+    env.tabs.appendRows('Goods', [{ good_id: 'gift', name: 'Gift box', price: '2', kind: 'addon' }]);
+    expect(errorText(call('goods.saveBox', { goodId: 'box', contents: [{ goodId: 'gift', qty: 1 }] }))).toBe(
+      'BAD_REQUEST: Gift box is an add-on. Offer it under Add-on options instead.',
+    );
+  });
+
   it('keeps recipes for goods: a box gets its ingredients from its goods', async () => {
     const { call } = await shopWithCookies();
     expect(errorText(call('goods.saveIngredients', { goodId: 'box', ingredients: [{ ingredient: 'Flour' }] }))).toBe(

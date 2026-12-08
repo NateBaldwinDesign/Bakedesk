@@ -7,8 +7,13 @@ import { goodSchema } from './model';
 import { base64Length, JPEG_BASE64 } from './drive';
 
 export const GOOD_STATUSES = ['Active', 'Hidden', 'Archived'] as const;
-/** A box is a good made of other goods at set quantities (BOX-01). */
-export const GOOD_KINDS = ['good', 'box'] as const;
+/**
+ * A box is a good made of other goods at set quantities (BOX-01). An add-on is an extra a customer can
+ * choose on the goods and boxes that offer it; it is never sold on its own (ADDON-01).
+ */
+export const GOOD_KINDS = ['good', 'box', 'addon'] as const;
+/** The most add-ons one good or box can offer. */
+export const MAX_ADDON_OPTIONS = 10;
 export type GoodKind = (typeof GOOD_KINDS)[number];
 export type GoodStatus = (typeof GOOD_STATUSES)[number];
 
@@ -36,6 +41,8 @@ export const goodRecordSchema = goodSchema.extend({
   tagIds: z.array(z.string()),
   /** Show the recipe's ingredient names (never amounts) on the storefront. */
   showIngredients: z.boolean(),
+  /** The add-ons this good or box offers, in the baker's order. Always empty on an add-on. */
+  addOnIds: z.array(z.string()),
 });
 export type GoodRecord = z.infer<typeof goodRecordSchema>;
 
@@ -66,6 +73,7 @@ export const goodsDataSchema = z.object({
       kind: z.enum(GOOD_KINDS).default('good'),
       tagIds: z.array(z.string()).default([]),
       showIngredients: z.boolean().default(false),
+      addOnIds: z.array(z.string()).default([]),
     }),
   ),
   /** Every good's ingredients, in line order. */
@@ -114,6 +122,12 @@ export const goodsSavePayload = z.object({
     showIngredients: z.boolean().default(false),
     /** Left out keeps the Sheet's value. */
     featured: z.boolean().optional(),
+    /** The add-ons a good or box offers, in order. Left out keeps the Sheet's value. */
+    addOnIds: z
+      .array(z.string().trim().min(1))
+      .max(MAX_ADDON_OPTIONS, `A good can offer up to ${MAX_ADDON_OPTIONS} add-ons.`)
+      .refine((ids) => new Set(ids).size === ids.length, 'Each add-on can be added once.')
+      .optional(),
   }),
 });
 export type GoodsSaveInput = z.input<typeof goodsSavePayload>['good'];

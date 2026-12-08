@@ -3,7 +3,7 @@
  * the shop script recomputes everything when the request is sent.
  */
 import { z } from 'zod';
-import type { PublicDrop, PublicGood } from '../logic/storefrontContracts';
+import type { PublicAddOn, PublicDrop, PublicGood } from '../logic/storefrontContracts';
 import { unitPrice } from '../logic/totals';
 import type { QtyRules } from './qtyRules';
 
@@ -11,6 +11,8 @@ export const cartItemSchema = z.object({
   goodId: z.string(),
   qty: z.number().int().positive(),
   itemNote: z.string(),
+  /** The add-ons chosen on this good, in order (ADDON-01). Carts saved before add-ons have none. */
+  addOnIds: z.array(z.string()).optional(),
 });
 export type CartItem = z.infer<typeof cartItemSchema>;
 export const cartSchema = z.array(cartItemSchema);
@@ -30,9 +32,15 @@ function joinNotes(first: string, second: string): string {
   return first ? `${first}; ${second}` : second;
 }
 
-/** Adds an item, or adds its quantity to the line with the same good (owner choice). */
+const sameAddOns = (a: CartItem, b: CartItem) => {
+  const first = [...(a.addOnIds ?? [])].sort();
+  const second = [...(b.addOnIds ?? [])].sort();
+  return first.length === second.length && first.every((id, index) => id === second[index]);
+};
+
+/** Adds an item, or adds its quantity to the line with the same good and the same add-ons (owner choice). */
 export function addToCart(cart: readonly CartItem[], added: CartItem): CartItem[] {
-  const at = cart.findIndex((line) => line.goodId === added.goodId);
+  const at = cart.findIndex((line) => line.goodId === added.goodId && sameAddOns(line, added));
   if (at === -1) return [...cart, added];
   return cart.map((line, index) =>
     index === at ? { ...line, qty: line.qty + added.qty, itemNote: joinNotes(line.itemNote, added.itemNote) } : line,
@@ -45,6 +53,14 @@ export const changeQty = (cart: readonly CartItem[], index: number, qty: number)
 export const removeFromCart = (cart: readonly CartItem[], index: number): CartItem[] =>
   cart.filter((_, at) => at !== index);
 
+/** An add-on chosen on a cart line, charged for every one of the good ordered. */
+export interface CartAddOn {
+  addOnId: string;
+  name: string;
+  unitPrice: number;
+  lineTotal: number;
+}
+
 export interface CartLine {
   /** Place in the cart, for changing or removing it. */
   index: number;
@@ -55,6 +71,8 @@ export interface CartLine {
   /** Null when the baker sets the price. */
   unitPrice: number | null;
   lineTotal: number | null;
+  /** The chosen add-ons the good still offers, in the order chosen. */
+  addOns: CartAddOn[];
 }
 
 /** Cart items joined to today's menu. Goods no longer on the menu are left out. */
@@ -72,16 +90,20 @@ export function cartLines(cart: readonly CartItem[], goods: readonly PublicGood[
         itemNote: item.itemNote,
         unitPrice: price,
         lineTotal: price === null ? null : price * item.qty,
+        addOns: (item.addOnIds ?? []).flatMap((id) => {
+          const addOn = good.addOns.find((candidate) => candidate.addOnId === id);
+          return addOn ? [{ addOnId: id, name: addOn.name, unitPrice: addOn.price, lineTotal: addOn.price * item.qty }] : [];
+        }),
       },
     ];
   });
 }
 
-/** How many items, the estimated total of the priced lines, and whether the baker must price any. */
+/** How many goods (add-ons aren't counted), the estimated total of the priced lines and add-ons, and whether the baker must price any. */
 export function cartEstimate(lines: readonly CartLine[]): { count: number; total: number; needsBaker: boolean } {
   return {
     count: lines.reduce((sum, line) => sum + line.qty, 0),
-    total: lines.reduce((sum, line) => sum + (line.lineTotal ?? 0), 0),
+    total: lines.reduce((sum, line) => sum + (line.lineTotal ?? 0) + line.addOns.reduce((more, addOn) => more + addOn.lineTotal, 0), 0),
     needsBaker: lines.some((line) => line.lineTotal === null),
   };
 }
@@ -97,3 +119,15 @@ export function addToDropCart(drops: readonly PublicDrop[], cart: readonly CartI
   const current = cartDrop(drops, cart);
   return current?.goods.some((good) => good.goodId === added.goodId) ? addToCart(cart, added) : [added];
 }
+
+/** The cart with each line's add-ons cut to those its good still offers, so a refreshed menu doesn't send old ones. */
+export function withOfferedAddOns(cart: readonly CartItem[], goods: readonly PublicGood[]): CartItem[] {
+  return cart.map((item) => {
+    if (!item.addOnIds?.length) return item;
+    const offered = new Set(goods.find((good) => good.goodId === item.goodId)?.addOns.map((addOn) => addOn.addOnId) ?? []);
+    return { ...item, addOnIds: item.addOnIds.filter((id) => offered.has(id)) };
+  });
+}
+
+/** True when an add-on has none left to add (a total of 0, or 0 a day). */
+export const addOnSoldOut = (addOn: PublicAddOn) => addOn.stockLeft === 0 || addOn.dailyStock === 0;
