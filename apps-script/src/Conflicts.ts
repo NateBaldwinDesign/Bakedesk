@@ -33,6 +33,7 @@ export const CONFLICT_GUARDS: Readonly<Record<string, ConflictGuard>> = {
   'orders.paymentNotReceived': top('Orders', 'order_id', 'orderId'),
   'orders.markReminded': top('Orders', 'order_id', 'orderId'),
   'drops.save': top('Drops', 'drop_id', 'dropId'),
+  'drops.delete': top('Drops', 'drop_id', 'dropId'),
   'messages.answer': top('Messages', 'message_id', 'messageId'),
   'reviews.show': top('Reviews', 'review_id', 'reviewId'),
   'reviews.delete': top('Reviews', 'review_id', 'reviewId'),

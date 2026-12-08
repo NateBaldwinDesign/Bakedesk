@@ -163,6 +163,48 @@ describe('drops.uploadPhoto and drops.removePhoto (DR-01)', () => {
   });
 });
 
+describe('drops.delete (DROP-DELETE-01)', () => {
+  const JPEG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDA==';
+
+  it('removes the drop, its test orders and photo, and moves its canceled orders to Orders without a drop', async () => {
+    const { env, call, saved, order } = await shop();
+    const dropId = saved().drops[0]?.dropId ?? '';
+    call('drops.uploadPhoto', { dropId, image: JPEG });
+    const photo = env.tabs.readRows('Drops')[0]?.photo_file_id ?? '';
+    expect(order({ dropId }).ok).toBe(true);
+    const second = order({ dropId, customer: { name: 'Bo', email: 'bo@example.com', phone: '' } });
+    expect(second.ok ? '' : second.error.message).toBe('');
+    const [canceled, test] = env.tabs.readRows('Orders');
+    env.tabs.updateCells('Orders', 0, { status: 'Canceled' });
+    env.tabs.updateCells('Orders', 1, { is_test: 'TRUE' });
+    env.tabs.appendRows('Payments', [{ payment_id: 'p1', order_id: test?.order_id ?? '' }]);
+    env.cache.put(STOREFRONT_CACHE_KEY, 'old', 60);
+
+    const reply = call('drops.delete', { dropId });
+    if (!reply.ok) throw new Error(reply.error.message);
+    expect(dropsListDataSchema.parse(reply.data).drops).toEqual([]);
+    expect(env.tabs.readRows('Drops')).toEqual([]);
+    expect(env.files.get(photo)?.trashed).toBe(true);
+    expect(env.tabs.readRows('Orders')).toEqual([expect.objectContaining({ order_id: canceled?.order_id, drop_id: '' })]);
+    expect(env.tabs.readRows('OrderItems').every((item) => item.order_id === canceled?.order_id)).toBe(true);
+    expect(env.tabs.readRows('Payments')).toEqual([]);
+    expect(env.cache.get(STOREFRONT_CACHE_KEY)).toBeNull();
+  });
+
+  it('refuses a drop with real orders that aren’t canceled, a missing drop and anyone signed out', async () => {
+    const { env, call, saved, order } = await shop();
+    const dropId = saved().drops[0]?.dropId ?? '';
+    expect(order({ dropId }).ok).toBe(true);
+    const reply = call('drops.delete', { dropId });
+    expect(reply).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+    expect(reply.ok ? '' : reply.error.message).toMatch(/1 order/);
+    expect(env.tabs.readRows('Drops')).toHaveLength(1);
+    expect(call('drops.delete', { dropId: 'nope' })).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+    const signedOut = handleRequest(JSON.stringify({ action: 'drops.delete', payload: { dropId } }), env);
+    expect(signedOut.ok ? '' : signedOut.error.code).toBe('UNAUTHORIZED');
+  });
+});
+
 describe('order.submit for a drop (BK-02)', () => {
   it('issues a full-amount invoice immediately, and opens the Request only after full payment', async () => {
     const { env, call, saved, order } = await shop();

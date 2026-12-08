@@ -20,6 +20,7 @@ import { addPayment, deletePayment, paymentNotReceived, sendInvoice, setStatus }
 import { reportOrders } from './Reports';
 import { getSchedule } from './Schedule';
 import { listDrops, removeDropPhoto, saveDrop, uploadDropPhoto } from './Drops';
+import { deleteDrop } from './DeleteDrop';
 import { answerMessage, listMessages, sendMessage } from './Messages';
 import { addGalleryPhoto, listGallery, removeGalleryPhoto, reorderGallery } from './Gallery';
 import { deleteReview, listReviews, showReview, submitReview } from './Reviews';
@@ -142,6 +143,7 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'drops.save': (payload, env) => saveDrop(payload, env),
   'drops.uploadPhoto': (payload, env) => uploadDropPhoto(payload, env),
   'drops.removePhoto': (payload, env) => removeDropPhoto(payload, env),
+  'drops.delete': (payload, env) => deleteDrop(payload, env),
   'messages.list': (_payload, env) => listMessages(env),
   'messages.answer': (payload, env) => answerMessage(payload, env),
   'gallery.list': (_payload, env) => listGallery(env),

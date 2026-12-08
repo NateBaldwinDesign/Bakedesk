@@ -3,7 +3,7 @@
  * A saved drop's form is its page's Details tab (NAV-DROPS-01).
  */
 import { lazy, Suspense, useState, type ReactNode } from 'react';
-import { ActionIcon, Alert, Button, Card, Group, NativeSelect, SimpleGrid, Skeleton, Stack, Switch, Text, TextInput, Textarea } from '@mantine/core';
+import { ActionIcon, Alert, Button, Card, Group, NativeSelect, SimpleGrid, Skeleton, Stack, Switch, Text, TextInput, Textarea, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { modals } from '@mantine/modals';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -19,7 +19,8 @@ import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useGoods } from '../goods/goodsApi';
 import { useAdminContext } from '../shell/AdminShell';
 import { dropFormProblem, dropFormValues, dropPayload, newDropValues, staysEnded, type DropFormValues } from './dropForm';
-import { dropsKey, saveDrop, useDrops } from './dropsApi';
+import { deleteDrop, dropsKey, saveDrop, useDrops } from './dropsApi';
+import { ordersKey } from '../orders/ordersApi';
 import { DropPhoto } from './DropPhoto';
 import { BackToDrops, dropsErrorText } from './dropParts';
 import { showInstantSaved, showSaved } from '../../components/savedToast';
@@ -87,6 +88,28 @@ function DropForm({
       void navigate('/admin/drops', AFTER_SAVE);
     },
   });
+  const remove = useMutation({
+    mutationFn: () => deleteDrop(shopId, dropId),
+    onSuccess: (list) => {
+      queryClient.setQueryData(dropsKey(shopId), list);
+      void queryClient.invalidateQueries({ queryKey: ordersKey(shopId) });
+      form.resetDirty();
+      showSaved(`${saved?.name || 'Drop'} deleted`);
+      void navigate('/admin/drops', AFTER_SAVE);
+    },
+  });
+  const confirmDelete = () =>
+    modals.openConfirmModal({
+      title: `Delete ${saved?.name || 'this drop'}?`,
+      children: (
+        <Text size="sm" style={wrap}>
+          It’s removed from your Sheet for good. Its test orders are deleted, canceled orders move to Orders without a drop, and its photo goes to your Drive trash.
+        </Text>
+      ),
+      labels: { confirm: 'Delete drop', cancel: 'Keep it' },
+      confirmProps: { color: STATUS_COLOR.error },
+      onConfirm: () => remove.mutate(),
+    });
   const saveChange = useInstantSave(shopId);
   const save = (ended: boolean) => {
     if (!saved) {
@@ -134,7 +157,7 @@ function DropForm({
         },
         dirty: form.isDirty(),
         saving: create.isPending,
-        disabled: !saved && !online,
+        disabled: (!saved && !online) || remove.isPending,
       }}
       feedback={
         <>
@@ -142,6 +165,13 @@ function DropForm({
           {create.isError && (
             <Alert color={STATUS_COLOR.error} title="Couldn’t save the drop">
               {dropsErrorText(create.error)}
+            </Alert>
+          )}
+          {remove.isError && (
+            <Alert color={STATUS_COLOR.error} title="Couldn’t delete the drop">
+              <Text size="sm" style={wrap}>
+                {dropsErrorText(remove.error)}
+              </Text>
             </Alert>
           )}
           {!online && !saved && <Text size="sm">You’re offline. Connect to the internet to save changes.</Text>}
@@ -260,6 +290,19 @@ function DropForm({
           <Button variant="default" color={STATUS_COLOR.error} onClick={confirmEnd} style={{ alignSelf: 'flex-start' }}>
             End drop now
           </Button>
+        )}
+        {saved && (
+          <Stack gap="sm" align="flex-start">
+            <Title order={2} size="h4">
+              Delete drop
+            </Title>
+            <Text size="sm">
+              For a drop you called off or made to test. It can’t have orders that aren’t canceled; cancel them first, or end the drop to keep its history.
+            </Text>
+            <Button variant="light" color={STATUS_COLOR.error} onClick={confirmDelete} loading={remove.isPending} disabled={!online}>
+              Delete drop
+            </Button>
+          </Stack>
         )}
       </Stack>
     </EditPage>

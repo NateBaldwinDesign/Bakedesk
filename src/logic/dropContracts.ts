@@ -94,3 +94,5 @@ export const dropsUploadPhotoPayload = z.object({
 export type DropsUploadPhotoInput = z.infer<typeof dropsUploadPhotoPayload>;
 
 export const dropsRemovePhotoPayload = z.object({ dropId: z.string().trim().min(1) });
+/** `drops.delete` (DROP-DELETE-01). */
+export const dropsDeletePayload = z.object({ dropId: z.string().trim().min(1) });

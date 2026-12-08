@@ -1668,3 +1668,10 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Authority:** `order.submit` checks the current saved setting under the existing lock, including drop orders. A nonempty item note for a good without permission is refused with `CONFLICT`, asking the customer to remove and re-add it without the note. The site hides the field unless explicitly enabled and never submits a hidden good-panel note. Existing order notes, order-level notes, form questions and inspiration photos are unchanged.
 - **Release:** script 0.90.0, `SCHEMA_VERSION` 19, `MIN_SCRIPT_VERSION` 0.90.0. Run `setup` once to add the column without rewriting existing goods, then redeploy the script at the same URL. No package, service or permission change.
 - **Date:** 2026-12-08
+
+## D-195 Delete a drop, and keep past drops on their own tab (DROP-DELETE-01)
+- **Context:** the owner makes drops to test or that get called off, and had no way to remove them. Past drops crowded the top of the Drops list.
+- **Decision:** a saved drop's Details tab has **Delete drop**, with a confirm. The new admin action `drops.delete` removes the Drops row. It refuses (`CONFLICT`) while the drop has any real order that isn't Canceled, telling the baker to cancel those orders or end the drop instead. The drop's test orders are deleted with their items and payments; its canceled real orders stay and move to **Orders without a drop** (`drop_id` cleared) so their history remains. Its photo goes to the Drive trash. Calendar sync runs after it so the drop's events go away.
+- **Drops list:** **Current & upcoming** shows first; **Past** (pickup day gone by) is a second tab, kept in the address as `?show=past`.
+- **Release:** script 0.91.0 or later, `MIN_SCRIPT_VERSION` 0.91.0. No Sheet column, package, service or permission change. Redeploy the script at the same URL.
+- **Date:** 2026-12-08

@@ -49,6 +49,10 @@ export const uploadDropPhoto = async (shopId: string, payload: DropsUploadPhotoI
 export const removeDropPhoto = async (shopId: string, dropId: string) =>
   (await adminCall(shopId, 'drops.removePhoto', { schema: dropsListDataSchema, payload: { dropId } })).data;
 
+/** Removes the drop for good (DROP-DELETE-01) and replies with the whole list. */
+export const deleteDrop = async (shopId: string, dropId: string) =>
+  (await adminCall(shopId, 'drops.delete', { schema: dropsListDataSchema, payload: { dropId } })).data;
+
 /** An older shop script doesn't know drops yet. */
 export const needsScriptUpdate = (error: unknown) => error instanceof ApiError && error.code === 'NOT_FOUND';
 

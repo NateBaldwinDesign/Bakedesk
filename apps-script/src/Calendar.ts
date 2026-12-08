@@ -25,6 +25,7 @@ export const CALENDAR_ACTIONS: ReadonlySet<string> = new Set([
   'orders.deletePayment',
   'orders.paymentNotReceived',
   'drops.save',
+  'drops.delete',
   'invoice.cancel',
 ]);
 

@@ -62,6 +62,8 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Hero image** | The optional wide photo across the top of the storefront. It shows whenever no drop is open; an open drop's **Drop hero** takes its place. Set on Settings > Storefront content and saved in the shop's Drive folder (SF-02). | `heroUrl`, `coverUrl`, `cover_file_id` |
 | **Drop hero** | The top of the storefront while a drop is open or coming up: the drop's name, dates, message and photo, with **Shop the drop**. | `DropHero` |
 | **Drop page** | One drop's page in the admin (`#/admin/drop?id=`), with three tabs: **Orders** (that drop's orders), **Bake & print** (Open Orders sheet, Bake List and delivery route for that drop only) and **Details** (the drop editor). `/admin` opens the current or next drop (NAV-DROPS-01, D-190). | `DropScreen`, `DropTab` |
+| **Past drops** | Drops whose pickup day has gone by. They're on the Drops list's **Past** tab; **Current & upcoming** shows first (DROP-DELETE-01). | `dropGroup`, `?show=past` |
+| **Delete drop** | Removes a drop for good, from its Details tab. Not allowed while it has real orders that aren't canceled. Its test orders go with it; canceled orders move to Orders without a drop (D-195). | `drops.delete`, `DeleteDrop.ts` |
 | **Orders without a drop** | Orders from before drops, or not tied to one, listed from the Drops page. Every new order belongs to a drop. | `/admin/drops/none`, `dropId: null` |
 | **Inbox** | The admin tab holding **Messages** and **Reviews**. Its badge counts unanswered messages. | `src/admin/inbox/` |
 | **Ordering rules** | Settings group for pausing orders and blocking days (moved from the old Schedule tab). | `OrderingRulesScreen`, `/admin/more/ordering` |

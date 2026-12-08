@@ -210,6 +210,46 @@ describe('Drops (BK-02)', () => {
   });
 });
 
+describe('Deleting drops and the Past tab (DROP-DELETE-01)', () => {
+  const pastDrop = { ...drop, dropId: 'd0', name: 'Fall bread', pickupDate: '2026-10-10', opensOn: '2026-10-01', closesOn: '2026-10-08', ordered: {} };
+
+  it.each(['light', 'dark'] as const)('shows current and upcoming drops first, and past drops on their own tab, in %s mode', async (colorScheme) => {
+    stubShop({ 'drops.list': ok(list([drop, pastDrop])) });
+    renderAt('/admin/drops', { colorScheme, accent: '#2255aa' });
+    expect(await screen.findByRole('link', { name: 'Holiday pies' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Fall bread' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: 'Past (1)' }));
+    expect(await screen.findByRole('link', { name: 'Fall bread' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Holiday pies' })).not.toBeInTheDocument();
+  });
+
+  it('says when there are no current or upcoming drops', async () => {
+    stubShop({ 'drops.list': ok(list([pastDrop])) });
+    renderAt('/admin/drops');
+    expect(await screen.findByText(/No current or upcoming drops/)).toBeInTheDocument();
+  });
+
+  it('deletes a drop after asking, then goes back to the Drops list', async () => {
+    const shop = stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods), 'drops.delete': ok(list([])) });
+    renderAt('/admin/drop?id=d1&tab=details');
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete drop' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete Holiday pies?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete drop' }));
+    expect(await screen.findByText('Holiday pies deleted')).toBeInTheDocument();
+    expect(sentRequests(shop).find((r) => r.action === 'drops.delete')?.payload).toEqual({ dropId: 'd1' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Drops' })).toBeInTheDocument();
+  });
+
+  it('explains why a drop with orders can’t be deleted', async () => {
+    const message = 'Holiday pies has 1 order that isn’t canceled. Cancel it first, or end the drop instead.';
+    stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods), 'drops.delete': fail('CONFLICT', message) });
+    renderAt('/admin/drop?id=d1&tab=details');
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete drop' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete drop' }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+});
+
 describe('Drop colors in the editor (DR-02)', () => {
   it('loads the color choices only when the switch is on, and saves them', async () => {
     const shop = stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods), 'drops.save': ok(list()) });

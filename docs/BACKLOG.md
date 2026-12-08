@@ -46,6 +46,16 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Human check:** after publishing, report a payment with a note, then confirm it with a different note and email receipt enabled. On iPhone Safari/Home Screen in light and dark mode, check both notes in Notes, the owner alert and customer receipt. Repeat with blank notes and confirm there is no note section in either email.
 - **Dependencies:** existing payment report, confirmation and email flows; no unfinished card.
 
+### DROP-DELETE-01 Delete drops and move past drops to their own tab - done locally
+- **Goal:** the baker can delete a drop she called off or made to test, and the Drops list shows current and upcoming drops first with past drops on a separate tab.
+- **Spec files:** Sections 6, 8 and 14; D-195.
+- **Skills:** apps-script-endpoint, admin-screen, mantine-ui, security-review, release-and-report.
+- **Files:** `apps-script/src/DeleteDrop.ts`, `Main.ts`, `Calendar.ts`, `Conflicts.ts`, `Drops.test.ts`; `src/logic/dropContracts.ts`, `actionKinds.ts`; `src/config.ts`; `src/admin/drops/DropsScreen.tsx`, `DropEditorScreen.tsx`, `dropsApi.ts`, `Drops.test.tsx`.
+- **Acceptance met:** Delete drop asks first, then removes the drop, its test orders and photo, and moves canceled orders to Orders without a drop. A drop with real orders that aren't canceled can't be deleted; the message says why. Drops list opens on Current & upcoming; Past has its own tab with a count.
+- **Assumptions:** real orders block deleting so no customer order is lost; canceled ones are kept, not deleted.
+- **Human check:** after updating the shop script, delete a test drop on iPhone in light and dark mode, and check the Past tab.
+- **Dependencies:** none.
+
 ### SF-HERO-POSITION-01 Raise the floating hero icons - done locally
 - **Goal:** move both desktop and phone hero icon groups 40px higher.
 - **Spec files:** Sections 10 and 14.

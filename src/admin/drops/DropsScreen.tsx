@@ -1,9 +1,12 @@
-/** The Drops tab: find an order, the baker's drops by Current, Upcoming and Past, and orders without a drop (BK-02, NAV-DROPS-01). */
+/**
+ * The Drops tab: find an order, the baker's drops and orders without a drop (BK-02, NAV-DROPS-01). Current and
+ * upcoming drops show first; past drops have their own tab (DROP-DELETE-01).
+ */
 import { useState } from 'react';
-import { Alert, Badge, Button, Card, Group, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Badge, Button, Card, Group, SegmentedControl, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { IconChevronRight, IconPlus, IconSearch } from '@tabler/icons-react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { adminPaths } from '../../logic/siteLinks';
 import { friendlyError } from '../../api/client';
 import { shortDate } from '../../components/dates/formatDate';
@@ -23,11 +26,12 @@ import { TestLinkCard } from './TestLinkCard';
 
 const wrap = { overflowWrap: 'anywhere' } as const;
 
-const GROUPS: { group: DropGroup; title: string }[] = [
+const GROUPS: { group: Exclude<DropGroup, 'past'>; title: string }[] = [
   { group: 'current', title: 'Current' },
   { group: 'upcoming', title: 'Upcoming' },
-  { group: 'past', title: 'Past' },
 ];
+
+type DropsTab = 'now' | 'past';
 
 type ListedDrop = DropsListData['drops'][number];
 
@@ -102,6 +106,19 @@ function FindOrder({ shopId, drops }: { shopId: string; drops: readonly ListedDr
 export function DropsScreen() {
   const { shopId } = useAdminContext();
   const drops = useDrops(shopId);
+  // The tab lives in the address, so Back returns to it (D-043).
+  const [params, setParams] = useSearchParams();
+  const tab: DropsTab = params.get('show') === 'past' ? 'past' : 'now';
+  const setTab = (next: DropsTab) =>
+    setParams(
+      (current) => {
+        const updated = new URLSearchParams(current);
+        if (next === 'past') updated.set('show', 'past');
+        else updated.delete('show');
+        return updated;
+      },
+      { replace: true },
+    );
   let body;
   if (drops.isPending) {
     body = (
@@ -122,19 +139,56 @@ export function DropsScreen() {
     body = <Text c="dimmed">No drops yet. A drop sells chosen goods for one pickup day, and customers pay after you review their order and send an invoice.</Text>;
   } else {
     const { today } = drops.data;
-    body = GROUPS.map(({ group, title }) => {
-      const inGroup = drops.data.drops.filter((drop) => dropGroup(drop, today) === group);
-      return inGroup.length === 0 ? null : (
-        <Stack key={group} gap="sm" component="section" aria-label={title}>
-          <Title order={2} size="h4">
-            {title}
-          </Title>
-          {inGroup.map((drop) => (
-            <DropCard key={drop.dropId} drop={drop} today={today} />
-          ))}
-        </Stack>
+    const past = drops.data.drops.filter((drop) => dropGroup(drop, today) === 'past');
+    const tabs = (
+      <SegmentedControl
+        fullWidth
+        aria-label="Which drops"
+        value={tab}
+        onChange={(value) => setTab(value === 'past' ? 'past' : 'now')}
+        data={[
+          { value: 'now', label: 'Current & upcoming' },
+          { value: 'past', label: past.length > 0 ? `Past (${past.length})` : 'Past' },
+        ]}
+      />
+    );
+    let list;
+    if (tab === 'past') {
+      list =
+        past.length === 0 ? (
+          <Text c="dimmed">No past drops yet. A drop moves here after its pickup day.</Text>
+        ) : (
+          <Stack gap="sm" component="section" aria-label="Past">
+            {past.map((drop) => (
+              <DropCard key={drop.dropId} drop={drop} today={today} />
+            ))}
+          </Stack>
+        );
+    } else {
+      const groups = GROUPS.map(({ group, title }) => ({ group, title, drops: drops.data.drops.filter((drop) => dropGroup(drop, today) === group) }));
+      list = groups.every((group) => group.drops.length === 0) ? (
+        <Text c="dimmed">No current or upcoming drops. Tap New drop to plan one.</Text>
+      ) : (
+        groups.map(({ group, title, drops: inGroup }) =>
+          inGroup.length === 0 ? null : (
+            <Stack key={group} gap="sm" component="section" aria-label={title}>
+              <Title order={2} size="h4">
+                {title}
+              </Title>
+              {inGroup.map((drop) => (
+                <DropCard key={drop.dropId} drop={drop} today={today} />
+              ))}
+            </Stack>
+          ),
+        )
       );
-    });
+    }
+    body = (
+      <Stack gap="lg">
+        {tabs}
+        {list}
+      </Stack>
+    );
   }
   return (
     <Stack gap="section">
