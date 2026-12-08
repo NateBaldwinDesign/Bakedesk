@@ -3,7 +3,7 @@
  * in the link is the key. Shows the order, what to pay and how, "I sent payment", and cancel while nothing is paid.
  */
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Anchor, Badge, Button, Divider, Group, NativeSelect, Stack, Text, Textarea, Title } from '@mantine/core';
+import { Alert, Anchor, Badge, Box, Button, Divider, Group, NativeSelect, Stack, Text, Textarea, Title } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
@@ -297,13 +297,19 @@ function OrderPage({ shopId, token, invoice }: { shopId: string; token: string; 
     : 'Day to be set';
   return (
     <Stack gap="section">
-      <Stack gap="lg">
+      <Stack gap="3rem">
         {/* The storefront's header logo and name lead back to it (SF-09, INV-HEADER-01). */}
-        <Anchor component={Link} to="/" c="inherit" underline="hover" style={{ alignSelf: 'flex-start' }}>
-          <Group mih={44} wrap="nowrap">
-            <ShopBrand name={shop.name} look={brandOf(shop)} />
-          </Group>
-        </Anchor>
+        <Box
+          display="flex"
+          w="100%"
+          style={{ flexDirection: 'column', alignItems: shop.headerLogoAlign === 'center' ? 'center' : 'flex-start' }}
+        >
+          <Anchor component={Link} to="/" c="inherit" underline="hover">
+            <Group mih={44} wrap="nowrap">
+              <ShopBrand name={shop.name} look={brandOf(shop)} />
+            </Group>
+          </Anchor>
+        </Box>
         <Stack gap="xs">
           <Title order={1}>Order {order.orderNumber}</Title>
           <Group gap="xs">

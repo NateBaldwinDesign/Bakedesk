@@ -13,6 +13,7 @@ import { paymentOverdue } from '../../src/logic/paymentDeadline';
 import { DRIVE_FILE_ID, drivePhotoUrl } from '../../src/logic/drive';
 import { showingDrop } from '../../src/logic/drops';
 import { shopHeader } from '../../src/logic/headerLogo';
+import { emailChoices } from '../../src/logic/email';
 import { dropTheme, readDrops } from './Drops';
 import { shopToday } from './Schedule';
 import { ShopError, type ShopEnv } from './Env';
@@ -65,6 +66,7 @@ function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
       name: shopDisplayName(settings),
       logoUrl: DRIVE_FILE_ID.test(logo) ? drivePhotoUrl(logo) : '',
       ...shopHeader(settings),
+      headerLogoAlign: emailChoices(settings).headerLogoAlign,
       contactEmail: settings.contact_email ?? '',
       contactPhone: settings.contact_phone ?? '',
     },

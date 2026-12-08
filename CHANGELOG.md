@@ -1,5 +1,10 @@
 # Changelog
 
+## Shop script 0.91.2 and site update
+
+- **Invoice headers follow your email logo position.** The logo link now sits in a full-width flex wrapper and follows **Emails > Logo position** (Left or Center). The header stack has a `3rem` gap; the existing logo appearance and link back to the storefront stay unchanged (INV-HEADER-02).
+- Publish the site and paste the updated script into the existing `shop.gs` (or `Code.gs`), click **Save**, then **Deploy > Manage deployments > Edit > New version > Deploy**, keeping the same URL. No `setup` run or new permission is needed. Until the script is updated, invoice logos stay left-aligned.
+
 ## Site update
 
 - **Add-ons look like part of the good's list.** In the good panel, each add-on now shows like a box item, with its photo, name and a tap to see more, set in behind a **+** so it reads as an extra. A free gift sits under an **Add-on** heading marked **Free**; optional add-ons keep their tick box. On a box, add-ons come right after **In this box**, and **Ingredients** moves to the very bottom, below the note. Site only; no script update (ADDON-03, D-193).

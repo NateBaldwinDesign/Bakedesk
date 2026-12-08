@@ -31,6 +31,8 @@ export const invoiceDataSchema = z.object({
     contactPhone: z.string(),
     /** The storefront's header logo and name setting, so the order page matches it (INV-HEADER-01). */
     ...shopHeaderSchema.shape,
+    /** Email Logo position; older scripts leave it out and the invoice stays left-aligned. */
+    headerLogoAlign: z.enum(['left', 'center']).optional(),
   }),
   theme: shopThemeSchema,
   /** The open drop's own colors and its last order day, while one is open with colors (DR-02). */

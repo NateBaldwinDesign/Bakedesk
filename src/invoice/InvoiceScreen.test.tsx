@@ -75,6 +75,24 @@ afterEach(() => {
 
 describe('Customer order page (P5-T03)', () => {
   it.each([
+    ['light', 'left', 'flex-start'],
+    ['light', 'center', 'center'],
+    ['dark', 'left', 'flex-start'],
+    ['dark', 'center', 'center'],
+    ['light', undefined, 'flex-start'],
+  ] as const)('spaces the header and follows the email logo position (%s, %s)', async (colorScheme, headerLogoAlign, alignItems) => {
+    const shop = { ...invoice().shop, headerLogoUrl: 'https://example.com/header.png', headerNameOn: false, headerLogoAlign };
+    show(ok(invoice({}, { shop })), {}, { colorScheme, accent: '#2255aa' });
+    const home = await screen.findByRole('link', { name: 'Crumb & Co' });
+    const wrapper = home.parentElement;
+    expect(wrapper?.tagName).toBe('DIV');
+    expect(wrapper).toHaveStyle({ display: 'flex', width: '100%', flexDirection: 'column', alignItems });
+    expect(wrapper?.parentElement?.style.getPropertyValue('--stack-gap')).toBe('3rem');
+    expect(home).toHaveAttribute('href', '/');
+    expect(home.querySelector('img')).toHaveAttribute('src', 'https://example.com/header.png');
+  });
+
+  it.each([
     ['light', undefined],
     ['dark', undefined],
     ['light', '#2255aa'],

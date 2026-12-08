@@ -34,6 +34,18 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### INV-HEADER-02 Correct invoice header spacing and logo position - done locally
+- **Goal:** the highlighted invoice header stack has a `3rem` gap, and the logo link sits in a full-width flex wrapper aligned from the email Logo position setting.
+- **Spec files:** Sections 10.2, 10.4 and 14; D-109, D-179, D-181.
+- **Skills:** mantine-ui, storefront-and-invoice, apps-script-endpoint, frontend-design, ui-ux-pro-max, security-review, onboarding-docs, release-and-report.
+- **Files:** `InvoiceScreen.tsx`, `invoiceContracts.ts`, script `Invoice.ts` and `Main.ts` (0.91.2), existing invoice UI/endpoint tests, changelog and this card.
+- **Acceptance met:** wrapper is a div with `display: flex`, `width: 100%`, column direction and `align-items: flex-start` or `center`. The script shares only the validated position using the existing email-settings reader. Logo selection, proportions, light/dark appearance and storefront link stay unchanged.
+- **Assumptions:** this is an alignment correction, not a change to logo selection or height. The explicit `3rem` header gap stays the same on phones, unlike the general responsive section token. Older scripts omit the new optional field and retain left alignment; blank or invalid saved positions use the email default, Left.
+- **Verification:** nine regressions failed before the fix; 70 focused tests and `npm run verify` passed (179 files, 2,388 tests), including builds and all bundle limits. Existing lint and chunk-size warnings remain. Token checks, public action permissions and payment behavior are unchanged; no additional customer or private account data is exposed.
+- **Release:** publish the site and redeploy script 0.91.2 at its existing URL; no setup, new package, permission or data migration. Committed at the owner's request; no push, deployment or browser/device test was performed.
+- **Human check:** after publishing both updates, save Left then Center under Emails > Logo position. Open an existing invoice on desktop and iPhone Safari/Home Screen in light and dark mode; compare its logo position with the email header, check the 3rem spacing and tap the logo to return to the storefront.
+- **Dependencies:** INV-HEADER-01 and EM-03, already done.
+
 ### UI-NAV-SELECT-01 Make the selected mobile tab clearer - done locally
 - **Goal:** show selection across the whole button, even with a muted shop accent.
 - **Spec files:** Sections 11, 14 and 15.

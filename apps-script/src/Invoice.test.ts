@@ -97,6 +97,12 @@ describe('invoice.get (P5-T03)', () => {
     expect(header.headerNameOn).toBe(false);
   });
 
+  it.each(['left', 'center', '', 'invalid'])('shares the validated email logo position with the invoice (%s)', async (value) => {
+    const { env, visit } = await shop();
+    env.tabs.updateCells('Settings', env.tabs.readRows('Settings').findIndex((row) => row.key === 'email_header_logo_align'), { value });
+    expect(data(visit('invoice.get', { token: TOKEN })).shop).toHaveProperty('headerLogoAlign', value === 'center' ? 'center' : 'left');
+  });
+
   it('stamps the first view once, after the invoice is sent', async () => {
     const { env, visit, cells } = await shop();
     visit('invoice.get', { token: TOKEN });
