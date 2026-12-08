@@ -201,7 +201,7 @@ describe('saveShopTheme', () => {
 });
 
 describe('useDropTheme (DR-02)', () => {
-  const dropColors = buildShopTheme('#2F5D8A');
+  const dropColors = buildShopTheme('#2F5D8A', '#2F8A5D');
   function DropPage({ value }: { value: DropTheme | null | undefined }) {
     useDropTheme('shop-4', value);
     return null;
@@ -215,6 +215,9 @@ describe('useDropTheme (DR-02)', () => {
     const other = theme === shop ? dropColors : shop;
     expect(injectedCss()).toContain(`--bd-color-accent: ${theme.roles[scheme].accent}`);
     expect(injectedCss()).not.toContain(`--bd-color-accent: ${other.roles[scheme].accent}`);
+    expect(injectedCss()).toContain(`--mantine-color-body: ${theme.roles[scheme].background}`);
+    expect(injectedCss()).not.toContain(`--mantine-color-body: ${other.roles[scheme].background}`);
+    expect(document.head.querySelector('meta[name="theme-color"]')).toHaveAttribute('content', theme.roles[scheme].background);
   };
 
   it.each(['light', 'dark'] as const)('paints the page in the open drop’s colors in %s mode, and the shop’s again when it ends', (scheme) => {

@@ -56,6 +56,17 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Human check:** after updating the shop script, delete a test drop on iPhone in light and dark mode, and check the Past tab.
 - **Dependencies:** none.
 
+### CHECKOUT-THEME-01 Fill the whole checkout page with the active theme - done locally
+- **Goal:** the drop's background covers the whole viewport, including the space below a short checkout page.
+- **Spec files:** Sections 10, 11, 14 and 15; D-131.
+- **Skills:** mantine-ui, storefront-and-invoice, theming-and-color, ios-pwa-check, release-and-report.
+- **Files:** `index.html`, `tools/site-build.test.ts`, `src/theme/ShopThemeProvider.test.tsx`, this card.
+- **Acceptance met:** the outer HTML background follows the active Mantine body color in light and dark mode. Generated defaults remain first-paint fallbacks before theme variables load. Checkout width, content height, safe-area padding, colors and theme-selection rules stay unchanged.
+- **Assumption:** fix the page background, as the owner prefers, rather than stretching the wizard. The shared page shell also follows the active theme on other routes.
+- **Verification:** production HTML regression failed before the fix; full `npm run verify` passed (179 files, 2,361 tests), including builds and bundle limits. Drop-theme tests now use a different background tint and check background/toolbar colors during activation, closure and cached loading. Existing lint and chunk-size warnings remain unchanged.
+- **Human check:** after publishing, open a short checkout in a custom-colored drop on desktop, iPhone Safari and the Home Screen app, in light and dark mode. Confirm the area below the footer matches the page, including around the home bar, and shop colors return when leaving the drop for admin. No browser/device test, commit, push or deployment was run.
+- **Dependencies:** existing DR-02 theme handling; no unfinished card.
+
 ### SF-HERO-POSITION-01 Raise the floating hero icons - done locally
 - **Goal:** move both desktop and phone hero icon groups 40px higher.
 - **Spec files:** Sections 10 and 14.

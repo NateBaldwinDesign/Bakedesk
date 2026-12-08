@@ -14,10 +14,10 @@
     <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png" />
     <link rel="icon" type="image/png" href="icons/favicon.png" />
     <title>%BD_STOREFRONT_TITLE%</title>
-    <!-- Default-theme backgrounds so the first paint is never a white flash (plan Section 11). -->
+    <!-- Follow the active theme; default backgrounds prevent a flash before its variables load. -->
     <style>
-      html { background: %BD_LIGHT_BACKGROUND%; }
-      html[data-mantine-color-scheme='dark'] { background: %BD_DARK_BACKGROUND%; }
+      html { background: var(--mantine-color-body, %BD_LIGHT_BACKGROUND%); }
+      html[data-mantine-color-scheme='dark'] { background: var(--mantine-color-body, %BD_DARK_BACKGROUND%); }
     </style>
     <!-- Sets the saved light or dark choice before React renders, like Mantine's ColorSchemeScript. -->
     <script>

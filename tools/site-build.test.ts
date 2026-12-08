@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { DEFAULT_SHOP_THEME } from '../src/theme/generated/defaultTheme';
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -35,6 +36,15 @@ describe('custom-domain production build', () => {
       });
 
       const html = await readFile(join(outDir, 'index.html'), 'utf8');
+      const checkoutHtml = await readFile(join(outDir, 'request/index.html'), 'utf8');
+      for (const page of [html, checkoutHtml]) {
+        expect(page).toMatch(new RegExp(
+          `html\\s*\\{\\s*background:\\s*var\\(--mantine-color-body,\\s*${DEFAULT_SHOP_THEME.roles.light.background}\\)\\s*;?\\s*\\}`,
+        ));
+        expect(page).toMatch(new RegExp(
+          `html\\[data-mantine-color-scheme=['"]?dark['"]?\\]\\s*\\{\\s*background:\\s*var\\(--mantine-color-body,\\s*${DEFAULT_SHOP_THEME.roles.dark.background}\\)\\s*;?\\s*\\}`,
+        ));
+      }
       const assets = [...html.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="([^"]+)"/g)]
         .map((match) => match[1]!);
       expect(assets).toEqual(expect.arrayContaining([
