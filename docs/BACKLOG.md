@@ -34,6 +34,16 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### SCROLL-TABS-01 Keep scroll position when switching tabs - done locally
+- **Goal:** changing tabs within a page never triggers the admin's scroll-to-top reset.
+- **Spec files:** Section 14; D-136, D-171 (corrected at the owner's request).
+- **Skills:** mantine-ui, release-and-report.
+- **Files:** `src/admin/shell/useScrollToTop.ts`, its tests, decisions, changelog and this card.
+- **Acceptance met:** reset only when the page path or record ID changes; Goods/Boxes/Add-ons and Sale settings/Recipe/Contents keep their scroll position. Browser Back remains unchanged. No tab component, style, customer page or shop script changes.
+- **Verification:** six tab-switch regressions failed before the fix; `npm run verify` passed (179 files, 2,335 tests), including all 11 scroll-hook tests and all bundle limits. The existing `BoxContentsTab` lint warning remains unchanged.
+- **Assumption:** other query-only tabs and filters on the same page follow the same rule; changing `?id=` still opens another record at the top.
+- **Human check:** on desktop and iPhone Safari/Home Screen, in light and dark mode, scroll down and switch the Goods tabs and a good's Sale settings/Recipe tabs; confirm no jump to the top. Open another page or good and confirm it starts at the top; Back still keeps its place. No browser/device test was run.
+
 ### ADDON-02 Always included free-gift add-ons - done locally
 - **Goal:** an add-on can be a free gift that customers always get with the good and can't untick, like a free ornament with a box (D-193).
 - **Spec files:** Sections 4, 7 and 10; D-192.
@@ -256,11 +266,11 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Human check:** after the next deploy, leave the Home Screen app in the background, then open it: you should see "Getting the newest version…" for a moment, then the app reloads before you can edit. Open it again with no new deploy: no loader. Check in light and dark mode.
 
 ### GOODS-SAVE-02 New goods stay open after saving; admin pages start at the top ✅ Done
-- **Goal:** add a photo right after saving a new good, never save a duplicate, and open every admin page or view at the top.
+- **Goal:** add a photo right after saving a new good, never save a duplicate, and open every admin page at the top (tab scrolling corrected by SCROLL-TABS-01).
 - **Spec files:** D-134, D-171.
 - **Skills:** admin-screen, mantine-ui, release-and-report.
 - **Files:** `src/admin/goods/GoodEditorScreen.tsx`, `src/admin/shell/useScrollToTop.ts` (new), `src/admin/shell/AdminShell.tsx`, tests.
-- **Acceptance:** saving a new good opens **Edit NAME** with **Add photo**; a second Save changes the same good; moving to another admin page or view starts at the top; Back keeps its place.
+- **Acceptance:** saving a new good opens **Edit NAME** with **Add photo**; a second Save changes the same good; moving to another admin page or record starts at the top; tabs keep their place (SCROLL-TABS-01); Back keeps its place.
 - **Human check:** on your phone, add a good, save, add a photo, change something and save again: check only one good is in the list. Scroll down Orders, tap Goods, and check it opens at the top.
 
 ### BRAND-DETAILS-01 Business details in the storefront footer ✅ Done

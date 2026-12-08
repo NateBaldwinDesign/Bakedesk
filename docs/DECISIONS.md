@@ -1221,7 +1221,8 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Context:** After saving a new good, the baker went back to the Goods list and had to find the good again to add its photo. Opening another admin page or view also kept the old scroll spot, so it could open halfway down.
 - **Decision:**
   - Saving a new good or box opens it as its edit page (same tab, replacing the New page in history). The photo can be added straight away, and the next Save changes that good instead of adding another. Saving changes to an existing good still goes back to the list.
-  - Every admin page or view change (a new address or a new `?view=`, `?tab=` and so on) starts at the top. The phone's Back gesture and the browser's Back button keep their place.
+  - Every admin page or record change starts at the top. The phone's Back gesture and the browser's Back button keep their place.
+  - **2026-12-08 correction (SCROLL-TABS-01):** tabs and filters within the same page must not reset scrolling. The reset follows only the page path and record `?id=`, not tab/filter query changes. Opening a different good, order or drop still starts at the top.
 - **Date:** 2026-12-06
 
 ## D-170 Business details in the storefront footer (BRAND-DETAILS-01)

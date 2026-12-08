@@ -7,6 +7,7 @@
 
 ## Site update
 
+- **Switching tabs keeps your place.** Goods/Boxes/Add-ons and Sale settings/Recipe no longer jump to the top when tapped. Opening another admin page or record still starts at the top, and Back keeps its existing behavior. No shop script update needed (SCROLL-TABS-01).
 - **App updates are picked up more reliably.** The storefront and admin now check for a new app on opening, returning to a tab or Home Screen app, reconnecting, and every minute while visible. Tabs also catch updates activated by another tab. Reloading still waits if something has been typed on the current screen. Offline devices update when they reconnect and resume; publishing may take time to reach the host's caches. No shop script update or reinstall is required (UPDATE-03, D-191).
 
 ## Shop script 0.87.0 and site update
