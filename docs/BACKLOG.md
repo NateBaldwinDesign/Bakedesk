@@ -34,6 +34,17 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### UI-NAV-BADGE-01 Solid Rust navigation badges - done
+- **Goal:** make navigation counts more visible on phones and desktop.
+- **Spec files:** Sections 14 and 15; owner-approved fixed Rust, solid fill.
+- **Skills:** mantine-ui, theming-and-color, release-and-report.
+- **Files:** shared `NavigationBadge`, phone tabs, side navigation, shell tests and default-theme generator/output.
+- **Acceptance met:** Drops and Inbox counts use solid Rust, independent of the shop accent, with Chromagentic-generated readable text in light and dark mode. Counts, accessible labels, sizes and placement stay unchanged. Other badges and the shop theme are unchanged.
+- **Decision:** generate the fixed Rust pair at build time from the existing Rust preset; do not load Chromagentic in navigation or change the global color mapping.
+- **Verification:** all four phone/desktop and light/dark regressions failed before the fix and passed afterward with a blue shop accent. `npm run verify` passed (183 files, 2,444 tests), including builds and bundle limits. Existing lint/build warnings remain.
+- **Release:** owner approved committing and pushing the site update. No shop-script update is needed.
+- **Human check:** on desktop and iPhone Safari/Home Screen, check Drops and Inbox badges in light/dark with a non-Rust accent. No browser/device testing performed.
+
 ### GOOD-PHOTOS-02 Correct photo validation in Apps Script - done
 - **Goal:** investigate the repeated second-photo upload failure and correct a proven code cause without speculative retries or unrelated changes.
 - **Spec files:** Sections 5, 6, 7 and 13; D-197.

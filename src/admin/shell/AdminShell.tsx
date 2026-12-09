@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { AppShell, Badge, Button, Image, Text, UnstyledButton } from '@mantine/core';
+import { AppShell, Button, Image, Text, UnstyledButton } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import {
   IconBread,
@@ -30,6 +30,7 @@ import classes from './AdminShell.module.css';
 import { LiveUpdates } from './LiveUpdates';
 import { UnsentChanges } from '../sync/UnsentChanges';
 import { BakeryLoader } from '../../components/BakeryLoader';
+import { NavigationBadge } from '../../components/NavigationBadge';
 
 // Signed-in bakers never see it, so it loads only when needed (admin bundle budget, plan Section 11).
 const SignInScreen = lazy(() => import('../auth/SignInScreen').then((module) => ({ default: module.SignInScreen })));
@@ -70,9 +71,7 @@ function PhoneTabs({ shopId }: { shopId: string }) {
             <span className={classes.tabIcon}>
               <tab.Icon aria-hidden size={24} stroke={1.75} />
               {badge && (
-                <Badge size="xs" circle className={classes.tabBadge} aria-label={badge.label}>
-                  {badge.count}
-                </Badge>
+                <NavigationBadge size="xs" className={classes.tabBadge} count={badge.count} label={badge.label} />
               )}
             </span>
             <span>{tab.label}</span>

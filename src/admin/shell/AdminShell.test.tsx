@@ -4,12 +4,14 @@ import { act, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { AdminShell } from './AdminShell';
 import { renderWithProviders } from '../../../tests/renderWithProviders';
+import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
 
 const { settingsState } = vi.hoisted(() => ({
   settingsState: { data: undefined as unknown, fetchStatus: 'fetching', isSuccess: false },
 }));
 const logo = vi.hoisted(() => ({ url: '' }));
 const viewport = vi.hoisted(() => ({ wide: false }));
+const badgeState = vi.hoisted(() => ({ show: false }));
 
 vi.mock('../../config', async (importOriginal) => ({ ...(await importOriginal<object>()), SHOP_ID: 'shop-1' }));
 vi.mock('../auth/session', () => ({ useSessionToken: () => 'token-1' }));
@@ -18,6 +20,13 @@ vi.mock('../../api/client', async (importOriginal) => ({ ...(await importOrigina
 vi.mock('./LiveUpdates', () => ({ LiveUpdates: () => null }));
 vi.mock('./usePrefetchAdminData', () => ({ usePrefetchAdminData: () => {} }));
 vi.mock('./useIsWideScreen', () => ({ useIsWideScreen: () => viewport.wide }));
+vi.mock('./tabBadges', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useTabBadges: () => badgeState.show ? {
+    '/admin/drops': { count: 3, label: '3 new' },
+    '/admin/inbox': { count: 2, label: '2 unanswered' },
+  } : {},
+}));
 vi.mock('../farmstand/FarmstandSwitch', () => ({
   FarmstandSwitch: ({ wide }: { wide: boolean }) => <span data-testid="farmstand-switch">{wide ? 'wide' : 'narrow'}</span>,
 }));
@@ -39,6 +48,28 @@ beforeEach(() => {
   settingsState.fetchStatus = 'fetching';
   logo.url = '';
   viewport.wide = false;
+  badgeState.show = false;
+});
+
+describe('AdminShell navigation badges', () => {
+  it.each([
+    ['light', false],
+    ['dark', false],
+    ['light', true],
+    ['dark', true],
+  ] as const)('uses solid Rust with a different shop accent (%s, desktop: %s)', async (colorScheme, wide) => {
+    settingsState.data = { settings: {}, theme: undefined };
+    viewport.wide = wide;
+    badgeState.show = true;
+    renderShell(colorScheme, '/admin/drops', '#2255aa');
+    const rust = buildShopTheme(DEFAULT_ACCENT).roles[colorScheme];
+    for (const [label, count] of [['3 new', '3'], ['2 unanswered', '2']]) {
+      const badge = await screen.findByLabelText(label);
+      expect(badge).toHaveTextContent(count);
+      expect(badge).toHaveAttribute('data-variant', 'filled');
+      expect(badge).toHaveStyle({ backgroundColor: rust.accent, color: rust.textOnAccent });
+    }
+  });
 });
 
 describe('AdminShell header logo', () => {

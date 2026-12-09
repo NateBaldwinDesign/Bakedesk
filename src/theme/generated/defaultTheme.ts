@@ -251,3 +251,14 @@ export const DEFAULT_SHOP_THEME: ShopTheme = {
     "dark": 4
   }
 };
+
+export const NAVIGATION_BADGE_COLORS = {
+  "light": {
+    "backgroundColor": "#a3472d",
+    "color": "#fffbf7"
+  },
+  "dark": {
+    "backgroundColor": "#bb5c40",
+    "color": "#000000"
+  }
+};

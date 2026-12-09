@@ -5,7 +5,8 @@
  * sublink it belongs to, so the open and close arrow stays.
  */
 import { useState, type ReactNode } from 'react';
-import { Badge, NavLink } from '@mantine/core';
+import { NavLink } from '@mantine/core';
+import { NavigationBadge } from '../../components/NavigationBadge';
 import { Link, useLocation } from 'react-router';
 import { GOODS_STATUS_LABELS, GOODS_STATUS_VIEWS, goodsStatusPath, readGoodsStatus, readGoodsType } from '../goods/goodsViewParam';
 import { ADMIN_TABS } from './AdminShell';
@@ -64,9 +65,7 @@ export function SideNav({ shopId }: { shopId: string }) {
     Object.entries(badges).map(([to, badge]) => [
       to,
       badge && (
-        <Badge size="sm" circle aria-label={badge.label}>
-          {badge.count}
-        </Badge>
+        <NavigationBadge size="sm" count={badge.count} label={badge.label} />
       ),
     ]),
   );
