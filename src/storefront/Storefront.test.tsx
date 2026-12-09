@@ -740,6 +740,23 @@ describe('Good page and request (P5-T01 part 2, BK-08)', () => {
   });
 });
 
+it.each(['good', 'box'] as const)('shows a cover-only card and a photo gallery in %s details', async (kind) => {
+  const data = cookieShop();
+  data.goods[0] = {
+    ...data.goods[0]!,
+    imageUrl: 'https://example.com/cover.jpg',
+    imageUrls: ['https://example.com/cover.jpg', 'https://example.com/inside.jpg'],
+    boxContents: kind === 'box' ? [{ goodId: 'inside', name: 'Cookies', qty: 4, imageUrl: '', description: '', tagIds: [], allergens: '', ingredients: [] }] : [],
+  };
+  show(data);
+  const menu = await screen.findByRole('region', { name: 'Menu' });
+  expect(within(menu).queryByRole('button', { name: 'Next photo' })).not.toBeInTheDocument();
+  expect(within(menu).queryByRole('img', { name: /photo 2/ })).not.toBeInTheDocument();
+  const panel = await openGood('Chocolate Chip');
+  expect(within(panel).getByRole('button', { name: 'Show photo 2 of 2' })).toBeInTheDocument();
+  expect(within(panel).getByRole('img', { name: 'Chocolate Chip, photo 1 of 2' })).toHaveAttribute('src', 'https://example.com/cover.jpg');
+});
+
 describe('Add-ons in the good panel and cart (ADDON-01)', () => {
   const addOn = { description: '', imageUrl: '', tagIds: [], stockLeft: null, dailyStock: null, included: false };
   const addOnShop = (): StorefrontData => {
@@ -748,7 +765,7 @@ describe('Add-ons in the good panel and cart (ADDON-01)', () => {
     data.goods[0] = {
       ...data.goods[0]!,
       addOns: [
-        { ...addOn, addOnId: 'a1', name: `Gift box ${LONG}`, price: 300, tagIds: ['t1'], description: 'Tied with ribbon.' },
+        { ...addOn, addOnId: 'a1', name: `Gift box ${LONG}`, price: 300, tagIds: ['t1'], description: 'Tied with ribbon.', imageUrls: ['https://example.com/gift-front.jpg', 'https://example.com/gift-back.jpg'] },
         { ...addOn, addOnId: 'a2', name: 'Card', price: 0 },
         { ...addOn, addOnId: 'a3', name: 'Candles', price: 200, stockLeft: 0 },
       ],
@@ -773,6 +790,7 @@ describe('Add-ons in the good panel and cart (ADDON-01)', () => {
     const preview = await screen.findByRole('dialog', { name: `Gift box ${LONG}` });
     expect(within(preview).getByText('Tied with ribbon.')).toBeInTheDocument();
     expect(within(preview).getByText('Gift ready')).toBeInTheDocument();
+    expect(within(preview).getByRole('button', { name: 'Show photo 2 of 2' })).toBeInTheDocument();
     expect(within(preview).queryByRole('checkbox')).not.toBeInTheDocument();
     await userEvent.click(within(preview).getByRole('button', { name: 'Back to Chocolate Chip' }));
     sheet = await screen.findByRole('dialog', { name: 'Chocolate Chip' });
@@ -1003,7 +1021,7 @@ describe('Good page details (BK-08)', () => {
       ingredients: ['Butter'],
       allowCustomerNotes: true,
       boxContents: [
-        boxItem('c1', 'Snickerdoodle', 4, { description: 'Cinnamon sugar.', tagIds: ['t1'], allergens: 'Wheat', ingredients: ['Cinnamon'] }),
+        boxItem('c1', 'Snickerdoodle', 4, { description: 'Cinnamon sugar.', tagIds: ['t1'], allergens: 'Wheat', ingredients: ['Cinnamon'], imageUrls: ['https://example.com/cookie-front.jpg', 'https://example.com/cookie-back.jpg'] }),
         boxItem('c2', 'Gingerbread', 2),
       ],
     };
@@ -1017,6 +1035,7 @@ describe('Good page details (BK-08)', () => {
     await userEvent.click(within(panel).getByRole('button', { name: '4 Snickerdoodle' }));
 
     const preview = await screen.findByRole('dialog', { name: 'Snickerdoodle' });
+    expect(within(preview).getByRole('button', { name: 'Show photo 2 of 2' })).toBeInTheDocument();
     expect(within(preview).getByText('Cinnamon sugar.')).toBeInTheDocument();
     expect(within(within(preview).getByLabelText('Tags')).getByText('Gluten free')).toBeInTheDocument();
     expect(within(preview).getByText('Wheat')).toBeInTheDocument();

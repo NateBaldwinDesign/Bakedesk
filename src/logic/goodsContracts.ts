@@ -1,10 +1,11 @@
 /**
  * Requests and replies for the Goods screen (plan Sections 6 and 7, P3-T01): `goods.list`, `goods.save`,
- * `goods.uploadImage`, the recipe actions, `goods.reorder`, `goods.setFeatured` and `goods.bulkUpdate`.
+ * the photo and recipe actions, `goods.reorder`, `goods.setFeatured` and `goods.bulkUpdate`.
  */
 import { z } from 'zod';
 import { goodSchema } from './model';
 import { base64Length, JPEG_BASE64 } from './drive';
+import { goodPhotoListSchema, photoUrlSchema, photoUrlsSchema } from './goodPhotos';
 
 export const GOOD_STATUSES = ['Active', 'Hidden', 'Archived'] as const;
 /**
@@ -29,10 +30,12 @@ export const goodRecordSchema = goodSchema.extend({
   allowCustomerNotes: z.boolean().optional(),
   featured: z.boolean(),
   sort: z.number().int(),
-  /** Set by `goods.uploadImage`, or pasted into the Sheet by hand. */
+  /** The cover photo, synchronized with the first gallery photo or pasted into an older Sheet row. */
   imageUrl: z.string(),
   /** The photo's Drive file ID; blank when there is no photo or only a pasted link. */
   imageFileId: z.string(),
+  /** Ordered photos; absent on older scripts/rows. First is the cover. */
+  images: goodPhotoListSchema.optional(),
   /** The recipe Google Doc in the baker's Drive; blank until "Make recipe Doc". */
   recipeDocId: z.string(),
   recipeUrl: z.string(),
@@ -71,6 +74,8 @@ export const boxLineSchema = z.object({
 export type BoxLine = z.infer<typeof boxLineSchema>;
 
 export const goodsDataSchema = z.object({
+  /** Only scripts with the new photo actions advertise support. */
+  photoGallery: z.boolean().optional(),
   // Scripts older than 0.35.0 send goods without tags; read them as none.
   goods: z.array(
     goodRecordSchema.extend({
@@ -231,6 +236,17 @@ export const goodsUploadImagePayload = z.object({
     .regex(JPEG_BASE64, 'The photo must be a JPEG image.'),
 });
 export type GoodsUploadImageInput = z.infer<typeof goodsUploadImagePayload>;
+
+export const goodsRemoveImagePayload = z.object({
+  goodId: z.string().trim().min(1),
+  url: photoUrlSchema,
+  expected: photoUrlsSchema,
+});
+export const goodsReorderImagesPayload = z.object({
+  goodId: z.string().trim().min(1),
+  urls: photoUrlsSchema,
+  expected: photoUrlsSchema,
+});
 
 export const MAX_BOX_LINES = 20;
 

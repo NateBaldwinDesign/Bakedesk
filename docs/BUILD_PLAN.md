@@ -265,6 +265,8 @@ Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level f
 
 `allow_customer_notes` is an opt-in boolean on each good or box (GOOD-NOTES-01, D-194). Blank and `FALSE` mean off, including every existing good; `TRUE` allows an item note. Add-ons always keep it off. Setup adds only the column, without rewriting rows or past order notes.
 
+`images_json` stores up to six ordered `{fileId, url}` photos for a good, box or add-on (GOOD-PHOTOS-01, D-197). The first photo is mirrored in `image_file_id` and `image_url` for cover-only views. Blank preserves an older row's single photo; `[]` explicitly removes all photos. Schema 20 adds this column without rewriting rows. Readers validate HTTPS links, file IDs, duplicates and the limit.
+
 `options_json` is no longer used (D-093): goods have no options, and a different flavor or size is its own good. The column stays so old data is untouched. Older order lines keep their saved choice as `variant`, for example `Flavor: Chocolate Chip`; new lines leave it empty.
 
 **Faq** (Policies and FAQ section): `faq_id, question, answer, sort, active`
@@ -370,7 +372,7 @@ A Home Screen web app keeps its storage separate from Safari, and Google sign-in
 | --- | --- |
 | Auth | `auth.session` (checks the token, returns `expiresAt`), `auth.pairCreate`, `auth.logout`. `auth.login` and `auth.pairRedeem` need no session because they create one; each checks its own proof (a Google ID token or a pairing code). |
 | Orders | `orders.list` (filters: status, date range, search), `orders.get`, `orders.save` (create or edit), `orders.setStatus`, `orders.addPayment`, `orders.sendInvoice`, `orders.duplicate`, `orders.cancel` |
-| Goods | `goods.list`, `goods.get`, `goods.save`, `goods.archive`, `goods.uploadImage`, `goods.linkImage` (from a pasted Drive link), `goods.createRecipeDoc`, `goods.recipePreview`, `goods.saveIngredients`, `goods.reorder` (ordered good IDs; rewrites `sort`) |
+| Goods | `goods.list`, `goods.get`, `goods.save`, `goods.archive`, `goods.addImage`, `goods.removeImage`, `goods.reorderImages`, `goods.uploadImage` (legacy cover replacement), `goods.linkImage` (from a pasted Drive link), `goods.createRecipeDoc`, `goods.recipePreview`, `goods.saveIngredients`, `goods.reorder` (ordered good IDs; rewrites `sort`) |
 | Setup data | `faq.save`, `faq.reorder`, `categories.list`, `categories.save`, `categories.reorder`, `tags.list`, `tags.save`, `tags.reorder`, `questions.save`, `adjustments.save`, `blocked.save`, `settings.get` (includes the shop theme), `settings.save` (validates `accent_color`, `tint_color` and the `exact_buttons_*` switches; when any changes, rebuilds and returns the shop theme) |
 | Reports | `reports.openOrders`, `reports.bakeList`, `reports.exportCsv` |
 | System | `push.test`, `backup.run`, `system.checkUpdate` |
@@ -388,7 +390,7 @@ A Home Screen web app keeps its storage separate from Safari, and Google sign-in
 
 ## 7. Goods registry: Drive photos, recipe Docs and Sheet integration
 
-Every good is one row in the Goods tab, with its photo in Drive and its recipe in Google Docs, so the baker can use all of it in Google's own apps with or without BakeDesk. The app creates and manages these assets; it never locks them in.
+Every good is one row in the Goods tab, with up to six photos in Drive and its recipe in Google Docs, so the baker can use all of it in Google's own apps with or without BakeDesk. Boxes and add-ons use the same photo management. The app creates and manages these assets; it never locks them in.
 
 **Add-ons (ADDON-01, D-192):** the Goods screen has a third tab, **Add-ons** (`?type=addons`), next to Goods and Boxes. An add-on has a name, description, tags, photo, status (Active, Hidden or Archived), a fixed price ($0 shows as **Free**) and the same stock choices as goods; its editor lists the goods and boxes it is **Offered on**. A good or box editor has an **Add-on options** section to pick up to 10 add-ons and set their order. Add-ons never appear on the Menu, in Featured, in drops, on the Farmstand, in the Gallery or inside a box. An add-on offered on any good can't be deleted. An add-on's **Always included (free gift)** switch hides its price and saves it at $0; customers always get it and can't untick it (ADDON-02, D-193).
 
@@ -408,7 +410,7 @@ BakeDesk - {Shop name}/       renamed when the shop name changes (D-120)
 | Asset | Stored as | Usable without the app |
 | --- | --- | --- |
 | Good's details | A row in the Goods tab | Edit, filter and sort in Sheets |
-| Photo | Image in `Goods/{good}/Photos`; `image_file_id` and `image_url` in the row | Open or replace in Drive; show in Sheets with an `IMAGE()` formula in a `*_preview` column the script never overwrites |
+| Photos | Images in `Goods/{good}/Photos`; ordered `images_json` list, with `image_file_id` and `image_url` mirroring its first photo | Open in Drive; show the cover in Sheets with an `IMAGE()` formula in a `*_preview` column the script never overwrites |
 | Recipe method | Google Doc in `Recipes`; `recipe_doc_id` and `recipe_url` in the row | Edit, comment, share and print in Docs |
 | Ingredient quantities | `RecipeIngredients` rows | Scale and total in Sheets |
 | Orders | `Orders` and `OrderItems` tabs | Pivot tables and charts in Sheets |
@@ -416,12 +418,13 @@ BakeDesk - {Shop name}/       renamed when the shop name changes (D-120)
 
 ### Photo flow
 
-1. The baker taps 'Add photo' (a Mantine `FileButton` that accepts `image/*`, so iPhone offers the camera or library).
-2. The browser resizes to at most 1,600 px on the long side as JPEG at quality 0.8 and shows a preview.
-3. `goods.uploadImage` sends the base64 image. The script saves it in `Goods/{good}/Photos` as `{good-name}-{id}.jpg`, sets sharing to 'anyone with the link can view', and returns `image_file_id` and `image_url`.
+1. After saving a good, box or add-on, the baker taps **Add photo** (a Mantine `FileButton` that accepts `image/*`, so iPhone offers the camera or library). Up to six photos include the cover (GOOD-PHOTOS-01, D-197).
+2. The browser resizes to at most 1,600 px on the long side as JPEG at quality 0.8. The saved photo appears in the editor without losing unfinished changes to the other fields.
+3. `goods.addImage` sends the base64 image. The script saves it in `Goods/{good}/Photos` as `{good-name}-{id}.jpg`, sets sharing to 'anyone with the link can view', and appends `{fileId, url}` to `images_json`. The first photo is the cover, mirrored in `image_file_id` and `image_url`.
 4. `image_url` is `https://drive.google.com/thumbnail?id=FILE_ID&sz=w1000`, with `https://lh3.googleusercontent.com/d/FILE_ID=w1000` as the fallback. Spike S5 (Section 12) decides which one loads reliably from the GitHub Pages site inside an installed iPhone app.
-5. Replacing a photo uploads the new file and trashes the old one. Deleting a good never deletes its Drive files unless the baker confirms.
-6. `goods.linkImage` accepts a pasted Drive link, extracts the file ID, confirms the script can read it, switches it to link-view and stores the ID. This lets a baker reuse photos already in Drive.
+5. **Move earlier/later** changes the photo order through `goods.reorderImages`; **Remove photo** confirms before `goods.removeImage` detaches the image. Removal keeps its Drive file and sharing unchanged. Removing the cover promotes the next photo; removing the last clears the cover. Locked writes cap the list at six and reject stale/foreign reorder or removal requests.
+6. Existing rows with a blank photo list use their original cover; an explicit empty list means no photo. The legacy `goods.uploadImage` action still replaces/trashes only the old cover and preserves extra photos. Deleting a good retains its existing confirmation rules. Pasted-link reuse (`goods.linkImage`) remains a separate planned action.
+7. Public details share a native scroll-snap gallery: swipe, quiet arrows, small position dots and keyboard navigation; no autoplay. One photo has no controls, and no photos uses the existing stand-in. Cards, small rows and the shop's separate Gallery remain cover-only. The gallery reserves a 4:3 frame, loads photos on demand, honors reduced motion and retains the existing Drive-image retry/error display. No new carousel package.
 
 ### Recipe flow
 
@@ -524,6 +527,8 @@ Goods: Chocolate Chip Cookies ($18 per dozen, 12 pieces per dozen), Snickerdoodl
 ## 10. Storefront, invoices, payments, notifications and reminders
 
 ### 10.1 Customer storefront (`#/`, the home page)
+
+**Item photos (GOOD-PHOTOS-01, D-197):** the main good/box detail and the look-only box-content/add-on previews show the item's ordered photo list in the shared swipe gallery from Section 7. Public `imageUrls` contain only display links, never private Drive metadata; older menu copies fall back to `imageUrl`. Menu cards, Featured, Farmstand and small rows still use only the cover. Photo navigation never changes quantity, options, add-ons or ordering.
 
 - **Special requests (SF-SPECIAL-01, D-196):** the special-request panel opens a short form instead of jumping to Contact. Keep its saved wording and switch; when switched on, it shows even without social links. Require name, email and request text (at most 1,000 characters); phone is optional. Submit immediately replaces the fields with the compact animated bakery loader and **Sending your request…**. Only after `message.send` confirms success show **Request sent** and **Your request has been sent. The baker will get back to you shortly.** Save a general message (`goodId: ''`) in the existing private Messages inbox and use the existing owner alert. Closing/reopening the dialog preserves draft and submission state while the storefront remains mounted, never cancels or repeats a send, and never automatically reopens it on completion. Keep fields on error with a deliberate retry; disable offline submission. No new order, endpoint, offline queue or guaranteed delivery after leaving the page. Existing spam defenses and alert delivery limits remain.
 

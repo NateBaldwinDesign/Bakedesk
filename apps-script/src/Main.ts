@@ -9,7 +9,7 @@ import { apiRequestSchema, type ApiResponse, type ErrorCode, type PingData } fro
 import { linkDevice, unlinkDevice } from './Devices';
 import { createPairCode, login, logout, redeemPairCode, requireSession, type SessionRecord } from './Auth';
 import { ShopError, type ShopEnv } from './Env';
-import { uploadGoodImage } from './GoodPhotos';
+import { addGoodImage, removeGoodImage, reorderGoodImages, uploadGoodImage } from './GoodPhotos';
 import { bulkUpdateGoods, listGoods, reorderGoods, saveGood, setGoodFeatured } from './Goods';
 import { createRecipeDoc, recipePreview, saveIngredients } from './Recipes';
 import { saveBox } from './Boxes';
@@ -70,7 +70,7 @@ import { checkConflict } from './Conflicts';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.91.2';
+export const SCRIPT_VERSION = '0.92.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -164,6 +164,9 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'goods.setFeatured': (payload, env) => setGoodFeatured(payload, env),
   'goods.bulkUpdate': (payload, env) => bulkUpdateGoods(payload, env),
   'goods.uploadImage': (payload, env) => uploadGoodImage(payload, env),
+  'goods.addImage': (payload, env) => addGoodImage(payload, env),
+  'goods.removeImage': (payload, env) => removeGoodImage(payload, env),
+  'goods.reorderImages': (payload, env) => reorderGoodImages(payload, env),
   'goods.saveIngredients': (payload, env) => saveIngredients(payload, env),
   'goods.saveBox': (payload, env) => saveBox(payload, env),
   'goods.delete': (payload, env) => deleteGood(payload, env),

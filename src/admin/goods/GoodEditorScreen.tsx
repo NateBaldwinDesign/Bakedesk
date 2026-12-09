@@ -617,7 +617,7 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
               categories={data.categories}
               tags={data.tags}
               lostCategory={lostCategory}
-              photo={<GoodPhoto shopId={shopId} good={good} />}
+              photo={<GoodPhoto shopId={shopId} good={good} galleryEnabled={data.photoGallery === true} />}
             />
             <div>
               <Tabs.List hidden={tabs.length === 1}>

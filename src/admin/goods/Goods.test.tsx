@@ -60,7 +60,7 @@ const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   ...changes,
 });
 
-const data = (goods: GoodRecord[], ingredients: GoodsData['ingredients'] = []): GoodsData => ({ goods, ingredients, boxContents: [], categories: [{ categoryId: 'bread', name: 'Breads' }], tags: [] });
+const data = (goods: GoodRecord[], ingredients: GoodsData['ingredients'] = []): GoodsData => ({ photoGallery: true, goods, ingredients, boxContents: [], categories: [{ categoryId: 'bread', name: 'Breads' }], tags: [] });
 const twoGoods = data([
   good(),
   good({ goodId: 'g2', name: 'Vanilla frosting with a very long name that has to wrap on a phone', categoryId: '', sellable: false, status: 'Hidden', priceType: 'none', price: null }),
@@ -102,6 +102,7 @@ afterEach(() => {
   notifications.clean();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  window.dispatchEvent(new Event('online'));
 });
 
 describe('GoodsScreen', () => {
@@ -627,7 +628,7 @@ describe('GoodPhoto', () => {
 
   it.each(['light', 'dark'] as const)('adds a photo and shows it (%s)', async (colorScheme) => {
     const withPhoto = data([good({ imageUrl: `https://drive.google.com/thumbnail?id=${FILE_ID}&sz=w1000`, imageFileId: FILE_ID })]);
-    const shop = stubShop({ 'goods.list': ok(twoGoods), 'goods.uploadImage': ok({ ...withPhoto, goodId: 'g1' }) });
+    const shop = stubShop({ 'goods.list': ok(twoGoods), 'goods.addImage': ok({ ...withPhoto, goodId: 'g1' }) });
     const { container } = renderAt('/admin/good?id=g1', { colorScheme, accent: '#2255aa' });
     const user = userEvent.setup();
 
@@ -635,9 +636,9 @@ describe('GoodPhoto', () => {
     await user.upload(container.ownerDocument.querySelector('input[type=file]') as HTMLInputElement, photo());
     expect(await screen.findByRole('img', { name: 'Photo of Sourdough' }, { timeout: 4000 })).toBeInTheDocument();
     expect(await screen.findByText('Photo saved')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Replace photo' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add photo' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Test photo links' })).toHaveAttribute('href', '/admin/goods/photo-check');
-    expect(sentRequests(shop).find((request) => request.action === 'goods.uploadImage')?.payload).toEqual({ goodId: 'g1', image: '/9j/AAAA' });
+    expect(sentRequests(shop).find((request) => request.action === 'goods.addImage')?.payload).toEqual({ goodId: 'g1', image: '/9j/AAAA' });
   });
 
   it('waits for a just-uploaded photo instead of showing a broken image', async () => {
@@ -650,7 +651,7 @@ describe('GoodPhoto', () => {
   });
 
   it('shows the shop’s refusal when the photo can’t be saved', async () => {
-    stubShop({ 'goods.list': ok(twoGoods), 'goods.uploadImage': fail('BAD_REQUEST', 'That photo is too big. Try a smaller one.') });
+    stubShop({ 'goods.list': ok(twoGoods), 'goods.addImage': fail('BAD_REQUEST', 'That photo is too big. Try a smaller one.') });
     const { container } = renderAt('/admin/good?id=g1');
     const user = userEvent.setup();
 
@@ -658,6 +659,58 @@ describe('GoodPhoto', () => {
     await user.upload(container.ownerDocument.querySelector('input[type=file]') as HTMLInputElement, photo());
     expect(await screen.findByText('That photo is too big. Try a smaller one.', {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByText('Couldn’t save the photo')).toBeInTheDocument();
+  });
+});
+
+describe('admin photo galleries', () => {
+  const images = [1, 2, 3].map((number) => ({ fileId: `${'p'.repeat(23)}${number}`, url: `https://example.com/${number}.jpg` }));
+  const withImages = (photos = images) => data([good({ images: photos, imageUrl: photos[0]?.url ?? '', imageFileId: photos[0]?.fileId ?? '' })]);
+
+  it('reorders and removes photos while preserving unfinished text edits', async () => {
+    const reordered = [images[1]!, images[0]!, images[2]!];
+    const shop = stubShop({
+      'goods.list': ok(withImages()),
+      'goods.reorderImages': ok({ ...withImages(reordered), goodId: 'g1' }),
+      'goods.removeImage': ok({ ...withImages(reordered.slice(1)), goodId: 'g1' }),
+    });
+    renderAt('/admin/good?id=g1');
+    const user = userEvent.setup();
+    const name = await screen.findByRole('textbox', { name: /^Name/ });
+    await user.clear(name);
+    await user.type(name, 'Unsaved name');
+    await user.click(screen.getByRole('button', { name: 'Move photo 2 earlier' }));
+    await waitFor(() => expect(sentRequests(shop).find((request) => request.action === 'goods.reorderImages')?.payload).toEqual({
+      goodId: 'g1', expected: images.map((image) => image.url), urls: reordered.map((image) => image.url),
+    }));
+    expect(name).toHaveValue('Unsaved name');
+    await user.click(screen.getByRole('button', { name: 'Remove photo 1' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Remove this photo?' });
+    expect(within(dialog).getByText(/stays in Drive/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Remove photo' }));
+    expect(await screen.findByText('2 of 6 photos')).toBeInTheDocument();
+    expect(name).toHaveValue('Unsaved name');
+    expect(sentRequests(shop).some((request) => request.action === 'goods.save')).toBe(false);
+  });
+
+  it('caps the list, disables offline writes and keeps photos after a refused change', async () => {
+    const six = Array.from({ length: 6 }, (_, index) => ({ fileId: '', url: `https://example.com/${index}.jpg` }));
+    stubShop({ 'goods.list': ok(withImages(six)), 'goods.reorderImages': fail('CONFLICT', 'These photos changed. Refresh and try again.') });
+    renderAt('/admin/good?id=g1');
+    expect(await screen.findByText('6 of 6 photos')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add photo' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Move photo 2 earlier' }));
+    expect(await screen.findByText('These photos changed. Refresh and try again.')).toBeInTheDocument();
+    expect(screen.getByText('6 of 6 photos')).toBeInTheDocument();
+    goOffline();
+    fireEvent(window, new Event('offline'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remove photo 1' })).toBeDisabled());
+  });
+
+  it('does not call new photo actions on an older shop script', async () => {
+    stubShop({ 'goods.list': ok({ ...withImages(), photoGallery: undefined }) });
+    renderAt('/admin/good?id=g1');
+    expect(await screen.findByText(/Update your shop script.*manage multiple photos/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add photo' })).toBeDisabled();
   });
 });
 

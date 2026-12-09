@@ -1,0 +1,49 @@
+.track {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  border-radius: var(--mantine-radius-md);
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.slide {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  overflow: hidden;
+}
+
+.frame {
+  overflow: hidden;
+  border-radius: var(--mantine-radius-md);
+}
+
+.arrows {
+  position: absolute;
+  inset-inline: var(--mantine-spacing-xs);
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.arrows > * {
+  pointer-events: auto;
+}
+
+.dot {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: var(--mantine-radius-xl);
+  background: var(--bd-color-text-subtle);
+  opacity: 0.4;
+}
+
+.dot[data-active] {
+  opacity: 1;
+}

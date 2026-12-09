@@ -22,6 +22,8 @@
 
 `allow_customer_notes` is an opt-in boolean on each good or box (GOOD-NOTES-01, D-194). Blank and `FALSE` mean off, including every existing good; `TRUE` allows an item note. Add-ons always keep it off. Setup adds only the column, without rewriting rows or past order notes.
 
+`images_json` stores up to six ordered `{fileId, url}` photos for a good, box or add-on (GOOD-PHOTOS-01, D-197). The first photo is mirrored in `image_file_id` and `image_url` for cover-only views. Blank preserves an older row's single photo; `[]` explicitly removes all photos. Schema 20 adds this column without rewriting rows. Readers validate HTTPS links, file IDs, duplicates and the limit.
+
 `options_json` is no longer used (D-093): goods have no options, and a different flavor or size is its own good. The column stays so old data is untouched. Older order lines keep their saved choice as `variant`, for example `Flavor: Chocolate Chip`; new lines leave it empty.
 
 **Faq** (Policies and FAQ section): `faq_id, question, answer, sort, active`

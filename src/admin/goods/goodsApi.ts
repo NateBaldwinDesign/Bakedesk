@@ -12,7 +12,10 @@ import {
   type GoodsSaveIngredientsInput,
   type GoodsSaveInput,
   type GoodsUploadImageInput,
+  goodsRemoveImagePayload,
+  goodsReorderImagesPayload,
 } from '../../logic/goodsContracts';
+import type { z } from 'zod';
 import { adminCall } from '../auth/authApi';
 
 export const goodsKey = (shopId: string) => ['goods', shopId];
@@ -21,8 +24,8 @@ const worthRetrying = (failures: number, error: unknown) =>
   !(error instanceof ApiError && error.code === 'UNAUTHORIZED') && failures < 1;
 
 /** Every goods action replies with the whole list, so the screen updates without loading it again. */
-export function storeGoods(queryClient: QueryClient, shopId: string, { goods, ingredients, boxContents, categories, tags }: GoodsData) {
-  queryClient.setQueryData<GoodsData>(goodsKey(shopId), { goods, ingredients, boxContents, categories, tags });
+export function storeGoods(queryClient: QueryClient, shopId: string, { goods, ingredients, boxContents, categories, tags, photoGallery }: GoodsData) {
+  queryClient.setQueryData<GoodsData>(goodsKey(shopId), { goods, ingredients, boxContents, categories, tags, photoGallery });
 }
 
 /** The goods list; shared by the screens and background loading (D-073). */
@@ -55,7 +58,15 @@ export async function bulkUpdateGoods(shopId: string, goodIds: string[], changes
 }
 
 export async function uploadGoodPhoto(shopId: string, payload: GoodsUploadImageInput) {
-  return (await adminCall(shopId, 'goods.uploadImage', { schema: goodsSaveDataSchema, payload })).data;
+  return (await adminCall(shopId, 'goods.addImage', { schema: goodsSaveDataSchema, payload })).data;
+}
+
+export async function removeGoodPhoto(shopId: string, payload: z.infer<typeof goodsRemoveImagePayload>) {
+  return (await adminCall(shopId, 'goods.removeImage', { schema: goodsSaveDataSchema, payload })).data;
+}
+
+export async function reorderGoodPhotos(shopId: string, payload: z.infer<typeof goodsReorderImagesPayload>) {
+  return (await adminCall(shopId, 'goods.reorderImages', { schema: goodsSaveDataSchema, payload })).data;
 }
 
 export async function saveIngredients(shopId: string, payload: GoodsSaveIngredientsInput) {

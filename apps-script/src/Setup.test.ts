@@ -13,6 +13,19 @@ const settingsByKey = (env: TestEnv) =>
   new Map(env.tabs.readRows('Settings').map((row) => [row.key, row]));
 
 describe('runSetup', () => {
+  it('adds the ordered photo column without rewriting cover photos or existing column order', () => {
+    const env = makeTestEnv();
+    runSetup(env, '0.91.2');
+    const headers: string[] = [...TABS.Goods].filter((header) => header !== 'images_json').reverse();
+    headers.push('my notes');
+    const cells = headers.map((header) => header === 'good_id' ? 'g1' : header === 'image_url' ? 'https://example.com/cover.jpg' : 'keep');
+    env.sheet.set('Goods', { headers: [...headers], rows: [[...cells]] });
+    expect(runSetup(env, '0.92.0').addedColumns).toContain('Goods: images_json');
+    expect(env.sheet.get('Goods')).toEqual({ headers: [...headers, 'images_json'], rows: [[...cells, '']] });
+    const before = JSON.stringify([...env.sheet]);
+    runSetup(env, '0.92.0');
+    expect(JSON.stringify([...env.sheet])).toBe(before);
+  });
   it('adds every tab with its headers and the default Settings, then marks the shop set up', () => {
     const env = makeTestEnv();
     const report = runSetup(env, '0.3.0');

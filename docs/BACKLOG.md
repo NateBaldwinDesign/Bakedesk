@@ -34,6 +34,18 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### GOOD-PHOTOS-01 Multiple photos for goods, boxes and add-ons - done locally
+- **Goal:** manage up to six photos per item and browse them in storefront details with a quiet swipe gallery.
+- **Spec files:** Sections 4, 6, 7, 8, 10, 11 and 14; D-197.
+- **Skills:** mantine-ui, admin-screen, apps-script-endpoint, sheet-schema-change, drive-and-docs-assets, storefront-and-invoice, ios-pwa-check, frontend-design, ui-ux-pro-max, security-review, onboarding-docs, release-and-report.
+- **Files:** Goods/photo contracts and schema; script Goods, GoodPhotos, Storefront and action registration; admin GoodPhoto and API; shared GoodPhotoGallery and GoodSheet; focused tests and release docs.
+- **Acceptance met:** add, remove and reorder up to six photos; the first is the cover. Existing one-photo data stays readable. Removing a photo keeps its Drive file. Good/box details, nested box goods and add-on previews share native swiping, arrows, dots and keyboard controls, with no autoplay. Zero/one-photo views omit controls. Photo saves retain unfinished editor text.
+- **Safety:** locked capacity checks before and after upload; exact/stale-list validation; anonymous mutation refusal; cover synchronization; legacy replacement preserves extra photos; old device copies fall back to the deployed script. No new package, service or permission, customer-data disclosure, ordering/payment change, or live data operation. Unrelated special-request work is preserved.
+- **Verification:** test-first logic/endpoint regressions plus admin/gallery/public and Firestore-copy coverage. `npm run verify` passed (183 files, 2,428 tests), including both builds and all bundle limits. First-load JS: admin 237.6/240 KB, storefront 248.5/260 KB, invoice 224.0/230 KB, gzipped.
+- **Release:** script 0.92.0, additive schema 20, one **setup** run and the site update. Follow **Multiple item photos (script 0.92.0)** in `docs/SETUP.md`, keeping the existing deployment URL. No commit, push or deployment performed.
+- **Human check:** not run. With permission, check all item kinds on desktop and iPhone Safari/Home Screen in light/dark and larger text; swipe versus vertical scrolling, keyboard controls, new cover order, nested previews and retained Drive files.
+- **Dependencies:** existing photo, box and add-on flows; no unfinished implementation card.
+
 ### SF-SPECIAL-01 Simple special-request form - done locally
 - **Goal:** replace the special-request panel's Contact jump with a short form and immediate sending feedback.
 - **Spec files:** Sections 5.4, 6, 10.1, 11 and 14; D-196.

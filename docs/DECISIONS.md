@@ -1683,3 +1683,12 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Reliability:** prevent duplicate in-flight sends and automatic mutation retries. Errors preserve fields for a deliberate retry; offline submission is disabled. Success means the shop accepted the message, not that an email alert was delivered. Leaving the page, reloads or mobile suspension can interrupt sending; no durable write queue or guaranteed delivery after closing the app is added.
 - **Privacy and compatibility:** keep the existing field caps, hidden honeypot, minimum fill time, locked writes, formula escaping and message rate limits (one per contact per minute, 30 per shop per day). Email is required only in this new form; existing phone-only Message to order remains available. No new service, package, permissions, Sheet change or shop-script update.
 - **Date:** 2026-12-08
+
+## D-197 Up to six photos per catalog item (GOOD-PHOTOS-01)
+- **Context:** goods, boxes and add-ons need more than one photo in their storefront details.
+- **Owner choices:** up to six photos including the cover; add, remove and reorder, with the first photo as cover. Removing detaches the photo but keeps its file and existing link sharing in Drive. No autoplay or thumbnail strip.
+- **Presentation:** a shared 4:3 gallery in the existing good panel and box-item/add-on previews. Native horizontal scroll snapping with existing Mantine controls supplies swipe, arrows, position dots and keyboard access. One photo has no controls; no photos keeps the item's stand-in. Cards and small rows remain cover-only.
+- **Dependencies:** Mantine Carousel exists but requires `@mantine/carousel`, `embla-carousel` and `embla-carousel-react` ([official installation](https://mantine.dev/x/carousel/)). The owner chose no new packages; this small gallery uses existing Mantine parts.
+- **Storage and authority:** one additive Goods `images_json` column stores ordered `{fileId, url}` entries. Legacy cover fields stay synchronized; old rows and menu copies remain readable. Admin-only photo actions validate under the existing lock, cap the list at six and reject stale/foreign edits. Files stay in the baker's existing Drive folders with existing sharing restrictions. The old single-photo replacement action remains compatible.
+- **Release:** script 0.92.0, schema 20, site update and one additive setup run; no new permissions, services or packages.
+- **Date:** 2026-12-08

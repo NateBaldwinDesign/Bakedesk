@@ -84,6 +84,25 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 6. **Set up your Sheet.** After you sign in (below), tap **Set up my Sheet** on the Drops screen. Or, in Apps Script, choose `setup` in the function menu and click **Run**. It adds the tabs your shop needs (Settings, Goods, Orders and more), each with its header row, and fills Settings with starting values, such as your accent color `#A4462A`. Running it again is safe: it only adds what is missing and never changes or deletes what you have typed.
 
 **Updating the script later:**
+
+**Multiple item photos (script 0.92.0)**
+
+Each good, box and add-on can have up to six photos. The first is the cover; customers browse the others in the item's details. Removing a photo leaves its file in Drive.
+
+1. Publish the prepared site update so its script download includes version 0.92.0.
+2. Copy the script using **Getting the script** above, or use the local build described there.
+3. In the shop Sheet, open **Extensions > Apps Script**.
+4. Replace the general code in `shop.gs` (or `Code.gs`) with that copy.
+5. Click **Save**.
+6. Choose **setup** in the function picker and click **Run**. Schema 20 adds the photo-list column without changing existing photos or other saved data.
+7. Open **Deploy > Manage deployments**.
+8. Select the existing web app and click **Edit** (the pencil).
+9. Choose **New version** in the version list.
+10. Click **Deploy**, keeping the same web app URL.
+11. Refresh BakeDesk, open a good, box or add-on, and use **Add photo**. Move a photo earlier to make it the cover.
+
+**Having trouble?** If BakeDesk still asks for a script update, check that the new code was saved and deployed as a **New version**, then refresh the page. If **setup** fails, check that you opened the existing shop Sheet with its owning Google account. No new permission is needed for this update. Do not make a new web app deployment or change `SHOP_URL`.
+
 Script **0.89.0** adds **Always included** free-gift add-ons, like a free ornament with a box. It adds a column to the Goods tab. The site needs 0.89.0 or later, so publish the site, paste the new script, click **Save**, then run `setup` once (or tap **Set up my Sheet**) to add the new column, then **Deploy > Manage deployments > Edit > New version > Deploy**, keeping the same URL. Nothing you typed is changed.
 Script **0.88.0** adds **Add-ons** (extras like a Gift box that customers can add to a good). It adds columns to the Goods and OrderItems tabs. The site needs 0.88.0 or later, so publish the site, paste the new script, click **Save**, then run `setup` once (or tap **Set up my Sheet**) to add the new columns, then **Deploy > Manage deployments > Edit > New version > Deploy**, keeping the same URL. Nothing you typed is changed.
 Script **0.86.0** lets the admin show each drop's own orders and print only that drop (the admin's tabs are now Drops, Farmstand, Goods, Inbox and Settings). The site needs 0.86.0 or later, so publish the site, paste the new script, click **Save**, then **Deploy > Manage deployments > Edit > New version > Deploy**, keeping the same URL. No `setup` run. Older bookmarks to Orders, Schedule or Print still open the right place.

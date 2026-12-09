@@ -12,6 +12,7 @@ import { invoiceDataSchema } from './invoiceContracts';
 import { base64Length, JPEG_BASE64 } from './drive';
 import { availabilityRulesSchema, goodSchema } from './model';
 import { MAX_ADDON_OPTIONS } from './goodsContracts';
+import { photoUrlsSchema } from './goodPhotos';
 import { formQuestionSchema, type FormQuestion } from './orderContracts';
 import { publicGalleryPhotoSchema } from './galleryContracts';
 import { publicReviewSchema } from './reviewContracts';
@@ -28,6 +29,7 @@ export const boxItemSchema = z.object({
   name: z.string(),
   qty: z.number().int().positive(),
   imageUrl: z.string().default(''),
+  imageUrls: photoUrlsSchema.optional(),
   description: z.string().default(''),
   tagIds: z.array(z.string()).default([]),
   allergens: z.string().default(''),
@@ -45,6 +47,7 @@ export const publicAddOnSchema = z.object({
   description: z.string().default(''),
   price: z.number().int().nonnegative(),
   imageUrl: z.string().default(''),
+  imageUrls: photoUrlsSchema.optional(),
   tagIds: z.array(z.string()).default([]),
   stockLeft: z.number().int().nonnegative().nullable().default(null),
   dailyStock: z.number().int().nonnegative().nullable().default(null),
@@ -60,6 +63,7 @@ export const publicGoodSchema = goodSchema
     description: z.string(),
     allergens: z.string(),
     imageUrl: z.string(),
+    imageUrls: photoUrlsSchema.optional(),
     featured: z.boolean(),
     allowInspirationPhotos: z.boolean(),
     /** Only explicit opt-in permits item notes; older menus leave this out. */

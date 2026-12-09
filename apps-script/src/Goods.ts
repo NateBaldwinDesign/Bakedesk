@@ -24,6 +24,7 @@ import { listCategories, listTags } from './SetupData';
 import { appendRow, logSkipped, newId, parsePayload, readTable, updateRow, type TableRead } from './Table';
 import { renameFolder } from './DriveFolders';
 import { applyBulkChanges, dropHoldReason } from '../../src/logic/goodsBulk';
+import { goodPhotoCellSchema } from '../../src/logic/goodPhotos';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const listOf = (text: string) => text.split(/[,|]/).map((part) => part.trim()).filter((part) => part !== '');
@@ -39,6 +40,7 @@ const goodRow = z
     category_id: textCell,
     image_url: textCell,
     image_file_id: textCell,
+    images_json: textCell.pipe(goodPhotoCellSchema),
     allergens: textCell,
     internal_notes: textCell,
     status: textCell,
@@ -107,8 +109,9 @@ const goodRow = z
       categoryId: row.category_id,
       allergens: row.allergens,
       internalNotes: row.internal_notes,
-      imageUrl: row.image_url,
-      imageFileId: row.image_file_id,
+      imageUrl: row.images_json === undefined ? row.image_url : row.images_json[0]?.url ?? '',
+      imageFileId: row.images_json === undefined ? row.image_file_id : row.images_json[0]?.fileId ?? '',
+      images: row.images_json,
       status: (status ?? 'Active') as GoodRecord['status'],
       sellable: addOn ? false : (sellable ?? false),
       priceType: priceType as GoodRecord['priceType'],
@@ -184,6 +187,7 @@ export function readBoxContents(env: ShopEnv, action: string): BoxLine[] {
 
 export function goodsData(env: ShopEnv, action: string): GoodsData {
   return {
+    photoGallery: true,
     goods: readGoods(env, action).rows,
     ingredients: readIngredients(env, action),
     boxContents: readBoxContents(env, action),

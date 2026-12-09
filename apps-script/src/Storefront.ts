@@ -11,6 +11,7 @@ import { boxAllergens, boxContentsOf, boxIngredientNames, startsLater } from '..
 import { dropGood, lockedGoodIds, showingDrop, testDrop, type ShowingDrop } from '../../src/logic/drops';
 import type { Order } from '../../src/logic/model';
 import { offeredAddOns } from '../../src/logic/addOns';
+import { photosOf, photoUrlSchema } from '../../src/logic/goodPhotos';
 import { boolCell } from '../../src/logic/sheetCells';
 import {
   heroLogoShapeOf,
@@ -46,6 +47,10 @@ const yes = (text: string | undefined) => boolCell.safeParse(text ?? '').data ??
 /** On unless the baker turned it off; rows missing from older Sheets count as on. */
 const notOff = (text: string | undefined) => (text ?? '').trim() === '' || (boolCell.safeParse(text).data ?? true);
 const httpsOnly = (url: string) => (/^https:\/\/\S+$/.test(url.trim()) ? url.trim() : '');
+const publicImageUrls = (good: GoodRecord) => photosOf(good).flatMap((photo) => {
+  const parsed = photoUrlSchema.safeParse(photo.url);
+  return parsed.success ? [parsed.data] : [];
+});
 
 function socialLinks(text: string | undefined) {
   try {
@@ -81,6 +86,7 @@ function publicAddOns(good: GoodRecord, extras: GoodExtras): PublicAddOn[] {
     description: addOn.description,
     price: addOn.price ?? 0,
     imageUrl: httpsOnly(addOn.imageUrl),
+    imageUrls: publicImageUrls(addOn),
     tagIds: addOn.tagIds.filter((tagId) => extras.activeTags.has(tagId)),
     stockLeft: addOn.stockMode === 'total' ? Math.max(0, addOn.stock ?? 0) : null,
     dailyStock: addOn.stockMode === 'per_date' ? Math.max(0, addOn.stock ?? 0) : null,
@@ -110,6 +116,7 @@ function boxViews(
           name: good.name,
           qty: line.qty,
           imageUrl: httpsOnly(good.imageUrl),
+          imageUrls: publicImageUrls(good),
           description: good.description,
           tagIds: good.tagIds.filter((tagId) => activeTags.has(tagId)),
           allergens: good.allergens,
@@ -151,6 +158,7 @@ function publicGood(good: GoodRecord, extras: GoodExtras): PublicGood {
     description: good.description,
     allergens: box ? box.allergens : good.allergens,
     imageUrl: httpsOnly(good.imageUrl),
+    imageUrls: publicImageUrls(good),
     featured: good.featured,
     allowInspirationPhotos: good.allowInspirationPhotos,
     allowCustomerNotes: good.allowCustomerNotes === true,

@@ -484,8 +484,8 @@ describe('storefront.get add-ons (ADDON-01)', () => {
     const data = storefrontDataSchema.parse((reply as { data: unknown }).data);
     expect(data.goods.map((good) => good.goodId)).not.toContain('gift');
     expect(data.goods.find((good) => good.goodId === 'g1')?.addOns).toEqual([
-      { addOnId: 'gift', name: 'Gift box', description: '', price: 200, imageUrl: '', tagIds: [], stockLeft: 4, dailyStock: null, included: false },
-      { addOnId: 'orn', name: 'Ornament', description: '', price: 0, imageUrl: '', tagIds: [], stockLeft: null, dailyStock: null, included: true },
+      { addOnId: 'gift', name: 'Gift box', description: '', price: 200, imageUrl: '', imageUrls: [], tagIds: [], stockLeft: 4, dailyStock: null, included: false },
+      { addOnId: 'orn', name: 'Ornament', description: '', price: 0, imageUrl: '', imageUrls: [], tagIds: [], stockLeft: null, dailyStock: null, included: true },
     ]);
     expect(data.goods.find((good) => good.goodId === 'g2')?.addOns).toEqual([]);
   });

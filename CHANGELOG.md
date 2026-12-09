@@ -1,5 +1,11 @@
 # Changelog
 
+## Shop script 0.92.0 and site update
+
+- **Up to six photos for each good, box or add-on.** In the item's editor, add photos, move them earlier or later, and remove them. The first is the cover everywhere. Removing a photo only takes it off that item; its file stays in Drive (GOOD-PHOTOS-01, D-197).
+- **Swipe through the details.** Customers can swipe or use quiet arrows and position dots in good, box-content and add-on details. Keyboard controls work too. There is no automatic slideshow; menu cards still show only the cover.
+- Publish the site update, then follow **Multiple item photos (script 0.92.0)** under **Updating the script later** in `docs/SETUP.md`: paste the new script, click **Save**, run **setup** once for additive schema 20, then **Deploy > Manage deployments > Edit > New version > Deploy**, keeping the same URL. Existing photos remain the covers. No new permission, package or service.
+
 ## Shop script 0.91.2 and site update
 
 - **Invoice headers follow your email logo position.** The logo link now sits in a full-width flex wrapper and follows **Emails > Logo position** (Left or Center). The header stack has a `3rem` gap; the existing logo appearance and link back to the storefront stay unchanged (INV-HEADER-02).

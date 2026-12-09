@@ -5,17 +5,17 @@
   ],
   "goods": [
     {
-      "goodId": "choc", "name": "Chocolate Chip Cookies", "categoryId": "cookies", "status": "Active", "sellable": true,
+      "goodId": "choc", "name": "Chocolate Chip Cookies", "categoryId": "cookies", "status": "Active", "sellable": true, "images": [],
       "priceType": "fixed", "price": 1800, "unitLabel": "dozen", "piecesPerUnit": 12, "minQty": null, "maxQty": null, "qtyStep": null,
       "availableDates": [], "availableWeekdays": [], "stockMode": "none", "stock": null
     },
     {
-      "goodId": "snick", "name": "Snickerdoodle Cookies", "categoryId": "cookies", "status": "Active", "sellable": true,
+      "goodId": "snick", "name": "Snickerdoodle Cookies", "categoryId": "cookies", "status": "Active", "sellable": true, "images": [],
       "priceType": "fixed", "price": 1800, "unitLabel": "dozen", "piecesPerUnit": 12, "minQty": null, "maxQty": null, "qtyStep": null,
       "availableDates": [], "availableWeekdays": [], "stockMode": "none", "stock": null
     },
     {
-      "goodId": "sour", "name": "Sourdough Loaf", "categoryId": "bread", "status": "Active", "sellable": true,
+      "goodId": "sour", "name": "Sourdough Loaf", "categoryId": "bread", "status": "Active", "sellable": true, "images": [],
       "priceType": "fixed", "price": 900, "unitLabel": "loaf", "piecesPerUnit": null, "minQty": null, "maxQty": null, "qtyStep": null,
       "availableDates": [], "availableWeekdays": [], "stockMode": "none", "stock": null
     }
