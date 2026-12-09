@@ -444,7 +444,7 @@ describe('Storefront (P5-T01)', () => {
   it('hides empty sections for a brand-new shop', async () => {
     show(emptyShop(), { colorScheme: 'dark' });
     expect(await screen.findByText('The menu is being baked. Check back soon.')).toBeInTheDocument();
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Menu']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Menu', 'Have something special in mind?']);
     expect(screen.queryByRole('navigation', { name: 'On this page' })).not.toBeInTheDocument();
   });
 
@@ -529,7 +529,7 @@ describe('Storefront (P5-T01)', () => {
     expect(within(hero).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Pickup only']);
     expect(within(hero).queryByRole('button', { name: 'Our story' })).not.toBeInTheDocument();
     expect(screen.queryByRole('status', { name: 'Farmstand' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Have something special in mind?' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Have something special in mind?' })).toBeInTheDocument();
     expect(within(screen.getByRole('contentinfo')).queryByRole('region', { name: 'Contact' })).not.toBeInTheDocument();
   });
 
@@ -582,11 +582,13 @@ describe('Storefront (P5-T01)', () => {
     expect(within(screen.getByRole('contentinfo')).getByRole('region', { name: 'Contact' })).toBeInTheDocument();
   });
 
-  it('sends customers from the call-to-action panel to the contact details (SF-R01)', async () => {
+  it('opens a special-request form without jumping to Contact (SF-SPECIAL-01)', async () => {
     const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
     show(fullShop());
     await userEvent.click(await screen.findByRole('button', { name: 'Get in touch' }));
-    expect(scrollIntoView.mock.contexts.at(-1)).toBe(screen.getByRole('region', { name: 'Contact' }));
+    expect(await screen.findByRole('dialog', { name: 'Special request' })).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: 'What are you looking for?' })).toBeInTheDocument();
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
   it('says when the baker has paused requests', async () => {

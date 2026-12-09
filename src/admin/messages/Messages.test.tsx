@@ -82,7 +82,8 @@ describe('Messages (BK-03)', () => {
   it('says when there are no messages yet', async () => {
     stubShop({ 'messages.list': ok({ messages: [] }) });
     renderAt();
-    expect(await screen.findByText(/No messages yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/No messages yet/)).toHaveTextContent('Customers can send a special request');
+    expect(screen.getByText('Special requests and questions about goods. Reply by email or text.')).toBeInTheDocument();
   });
 
   it('asks for a script update on an older script, and offers to try again', async () => {

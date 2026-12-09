@@ -87,7 +87,7 @@ export function MessagesScreen() {
       </Alert>
     );
   } else if (messages.data.messages.length === 0) {
-    body = <Text c="dimmed">No messages yet. Customers can message you from any good that isn’t open for ordering.</Text>;
+    body = <Text c="dimmed">No messages yet. Customers can send a special request or message you about a good that isn’t open for ordering.</Text>;
   } else {
     body = (
       <Stack gap="sm">
@@ -102,7 +102,7 @@ export function MessagesScreen() {
     );
   }
   return (
-    <EditPage back={<InboxNav current="Messages" />} title="Messages" description="Customers asking about goods that aren’t open for ordering. Reply by email or text.">
+    <EditPage back={<InboxNav current="Messages" />} title="Messages" description="Special requests and questions about goods. Reply by email or text.">
       {body}
     </EditPage>
   );

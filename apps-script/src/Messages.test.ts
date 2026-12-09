@@ -29,6 +29,24 @@ async function shop() {
 }
 
 describe('message.send (BK-03)', () => {
+  it('saves a special request without a good and alerts the baker', async () => {
+    const { env, send, list } = await shop();
+    expect(send({ goodId: '', phone: '5551234567', message: 'A cake for our celebration' }).ok).toBe(true);
+    expect(list()).toEqual([
+      expect.objectContaining({
+        goodId: '', goodName: '', name: 'Ada Baker', email: 'ada@example.com',
+        phone: '5551234567', message: 'A cake for our celebration', answered: false,
+      }),
+    ]);
+    expect(env.mailbox.at(-1)?.subject).toContain('New message from Ada Baker');
+  });
+
+  it('still accepts a phone-only message about a good', async () => {
+    const { send, list } = await shop();
+    expect(send({ email: '', phone: '5551234567' }).ok).toBe(true);
+    expect(list()[0]).toMatchObject({ goodId: 'g1', goodName: 'Sourdough', email: '', phone: '5551234567' });
+  });
+
   it('saves the message with the good’s name and emails the baker', async () => {
     const { env, send, list } = await shop();
     const reply = send();

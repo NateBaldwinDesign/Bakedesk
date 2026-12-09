@@ -34,6 +34,16 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### SF-SPECIAL-01 Simple special-request form - done locally
+- **Goal:** replace the special-request panel's Contact jump with a short form and immediate sending feedback.
+- **Spec files:** Sections 5.4, 6, 10.1, 11 and 14; D-196.
+- **Skills:** mantine-ui, storefront-and-invoice, apps-script-endpoint, ui-ux-pro-max, ios-pwa-check, security-review, release-and-report.
+- **Files:** `src/storefront/SpecialRequestForm.tsx` and its tests, `Storefront.tsx` and tests, Messages inbox copy/tests, `apps-script/src/Messages.test.ts`, storefront spec and this card.
+- **Acceptance met:** require name, email and request; phone optional. Submit replaces fields with **Sending your request…** and the bakery icon loader, then confirms only after the shop responds. Closing/reopening retains draft and sending/result state without repeating or canceling the request. Errors keep fields for retry; offline sending is disabled. Use existing Messages and owner alerts. Show the panel whenever switched on, even without social links; preserve custom wording, Contact and Message to order.
+- **Boundaries:** no order, new endpoint, package, service, Sheet migration or script update. Delivery is not guaranteed after leaving/reloading the page; email alerts still follow the saved settings and quota.
+- **Verification:** the old panel behavior failed the new regressions before implementation. `npm run verify` passed (180 files, 2,401 tests), including both builds and all bundle limits; storefront first load is 248.0 / 260 KB. Existing lint and build warnings remain.
+- **Human check:** with permission, try the form on iPhone Safari and the Home Screen app in light/dark and larger text; submit, close/reopen while sending, verify the inbox/alert, and check offline/error handling. No browser/device testing, commit, push or deployment performed.
+
 ### UI-NAV-SELECT-01 Make the selected mobile tab clearer - done locally
 - **Goal:** show selection across the whole button, even with a muted shop accent.
 - **Spec files:** Sections 11, 14 and 15.

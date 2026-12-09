@@ -51,6 +51,7 @@ import { DecorSides, decorSides, SectionIcon, Separator, useDecorParallax, type 
 const GoodSheet = lazy(() => import('./GoodSheet').then((module) => ({ default: module.GoodSheet })));
 const FarmstandBody = lazy(() => import('./Farmstand'));
 const ReviewForm = lazy(() => import('./ReviewForm').then((module) => ({ default: module.ReviewForm })));
+const SpecialRequestForm = lazy(() => import('./SpecialRequestForm').then((module) => ({ default: module.SpecialRequestForm })));
 
 const SECTION_IDS = {
   drop: 'drop',
@@ -403,12 +404,11 @@ export function StorefrontFooter({
 }
 
 
-/**
- * A rounded accent panel with one clear ask (SF-R01): it sends customers with something special in mind to the
- * shop's contact details.
- */
 /** The special request panel. The baker can reword it or turn it off (SF-R06); blank fields keep these words. */
-function ContactPanel({ shop }: { shop: StorefrontData['shop'] }) {
+function ContactPanel({ shopId, shop }: { shopId: string; shop: StorefrontData['shop'] }) {
+  const [writing, setWriting] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const close = () => setOpened(false);
   return (
     <div className={classes.section}>
       <section className={classes.ctaPanel} aria-labelledby="cta-title">
@@ -419,10 +419,15 @@ function ContactPanel({ shop }: { shop: StorefrontData['shop'] }) {
         <Text size="lg" className={classes.ctaText}>
           {shop.ctaText.trim() || 'Tell us about your celebration and we’ll see what we can bake.'}
         </Text>
-        <Button size="lg" className={classes.ctaButton} onClick={() => jumpTo(SECTION_IDS.contact)}>
+        <Button size="lg" className={classes.ctaButton} onClick={() => { setWriting(true); setOpened(true); }}>
           {shop.ctaButton.trim() || 'Get in touch'}
         </Button>
       </section>
+      {writing && (
+        <Suspense fallback={opened ? <BakeryLoader compact label="Opening the request form…" /> : null}>
+          <SpecialRequestForm shopId={shopId} opened={opened} onClose={close} />
+        </Suspense>
+      )}
     </div>
   );
 }
@@ -543,7 +548,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
 
   const testMode = data.testMode === true;
   const hasNotices = !online || shop.paused || testMode || testLinkGone;
-  const hasCta = hasContact && shop.ctaOn;
+  const hasCta = shop.ctaOn;
   const featuredGoods =
     featured.length > 0 &&
     (openDrop ? (
@@ -677,7 +682,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
         </Accordion>
       </Section>
     ),
-    hasCta && <ContactPanel key="cta" shop={shop} />,
+    hasCta && <ContactPanel key="cta" shopId={shopId} shop={shop} />,
   ].filter((section) => section !== false);
 
   return (

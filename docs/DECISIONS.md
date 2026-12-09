@@ -1675,3 +1675,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Drops list:** **Current & upcoming** shows first; **Past** (pickup day gone by) is a second tab, kept in the address as `?show=past`.
 - **Release:** script 0.91.0 or later, `MIN_SCRIPT_VERSION` 0.91.0. No Sheet column, package, service or permission change. Redeploy the script at the same URL.
 - **Date:** 2026-12-08
+
+## D-196 A short special-request form (SF-SPECIAL-01)
+- **Context:** the special-request button only jumped to Contact. The owner wants customers to leave their name, email, optional phone and what they are looking for without waiting on the form.
+- **Decision:** open an on-demand bottom sheet, centered as a dialog on larger screens. Submit immediately shows the existing compact animated bakery loader with **Sending your request…**. After the shop confirms the saved message, show **Request sent** and **Your request has been sent. The baker will get back to you shortly.** Use the existing `message.send` action with no linked good, Messages inbox and configured owner email alert.
+- **Owner choices:** name, valid email and request text are required; phone is optional. Closing/reopening the dialog retains draft and submission state while the storefront remains mounted. Customers can keep browsing that page; completion does not reopen a dismissed dialog. The panel appears whenever its saved switch is on, even without social links; custom wording and Contact stay unchanged.
+- **Reliability:** prevent duplicate in-flight sends and automatic mutation retries. Errors preserve fields for a deliberate retry; offline submission is disabled. Success means the shop accepted the message, not that an email alert was delivered. Leaving the page, reloads or mobile suspension can interrupt sending; no durable write queue or guaranteed delivery after closing the app is added.
+- **Privacy and compatibility:** keep the existing field caps, hidden honeypot, minimum fill time, locked writes, formula escaping and message rate limits (one per contact per minute, 30 per shop per day). Email is required only in this new form; existing phone-only Message to order remains available. No new service, package, permissions, Sheet change or shop-script update.
+- **Date:** 2026-12-08
