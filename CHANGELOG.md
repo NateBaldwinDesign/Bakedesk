@@ -1,5 +1,10 @@
 # Changelog
 
+## Shop script 0.92.1 and site update
+
+- **Fix valid photos being refused by the shop script.** Photo-link validation no longer needs the browser's `URL` API, which Google Apps Script does not provide. This affected reading existing photos and adding further photos (GOOD-PHOTOS-02).
+- Publish the site update, paste the updated script into the existing `shop.gs` (or `Code.gs`), click **Save**, then **Deploy > Manage deployments > Edit > New version > Deploy**, keeping the same URL. No new permission or schema change. If you already ran **setup** for 0.92.0, you do not need to run it again.
+
 ## Shop script 0.92.0 and site update
 
 - **Up to six photos for each good, box or add-on.** In the item's editor, add photos, move them earlier or later, and remove them. The first is the cover everywhere. Removing a photo only takes it off that item; its file stays in Drive (GOOD-PHOTOS-01, D-197).

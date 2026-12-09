@@ -27,6 +27,8 @@ function loadInFakeAppsScript(code: string, overrides: Record<string, unknown> =
       DigestAlgorithm: { SHA_256: 'sha256' },
       Charset: { UTF_8: 'utf8' },
       getUuid: () => crypto.randomUUID(),
+      base64Decode: (value: string) => [...Buffer.from(value, 'base64')],
+      newBlob: (data: number[], mimeType: string, name: string) => ({ data, mimeType, name }),
       formatDate: (date: Date) => date.toISOString().slice(0, 16).replace('T', ' '),
       computeDigest: (_algorithm: unknown, value: string) => [...createHash('sha256').update(value, 'utf8').digest()].map((b) => (b > 127 ? b - 256 : b)),
     },
@@ -46,6 +48,71 @@ function loadInFakeAppsScript(code: string, overrides: Record<string, unknown> =
 }
 
 describe('build:script', () => {
+  it('adds a second photo through the bundled Google adapter without browser URL APIs', async () => {
+    const token = 'synthetic-photo-session';
+    const now = new Date();
+    const coverId = 'c'.repeat(24);
+    const addedId = 'a'.repeat(24);
+    const folderId = 'f'.repeat(24);
+    const tabs = new Map<string, unknown[][]>(Object.entries(TABS).map(([name, headers]) => [name, [[...headers]]]));
+    const seed = (tab: string, record: Record<string, string>) => {
+      const cells = tabs.get(tab)!;
+      cells.push((cells[0] as string[]).map((header) => record[header] ?? ''));
+    };
+    seed('Sessions', {
+      token_hash: createHash('sha256').update(token).digest('hex'),
+      device_label: 'Test device', created_at: now.toISOString(), last_used_at: now.toISOString(),
+      expires_at: new Date(now.getTime() + 60_000).toISOString(),
+    });
+    seed('Goods', {
+      good_id: 'g1', name: 'Cookies', price: '3', photos_folder_id: folderId,
+      image_file_id: coverId, image_url: `https://drive.google.com/thumbnail?id=${coverId}&sz=w1000`,
+    });
+    const sheet = (name: string) => {
+      const cells = tabs.get(name)!;
+      return {
+        getLastRow: () => cells.length,
+        getLastColumn: () => cells[0]!.length,
+        getRange: (row: number, column: number, rows: number, columns: number) => ({
+          getValues: () => cells.slice(row - 1, row - 1 + rows).map((values) => values.slice(column - 1, column - 1 + columns)),
+          setNumberFormat() { return this; },
+          setValues(values: unknown[][]) {
+            values.forEach((valuesRow, r) => valuesRow.forEach((value, c) => { cells[row - 1 + r]![column - 1 + c] = value; }));
+            return this;
+          },
+        }),
+      };
+    };
+    const script = loadInFakeAppsScript(await bundleShopScript(), {
+      SpreadsheetApp: { getActiveSpreadsheet: () => ({
+        getSheetByName: (name: string) => tabs.has(name) ? sheet(name) : null,
+        getSpreadsheetTimeZone: () => 'America/Denver',
+      }) },
+      LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => undefined }) },
+      CacheService: { getScriptCache: () => ({ get: () => null, remove: () => undefined }) },
+      Drive: {
+        Files: {
+          get: () => ({ mimeType: 'application/vnd.google-apps.folder', trashed: false }),
+          create: () => ({ id: addedId }),
+        },
+        Permissions: { create: () => undefined },
+      },
+    });
+    const reply = JSON.parse(script.doPost({ postData: { contents: JSON.stringify({
+      action: 'goods.addImage', token, payload: { goodId: 'g1', image: '/9j/AAAA' },
+    }) } }).content);
+    expect(reply.error).toBeUndefined();
+    expect(reply).toMatchObject({
+      ok: true, data: { goods: [{
+        imageFileId: coverId,
+        images: [
+          { fileId: coverId, url: `https://drive.google.com/thumbnail?id=${coverId}&sz=w1000` },
+          { fileId: addedId, url: `https://drive.google.com/thumbnail?id=${addedId}&sz=w1000` },
+        ],
+      }] },
+    });
+  });
+
   it('exports the editor importer without making it an HTTP action', async () => {
     const code = await bundleShopScript();
     expect(code).toMatch(/^function importRecipeBatch\(e\)/m);

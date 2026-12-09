@@ -3,7 +3,13 @@ import { DRIVE_FILE_ID } from './drive';
 
 export const MAX_GOOD_PHOTOS = 6;
 
-export const photoUrlSchema = z.string().trim().max(2048).url().regex(/^https:\/\/\S+$/, 'Use an https photo link.');
+const PHOTO_URL = /^https:\/\/[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?(?::(\d{1,5}))?(?:[/?#][^\s\\\p{Cc}]*)?$/u;
+
+// Apps Script has no URL global, so Zod's .url() rejects valid Drive links there.
+export const photoUrlSchema = z.string().trim().max(2048).refine((value) => {
+  const match = PHOTO_URL.exec(value);
+  return match !== null && (match[1] === undefined || Number(match[1]) <= 65535);
+}, 'Use an https photo link.');
 export const photoUrlsSchema = z.array(photoUrlSchema).max(MAX_GOOD_PHOTOS)
   .refine((urls) => new Set(urls).size === urls.length, 'Each photo can be added once.');
 export const goodPhotoSchema = z.object({

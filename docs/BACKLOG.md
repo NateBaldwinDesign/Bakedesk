@@ -34,6 +34,17 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### GOOD-PHOTOS-02 Correct photo validation in Apps Script - done
+- **Goal:** investigate the repeated second-photo upload failure and correct a proven code cause without speculative retries or unrelated changes.
+- **Spec files:** Sections 5, 6, 7 and 13; D-197.
+- **Skills:** apps-script-endpoint, security-review, onboarding-docs, release-and-report.
+- **Files:** shared photo validator and tests; real script-bundle test; `Main.ts` version; changelog, setup guide and D-197.
+- **Cause and correction:** Zod's `.url()` depends on the browser `URL` global, which Apps Script lacks. Valid existing photo links failed validation before a second upload. Replace that dependency with bounded HTTPS-link checks while retaining the six-photo limit, file-ID and duplicate checks, cover order and existing permissions.
+- **Verification:** shared-schema and bundled-adapter regressions failed before the fix; all 41 focused tests passed afterward. `npm run verify` passed (183 files, 2,440 tests), including builds and bundle limits. The first full run had an unrelated cached-shop-name test failure; its 17-test file passed alone and the complete rerun passed unchanged.
+- **Evidence limit:** the bundled reproduction returned `BAD_REQUEST` for a valid saved photo link, not the exact reported connection message. That wording's cause remains unconfirmed without a live execution or request trace. No live shop, browser or device operation was performed.
+- **Release:** owner approved committing and pushing the site update. Redeploy script 0.92.1 at its existing URL after publishing; that manual shop update remains pending. No new schema or permission; no second setup run if 0.92.0 setup is already complete.
+- **Human check:** after updating, add a second photo to an existing good, box and add-on; refresh and confirm both photos remain and show in storefront details. Check iPhone Safari/Home Screen in light and dark mode. If the connection message persists, refresh before retrying and inspect Apps Script **Executions**.
+
 ### GOOD-PHOTOS-01 Multiple photos for goods, boxes and add-ons - done locally
 - **Goal:** manage up to six photos per item and browse them in storefront details with a quiet swipe gallery.
 - **Spec files:** Sections 4, 6, 7, 8, 10, 11 and 14; D-197.

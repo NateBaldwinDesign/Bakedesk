@@ -85,6 +85,23 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 
 **Updating the script later:**
 
+**Photo upload correction (script 0.92.1)**
+
+This fixes the shop script refusing valid photo links, including when adding another photo to an item. If you have not installed multiple item photos yet, follow the full steps below using version 0.92.1 instead of 0.92.0. If you already ran **setup** for 0.92.0:
+
+1. Publish the prepared site update so its script download includes version 0.92.1.
+2. Copy the script using **Getting the script** above, or use the local build described there.
+3. In the shop Sheet, open **Extensions > Apps Script**.
+4. Replace the general code in `shop.gs` (or `Code.gs`) with that copy.
+5. Click **Save**.
+6. Open **Deploy > Manage deployments**.
+7. Select the existing web app and click **Edit** (the pencil).
+8. Choose **New version** in the version list.
+9. Click **Deploy**, keeping the same web app URL.
+10. Refresh BakeDesk and try **Add photo** on an item that already has a photo.
+
+**Having trouble?** Saving code alone does not update the live web app; deploy it as a **New version**. No new permission or second **setup** run is needed after 0.92.0. If a connection error continues, refresh the item's photos to see whether it saved before retrying. In the Apps Script editor, click **Executions** in the left sidebar and look for the upload attempt.
+
 **Multiple item photos (script 0.92.0)**
 
 Each good, box and add-on can have up to six photos. The first is the cover; customers browse the others in the item's details. Removing a photo leaves its file in Drive.
