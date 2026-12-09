@@ -8,6 +8,7 @@ import {
   publicReviews,
   REVIEWS_SHOWN_MAX,
   reviewsDeletePayload,
+  reviewsArchivePayload,
   reviewsListDataSchema,
   reviewsShowPayload,
   reviewSubmitPayload,
@@ -21,7 +22,7 @@ import { MIN_FILL_MS } from '../../src/logic/storefrontContracts';
 import { alertOwner } from './Alerts';
 import { ShopError, type ShopEnv } from './Env';
 import { clearStorefrontCache, readSettings } from './Settings';
-import { appendRow, checkTab, logLine, logSkipped, newId, parsePayload, readTable, updateRow } from './Table';
+import { appendRow, logLine, logSkipped, newId, parsePayload, readTable, updateRow } from './Table';
 
 const PER_NAME_SECONDS = 60;
 const PER_DAY = 20;
@@ -33,6 +34,7 @@ const reviewRow = z.object({
   name: textCell,
   review: textCell,
   shown: boolCell,
+  archived: boolCell,
   created_at: textCell,
 });
 
@@ -45,6 +47,7 @@ function readReviews(env: ShopEnv, action: string): Review[] {
     name: row.name,
     review: row.review,
     shown: row.shown,
+    archived: row.archived,
     createdAt: row.created_at,
   }));
 }
@@ -74,6 +77,7 @@ export function submitReview(payload: unknown, env: ShopEnv): { sent: boolean } 
       name: input.name,
       review: input.review,
       shown: false,
+      archived: false,
       created_at: now,
       updated_at: now,
     });
@@ -99,7 +103,8 @@ export function showReview(payload: unknown, env: ShopEnv): ReviewsListData {
     const reviews = readReviews(env, 'reviews.show');
     const review = reviews.find((row) => row.reviewId === input.reviewId);
     if (!review) throw new ShopError('NOT_FOUND', 'That review isn’t in your Sheet anymore.');
-    if (input.shown && !review.shown && reviews.filter((row) => row.shown).length >= REVIEWS_SHOWN_MAX) {
+    if (input.shown && review.archived) throw new ShopError('CONFLICT', 'Restore this review before showing it on your storefront.');
+    if (input.shown && !review.shown && reviews.filter((row) => row.shown && !row.archived).length >= REVIEWS_SHOWN_MAX) {
       throw new ShopError('CONFLICT', `Your storefront already shows ${REVIEWS_SHOWN_MAX} reviews. Hide one first.`);
     }
     updateRow(env, 'Reviews', 'review_id', input.reviewId, { shown: input.shown, updated_at: env.now().toISOString() });
@@ -108,11 +113,25 @@ export function showReview(payload: unknown, env: ShopEnv): ReviewsListData {
   return listReviews(env);
 }
 
-/** Deletes the review's row from the Reviews tab; the baker asked for it from the Reviews page. */
+export function archiveReview(payload: unknown, env: ShopEnv): ReviewsListData {
+  const input = parsePayload(reviewsArchivePayload, payload);
+  env.withLock(() => {
+    const found = updateRow(env, 'Reviews', 'review_id', input.reviewId, {
+      archived: input.archived, shown: false, updated_at: env.now().toISOString(),
+    });
+    if (!found) throw new ShopError('NOT_FOUND', 'That review isn’t in your Sheet anymore.');
+  });
+  clearStorefrontCache(env);
+  return listReviews(env);
+}
+
+/** Only archived reviews may be permanently deleted. */
 export function deleteReview(payload: unknown, env: ShopEnv): ReviewsListData {
   const input = parsePayload(reviewsDeletePayload, payload);
   env.withLock(() => {
-    checkTab(env, 'Reviews');
+    const review = readReviews(env, 'reviews.delete').find((row) => row.reviewId === input.reviewId);
+    if (!review) throw new ShopError('NOT_FOUND', 'That review isn’t in your Sheet anymore.');
+    if (!review.archived) throw new ShopError('CONFLICT', 'Archive this review before deleting it.');
     const index = env.tabs.readRows('Reviews').findIndex((row) => (row.review_id ?? '').trim() === input.reviewId);
     if (index < 0) throw new ShopError('NOT_FOUND', 'That review isn’t in your Sheet anymore.');
     env.tabs.deleteRow('Reviews', index);

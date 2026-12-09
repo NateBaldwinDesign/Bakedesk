@@ -28,6 +28,8 @@ export const reviewSchema = z.object({
   name: z.string(),
   review: z.string(),
   shown: z.boolean(),
+  /** Older scripts omit this field; those reviews are active. */
+  archived: z.boolean().optional(),
   createdAt: z.string(),
 });
 export type Review = z.infer<typeof reviewSchema>;
@@ -37,6 +39,7 @@ export type ReviewsListData = z.infer<typeof reviewsListDataSchema>;
 
 export const reviewsShowPayload = z.object({ reviewId: z.string().trim().min(1).max(64), shown: z.boolean() });
 export const reviewsDeletePayload = z.object({ reviewId: z.string().trim().min(1).max(64) });
+export const reviewsArchivePayload = reviewsDeletePayload.extend({ archived: z.boolean() });
 
 /** What the storefront shows of a review: never its date, id or anything else. */
 export const publicReviewSchema = z.object({ name: z.string(), stars: z.number().int().min(1).max(5), review: z.string() });
@@ -49,7 +52,7 @@ export function sortReviews<T extends Pick<Review, 'stars' | 'createdAt'>>(revie
 
 /** The reviews the baker picked, best first, at most 6. */
 export function publicReviews(reviews: readonly Review[]): PublicReview[] {
-  return sortReviews(reviews.filter((review) => review.shown))
+  return sortReviews(reviews.filter((review) => review.shown && !review.archived))
     .slice(0, REVIEWS_SHOWN_MAX)
     .map(({ name, stars, review }) => ({ name, stars, review }));
 }

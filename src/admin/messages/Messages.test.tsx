@@ -86,6 +86,21 @@ describe('Messages (BK-03)', () => {
     expect(screen.getByText('Special requests and questions about goods. Reply by email or text.')).toBeInTheDocument();
   });
 
+  it.each(['light', 'dark'] as const)('archives immediately and leaves archived messages out of the active list (%s)', async (colorScheme) => {
+    const mock = stubShop({
+      'messages.list': ok({ messages: [message(), message({ messageId: 'old', name: 'Archived customer', archived: true })] }),
+      'messages.archive': ok({ messages: [message({ archived: true })] }),
+    });
+    renderAt({ colorScheme, accent: '#2255aa' });
+    const card = await screen.findByLabelText('Message from Ada Baker');
+    expect(screen.queryByLabelText('Message from Archived customer')).not.toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: 'Archive' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await screen.findByText(/No active messages/)).toBeInTheDocument();
+    await waitFor(() => expect(sentRequests(mock).find((r) => r.action === 'messages.archive')?.payload).toEqual({ messageId: 'm1', archived: true }));
+  });
+
   it('asks for a script update on an older script, and offers to try again', async () => {
     stubShop({ 'messages.list': fail('NOT_FOUND', 'Unknown action') });
     renderAt();

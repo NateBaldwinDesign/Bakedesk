@@ -54,6 +54,7 @@ function useSectionLinks(counts: Partial<Record<string, ReactNode>>): Partial<Re
   const inbox: SubLink[] = [
     { key: 'messages', label: 'Messages', to: '/admin/inbox', active: pathname === '/admin/inbox', rightSection: counts['/admin/inbox'] },
     { key: 'reviews', label: 'Reviews', to: '/admin/inbox/reviews', active: pathname === '/admin/inbox/reviews' },
+    { key: 'archived', label: 'Archived', to: '/admin/inbox/archived', active: pathname === '/admin/inbox/archived' },
   ];
   return { '/admin/goods': goods, '/admin/inbox': inbox };
 }

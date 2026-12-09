@@ -36,11 +36,11 @@
 
 **Drops** (pre-orders, D-082): `drop_id, name, message, pickup_date, opens_on, closes_on, goods_json, ended`. `goods_json` lists each good with optional `minQty`, `maxQty` and `qty` (how many in all). An order from a drop stores its `drop_id`. Since DR-01 (D-088) it also has `photo_file_id` (the drop photo in Storefront/Drops), each `goods_json` item has `featured`, drops may not overlap, and the storefront shows one drop: an open drop's hero, its Featured items and its goods replace the cover, Featured and Menu; an upcoming drop gets a teaser hero. Settings key `storefront_requests` (default FALSE) turns storefront Requests on; while off, goods outside a drop offer only Message to order.
 
-**Messages** (Message to order, D-083): `message_id, good_id, good_name, name, email, phone, message, answered, created_at, updated_at`. Written by the public `message.send`; the baker reads them on Settings > Messages.
+**Messages** (Message to order, D-083, D-198): `message_id, good_id, good_name, name, email, phone, message, answered, archived, created_at, updated_at`. Written by the public `message.send`; the baker reads active messages in Inbox > Messages. Blank `archived` cells mean active. Archived messages keep their contents and answered state and appear only in Inbox > Archived.
 
 **Gallery** (storefront Gallery, D-116, D-162): `gallery_id, good_id, image_file_id, sort, caption, created_at, updated_at`. `image_file_id` is blank when the photo is the good's own. Good-linked photos use the good's current name; standalone uploads leave `good_id` blank and require an uploaded photo and a caption of up to 160 characters. Standalone photos do not depend on a good's status. `setup` adds the caption column without moving or changing existing cells.
 
-**Reviews** (Customer reviews, D-116): `review_id, stars, name, review, shown, created_at, updated_at`. Written by the public `review.submit`; the baker shows up to 6 on Settings > Reviews.
+**Reviews** (Customer reviews, D-116, D-198): `review_id, stars, name, review, shown, archived, created_at, updated_at`. Written by the public `review.submit`; the baker shows up to 6 active reviews in Inbox > Reviews. Blank `archived` cells mean active. Archiving sets `shown` to FALSE; restoring leaves it FALSE. Archived reviews never reach the storefront.
 
 **Adjustments:** `adj_id, name, kind (tax|fee|discount), mode (flat|percent), amount, taxable (fees only), coupon_code, active, auto_apply`
 

@@ -11,6 +11,7 @@ export const ROUTE_PATHS = [
   'admin/drop',
   'admin/inbox',
   'admin/inbox/reviews',
+  'admin/inbox/archived',
   'admin/orders',
   'admin/orders/new',
   'admin/order',

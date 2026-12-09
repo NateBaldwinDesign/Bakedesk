@@ -34,6 +34,18 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### INBOX-ARCHIVE-01 Archive messages and reviews before deleting - done
+- **Goal:** tidy Inbox without immediately losing messages or reviews.
+- **Spec files:** Sections 4, 5, 6, 8, 11 and 14; D-198.
+- **Skills:** mantine-ui, admin-screen, apps-script-endpoint, sheet-schema-change, ios-pwa-check, ui-ux-pro-max, security-review, onboarding-docs, release-and-report.
+- **Files:** message/review contracts, schema and handlers; active Inbox pages, shared cards and new Archived screen; navigation, routes, badges, save-list hooks, focused tests and release docs.
+- **Acceptance met:** Archive immediately hides an item from its active list and moves it to one shared Archived tab. Archived items offer Restore and Delete. Delete asks **You want to delete this?** with **Delete** and **Cancel**; cancel sends nothing. Restored messages retain their answered state. Archiving a review removes it from the storefront, and restoration leaves it hidden until manually shown again. Archived messages do not contribute to the Inbox count.
+- **Safety:** session-protected actions, bounded Zod payloads, existing conflict guards and locked writes. The script refuses permanent deletion of active records and showing archived reviews. Blank archive cells remain active; setup adds columns without rewriting existing data. The save list retains pending/error handling, and archive controls are disabled offline. No package, service, permission, sign-in or Drive change; no live data operation.
+- **Verification:** test-first endpoint and public-filter regressions, additive/idempotent migration, shared-archive restoration and Delete/Cancel behavior, both color schemes with a non-default accent, offline/error states, badge counts, mirrored reads and route registration. `npm run verify` passed (185 files, 2,463 tests), including both builds and all bundle limits. First-load JS: admin 237.9/240 KB, storefront 248.7/260 KB, invoice 224.2/230 KB, gzipped. Existing lint and chunk-size warnings remain.
+- **Release:** owner approved committing and pushing the site update. Install script 0.93.0, run setup once for additive schema 21, then redeploy at the same web app URL; that manual shop update remains pending. Follow **Archive messages and reviews (script 0.93.0)** in `docs/SETUP.md`.
+- **Human check:** with permission, check desktop and iPhone Safari/Home Screen in light/dark and larger text: Archive, shared Archived navigation, Restore, Delete/Cancel, refresh persistence, Inbox counts and storefront review visibility. No browser/device testing performed.
+- **Dependencies:** existing Inbox, review selection and save-list flows; no unfinished implementation card.
+
 ### UI-NAV-BADGE-01 Solid Rust navigation badges - done
 - **Goal:** make navigation counts more visible on phones and desktop.
 - **Spec files:** Sections 14 and 15; owner-approved fixed Rust, solid fill.

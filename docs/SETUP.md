@@ -85,6 +85,25 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 
 **Updating the script later:**
 
+**Archive messages and reviews (script 0.93.0)**
+
+Inbox has **Messages**, **Reviews** and a shared **Archived** tab. **Archive** moves an item immediately. From **Archived**, **Restore** brings it back, while **Delete** asks **You want to delete this?** with **Delete** and **Cancel**. Archiving a review hides it from the storefront; restoring leaves it hidden until you turn on **Show on storefront** again.
+
+1. Publish the prepared site update so its script download includes version 0.93.0.
+2. Copy the script using **Getting the script** above, or use the local build described there.
+3. In the shop Sheet, open **Extensions > Apps Script**.
+4. Replace the general code in `shop.gs` (or `Code.gs`) with that copy.
+5. Click **Save**.
+6. Choose **setup** in the function picker.
+7. Click **Run**. Schema 21 adds an `archived` column to Messages and Reviews without changing their contents. Existing records stay active.
+8. Open **Deploy > Manage deployments**.
+9. Select the existing web app and click **Edit** (the pencil).
+10. Choose **New version** in the version list.
+11. Click **Deploy**, keeping the same web app URL.
+12. Refresh BakeDesk and open **Inbox**.
+
+**Having trouble?** If the archive does not save or the app still asks for an update, check that **setup** finished and the saved code was deployed as a **New version**. The save list in the top bar shows changes that did not save; review its message before retrying. No new permission is needed. Do not make a new web app deployment or change `SHOP_URL`. Permanent Delete removes only the chosen archived message or review; it does not delete orders, customer records or Drive files.
+
 **Photo upload correction (script 0.92.1)**
 
 This fixes the shop script refusing valid photo links, including when adding another photo to an item. If you have not installed multiple item photos yet, follow the full steps below using version 0.92.1 instead of 0.92.0. If you already ran **setup** for 0.92.0:

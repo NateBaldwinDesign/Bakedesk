@@ -87,19 +87,21 @@ describe('Reviews (SF-R10)', () => {
     expect(screen.getByText(/Hide one to show another/)).toBeInTheDocument();
   });
 
-  it('deletes a review after asking first', async () => {
+  it.each(['light', 'dark'] as const)('archives a review immediately instead of offering Delete (%s)', async (colorScheme) => {
     const mock = stubShop({
       'settings.get': ok(settings()),
-      'reviews.list': ok({ reviews: [review()] }),
-      'reviews.delete': ok({ reviews: [] }),
+      'reviews.list': ok({ reviews: [review({ shown: true }), review({ reviewId: 'old', name: 'Archived customer', archived: true, shown: true })] }),
+      'reviews.archive': ok({ reviews: [review({ archived: true })] }),
     });
-    renderAt();
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
-    expect(sentRequests(mock).some((r) => r.action === 'reviews.delete')).toBe(false);
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete review' }));
-    expect(await screen.findByText(/No reviews yet/)).toBeInTheDocument();
-    expect(screen.getByText('Review deleted')).toBeInTheDocument();
-    await waitFor(() => expect(sentRequests(mock).find((r) => r.action === 'reviews.delete')?.payload).toEqual({ reviewId: 'r1' }));
+    renderAt({ colorScheme, accent: '#2255aa' });
+    const card = await screen.findByLabelText('Review from Ada Baker');
+    expect(screen.queryByLabelText('Review from Archived customer')).not.toBeInTheDocument();
+    expect(screen.getByText(/1 of 6 shown/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: 'Archive' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await screen.findByText(/No active reviews/)).toBeInTheDocument();
+    await waitFor(() => expect(sentRequests(mock).find((r) => r.action === 'reviews.archive')?.payload).toEqual({ reviewId: 'r1', archived: true }));
   });
 
   it('turns taking reviews off', async () => {

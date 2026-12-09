@@ -101,4 +101,34 @@ describe('messages.list and messages.answer (BK-03)', () => {
     expect(env.tabs.readRows('Messages')[0]).toMatchObject({ answered: 'TRUE' });
     expect(errorOf(call('messages.answer', { messageId: 'nope', answered: true }))?.code).toBe('NOT_FOUND');
   });
+
+  it('archives and restores a message without losing its contents or answered status, then only deletes from the archive', async () => {
+    const { env, call, send, list } = await shop();
+    send();
+    const original = list()[0];
+    expect(original).toMatchObject({ archived: false });
+    const messageId = original?.messageId;
+    expect(errorOf(call('messages.delete', { messageId }))?.code).toBe('CONFLICT');
+    expect(call('messages.archive', { messageId, archived: true }).ok).toBe(true);
+    expect(list()[0]).toEqual({ ...original, archived: true });
+    expect(call('messages.archive', { messageId, archived: false }).ok).toBe(true);
+    expect(list()[0]).toEqual(original);
+    expect(call('messages.archive', { messageId, archived: true }).ok).toBe(true);
+    expect(call('messages.delete', { messageId }).ok).toBe(true);
+    expect(list()).toEqual([]);
+    expect(env.tabs.readRows('Messages')).toEqual([]);
+    expect(errorOf(call('messages.delete', { messageId }))?.code).toBe('NOT_FOUND');
+    expect(errorOf(call('messages.archive', { messageId, archived: true }))?.code).toBe('NOT_FOUND');
+  });
+
+  it.each(['messages.archive', 'messages.delete'])('validates %s and requires a valid admin session', async (action) => {
+    const { env, call } = await shop();
+    for (const token of [undefined, 'wrong']) {
+      expect(errorOf(handleRequest(JSON.stringify({ action, token, payload: { messageId: 'm1', archived: true } }), env))?.code).toBe('UNAUTHORIZED');
+    }
+    for (const payload of [{}, { messageId: 'x'.repeat(65), archived: true }, { messageId: 'm1', archived: 'yes' }]) {
+      if (action === 'messages.delete' && 'archived' in payload && payload.messageId === 'm1') continue;
+      expect(errorOf(call(action, payload))?.code).toBe('BAD_REQUEST');
+    }
+  });
 });

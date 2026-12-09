@@ -179,6 +179,7 @@ describe('admin', () => {
         'Archived',
         'Messages',
         'Reviews',
+        'Archived',
         'Settings',
       ]);
 

@@ -31,6 +31,10 @@ describe('sortReviews and publicReviews (SF-R10)', () => {
     const many = Array.from({ length: 8 }, (_, n) => review(`r${n}`, 4, '2026-01-01T00:00:00Z'));
     expect(publicReviews(many)).toHaveLength(6);
   });
+
+  it('never publishes an archived review, even if its shown cell was left on', () => {
+    expect(publicReviews([{ ...review('archived', 5, '2026-01-01T00:00:00Z'), archived: true }])).toEqual([]);
+  });
 });
 
 describe('reviewSubmitPayload', () => {

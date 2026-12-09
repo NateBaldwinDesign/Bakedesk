@@ -98,6 +98,7 @@ describe('reviews.list, reviews.show and reviews.delete (SF-R10)', () => {
     const { env, call, list, storefront } = await shop();
     seed(env, 2);
     call('reviews.show', { reviewId: 'r0', shown: true });
+    call('reviews.archive', { reviewId: 'r1', archived: true });
     expect(call('reviews.delete', { reviewId: 'r1' }).ok).toBe(true);
     expect(list().map((row) => row.reviewId)).toEqual(['r0']);
     expect(errorOf(call('reviews.delete', { reviewId: 'r1' }))?.code).toBe('NOT_FOUND');
@@ -108,5 +109,37 @@ describe('reviews.list, reviews.show and reviews.delete (SF-R10)', () => {
   it('needs the baker to be signed in', async () => {
     const { env } = await shop();
     expect(errorOf(handleRequest(JSON.stringify({ action: 'reviews.list', payload: {} }), env))?.code).toBe('UNAUTHORIZED');
+  });
+
+  it('archives a shown review, clears the storefront, restores it hidden and refuses deletion until archived', async () => {
+    const { call, submit, list, storefront } = await shop();
+    submit();
+    const reviewId = list()[0]?.reviewId;
+    expect(list()[0]).toMatchObject({ archived: false });
+    expect(errorOf(call('reviews.delete', { reviewId }))?.code).toBe('CONFLICT');
+    expect(call('reviews.show', { reviewId, shown: true }).ok).toBe(true);
+    expect(storefront().reviews).toHaveLength(1);
+    expect(call('reviews.archive', { reviewId, archived: true }).ok).toBe(true);
+    expect(list()[0]).toMatchObject({ archived: true, shown: false, review: 'Best bread in town' });
+    expect(storefront().reviews).toEqual([]);
+    expect(errorOf(call('reviews.show', { reviewId, shown: true }))?.code).toBe('CONFLICT');
+    expect(call('reviews.archive', { reviewId, archived: false }).ok).toBe(true);
+    expect(list()[0]).toMatchObject({ archived: false, shown: false });
+    expect(storefront().reviews).toEqual([]);
+    expect(errorOf(call('reviews.delete', { reviewId }))?.code).toBe('CONFLICT');
+    expect(call('reviews.archive', { reviewId, archived: true }).ok).toBe(true);
+    expect(call('reviews.delete', { reviewId }).ok).toBe(true);
+    expect(list()).toEqual([]);
+    expect(errorOf(call('reviews.archive', { reviewId, archived: true }))?.code).toBe('NOT_FOUND');
+  });
+
+  it.each(['reviews.archive', 'reviews.delete'])('validates %s and requires a valid admin session', async (action) => {
+    const { env, call } = await shop();
+    for (const token of [undefined, 'wrong']) {
+      expect(errorOf(handleRequest(JSON.stringify({ action, token, payload: { reviewId: 'r1', archived: true } }), env))?.code).toBe('UNAUTHORIZED');
+    }
+    expect(errorOf(call(action, {}))?.code).toBe('BAD_REQUEST');
+    expect(errorOf(call(action, { reviewId: 'x'.repeat(65), archived: true }))?.code).toBe('BAD_REQUEST');
+    if (action === 'reviews.archive') expect(errorOf(call(action, { reviewId: 'r1', archived: 'yes' }))?.code).toBe('BAD_REQUEST');
   });
 });

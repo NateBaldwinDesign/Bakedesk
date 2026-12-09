@@ -12,6 +12,7 @@ describe('InboxNav', () => {
         <Routes>
           <Route path="/admin/inbox" element={<InboxNav current="Messages" />} />
           <Route path="/admin/inbox/reviews" element={<InboxNav current="Reviews" />} />
+          <Route path="/admin/inbox/archived" element={<InboxNav current="Archived" />} />
         </Routes>
       </MemoryRouter>,
       { colorScheme, accent: '#2255aa' },
@@ -21,5 +22,7 @@ describe('InboxNav', () => {
     expect(screen.getByRole('radio', { name: 'Messages' })).toBeChecked();
     await userEvent.click(screen.getByRole('radio', { name: 'Reviews' }));
     expect(await screen.findByRole('radio', { name: 'Reviews' })).toBeChecked();
+    await userEvent.click(screen.getByRole('radio', { name: 'Archived' }));
+    expect(await screen.findByRole('radio', { name: 'Archived' })).toBeChecked();
   });
 });

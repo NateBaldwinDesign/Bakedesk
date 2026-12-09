@@ -29,6 +29,8 @@ async function seededShop() {
     { order_id: 'ord_b', order_number: '2026-0002', status: 'request', customer_name: 'Grace', due_date: '2026-12-12', total: '12.00' },
   ]);
   env.tabs.appendRows('OrderItems', [{ order_id: 'ord_a', line_no: '1', good_name: 'Chocolate Chip', qty: '1', unit_price: '24.00' }]);
+  env.tabs.appendRows('Messages', [{ message_id: 'm1', name: 'Ada', message: 'A cake please', archived: 'TRUE' }]);
+  env.tabs.appendRows('Reviews', [{ review_id: 'r1', name: 'Bea', stars: '5', review: 'Great bread', archived: 'TRUE' }]);
   const store = memoryDocStore();
   copyTabs(env.tabs, store, SHOP_DATA_PATH, MIRRORED_TABS, env.sha256Hex);
   return { ...shop, store };

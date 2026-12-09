@@ -1,17 +1,16 @@
-/** Settings > Messages: customers' messages to order, newest first (BK-03, D-083). */
-import { Alert, Anchor, Badge, Button, Card, Group, Stack, Text } from '@mantine/core';
+/** Inbox > Messages: active customer messages, newest first. */
+import { Alert, Button, Group, Stack, Text } from '@mantine/core';
 import { ApiError, friendlyError } from '../../api/client';
 import { EditPage } from '../../components/EditPage';
-import { shortDate } from '../../components/dates/formatDate';
+import { useOnline } from '../../components/OfflineBanner';
 import type { MessagesListData, ShopMessage } from '../../logic/messageContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { InboxNav } from '../inbox/InboxNav';
 import { useAdminContext } from '../shell/AdminShell';
-import { messagesKey, useMessages } from './messagesApi';
+import { messagesKey, useMessageArchive, useMessages } from './messagesApi';
 import { patch, useInstantSave } from '../sync/useInstantSave';
 import { BakeryLoader } from '../../components/BakeryLoader';
-
-const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
+import { MessageCard } from './MessageCard';
 
 function errorText(error: unknown): string {
   return error instanceof ApiError && error.code === 'NOT_FOUND'
@@ -19,43 +18,13 @@ function errorText(error: unknown): string {
     : friendlyError(error);
 }
 
-function MessageCard({ message, onAnswer }: { message: ShopMessage; onAnswer: (answered: boolean) => void }) {
-  return (
-    <Card aria-label={`Message from ${message.name}`}>
-      <Stack gap="xs">
-        <Group justify="space-between" wrap="nowrap" align="flex-start">
-          <Text fw={600} style={wrap}>
-            {message.name}
-          </Text>
-          <Badge variant={message.answered ? 'outline' : 'light'} color={message.answered ? 'neutral' : STATUS_COLOR.info}>
-            {message.answered ? 'Answered' : 'New'}
-          </Badge>
-        </Group>
-        <Text size="sm" c="dimmed">
-          {shortDate(message.createdAt.slice(0, 10))}
-          {message.goodName ? ` · About ${message.goodName}` : ''}
-        </Text>
-        <Text style={wrap}>{message.message}</Text>
-        <Group gap="md">
-          {message.email && (
-            <Anchor href={`mailto:${message.email}`} style={wrap}>
-              {message.email}
-            </Anchor>
-          )}
-          {message.phone && <Anchor href={`tel:${message.phone.replace(/[^\d+]/g, '')}`}>{message.phone}</Anchor>}
-        </Group>
-        <Button variant="light" onClick={() => onAnswer(!message.answered)} style={{ alignSelf: 'flex-start' }}>
-          {message.answered ? 'Mark as new' : 'Mark answered'}
-        </Button>
-      </Stack>
-    </Card>
-  );
-}
-
 export function MessagesScreen() {
   const { shopId } = useAdminContext();
   const messages = useMessages(shopId);
   const save = useInstantSave(shopId);
+  const archive = useMessageArchive(shopId);
+  const online = useOnline();
+  const list = messages.data?.messages.filter((message) => !message.archived) ?? [];
   const answer = (message: ShopMessage, answered: boolean) =>
     void save({
       action: 'messages.answer',
@@ -86,17 +55,24 @@ export function MessagesScreen() {
         </Stack>
       </Alert>
     );
-  } else if (messages.data.messages.length === 0) {
-    body = <Text c="dimmed">No messages yet. Customers can send a special request or message you about a good that isn’t open for ordering.</Text>;
+  } else if (list.length === 0) {
+    body = <Text c="dimmed">{messages.data?.messages.some((message) => message.archived)
+      ? 'No active messages. Find older messages in Archived.'
+      : 'No messages yet. Customers can send a special request or message you about a good that isn’t open for ordering.'}</Text>;
   } else {
     body = (
       <Stack gap="sm">
-        {messages.data.messages.map((message) => (
-          <MessageCard
-            key={message.messageId}
-            message={message}
-            onAnswer={(answered) => answer(message, answered)}
-          />
+        {list.map((message) => (
+          <MessageCard key={message.messageId} message={message}>
+            <Group gap="sm">
+              <Button variant="light" onClick={() => answer(message, !message.answered)}>
+                {message.answered ? 'Mark as new' : 'Mark answered'}
+              </Button>
+              <Button variant="subtle" size="compact-sm" disabled={!online} onClick={() => void archive(message, true)}>
+                Archive
+              </Button>
+            </Group>
+          </MessageCard>
         ))}
       </Stack>
     );

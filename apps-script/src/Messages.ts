@@ -8,6 +8,8 @@ import { z } from 'zod';
 import {
   messageSendPayload,
   messagesAnswerPayload,
+  messagesArchivePayload,
+  messagesDeletePayload,
   messagesListDataSchema,
   type MessageSendInput,
   type MessagesListData,
@@ -32,6 +34,7 @@ const messageRow = z.object({
   phone: textCell,
   message: textCell,
   answered: boolCell,
+  archived: boolCell,
   created_at: textCell,
 });
 
@@ -75,6 +78,7 @@ export function sendMessage(payload: unknown, env: ShopEnv): { sent: boolean } {
       phone: input.phone,
       message: input.message,
       answered: false,
+      archived: false,
       created_at: now,
       updated_at: now,
     });
@@ -98,6 +102,7 @@ export function listMessages(env: ShopEnv): MessagesListData {
       phone: row.phone,
       message: row.message,
       answered: row.answered,
+      archived: row.archived,
       createdAt: row.created_at,
     }))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -109,6 +114,30 @@ export function answerMessage(payload: unknown, env: ShopEnv): MessagesListData 
   env.withLock(() => {
     const found = updateRow(env, 'Messages', 'message_id', input.messageId, { answered: input.answered, updated_at: env.now().toISOString() });
     if (!found) throw new ShopError('NOT_FOUND', 'That message isn’t in your Sheet anymore.');
+  });
+  return listMessages(env);
+}
+
+export function archiveMessage(payload: unknown, env: ShopEnv): MessagesListData {
+  const input = parsePayload(messagesArchivePayload, payload);
+  env.withLock(() => {
+    const found = updateRow(env, 'Messages', 'message_id', input.messageId, {
+      archived: input.archived, updated_at: env.now().toISOString(),
+    });
+    if (!found) throw new ShopError('NOT_FOUND', 'That message isn’t in your Sheet anymore.');
+  });
+  return listMessages(env);
+}
+
+export function deleteMessage(payload: unknown, env: ShopEnv): MessagesListData {
+  const input = parsePayload(messagesDeletePayload, payload);
+  env.withLock(() => {
+    const message = readMessages(env, 'messages.delete').find((row) => row.message_id === input.messageId);
+    if (!message) throw new ShopError('NOT_FOUND', 'That message isn’t in your Sheet anymore.');
+    if (!message.archived) throw new ShopError('CONFLICT', 'Archive this message before deleting it.');
+    const index = env.tabs.readRows('Messages').findIndex((row) => row.message_id?.trim() === input.messageId);
+    env.tabs.deleteRow('Messages', index);
+    logLine(env, 'info', 'messages.delete', `Deleted message ${input.messageId}.`);
   });
   return listMessages(env);
 }

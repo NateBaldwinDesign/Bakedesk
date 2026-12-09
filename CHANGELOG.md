@@ -1,5 +1,11 @@
 # Changelog
 
+## Shop script 0.93.0 and site update
+
+- **Archive messages and reviews first.** Inbox now has a shared **Archived** tab. **Archive** moves an item there immediately; **Restore** brings it back. Archiving a review also hides it from the storefront, and restoring does not publish it again. Archived messages no longer count toward the Inbox badge (INBOX-ARCHIVE-01, D-198).
+- **Delete only from Archived.** **Delete** asks **You want to delete this?**, with **Delete** and **Cancel**. The script refuses permanent deletion of an active item, even from an older app.
+- The site needs script 0.93.0. Follow **Archive messages and reviews (script 0.93.0)** in `docs/SETUP.md`: paste, save, run **setup** once for additive schema 21, then redeploy the existing web app as a **New version**. Existing messages and reviews stay active. No new permission, package or service.
+
 ## Shop script 0.92.1 and site update
 
 - **Fix valid photos being refused by the shop script.** Photo-link validation no longer needs the browser's `URL` API, which Google Apps Script does not provide. This affected reading existing photos and adding further photos (GOOD-PHOTOS-02).

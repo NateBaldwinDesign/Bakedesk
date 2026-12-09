@@ -113,6 +113,7 @@ export const routes: RouteObject[] = [
           { path: 'drop', lazy: async () => ({ Component: (await import('./admin/drops/DropScreen')).DropScreen }) },
           { path: 'inbox', lazy: async () => ({ Component: (await import('./admin/messages/MessagesScreen')).MessagesScreen }) },
           { path: 'inbox/reviews', lazy: async () => ({ Component: (await import('./admin/reviews/ReviewsScreen')).ReviewsScreen }) },
+          { path: 'inbox/archived', lazy: async () => ({ Component: (await import('./admin/inbox/ArchivedScreen')).ArchivedScreen }) },
           // Old addresses from alert emails, calendar events and bookmarks (NAV-DROPS-01).
           { path: 'orders', element: <MovedTo to="/admin" /> },
           { path: 'schedule', element: <MovedTo to="/admin/drops" /> },

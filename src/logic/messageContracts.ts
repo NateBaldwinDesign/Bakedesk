@@ -38,6 +38,8 @@ export const shopMessageSchema = z.object({
   phone: z.string(),
   message: z.string(),
   answered: z.boolean(),
+  /** Older scripts omit this field; those messages are active. */
+  archived: z.boolean().optional(),
   createdAt: z.string(),
 });
 export type ShopMessage = z.infer<typeof shopMessageSchema>;
@@ -46,3 +48,5 @@ export const messagesListDataSchema = z.object({ messages: z.array(shopMessageSc
 export type MessagesListData = z.infer<typeof messagesListDataSchema>;
 
 export const messagesAnswerPayload = z.object({ messageId: z.string().min(1).max(64), answered: z.boolean() });
+export const messagesDeletePayload = z.object({ messageId: z.string().trim().min(1).max(64) });
+export const messagesArchivePayload = messagesDeletePayload.extend({ archived: z.boolean() });

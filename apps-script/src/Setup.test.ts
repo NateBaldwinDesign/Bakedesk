@@ -13,6 +13,20 @@ const settingsByKey = (env: TestEnv) =>
   new Map(env.tabs.readRows('Settings').map((row) => [row.key, row]));
 
 describe('runSetup', () => {
+  it.each(['Messages', 'Reviews'] as const)('adds the archive column to %s without rewriting existing records or extra columns', (tab) => {
+    const env = makeTestEnv();
+    runSetup(env, '0.92.1');
+    const headers: string[] = [...TABS[tab]].filter((header) => header !== 'archived').reverse();
+    headers.push('my notes');
+    const cells = headers.map((header) => header.endsWith('_id') ? 'existing' : 'keep');
+    env.sheet.set(tab, { headers: [...headers], rows: [[...cells]] });
+    expect(runSetup(env, '0.93.0').addedColumns).toContain(`${tab}: archived`);
+    expect(env.sheet.get(tab)).toEqual({ headers: [...headers, 'archived'], rows: [[...cells, '']] });
+    const before = JSON.stringify([...env.sheet]);
+    runSetup(env, '0.93.0');
+    expect(JSON.stringify([...env.sheet])).toBe(before);
+  });
+
   it('adds the ordered photo column without rewriting cover photos or existing column order', () => {
     const env = makeTestEnv();
     runSetup(env, '0.91.2');

@@ -1693,3 +1693,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Runtime correction (GOOD-PHOTOS-02):** shared photo-link validation must not use Zod's `.url()` or the browser `URL` global: [Google lists `URL` as unavailable in Apps Script](https://developers.google.com/apps-script/guides/v8-runtime#unavailable_apis). Script 0.92.1 uses bounded HTTPS-link validation without browser APIs. A real-bundle regression adds a second photo in the browser-API-free script VM. This reproduces a valid-link `BAD_REQUEST`, not the owner's exact connection-error wording.
 - **Release:** script 0.92.0, schema 20, site update and one additive setup run; no new permissions, services or packages.
 - **Date:** 2026-12-08
+
+## D-198 Archive Inbox items before permanent deletion (INBOX-ARCHIVE-01)
+- **Context:** the owner needs to tidy messages and reviews without immediately losing them.
+- **Owner choices:** one shared **Archived** tab beside Messages and Reviews; **Archive** is immediate without a dialog. Archived items offer **Restore** and **Delete**. Only Delete opens **You want to delete this?** with **Delete** and **Cancel**. This explicitly replaces the general archive-confirmation rule for Inbox only.
+- **Behavior:** archived items leave the active lists and unanswered-message badge. Archiving a review also clears its storefront selection. Restoring keeps the message's answered state and never republishes a review automatically. Public review selection always excludes archived records, even if a Sheet cell was manually left shown.
+- **Storage and safety:** additive `archived` booleans in Messages and Reviews, blank meaning active. Session-protected archive/restore and delete actions validate payloads and write under the existing lock. Delete rechecks archived state under that lock; active deletion is refused. Existing conflict guards and the save list retain pending/error handling and cross-device refresh. No bulk deletion or live data operation is part of implementation.
+- **Release:** script 0.93.0, minimum script 0.93.0, schema 21 and one setup run. No new package, service, permission, sign-in or Drive change.
+- **Date:** 2026-12-09

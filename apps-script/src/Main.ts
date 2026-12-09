@@ -21,9 +21,9 @@ import { reportOrders } from './Reports';
 import { getSchedule } from './Schedule';
 import { listDrops, removeDropPhoto, saveDrop, uploadDropPhoto } from './Drops';
 import { deleteDrop } from './DeleteDrop';
-import { answerMessage, listMessages, sendMessage } from './Messages';
+import { answerMessage, archiveMessage, deleteMessage, listMessages, sendMessage } from './Messages';
 import { addGalleryPhoto, listGallery, removeGalleryPhoto, reorderGallery } from './Gallery';
-import { deleteReview, listReviews, showReview, submitReview } from './Reviews';
+import { archiveReview, deleteReview, listReviews, showReview, submitReview } from './Reviews';
 import { testEmail } from './Notify';
 import { runSetup } from './Setup';
 import { setFarmstandOpen } from './Farmstand';
@@ -70,7 +70,7 @@ import { checkConflict } from './Conflicts';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.92.1';
+export const SCRIPT_VERSION = '0.93.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -146,12 +146,15 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'drops.delete': (payload, env) => deleteDrop(payload, env),
   'messages.list': (_payload, env) => listMessages(env),
   'messages.answer': (payload, env) => answerMessage(payload, env),
+  'messages.archive': (payload, env) => archiveMessage(payload, env),
+  'messages.delete': (payload, env) => deleteMessage(payload, env),
   'gallery.list': (_payload, env) => listGallery(env),
   'gallery.add': (payload, env) => addGalleryPhoto(payload, env),
   'gallery.remove': (payload, env) => removeGalleryPhoto(payload, env),
   'gallery.reorder': (payload, env) => reorderGallery(payload, env),
   'reviews.list': (_payload, env) => listReviews(env),
   'reviews.show': (payload, env) => showReview(payload, env),
+  'reviews.archive': (payload, env) => archiveReview(payload, env),
   'reviews.delete': (payload, env) => deleteReview(payload, env),
   'faq.reorder': (payload, env) => reorderFaq(payload, env),
   'adjustments.list': (_payload, env) => listAdjustments(env),

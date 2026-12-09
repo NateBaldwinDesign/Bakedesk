@@ -21,6 +21,7 @@
 | Goods | `goods.list`, `goods.get`, `goods.save`, `goods.archive`, `goods.addImage`, `goods.removeImage`, `goods.reorderImages`, `goods.uploadImage` (legacy cover replacement), `goods.linkImage` (from a pasted Drive link), `goods.createRecipeDoc`, `goods.recipePreview`, `goods.saveIngredients`, `goods.reorder` (ordered good IDs; rewrites `sort`) |
 | Setup data | `faq.save`, `faq.reorder`, `categories.list`, `categories.save`, `categories.reorder`, `tags.list`, `tags.save`, `tags.reorder`, `questions.save`, `adjustments.save`, `blocked.save`, `settings.get` (includes the shop theme), `settings.save` (validates `accent_color`, `tint_color` and the `exact_buttons_*` switches; when any changes, rebuilds and returns the shop theme) |
 | Reports | `reports.openOrders`, `reports.bakeList`, `reports.exportCsv` |
+| Inbox | `messages.list`, `messages.answer`, `messages.archive` (`messageId`, `archived`), `messages.delete` (`messageId`); `reviews.list`, `reviews.show`, `reviews.archive` (`reviewId`, `archived`), `reviews.delete` (`reviewId`). Lists include archived records for the admin. Permanent deletion requires the record to be archived; the script rechecks this inside the write lock. |
 | System | `push.test`, `backup.run`, `system.checkUpdate` |
 
 ### Server rules

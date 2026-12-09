@@ -28,7 +28,7 @@ function useNewest<T>(key: readonly string[]): T | undefined {
 export function useTabBadges(shopId: string): Partial<Record<string, TabBadge>> {
   const requests = useNewest<OrdersListData>(['orders', shopId, 'list'])?.requestCount ?? 0;
   const messages = useNewest<MessagesListData>(['messages', shopId]);
-  const unanswered = messages?.messages.filter((message) => !message.answered).length ?? 0;
+  const unanswered = messages?.messages.filter((message) => !message.answered && !message.archived).length ?? 0;
   return {
     '/admin/drops': requests > 0 ? { count: requests, label: `${requests} new` } : undefined,
     '/admin/inbox': unanswered > 0 ? { count: unanswered, label: `${unanswered} unanswered` } : undefined,
