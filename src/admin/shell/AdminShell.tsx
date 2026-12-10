@@ -200,6 +200,7 @@ function AdminFrame({ shopId, token }: { shopId: string; token: string }) {
         <Button
           component={Link}
           to="/"
+          reloadDocument
           variant="subtle"
           size="compact-md"
           mih={44}

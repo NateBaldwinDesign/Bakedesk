@@ -29,6 +29,8 @@ import {
   type CartItem,
 } from './cart';
 import { STATUS_COLOR } from '../theme/shopTheme';
+import { cartAnalytics } from './cartAnalytics';
+import { trackEcommerce } from '../analytics';
 import classes from './Storefront.module.css';
 import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
 
@@ -158,7 +160,10 @@ export function CartSheet({
                     variant="subtle"
                     flex="none"
                     aria-label={`Remove ${line.name}`}
-                    onClick={() => onChange(removeFromCart(cart, line.index))}
+                    onClick={() => {
+                      trackEcommerce('remove_from_cart', cartAnalytics([cart[line.index]!], goods), { removed_by: 'cart' });
+                      onChange(removeFromCart(cart, line.index));
+                    }}
                   >
                     <IconTrash size={20} />
                   </ActionIcon>

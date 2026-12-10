@@ -2,13 +2,22 @@ import { Button, CopyButton, Group, Stack, Text } from '@mantine/core';
 import { paymentLink, type LinkMethod } from '../logic/invoice';
 import type { InvoiceData } from '../logic/invoiceContracts';
 import { PAYMENT_METHOD_LABELS } from '../logic/orderContracts';
+import { track } from '../analytics';
 
 function PayWith({ method, handle, amount, note }: { method: LinkMethod; handle: string; amount: number; note: string }) {
   const link = paymentLink(method, handle, amount, note);
   const label = PAYMENT_METHOD_LABELS[method];
   if (link) {
     return (
-      <Button component="a" href={link} target="_blank" rel="noopener noreferrer" variant="light" fullWidth>
+      <Button
+        component="a"
+        href={link}
+        target="_blank"
+        rel="noopener noreferrer"
+        variant="light"
+        fullWidth
+        onClick={() => track('payment_link_click', { payment_method: method })}
+      >
         Pay with {label}
       </Button>
     );

@@ -25,6 +25,7 @@ import { STATUS_COLOR } from '../theme/shopTheme';
 import { BakeryLoader } from '../components/BakeryLoader';
 import { invoiceKey, invoiceQueryOptions } from './invoiceApi';
 import classes from '../storefront/Storefront.module.css';
+import { track } from '../analytics';
 
 const CheckoutPaymentPrompt = lazy(async () => ({
   default: (await import('../components/CheckoutPaymentPrompt')).CheckoutPaymentPrompt,
@@ -78,7 +79,10 @@ function useMarkSent(shopId: string, token: string) {
       if (before) queryClient.setQueryData<InvoiceData>(key, { ...before, order: { ...before.order, customerMarkedPaid: true } });
       return { before };
     },
-    onSuccess: (fresh) => queryClient.setQueryData(key, fresh),
+    onSuccess: (fresh, extra) => {
+      track('payment_reported', { payment_method: extra.method });
+      queryClient.setQueryData(key, fresh);
+    },
     onError: (error, _extra, context) => {
       if (error instanceof ApiError && error.code === 'RATE_LIMITED') return;
       if (context?.before) queryClient.setQueryData(key, context.before);

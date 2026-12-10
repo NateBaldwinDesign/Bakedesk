@@ -33,9 +33,13 @@ const renderAt = (path: string) => {
 
 const SIGNED_IN = { ping: PING, 'auth.session': ok({ expiresAt: '2026-12-30T12:00:00.000Z' }) };
 
+const googleTagLoaded = () => document.head.querySelector(`script[src="${GOOGLE_TAG_SRC}"]`) !== null && document.getElementById(GOOGLE_TAG_INIT_ID) !== null;
+
 beforeEach(() => {
   site.shopId = SHOP;
   stubShop(SIGNED_IN);
+  document.head.querySelectorAll(`script[src="${GOOGLE_TAG_SRC}"], #${GOOGLE_TAG_INIT_ID}`).forEach((script) => script.remove());
+  delete window.dataLayer;
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -67,15 +71,37 @@ describe('storefront home page', () => {
     const router = renderAt('/');
     expect(await screen.findByRole('heading', { level: 1, name: 'Rise Bakery' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
-    expect(document.head.querySelector(`script[src="${GOOGLE_TAG_SRC}"]`)).not.toBeNull();
-    expect(document.getElementById(GOOGLE_TAG_INIT_ID)).not.toBeNull();
+    expect(googleTagLoaded()).toBe(true);
 
-    await userEvent.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Baker sign-in' }));
+    // Baker sign-in is a full page load, so the Google tag never runs in the admin (D-206).
+    const signIn = within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Baker sign-in' });
+    expect(signIn).toHaveAttribute('href', '/admin');
+    // Runs after the router has seen the click: the router must leave it to the browser, then jsdom is stopped from loading a page.
+    let handledByRouter: boolean | undefined;
+    const stopPageLoad = (event: Event) => {
+      handledByRouter = event.defaultPrevented;
+      event.preventDefault();
+    };
+    window.addEventListener('click', stopPageLoad);
+    await userEvent.click(signIn);
+    window.removeEventListener('click', stopPageLoad);
+    expect(handledByRouter).toBe(false);
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('loads the Google tag once, even after moving between customer pages', async () => {
+    const router = renderAt('/');
+    await waitFor(() => expect(googleTagLoaded()).toBe(true));
+    await router.navigate('/request');
+    await router.navigate('/');
+    expect(document.head.querySelectorAll(`script[src="${GOOGLE_TAG_SRC}"]`)).toHaveLength(1);
+  });
+
+  it('never loads the Google tag on admin pages', async () => {
+    renderAt('/admin/more');
     expect(await screen.findByRole('heading', { name: 'Baker sign-in' })).toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/admin');
-    expect(document.head.querySelector(`script[src="${GOOGLE_TAG_SRC}"]`)).toBeNull();
-    expect(document.getElementById(GOOGLE_TAG_INIT_ID)).toBeNull();
+    expect(googleTagLoaded()).toBe(false);
+    expect(within(document.body).getByRole('link', { name: 'Back to the storefront' })).toHaveAttribute('href', '/');
   });
 
   it('tells customers when the shop is not set up, without calling anything', async () => {
@@ -89,8 +115,7 @@ describe('storefront home page', () => {
     renderAt('/#/i/abc123');
     expect(await screen.findByRole('heading', { name: /couldn’t find that order|isn’t set up/ })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
-    expect(document.head.querySelector(`script[src="${GOOGLE_TAG_SRC}"]`)).toBeNull();
-    expect(document.getElementById(GOOGLE_TAG_INIT_ID)).toBeNull();
+    expect(googleTagLoaded()).toBe(true);
   });
 });
 

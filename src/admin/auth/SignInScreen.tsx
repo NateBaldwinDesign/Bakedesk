@@ -103,7 +103,7 @@ export function SignInScreen({ shopId, googleClientId }: SignInScreenProps) {
         </Stack>
       )}
 
-      <Anchor component={Link} to="/" size="sm">
+      <Anchor component={Link} to="/" reloadDocument size="sm">
         Back to the storefront
       </Anchor>
     </Stack>

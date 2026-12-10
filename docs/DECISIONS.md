@@ -1750,3 +1750,10 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Evidence:** regressions check logo changes/removal, favicon preservation, every generated route's link and all alpha values in the actual 180x180 PNG. Local browser inspection after React renders, including exercising the actual hook with a local logo fixture, confirms the static href remains.
 - **Release:** site-only change. No script update, package, service, permission or shop-data change. No live deployment or real-device install was performed; existing iPhone shortcuts may retain their cached icon.
 
+## D-206 Google Tag Manager on customer pages (ANALYTICS-01)
+- **Owner choice:** add the owner's Google Tag Manager container (`GTM-WMMJW5J6`) to customer pages, the storefront, checkout and invoice, and never to the admin. This narrows the "no analytics" rule in `AGENTS.md`. GTM and Google Analytics are free with no card for this use.
+- **How:** `src/analytics.ts` adds the tag once from `RootLayout` on every route outside `/admin`, and is the only place that writes to `window.dataLayer`. Google's code can't be unloaded, so the links between customer pages and the admin (Baker sign-in, View storefront, Back to the storefront) are full page loads (`reloadDocument`).
+- **Events:** GA4's standard ecommerce events (`view_item`, `add_to_cart`, `remove_from_cart`, `begin_checkout`, `purchase`) plus `checkout_step`, `generate_lead`, `payment_link_click`, `payment_reported` and `social_click`. Amounts are sent in dollars; a price the baker sets is left out. Test orders and dropped spam don't count as purchases. The list and the GTM setup steps are in `docs/SETUP.md`.
+- **Privacy:** events carry goods, amounts, order numbers, steps and payment methods only, never names, contact details, addresses, notes or invoice links (tests check this). The checkout and message privacy notes now say Google Analytics counts visits.
+- **Safety and release:** site-only change. No package, shop script, Sheet or sign-in change. The owner must set up the GA4 tags in GTM and check them in GTM Preview.
+- **Date:** 2026-12-10

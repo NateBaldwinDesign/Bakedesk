@@ -1202,6 +1202,7 @@ describe('Gallery and Message to order (BK-03)', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Send message' }));
 
     expect(await within(sheet).findByText('Message sent')).toBeInTheDocument();
+    expect(window.dataLayer).toContainEqual({ event: 'generate_lead', lead_source: 'message_to_order', item_id: 'g1', item_name: 'Chocolate Chip' });
     expect(sentRequests(mock).find((request) => request.action === 'message.send')?.payload).toMatchObject({
       goodId: 'g1',
       name: 'Ada',
@@ -1931,5 +1932,38 @@ describe('Visible sections (VIS-01)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Small-batch bakes' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Holiday pies' })).toBeNull();
     expect(await jumpLabels()).not.toContain('Coming soon');
+  });
+});
+
+describe('Google Analytics events (D-206)', () => {
+  const events = () => (window.dataLayer ?? []).filter((entry): entry is { event: string } => typeof entry === 'object' && entry !== null && 'event' in entry);
+  const named = (event: string) => events().filter((entry) => entry.event === event);
+  beforeEach(() => {
+    delete window.dataLayer;
+  });
+
+  it('records which goods are viewed, added and removed, with prices in dollars', async () => {
+    show(cookieShop());
+    const sheet = await openGood('Chocolate Chip');
+    await waitFor(() => expect(named('view_item')).toHaveLength(1));
+    expect(named('view_item')[0]).toMatchObject({ ecommerce: { value: 18, items: [{ item_id: 'g1', item_name: 'Chocolate Chip', price: 18, quantity: 1 }] } });
+
+    await userEvent.click(within(sheet).getByRole('button', { name: /Add to order/ }));
+    expect(named('add_to_cart')).toEqual([
+      { event: 'add_to_cart', order_kind: 'menu', ecommerce: { currency: 'USD', value: 18, items: [{ item_id: 'g1', item_name: 'Chocolate Chip', price: 18, quantity: 1 }] } },
+    ]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'View cart' }));
+    const list = await screen.findByRole('dialog', { name: 'Your cart' });
+    await userEvent.click(within(list).getByRole('button', { name: 'Remove Chocolate Chip' }));
+    expect(named('remove_from_cart')[0]).toMatchObject({ removed_by: 'cart', ecommerce: { items: [{ item_id: 'g1' }] } });
+  });
+
+  it('records social link clicks by name', async () => {
+    show(fullShop());
+    const instagram = await screen.findByRole('link', { name: 'Instagram' });
+    instagram.addEventListener('click', (event) => event.preventDefault());
+    await userEvent.click(instagram);
+    expect(named('social_click')).toEqual([{ event: 'social_click', link_label: 'Instagram', link_url: 'https://instagram.com/crumb' }]);
   });
 });

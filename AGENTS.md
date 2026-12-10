@@ -90,7 +90,7 @@ docs/             BUILD_PLAN.md, spec/, DECISIONS.md, BACKLOG.md, GLOSSARY.md, S
 - Prints are always black on white, whatever the theme.
 
 ## Security standards
-- Customer data never leaves the baker's Google account. No shared server, database or analytics.
+- Customer data never leaves the baker's Google account. No shared server or database. The only analytics is the owner's Google Tag Manager on customer pages, never the admin, and it never gets customer details (D-206, `src/analytics.ts`).
 - Let React escape text. `dangerouslySetInnerHTML` only in `RecipePreview`, after DOMPurify.
 - Sheet values starting with `=`, `+`, `-` or `@` get an apostrophe prefix (formula injection).
 - Only call shop URLs of the exact form `https://script.google.com/macros/s/ID/exec` with a validated shop ID. The only other addresses are the published menu copy from `publishedMenuUrl` (D-149) and, in the admin, Firebase sign-in at `identitytoolkit.googleapis.com` and `securetoken.googleapis.com` with the validated public Web API key (D-168), and Firestore `documents:batchGet` for the validated project with the device's Firebase pass (D-169).

@@ -359,6 +359,32 @@ From then on, every save in the app and every new order refreshes the copy (it w
 - **The storefront still waits:** check the GitHub variable is the Project ID (not the name) and that the site was rebuilt.
 - **To turn it off:** delete the `FIREBASE_PROJECT_ID` GitHub variable and rebuild. Customers go back to waiting for the live menu.
 
+### 🔧 See what customers do in Google Analytics (free)
+
+Customer pages (the storefront, checkout and invoice) load your Google Tag Manager container `GTM-WMMJW5J6` (D-206). The admin never does. The site sends these events, with goods, amounts and payment methods only, never names, contacts, addresses, notes or invoice links:
+
+| Event | When |
+| --- | --- |
+| `view_item` | A customer opens a good |
+| `add_to_cart` | They tap **Add to order** |
+| `remove_from_cart` | They remove a good or cancel the cart (`removed_by`: `cart` or `cancel_order`) |
+| `begin_checkout` | They open the checkout page |
+| `checkout_step` | Each checkout step they reach (`step_name`: `day`, `handoff`, `details`, `contact`, `review`) |
+| `purchase` | An order is placed (not test orders); `transaction_id` is the order number |
+| `generate_lead` | A message is sent (`lead_source`: `message_to_order` or `special_request`) |
+| `payment_link_click` | They tap a **Pay with** button (`payment_method`) |
+| `payment_reported` | They tap **I sent payment** and it saves (`payment_method`) |
+| `social_click` | They tap a social link under **Contact** (`link_label`) |
+
+In Tag Manager (`https://tagmanager.google.com/`):
+1. Add a **Google tag** with your GA4 Measurement ID (`G-…`), firing on **Initialization - All Pages**.
+2. Add a **Custom Event** trigger with event name `view_item|add_to_cart|remove_from_cart|begin_checkout|purchase` and **Use regex matching** on.
+3. Add a **Google Analytics: GA4 Event** tag with **Event Name** `{{Event}}`, under **More settings > Ecommerce** tick **Send Ecommerce data** (source: Data Layer), and fire it on that trigger.
+4. Add another **Custom Event** trigger for `checkout_step|generate_lead|payment_link_click|payment_reported|social_click` (regex on), and a GA4 Event tag with **Event Name** `{{Event}}`. Under **Event Parameters**, add each name from the table (like `step_name`, `payment_method`, `link_label`) with a **Data Layer Variable** of the same name.
+5. Click **Preview**, open the storefront, and check the events show up. Then click **Submit** to publish.
+
+In Google Analytics, register `step_name`, `lead_source`, `payment_method` and `link_label` under **Admin > Custom definitions** so reports can show them. **Reports > Monetization > Ecommerce purchases** shows the most viewed and added goods. For checkout drop-off, use **Explore > Funnel exploration** with the steps `begin_checkout`, `checkout_step` for each `step_name`, then `purchase`.
+
 ### 🔧 Let admin devices sign in to Firebase (free, optional)
 
 This gets your admin ready to load straight from Firebase in a later update, instead of waiting about 3 seconds for the shop script each time. Do **Make the storefront load fast** first. Nothing looks different yet, and you don't sign in again: each signed-in phone or computer quietly gets its own Firebase sign-in, and the shop script adds it to a private list. Only devices on that list can read your shop's data in Firebase, and signing out takes the device off the list (D-168).

@@ -1,4 +1,4 @@
-import { useRef, useState, type Ref } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type Ref } from 'react';
 import {
   Alert,
   Anchor,
@@ -25,9 +25,11 @@ import { formatCents } from '../components/formatMoney';
 import { DEFAULT_PAYMENT_DAYS, paymentDeadline, paymentOverdue } from '../logic/paymentDeadline';
 import { MonthCalendar } from '../components/dates/MonthCalendar';
 import { longDate } from '../components/dates/formatDate';
-import { orderSubmitDataSchema, SUBMIT_LIMITS, type FormQuestion, type OrderSubmitData, type PublicDrop, type StorefrontData } from '../logic/storefrontContracts';
+import { orderSubmitDataSchema, SUBMIT_LIMITS, type FormQuestion, type OrderSubmitData, type PublicDrop, type PublicGood, type StorefrontData } from '../logic/storefrontContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { cartEstimate, cartLines, withOfferedAddOns, type CartItem } from './cart';
+import { cartAnalytics } from './cartAnalytics';
+import { track, trackEcommerce } from '../analytics';
 import {
   askedQuestions,
   calendarFile,
@@ -286,6 +288,15 @@ function QuestionInput({ question, value, onChange }: { question: FormQuestion; 
   }
 }
 
+/** Tells Google Analytics a checkout started and which step the customer reached, to see where people stop (D-206). */
+function useCheckoutTracking(step: RequestStep, stepIndex: number, orderKind: 'drop' | 'menu', cart: CartItem[], goods: PublicGood[]) {
+  const beginCheckout = useEffectEvent((kind: 'drop' | 'menu') => trackEcommerce('begin_checkout', cartAnalytics(cart, goods), { order_kind: kind }));
+  useEffect(() => beginCheckout(orderKind), [orderKind]);
+  useEffect(() => {
+    track('checkout_step', { step_name: step, step_number: stepIndex + 1, order_kind: orderKind });
+  }, [step, stepIndex, orderKind]);
+}
+
 function RequestForm({
   shopId,
   data,
@@ -321,6 +332,8 @@ function RequestForm({
   const [month, setMonth] = useState(ordering.today.slice(0, 7));
   const [problem, setProblem] = useState<string | null>(null);
   const step = steps[stepIndex] ?? 'review';
+  const orderKind = drop ? 'drop' : 'menu';
+  useCheckoutTracking(step, stepIndex, orderKind, cart, goods);
   const set = (changes: Partial<RequestValues>) => setValues((current) => ({ ...current, ...changes }));
 
   const submit = useMutation({
@@ -331,7 +344,14 @@ function RequestForm({
           payload: { ...requestPayload(values, withOfferedAddOns(cart, goods), Date.now() - startedAt, customizable, drop?.dropId), testCode: readTestCode() ?? undefined },
         })
       ).data,
-    onSuccess: (result) => onSent(result, values),
+    onSuccess: (result) => {
+      // Test orders and quietly dropped spam (no order number) aren't real sales.
+      if (result.orderNumber && !readTestCode()) {
+        const sold = cartAnalytics(cart, goods);
+        trackEcommerce('purchase', { ...sold, valueCents: result.total ?? sold.valueCents, transactionId: result.orderNumber }, { order_kind: orderKind });
+      }
+      onSent(result, values);
+    },
     onError: (failure) => {
       onFailure();
       if (failure instanceof ApiError && (failure.code === 'CONFLICT' || failure.code === 'UNAVAILABLE_DATE')) {
@@ -592,7 +612,7 @@ function RequestForm({
           )}
         </Group>
         <Text size="xs" c="dimmed">
-          We collect only what’s on this form, to make and hand over your order. It’s kept in the baker’s own Google account.
+          We collect only what’s on this form, to make and hand over your order. It’s kept in the baker’s own Google account. Google Analytics counts page visits, never your name or contact details.
         </Text>
       </Stack>
     </Stack>

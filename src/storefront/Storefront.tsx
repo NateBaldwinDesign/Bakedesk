@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import {
   Accordion,
   Divider,
@@ -27,6 +27,9 @@ import { DropHero, dropDates } from './DropHero';
 import { RequestBar } from './RequestBar';
 import { useCart } from './useCart';
 import { addToCart, addToDropCart } from './cart';
+import { cartAnalytics } from './cartAnalytics';
+import { analyticsItem, track, trackEcommerce } from '../analytics';
+import { unitPrice } from '../logic/totals';
 import { GoodCard, useGoodLink } from './GoodCard';
 import { iconKindOf } from './goodLabels';
 import type { GoodChoice } from './GoodSheet';
@@ -341,7 +344,13 @@ function Contact({ shop }: { shop: StorefrontData['shop'] }) {
     <Section id={SECTION_IDS.contact} title="Contact" eyebrow="Say hello">
       <Stack gap="xs">
         {shop.socialLinks.map((link) => (
-          <Anchor key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">
+          <Anchor
+            key={link.url}
+            href={link.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => track('social_click', { link_label: link.label, link_url: link.url })}
+          >
             {link.label}
           </Anchor>
         ))}
@@ -356,7 +365,8 @@ function FooterLine({ name, component }: { name: string; component?: 'footer' })
       <Text size="sm" c="dimmed" className={classes.wrap}>
         © {new Date().getFullYear()} {name}
       </Text>
-      <Anchor component={Link} to="/admin" size="sm">
+      {/* A full page load, so the customer pages' Google tag never runs in the admin (D-206). */}
+      <Anchor component={Link} to="/admin" reloadDocument size="sm">
         Baker sign-in
       </Anchor>
     </Group>
@@ -486,6 +496,23 @@ function chooseGood(data: StorefrontData, shown: { goodId: string; dropId: strin
   return good ? { good, drop } : null;
 }
 
+/** Tells Google Analytics which good a customer opened (D-206). */
+function useTrackViewItem(data: StorefrontData | undefined, shown: { goodId: string; dropId: string | null; inPersonOnly: boolean } | null) {
+  const choice = data && shown ? chooseGood(data, shown) : null;
+  const viewed = choice ? `${choice.drop?.dropId ?? ''}/${choice.good.goodId}` : '';
+  const viewItem = useEffectEvent(() => {
+    if (!choice) return;
+    const price = unitPrice(choice.good);
+    trackEcommerce('view_item', {
+      items: [analyticsItem({ good: choice.good, qty: 1, unitPrice: price })],
+      ...(price === null ? {} : { valueCents: price }),
+    });
+  });
+  useEffect(() => {
+    if (viewed) viewItem();
+  }, [viewed]);
+}
+
 /** The storefront's content (plan Section 10.1). Sections with nothing to show are hidden. */
 export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackName: string }) {
   const { data, error, isPending, refetch, isFetching } = useStorefront(shopId);
@@ -498,6 +525,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   useDecorParallax();
   const goodLink = useGoodLink();
   const sheet = useGoodSheet();
+  useTrackViewItem(data, sheet.shown);
   const farmstandOpen = useFarmstandOpen(data?.farmstand?.openUntil ?? '');
   const testLinkGone = useTestMode().expired;
 
@@ -591,6 +619,8 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
         opened={sheet.opened}
         onClose={sheet.close}
         onAdd={(item, { drop: itsDrop }) => {
+          const added = cartAnalytics([item], itsDrop ? itsDrop.goods : data.goods);
+          trackEcommerce('add_to_cart', added, { order_kind: itsDrop ? 'drop' : 'menu' });
           if (itsDrop) setDropCart((current) => addToDropCart(data.drops ?? [], current, item));
           else setCart((current) => addToCart(current, item));
           sheet.close();

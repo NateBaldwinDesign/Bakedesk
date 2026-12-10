@@ -314,6 +314,8 @@ describe('Customer order page (P5-T03)', () => {
     await user.type(screen.getByLabelText('Note (optional)'), 'Sent from Ada L');
     await user.click(screen.getByRole('button', { name: 'Let them know' }));
     expect(await screen.findByText('We’re waiting for Crumb & Co to confirm your payment.')).toBeInTheDocument();
+    expect(window.dataLayer).toContainEqual({ event: 'payment_reported', payment_method: 'venmo' });
+    expect(JSON.stringify(window.dataLayer)).not.toContain(TOKEN);
     expect(sentRequests(mock).at(-1)).toMatchObject({
       action: 'invoice.markSent',
       payload: { token: TOKEN, method: 'venmo', note: 'Sent from Ada L' },

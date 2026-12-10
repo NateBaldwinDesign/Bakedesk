@@ -70,6 +70,7 @@ describe('Special request', () => {
     expect(mock).toHaveBeenCalledTimes(1);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    delete window.dataLayer;
     await act(async () => finish(Response.json({
       ...(result === 'success' ? ok({ sent: true }) : fail('RATE_LIMITED', 'Please wait a minute before trying again.')),
       version: '0.2.0', serverTime: '2026-11-30T12:00:00Z',
@@ -78,8 +79,10 @@ describe('Special request', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Special request' }));
     if (result === 'success') {
       expect(await screen.findByText('Request sent')).toBeInTheDocument();
+      expect(window.dataLayer).toEqual([{ event: 'generate_lead', lead_source: 'special_request' }]);
     } else {
       expect(await screen.findByRole('alert')).toHaveTextContent('Please wait a minute');
+      expect(window.dataLayer).toBeUndefined();
       expect(screen.getByRole('textbox', { name: 'Your name' })).toHaveValue('Ada Baker');
       expect(screen.getByRole('textbox', { name: 'What are you looking for?' })).toHaveValue('A cake for our celebration');
     }

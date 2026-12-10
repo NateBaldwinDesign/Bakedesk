@@ -10,6 +10,7 @@ import { ApiError, callShop } from '../api/client';
 import { MESSAGE_MAX, messageSendDataSchema, messageSendPayload } from '../logic/messageContracts';
 import { SUBMIT_LIMITS } from '../logic/storefrontContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
+import { track } from '../analytics';
 import classes from './Storefront.module.css';
 
 function customerMessage(failure: unknown): string {
@@ -26,6 +27,7 @@ export function MessageForm({ shopId, goodId, goodName }: { shopId: string; good
 
   const send = useMutation({
     mutationFn: async (payload: unknown) => (await callShop(shopId, 'message.send', { schema: messageSendDataSchema, payload })).data,
+    onSuccess: () => track('generate_lead', { lead_source: 'message_to_order', item_id: goodId, item_name: goodName }),
     onError: (failure) => setProblem(customerMessage(failure)),
   });
 
@@ -79,7 +81,7 @@ export function MessageForm({ shopId, goodId, goodName }: { shopId: string; good
         Send message
       </Button>
       <Text size="xs" c="dimmed">
-        Add an email or a phone number. The baker uses them only to reply to this message. It’s kept in the baker’s own Google account.
+        Add an email or a phone number. The baker uses them only to reply to this message. It’s kept in the baker’s own Google account. Google Analytics counts page visits, never your name or contact details.
       </Text>
     </Stack>
   );

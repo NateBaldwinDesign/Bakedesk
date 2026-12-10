@@ -448,6 +448,35 @@ describe('RequestPage (P5-T01 part 3)', () => {
   });
 });
 
+describe('RequestPage Google Analytics events (D-206)', () => {
+  const named = (event: string) => (window.dataLayer ?? []).filter((entry) => (entry as { event?: string }).event === event);
+
+  it('records the checkout start, each step reached, the sale and a payment link, with no customer details', async () => {
+    delete window.dataLayer;
+    open(shop(), ok({ orderNumber: '1042', total: 6000, orderToken: TOKEN }));
+    await fillIn();
+    expect(named('begin_checkout')).toEqual([
+      { event: 'begin_checkout', order_kind: 'menu', ecommerce: { currency: 'USD', value: 60, items: [{ item_id: 'pie', item_name: 'Apple Pie', price: 30, quantity: 2 }] } },
+    ]);
+    expect(named('checkout_step').map((entry) => (entry as { step_name: string }).step_name)).toEqual(['day', 'handoff', 'details', 'contact', 'review']);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
+    const prompt = await screen.findByRole('dialog', { name: 'Payment required' });
+    expect(named('purchase')).toEqual([
+      {
+        event: 'purchase',
+        order_kind: 'menu',
+        ecommerce: { currency: 'USD', value: 60, transaction_id: '1042', items: [{ item_id: 'pie', item_name: 'Apple Pie', price: 30, quantity: 2 }] },
+      },
+    ]);
+    const venmo = await within(prompt).findByRole('link', { name: 'Pay with Venmo' });
+    venmo.addEventListener('click', (event) => event.preventDefault());
+    await userEvent.click(venmo);
+    expect(named('payment_link_click')).toEqual([{ event: 'payment_link_click', payment_method: 'venmo' }]);
+    expect(JSON.stringify(window.dataLayer)).not.toMatch(/Ada|ada@example\.com|9 Elm Rd|KKKK/);
+  });
+});
+
 describe('RequestPage add-ons (ADDON-01)', () => {
   it.each([
     ['light', undefined],

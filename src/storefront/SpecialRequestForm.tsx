@@ -8,6 +8,7 @@ import { BakeryLoader } from '../components/BakeryLoader';
 import { MESSAGE_MAX, messageSendDataSchema, messageSendPayload, type MessageSendInput } from '../logic/messageContracts';
 import { SUBMIT_LIMITS } from '../logic/storefrontContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
+import { track } from '../analytics';
 import classes from './Storefront.module.css';
 
 type RequestValues = Pick<MessageSendInput, 'name' | 'email' | 'phone' | 'message' | 'website'>;
@@ -44,6 +45,7 @@ export function SpecialRequestForm({ shopId, opened, onClose }: { shopId: string
       if (!data.sent) throw new ApiError('BAD_RESPONSE');
       return data;
     },
+    onSuccess: () => track('generate_lead', { lead_source: 'special_request' }),
     onError: (failure) => setProblem(customerMessage(failure)),
     onSettled: () => { submitting.current = false; },
   });
@@ -98,7 +100,7 @@ export function SpecialRequestForm({ shopId, opened, onClose }: { shopId: string
                 <Button variant="default" onClick={onClose}>Cancel</Button>
                 <Button type="submit" disabled={!online}>{send.isError ? 'Try again' : 'Send request'}</Button>
               </Group>
-              <Text size="xs" c="dimmed">The baker uses your contact details only to reply to your request. It’s kept in the baker’s own Google account.</Text>
+              <Text size="xs" c="dimmed">The baker uses your contact details only to reply to your request. It’s kept in the baker’s own Google account. Google Analytics counts page visits, never your name or contact details.</Text>
             </Stack>
           </form>
         )}

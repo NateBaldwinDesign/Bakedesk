@@ -6,6 +6,8 @@ import type { StorefrontData } from '../logic/storefrontContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { formatCents } from '../components/formatMoney';
 import { cartDrop, cartEstimate, cartLines, type CartItem } from './cart';
+import { cartAnalytics } from './cartAnalytics';
+import { trackEcommerce } from '../analytics';
 import classes from './Storefront.module.css';
 
 const CartSheet = lazy(() => import('./RequestSheets').then((module) => ({ default: module.CartSheet })));
@@ -121,7 +123,12 @@ export function RequestBar({
     };
   }, [height, hasRows]);
 
-  const empty = (kind: Row['kind']) => (kind === 'drop' ? onDropCartChange([]) : onCartChange([]));
+  const empty = (kind: Row['kind']) => {
+    const removed = kind === 'drop' ? cartAnalytics(dropCart, orderDrop?.goods ?? []) : cartAnalytics(cart, data.goods);
+    trackEcommerce('remove_from_cart', removed, { removed_by: 'cancel_order' });
+    if (kind === 'drop') onDropCartChange([]);
+    else onCartChange([]);
+  };
 
   return (
     <>

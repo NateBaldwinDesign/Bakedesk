@@ -8,6 +8,7 @@ import { RouteProgress } from './components/RouteProgress';
 import { StandalonePage } from './components/StandalonePage';
 import { BakeryLoader } from './components/BakeryLoader';
 import { pageTitle } from './siteBrand';
+import { loadGoogleTag } from './analytics';
 
 function Loading() {
   return <BakeryLoader fullScreen name="Loading" />;
@@ -78,6 +79,7 @@ export function RootLayout() {
   const { pathname } = useLocation();
   useEffect(() => {
     document.title = pageTitle(pathname);
+    if (!pathname.startsWith('/admin')) loadGoogleTag();
   }, [pathname]);
   return (
     <>

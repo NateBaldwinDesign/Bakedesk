@@ -733,6 +733,15 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Human check:** after publishing, in iPhone Safari in light and dark mode, check the rendered link, then add a fresh Home Screen shortcut and confirm its opaque background. Existing saved shortcuts may keep their old icon.
 - **Depends on:** none.
 
+### ANALYTICS-01 Google Analytics events on customer pages ✅ Done locally
+- **Goal:** load the owner's Google Tag Manager on the storefront, checkout and invoice (never the admin) and send events for viewed goods, cart adds and removals, checkout steps, purchases, messages, payment links and social links.
+- **Spec files:** D-206.
+- **Skills:** storefront-and-invoice, mantine-ui, security-review, release-and-report.
+- **Files:** `src/analytics.ts` (new), `src/storefront/cartAnalytics.ts` (new), `src/routes.tsx`, storefront, checkout, invoice and payment components, admin links to the storefront; tests; `AGENTS.md`, `docs/SETUP.md`, `docs/DECISIONS.md`.
+- **Acceptance:** the tag loads once on customer pages and never on admin pages; links between them are full page loads; events carry no customer details; test orders aren't purchases.
+- **Human check:** set up the GA4 tags in GTM (`docs/SETUP.md`), then use GTM Preview on iPhone Safari to view a good, add it, check out with a test link, and tap a Pay with button and a social link. Confirm Baker sign-in shows no GTM in Preview.
+- **Depends on:** none.
+
 ### SF-C2-01 Warmer storefront: label fonts, section icons, separators ✅ Done
 - **Goal:** give the storefront more character, from the farm-stand labels, without changing how existing parts lay out.
 - **Spec files:** Section 10.1; D-144, D-145, D-150; the C2 mockup brief.
