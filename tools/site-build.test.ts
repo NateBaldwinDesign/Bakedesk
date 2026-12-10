@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { DEFAULT_SHOP_THEME } from '../src/theme/generated/defaultTheme';
+import { ROUTE_PATHS } from '../src/routePaths';
+import { decodePng } from './build-icons';
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -36,6 +38,17 @@ describe('custom-domain production build', () => {
       });
 
       const html = await readFile(join(outDir, 'index.html'), 'utf8');
+      for (const path of ['', ...ROUTE_PATHS]) {
+        const page = await readFile(join(outDir, path, 'index.html'), 'utf8');
+        const links = [...page.matchAll(/<link\b[^>]*rel="apple-touch-icon"[^>]*>/g)];
+        expect(links, path).toHaveLength(1);
+        expect(links[0]![0], path).toContain('href="/icons/apple-touch-icon-180.png"');
+        expect(links[0]![0], path).toContain('sizes="180x180"');
+        expect(links[0]![0], path).toContain('type="image/png"');
+      }
+      const icon = decodePng(await readFile(join(outDir, 'icons/apple-touch-icon-180.png')));
+      expect([icon.width, icon.height]).toEqual([180, 180]);
+      expect(icon.rgba.filter((_, index) => index % 4 === 3).every((alpha) => alpha === 255)).toBe(true);
       const checkoutHtml = await readFile(join(outDir, 'request/index.html'), 'utf8');
       for (const page of [html, checkoutHtml]) {
         expect(page).toMatch(new RegExp(
