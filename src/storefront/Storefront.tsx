@@ -259,8 +259,8 @@ function Menu({
     <Section id={SECTION_IDS.menu} title="Menu" eyebrow={drop ? 'In this drop' : 'Everything we bake'}>
       <GoodsSearchFilters section="the menu" value={active} onChange={setFilter} options={options} count={shownCount} />
       {shown.map((section) => (
-        <Stack key={section.categoryId || 'more'} gap="xs" mt="md">
-          {sections.length > 1 && <Title order={3}>{section.name}</Title>}
+        <Stack key={section.categoryId || 'more'} gap="xs">
+          {sections.length > 1 && <Title order={3} mt="lg">{section.name}</Title>}
           {section.description && <Prose>{section.description}</Prose>}
           <Box className={classes.goodGrid} mt="xs">
             {section.goods.map((good) => (
