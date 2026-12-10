@@ -239,7 +239,12 @@
   font-variation-settings: 'SOFT' 60, 'WONK' 0;
   font-size: 1.125rem;
   line-height: 1.25;
+  text-transform: capitalize;
   overflow-wrap: anywhere;
+}
+
+.goodTitle {
+  text-transform: capitalize;
 }
 
 .goodPrice {

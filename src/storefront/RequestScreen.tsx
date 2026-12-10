@@ -511,14 +511,14 @@ function RequestForm({
           <Stack gap="xs" component="ul" className={classes.plainList}>
             {lines.flatMap((line) => [
               <Group key={line.index} component="li" justify="space-between" wrap="nowrap" align="flex-start">
-                <Text className={classes.wrap}>
+                <Text className={`${classes.wrap} ${classes.goodTitle}`}>
                   {line.qty} × {line.name}
                 </Text>
                 <Text>{line.lineTotal === null ? 'Price set by the baker' : formatCents(line.lineTotal)}</Text>
               </Group>,
               ...line.addOns.map((addOn) => (
                 <Group key={`${line.index}-${addOn.addOnId}`} component="li" justify="space-between" wrap="nowrap" align="flex-start" pl="lg">
-                  <Text className={classes.wrap}>
+                  <Text className={`${classes.wrap} ${classes.goodTitle}`}>
                     + {line.qty} × {addOn.name}
                   </Text>
                   <Text>{addOn.included ? 'Free gift' : addOn.lineTotal === 0 ? 'Free' : formatCents(addOn.lineTotal)}</Text>

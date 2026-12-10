@@ -23,6 +23,7 @@ export function GoodCard({
   action = 'order',
   to,
   note: noteOverride,
+  soldOut: soldOutOverride,
   children,
 }: {
   good: PublicGood;
@@ -31,6 +32,8 @@ export function GoodCard({
   to?: To;
   /** Replaces the usual note on the photo; null shows none. */
   note?: ReturnType<typeof goodNote>;
+  /** Farmstand stock is separate from online-order stock. */
+  soldOut?: boolean;
   children?: ReactNode;
 }) {
   const note = noteOverride === undefined ? goodNote(good, action) : noteOverride;
@@ -39,7 +42,7 @@ export function GoodCard({
       {note.label}
     </Badge>
   );
-  const faded = action === 'sold_out' || soldOut(good);
+  const faded = soldOutOverride ?? (action === 'sold_out' || soldOut(good));
   const card = (
     <>
       <Card.Section className={classes.goodPhoto}>

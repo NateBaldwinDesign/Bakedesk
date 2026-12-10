@@ -12,6 +12,7 @@ import { heroFacts } from './StoreHero';
 import { CartSheet } from './RequestSheets';
 import { RequestBar } from './RequestBar';
 import { writeSessionJson } from '../storage';
+import classes from './Storefront.module.css';
 
 const SHOP = `AKfycb${'s'.repeat(60)}`;
 const LONG = 'Extraordinarily '.repeat(12).trim();
@@ -1692,6 +1693,39 @@ describe('Farmstand on the storefront (FS-03)', () => {
     expect(within(stand).getAllByRole('link')).toHaveLength(5);
     expect(within(stand).queryByRole('button')).toBeNull();
     expect(within(stand).getAllByText('View item')).toHaveLength(5);
+  });
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('fades only Farmstand sold-out photos using Farmstand stock (%s mode)', async (colorScheme, accent) => {
+    const data = standShop();
+    const items = data.farmstand!.items;
+    items[0]!.good = { ...items[0]!.good, stockMode: 'total', stockLeft: 0 };
+    items[2]!.good = { ...items[2]!.good, imageUrl: 'https://example.com/honey.jpg' };
+    items[3]!.good = { ...items[3]!.good, stockMode: 'total', stockLeft: 0 };
+    show(data, { colorScheme, accent });
+    const stand = await screen.findByRole('region', { name: 'Farmstand' });
+    const honey = await within(stand).findByRole('link', { name: /Honey/ });
+    const emptyCount = within(stand).getByRole('link', { name: new RegExp(LONG) });
+    for (const card of [honey, emptyCount]) {
+      const photo = card.querySelector('[data-sold-out]');
+      expect(photo).toHaveClass(classes.soldOutPhoto);
+      expect(photo).not.toContainElement(within(card).getByText('Sold out'));
+      expect(photo?.parentElement).toContainElement(within(card).getByText('Sold out'));
+      expect(card).not.toHaveClass(classes.soldOutPhoto);
+    }
+    expect(honey.querySelector('[data-sold-out]')).toContainElement(within(honey).getByRole('img', { name: 'Honey' }));
+    expect(emptyCount.querySelector('[data-sold-out] svg')).toBeInTheDocument();
+    for (const name of ['Sourdough', 'Eggs', 'Jam']) {
+      const card = within(stand).getByRole('link', { name: new RegExp(name) });
+      expect(card.querySelector('[data-sold-out]')).toBeNull();
+      expect(card.querySelector(`.${classes.soldOutPhoto}`)).toBeNull();
+    }
+    await userEvent.click(honey);
+    const panel = await screen.findByRole('dialog', { name: 'Honey' });
+    expect(within(panel).getByRole('img', { name: 'Honey' }).closest(`.${classes.soldOutPhoto}`)).toBeNull();
+    expect(within(panel).getByText('Available in person only')).toBeInTheDocument();
   });
 
   it.each([

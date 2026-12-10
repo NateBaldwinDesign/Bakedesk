@@ -24,6 +24,7 @@ import { saveShopTheme, useDropTheme } from '../theme/ShopThemeProvider';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { BakeryLoader } from '../components/BakeryLoader';
 import { invoiceKey, invoiceQueryOptions } from './invoiceApi';
+import classes from '../storefront/Storefront.module.css';
 
 const CheckoutPaymentPrompt = lazy(async () => ({
   default: (await import('../components/CheckoutPaymentPrompt')).CheckoutPaymentPrompt,
@@ -95,10 +96,10 @@ function useOrderAction(shopId: string, token: string, action: 'invoice.cancel')
   });
 }
 
-function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+function Row({ label, value, strong = false, labelClassName }: { label: ReactNode; value: string; strong?: boolean; labelClassName?: string }) {
   return (
     <Group justify="space-between" wrap="nowrap" align="flex-start">
-      <Text fw={strong ? 700 : undefined} style={{ overflowWrap: 'anywhere' }}>
+      <Text fw={strong ? 700 : undefined} className={labelClassName} style={{ overflowWrap: 'anywhere' }}>
         {label}
       </Text>
       <Text fw={strong ? 700 : undefined} style={{ whiteSpace: 'nowrap' }}>
@@ -120,7 +121,7 @@ function Items({ invoice }: { invoice: InvoiceData }) {
         .flatMap((group) => [group.line, ...group.addOns])
         .map((line, index) => (
         <Stack key={`${line.goodName}-${index}`} gap={0} pl={isAddOnLine(line) ? 'lg' : undefined}>
-          <Row label={`${isAddOnLine(line) ? '+ ' : ''}${line.qty} × ${line.goodName}${line.variant ? ` (${line.variant})` : ''}`} value={money(line.lineTotal)} />
+          <Row label={`${isAddOnLine(line) ? '+ ' : ''}${line.qty} × ${line.goodName}${line.variant ? ` (${line.variant})` : ''}`} value={money(line.lineTotal)} labelClassName={classes.goodTitle} />
           {line.itemNote && (
             <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
               {line.itemNote}

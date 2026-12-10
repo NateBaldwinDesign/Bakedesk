@@ -70,6 +70,7 @@ export default function FarmstandBody({
               iconKind={iconKindOf(item.good, categories)}
               to={goodLink(item.good.goodId, undefined, true)}
               note={note && { label: note.label, tone: NOTE_TONE[note.kind] }}
+              soldOut={note?.kind === 'soldOut'}
             >
               <Badge variant="light" className={classes.inPersonBadge}>
                 Buy in person only

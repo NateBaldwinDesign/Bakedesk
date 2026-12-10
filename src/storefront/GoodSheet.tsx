@@ -66,7 +66,7 @@ function AddOnRow({ addOn, onOpen, priced, children }: { addOn: PublicAddOn; onO
             <GoodPhotoStandIn kind={goodIconKind('', addOn.name)} iconSize={28} w={56} h={56} flex="none" className={classes.thumbStandIn} />
           )}
           <Stack gap={0} className={classes.boxItemName}>
-            <Text fw={600} inherit>
+            <Text fw={600} inherit className={classes.goodTitle}>
               {addOn.name}
             </Text>
             {priced && (
@@ -192,7 +192,7 @@ function BoxContents({ items, onOpen }: { items: readonly BoxItem[]; onOpen: (go
             ) : (
               <GoodPhotoStandIn kind={goodIconKind('', item.name)} iconSize={28} w={56} h={56} flex="none" className={classes.thumbStandIn} />
             )}
-            <Text fw={600} className={classes.boxItemName}>
+            <Text fw={600} className={`${classes.boxItemName} ${classes.goodTitle}`}>
               {item.qty} {item.name}
             </Text>
             <IconChevronRight size={20} aria-hidden />
@@ -333,7 +333,7 @@ function GoodPanel({
       <SidePanel
         opened={opened}
         onClose={onClose}
-        title={addOnPreview.name}
+        title={<span className={classes.goodTitle}>{addOnPreview.name}</span>}
         footer={
           <Button onClick={() => setPreviewId(null)} fullWidth size="lg" variant="default" leftSection={<IconArrowLeft size={20} aria-hidden />}>
             {backLabel}
@@ -350,7 +350,7 @@ function GoodPanel({
       <SidePanel
         opened={opened}
         onClose={onClose}
-        title={preview.name}
+        title={<span className={classes.goodTitle}>{preview.name}</span>}
         footer={
           <Button onClick={() => setPreviewId(null)} fullWidth size="lg" variant="default" leftSection={<IconArrowLeft size={20} aria-hidden />}>
             Back to box
@@ -370,7 +370,7 @@ function GoodPanel({
   );
 
   return (
-    <SidePanel opened={opened} onClose={onClose} title={good.name} footer={footer}>
+    <SidePanel opened={opened} onClose={onClose} title={<span className={classes.goodTitle}>{good.name}</span>} footer={footer}>
       <Stack gap="section">
         <Stack gap="md">
           <GoodPhotoGallery name={good.name} urls={good.imageUrls ?? (good.imageUrl ? [good.imageUrl] : [])} kind={iconKindOf(good, data.categories)} />

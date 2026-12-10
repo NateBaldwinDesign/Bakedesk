@@ -118,7 +118,7 @@ export function CartSheet({
                     <Image src={photoAtWidth(line.good.imageUrl, PHOTO_WIDTH.thumb)} alt="" w={56} h={56} fit="cover" radius="sm" flex="none" loading="lazy" />
                   )}
                   <Stack gap={2} miw={0} flex={1}>
-                    <Text fw={600} className={classes.wrap}>
+                    <Text fw={600} className={`${classes.wrap} ${classes.goodTitle}`}>
                       {line.name}
                     </Text>
                     {line.itemNote && (
@@ -132,7 +132,7 @@ export function CartSheet({
                     {line.addOns.length > 0 && (
                       <Stack gap={0} component="ul" aria-label={`Add-ons for ${line.name}`} className={classes.plainList}>
                         {line.addOns.map((addOn) => (
-                          <Text key={addOn.addOnId} component="li" size="sm" className={classes.wrap}>
+                          <Text key={addOn.addOnId} component="li" size="sm" className={`${classes.wrap} ${classes.goodTitle}`}>
                             + {addOn.name} · {addOn.included ? 'Free gift' : addOn.lineTotal === 0 ? 'Free' : formatCents(addOn.lineTotal)}
                           </Text>
                         ))}
