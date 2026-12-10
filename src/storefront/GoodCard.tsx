@@ -4,7 +4,7 @@ import { Link, useSearchParams, type To } from 'react-router';
 import type { PublicGood } from '../logic/storefrontContracts';
 import type { GoodAction } from './goodAction';
 import { STATUS_COLOR } from '../theme/shopTheme';
-import { goodNote, priceLabel } from './goodLabels';
+import { goodNote, priceLabel, soldOut } from './goodLabels';
 import classes from './Storefront.module.css';
 import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
 import { GoodPhotoStandIn } from '../components/GoodPhotoStandIn';
@@ -39,10 +39,12 @@ export function GoodCard({
       {note.label}
     </Badge>
   );
+  const faded = action === 'sold_out' || soldOut(good);
   const card = (
     <>
       <Card.Section className={classes.goodPhoto}>
-        <AspectRatio ratio={1}>
+        {/* Only the photo fades when sold out; the badge sits beside it so it stays fully opaque (SF-SOLDOUT-01). */}
+        <AspectRatio ratio={1} className={faded ? classes.soldOutPhoto : undefined} data-sold-out={faded || undefined}>
           {good.imageUrl ? (
             <Image src={photoAtWidth(good.imageUrl, PHOTO_WIDTH.card)} alt={good.name} loading="lazy" />
           ) : (

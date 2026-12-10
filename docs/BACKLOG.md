@@ -34,6 +34,13 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### SF-SOLDOUT-01 Fade sold-out photos on menu cards - done
+- **Goal:** make sold-out goods easy to spot on the storefront.
+- **Skills:** mantine-ui, release-and-report.
+- **Files:** `src/storefront/GoodCard.tsx`, `Storefront.module.css`, `Storefront.test.tsx`.
+- **Acceptance met:** a sold-out card's photo (or stand-in icon) shows at 50% opacity; the **Sold out** badge stays fully opaque. The good panel's photo is unchanged.
+- **Human check:** on iPhone, in light and dark mode, check a sold-out card on the Menu, a drop and the farmstand.
+
 ### INBOX-ARCHIVE-01 Archive messages and reviews before deleting - done
 - **Goal:** tidy Inbox without immediately losing messages or reviews.
 - **Spec files:** Sections 4, 5, 6, 8, 11 and 14; D-198.

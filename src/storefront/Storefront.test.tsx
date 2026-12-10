@@ -220,6 +220,10 @@ describe('Storefront (P5-T01)', () => {
     expect(within(menu).getByText('Starting at $30.00')).toBeInTheDocument();
     expect(within(menu).getByText('Only 2 left')).toBeInTheDocument();
     expect(within(menu).getByText('Sold out')).toBeInTheDocument();
+    const faded = menu.querySelectorAll('[data-sold-out]');
+    expect(faded).toHaveLength(1);
+    expect(faded[0]).not.toContainElement(within(menu).getByText('Sold out'));
+    expect(faded[0]?.parentElement).toContainElement(within(menu).getByText('Sold out'));
     expect(within(menu).getByText('Ask the baker')).toBeInTheDocument();
     expect(within(menu).getByText(LONG)).toBeInTheDocument();
 

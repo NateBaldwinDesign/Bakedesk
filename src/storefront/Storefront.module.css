@@ -187,6 +187,10 @@
   margin-top: calc(var(--card-padding) * -1);
 }
 
+.soldOutPhoto {
+  opacity: 0.5;
+}
+
 /* Featured, Menu and drop goods: one per row on phones, two above 556 px, three above 840 px. */
 .goodGrid {
   display: grid;
