@@ -1,5 +1,10 @@
 # Changelog
 
+## Site update: static iPhone Home Screen icon
+
+- Every page keeps the opaque 180x180 PNG Home Screen icon, including after JavaScript loads. Uploaded shop logos still change the browser tab icon, but no longer generate a JPEG data URI for the Home Screen icon (BRAND-03, D-205).
+- Site-only update: no shop script redeployment is needed. After the site is published, add a fresh Home Screen shortcut to check the new icon; existing shortcuts may retain their old icon.
+
 ## Shop script 0.97.0 and site update
 
 - **Photos beside goods in admin orders.** New and edited orders show each good's cover photo on the left, like the Drop editor, with the existing placeholder when there is no photo. Goods with saved options have a required dropdown on new lines; existing choices and prices stay until deliberately changed (ADMIN-ORDER-GOODS-01).

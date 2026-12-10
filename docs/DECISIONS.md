@@ -1472,6 +1472,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Date:** 2026-12-07
 
 ## D-153 The Home Screen icon is drawn from the uploaded logo (BRAND-02)
+- **Superseded:** D-205 removes runtime Home Screen icon generation at the owner's request. Uploaded logos still replace the tab icon.
 - **Context:** The storefront pointed the iPhone Home Screen icon at the logo's Drive link. That link redirects to Google's image server, and the logo is a see-through PNG, so iPhone saved a blank icon.
 - **Decision:** the browser loads the logo straight from Google's image server (`lh3.googleusercontent.com`, which allows pages to read it), draws it centered on a 180 px square in the default light background (the same size and margin as the built-in icon), and uses that PNG as the Home Screen icon. The tab icon still uses the Drive link. If drawing fails, the built-in icon from `brand/icon-source.png` stays.
 - **Limits:** the installed-app icon on Android and desktop comes from the web app manifest, which is fixed when the site is built, so it stays the built-in round logo.
@@ -1741,4 +1742,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Diagnosis:** regressions saving options through the real goods handler, parsing the editor response, reading the Firestore copy and selecting/saving through the UI all pass. The reported missing dropdown was not reproduced in the current source; do not infer a live script or data cause without evidence. The setup guide lists the existing-version and saved-options checks.
 - **Safety and release:** script 0.97.0; minimum stays 0.96.0 because older replies remain compatible. No new action, sign-in change, package or service. Customer HTML is escaped by the existing email builder. No live shop, browser or email operation was performed.
 - **Date:** 2026-12-09
+
+## D-205 Use the static opaque Apple touch icon on every page (BRAND-03)
+- **Cause:** `useShopIcon` loaded the uploaded shop logo, drew a canvas and called `toDataURL('image/jpeg', 0.92)`, then replaced every `apple-touch-icon` href. Its comment described PNG output, but the actual output was a JPEG data URI. This explains why inspecting `dist` alone did not reveal the live href.
+- **Owner choice:** remove that override rather than generating another runtime icon. Keep uploaded-logo favicon updates and cleanup unchanged. This supersedes the Home Screen portions of D-153 and SF-01.
+- **Static asset:** `index.html` uses `%BASE_URL%icons/apple-touch-icon-180.png` with `sizes="180x180"` and `type="image/png"`. Vite resolves the deployment base before copying the HTML to nested routes. The existing generator already composites the logo onto the default light off-white background and exports opaque RGB PNG pixels; no image regeneration or theme change is needed.
+- **Evidence:** regressions check logo changes/removal, favicon preservation, every generated route's link and all alpha values in the actual 180x180 PNG. Local browser inspection after React renders, including exercising the actual hook with a local logo fixture, confirms the static href remains.
+- **Release:** site-only change. No script update, package, service, permission or shop-data change. No live deployment or real-device install was performed; existing iPhone shortcuts may retain their cached icon.
 
