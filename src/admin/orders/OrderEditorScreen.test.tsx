@@ -5,7 +5,8 @@ import { notifications } from '@mantine/notifications';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { renderWithProviders } from '../../../tests/renderWithProviders';
 import { fail, ok, SESSION_TOKEN, sentRequests, stubShop, type FakeReply } from '../../../tests/fakeShop';
-import type { EditorData, OrderDetail } from '../../logic/orderContracts';
+import { editorDataSchema, type EditorData, type OrderDetail } from '../../logic/orderContracts';
+import { signedInShop } from '../../../apps-script/src/testEnv';
 import { saveSessionToken } from '../auth/session';
 import { saveQueue } from '../sync/saveQueue';
 import { OrderEditorScreen } from './OrderEditorScreen';
@@ -106,17 +107,54 @@ afterEach(() => {
 });
 
 describe('OrderEditorScreen', () => {
-  it('requires an option when the baker adds a new good line', async () => {
+  it.each(['light', 'dark'] as const)('shows photos and requires explicit options on separate new lines (%s)', async (colorScheme) => {
     const editor = editorData();
-    editor.goods[0] = { ...editor.goods[0]!, options: ['Round', 'Square'] };
-    const shop = stubShop({ 'orders.editorData': ok(editor), 'drops.list': dropsList });
-    renderScreen('/admin/orders/new?drop=d1');
+    const { env, call } = await signedInShop();
+    env.tabs.appendRows('Goods', [{ good_id: 'choc', name: 'Chocolate Chip', price: '18' }]);
+    expect(call('goods.save', { good: { goodId: 'choc', name: 'Chocolate Chip', price: 1800, options: ['Round', 'Square'] } }).ok).toBe(true);
+    env.tabs.updateCells('Goods', 0, { image_url: `https://drive.google.com/thumbnail?id=${'a'.repeat(30)}&sz=w1000` });
+    const reply = call('orders.editorData', {});
+    if (!reply.ok) throw new Error(reply.error.message);
+    editor.goods = editorDataSchema.parse(reply.data).goods;
+    const shop = stubShop({
+      'orders.editorData': ok(editor), 'drops.list': dropsList,
+      'orders.save': ok({ saved: true, orderId: 'new1', orderNumber: '2026-0001', warnings: [] }),
+    });
+    renderScreen('/admin/orders/new?drop=d1', { colorScheme, accent: '#2255aa' });
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText(/^Name/, { selector: 'input' }), 'Ada Baker');
     await user.selectOptions(screen.getByLabelText('Add a good'), 'Chocolate Chip');
+    expect(screen.getByRole('img', { name: 'Chocolate Chip' })).toHaveAttribute('src', expect.stringContaining('&sz=w200'));
+    const option = screen.getByRole('combobox', { name: /Option for Chocolate Chip/ });
+    expect(option).toHaveValue('');
     await user.click(screen.getByRole('button', { name: 'Save order' }));
     expect(await screen.findByText('Choose an option.')).toBeInTheDocument();
     expect(sentRequests(shop).some((request) => request.action === 'orders.save')).toBe(false);
+    await user.selectOptions(option, 'Round');
+    await user.selectOptions(screen.getByLabelText('Add a good'), 'Chocolate Chip');
+    const second = screen.getAllByRole('combobox', { name: /Option for Chocolate Chip/ })[1]!;
+    expect(second).toHaveValue('');
+    await user.selectOptions(second, 'Square');
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
+    await waitFor(() => expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).toMatchObject({
+      lines: [
+        expect.objectContaining({ goodId: 'choc', option: 'Round', variant: '' }),
+        expect.objectContaining({ goodId: 'choc', option: 'Square', variant: '' }),
+      ],
+    }));
+  });
+
+  it.each(['good', 'box'] as const)('shows the existing missing-photo placeholder for a %s but not custom items', async (kind) => {
+    const editor = editorData();
+    editor.goods[0] = { ...editor.goods[0]!, kind };
+    stubShop({ 'orders.editorData': ok(editor), 'orders.get': ok(savedOrder) });
+    const { container } = renderScreen('/admin/order/edit?id=o1');
+    await screen.findByRole('button', { name: 'Remove Chocolate Chip' });
+    expect(container.querySelector(`[data-stand-in="${kind === 'box' ? 'box' : 'bakery'}"]`)).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /Option for/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add a custom item' }));
+    expect(container.querySelectorAll('[data-stand-in]')).toHaveLength(1);
+    expect(screen.getByRole('textbox', { name: 'Item name' })).toBeInTheDocument();
   });
 
   it.each(['light', 'dark'] as const)('lets the baker change a saved option without changing the good (%s)', async (colorScheme) => {

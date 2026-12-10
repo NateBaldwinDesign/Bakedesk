@@ -26,6 +26,12 @@ export const goodOptionsCellSchema = z.string().transform((text, ctx) => {
 
 export const optionVariant = (option: string): string => `Option: ${option}`;
 
+export const optionItemName = (name: string, option?: string): string => option ? `${name} (${option})` : name;
+
+/** New options lose only their storage marker; historical choices keep their descriptive labels. */
+export const savedOptionItemName = (name: string, variant: string): string =>
+  optionItemName(name, variant.startsWith('Option: ') ? variant.slice('Option: '.length) : variant);
+
 export function optionProblem(good: { name: string; options?: readonly string[] }, option: string | undefined): string | null {
   const options = good.options ?? [];
   if (!option) return options.length ? `Choose an option for ${good.name}.` : null;

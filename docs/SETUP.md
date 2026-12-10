@@ -85,6 +85,26 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 
 **Updating the script later:**
 
+**Order photos and email option names (script 0.97.0)**
+
+New and edited admin orders show a photo beside each good. A good with saved options shows an option dropdown after you add it to the order. The order-received and updated-invoice emails use names like **Christmas wreath focaccia (Oregano)**, matching checkout.
+
+1. Publish the prepared site update so its script download includes version 0.97.0.
+2. Copy the script using **Getting the script** above, or use the local build described there.
+3. In the shop Sheet, open **Extensions > Apps Script**.
+4. Replace the general code in `shop.gs` (or `Code.gs`) with that copy.
+5. Click **Save**.
+6. Open **Deploy > Manage deployments**.
+7. Select the existing web app.
+8. Click **Edit** (the pencil).
+9. Choose **New version**.
+10. Click **Deploy**, keeping the same web app URL.
+11. Refresh BakeDesk.
+
+No **setup** run or new permission is needed if your shop is already on 0.96.0. Saved choices and prices are not rewritten. Existing scripts remain readable, but the new photos and email wording need this script update.
+
+**Having trouble?** If the option dropdown is still missing, open that good under **Goods**, then open **Sale settings**. Check that **Options** lists its choices and tap **Save good** if you changed them. Return to the order editor and add the good again. Older unused option groups are not restored automatically. If the photo or email wording is still old, check that you deployed a **New version** of the existing web app and refreshed BakeDesk.
+
 **Ingredient suggestions and renaming (script 0.96.0)**
 
 The Ingredient field suggests names after 3 letters, and **Settings > Ingredients** renames or combines ingredient names in every recipe. Follow the same steps as below, using version 0.96.0.

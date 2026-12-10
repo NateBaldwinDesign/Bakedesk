@@ -59,6 +59,11 @@ import { AFTER_SAVE, EditPage } from '../../components/EditPage';
 import { showInstantSaved, showSaved } from '../../components/savedToast';
 import { useSaveOrder } from './OrderActions';
 import { BakeryLoader } from '../../components/BakeryLoader';
+import { DrivePhoto } from '../../components/DrivePhoto';
+import { GoodPhotoStandIn } from '../../components/GoodPhotoStandIn';
+import { PHOTO_WIDTH, photoAtWidth } from '../../logic/drive';
+import { goodIconKind } from '../../logic/goodIcon';
+import classes from './OrderEditorScreen.module.css';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const CUSTOMER_LIST_ID = 'bd-customer-names';
@@ -137,70 +142,89 @@ function ItemLines({ form, editor }: { form: Form; editor: EditorData }) {
         return (
           <Stack key={line.key} gap="xs">
             {index > 0 && <Divider />}
-            <Group justify="space-between" wrap="nowrap" align="flex-start">
-              <Stack gap={0} style={{ minWidth: 0 }}>
-                <Text fw={600} style={wrap}>
-                  {label}
-                </Text>
-                {line.variant !== '' && (
-                  <Text size="sm" c="dimmed" style={wrap}>
-                    {line.option ? `Option: ${line.option}` : line.variant}
+            <Box className={good ? classes.goodLine : undefined}>
+              {good && (
+                <Box className={classes.photo}>
+                  {good.imageUrl ? (
+                    <DrivePhoto
+                      src={photoAtWidth(good.imageUrl, PHOTO_WIDTH.thumb)}
+                      alt={good.name}
+                      loading="lazy"
+                      className={classes.photoFill}
+                      fit="cover"
+                    />
+                  ) : (
+                    <GoodPhotoStandIn kind={goodIconKind('', good.name, good.kind === 'box')} className={classes.photoFill} />
+                  )}
+                </Box>
+              )}
+              <Stack gap="xs" p={good ? 'md' : 0} className={classes.goodSettings}>
+                <Group justify="space-between" wrap="nowrap" align="flex-start">
+                  <Stack gap={0} style={{ minWidth: 0 }}>
+                    <Text fw={600} style={wrap}>
+                      {label}
+                    </Text>
+                    {line.variant !== '' && (
+                      <Text size="sm" c="dimmed" style={wrap}>
+                        {line.option ? `Option: ${line.option}` : line.variant}
+                      </Text>
+                    )}
+                  </Stack>
+                  <ActionIcon
+                    variant="subtle"
+                    color={STATUS_COLOR.error}
+                    size={44}
+                    aria-label={`Remove ${good ? good.name : line.name || 'custom item'}`}
+                    onClick={() => form.removeListItem('lines', index)}
+                  >
+                    <IconTrash aria-hidden size={20} />
+                  </ActionIcon>
+                </Group>
+                {!good && <TextInput label="Item name" maxLength={120} {...form.getInputProps(`lines.${index}.name`)} />}
+                {!!good?.options?.length && (
+                  <NativeSelect
+                    label={`Option for ${good.name}`}
+                    required={!line.variant}
+                    value={line.option ?? ''}
+                    data={[
+                      { value: '', label: line.variant ? `Keep saved: ${line.variant}` : 'Choose an option' },
+                      ...good.options.map((option) => ({ value: option, label: option })),
+                    ]}
+                    onChange={(event) => {
+                      form.setFieldValue(`lines.${index}.option`, event.currentTarget.value || undefined);
+                    }}
+                    error={form.errors[`lines.${index}.option`]}
+                  />
+                )}
+                <NumberInput
+                  label="Quantity"
+                  description={good?.unitLabel ? `Per ${good.unitLabel}` : undefined}
+                  min={good?.minQty ?? 1}
+                  max={good?.maxQty ?? 10_000}
+                  step={good?.qtyStep ?? 1}
+                  allowDecimal={false}
+                  allowNegative={false}
+                  {...form.getInputProps(`lines.${index}.qty`)}
+                />
+                {pricedByHand(good) ? (
+                  <NumberInput
+                    label="Price each"
+                    description="Leave blank if you haven’t priced it yet."
+                    prefix="$"
+                    decimalScale={2}
+                    min={0}
+                    allowNegative={false}
+                    {...form.getInputProps(`lines.${index}.price`)}
+                  />
+                ) : (
+                  <Text size="sm" c="dimmed">
+                    {price === null ? 'Not priced yet' : `${formatCents(price)} each`}
                   </Text>
                 )}
+                {good && <LineAddOns form={form} editor={editor} index={index} />}
+                <TextInput label="Note for this item" maxLength={500} {...form.getInputProps(`lines.${index}.itemNote`)} />
               </Stack>
-              <ActionIcon
-                variant="subtle"
-                color={STATUS_COLOR.error}
-                size={44}
-                aria-label={`Remove ${good ? good.name : line.name || 'custom item'}`}
-                onClick={() => form.removeListItem('lines', index)}
-              >
-                <IconTrash aria-hidden size={20} />
-              </ActionIcon>
-            </Group>
-            {!good && <TextInput label="Item name" maxLength={120} {...form.getInputProps(`lines.${index}.name`)} />}
-            {!!good?.options?.length && (
-              <NativeSelect
-                label={`Option for ${good.name}`}
-                required={!line.variant}
-                value={line.option ?? ''}
-                data={[
-                  { value: '', label: line.variant ? `Keep saved: ${line.variant}` : 'Choose an option' },
-                  ...good.options.map((option) => ({ value: option, label: option })),
-                ]}
-                onChange={(event) => {
-                  form.setFieldValue(`lines.${index}.option`, event.currentTarget.value || undefined);
-                }}
-                error={form.errors[`lines.${index}.option`]}
-              />
-            )}
-            <NumberInput
-              label="Quantity"
-              description={good?.unitLabel ? `Per ${good.unitLabel}` : undefined}
-              min={good?.minQty ?? 1}
-              max={good?.maxQty ?? 10_000}
-              step={good?.qtyStep ?? 1}
-              allowDecimal={false}
-              allowNegative={false}
-              {...form.getInputProps(`lines.${index}.qty`)}
-            />
-            {pricedByHand(good) ? (
-              <NumberInput
-                label="Price each"
-                description="Leave blank if you haven’t priced it yet."
-                prefix="$"
-                decimalScale={2}
-                min={0}
-                allowNegative={false}
-                {...form.getInputProps(`lines.${index}.price`)}
-              />
-            ) : (
-              <Text size="sm" c="dimmed">
-                {price === null ? 'Not priced yet' : `${formatCents(price)} each`}
-              </Text>
-            )}
-            {good && <LineAddOns form={form} editor={editor} index={index} />}
-            <TextInput label="Note for this item" maxLength={500} {...form.getInputProps(`lines.${index}.itemNote`)} />
+            </Box>
           </Stack>
         );
       })}

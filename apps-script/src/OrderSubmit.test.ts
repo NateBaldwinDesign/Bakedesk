@@ -73,7 +73,13 @@ describe('order.submit (P5-T01 part 3)', () => {
       ['Option: Round', '3.00', '1'], ['Option: Square', '3.00', '2'],
     ]);
     expect(reply.invoice?.order.lines.map((line) => line.variant)).toEqual(['Option: Round', 'Option: Square']);
-    expect(env.mailbox.find((mail) => mail.to === 'ada@example.com')?.body).toContain('Option: Square');
+    const email = env.mailbox.find((mail) => mail.to === 'ada@example.com');
+    for (const text of ['1 × Cookies (Round)', '2 × Cookies (Square)']) {
+      expect(email?.body).toContain(text);
+      expect(email?.htmlBody).toContain(text);
+    }
+    expect(email?.body).not.toContain('Option:');
+    expect(email?.htmlBody).not.toContain('Option:');
     const orderId = orders()[0]!.order_id!;
     const detail = call('orders.get', { orderId });
     expect(detail.ok && orderDetailSchema.parse(detail.data).lines.map((line) => line.variant)).toEqual(['Option: Round', 'Option: Square']);

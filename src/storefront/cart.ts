@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import type { PublicAddOn, PublicDrop, PublicGood } from '../logic/storefrontContracts';
 import { unitPrice } from '../logic/totals';
+import { optionItemName } from '../logic/goodOptions';
 import type { QtyRules } from './qtyRules';
 
 export const cartItemSchema = z.object({
@@ -88,7 +89,7 @@ export function cartLines(cart: readonly CartItem[], goods: readonly PublicGood[
       {
         index,
         good,
-        name: item.option ? `${good.name} (${item.option})` : good.name,
+        name: optionItemName(good.name, item.option),
         qty: item.qty,
         itemNote: item.itemNote,
         unitPrice: price,

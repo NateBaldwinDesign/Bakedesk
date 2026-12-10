@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { DateProblem, GoodProblem } from './availability';
 import { availabilityRulesSchema, depositRuleSchema, goodSchema, ORDER_STATUSES, type AvailabilityRules } from './model';
 import { REMINDER_KINDS } from './reminders';
-import { GOOD_STATUSES, MAX_ADDON_OPTIONS } from './goodsContracts';
+import { GOOD_KINDS, GOOD_STATUSES, MAX_ADDON_OPTIONS } from './goodsContracts';
 import { goodOptionSchema } from './goodOptions';
 
 /** The Orders list segments: Requests, Open, Complete and All. */
@@ -173,7 +173,11 @@ export const editorDataSchema = z.object({
   /** Today in the shop's time zone, YYYY-MM-DD. */
   today: z.string(),
   /** Every Active good that is for sale, in Sheet order. */
-  goods: z.array(goodSchema),
+  goods: z.array(goodSchema.extend({
+    /** Presentation metadata is absent from older shop scripts. */
+    imageUrl: z.string().optional(),
+    kind: z.enum(GOOD_KINDS).optional(),
+  })),
   /** Every active adjustment; `autoApply` ones start switched on for a new order. */
   adjustments: z.array(
     z.object({

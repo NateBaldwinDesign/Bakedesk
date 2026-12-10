@@ -4,6 +4,7 @@ import { memoryDocStore, signedInShop } from '../../../apps-script/src/testEnv';
 import { copyTabs, MIRRORED_TABS } from '../../../apps-script/src/Mirror';
 import { SHOP_DATA_PATH } from '../../logic/publishedMenu';
 import { LOCAL_READ_ACTIONS } from './localGate';
+import { editorDataSchema } from '../../logic/orderContracts';
 
 afterEach(() => {
   vi.doUnmock('../../logic/theme');
@@ -45,6 +46,18 @@ const PAYLOADS: Record<string, unknown> = {
 };
 
 describe('device reads (FB-05)', () => {
+  it('retains saved options and photo metadata in the device order editor response', async () => {
+    const { env, call, store } = await seededShop();
+    const goodId = env.tabs.readRows('Goods')[0]!.good_id!;
+    expect(call('goods.save', { good: { goodId, name: 'Chocolate Chip', price: 2400, options: ['Round', 'Square'] } }).ok).toBe(true);
+    const imageUrl = `https://drive.google.com/thumbnail?id=${'a'.repeat(30)}&sz=w1000`;
+    env.tabs.updateCells('Goods', 0, { image_url: imageUrl });
+    copyTabs(env.tabs, store, SHOP_DATA_PATH, MIRRORED_TABS, env.sha256Hex);
+    const { browserEnv, runLocalRead } = await deviceHandlers();
+    const editor = editorDataSchema.parse(runLocalRead('orders.editorData', {}, browserEnv(store, () => env.now())));
+    expect(editor.goods[0]).toMatchObject({ goodId, options: ['Round', 'Square'], imageUrl, kind: 'good' });
+  });
+
   it('lists the same actions in the gate and the handlers, all of them admin reads', async () => {
     const { LOCAL_HANDLERS } = await import('./localReads');
     expect([...LOCAL_READ_ACTIONS].sort()).toEqual(Object.keys(LOCAL_HANDLERS).sort());

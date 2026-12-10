@@ -1734,3 +1734,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Safety and release:** no public action, package, service or schema change. Script and minimum version 0.96.0; paste, save and redeploy at the same URL.
 - **Date:** 2026-12-09
 
+## D-204 Order goods photos and consistent customer option names (ADMIN-ORDER-GOODS-01)
+- **Owner choices:** both new and edited admin orders show each good's photo on the left like the Drop editor. After adding a good with options, a new line requires an explicit dropdown choice; never choose the first option automatically. Order-received and updated-invoice emails use checkout's `Good (Choice)` names.
+- **Display and history:** share a small formatter between checkout and those two email callers. Only the saved `Option: ` marker is removed for display; historical descriptive labels stay. Emails use the saved choice rather than today's catalog. Stored variants, agreed prices, quantities, add-ons, report formatting and owner alerts are unchanged.
+- **Editor data:** only the editor response gains optional cover-photo and good/box-kind metadata. Older replies still parse. Reuse existing Drive photos and placeholders; no uploads, permission changes or schema migration.
+- **Diagnosis:** regressions saving options through the real goods handler, parsing the editor response, reading the Firestore copy and selecting/saving through the UI all pass. The reported missing dropdown was not reproduced in the current source; do not infer a live script or data cause without evidence. The setup guide lists the existing-version and saved-options checks.
+- **Safety and release:** script 0.97.0; minimum stays 0.96.0 because older replies remain compatible. No new action, sign-in change, package or service. Customer HTML is escaped by the existing email builder. No live shop, browser or email operation was performed.
+- **Date:** 2026-12-09
+

@@ -1,5 +1,11 @@
 # Changelog
 
+## Shop script 0.97.0 and site update
+
+- **Photos beside goods in admin orders.** New and edited orders show each good's cover photo on the left, like the Drop editor, with the existing placeholder when there is no photo. Goods with saved options have a required dropdown on new lines; existing choices and prices stay until deliberately changed (ADMIN-ORDER-GOODS-01).
+- **Customer email item names match checkout.** Order-received and updated-invoice emails show `Christmas wreath focaccia (Oregano)` instead of repeating `Option:`. Saved choices, quantities, add-ons and printed reports are unchanged (D-204).
+- Follow **Order photos and email option names (script 0.97.0)** in `docs/SETUP.md`: paste, save and redeploy the existing web app as a **New version**, keeping its URL. No setup run, new permission, package or service. The minimum script stays 0.96.0; older replies still open safely but do not supply order photos or the corrected email names.
+
 ## Shop script 0.95.0 and site update
 
 - **Options are back on goods.** In a good's **Sale settings**, add one option per line under **Options**. Customers choose one before adding the good. All options use the same price, recipe, ingredients, stock and quantity limits.

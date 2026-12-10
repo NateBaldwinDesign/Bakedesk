@@ -80,7 +80,7 @@ const toCents = (dollars: number | string): number | null =>
   typeof dollars === 'number' && Number.isFinite(dollars) && dollars >= 0 ? Math.round(dollars * 100) : null;
 const toDollars = (cents: number | null): number | string => (cents === null ? '' : cents / 100);
 
-export const findGood = (editor: EditorData, goodId: string | null): Good | undefined =>
+export const findGood = (editor: EditorData, goodId: string | null): EditorData['goods'][number] | undefined =>
   goodId === null ? undefined : editor.goods.find((good) => good.goodId === goodId);
 
 /** The baker types a price for custom lines and for goods without a fixed price. */

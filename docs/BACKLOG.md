@@ -34,6 +34,19 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### ADMIN-ORDER-GOODS-01 Order photos and consistent option names - done locally
+- **Goal:** identify goods and choose their options in admin orders; use the same parenthetical option names in checkout and customer emails.
+- **Spec files:** Sections 6, 8, 10 and 14; D-202, D-204.
+- **Skills:** admin-screen, mantine-ui, frontend-design, ui-ux-pro-max, drive-and-docs-assets, apps-script-endpoint, storefront-and-invoice, onboarding-docs, security-review, release-and-report.
+- **Files:** order editor and CSS Module, editor response and handler, shared option names, checkout cart, order submission/update email callers, regression tests and script/update docs.
+- **Acceptance met:** new and edited orders show a left-side cover photo like Drops, or the existing good/box placeholder. Custom items stay text-only. New option lines start unselected and require a choice; separate choices save separately and historical choices/prices remain. Order-received and updated-invoice emails use `Good (Choice)` in plain text and HTML; quantities, add-ons, saved variants, reports and owner alerts are unchanged.
+- **Diagnostic result:** current source correctly carries real saved catalog options through script and Firestore reads into the dropdown and save payload. The reported missing dropdown was not reproduced locally; the setup guide lists script-update and saved-options checks, not a speculative code workaround.
+- **Verification:** `npm run verify` passed: 189 files, 2,539 tests; typecheck, lint (one unrelated existing warning), color/dependency checks, script/site builds and all bundle budgets passed. The mechanical UI check found no issues. Focused security review preserves session guards, script-authoritative writes, escaping and existing sharing.
+- **Release:** script 0.97.0; minimum remains 0.96.0. No setup run, migration, permission, package or service.
+- **Out of scope:** browser/device testing, real emails, live deployment, push, uploads and report changes.
+- **Human check:** update the script, refresh BakeDesk, reopen the good's saved Options, then add it to a new order and edit an existing order. On desktop and a 390 px iPhone in Safari/Home Screen, light/dark and larger text, inspect photos, long names and controls. Place a test order with Oregano and Sage; compare checkout, order-received and updated-invoice emails.
+- **Dependencies:** GOOD-OPTIONS-01; existing Drop photo layout.
+
 ### DROP-GOODS-PHOTO-01 Full-height photos in the Drop editor - done locally
 - **Goal:** identify each selected good by its photo while editing a Drop.
 - **Spec files:** Sections 8 and 14; existing BK-02 Drop behavior.

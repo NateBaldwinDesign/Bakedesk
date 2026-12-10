@@ -1,7 +1,7 @@
 /** `orders.editorData` and `orders.save`: the admin order editor (plan Sections 6 and 8, P3-T02 part 2). */
 import { z } from 'zod';
 import { checkDate, checkGood, stockLeft } from '../../src/logic/availability';
-import { optionProblem, optionVariant } from '../../src/logic/goodOptions';
+import { optionProblem, optionVariant, savedOptionItemName } from '../../src/logic/goodOptions';
 import type { GoodRecord } from '../../src/logic/goodsContracts';
 import { goodSchema, type DepositRule, type Good, type Order, type OrderLine } from '../../src/logic/model';
 import {
@@ -148,8 +148,8 @@ export function getEditorData(payload: unknown, env: ShopEnv): EditorData {
   const { orderId } = parsePayload(ordersEditorDataPayload, payload);
   const settings = readSettings(env);
   const today = shopToday(env, settings);
-  const goods = readOrderGoods(env, 'orders.editorData');
-  const records = readGoodRecords(env, 'orders.editorData').rows;
+  const goods = readGoodRecords(env, 'orders.editorData');
+  const records = goods.rows;
   const customers = readTable(env, 'Customers', customerRow);
   const questions = readQuestions(env);
   logSkipped(env, 'orders.editorData', customers);
@@ -163,7 +163,9 @@ export function getEditorData(payload: unknown, env: ShopEnv): EditorData {
 
   return {
     today,
-    goods: goods.rows.filter((good) => good.status === 'Active' && good.sellable),
+    goods: records
+      .filter((good) => good.status === 'Active' && good.sellable)
+      .map((good) => ({ ...goodSchema.parse(good), imageUrl: good.imageUrl, kind: good.kind })),
     ...editorAddOns(records),
     adjustments: listAdjustments(env)
       .adjustments.filter((adjustment) => adjustment.active)
@@ -476,8 +478,6 @@ function addOnsOnOrder(items: readonly { good_id: string; addon_for: number | nu
   );
 }
 
-const itemName = (name: string, variant: string) => (variant ? `${name} (${variant})` : name);
-
 /**
  * Emails the customer what changed (OR-04, D-115), only when the baker asked, the invoice was already sent, the order
  * isn't canceled or unpriced, and something the customer sees changed.
@@ -499,7 +499,7 @@ function emailUpdatedInvoice(
       dueTime: was.due_time,
       fulfillment: was.fulfillment,
       address: was.address,
-      items: oldItems.map((item) => ({ name: itemName(item.good_name, item.variant), qty: item.qty ?? 0 })),
+      items: oldItems.map((item) => ({ name: savedOptionItemName(item.good_name, item.variant), qty: item.qty ?? 0 })),
       total: was.total,
       deposit: was.deposit_required,
     },
@@ -508,7 +508,7 @@ function emailUpdatedInvoice(
       dueTime: input.dueTime,
       fulfillment: input.fulfillment,
       address: input.address,
-      items: lines.map((line) => ({ name: itemName(line.goodName, line.variant), qty: line.qty })),
+      items: lines.map((line) => ({ name: savedOptionItemName(line.goodName, line.variant), qty: line.qty })),
       total,
       deposit: was.deposit_required,
     },

@@ -9,9 +9,9 @@
  * nothing counted against stock.
  */
 import { newlySoldOut } from '../../src/logic/soldOut';
-import { optionProblem, optionVariant } from '../../src/logic/goodOptions';
+import { optionProblem, optionVariant, savedOptionItemName } from '../../src/logic/goodOptions';
 import { paymentDeadline, paymentOverdue, paymentPolicyDays } from '../../src/logic/paymentDeadline';
-import { itemName, itemText } from '../../src/logic/printCenter';
+import { itemText } from '../../src/logic/printCenter';
 import { isAddOnLine, offeredAddOns } from '../../src/logic/addOns';
 import type { GoodRecord } from '../../src/logic/goodsContracts';
 import { alertOwner } from './Alerts';
@@ -373,7 +373,7 @@ function emailRequestReceived(
     orderNumber: order.orderNumber,
     dueDate: order.dueDate,
     paymentDueDate: order.paymentDueDate,
-    items: order.lines.map((line) => ({ qty: line.qty, text: itemName(line), addOn: isAddOnLine(line) })),
+    items: order.lines.map((line) => ({ qty: line.qty, text: savedOptionItemName(line.goodName, line.variant), addOn: isAddOnLine(line) })),
     total: order.total,
     link: site === '' ? '' : orderLink(site, order.orderToken),
   });

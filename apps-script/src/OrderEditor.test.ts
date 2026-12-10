@@ -41,6 +41,24 @@ const order = (overrides: Partial<OrdersSavePayload> = {}): OrdersSavePayload =>
 });
 
 describe('orders.editorData (P3-T02)', () => {
+  it('carries saved catalog options and cover photos through response validation', async () => {
+    const { env, call } = await shop();
+    expect(call('goods.save', { good: { goodId: 'choc', name: 'Chocolate Chip', price: 1800, options: ['Round', 'Square'] } }).ok).toBe(true);
+    env.tabs.updateCells('Goods', 0, {
+      images_json: JSON.stringify([
+        { fileId: 'a'.repeat(30), url: `https://drive.google.com/thumbnail?id=${'a'.repeat(30)}&sz=w1000` },
+        { fileId: 'b'.repeat(30), url: `https://drive.google.com/thumbnail?id=${'b'.repeat(30)}&sz=w1000` },
+      ]),
+    });
+    env.tabs.updateCells('Goods', 1, { kind: 'box' });
+    const editor = data(call('orders.editorData', {}), editorDataSchema);
+    expect(editor.goods.find((good) => good.goodId === 'choc')).toMatchObject({
+      options: ['Round', 'Square'], kind: 'good',
+      imageUrl: `https://drive.google.com/thumbnail?id=${'a'.repeat(30)}&sz=w1000`,
+    });
+    expect(editor.goods.find((good) => good.goodId === 'cake')).toMatchObject({ imageUrl: '', kind: 'box' });
+  });
+
   it('returns goods for sale, active adjustments, questions, customers, the rules and busy days', async () => {
     const { env, call } = await shop();
     env.tabs.appendRows('Adjustments', [
@@ -378,6 +396,23 @@ describe('orders.save emails the updated invoice (OR-04)', () => {
     signedIn.env.tabs.updateCells('Orders', 0, { invoice_sent_at: '2026-11-30T10:00:00Z', invoice_token: 'T'.repeat(32), status: 'Pending Deposit' });
     return { ...signedIn, orderId: saved.orderId };
   }
+
+  it('formats saved and changed options like checkout, preserving snapshots and escaping HTML', async () => {
+    const { env, call, orderId } = await sentOrder();
+    env.tabs.updateCells('OrderItems', 0, { variant: 'Option: Oregano' });
+    env.tabs.updateCells('Goods', 0, { options_json: JSON.stringify({ choices: ['Sage & <b>'] }) });
+    const keep = order({ orderId, lines: [{ goodId: 'choc', qty: 2, variant: 'Option: Oregano' }], email: true, siteUrl: SITE });
+    expect(data(call('orders.save', keep), ordersSaveDataSchema).email).toBe('off');
+    expect(env.mailbox).toHaveLength(0);
+    expect(data(call('orders.save', { ...keep, lines: [{ goodId: 'choc', qty: 2, option: 'Sage & <b>' }] }), ordersSaveDataSchema).email).toBe('sent');
+    const sent = env.mailbox.at(-1);
+    expect(sent?.body).toContain('Added: 2 × Chocolate Chip (Sage & <b>)');
+    expect(sent?.body).toContain('Removed: 2 × Chocolate Chip (Oregano)');
+    expect(sent?.body).not.toContain('Option:');
+    expect(sent?.htmlBody).toContain('Chocolate Chip (Sage &amp; &lt;b&gt;)');
+    expect(sent?.htmlBody).not.toContain('Sage & <b>');
+    expect(env.tabs.readRows('OrderItems')[0]?.variant).toBe('Option: Sage & <b>');
+  });
 
   it('lists what changed, with the new total and a link to the invoice', async () => {
     const { env, call, orderId } = await sentOrder();
