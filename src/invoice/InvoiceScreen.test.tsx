@@ -220,6 +220,15 @@ describe('Customer order page (P5-T03)', () => {
     expect(screen.getByRole('link', { name: '(555) 010-2000' })).toHaveAttribute('href', 'tel:5550102000');
   });
 
+  it('copies the payment note with one tap (SF-COPY-01)', async () => {
+    const user = userEvent.setup();
+    show(ok(invoice()));
+    const pay = await screen.findByRole('region', { name: 'Pay' });
+    await user.click(within(pay).getByRole('button', { name: 'Copy the payment note' }));
+    expect(await navigator.clipboard.readText()).toBe('Crumb & Co order BD-1042');
+    expect(within(pay).getByRole('button', { name: 'Copy the payment note' })).toHaveTextContent('Copied');
+  });
+
   it('before the invoice is sent, shows an estimate and no payment', async () => {
     show(ok(invoice({ status: 'Request', invoiceSent: false, depositRequired: null }, { amountDue: null, paymentMethods: [] })));
     expect(await screen.findByText('We got your order')).toBeInTheDocument();

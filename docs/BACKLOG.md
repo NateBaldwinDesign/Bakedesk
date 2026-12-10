@@ -34,6 +34,13 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### SF-COPY-01 Copy the payment note - done
+- **Goal:** customers can copy "Shop order number" in one tap for their payment app.
+- **Skills:** mantine-ui, storefront-and-invoice, release-and-report.
+- **Files:** `src/components/PaymentOptions.tsx`, `src/invoice/InvoiceScreen.test.tsx`.
+- **Acceptance met:** a small **Copy** button (labelled "Copy the payment note") sits beside "Please add … to your payment." on the order confirmation and the invoice page, and shows **Copied** after a tap.
+- **Human check:** on iPhone Safari and the Home Screen app, tap Copy and paste into a notes app.
+
 ### SF-SOLDOUT-01 Fade sold-out photos on menu cards - done
 - **Goal:** make sold-out goods easy to spot on the storefront.
 - **Skills:** mantine-ui, release-and-report.

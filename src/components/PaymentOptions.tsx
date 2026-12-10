@@ -36,9 +36,18 @@ export function PaymentOptions({ invoice, amount }: { invoice: InvoiceData; amou
       {invoice.paymentMethods.length > 0 || invoice.cashNote !== '' ? (
         <>
           {invoice.paymentMethods.length > 0 && (
-            <Text size="sm" c="dimmed">
-              Please add “{note}” to your payment.
-            </Text>
+            <Group gap="xs" wrap="nowrap" justify="space-between">
+              <Text size="sm" c="dimmed">
+                Please add “{note}” to your payment.
+              </Text>
+              <CopyButton value={note}>
+                {({ copied, copy }) => (
+                  <Button variant="subtle" size="compact-sm" onClick={copy} aria-label="Copy the payment note">
+                    {copied ? 'Copied' : 'Copy'}
+                  </Button>
+                )}
+              </CopyButton>
+            </Group>
           )}
           {invoice.paymentMethods.map(({ method, handle }) => (
             <PayWith key={method} method={method} handle={handle} amount={amount} note={note} />
