@@ -22,6 +22,8 @@ vi.mock('./config', async (importOriginal) => ({
 }));
 
 const SHOP = `AKfycb${'a'.repeat(60)}`;
+const GOOGLE_TAG_SRC = 'https://www.googletagmanager.com/gtm.js?id=GTM-WMMJW5J6';
+const GOOGLE_TAG_INIT_ID = 'bd-google-tag-init';
 
 const renderAt = (path: string) => {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
@@ -65,11 +67,15 @@ describe('storefront home page', () => {
     const router = renderAt('/');
     expect(await screen.findByRole('heading', { level: 1, name: 'Rise Bakery' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+    expect(document.head.querySelector(`script[src="${GOOGLE_TAG_SRC}"]`)).not.toBeNull();
+    expect(document.getElementById(GOOGLE_TAG_INIT_ID)).not.toBeNull();
 
     await userEvent.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Baker sign-in' }));
     expect(await screen.findByRole('heading', { name: 'Baker sign-in' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/admin');
+    expect(document.head.querySelector(`script[src="${GOOGLE_TAG_SRC}"]`)).toBeNull();
+    expect(document.getElementById(GOOGLE_TAG_INIT_ID)).toBeNull();
   });
 
   it('tells customers when the shop is not set up, without calling anything', async () => {
@@ -83,6 +89,8 @@ describe('storefront home page', () => {
     renderAt('/#/i/abc123');
     expect(await screen.findByRole('heading', { name: /couldn’t find that order|isn’t set up/ })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+    expect(document.head.querySelector(`script[src="${GOOGLE_TAG_SRC}"]`)).toBeNull();
+    expect(document.getElementById(GOOGLE_TAG_INIT_ID)).toBeNull();
   });
 });
 
