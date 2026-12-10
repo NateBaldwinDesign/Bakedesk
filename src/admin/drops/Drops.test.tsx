@@ -71,6 +71,42 @@ afterEach(() => {
 });
 
 describe('Drops (BK-02)', () => {
+  it.each(['light', 'dark'] as const)('shows a good’s cover photo beside its editable drop settings in %s mode', async (colorScheme) => {
+    const imageUrl = 'https://lh3.googleusercontent.com/d/coverPhoto=w1000';
+    const shop = stubShop({
+      'drops.list': ok(list()),
+      'goods.list': ok({ ...goods, goods: [good({ imageUrl })] }),
+      'drops.save': ok(list()),
+    });
+    renderAt('/admin/drop?id=d1', { colorScheme, accent: '#2255aa' });
+    expect(await screen.findByRole('img', { name: 'Apple pie' })).toHaveAttribute('src', 'https://lh3.googleusercontent.com/d/coverPhoto=w200');
+    expect(screen.getByRole('textbox', { name: 'Most' })).toHaveValue('2');
+    expect(screen.getByRole('textbox', { name: 'In all' })).toHaveValue('30');
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Most' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Most' }), '3');
+    await userEvent.click(screen.getByRole('switch', { name: /Feature it/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save drop' }));
+    await waitFor(() => expect(sentRequests(shop).find((request) => request.action === 'drops.save')?.payload).toMatchObject({
+      goods: [{ goodId: 'g1', minQty: null, maxQty: 3, qty: 30, featured: true }],
+    }));
+  });
+
+  it.each([
+    { name: 'Apple pie', record: good(), kind: 'pie' },
+    { name: 'Gift box', record: good({ kind: 'box', name: 'Gift box' }), kind: 'box' },
+    { name: 'A good that was removed', record: undefined, kind: 'bakery' },
+  ])('uses the existing placeholder for $name without a photo and still removes the item', async ({ name, record, kind }) => {
+    stubShop({ 'drops.list': ok(list()), 'goods.list': ok({ ...goods, goods: record ? [record] : [] }) });
+    const { container } = renderAt('/admin/drop?id=d1');
+    const itemName = await screen.findByText(name);
+    expect(itemName).toBeInTheDocument();
+    expect(container.querySelector(`[data-stand-in="${kind}"]`)).toBeInTheDocument();
+    const remove = screen.getByRole('button', { name: `Take ${record?.name ?? 'this good'} out of the drop` });
+    await userEvent.click(remove);
+    expect(itemName).not.toBeInTheDocument();
+    expect(container.querySelector('[data-stand-in]')).not.toBeInTheDocument();
+  });
+
   it('shows or hides coming soon drops on the storefront from the Drops page (VIS-01)', async () => {
     const shop = stubShop({
       'drops.list': ok(list([drop])),

@@ -1,0 +1,19 @@
+.goodCard {
+  display: grid;
+  grid-template-columns: clamp(4rem, 20%, 8rem) minmax(0, 1fr);
+}
+
+.photo {
+  position: relative;
+}
+
+.photoFill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.goodSettings {
+  min-width: 0;
+}

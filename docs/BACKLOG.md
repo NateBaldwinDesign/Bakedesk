@@ -34,6 +34,17 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### DROP-GOODS-PHOTO-01 Full-height photos in the Drop editor - done locally
+- **Goal:** identify each selected good by its photo while editing a Drop.
+- **Spec files:** Sections 8 and 14; existing BK-02 Drop behavior.
+- **Skills:** admin-screen, mantine-ui, frontend-design, ui-ux-pro-max, drive-and-docs-assets, release-and-report.
+- **Files:** `src/admin/drops/DropEditorScreen.tsx`, its CSS Module and `Drops.test.tsx`.
+- **Acceptance met:** each good's cover photo fills the far-left side of its card alongside all settings; it stays on the left on phones. Existing good/box placeholders cover missing photos, and removed goods keep their label and a generic placeholder. Quantity fields, Feature it, removal and saving are unchanged.
+- **Verification:** full `npm run verify` passed before committing, after the separate Ingredients work resolved its checks. All 33 Drop tests pass, including five new cases; typecheck, lint, color/package checks, script/site builds and bundle budgets pass; the mechanical UI check found no issues.
+- **Out of scope:** uploads, permissions, API/schema changes, shared theme changes, browser/device testing, push and deployment.
+- **Human check:** on desktop and a 390 px iPhone in light/dark mode and with larger text, check full-height left photos, rounded left corners, missing photos and long names; confirm every control remains usable without sideways scrolling.
+- **Dependencies:** none.
+
 ### SF-LAYOUT-01 About between a drop's menu and the Farmstand - done
 - **Goal:** customers can tell the drop's menu from the Farmstand.
 - **Skills:** storefront-and-invoice, mantine-ui, release-and-report.

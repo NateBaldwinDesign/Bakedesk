@@ -3,7 +3,7 @@
  * A saved drop's form is its page's Details tab (NAV-DROPS-01).
  */
 import { lazy, Suspense, useState, type ReactNode } from 'react';
-import { ActionIcon, Alert, Button, Card, Group, NativeSelect, SimpleGrid, Skeleton, Stack, Switch, Text, TextInput, Textarea, Title } from '@mantine/core';
+import { ActionIcon, Alert, Box, Button, Card, Group, NativeSelect, SimpleGrid, Skeleton, Stack, Switch, Text, TextInput, Textarea, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { modals } from '@mantine/modals';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -27,6 +27,11 @@ import { showInstantSaved, showSaved } from '../../components/savedToast';
 import { patch, useInstantSave } from '../sync/useInstantSave';
 import { BakeryLoader } from '../../components/BakeryLoader';
 import { HeroIconsPicker } from '../../components/HeroIconsPicker';
+import { DrivePhoto } from '../../components/DrivePhoto';
+import { GoodPhotoStandIn } from '../../components/GoodPhotoStandIn';
+import { PHOTO_WIDTH, photoAtWidth } from '../../logic/drive';
+import { goodIconKind } from '../../logic/goodIcon';
+import classes from './DropEditorScreen.module.css';
 
 const DropColorChoices = lazy(async () => ({ default: (await import('./DropColorChoices')).DropColorChoices }));
 
@@ -74,7 +79,7 @@ function DropForm({
   const saved = data.drops.find((drop) => drop.dropId === dropId);
   const form = useForm<DropFormValues>({ initialValues: saved ? dropFormValues(saved) : newDropValues(data.today) });
   const [problem, setProblem] = useState<string | null>(null);
-  const names = new Map(goods.map((good) => [good.goodId, good.name]));
+  const goodsById = new Map(goods.map((good) => [good.goodId, good]));
   const doneMessage = (ended: boolean) =>
     ended && !saved?.ended ? 'Drop ended' : !ended && saved?.ended && !form.isDirty() ? 'Drop reopened' : 'Drop saved';
   // A new drop waits for the Sheet to give it an ID; changes to a saved drop show at once (D-134).
@@ -222,35 +227,51 @@ function DropForm({
           </Text>
         </Stack>
         <Stack gap="sm">
-          {form.values.items.map((item, index) => (
-            <Card key={item.goodId}>
-              <Stack gap="xs">
-                <Group justify="space-between" wrap="nowrap">
-                  <Text fw={600} style={wrap}>
-                    {names.get(item.goodId) ?? 'A good that was removed'}
-                  </Text>
-                  <ActionIcon
-                    variant="subtle"
-                    size={44}
-                    aria-label={`Take ${names.get(item.goodId) ?? 'this good'} out of the drop`}
-                    onClick={() => form.removeListItem('items', index)}
-                  >
-                    <IconTrash aria-hidden size={20} />
-                  </ActionIcon>
-                </Group>
-                <SimpleGrid cols={3}>
-                  <TextInput label="Least" inputMode="numeric" {...form.getInputProps(`items.${index}.minQty`)} />
-                  <TextInput label="Most" inputMode="numeric" {...form.getInputProps(`items.${index}.maxQty`)} />
-                  <TextInput label="In all" inputMode="numeric" {...form.getInputProps(`items.${index}.qty`)} />
-                </SimpleGrid>
-                <Switch
-                  label="Feature it"
-                  description="Shown in Featured items while the drop is open."
-                  {...form.getInputProps(`items.${index}.featured`, { type: 'checkbox' })}
-                />
-              </Stack>
-            </Card>
-          ))}
+          {form.values.items.map((item, index) => {
+            const good = goodsById.get(item.goodId);
+            return (
+              <Card key={item.goodId} p={0} className={classes.goodCard}>
+                <Box className={classes.photo}>
+                  {good?.imageUrl ? (
+                    <DrivePhoto
+                      src={photoAtWidth(good.imageUrl, PHOTO_WIDTH.thumb)}
+                      alt={good.name}
+                      loading="lazy"
+                      className={classes.photoFill}
+                      fit="cover"
+                    />
+                  ) : (
+                    <GoodPhotoStandIn kind={goodIconKind('', good?.name ?? '', good?.kind === 'box')} className={classes.photoFill} />
+                  )}
+                </Box>
+                <Stack gap="xs" p="md" className={classes.goodSettings}>
+                  <Group justify="space-between" wrap="nowrap">
+                    <Text fw={600} style={wrap}>
+                      {good?.name ?? 'A good that was removed'}
+                    </Text>
+                    <ActionIcon
+                      variant="subtle"
+                      size={44}
+                      aria-label={`Take ${good?.name ?? 'this good'} out of the drop`}
+                      onClick={() => form.removeListItem('items', index)}
+                    >
+                      <IconTrash aria-hidden size={20} />
+                    </ActionIcon>
+                  </Group>
+                  <SimpleGrid cols={3}>
+                    <TextInput label="Least" inputMode="numeric" {...form.getInputProps(`items.${index}.minQty`)} />
+                    <TextInput label="Most" inputMode="numeric" {...form.getInputProps(`items.${index}.maxQty`)} />
+                    <TextInput label="In all" inputMode="numeric" {...form.getInputProps(`items.${index}.qty`)} />
+                  </SimpleGrid>
+                  <Switch
+                    label="Feature it"
+                    description="Shown in Featured items while the drop is open."
+                    {...form.getInputProps(`items.${index}.featured`, { type: 'checkbox' })}
+                  />
+                </Stack>
+              </Card>
+            );
+          })}
           <NativeSelect
             label="Add a good"
             description="Goods with a set price can be in a drop."
