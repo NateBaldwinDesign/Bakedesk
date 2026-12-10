@@ -1,18 +1,22 @@
 /** Recipes for goods: the ingredient list, the recipe Google Doc and its preview (plan Section 7, P3-T01 part 3). */
 import {
   goodsRecipePayload,
+  goodsRenameIngredientPayload,
   goodsSaveIngredientsPayload,
   MAX_RECIPE_HTML,
+  type GoodsRenameIngredientData,
   type GoodsSaveData,
   type RecipePreviewData,
 } from '../../src/logic/goodsContracts';
 import { mergeAllergens } from '../../src/logic/allergens';
+import { ingredientKey } from '../../src/logic/ingredientNames';
+import { toCell } from '../../src/logic/sheetCells';
 import { recipeDocHtml, recipeDocUrl } from '../../src/logic/recipe';
 import { goodFolder } from './DriveFolders';
 import { ShopError, type ShopEnv } from './Env';
 import { goodsData, readIngredients } from './Goods';
 import { clearStorefrontCache } from './Settings';
-import { appendRows, parsePayload, updateRow } from './Table';
+import { appendRows, checkTab, logLine, parsePayload, updateRow } from './Table';
 
 const goodRow = (env: ShopEnv, goodId: string) =>
   env.tabs.readRows('Goods').find((row) => (row.good_id ?? '').trim() === goodId);
@@ -62,6 +66,44 @@ export function saveIngredients(payload: unknown, env: ShopEnv): GoodsSaveData {
   });
   clearStorefrontCache(env);
   return { ...goodsData(env, 'goods.saveIngredients'), goodId };
+}
+
+/**
+ * Renames an ingredient in every recipe that uses it (matching without capitals or extra spaces) and brings each
+ * changed good's Allergens up to date. Recipe Docs are left as they are (INGREDIENTS-01).
+ */
+export function renameIngredient(payload: unknown, env: ShopEnv): GoodsRenameIngredientData {
+  const { from, to } = parsePayload(goodsRenameIngredientPayload, payload);
+  if (from === to) throw new ShopError('BAD_REQUEST', 'The new name is the same as the old one.');
+  const changedGoods = env.withLock(() => {
+    checkTab(env, 'RecipeIngredients');
+    const key = ingredientKey(from);
+    const rows = env.tabs.readRows('RecipeIngredients');
+    const before = new Map<string, string[]>();
+    rows.forEach((row) => {
+      const goodId = (row.good_id ?? '').trim();
+      before.set(goodId, [...(before.get(goodId) ?? []), row.ingredient ?? '']);
+    });
+    const changed = new Set<string>();
+    rows.forEach((row, index) => {
+      if (ingredientKey(row.ingredient ?? '') !== key) return;
+      env.tabs.updateCells('RecipeIngredients', index, { ingredient: toCell(to) });
+      changed.add((row.good_id ?? '').trim());
+    });
+    if (changed.size === 0) throw new ShopError('NOT_FOUND', `No recipe uses “${from}” any more. Refresh and try again.`);
+    const now = env.now().toISOString();
+    for (const goodId of changed) {
+      const good = goodRow(env, goodId);
+      if (!good) continue;
+      const names = before.get(goodId) ?? [];
+      const renamed = names.map((name) => (ingredientKey(name) === key ? to : name));
+      updateRow(env, 'Goods', 'good_id', goodId, { allergens: mergeAllergens(good.allergens ?? '', names, renamed), updated_at: now });
+    }
+    logLine(env, 'info', 'goods.renameIngredient', `Renamed “${from}” to “${to}” in ${changed.size} ${changed.size === 1 ? 'good' : 'goods'}.`);
+    return changed.size;
+  });
+  clearStorefrontCache(env);
+  return { ...goodsData(env, 'goods.renameIngredient'), changedGoods };
 }
 
 /** Makes the good's recipe Doc, private to the baker, from the current name, yield and ingredients. */

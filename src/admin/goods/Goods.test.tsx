@@ -573,11 +573,11 @@ describe('RecipeTab', () => {
     expect(screen.getByText('Save or cancel your ingredients first, then you can save the good.')).toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: 'One batch makes' }), '2');
     await user.type(screen.getByRole('textbox', { name: 'Yield unit' }), 'loaves');
-    await user.type(screen.getByRole('textbox', { name: 'Ingredient' }), 'Flour');
+    await user.type(screen.getByRole('combobox', { name: 'Ingredient' }), 'Flour');
     await user.type(screen.getByRole('textbox', { name: 'Amount' }), '500');
     await user.type(screen.getByRole('textbox', { name: 'Unit' }), 'g');
     await user.click(screen.getByRole('button', { name: 'Add ingredient' }));
-    expect(screen.getAllByRole('textbox', { name: 'Ingredient' })).toHaveLength(2);
+    expect(screen.getAllByRole('combobox', { name: 'Ingredient' })).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: 'Remove ingredient 2' }));
     await user.click(screen.getByRole('button', { name: 'Save ingredients' }));
 
@@ -594,6 +594,28 @@ describe('RecipeTab', () => {
       yieldUnit: 'loaves',
       ingredients: [{ ingredient: 'Flour', qty: 500, unit: 'g', note: '' }],
     });
+  });
+
+  it('suggests ingredient names after 3 letters, and still saves a new name (INGREDIENTS-01)', async () => {
+    const used = [{ goodId: 'g2', ingredient: 'Bread flour', qty: 1, unit: 'kg', note: '', lineNo: 1 }];
+    const shop = stubShop({ 'goods.list': ok(data([good(), good({ goodId: 'g2', name: 'Bagels' })], used)), 'goods.saveIngredients': ok({ ...data([good()], used), goodId: 'g1' }) });
+    renderAt('/admin/good?id=g1&tab=recipe', { colorScheme: 'dark', accent: '#2255aa' });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Add ingredients' }));
+    const name = screen.getByRole('combobox', { name: 'Ingredient' });
+    await user.type(name, 'fl');
+    expect(screen.queryByRole('option', { name: 'Bread flour', hidden: true })).not.toBeInTheDocument();
+    await user.type(name, 'o');
+    await user.click(await screen.findByRole('option', { name: 'Bread flour', hidden: true }));
+    expect(name).toHaveValue('Bread flour');
+
+    await user.clear(name);
+    await user.type(name, 'Ube jam');
+    await user.click(screen.getByRole('button', { name: 'Save ingredients' }));
+    await screen.findByText('Ingredients saved', {}, { timeout: 4000 });
+    const payload = sentRequests(shop).find((request) => request.action === 'goods.saveIngredients')?.payload as { ingredients: { ingredient: string }[] };
+    expect(payload.ingredients[0]?.ingredient).toBe('Ube jam');
   });
 
   it('makes the recipe Doc, then previews it with the HTML cleaned', async () => {

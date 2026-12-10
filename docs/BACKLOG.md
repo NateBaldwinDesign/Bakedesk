@@ -27,7 +27,7 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 - **FB-06** One REST check of `meta/changes` every 15 s replaces the 60-second Orders script call.
 - **FB-07** Invoice copy in Firestore, script as fallback.
-- **FB-08** Admin saves write to Firestore through the save list; photos, recipe Docs, emails and Calendar still use the script.
+- **FB-08** Admin saves write to Firestore through the save list (including `goods.renameIngredient`, D-203); photos, recipe Docs, emails and Calendar still use the script.
 - **FB-09** Public actions and scheduled jobs read Firestore; `DATA_STORE` switch for rollback.
 - **FB-10** Nightly Sheet export, **Back up now** and the backup status.
 - **FB-11** Sheet writes off, Firestore is the main database; docs, glossary and owner iPhone check.
@@ -40,6 +40,18 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Files:** `src/storefront/Storefront.tsx`, `decor.tsx` and their tests.
 - **Acceptance met:** while a drop (test drops too) is open and the Farmstand shows, the page goes drop menu, About, Farmstand; the header links and the faint section icons follow. Otherwise the usual order stays.
 - **Human check:** on iPhone in light and dark mode, with a drop open and the farmstand showing, and with no drop.
+
+### INGREDIENTS-01 Ingredient suggestions and renaming - done locally
+- **Goal:** ingredient names stay consistent and are quicker to enter.
+- **Spec files:** Sections 6 and 14; D-203.
+- **Skills:** shared-logic-tdd, apps-script-endpoint, admin-screen, mantine-ui, security-review, release-and-report.
+- **Files:** `src/logic/ingredientNames.ts`, goods contracts and action kinds; script `Recipes.ts` and `Main.ts`; `IngredientNameInput`, `RecipeTab`, `IngredientsScreen`, More links and routes; related tests and version settings.
+- **Acceptance met:** after 3 letters the Ingredient field suggests up to 8 matching names (the shop's own first, then the starter list); any new name can still be saved. **Settings > Ingredients** lists every used name with its goods, can search them, and renames a name in every recipe after a confirm, updating allergens. Renaming to a name already in use combines them. Loading, empty, error, offline and long names are handled. No Sheet change.
+- **Out of scope:** units, recipe Doc text, a separate ingredient tab, live deployment and browser testing.
+- **Verification:** `npm run verify`; logic, script and screen tests.
+- **Local result:** full verification passed on 2026-12-09: 189 test files, 2,532 tests; typecheck, lint, color/dependency checks, script/site builds and all bundle budgets passed (admin 230.1 of 240 KB). No push or live deployment.
+- **Human check:** update to script 0.96.0, then on iPhone in light and dark: add an ingredient by picking a suggestion, add a brand-new one, and combine two spellings in Settings > Ingredients; check the good's allergens.
+- **Dependencies:** none.
 
 ### GOOD-OPTIONS-01 Restore simple options on goods - done locally
 - **Goal:** one good can offer customer-selected types without separate recipes, ingredients or prices.

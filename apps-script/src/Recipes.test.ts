@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiResponse } from '../../src/logic/contracts';
-import { goodsDataSchema, goodsSaveDataSchema, recipePreviewDataSchema } from '../../src/logic/goodsContracts';
+import { goodsDataSchema, goodsRenameIngredientDataSchema, goodsSaveDataSchema, recipePreviewDataSchema } from '../../src/logic/goodsContracts';
 import { signedInShop } from './testEnv';
 
 const errorText = (reply: ApiResponse) => (reply.ok ? '' : `${reply.error.code}: ${reply.error.message}`);
@@ -132,5 +132,55 @@ describe('goods.recipePreview', () => {
     expect(errorText(call('goods.recipePreview', { goodId }))).toMatch(/too long to preview/);
     item.trashed = true;
     expect(errorText(call('goods.recipePreview', { goodId }))).toMatch(/^NOT_FOUND/);
+  });
+});
+
+describe('goods.renameIngredient (INGREDIENTS-01)', () => {
+  async function shopWithRecipes() {
+    const shop = await shopWithGood();
+    const second = goodsSaveDataSchema.parse(dataOf(shop.call('goods.save', { good: { name: 'Pecan pie', priceType: 'variable' } }))).goodId;
+    shop.call('goods.saveIngredients', { goodId: shop.goodId, ingredients: [{ ingredient: 'AP flour', qty: 500, unit: 'g' }, { ingredient: 'Water' }] });
+    shop.call('goods.saveIngredients', { goodId: second, ingredients: [{ ingredient: 'Butter' }, { ingredient: 'ap  FLOUR', note: 'sifted' }] });
+    const allergensOf = (goodId: string) => shop.env.tabs.readRows('Goods').find((row) => row.good_id === goodId)?.allergens ?? '';
+    return { ...shop, second, allergensOf };
+  }
+
+  it('renames the ingredient in every good, ignoring capitals and spaces, and keeps amounts and notes', async () => {
+    const { env, call, goodId, second, ingredientRows } = await shopWithRecipes();
+    const reply = call('goods.renameIngredient', { from: 'AP flour', to: 'All-purpose flour' });
+    expect(errorText(reply)).toBe('');
+    expect(ingredientRows().map((row) => [row.good_id, row.line_no, row.ingredient, row.qty, row.note])).toEqual([
+      [goodId, '1', 'All-purpose flour', '500', ''],
+      [goodId, '2', 'Water', '', ''],
+      [second, '1', 'Butter', '', ''],
+      [second, '2', 'All-purpose flour', '', 'sifted'],
+    ]);
+    const data = goodsRenameIngredientDataSchema.parse(dataOf(reply));
+    expect(data.changedGoods).toBe(2);
+    expect(data.ingredients.filter((line) => line.ingredient === 'All-purpose flour')).toHaveLength(2);
+    expect(env.tabs.readRows('Log').at(-1)).toMatchObject({ action: 'goods.renameIngredient', message: 'Renamed “AP flour” to “All-purpose flour” in 2 goods.' });
+  });
+
+  it('brings each changed good’s Allergens up to date', async () => {
+    const { call, goodId, second, allergensOf } = await shopWithRecipes();
+    expect(allergensOf(second)).toBe('Wheat, Milk');
+    call('goods.renameIngredient', { from: 'Butter', to: 'Vegan butter' });
+    expect(allergensOf(second)).toBe('Wheat');
+    call('goods.renameIngredient', { from: 'Water', to: 'Whole milk' });
+    expect(allergensOf(goodId)).toBe('Wheat, Milk');
+  });
+
+  it('prefixes formula characters and refuses bad names', async () => {
+    const { call, goodId, ingredientRows } = await shopWithRecipes();
+    call('goods.renameIngredient', { from: 'Water', to: '=Milk' });
+    expect(ingredientRows().find((row) => row.good_id === goodId && row.line_no === '2')?.ingredient).toBe("'=Milk");
+    expect(errorText(call('goods.renameIngredient', { from: 'Water', to: ' ' }))).toMatch(/^BAD_REQUEST/);
+    expect(errorText(call('goods.renameIngredient', { from: 'Salt', to: 'x'.repeat(81) }))).toMatch(/^BAD_REQUEST/);
+    expect(errorText(call('goods.renameIngredient', { from: 'Butter', to: ' Butter ' }))).toMatch(/^BAD_REQUEST/);
+  });
+
+  it('says so when no recipe uses the name', async () => {
+    const { call } = await shopWithRecipes();
+    expect(errorText(call('goods.renameIngredient', { from: 'Saffron', to: 'Salt' }))).toMatch(/^NOT_FOUND/);
   });
 });

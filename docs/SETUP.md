@@ -85,6 +85,10 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 
 **Updating the script later:**
 
+**Ingredient suggestions and renaming (script 0.96.0)**
+
+The Ingredient field suggests names after 3 letters, and **Settings > Ingredients** renames or combines ingredient names in every recipe. Follow the same steps as below, using version 0.96.0.
+
 **Options on goods (script 0.95.0)**
 
 A good can offer types such as Round or Square focaccia without separate recipes or prices. Customers must choose one. Choices stay visible on orders, invoices, emails and production reports, even after you rename or remove an option.

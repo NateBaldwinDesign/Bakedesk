@@ -1,5 +1,5 @@
 /** A good's recipe: the ingredient list (scaled by batch), and its Google Doc with an in-app preview (P3-T01 part 3). */
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   ActionIcon,
   Alert,
@@ -23,6 +23,8 @@ import { useOnline } from '../../components/OfflineBanner';
 import type { GoodRecord, Ingredient } from '../../logic/goodsContracts';
 import { MAX_INGREDIENTS } from '../../logic/goodsContracts';
 import { formatQty, scaleQty } from '../../logic/recipe';
+import { ingredientLibrary, STARTER_INGREDIENTS, type LibraryEntry } from '../../logic/ingredientNames';
+import { IngredientNameInput } from './IngredientNameInput';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { createRecipeDoc, saveIngredients, storeGoods, useRecipePreview } from './goodsApi';
 import { newIngredient, recipeRules, recipeValues, toIngredientsPayload, type RecipeFormValues } from './recipeForm';
@@ -105,7 +107,19 @@ function IngredientList({ good, lines, onEdit, writeBlocked }: { good: GoodRecor
   );
 }
 
-function IngredientEditor({ shopId, good, lines, onDone }: { shopId: string; good: GoodRecord; lines: Ingredient[]; onDone: () => void }) {
+function IngredientEditor({
+  shopId,
+  good,
+  lines,
+  library,
+  onDone,
+}: {
+  shopId: string;
+  good: GoodRecord;
+  lines: Ingredient[];
+  library: readonly LibraryEntry[];
+  onDone: () => void;
+}) {
   const online = useOnline();
   const queryClient = useQueryClient();
   const form = useForm<RecipeFormValues>({ initialValues: recipeValues(good, lines), validate: recipeRules });
@@ -132,7 +146,13 @@ function IngredientEditor({ shopId, good, lines, onDone }: { shopId: string; goo
             <Card key={line.key} withBorder p={{ base: 'md', sm: 'lg' }} component="fieldset" aria-label={line.ingredient || `Ingredient ${index + 1}`}>
               <Stack gap="sm">
                 <Group align="flex-end" wrap="nowrap" gap="xs">
-                  <TextInput label="Ingredient" style={{ flex: 1, minWidth: 0 }} maxLength={80} {...form.getInputProps(`ingredients.${index}.ingredient`)} />
+                  <IngredientNameInput
+                    label="Ingredient"
+                    style={{ flex: 1, minWidth: 0 }}
+                    library={library}
+                    {...form.getInputProps(`ingredients.${index}.ingredient`)}
+                    value={line.ingredient}
+                  />
                   <ActionIcon
                     variant="subtle"
                     color={STATUS_COLOR.error}
@@ -280,6 +300,8 @@ export function RecipeTab({
 }) {
   const online = useOnline();
   const [editing, setEditing] = useState(false);
+  // Every name the shop's recipes use, plus common baking ingredients, for the Ingredient field's suggestions.
+  const library = useMemo(() => ingredientLibrary(ingredients, STARTER_INGREDIENTS), [ingredients]);
   useEffect(() => {
     onEditingChange?.(editing);
     return () => onEditingChange?.(false);
@@ -299,7 +321,7 @@ export function RecipeTab({
     <div className={classes.sections}>
       <Section title="Ingredients">
         {editing ? (
-          <IngredientEditor shopId={shopId} good={good} lines={lines} onDone={() => setEditing(false)} />
+          <IngredientEditor shopId={shopId} good={good} lines={lines} library={library} onDone={() => setEditing(false)} />
         ) : (
           <IngredientList good={good} lines={lines} onEdit={() => setEditing(true)} writeBlocked={writeBlocked} />
         )}

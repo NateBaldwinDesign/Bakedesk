@@ -78,6 +78,7 @@ export const ADMIN_ACTION_KINDS: Readonly<Record<string, ActionKind>> = {
   'goods.removeImage': 'storefront',
   'goods.reorderImages': 'storefront',
   'goods.saveIngredients': 'storefront',
+  'goods.renameIngredient': 'storefront',
   'goods.saveBox': 'storefront',
   'goods.delete': 'storefront',
   'goods.createRecipeDoc': 'change',

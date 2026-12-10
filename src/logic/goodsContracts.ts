@@ -287,6 +287,16 @@ export const goodsSaveIngredientsPayload = z.object({
 });
 export type GoodsSaveIngredientsInput = z.input<typeof goodsSaveIngredientsPayload>;
 
+/** Renames an ingredient in every recipe that uses it, ignoring capitals and spaces (INGREDIENTS-01). */
+export const goodsRenameIngredientPayload = z.object({
+  from: z.string().trim().min(1, 'Name the ingredient to change.').max(80),
+  to: z.string().trim().min(1, 'Name the new ingredient.').max(80, 'Keep ingredient names under 80 characters.'),
+});
+export type GoodsRenameIngredientInput = z.input<typeof goodsRenameIngredientPayload>;
+/** The whole goods list, plus how many goods changed. */
+export const goodsRenameIngredientDataSchema = goodsDataSchema.extend({ changedGoods: z.number().int().min(0) });
+export type GoodsRenameIngredientData = z.infer<typeof goodsRenameIngredientDataSchema>;
+
 /** `goods.createRecipeDoc` and `goods.recipePreview` both name one saved good. */
 export const goodsRecipePayload = z.object({ goodId: z.string().trim().min(1) });
 

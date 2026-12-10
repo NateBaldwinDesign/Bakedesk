@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Card, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
-import { IconArchive, IconBell, IconBuildingStore, IconCalendar, IconCalendarOff, IconCash, IconChevronRight, IconIdBadge2, IconMail, IconMessage, IconPalette, IconTags } from '@tabler/icons-react';
+import { IconArchive, IconBell, IconBuildingStore, IconCalendar, IconCalendarOff, IconCash, IconChevronRight, IconIdBadge2, IconMail, IconMessage, IconPalette, IconTags, IconWheat } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { APP_BUILD, APP_VERSION } from '../../config';
 import { ScreenPlaceholder } from '../../components/ScreenPlaceholder';
@@ -27,6 +27,7 @@ const SETTINGS_GROUPS: ReadonlyArray<{ id: string; title: string; links: readonl
       { to: '/admin/more/brand', title: 'Brand', description: 'Logo, shop name, our story and contact', Icon: IconIdBadge2 },
       { to: '/admin/more/storefront', title: 'Storefront content', description: 'Headline, banner, gallery, policies and questions', Icon: IconBuildingStore },
       { to: '/admin/more/categories', title: 'Categories and tags', description: 'How your menu is grouped and filtered', Icon: IconTags },
+      { to: '/admin/more/ingredients', title: 'Ingredients', description: 'Rename or combine ingredient names', Icon: IconWheat },
       { to: '/admin/more/appearance', title: 'Appearance', description: 'Accent color and light or dark mode', Icon: IconPalette },
       { to: '/admin/more/payments', title: 'Payment methods', description: 'How customers pay you', Icon: IconCash },
     ],

@@ -4,6 +4,7 @@ import { ApiError } from '../../api/client';
 import {
   goodsBulkUpdateDataSchema,
   goodsDataSchema,
+  goodsRenameIngredientDataSchema,
   goodsSaveDataSchema,
   recipePreviewDataSchema,
   type GoodsBulkChangesInput,
@@ -71,6 +72,11 @@ export async function reorderGoodPhotos(shopId: string, payload: z.infer<typeof 
 
 export async function saveIngredients(shopId: string, payload: GoodsSaveIngredientsInput) {
   return (await adminCall(shopId, 'goods.saveIngredients', { schema: goodsSaveDataSchema, payload })).data;
+}
+
+/** Renames an ingredient in every recipe that uses it (INGREDIENTS-01). */
+export async function renameIngredient(shopId: string, from: string, to: string) {
+  return (await adminCall(shopId, 'goods.renameIngredient', { schema: goodsRenameIngredientDataSchema, payload: { from, to } })).data;
 }
 
 /** Replaces what's in a box (BOX-01). */

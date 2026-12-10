@@ -1475,7 +1475,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Context:** The storefront pointed the iPhone Home Screen icon at the logo's Drive link. That link redirects to Google's image server, and the logo is a see-through PNG, so iPhone saved a blank icon.
 - **Decision:** the browser loads the logo straight from Google's image server (`lh3.googleusercontent.com`, which allows pages to read it), draws it centered on a 180 px square in the default light background (the same size and margin as the built-in icon), and uses that PNG as the Home Screen icon. The tab icon still uses the Drive link. If drawing fails, the built-in icon from `brand/icon-source.png` stays.
 - **Limits:** the installed-app icon on Android and desktop comes from the web app manifest, which is fixed when the site is built, so it stays the built-in round logo.
-- **Date:** 2026-12-10
+- **Date:** 2026-12-09
 
 ## D-173 Move the current shop by transferring ownership, not rebuilding it (ACCOUNT-MOVE-01)
 - **Context:** the owner wants a new personal Google account to own the shop and send its email, without losing uploaded photos or data. The former owner and existing additional editor must retain sign-in and editing access.
@@ -1725,3 +1725,12 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Ordering:** matching good, option and add-ons merge in the cart; different choices stay separate. Current choices are validated inside the write lock for public and new admin lines. Public stale/missing choices get `CONFLICT` with instructions to re-add the good; admin choice errors cannot be bypassed with Save anyway. Saved historical variants can remain. Existing invoice, email and report rendering already carries variants, and Bake List aggregation separates them.
 - **Safety and release:** no new public action, authorization change, service, package, permission or schema bump. Anonymous callers can read only public choice labels and submit offered choices at script-calculated prices. The existing abuse controls, payment-first rules, escaping, locks and cache clearing remain. Script and minimum version 0.95.0; paste, save and redeploy at the same URL. No live data operation was run.
 - **Date:** 2026-12-09
+
+## D-203 Ingredient suggestions and renaming ingredients (INGREDIENTS-01)
+- **Context:** the Recipe tab's Ingredient name was free text, so the same ingredient got different spellings ("AP flour", "All-purpose flour"). That splits totals and can hide allergens.
+- **Owner choices:** suggestions come from names the shop's recipes already use plus a built-in starter list of about 130 common baking ingredients. They show after 3 letters. Any new name can still be typed. Picking a name does not fill the unit. A tool to rename and combine names is included.
+- **How it works:** no new Sheet tab or column; the list is built from the RecipeIngredients rows the app already loads. Names match ignoring capitals and extra spaces. Starts-with matches come first, then word matches, then other matches; names the shop uses come before starter names. The field uses Mantine `Autocomplete`. D-037 avoided it because of the admin first-load size, but the good editor and Settings screens load on their own, so the shell doesn't grow.
+- **Renaming:** **Settings > Ingredients** lists every used name with its goods. Renaming changes every matching row, re-checks those goods' allergens and logs the change; picking a name already in use makes them one ingredient. Recipe Docs don't change. New admin action `goods.renameIngredient` (session required, lock held, formula-safe cells). FB-08 must move it to Firestore too.
+- **Safety and release:** no public action, package, service or schema change. Script and minimum version 0.96.0; paste, save and redeploy at the same URL.
+- **Date:** 2026-12-09
+
