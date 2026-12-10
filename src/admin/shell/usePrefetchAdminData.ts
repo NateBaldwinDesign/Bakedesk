@@ -14,17 +14,17 @@ type Step = (queryClient: QueryClient, shopId: string) => Promise<unknown>;
 
 export const PREFETCH_STEPS: Step[] = [
   async (queryClient, shopId) => {
+    // Fills the Orders tab's count of new requests.
+    const [{ ordersListQuery }] = await Promise.all([import('../orders/ordersApi'), import('../orders/OrdersList')]);
+    await queryClient.prefetchQuery(ordersListQuery(shopId, 'requests', ''));
+  },
+  async (queryClient, shopId) => {
     const [{ dropsQuery }] = await Promise.all([
       import('../drops/dropsApi'),
       import('../drops/DropsScreen'),
       import('../drops/DropScreen'),
     ]);
     await queryClient.prefetchQuery(dropsQuery(shopId));
-  },
-  async (queryClient, shopId) => {
-    // Fills the Drops tab's count of new requests.
-    const [{ ordersListQuery }] = await Promise.all([import('../orders/ordersApi'), import('../orders/OrdersList')]);
-    await queryClient.prefetchQuery(ordersListQuery(shopId, 'requests', ''));
   },
   async (queryClient, shopId) => {
     const [{ goodsQuery }] = await Promise.all([import('../goods/goodsApi'), import('../goods/GoodsScreen')]);
@@ -51,8 +51,8 @@ export const PREFETCH_STEPS: Step[] = [
  */
 export const SCREEN_CODE: Array<() => Promise<unknown>> = [
   () => import('../print/PrintScreen'),
-  () => import('../drops/NoDropOrdersScreen'),
-  () => import('../drops/AdminLanding'),
+  () => import('../print/PrintPage'),
+  () => import('../orders/OrdersScreen'),
   () => import('../orders/OrderDetailScreen'),
   () => import('../orders/OrderEditorScreen'),
   () => import('../goods/GoodEditorScreen'),

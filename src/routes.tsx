@@ -44,7 +44,7 @@ export function RouteError() {
   );
 }
 
-/** Sends an old admin address to where its page lives now, keeping the address's details (NAV-DROPS-01). */
+/** Sends an old admin address to where its page lives now, keeping the address's details (NAV-DROPS-01, ADMIN-ORDERS-02). */
 function MovedTo({ to, add = {} }: { to: string; add?: Record<string, string> }) {
   const { search } = useLocation();
   const params = new URLSearchParams(search);
@@ -100,27 +100,24 @@ export const routes: RouteObject[] = [
         path: 'admin',
         lazy: async () => ({ Component: (await import('./admin/shell/AdminShell')).AdminShell }),
         children: [
-          { index: true, lazy: async () => ({ Component: (await import('./admin/drops/AdminLanding')).AdminLanding }) },
+          { index: true, element: <Navigate to="orders" replace /> },
+          { path: 'orders', lazy: async () => ({ Component: (await import('./admin/orders/OrdersScreen')).OrdersScreen }) },
+          { path: 'print', lazy: async () => ({ Component: (await import('./admin/print/PrintPage')).PrintPage }) },
           { path: 'drops', lazy: async () => ({ Component: (await import('./admin/drops/DropsScreen')).DropsScreen }) },
           {
             path: 'drops/new',
             lazy: async () => ({ Component: (await import('./admin/drops/DropEditorScreen')).DropEditorScreen }),
-          },
-          {
-            path: 'drops/none',
-            lazy: async () => ({ Component: (await import('./admin/drops/NoDropOrdersScreen')).NoDropOrdersScreen }),
           },
           { path: 'drop', lazy: async () => ({ Component: (await import('./admin/drops/DropScreen')).DropScreen }) },
           { path: 'inbox', lazy: async () => ({ Component: (await import('./admin/messages/MessagesScreen')).MessagesScreen }) },
           { path: 'inbox/reviews', lazy: async () => ({ Component: (await import('./admin/reviews/ReviewsScreen')).ReviewsScreen }) },
           { path: 'inbox/archived', lazy: async () => ({ Component: (await import('./admin/inbox/ArchivedScreen')).ArchivedScreen }) },
           // Old addresses from alert emails, calendar events and bookmarks (NAV-DROPS-01).
-          { path: 'orders', element: <MovedTo to="/admin" /> },
+          { path: 'drops/none', element: <MovedTo to="/admin/orders" add={{ drop: 'none' }} /> },
           { path: 'schedule', element: <MovedTo to="/admin/drops" /> },
           { path: 'schedule/drops', element: <MovedTo to="/admin/drops" /> },
           { path: 'schedule/drops/new', element: <MovedTo to="/admin/drops/new" /> },
           { path: 'schedule/drop', element: <MovedTo to="/admin/drop" add={{ tab: 'details' }} /> },
-          { path: 'print', element: <MovedTo to="/admin/drops" /> },
           { path: 'more/messages', element: <MovedTo to="/admin/inbox" /> },
           { path: 'more/reviews', element: <MovedTo to="/admin/inbox/reviews" /> },
           { path: 'orders/new', lazy: async () => ({ Component: (await import('./admin/orders/OrderEditorScreen')).OrderEditorScreen }) },

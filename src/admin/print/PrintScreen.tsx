@@ -1,9 +1,9 @@
 /**
  * The Print Center: pick a report, dates and options, preview it, then print or download it (plan Section 9).
- * Inside a drop it prints only that drop's orders and has no dates to pick (NAV-DROPS-01).
+ * For a drop it prints only that drop's orders and has no dates to pick (NAV-DROPS-01). Bake & print frames it.
  */
 import { useMemo, useState, type ChangeEvent } from 'react';
-import { Alert, Button, Group, NativeSelect, SegmentedControl, SimpleGrid, Skeleton, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Group, NativeSelect, SegmentedControl, SimpleGrid, Skeleton, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { IconDownload, IconPrinter } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
@@ -50,7 +50,7 @@ function downloadCsv(fileName: string, text: string) {
   URL.revokeObjectURL(url);
 }
 
-/** The drop a Bake & print tab is for. */
+/** The drop Bake & print is printing. */
 export interface PrintDrop {
   dropId: string;
   name: string;
@@ -116,12 +116,6 @@ export function PrintScreen({ drop }: { drop?: PrintDrop } = {}) {
   return (
     <Stack gap="section">
       <Stack gap="lg" className="bd-no-print">
-        {!drop && (
-          <Title order={1}>
-            Print
-          </Title>
-        )}
-
         <SegmentedControl
           fullWidth
           aria-label="Report"

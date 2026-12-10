@@ -9,11 +9,9 @@ import type { SettingsData } from '../../logic/contracts';
 import type { DropsListData } from '../../logic/dropContracts';
 import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
 import type { GoodRecord, GoodsData } from '../../logic/goodsContracts';
-import type { OrderSummary, OrdersListData } from '../../logic/orderContracts';
 import { saveSessionToken } from '../auth/session';
 import { saveQueue } from '../sync/saveQueue';
 import { DropEditorScreen } from './DropEditorScreen';
-import { NoDropOrdersScreen } from './NoDropOrdersScreen';
 import { DropScreen } from './DropScreen';
 import { DropsScreen } from './DropsScreen';
 
@@ -56,7 +54,6 @@ const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[
           <Route path="/admin/drops" element={<DropsScreen />} />
           <Route path="/admin/drops/new" element={<DropEditorScreen />} />
           <Route path="/admin/drop" element={<DropScreen />} />
-          <Route path="/admin/drops/none" element={<NoDropOrdersScreen />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -357,35 +354,15 @@ describe('Test mode on the Drops page (TEST-01)', () => {
   });
 });
 
-const orderSummary = (changes: Partial<OrderSummary> = {}): OrderSummary => ({
-  orderId: 'o1', orderNumber: '1001', dropId: 'd1', status: 'Confirmed', customerName: 'Ada Baker', dueDate: '2026-12-07', dueTime: null,
-  itemSummary: '2 × Apple pie', total: 5200, balanceDue: 0, customerMarkedPaid: false, canceledByCustomer: false, needsReminder: [], delivery: false,
-  ...changes,
-});
-const ordersList = (orders: OrderSummary[]): OrdersListData => ({ orders, requestCount: 0, truncated: false, problems: [] });
-
-describe('Drop page and Drops list (NAV-DROPS-01)', () => {
-  it.each(['light', 'dark'] as const)('shows the drop’s orders first, then switches tabs, in %s mode', async (colorScheme) => {
-    const shop = stubShop({
-      'drops.list': ok(list()),
-      'orders.list': ok(ordersList([orderSummary()])),
-      'reports.orders': ok({ orders: [], problems: [] }),
-      'goods.list': ok(goods),
-      'settings.get': ok(shopSettings({})),
-    });
+describe('Drop page and Drops list (NAV-DROPS-01, ADMIN-ORDERS-02)', () => {
+  it.each(['light', 'dark'] as const)('opens a drop on its details, with a link to its orders, in %s mode', async (colorScheme) => {
+    stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods), 'settings.get': ok(shopSettings({})) });
     renderAt('/admin/drop?id=d1', { colorScheme, accent: '#2255aa' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Holiday pies' })).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: /^Name/ })).toHaveValue('Holiday pies');
     expect(screen.getByText('Pickup Mon, Dec 7')).toBeInTheDocument();
     expect(screen.getByText(/4 ordered/)).toBeInTheDocument();
-    expect(await screen.findByText('Ada Baker')).toBeInTheDocument();
-    expect(sentRequests(shop).find((r) => r.action === 'orders.list')?.payload).toMatchObject({ dropId: 'd1' });
-
-    await userEvent.click(screen.getByRole('radio', { name: 'Bake & print' }));
-    expect(await screen.findByRole('button', { name: 'Plan delivery route' })).toBeInTheDocument();
-    await waitFor(() => expect(sentRequests(shop).find((r) => r.action === 'reports.orders')?.payload).toEqual({ dropId: 'd1' }));
-
-    await userEvent.click(screen.getByRole('radio', { name: 'Details' }));
-    expect(await screen.findByRole('textbox', { name: /^Name/ })).toHaveValue('Holiday pies');
+    expect(screen.getByRole('link', { name: 'See orders' })).toHaveAttribute('href', '/admin/orders?drop=d1');
+    expect(screen.queryByRole('radio', { name: 'Bake & print' })).not.toBeInTheDocument();
   });
 
   it('says so when the drop is gone, with a way back', async () => {
@@ -396,27 +373,12 @@ describe('Drop page and Drops list (NAV-DROPS-01)', () => {
     expect(screen.getByRole('link', { name: /Back to Drops/ })).toHaveAttribute('href', '/admin/drops');
   });
 
-  it('finds an order in any drop and names its drop', async () => {
-    const shop = stubShop({
-      'drops.list': ok(list()),
-      'settings.get': ok(shopSettings({})),
-      'orders.list': ok(ordersList([orderSummary(), orderSummary({ orderId: 'o2', orderNumber: '1002', dropId: '', customerName: 'Ada Lovelace' })])),
-    });
+  it('lists drops with a thumbnail, and no order search', async () => {
+    stubShop({ 'drops.list': ok(list()), 'settings.get': ok(shopSettings({})) });
     renderAt('/admin/drops');
-    await userEvent.type(await screen.findByRole('searchbox', { name: 'Find an order' }), 'Ada');
-    const found = await screen.findByRole('list', { name: 'Orders found' });
-    expect(within(found).getByText('Holiday pies')).toBeInTheDocument();
-    expect(within(found).getByText('No drop')).toBeInTheDocument();
-    expect(sentRequests(shop).find((r) => r.action === 'orders.list')?.payload).toMatchObject({ search: 'Ada' });
-    expect(screen.getByRole('link', { name: 'Orders without a drop' })).toHaveAttribute('href', '/admin/drops/none');
-  });
-
-  it('lists orders without a drop, with a way back to Drops', async () => {
-    const shop = stubShop({ 'orders.list': ok(ordersList([orderSummary({ dropId: '', customerName: 'Old Order' })])) });
-    renderAt('/admin/drops/none');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Orders without a drop' })).toBeInTheDocument();
-    expect(await screen.findByText('Old Order')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Back to Drops/ })).toHaveAttribute('href', '/admin/drops');
-    expect(sentRequests(shop).find((r) => r.action === 'orders.list')?.payload).toMatchObject({ dropId: null });
+    const card = await screen.findByRole('link', { name: 'Holiday pies' });
+    expect(card.querySelector('[data-drop-thumbnail]')).not.toBeNull();
+    expect(screen.queryByRole('searchbox', { name: 'Find an order' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Orders without a drop' })).not.toBeInTheDocument();
   });
 });

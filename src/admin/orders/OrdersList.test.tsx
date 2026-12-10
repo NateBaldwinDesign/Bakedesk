@@ -4,9 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { renderWithProviders } from '../../../tests/renderWithProviders';
 import { fail, ok, PING, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/fakeShop';
+import type { DropsListData } from '../../logic/dropContracts';
 import type { OrderSummary, OrdersListData } from '../../logic/orderContracts';
 import { saveSessionToken } from '../auth/session';
-import { OrdersList } from './OrdersList';
+import { OrdersTab as OrdersScreen } from './OrdersList';
 
 const SHOP = `AKfycb${'f'.repeat(60)}`;
 
@@ -36,15 +37,20 @@ const list = (changes: Partial<OrdersListData> = {}): OrdersListData => ({
   ...changes,
 });
 
-const DROP = '/admin/drop?id=d1';
+const DROP = '/admin/orders?drop=d1';
 
-const renderScreen = (options: Parameters<typeof renderWithProviders>[1] = {}, path = DROP, dropId: string | null = 'd1') =>
+const holiday = {
+  dropId: 'd1', name: 'Holiday pies', message: '', pickupDate: '2026-12-07', opensOn: '2026-11-28', closesOn: '2026-12-05',
+  goods: [], ended: false, photoUrl: '', colors: null, heroIcons: ['gift', 'cake', 'star'] as ['gift', 'cake', 'star'], ordered: {},
+};
+const drops = (today = '2026-11-30'): DropsListData => ({ drops: [holiday], today });
+
+const renderScreen = (options: Parameters<typeof renderWithProviders>[1] = {}, path = DROP) =>
   renderWithProviders(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<Outlet context={{ shopId: SHOP }} />}>
-          <Route path="/admin/drop" element={<OrdersList dropId={dropId} />} />
-          <Route path="/admin/drops/none" element={<OrdersList dropId={dropId} />} />
+          <Route path="/admin/orders" element={<OrdersScreen />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -62,7 +68,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('OrdersList (one drop’s orders, NAV-DROPS-01)', () => {
+describe('Orders page (ADMIN-ORDERS-02)', () => {
   it.each(['light', 'dark'] as const)('keeps overdue follow-up visible with partial and reported payments in %s mode', async (colorScheme) => {
     stubShop({ ping: PING, 'orders.list': ok(list({
       overdueCount: 1, requestCount: 1,
@@ -154,10 +160,42 @@ describe('OrdersList (one drop’s orders, NAV-DROPS-01)', () => {
 
   it('lists the orders without a drop', async () => {
     const shop = stubShop({ ping: PING, 'orders.list': ok(list()) });
-    renderScreen({}, '/admin/drops/none', null);
+    renderScreen({}, '/admin/orders?drop=none');
     expect(await screen.findByRole('link', { name: 'Order 1001, Ada Baker' })).toBeInTheDocument();
     expect(listRequests(shop)[0]).toEqual({ view: 'open', search: '', dropId: null });
     expect(screen.getByRole('link', { name: 'New order' })).toHaveAttribute('href', '/admin/orders/new');
+  });
+
+  it('starts on the drop that’s open, and a cleared filter stays cleared', async () => {
+    const shop = stubShop({ ping: PING, 'drops.list': ok(drops()), 'orders.list': ok(list()) });
+    renderScreen({}, '/admin/orders');
+    const filter = await screen.findByRole('combobox', { name: 'Filter by drop' });
+    await waitFor(() => expect(filter).toHaveValue('d1'));
+    await waitFor(() => expect(listRequests(shop)[0]).toEqual({ view: 'open', search: '', dropId: 'd1' }));
+    expect(screen.getByRole('link', { name: 'Bake & print' })).toHaveAttribute('href', '/admin/print?drop=d1');
+    await userEvent.selectOptions(filter, 'All orders');
+    await waitFor(() => expect(listRequests(shop)).toContainEqual({ view: 'open', search: '', dropId: undefined }));
+    await userEvent.click(screen.getByText('Requests'));
+    await waitFor(() => expect(listRequests(shop)).toContainEqual({ view: 'requests', search: '' }));
+    expect(filter).toHaveValue('all');
+    expect(screen.getByRole('option', { name: 'No drop' })).toBeInTheDocument();
+  });
+
+  it('shows every order when no drop is open', async () => {
+    const shop = stubShop({ ping: PING, 'drops.list': ok(drops('2026-12-20')), 'orders.list': ok(list()) });
+    renderScreen({}, '/admin/orders');
+    await screen.findByRole('link', { name: 'Order 1001, Ada Baker' });
+    expect(listRequests(shop)).toEqual([{ view: 'open', search: '' }]);
+    expect(screen.getByRole('combobox', { name: 'Filter by drop' })).toHaveValue('all');
+    expect(screen.getByRole('link', { name: 'Bake & print' })).toHaveAttribute('href', '/admin/print');
+  });
+
+  it.each(['light', 'dark'] as const)('badges each order with its drop’s name in %s mode', async (colorScheme) => {
+    stubShop({ ping: PING, 'drops.list': ok(drops()), 'orders.list': ok(list({ orders: [summary(), summary({ orderId: 'o2', customerName: 'Grace', dropId: '' })] })) });
+    renderScreen({ colorScheme, accent: '#2255aa' }, '/admin/orders?drop=all');
+    const card = await screen.findByRole('link', { name: 'Order 1001, Ada Baker' });
+    expect(await within(card).findByText('Holiday pies')).toBeInTheDocument();
+    expect(within(screen.getByRole('link', { name: 'Order 1001, Grace' })).queryByText('Holiday pies')).not.toBeInTheDocument();
   });
 
   it('shows rows it could not read and the truncation note', async () => {

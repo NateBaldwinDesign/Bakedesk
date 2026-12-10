@@ -137,7 +137,7 @@ describe('OrderEditorScreen', () => {
     const user = userEvent.setup();
 
     expect(await screen.findByRole('heading', { name: 'New order' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to the drop' })).toHaveAttribute('href', '/admin/drop?id=d1');
+    expect(screen.getByRole('link', { name: 'Back to Orders' })).toHaveAttribute('href', '/admin/orders');
     expect(screen.getByLabelText(/^Drop/)).toHaveValue('d1');
     expect(screen.getByLabelText(/^Due date/)).toHaveValue('2026-12-07');
     expect(screen.getByRole('button', { name: 'Save order' })).toBeDisabled();
@@ -192,7 +192,7 @@ describe('OrderEditorScreen', () => {
     renderScreen('/admin/orders/new');
     const user = userEvent.setup();
     expect(await screen.findByRole('heading', { name: 'New order' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to Drops' })).toHaveAttribute('href', '/admin/drops');
+    expect(screen.getByRole('link', { name: 'Back to Orders' })).toHaveAttribute('href', '/admin/orders');
     await user.type(screen.getByLabelText(/^Name/, { selector: 'input' }), 'Ada Baker');
     await user.click(screen.getByRole('button', { name: 'Save order' }));
     expect(screen.getByText('Choose the drop for this order')).toBeInTheDocument();

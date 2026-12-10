@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DropsListData } from '../../logic/dropContracts';
-import { defaultDropTab, dropChoices, dropGroup, dropTabPath, landingPath, readDropTab } from './dropPage';
+import { dropChoices, dropFilterOf, dropGroup, openDropId, readDropChoice } from './dropPage';
 
 type ListedDrop = DropsListData['drops'][number];
 
@@ -33,19 +33,6 @@ describe('drop page (NAV-DROPS-01)', () => {
     expect(dropChoices(data, 'past').map((choice) => choice.dropId)).toEqual(['past', 'soon', 'late']);
   });
 
-  it('opens an upcoming drop with no orders on Details, and every other drop on Orders', () => {
-    expect(defaultDropTab(drop(), '2026-11-20')).toBe('details');
-    expect(defaultDropTab(drop({ ordered: { g1: 2 } }), '2026-11-20')).toBe('orders');
-    expect(defaultDropTab(drop(), '2026-11-30')).toBe('orders');
-    expect(defaultDropTab(drop(), '2026-12-20')).toBe('orders');
-  });
-
-  it('reads the tab from the address and ignores unknown ones', () => {
-    expect(readDropTab(new URLSearchParams('tab=bake'), drop(), '2026-11-30')).toBe('bake');
-    expect(readDropTab(new URLSearchParams('tab=nonsense'), drop(), '2026-11-30')).toBe('orders');
-    expect(dropTabPath('d 1', 'bake')).toBe('/admin/drop?id=d%201&tab=bake');
-  });
-
   it('keeps a closed drop in Current until its pickup day has passed', () => {
     expect(dropGroup(drop(), '2026-11-30')).toBe('current');
     expect(dropGroup(drop(), '2026-12-06')).toBe('current');
@@ -53,15 +40,25 @@ describe('drop page (NAV-DROPS-01)', () => {
     expect(dropGroup(drop(), '2026-11-20')).toBe('upcoming');
   });
 
-  it('lands on the open drop, else the soonest pickup to come, else the Drops list, skipping test drops', () => {
+  it('finds the drop that is open right now, skipping test drops (ADMIN-ORDERS-02)', () => {
     const open = drop({ dropId: 'open' });
     const next = drop({ dropId: 'next', opensOn: '2026-12-10', closesOn: '2026-12-12', pickupDate: '2026-12-13' });
     const test = drop({ dropId: 'test', test: true });
-    expect(landingPath({ today: '2026-11-30', drops: [next, open, test] })).toBe('/admin/drop?id=open');
-    expect(landingPath({ today: '2026-12-06', drops: [next, open] })).toBe('/admin/drop?id=open');
-    expect(landingPath({ today: '2026-12-08', drops: [next, open] })).toBe('/admin/drop?id=next');
-    expect(landingPath({ today: '2026-12-20', drops: [next, open] })).toBe('/admin/drops');
-    expect(landingPath({ today: '2026-11-30', drops: [test] })).toBe('/admin/drops');
-    expect(landingPath(undefined)).toBe('/admin/drops');
+    expect(openDropId({ today: '2026-11-30', drops: [next, test, open] })).toBe('open');
+    expect(openDropId({ today: '2026-12-06', drops: [next, open] })).toBeUndefined();
+    expect(openDropId({ today: '2026-11-30', drops: [test] })).toBeUndefined();
+    expect(openDropId(undefined)).toBeUndefined();
+  });
+
+  it('starts the Orders filter on the open drop, but keeps the baker’s own choice (ADMIN-ORDERS-02)', () => {
+    const data = { today: '2026-11-30', drops: [drop({ dropId: 'open' })] };
+    expect(readDropChoice(new URLSearchParams(''), data)).toBe('open');
+    expect(readDropChoice(new URLSearchParams(''), { ...data, today: '2026-12-20' })).toBe('all');
+    expect(readDropChoice(new URLSearchParams('drop=all'), data)).toBe('all');
+    expect(readDropChoice(new URLSearchParams('drop=none'), data)).toBe('none');
+    expect(readDropChoice(new URLSearchParams('drop=d9'), data)).toBe('d9');
+    expect(dropFilterOf('all')).toBeUndefined();
+    expect(dropFilterOf('none')).toBeNull();
+    expect(dropFilterOf('d9')).toBe('d9');
   });
 });

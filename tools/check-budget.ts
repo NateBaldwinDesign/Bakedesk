@@ -21,8 +21,8 @@ export interface Budget {
 export const BUDGETS: Budget[] = [
   {
     name: 'Admin first load',
-    // The baker lands on the current drop's page (NAV-DROPS-01); its orders list loads just after, as before (D-037).
-    routes: ['src/admin/shell/AdminShell.tsx', 'src/admin/drops/AdminLanding.tsx', 'src/admin/drops/DropScreen.tsx'],
+    // The baker lands on Orders (ADMIN-ORDERS-02, D-201); its list loads just after, as before (D-037).
+    routes: ['src/admin/shell/AdminShell.tsx', 'src/admin/orders/OrdersScreen.tsx'],
     maxKb: 240, // D-047 allowed over 200 KB; D-086 raised it to 220 KB; D-119: the owner raised it to 240 KB
     enforced: true,
   },

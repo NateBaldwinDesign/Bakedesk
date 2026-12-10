@@ -6,6 +6,7 @@ import {
   IconBuildingStore,
   IconCalendarEvent,
   IconInbox,
+  IconReceipt,
   IconSettings,
   IconWorld,
 } from '@tabler/icons-react';
@@ -43,8 +44,9 @@ const FarmstandSwitch = lazy(() =>
   import('../farmstand/FarmstandSwitch').then((module) => ({ default: module.FarmstandSwitch })),
 );
 
-/** The main pages, organized around drops (NAV-DROPS-01). */
+/** The main pages, Orders first (NAV-DROPS-01, ADMIN-ORDERS-02). */
 export const ADMIN_TABS = [
+  { to: '/admin/orders', label: 'Orders', Icon: IconReceipt },
   { to: '/admin/drops', label: 'Drops', Icon: IconCalendarEvent },
   { to: '/admin/farmstand', label: 'Farmstand', Icon: IconBuildingStore },
   { to: '/admin/goods', label: 'Goods', Icon: IconBread },
@@ -52,7 +54,7 @@ export const ADMIN_TABS = [
   { to: '/admin/more', label: 'Settings', Icon: IconSettings },
 ] as const;
 
-/** The floating pill of tabs on phones, with counts on Drops and Inbox. */
+/** The floating pill of tabs on phones, with counts on Orders and Inbox. */
 function PhoneTabs({ shopId }: { shopId: string }) {
   const { pathname } = useLocation();
   const badges = useTabBadges(shopId);

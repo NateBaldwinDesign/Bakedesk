@@ -1,4 +1,4 @@
-/** One order as a tappable row, and a grouped list of them (a drop's Orders and Find an order). */
+/** One order as a tappable row, and a grouped list of them (the Orders page). */
 import { Badge, Card, Group, Stack, Text } from '@mantine/core';
 import { IconChevronRight } from '@tabler/icons-react';
 import { Link } from 'react-router';
@@ -8,6 +8,8 @@ import { formatCents } from '../../components/formatMoney';
 import { balanceOwed } from '../../logic/autoComplete';
 import type { OrderSummary } from '../../logic/orderContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
+import { DropBadge } from '../drops/DropMark';
+import type { Drop } from '../../logic/dropContracts';
 import { OrderStatusBadge } from './OrderStatusBadge';
 import classes from './OrdersList.module.css';
 
@@ -23,8 +25,11 @@ function balanceText(order: OrderSummary): string {
   return order.balanceDue > 0 ? `${formatCents(order.balanceDue)} due` : order.total !== null && order.total > 0 ? 'Paid in full' : 'Needs review';
 }
 
-/** `dropName` names the order's drop, for lists that mix drops (NAV-DROPS-01). */
-export function OrderRow({ order, dropName }: { order: OrderSummary; dropName?: string }) {
+/** The drop an order belongs to, as its badge shows it (ADMIN-ORDERS-02). */
+export type OrderDrop = Pick<Drop, 'name' | 'colors' | 'heroIcons'>;
+
+/** `drop` is the order's drop, shown as a badge in its color and icon (ADMIN-ORDERS-02). */
+export function OrderRow({ order, drop }: { order: OrderSummary; drop?: OrderDrop }) {
   return (
     <li className={classes.item}>
       <Link
@@ -40,10 +45,10 @@ export function OrderRow({ order, dropName }: { order: OrderSummary; dropName?: 
             <OrderStatusBadge status={order.status} />
           </Group>
           <Text size="sm">{dueText(order)}</Text>
-          {dropName !== undefined && (
-            <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
-              {dropName}
-            </Text>
+          {drop && (
+            <Group gap={4}>
+              <DropBadge drop={drop} />
+            </Group>
           )}
           <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
             {order.itemSummary}
@@ -93,17 +98,17 @@ export function OrderRow({ order, dropName }: { order: OrderSummary; dropName?: 
 export function OrderRows({
   orders,
   label,
-  dropName,
+  dropOf,
 }: {
   orders: readonly OrderSummary[];
   label: string;
-  /** Names each order's drop, for lists that mix drops. */
-  dropName?: (order: OrderSummary) => string;
+  /** Each order's drop, or undefined when it has none. */
+  dropOf?: (order: OrderSummary) => OrderDrop | undefined;
 }) {
   return (
     <Card withBorder padding={0} component="ul" className={classes.group} aria-label={label}>
       {orders.map((order) => (
-        <OrderRow key={order.orderId} order={order} dropName={dropName?.(order)} />
+        <OrderRow key={order.orderId} order={order} drop={dropOf?.(order)} />
       ))}
     </Card>
   );

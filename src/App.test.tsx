@@ -133,18 +133,18 @@ describe('admin sign-in gate', () => {
 describe('admin', () => {
   beforeEach(() => saveSessionToken(SHOP, SESSION_TOKEN));
 
-  it('opens the Drops list when there is no current drop, with five tabs and the shop name from the shop', async () => {
+  it('opens Orders first, with six tabs and the shop name from the shop (ADMIN-ORDERS-02)', async () => {
     stubShop({ ...SIGNED_IN, 'drops.list': ok({ drops: [], today: '2026-11-30' }) });
     const router = renderAt('/admin');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Drops' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/admin/drops');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Orders' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/admin/orders');
     expect(await screen.findByText('Crumb & Co')).toBeInTheDocument();
     // The page title is the page's only H1; the shop name in the top bar is not a heading.
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
 
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('link').map((t) => t.textContent)).toEqual(['Drops', 'Farmstand', 'Goods', 'Inbox', 'Settings']);
-    expect(within(nav).getByRole('link', { name: 'Drops' })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getAllByRole('link').map((t) => t.textContent)).toEqual(['Orders', 'Drops', 'Farmstand', 'Goods', 'Inbox', 'Settings']);
+    expect(within(nav).getByRole('link', { name: 'Orders' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('keeps the tabs at the bottom on a phone', async () => {
@@ -171,6 +171,7 @@ describe('admin', () => {
       expect(await within(nav).findByRole('link', { name: 'Drops' })).toHaveAttribute('aria-current', 'page');
       expect(within(nav).getByRole('button', { name: 'Inbox' })).toBeInTheDocument();
       expect(within(nav).getAllByRole('link').map((t) => t.textContent)).toEqual([
+        'Orders',
         'Drops',
         'Farmstand',
         'All',
@@ -189,16 +190,16 @@ describe('admin', () => {
       expect(within(nav).getByRole('link', { name: 'Drops' })).not.toHaveAttribute('aria-current');
     });
 
-    it('keeps Drops lit on a drop’s page and counts new requests on it (NAV-DROPS-01)', async () => {
+    it('starts Orders on the open drop, keeps Orders lit and counts new requests on it (ADMIN-ORDERS-02)', async () => {
       const pies = { dropId: 'd1', name: 'Holiday pies', message: '', pickupDate: '2026-12-07', opensOn: '2026-11-28', closesOn: '2026-12-05', goods: [], ended: false, photoUrl: '', colors: null, ordered: {} };
       const list = { orders: [], requestCount: 2, dropRequestCount: 1, truncated: false, problems: [] };
       const shop = stubShop({ ...SIGNED_IN, 'drops.list': ok({ drops: [pies], today: '2026-11-30' }), 'orders.list': ok(list) });
-      renderAt('/admin/drop?id=d1&tab=orders');
+      renderAt('/admin');
       const nav = await screen.findByRole('navigation', { name: 'Main' });
-      expect(await screen.findByRole('heading', { level: 1, name: 'Holiday pies' })).toBeInTheDocument();
-      const drops = within(nav).getByRole('link', { name: /Drops/ });
-      expect(drops).toHaveAttribute('aria-current', 'page');
-      expect(await within(drops).findByLabelText('2 new')).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 1, name: 'Orders' })).toBeInTheDocument();
+      const orders = within(nav).getByRole('link', { name: /Orders/ });
+      expect(orders).toHaveAttribute('aria-current', 'page');
+      expect(await within(orders).findByLabelText('2 new')).toBeInTheDocument();
       await waitFor(() =>
         expect(sentRequests(shop).filter((r) => r.action === 'orders.list').map((r) => r.payload)).toContainEqual({
           view: 'open',

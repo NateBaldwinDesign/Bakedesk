@@ -40,9 +40,9 @@ describe('usePrefetchAdminData', () => {
 
     rerender({ on: true });
     await waitFor(() => expect(actions()).toHaveLength(5), { timeout: 5000 });
-    // The main tabs changed to Drops, Farmstand, Goods, Inbox and Settings (NAV-DROPS-01).
-    expect(actions()).toEqual(['drops.list', 'orders.list', 'goods.list', 'messages.list', 'faq.list']);
-    expect(adminCall.mock.calls[1]?.[2]).toMatchObject({ payload: { view: 'requests', search: '' } });
+    // Orders is the first tab again (ADMIN-ORDERS-02).
+    expect(actions()).toEqual(['orders.list', 'drops.list', 'goods.list', 'messages.list', 'faq.list']);
+    expect(adminCall.mock.calls[0]?.[2]).toMatchObject({ payload: { view: 'requests', search: '' } });
   });
 
   it('skips a list that is already loaded and fresh', async () => {

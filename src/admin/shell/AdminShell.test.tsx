@@ -23,7 +23,7 @@ vi.mock('./useIsWideScreen', () => ({ useIsWideScreen: () => viewport.wide }));
 vi.mock('./tabBadges', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useTabBadges: () => badgeState.show ? {
-    '/admin/drops': { count: 3, label: '3 new' },
+    '/admin/orders': { count: 3, label: '3 new' },
     '/admin/inbox': { count: 2, label: '2 unanswered' },
   } : {},
 }));
@@ -117,7 +117,7 @@ describe('AdminShell farmstand (FS-02)', () => {
     expect(await within(banner).findByTestId('farmstand-switch')).toBeInTheDocument();
     expect(within(banner).getByRole('link', { name: 'View storefront' })).toHaveAttribute('href', '/');
     const tabs = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Drops', 'Farmstand', 'Goods', 'Inbox', 'Settings']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Orders', 'Drops', 'Farmstand', 'Goods', 'Inbox', 'Settings']);
     expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Farmstand' })).toHaveAttribute(
       'href',
       '/admin/farmstand',

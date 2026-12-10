@@ -16,7 +16,6 @@ import { paymentMethodLabel, type OrderDetail } from '../../logic/orderContracts
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
 import { useDrops } from '../drops/dropsApi';
-import { adminPaths } from '../../logic/siteLinks';
 import { InspirationPhotos } from './InspirationPhotos';
 import { useOrderActions, useSaveOrder } from './OrderActions';
 import { OrderStatusBadge } from './OrderStatusBadge';
@@ -29,24 +28,19 @@ const errorText = (error: unknown) => (error instanceof ApiError ? error.message
 const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
 const money = (cents: number | null) => (cents === null ? 'Not priced yet' : formatCents(cents));
 
-/** Orders live in their drop (NAV-DROPS-01): back goes to the order's drop, or to the orders without one. */
-function BackToDrop({ order }: { order: OrderDetail | undefined }) {
-  const [to, label] = !order
-    ? ['/admin/drops', 'Back to Drops']
-    : order.dropId
-      ? [adminPaths.drop(order.dropId), 'Back to the drop']
-      : ['/admin/drops/none', 'Back to orders without a drop'];
+/** Back goes to the Orders page (ADMIN-ORDERS-02). */
+function BackToOrders() {
   return (
     <Button
       component={Link}
-      to={to}
+      to="/admin/orders"
       variant="subtle"
       leftSection={<IconChevronLeft aria-hidden size={20} />}
       mih={44}
       px="xs"
       style={{ alignSelf: 'flex-start' }}
     >
-      {label}
+      Back to Orders
     </Button>
   );
 }
@@ -472,7 +466,7 @@ export function OrderDetailScreen() {
 
   return (
     <Stack gap="md">
-      <BackToDrop order={order.data} />
+      <BackToOrders />
       {order.isPending ? (
         <BakeryLoader name="Loading the order" />
       ) : notFound ? (

@@ -1,6 +1,6 @@
 ## 9. Printing and reports (priority feature)
 
-A drop's **Bake & print** tab opens the **Print Center** for that drop's orders only (D-190), with two reports: the **Open Orders sheet** (who ordered what, with details) and the **Bake List** (total quantity of each item regardless of order). Each shows an on-screen preview, then prints.
+**Bake & print** (from Orders) opens the **Print Center** for one drop's orders, starting on the drop that's open, or for dates (D-190, D-201), with two reports: the **Open Orders sheet** (who ordered what, with details) and the **Bake List** (total quantity of each item regardless of order). Each shows an on-screen preview, then prints.
 
 ### 9.1 Shared print rules
 

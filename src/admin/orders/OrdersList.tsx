@@ -1,4 +1,4 @@
-/** One drop's Orders list, or the orders without a drop. Its own chunk so the admin's first load stays within budget (D-037). */
+/** The Orders page. Its own chunk so the admin's first load stays within budget (D-037). */
 import { useEffect, useState } from 'react';
 import {
   ActionIcon,
@@ -6,20 +6,27 @@ import {
   Badge,
   Button,
   Group,
+  NativeSelect,
   SegmentedControl,
+  SimpleGrid,
   Stack,
   Text,
   TextInput,
+  Title,
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
-import { IconPlus, IconRefresh, IconSearch } from '@tabler/icons-react';
+import { IconPlus, IconPrinter, IconRefresh, IconSearch } from '@tabler/icons-react';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError, friendlyError } from '../../api/client';
 import { ORDER_LIST_LIMIT, type OrderView } from '../../logic/orderContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
+import type { DropsListData } from '../../logic/dropContracts';
+import { useDrops } from '../drops/dropsApi';
+import { dropFilterOf, readDropChoice, type DropChoice } from '../drops/dropPage';
 import { DeleteTestOrders } from './DeleteTestOrders';
-import { OrderRows } from './OrderRow';
+import { OrderRows, type OrderDrop } from './OrderRow';
+import { SetupChecklist } from './SetupChecklist';
 import { useOrders } from './ordersApi';
 import { newOrderPath, ORDER_VIEW_LABELS, readOrderView } from './orderViewParam';
 import { BakeryLoader } from '../../components/BakeryLoader';
@@ -42,28 +49,48 @@ export function useAppBadge(count: number | undefined) {
   }, [count]);
 }
 
+/** "Filter by drop" choices: every order, each drop (newest pickup first), then orders without a drop. */
+function dropOptions(drops: DropsListData['drops']) {
+  return [
+    { value: 'all', label: 'All orders' },
+    ...drops.map((drop) => ({ value: drop.dropId, label: drop.test === true ? `${drop.name} (test)` : drop.name || 'Drop' })),
+    { value: 'none', label: 'No drop' },
+  ];
+}
+
 /**
- * The Orders list: segments, search and order cards (plan Section 8). It shows one drop's orders, or the orders
- * without a drop when `dropId` is null (NAV-DROPS-01). The page around it gives the title.
+ * The Orders page (plan Section 8, ADMIN-ORDERS-02): segments, search, the drop filter and order cards. It starts on
+ * the drop that's open right now; the baker's own filter choice lives in the address.
  */
-export function OrdersList({ dropId }: { dropId: string | null }) {
+export function OrdersTab() {
   const { shopId } = useAdminContext();
-  // The segment lives in the address, so a link can open it (D-043).
+  // The segment and drop filter live in the address, so a link can open them (D-043).
   const [searchParams, setSearchParams] = useSearchParams();
   const view = readOrderView(searchParams);
-  const setView = (next: OrderView) =>
+  const setParam = (key: string, value: string) =>
     setSearchParams(
       (current) => {
         const params = new URLSearchParams(current);
-        params.set('view', next);
+        params.set(key, value);
         return params;
       },
       { replace: true },
     );
+  const setView = (next: OrderView) => setParam('view', next);
+  const drops = useDrops(shopId);
+  // Without a filter in the address, wait for the drops to know which one is open; a failed load shows every order.
+  const waiting = !searchParams.get('drop') && drops.isPending;
+  const choice: DropChoice = readDropChoice(searchParams, drops.data);
+  const dropId = dropFilterOf(choice);
   const [search, setSearch] = useState('');
   const [debouncedSearch] = useDebouncedValue(search.trim(), 300);
-  const orders = useOrders(shopId, view, debouncedSearch, dropId);
+  const orders = useOrders(shopId, view, debouncedSearch, dropId, !waiting);
   useAppBadge(orders.data?.requestCount);
+  const dropOf = (order: { dropId: string }): OrderDrop | undefined =>
+    order.dropId ? (drops.data?.drops.find((drop) => drop.dropId === order.dropId) ?? { name: 'Drop', colors: null }) : undefined;
+  const options = dropOptions(drops.data?.drops ?? []);
+  if (!options.some((option) => option.value === choice)) options.splice(1, 0, { value: choice, label: 'Drop' });
+  const printPath = typeof dropId === 'string' ? `/admin/print?drop=${encodeURIComponent(dropId)}` : '/admin/print';
 
   const requestCount = orders.data?.dropRequestCount ?? orders.data?.requestCount ?? 0;
   const overdueCount = orders.data?.dropOverdueCount ?? orders.data?.overdueCount ?? 0;
@@ -88,10 +115,12 @@ export function OrdersList({ dropId }: { dropId: string | null }) {
 
   return (
     <Stack gap="section">
+      <SetupChecklist shopId={shopId} />
       <Stack gap="md">
-        <Group justify="flex-end">
-          <Group gap="xs">
-            <Button component={Link} to={newOrderPath(dropId)} leftSection={<IconPlus aria-hidden size={18} />}>
+        <Group justify="space-between" wrap="nowrap">
+          <Title order={1}>Orders</Title>
+          <Group gap="xs" wrap="nowrap">
+            <Button component={Link} to={newOrderPath(dropId ?? null)} leftSection={<IconPlus aria-hidden size={18} />}>
               New order
             </Button>
             <ActionIcon
@@ -105,16 +134,34 @@ export function OrdersList({ dropId }: { dropId: string | null }) {
             </ActionIcon>
           </Group>
         </Group>
+        <Button
+          component={Link}
+          to={printPath}
+          variant="default"
+          size="compact-sm"
+          leftSection={<IconPrinter aria-hidden size={16} />}
+          style={{ alignSelf: 'flex-start' }}
+        >
+          Bake & print
+        </Button>
         <SegmentedControl fullWidth data={segments} value={view} onChange={(value) => setView(value as OrderView)} aria-label="Which orders" />
-        <TextInput
-          type="search"
-          label="Search orders"
-          placeholder="Name, phone or order number"
-          leftSection={<IconSearch aria-hidden size={18} />}
-          value={search}
-          maxLength={100}
-          onChange={(event) => setSearch(event.currentTarget.value)}
-        />
+        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
+          <TextInput
+            type="search"
+            label="Search orders"
+            placeholder="Name, phone or order number"
+            leftSection={<IconSearch aria-hidden size={18} />}
+            value={search}
+            maxLength={100}
+            onChange={(event) => setSearch(event.currentTarget.value)}
+          />
+          <NativeSelect
+            label="Filter by drop"
+            data={options}
+            value={choice}
+            onChange={(event) => setParam('drop', event.currentTarget.value)}
+          />
+        </SimpleGrid>
       </Stack>
       {overdueCount > 0 && (
         <Alert color={STATUS_COLOR.error} title={`${overdueCount} ${overdueCount === 1 ? 'order has' : 'orders have'} overdue payment`} role="alert">
@@ -124,7 +171,7 @@ export function OrdersList({ dropId }: { dropId: string | null }) {
           </Stack>
         </Alert>
       )}
-      {orders.isPending ? (
+      {waiting || orders.isPending ? (
         <BakeryLoader name="Loading orders" />
       ) : orders.isError && !orders.data ? (
         <Alert color={STATUS_COLOR.error} title="Couldn’t load your orders">
@@ -151,7 +198,7 @@ export function OrdersList({ dropId }: { dropId: string | null }) {
           {orders.data.orders.length === 0 ? (
             <Text c="dimmed">{debouncedSearch ? `No orders match “${debouncedSearch}”.` : EMPTY_TEXT[view]}</Text>
           ) : (
-            <OrderRows orders={orders.data.orders} label="Orders" />
+            <OrderRows orders={orders.data.orders} label="Orders" dropOf={dropOf} />
           )}
           {orders.data.truncated && (
             <Text size="sm" c="dimmed">

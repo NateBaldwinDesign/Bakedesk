@@ -384,7 +384,7 @@ function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormPro
     <Box pos="relative">
       <ContentBusy visible={save.isPending} label="Saving the order" />
       <EditPage
-        back={<Back orderId={order?.orderId ?? ''} dropId={fromDrop} />}
+        back={<Back orderId={order?.orderId ?? ''}/>}
         title={order ? `Edit order ${order.orderNumber}` : 'New order'}
         save={{ label: 'Save order', onSubmit: submit(false), dirty: form.isDirty(), saving: save.isPending, disabled: waits && !online }}
         feedback={
@@ -611,12 +611,8 @@ function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormPro
   );
 }
 
-function Back({ orderId, dropId }: { orderId: string; dropId: string }) {
-  const [to, label] = orderId
-    ? [adminPaths.order(orderId), 'Back to the order']
-    : dropId
-      ? [adminPaths.drop(dropId), 'Back to the drop']
-      : ['/admin/drops', 'Back to Drops'];
+function Back({ orderId }: { orderId: string }) {
+  const [to, label] = orderId ? [adminPaths.order(orderId), 'Back to the order'] : ['/admin/orders', 'Back to Orders'];
   return (
     <Button
       component={Link}
@@ -685,7 +681,7 @@ export function OrderEditorScreen() {
 
   return (
     <Stack gap="md">
-      <Back orderId={orderId} dropId={fromDrop} />
+      <Back orderId={orderId}/>
       {body}
     </Stack>
   );

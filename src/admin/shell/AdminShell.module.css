@@ -75,7 +75,7 @@ footer.footer {
   padding-inline: var(--mantine-spacing-xs);
   border-radius: 62.5rem;
 
-  /* Five tabs keep their one-line labels on a 390 px phone. */
+  /* Six tabs keep their one-line labels on a 390 px phone. */
   @media (max-width: 25em) {
     padding-inline: 0.25rem;
   }

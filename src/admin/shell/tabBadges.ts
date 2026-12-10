@@ -24,19 +24,20 @@ function useNewest<T>(key: readonly string[]): T | undefined {
   );
 }
 
-/** Drops: new requests in any drop. Inbox: messages not yet answered. */
+/** Orders: new requests. Inbox: messages not yet answered. */
 export function useTabBadges(shopId: string): Partial<Record<string, TabBadge>> {
   const requests = useNewest<OrdersListData>(['orders', shopId, 'list'])?.requestCount ?? 0;
   const messages = useNewest<MessagesListData>(['messages', shopId]);
   const unanswered = messages?.messages.filter((message) => !message.answered && !message.archived).length ?? 0;
   return {
-    '/admin/drops': requests > 0 ? { count: requests, label: `${requests} new` } : undefined,
+    '/admin/orders': requests > 0 ? { count: requests, label: `${requests} new` } : undefined,
     '/admin/inbox': unanswered > 0 ? { count: unanswered, label: `${unanswered} unanswered` } : undefined,
   };
 }
 
-/** Whether a main tab is the current one. Drops covers each drop and each order, which live inside drops. */
+/** Whether a main tab is the current one. Orders covers each order and Bake & print; Drops covers each drop. */
 export function isTabActive(to: string, pathname: string): boolean {
-  if (to === '/admin/drops') return pathname.startsWith('/admin/drop') || pathname.startsWith('/admin/order');
+  if (to === '/admin/orders') return pathname.startsWith('/admin/order') || pathname.startsWith('/admin/print');
+  if (to === '/admin/drops') return pathname.startsWith('/admin/drop');
   return pathname === to || pathname.startsWith(`${to}/`);
 }

@@ -34,6 +34,14 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### ADMIN-ORDERS-02 Orders back as the first tab, with a drop filter - done
+- **Goal:** orders are one tap away while the baker takes orders (D-201).
+- **Skills:** admin-screen, mantine-ui, print-report, release-and-report.
+- **Files:** `src/admin/orders/OrdersList.tsx` (Orders page), `OrderRow.tsx`; `src/admin/drops/DropMark.tsx`, `dropPage.ts`, `DropScreen.tsx`, `DropsScreen.tsx`; `src/admin/print/PrintPage.tsx`; shell tabs and badges; routes. Removed `AdminLanding.tsx`, `NoDropOrdersScreen.tsx`.
+- **Acceptance met:** Orders is first in the nav and opens at `/admin`. Filter by drop sits beside search and starts on the open drop; a cleared filter stays cleared until leaving Orders. Drop orders show a badge in the drop's color, icon and name. Bake & print starts on the open drop. Drops cards show the drop's first icon (else the Drop icon). A drop opens on its details only, with See orders.
+- **Tests:** filter logic; Orders page default, cleared filter, No drop and badges (light and dark); Bake & print default; drop page and Drops list; nav order and active tabs; old links.
+- **Human check:** on iPhone in light and dark mode: Orders tab, filter, badges and Bake & print, with a drop open and with none.
+
 ### SF-DROP-FARMSTAND-01 Hide the farmstand while a drop is open - done
 - **Goal:** the baker can keep customers focused on a drop.
 - **Skills:** sheet-schema-change, storefront-and-invoice, mantine-ui, release-and-report.

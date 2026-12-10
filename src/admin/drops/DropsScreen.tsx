@@ -1,27 +1,22 @@
 /**
- * The Drops tab: find an order, the baker's drops and orders without a drop (BK-02, NAV-DROPS-01). Current and
- * upcoming drops show first; past drops have their own tab (DROP-DELETE-01).
+ * The Drops tab: the baker's drops (BK-02, NAV-DROPS-01, ADMIN-ORDERS-02). Current and upcoming drops show first;
+ * past drops have their own tab (DROP-DELETE-01). Orders live on the Orders page.
  */
-import { useState } from 'react';
-import { Alert, Badge, Button, Card, Group, SegmentedControl, Stack, Text, TextInput, Title } from '@mantine/core';
-import { useDebouncedValue } from '@mantine/hooks';
-import { IconChevronRight, IconPlus, IconSearch } from '@tabler/icons-react';
+import { Alert, Badge, Button, Card, Group, SegmentedControl, Stack, Text, Title } from '@mantine/core';
+import { IconPlus } from '@tabler/icons-react';
 import { Link, useSearchParams } from 'react-router';
 import { adminPaths } from '../../logic/siteLinks';
-import { friendlyError } from '../../api/client';
 import { shortDate } from '../../components/dates/formatDate';
 import type { DropsListData } from '../../logic/dropContracts';
 import { dropState } from '../../logic/drops';
 import { STATUS_COLOR } from '../../theme/shopTheme';
-import { OrderRows } from '../orders/OrderRow';
-import { useOrders } from '../orders/ordersApi';
-import { SetupChecklist } from '../orders/SetupChecklist';
 import { useAdminContext } from '../shell/AdminShell';
 import { useDrops } from './dropsApi';
 import { dropsErrorText, STATE_BADGE } from './dropParts';
 import { BakeryLoader } from '../../components/BakeryLoader';
 import { SectionSwitch } from '../settings/SectionSwitch';
 import { dropGroup, orderedCount, type DropGroup } from './dropPage';
+import { DropThumbnail } from './DropMark';
 import { TestLinkCard } from './TestLinkCard';
 
 const wrap = { overflowWrap: 'anywhere' } as const;
@@ -41,7 +36,9 @@ function DropCard({ drop, today }: { drop: ListedDrop; today: string }) {
   const ordered = orderedCount(drop);
   return (
     <Card component={Link} to={adminPaths.drop(drop.dropId)} aria-label={drop.name}>
-      <Stack gap={4}>
+      <Group gap="md" wrap="nowrap" align="flex-start">
+      <DropThumbnail drop={drop} />
+      <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
         <Group justify="space-between" wrap="nowrap" align="flex-start">
           <Text fw={600} style={wrap}>
             {drop.name}
@@ -62,44 +59,8 @@ function DropCard({ drop, today }: { drop: ListedDrop; today: string }) {
           Orders {shortDate(drop.opensOn)} to {shortDate(drop.closesOn)} · {ordered} ordered
         </Text>
       </Stack>
+      </Group>
     </Card>
-  );
-}
-
-/** Searches every drop's orders by name, phone or order number. */
-function FindOrder({ shopId, drops }: { shopId: string; drops: readonly ListedDrop[] }) {
-  const [search, setSearch] = useState('');
-  const [debounced] = useDebouncedValue(search.trim(), 300);
-  const found = useOrders(shopId, 'all', debounced, undefined, debounced !== '');
-  const dropName = (order: { dropId: string }) =>
-    order.dropId ? (drops.find((drop) => drop.dropId === order.dropId)?.name ?? 'Drop') : 'No drop';
-  return (
-    <Stack gap="sm">
-      <TextInput
-        type="search"
-        label="Find an order"
-        placeholder="Name, phone or order number"
-        leftSection={<IconSearch aria-hidden size={18} />}
-        value={search}
-        onChange={(event) => setSearch(event.currentTarget.value)}
-      />
-      {debounced !== '' &&
-        (found.isPending ? (
-          <Text size="sm" c="dimmed">
-            Looking…
-          </Text>
-        ) : found.isError ? (
-          <Alert color={STATUS_COLOR.error} title="Couldn’t search your orders">
-            {friendlyError(found.error)}
-          </Alert>
-        ) : found.data.orders.length === 0 ? (
-          <Text size="sm" c="dimmed">
-            No orders match “{debounced}”.
-          </Text>
-        ) : (
-          <OrderRows orders={found.data.orders} label="Orders found" dropName={dropName} />
-        ))}
-    </Stack>
   );
 }
 
@@ -209,20 +170,7 @@ export function DropsScreen() {
           description="Off hides a drop until it opens. An open drop always shows."
         />
       </Stack>
-      <SetupChecklist shopId={shopId} />
-      <FindOrder shopId={shopId} drops={drops.data?.drops ?? []} />
       {body}
-      <Card component={Link} to="/admin/drops/none" aria-label="Orders without a drop">
-        <Group justify="space-between" wrap="nowrap">
-          <Stack gap={2}>
-            <Text fw={600}>Orders without a drop</Text>
-            <Text size="sm" c="dimmed">
-              Orders from before drops, or not tied to one.
-            </Text>
-          </Stack>
-          <IconChevronRight aria-hidden size={20} />
-        </Group>
-      </Card>
       <TestLinkCard shopId={shopId} />
     </Stack>
   );
