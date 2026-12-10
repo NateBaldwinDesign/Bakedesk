@@ -454,6 +454,17 @@ describe('drop colors (DR-02)', () => {
     expect(save({ heroIcons: ['cake', 'rocket', 'cake'] as unknown as ['cake', 'cake', 'cake'] })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
   });
 
+  it('saves “Hide farmstand while this drop is open” and sends it to the storefront (SF-DROP-FARMSTAND-01)', async () => {
+    const { env, saved } = await shop();
+    expect(saved().drops[0]?.hideFarmstand).toBe(false);
+    const list = saved({ dropId: env.tabs.readRows('Drops')[0]?.drop_id ?? '', hideFarmstand: true });
+    expect(list.drops[0]?.hideFarmstand).toBe(true);
+    expect(env.tabs.readRows('Drops')[0]?.hide_farmstand).toBe('TRUE');
+    const reply = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);
+    const data = reply.ok ? storefrontDataSchema.parse(reply.data) : null;
+    expect(data?.drops?.[0]?.hideFarmstand).toBe(true);
+  });
+
   it('refuses a color that isn’t #RRGGBB', async () => {
     const { save } = await shop();
     expect(save({ colors: { ...colors, accent: 'blue' } })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });

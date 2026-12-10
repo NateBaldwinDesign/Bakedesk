@@ -342,6 +342,19 @@ describe('Test mode on the Drops page (TEST-01)', () => {
     expect(await screen.findByText('Drop saved')).toBeInTheDocument();
     expect(sentRequests(shop).find((r) => r.action === 'drops.save')?.payload).toMatchObject({ name: 'Trial run', test: true });
   });
+
+  it('saves “Hide farmstand while this drop is open”, off by default (SF-DROP-FARMSTAND-01)', async () => {
+    const shop = stubShop({ 'drops.list': ok(list([])), 'goods.list': ok(goods), 'drops.save': ok(list()) });
+    renderAt('/admin/drops/new');
+    await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), 'Holiday');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /^Add a good/ }), 'g1');
+    const hide = screen.getByRole('switch', { name: /Hide farmstand while this drop is open/ });
+    expect(hide).not.toBeChecked();
+    await userEvent.click(hide);
+    await userEvent.click(screen.getByRole('button', { name: 'Save drop' }));
+    expect(await screen.findByText('Drop saved')).toBeInTheDocument();
+    expect(sentRequests(shop).find((r) => r.action === 'drops.save')?.payload).toMatchObject({ name: 'Holiday', hideFarmstand: true });
+  });
 });
 
 const orderSummary = (changes: Partial<OrderSummary> = {}): OrderSummary => ({

@@ -57,6 +57,7 @@ const dropRow = z.object({
   secondary_color: z.string().optional().transform((text) => (text ?? '').trim()),
   hero_icons: z.string().optional(),
   is_test: z.string().optional().transform((text) => boolCell.safeParse(text ?? '').data ?? false),
+  hide_farmstand: z.string().optional().transform((text) => boolCell.safeParse(text ?? '').data ?? false),
 });
 
 /** The drop's own colors from its row (DR-02). A blank or unreadable accent means the shop's colors. */
@@ -92,6 +93,7 @@ export function readDrops(env: ShopEnv, action: string): Drop[] {
       colors: rowColors(row),
       heroIcons: heroIconsOf(row.hero_icons),
       test: row.is_test,
+      hideFarmstand: row.hide_farmstand,
     }))
     .sort((a, b) => b.pickupDate.localeCompare(a.pickupDate));
 }
@@ -186,6 +188,7 @@ export function saveDrop(payload: unknown, env: ShopEnv): DropsListData {
       secondary_color: input.colors && input.colors.secondary !== 'none' ? input.colors.secondary.toUpperCase() : '',
       hero_icons: heroIconsCell(input.heroIcons),
       is_test: input.test === true,
+      hide_farmstand: input.hideFarmstand === true,
       updated_at: now,
     };
     if (existing) updateRow(env, 'Drops', 'drop_id', existing.dropId, values);

@@ -1708,3 +1708,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Release:** script 0.94.0. No schema, package or service change.
 - **Date:** 2026-12-09
 
+## D-200 A drop can hide the farmstand (SF-DROP-FARMSTAND-01)
+- **Context:** during a drop the baker wants customers focused on the drop's goods.
+- **Decision:** each drop has **Hide farmstand while this drop is open**, off by default (new Drops column `hide_farmstand`, schema 22). While that drop is open, the storefront leaves out the Farmstand section, its page link and its icon. The farmstand banner stays at the top as plain text, since there's nothing to jump to (owner's choice). Upcoming or ended drops never hide it.
+- **Release:** script 0.94.0 with D-199. Older scripts send nothing, which shows the farmstand.

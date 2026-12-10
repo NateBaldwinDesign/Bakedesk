@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { notifications } from '@mantine/notifications';
@@ -1782,6 +1782,24 @@ describe('Farmstand on the storefront (FS-03)', () => {
     expect(within(nav).queryByRole('button', { name: 'Farmstand' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Farmstand' })).toBeNull();
     expect(container.querySelector('[data-decor="farmstand"]')).toBeNull();
+  });
+
+  it.each(['light', 'dark'] as const)('hides the farmstand but keeps its banner while an open drop hides it (SF-DROP-FARMSTAND-01, %s mode)', async (colorScheme) => {
+    const data = standShop();
+    const open = { dropId: 'd1', name: 'Holiday pies', message: '', state: 'open' as const, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07', goods: [good({ goodId: 'p1', name: 'Pecan pie', price: 2600 })], photoUrl: '', featured: [], theme: null };
+    data.drops = [{ ...open, hideFarmstand: true }];
+    const { container } = show(data, { colorScheme, accent: '#2255AA' });
+    const banner = await screen.findByRole('status', { name: 'Farmstand' });
+    expect(banner).toHaveTextContent('Farmstand is currently open!');
+    expect(within(banner).queryByRole('button')).toBeNull();
+    const nav = await screen.findByRole('navigation', { name: 'On this page' });
+    expect(within(nav).queryByRole('button', { name: 'Farmstand' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Farmstand' })).toBeNull();
+    expect(container.querySelector('[data-decor="farmstand"]')).toBeNull();
+    cleanup();
+    data.drops = [{ ...open, hideFarmstand: false }];
+    show(data, { colorScheme });
+    expect(await screen.findByRole('region', { name: 'Farmstand' })).toBeInTheDocument();
   });
 });
 

@@ -57,6 +57,8 @@ export const dropSchema = z.object({
   heroIcons: heroIconsSchema.nullish(),
   /** A test drop (TEST-01): customers never see it; it opens only through the test link. */
   test: z.boolean().optional(),
+  /** Hides the storefront's farmstand section while this drop is open (SF-DROP-FARMSTAND-01). */
+  hideFarmstand: z.boolean().optional(),
 });
 export type Drop = z.infer<typeof dropSchema>;
 
@@ -80,6 +82,7 @@ export const dropsSavePayload = z.object({
   colors: dropColorsSchema.nullable().default(null),
   heroIcons: heroIconsSchema.nullish(),
   test: z.boolean().optional(),
+  hideFarmstand: z.boolean().optional(),
 });
 export type DropsSaveInput = z.input<typeof dropsSavePayload>;
 

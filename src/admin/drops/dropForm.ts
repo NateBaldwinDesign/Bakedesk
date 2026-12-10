@@ -34,6 +34,7 @@ export interface DropFormValues {
   heroIcons: HeroIcons;
   /** A test drop shows only through the test link (TEST-01). */
   test: boolean;
+  hideFarmstand: boolean;
 }
 
 const NO_COLORS = { colorsOn: false, accent: '', tint: '', exactLight: false, exactDark: false, secondary: '' };
@@ -63,7 +64,7 @@ function dropColors(values: DropFormValues): DropColors | null {
 }
 
 export function newDropValues(today: string): DropFormValues {
-  return { name: '', message: '', opensOn: today, closesOn: addDays(today, 6), pickupDate: addDays(today, 7), items: [], test: false, ...NO_COLORS, ...NO_HERO_ICONS };
+  return { name: '', message: '', opensOn: today, closesOn: addDays(today, 6), pickupDate: addDays(today, 7), items: [], test: false, hideFarmstand: false, ...NO_COLORS, ...NO_HERO_ICONS };
 }
 
 export function dropFormValues(drop: Drop): DropFormValues {
@@ -79,6 +80,7 @@ export function dropFormValues(drop: Drop): DropFormValues {
       : NO_COLORS),
     ...(drop.heroIcons ? { heroIconsOn: true, heroIcons: drop.heroIcons } : NO_HERO_ICONS),
     test: drop.test === true,
+    hideFarmstand: drop.hideFarmstand === true,
   };
 }
 
@@ -95,6 +97,7 @@ export function dropPayload(dropId: string, values: DropFormValues, ended: boole
     colors: dropColors(values),
     heroIcons: values.heroIconsOn ? values.heroIcons : null,
     test: values.test,
+    hideFarmstand: values.hideFarmstand,
   };
 }
 

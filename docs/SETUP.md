@@ -85,6 +85,23 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 
 **Updating the script later:**
 
+**Checkout and drop updates (script 0.94.0)**
+
+Checkout skips its notes step unless a good allows customization requests, and each drop can hide the farmstand while it's open.
+
+1. Publish the prepared site update so its script download includes version 0.94.0.
+2. Copy the script using **Getting the script** above, or use the local build described there.
+3. In the shop Sheet, open **Extensions > Apps Script**.
+4. Replace the general code in `shop.gs` (or `Code.gs`) with that copy.
+5. Click **Save**.
+6. Choose **setup** in the function picker.
+7. Click **Run**. Schema 22 adds a `hide_farmstand` column to Drops. Existing drops keep showing the farmstand.
+8. Open **Deploy > Manage deployments**.
+9. Select the existing web app and click **Edit** (the pencil).
+10. Choose **New version** in the version list.
+11. Click **Deploy**, keeping the same web app URL.
+12. Refresh BakeDesk and open a drop to find **Hide farmstand while this drop is open**.
+
 **Archive messages and reviews (script 0.93.0)**
 
 Inbox has **Messages**, **Reviews** and a shared **Archived** tab. **Archive** moves an item immediately. From **Archived**, **Restore** brings it back, while **Delete** asks **You want to delete this?** with **Delete** and **Cancel**. Archiving a review hides it from the storefront; restoring leaves it hidden until you turn on **Show on storefront** again.

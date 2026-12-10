@@ -143,16 +143,26 @@ function Prose({ children, lead = false }: { children: string; lead?: boolean })
 
 /**
  * The farmstand banner (K4, BANNER-02, D-157): a strip across the very top of the page that scrolls away with it
- * (D-098) and only says whether the farmstand is open. Tapping it jumps down to the farmstand.
+ * (D-098) and only says whether the farmstand is open. Tapping it jumps down to the farmstand, unless an open drop
+ * hides the farmstand section (SF-DROP-FARMSTAND-01).
  */
-function FarmstandBanner({ open }: { open: boolean }) {
+function FarmstandBanner({ open, linked }: { open: boolean; linked: boolean }) {
+  const content = (
+    <>
+      <IconBuildingStore size={18} stroke={1.75} aria-hidden="true" className={classes.stripIcon} />
+      <span className={classes.stripText}>{farmstandBannerText(open)}</span>
+    </>
+  );
   return (
     <div className={classes.strip} data-open={open} role="status" aria-label="Farmstand">
       <div className={classes.inner}>
-        <UnstyledButton className={classes.stripButton} onClick={() => jumpTo(SECTION_IDS.farmstand)}>
-          <IconBuildingStore size={18} stroke={1.75} aria-hidden="true" className={classes.stripIcon} />
-          <span className={classes.stripText}>{farmstandBannerText(open)}</span>
-        </UnstyledButton>
+        {linked ? (
+          <UnstyledButton className={classes.stripButton} onClick={() => jumpTo(SECTION_IDS.farmstand)}>
+            {content}
+          </UnstyledButton>
+        ) : (
+          <div className={classes.stripButton}>{content}</div>
+        )}
       </div>
     </div>
   );
@@ -518,6 +528,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   // One drop at a time (DR-01). While it is open, it takes over the page's Featured items and Menu.
   const drop = data.drops?.[0];
   const openDrop = drop?.state === 'open' ? drop : undefined;
+  const farmstand = openDrop?.hideFarmstand ? null : data.farmstand;
   const upcomingDrop = drop?.state === 'upcoming' && sections.upcomingDrop ? drop : undefined;
   const featured = !sections.featured
     ? []
@@ -539,7 +550,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
     { id: SECTION_IDS.drop, label: 'Coming soon', show: upcomingDrop !== undefined },
     { id: SECTION_IDS.featured, label: 'Featured items', show: featured.length > 0 },
     { id: SECTION_IDS.menu, label: 'Menu', show: menuShown && menuCount > 0 },
-    { id: SECTION_IDS.farmstand, label: 'Farmstand', show: data.farmstand !== null },
+    { id: SECTION_IDS.farmstand, label: 'Farmstand', show: farmstand !== null },
     { id: SECTION_IDS.about, label: 'About', show: hasAbout },
     { id: SECTION_IDS.reviews, label: 'Reviews', show: shop.reviewsOn && data.reviews.length > 0 },
     { id: SECTION_IDS.faq, label: 'FAQ', show: hasFaq },
@@ -592,7 +603,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
 
   const shownDecor = new Set<DecorKey>();
   if (menuShown) shownDecor.add('menu');
-  if (data.farmstand) shownDecor.add('farmstand');
+  if (farmstand) shownDecor.add('farmstand');
   if (upcomingDrop) shownDecor.add('drop');
   if (featured.length > 0) shownDecor.add('featured');
   if (hasAbout) shownDecor.add('about');
@@ -630,20 +641,20 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
             : emptyMenu('The menu is being baked. Check back soon.')}
       </Fragment>
     ),
-    data.farmstand !== null && (
+    farmstand !== null && (
       <Section
         key="farmstand"
         id={SECTION_IDS.farmstand}
         title="Farmstand"
         eyebrow="First come, first served"
         photo={
-          data.farmstand.photoUrl ? (
-            <img src={photoAtWidth(data.farmstand.photoUrl, PHOTO_WIDTH.thumb)} alt="" loading="lazy" className={classes.farmstandPhoto} />
+          farmstand.photoUrl ? (
+            <img src={photoAtWidth(farmstand.photoUrl, PHOTO_WIDTH.thumb)} alt="" loading="lazy" className={classes.farmstandPhoto} />
           ) : undefined
         }
       >
         <Suspense fallback={null}>
-          <FarmstandBody farmstand={data.farmstand} open={farmstandOpen} categories={data.categories} tags={data.tags} />
+          <FarmstandBody farmstand={farmstand} open={farmstandOpen} categories={data.categories} tags={data.tags} />
         </Suspense>
       </Section>
     ),
@@ -687,7 +698,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
 
   return (
     <DecorSides.Provider value={decorSides(shownDecor)}>
-      {data.farmstand !== null && <FarmstandBanner open={farmstandOpen} />}
+      {data.farmstand !== null && <FarmstandBanner open={farmstandOpen} linked={farmstand !== null} />}
       <StoreHeader
         name={shop.name}
         {...brandOf(shop)}

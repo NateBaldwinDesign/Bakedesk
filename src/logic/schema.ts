@@ -6,7 +6,7 @@ import { DEFAULT_ACCENT, DEFAULT_TINT } from './colorInput';
 import { DEFAULT_EMAIL_SIGNOFF, EMAIL_LOGO_HEIGHT } from './email';
 
 /** Bump when a tab or column is added, so `setup` can record which layout the Sheet has. */
-export const SCHEMA_VERSION = 21;
+export const SCHEMA_VERSION = 22;
 
 /** Settings rows an older version made and setup now removes: ntfy (D-069), then Telegram phone alerts (D-113). */
 export const RETIRED_SETTINGS = [
@@ -47,7 +47,7 @@ export const TABS = {
   Messages: ['message_id', 'good_id', 'good_name', 'name', 'email', 'phone', 'message', 'answered', 'archived', ...STAMPS],
   Gallery: ['gallery_id', 'good_id', 'image_file_id', 'sort', 'caption', ...STAMPS],
   Reviews: ['review_id', 'stars', 'name', 'review', 'shown', 'archived', ...STAMPS],
-  Drops: ['drop_id', 'name', 'message', 'pickup_date', 'opens_on', 'closes_on', 'goods_json', 'ended', 'photo_file_id', 'accent_color', 'tint_color', 'exact_buttons_light', 'exact_buttons_dark', 'secondary_color', 'hero_icons', 'is_test', ...STAMPS],
+  Drops: ['drop_id', 'name', 'message', 'pickup_date', 'opens_on', 'closes_on', 'goods_json', 'ended', 'photo_file_id', 'accent_color', 'tint_color', 'exact_buttons_light', 'exact_buttons_dark', 'secondary_color', 'hero_icons', 'is_test', 'hide_farmstand', ...STAMPS],
   Customers: ['customer_id', 'name', 'email', 'phone', 'notes_internal', 'first_order_date', ...STAMPS],
   Orders: [
     'order_id', 'order_number', 'status', 'source', 'customer_id', 'customer_name', 'customer_email', 'customer_phone',

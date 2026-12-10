@@ -242,6 +242,7 @@ function publicDrops(
       featured: drop.goods.filter((item) => item.featured && onSale.has(item.goodId)).map((item) => item.goodId),
       theme: dropTheme(env, drop, settings),
       heroIcons: drop.heroIcons,
+      hideFarmstand: drop.hideFarmstand === true,
     },
   ];
 }

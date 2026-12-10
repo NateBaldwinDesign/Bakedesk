@@ -129,6 +129,8 @@ export const publicDropSchema = z.object({
   theme: shopThemeSchema.nullable().default(null),
   /** The drop's own hero icons, or null for the shop's (SF-HEROICONS-01). */
   heroIcons: heroIconsSchema.nullish().catch(null),
+  /** True when the baker hides the farmstand while this drop is open; missing for older shop scripts (SF-DROP-FARMSTAND-01). */
+  hideFarmstand: z.boolean().optional(),
 });
 export type PublicDrop = z.infer<typeof publicDropSchema>;
 

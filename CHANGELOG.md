@@ -1,5 +1,13 @@
 # Changelog
 
+## Shop script 0.94.0 and site update
+
+- **No free-form notes at checkout unless a good allows customization.** The checkout's first step (order questions, notes, inspiration photos) only shows when a good in the cart has **Allow customization requests** on. Otherwise the shop script saves no notes or photos (SF-CHECKOUT-01, D-199).
+- **Payment terms on "How to reach you".** A **Payment terms** heading shows the payment deadline before the customer places the order (SF-CHECKOUT-02).
+- **Hide the farmstand during a drop.** A drop's new **Hide farmstand while this drop is open** switch hides the storefront's Farmstand section and its link while the drop is open. The farmstand banner stays (SF-DROP-FARMSTAND-01, D-200).
+- **Faded sold-out photos and a Copy button for the payment note** (SF-SOLDOUT-01, SF-COPY-01).
+- The site needs script 0.94.0. Follow **Checkout and drop updates (script 0.94.0)** in `docs/SETUP.md`: paste, save, run **setup** once for additive schema 22, then redeploy as a **New version**. No new permission, package or service.
+
 ## Shop script 0.93.0 and site update
 
 - **Archive messages and reviews first.** Inbox now has a shared **Archived** tab. **Archive** moves an item there immediately; **Restore** brings it back. Archiving a review also hides it from the storefront, and restoring does not publish it again. Archived messages no longer count toward the Inbox badge (INBOX-ARCHIVE-01, D-198).

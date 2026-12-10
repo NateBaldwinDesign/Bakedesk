@@ -34,6 +34,12 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### SF-DROP-FARMSTAND-01 Hide the farmstand while a drop is open - done
+- **Goal:** the baker can keep customers focused on a drop.
+- **Skills:** sheet-schema-change, storefront-and-invoice, mantine-ui, release-and-report.
+- **Done:** a drop switch **Hide farmstand while this drop is open** (off by default) hides the storefront's Farmstand section, link and icon while that drop is open; the banner stays as plain text. New Drops column `hide_farmstand`, schema 22, script 0.94.0 (D-200).
+- **Tests:** script save, list and storefront; drop editor switch; storefront hiding in light and dark.
+
 ### SF-CHECKOUT-02 Payment terms on "How to reach you" - done
 - **Goal:** customers see the payment rules before placing an order, in the same words as the review step.
 - **Skills:** storefront-and-invoice, mantine-ui, release-and-report.
