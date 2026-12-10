@@ -46,7 +46,7 @@ import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
 import { usePreloadStorefrontCode } from './usePreloadStorefrontCode';
 import { BakeryLoader } from '../components/BakeryLoader';
 import { useFarmstandOpen } from './useFarmstandOpen';
-import { DecorSides, decorSides, SectionIcon, Separator, useDecorParallax, type DecorKey } from './decor';
+import { aboutBeforeFarmstand, DecorSides, decorSides, SectionIcon, Separator, useDecorParallax, type DecorKey } from './decor';
 
 const GoodSheet = lazy(() => import('./GoodSheet').then((module) => ({ default: module.GoodSheet })));
 const FarmstandBody = lazy(() => import('./Farmstand'));
@@ -529,6 +529,9 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const drop = data.drops?.[0];
   const openDrop = drop?.state === 'open' ? drop : undefined;
   const farmstand = openDrop?.hideFarmstand ? null : data.farmstand;
+  // While a drop is open, About sits between its menu and the Farmstand so the two menus aren't confused (SF-LAYOUT-01).
+  const aboutFirst = openDrop !== undefined && farmstand !== null;
+  const ordered = <T,>(items: T[], keyOf: (item: T) => string) => (aboutFirst ? aboutBeforeFarmstand(items, keyOf) : items);
   const upcomingDrop = drop?.state === 'upcoming' && sections.upcomingDrop ? drop : undefined;
   const featured = !sections.featured
     ? []
@@ -546,7 +549,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const actions = new Map(data.goods.map((good) => [good.goodId, goodAction(good, data.ordering, booked)]));
   // The baker's email and phone stay off the public page (D-130); only social links show.
   const hasContact = shop.socialLinks.length > 0;
-  const jumps = [
+  const jumps = ordered([
     { id: SECTION_IDS.drop, label: 'Coming soon', show: upcomingDrop !== undefined },
     { id: SECTION_IDS.featured, label: 'Featured items', show: featured.length > 0 },
     { id: SECTION_IDS.menu, label: 'Menu', show: menuShown && menuCount > 0 },
@@ -555,7 +558,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
     { id: SECTION_IDS.reviews, label: 'Reviews', show: shop.reviewsOn && data.reviews.length > 0 },
     { id: SECTION_IDS.faq, label: 'FAQ', show: hasFaq },
     { id: SECTION_IDS.contact, label: 'Contact', show: hasContact },
-  ].filter((jump) => jump.show);
+  ].filter((jump) => jump.show), (jump) => jump.id);
 
   const testMode = data.testMode === true;
   const hasNotices = !online || shop.paused || testMode || testLinkGone;
@@ -612,7 +615,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   if (hasFaq) shownDecor.add('faq');
   if (hasCta) shownDecor.add('cta');
 
-  const bands = [
+  const bands = ordered([
     (hasNotices || upcomingDrop || featuredGoods) && (
       <div key="top" className={classes.sections}>
         <TestModeNotice testMode={testMode} />
@@ -694,10 +697,10 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
       </Section>
     ),
     hasCta && <ContactPanel key="cta" shopId={shopId} shop={shop} />,
-  ].filter((section) => section !== false);
+  ].filter((section) => section !== false), (section) => String(section.key));
 
   return (
-    <DecorSides.Provider value={decorSides(shownDecor)}>
+    <DecorSides.Provider value={decorSides(shownDecor, aboutFirst)}>
       {data.farmstand !== null && <FarmstandBanner open={farmstandOpen} linked={farmstand !== null} />}
       <StoreHeader
         name={shop.name}

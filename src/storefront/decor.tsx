@@ -42,9 +42,22 @@ export const DECOR_ICON: Record<DecorKey, Icon> = {
 export type DecorSide = 'left' | 'right';
 
 /** Gives each shown section its side, so the icons zigzag down the page whichever sections are hidden. */
-export function decorSides(shown: ReadonlySet<DecorKey>): ReadonlyMap<string, DecorSide> {
+/**
+ * Moves About to just before the Farmstand, so an open drop's menu isn't followed straight by the Farmstand
+ * (SF-LAYOUT-01). Returns the list unchanged when either is missing.
+ */
+export function aboutBeforeFarmstand<T>(items: readonly T[], keyOf: (item: T) => string): T[] {
+  const about = items.find((item) => keyOf(item) === 'about');
+  if (about === undefined || !items.some((item) => keyOf(item) === 'farmstand')) return [...items];
+  const rest = items.filter((item) => item !== about);
+  rest.splice(rest.findIndex((item) => keyOf(item) === 'farmstand'), 0, about);
+  return rest;
+}
+
+export function decorSides(shown: ReadonlySet<DecorKey>, aboutFirst = false): ReadonlyMap<string, DecorSide> {
   const sides = new Map<string, DecorSide>();
-  DECOR_ORDER.filter((key) => shown.has(key)).forEach((key, index) => sides.set(key, index % 2 === 0 ? 'left' : 'right'));
+  const order = aboutFirst ? aboutBeforeFarmstand(DECOR_ORDER, (key) => key) : DECOR_ORDER;
+  order.filter((key) => shown.has(key)).forEach((key, index) => sides.set(key, index % 2 === 0 ? 'left' : 'right'));
   return sides;
 }
 

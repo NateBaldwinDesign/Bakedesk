@@ -34,6 +34,13 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### SF-LAYOUT-01 About between a drop's menu and the Farmstand - done
+- **Goal:** customers can tell the drop's menu from the Farmstand.
+- **Skills:** storefront-and-invoice, mantine-ui, release-and-report.
+- **Files:** `src/storefront/Storefront.tsx`, `decor.tsx` and their tests.
+- **Acceptance met:** while a drop (test drops too) is open and the Farmstand shows, the page goes drop menu, About, Farmstand; the header links and the faint section icons follow. Otherwise the usual order stays.
+- **Human check:** on iPhone in light and dark mode, with a drop open and the farmstand showing, and with no drop.
+
 ### GOOD-OPTIONS-01 Restore simple options on goods - done locally
 - **Goal:** one good can offer customer-selected types without separate recipes, ingredients or prices.
 - **Spec files:** Sections 4, 6, 7, 8, 9, 10 and 14; D-202 supersedes the no-options part of D-093.

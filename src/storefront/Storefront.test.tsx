@@ -1816,6 +1816,27 @@ describe('Farmstand on the storefront (FS-03)', () => {
     show(data, { colorScheme });
     expect(await screen.findByRole('region', { name: 'Farmstand' })).toBeInTheDocument();
   });
+
+  it.each(['light', 'dark'] as const)('puts About between an open drop’s menu and the Farmstand, else keeps the usual order (SF-LAYOUT-01, %s mode)', async (colorScheme) => {
+    const order = async () => {
+      const nav = await screen.findByRole('navigation', { name: 'On this page' });
+      const links = within(nav).getAllByRole('button').map((b) => b.textContent).filter((t) => t === 'Menu' || t === 'About' || t === 'Farmstand');
+      const regions = ['Menu', 'About', 'Farmstand']
+        .map((name) => screen.getByRole('region', { name }))
+        .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+        .map((region) => region.getAttribute('aria-label') ?? region.querySelector('h2')?.textContent);
+      return { links, regions };
+    };
+    const data = standShop();
+    show(data, { colorScheme, accent: '#2255AA' });
+    expect(await order()).toEqual({ links: ['Menu', 'Farmstand', 'About'], regions: ['Menu', 'Farmstand', 'About'] });
+    cleanup();
+    const open = { dropId: 'd1', name: 'Holiday pies', message: '', state: 'open' as const, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07', goods: [good({ goodId: 'p1', name: 'Pecan pie', price: 2600 })], photoUrl: '', featured: [], theme: null };
+    data.drops = [{ ...open, hideFarmstand: false }];
+    show(data, { colorScheme, accent: '#2255AA' });
+    await screen.findByText('Pecan pie');
+    expect(await order()).toEqual({ links: ['Menu', 'About', 'Farmstand'], regions: ['Menu', 'About', 'Farmstand'] });
+  });
 });
 
 describe('Visible sections (VIS-01)', () => {

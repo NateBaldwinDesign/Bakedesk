@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
-import { HERO_PHONE_START, parallaxOffset, parallaxStart, useDecorParallax } from './decor';
+import { aboutBeforeFarmstand, decorSides, HERO_PHONE_START, parallaxOffset, parallaxStart, useDecorParallax } from './decor';
 import { readFileSync } from 'node:fs';
 
 const css = readFileSync('src/storefront/Storefront.module.css', 'utf8');
@@ -188,5 +188,20 @@ describe('storefront label and separator colors', () => {
     expect(caption).toContain('transparent) var(--mantine-spacing-md)');
     expect(ruleFor('.galleryPhoto')).not.toContain('gradient');
     expect(caption).not.toContain('height:');
+  });
+});
+
+describe('About before the Farmstand (SF-LAYOUT-01)', () => {
+  it('moves About to just before the Farmstand, and leaves lists without both alone', () => {
+    const key = (k: string) => k;
+    expect(aboutBeforeFarmstand(['menu', 'farmstand', 'about', 'faq'], key)).toEqual(['menu', 'about', 'farmstand', 'faq']);
+    expect(aboutBeforeFarmstand(['menu', 'about', 'faq'], key)).toEqual(['menu', 'about', 'faq']);
+    expect(aboutBeforeFarmstand(['menu', 'farmstand', 'faq'], key)).toEqual(['menu', 'farmstand', 'faq']);
+  });
+
+  it('keeps the faint icons zigzagging in the new order', () => {
+    const shown = new Set(['menu', 'farmstand', 'about'] as const);
+    expect([...decorSides(shown)]).toEqual([['menu', 'left'], ['farmstand', 'right'], ['about', 'left']]);
+    expect([...decorSides(shown, true)]).toEqual([['menu', 'left'], ['about', 'right'], ['farmstand', 'left']]);
   });
 });

@@ -12,6 +12,7 @@
 - **Payment terms on "How to reach you".** A **Payment terms** heading shows the payment deadline before the customer places the order (SF-CHECKOUT-02).
 - **Hide the farmstand during a drop.** A drop's new **Hide farmstand while this drop is open** switch hides the storefront's Farmstand section and its link while the drop is open. The farmstand banner stays (SF-DROP-FARMSTAND-01, D-200).
 - **Faded sold-out photos and a Copy button for the payment note** (SF-SOLDOUT-01, SF-COPY-01).
+- **About sits between a drop's menu and the Farmstand** while a drop is open, so the two menus aren't confused (SF-LAYOUT-01).
 - **Orders is the first tab again.** It starts on the drop that's open, with a **Filter by drop** picker beside search and a badge on each drop order. **Bake & print** is a button on Orders. A drop's page now shows just its details, with **See orders** (ADMIN-ORDERS-02, D-201).
 - The site needs script 0.94.0. Follow **Checkout and drop updates (script 0.94.0)** in `docs/SETUP.md`: paste, save, run **setup** once for additive schema 22, then redeploy as a **New version**. No new permission, package or service.
 
