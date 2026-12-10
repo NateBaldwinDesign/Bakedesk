@@ -115,4 +115,32 @@ describe('HomeScreen', () => {
     renderWithProviders(<RouterProvider router={router} />);
     expect(await screen.findByText(/not set up|couldn’t find|not found/i, {}, { timeout: 5000 })).toBeInTheDocument();
   });
+
+  describe('first page loading', () => {
+    it.each([
+      ['/', 'Feeding the chickens…'],
+      ['/?good=g1', 'Feeding the chickens…'],
+      ['/#/i/private-order', 'Just a moment…'],
+      ['/request', 'Just a moment…'],
+      ['/admin/orders', 'Just a moment…'],
+    ])('uses the right loading copy before %s loads', (path, message) => {
+      const router = createMemoryRouter(
+        [{
+          ...routes[0],
+          index: false,
+          children: [{
+            path: '*',
+            lazy: async () => {
+              await new Promise(() => {});
+              return { Component: () => null };
+            },
+          }],
+        }],
+        { initialEntries: [path] },
+      );
+      renderWithProviders(<RouterProvider router={router} />);
+      expect(screen.getByRole('status')).toHaveTextContent(message);
+      router.dispose();
+    });
+  });
 });

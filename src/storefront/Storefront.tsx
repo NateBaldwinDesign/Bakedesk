@@ -47,7 +47,7 @@ import { useShopIcon } from '../components/useShopIcon';
 import classes from './Storefront.module.css';
 import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
 import { usePreloadStorefrontCode } from './usePreloadStorefrontCode';
-import { BakeryLoader } from '../components/BakeryLoader';
+import { BakeryLoader, StorefrontLoader } from '../components/BakeryLoader';
 import { useFarmstandOpen } from './useFarmstandOpen';
 import { aboutBeforeFarmstand, DecorSides, decorSides, SectionIcon, Separator, useDecorParallax, type DecorKey } from './decor';
 
@@ -530,7 +530,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const testLinkGone = useTestMode().expired;
 
   if (isPending) {
-    return <BakeryLoader fullScreen label="Getting the menu ready…" />;
+    return <StorefrontLoader />;
   }
   if (!data) {
     const message = error instanceof ApiError ? error.friendly : 'Something went wrong.';

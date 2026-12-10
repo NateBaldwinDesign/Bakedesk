@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
-import { BakeryLoader } from '../components/BakeryLoader';
+import { BakeryLoader, StorefrontLoader } from '../components/BakeryLoader';
+import { orderTokenFromHash } from '../legacyAddress';
 import { checkForUpdate, reloadApp, rememberRegistration, watchInstalls } from './updateCheck';
 
 const CHECK_INTERVAL_MS = 60_000;
@@ -14,7 +15,7 @@ export const COVER_LIMIT_MS = 15_000;
  * app on iPhone often wakes up without reloading (D-057). While a new version downloads, a full-screen loader
  * covers the app, so nobody starts an edit that the reload would wipe (D-172).
  */
-export function UpdatePrompt({ screen }: { screen: string }) {
+export function UpdatePrompt({ screen, hash = '' }: { screen: string; hash?: string }) {
   const typed = useRef(false);
   const reloading = useRef(false);
   const stopWatching = useRef<(() => void) | undefined>(undefined);
@@ -120,5 +121,8 @@ export function UpdatePrompt({ screen }: { screen: string }) {
     return () => document.removeEventListener('visibilitychange', onHide);
   }, [needRefresh, readyToReload, updateServiceWorker, screen]);
 
-  return downloading ? <BakeryLoader fullScreen label="Getting the newest version…" /> : null;
+  if (!downloading) return null;
+  return screen === '/' && orderTokenFromHash(hash) === null
+    ? <StorefrontLoader />
+    : <BakeryLoader fullScreen label="Getting the newest version…" />;
 }

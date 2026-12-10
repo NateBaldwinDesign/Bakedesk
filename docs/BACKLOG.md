@@ -34,6 +34,17 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### SF-LOADER-01 Friendly farm-and-bakery loading messages - done
+- **Goal:** storefront visitors see welcoming shop copy instead of technical app-update wording.
+- **Spec files:** Sections 10, 11 and 14; D-123, D-172.
+- **Skills:** mantine-ui, storefront-and-invoice, ios-pwa-check, release-and-report.
+- **Files:** shared bakery loader, storefront menu loader, route startup fallback, update cover and app route subscription; related regression tests.
+- **Acceptance met:** storefront startup, menu loading and update downloads cycle through **Feeding the chickens…**, **Gathering herbs…**, **Mixing the batter…** and **Warming up the oven…**, changing every three seconds. Reduced motion keeps the first message and icon still. The accessible name stays **Loading the shop**. Admin, checkout and private invoice messages remain unchanged, including invoice links at the site root.
+- **Safety:** existing update timing, typing protection, timeout, colors and full-screen layout are unchanged. No API, customer-data, script, package or service changes.
+- **Verification:** `npm run verify` passed: 190 files, 2,559 tests; typecheck, lint (one existing warning), color/dependency checks, script/site builds and all bundle budgets passed. Focused regressions cover the three-second interval, all messages and repetition, timer cleanup, reduced motion, initial/menu/update loading and unchanged admin/checkout/invoice copy.
+- **Human check:** after publishing, open the storefront on a slow connection and reopen it across an update, on desktop and iPhone Safari/Home Screen in light/dark mode. Check all four messages, larger text, safe areas and reduced motion; confirm admin and invoice wording is unchanged. No browser/device test was run by the agent.
+- **Dependencies:** existing bakery loader and safe update cover.
+
 ### ADMIN-ORDER-GOODS-01 Order photos and consistent option names - done locally
 - **Goal:** identify goods and choose their options in admin orders; use the same parenthetical option names in checkout and customer emails.
 - **Spec files:** Sections 6, 8, 10 and 14; D-202, D-204.

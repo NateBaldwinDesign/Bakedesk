@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { Stack, Text } from '@mantine/core';
+import { useReducedMotion } from '@mantine/hooks';
 import { BAKERY_ICONS, useBakeryStep } from './bakeryIcons';
 import classes from './BakeryLoader.module.css';
 
@@ -39,3 +41,18 @@ export default function BakeryLoader({
 }
 
 export { BakeryLoader };
+
+const STOREFRONT_MESSAGES = ['Feeding the chickens…', 'Gathering herbs…', 'Mixing the batter…', 'Warming up the oven…'] as const;
+
+export function StorefrontLoader() {
+  const still = useReducedMotion();
+  const [message, setMessage] = useState(0);
+
+  useEffect(() => {
+    if (still) return;
+    const timer = window.setInterval(() => setMessage((current) => (current + 1) % STOREFRONT_MESSAGES.length), 3000);
+    return () => window.clearInterval(timer);
+  }, [still]);
+
+  return <BakeryLoader fullScreen label={STOREFRONT_MESSAGES[message]} name="Loading the shop" />;
+}

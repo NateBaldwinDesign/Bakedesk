@@ -237,6 +237,29 @@ describe('UpdatePrompt (D-055)', () => {
   describe('while a new version downloads (D-172)', () => {
     const cover = () => screen.queryByText('Getting the newest version…');
 
+    it.each(['light', 'dark'] as const)('uses rotating customer copy on the storefront (%s)', (colorScheme) => {
+      vi.useFakeTimers();
+      renderWithProviders(<UpdatePrompt screen="/" />, { colorScheme, accent: '#2255aa' });
+      downloadStarts();
+      expect(screen.getByRole('status', { name: 'Loading the shop' })).toHaveTextContent('Feeding the chickens…');
+      expect(cover()).not.toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(3000));
+      expect(screen.getByRole('status')).toHaveTextContent('Gathering herbs…');
+      act(() => vi.advanceTimersByTime(COVER_LIMIT_MS - 3000));
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['/', '#/i/private-order'],
+      ['/request', ''],
+      ['/admin/orders', ''],
+    ])('keeps the update message on %s%s', (path, hash) => {
+      renderWithProviders(<UpdatePrompt screen={path} hash={hash} />);
+      downloadStarts();
+      expect(cover()).toBeInTheDocument();
+      expect(screen.queryByText('Feeding the chickens…')).not.toBeInTheDocument();
+    });
+
     it('covers the app until the reload, so no edit is started and lost', () => {
       renderWithProviders(<App />);
       downloadStarts();

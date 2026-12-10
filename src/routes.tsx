@@ -6,11 +6,13 @@ import { captureTestLink } from './storefront/testMode';
 import { ScreenPlaceholder } from './components/ScreenPlaceholder';
 import { RouteProgress } from './components/RouteProgress';
 import { StandalonePage } from './components/StandalonePage';
-import { BakeryLoader } from './components/BakeryLoader';
+import { BakeryLoader, StorefrontLoader } from './components/BakeryLoader';
 import { pageTitle } from './siteBrand';
 import { loadGoogleTag } from './analytics';
 
 function Loading() {
+  const { pathname, hash } = useLocation();
+  if (pathname === '/' && orderTokenFromHash(hash) === null) return <StorefrontLoader />;
   return <BakeryLoader fullScreen name="Loading" />;
 }
 

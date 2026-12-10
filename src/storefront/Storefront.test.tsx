@@ -186,10 +186,10 @@ describe('Storefront (P5-T01)', () => {
   it('shows the bakery loader over the whole screen until the menu arrives (D-123)', async () => {
     show(fullShop());
     const loader = screen.getByRole('status');
-    expect(loader).toHaveTextContent('Getting the menu ready…');
+    expect(loader).toHaveTextContent('Feeding the chickens…');
     expect(loader).toHaveAttribute('data-full');
     expect(await screen.findByRole('heading', { level: 1, name: 'Small-batch bakes' })).toBeInTheDocument();
-    expect(screen.queryByText('Getting the menu ready…')).not.toBeInTheDocument();
+    expect(screen.queryByText('Feeding the chickens…')).not.toBeInTheDocument();
   });
 
   it.each([

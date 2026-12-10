@@ -22,6 +22,6 @@ export function App({ router }: { router?: AppRouter }) {
 
 /** Keeps the update rules in step with the page on screen, without redrawing the whole app on each move. */
 function AppUpdates({ router }: { router: AppRouter }) {
-  const screen = useSyncExternalStore(router.subscribe, () => router.state.location.pathname);
-  return <UpdatePrompt screen={screen} />;
+  const { pathname, hash } = useSyncExternalStore(router.subscribe, () => router.state.location);
+  return <UpdatePrompt screen={pathname} hash={hash} />;
 }
