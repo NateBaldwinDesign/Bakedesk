@@ -3,6 +3,10 @@ import { orderSubmitDataSchema, storefrontDataSchema, type OrderSubmitInput } fr
 import { handleRequest } from './Main';
 import { STOREFRONT_CACHE_KEY } from './Settings';
 import { OWNER, signedInShop, type TestEnv } from './testEnv';
+import { orderDetailSchema } from '../../src/logic/orderContracts';
+import { reportsOrdersDataSchema } from '../../src/logic/reportContracts';
+import { bakeList, openOrdersReport } from '../../src/logic/reports';
+import { readOrderGoods } from './OrderEditor';
 
 const setSetting = (env: TestEnv, key: string, value: string) => {
   const index = env.tabs.readRows('Settings').findIndex((row) => row.key === key);
@@ -10,7 +14,7 @@ const setSetting = (env: TestEnv, key: string, value: string) => {
 };
 
 async function shop() {
-  const { env } = await signedInShop();
+  const { env, call } = await signedInShop();
   // Storefront requests are off by default since DR-01; these tests cover them for when they're on.
   setSetting(env, 'storefront_requests', 'TRUE');
   env.tabs.appendRows('Goods', [
@@ -37,7 +41,7 @@ async function shop() {
     return orderSubmitDataSchema.parse(reply.data);
   };
   const orders = () => env.tabs.readRows('Orders');
-  return { env, submit, ok, orders };
+  return { env, call, submit, ok, orders };
 }
 
 function base(): OrderSubmitInput {
@@ -57,6 +61,63 @@ function base(): OrderSubmitInput {
 }
 
 describe('order.submit (P5-T01 part 3)', () => {
+  it('saves separate choices at the same price and carries them to the invoice and emails', async () => {
+    const { env, call, ok, orders } = await shop();
+    env.tabs.updateCells('Goods', 0, { options_json: '{"choices":["Round","Square"]}' });
+    const reply = ok({ lines: [
+      { goodId: 'g1', qty: 1, note: '', option: 'Round' },
+      { goodId: 'g1', qty: 2, note: '', option: 'Square' },
+    ] });
+    expect(reply.total).toBe(900);
+    expect(env.tabs.readRows('OrderItems').map((line) => [line.variant, line.unit_price, line.qty])).toEqual([
+      ['Option: Round', '3.00', '1'], ['Option: Square', '3.00', '2'],
+    ]);
+    expect(reply.invoice?.order.lines.map((line) => line.variant)).toEqual(['Option: Round', 'Option: Square']);
+    expect(env.mailbox.find((mail) => mail.to === 'ada@example.com')?.body).toContain('Option: Square');
+    const orderId = orders()[0]!.order_id!;
+    const detail = call('orders.get', { orderId });
+    expect(detail.ok && orderDetailSchema.parse(detail.data).lines.map((line) => line.variant)).toEqual(['Option: Round', 'Option: Square']);
+    expect(call('orders.addPayment', { orderId, amount: 900, method: 'cash' }).ok).toBe(true);
+    const filter = { from: '2026-12-05', to: '2026-12-05' };
+    const report = call('reports.orders', filter);
+    if (!report.ok) throw new Error(report.error.message);
+    const reportOrders = reportsOrdersDataSchema.parse(report.data).orders;
+    expect(openOrdersReport(reportOrders, filter).days[0]?.orders[0]?.lines.map((line) => line.variant)).toEqual(['Option: Round', 'Option: Square']);
+    expect(bakeList(reportOrders, readOrderGoods(env, 'test').rows, [], filter).total.map((row) => [row.variant, row.qty])).toEqual([
+      ['Option: Round', 1], ['Option: Square', 2],
+    ]);
+  });
+
+  it('refuses oversized choices and safely saves formula-looking choice labels', async () => {
+    const { env, submit, ok, orders } = await shop();
+    expect(submit({ lines: [{ goodId: 'g1', qty: 1, note: '', option: 'x'.repeat(81) }] })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    expect(orders()).toHaveLength(0);
+    env.tabs.updateCells('Goods', 0, { options_json: JSON.stringify({ choices: ['=1+1 <b>'] }) });
+    ok({ lines: [{ goodId: 'g1', qty: 1, note: '', option: '=1+1 <b>' }] });
+    expect(env.tabs.readRows('OrderItems')[0]?.variant).toBe('Option: =1+1 <b>');
+    const mail = env.mailbox.find((mail) => mail.to === 'ada@example.com')?.htmlBody;
+    expect(mail).toContain('&lt;b&gt;');
+    expect(mail).not.toContain('=1+1 <b>');
+  });
+
+  it.each([undefined, 'Gone'])('refuses a missing or stale option %j without writing an order', async (option) => {
+    const { env, submit, orders } = await shop();
+    env.tabs.updateCells('Goods', 0, { options_json: '{"choices":["Round","Square"]}' });
+    expect(submit({ lines: [{ goodId: 'g1', qty: 1, note: '', option }] })).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+    expect(orders()).toHaveLength(0);
+    expect(env.tabs.readRows('OrderItems')).toHaveLength(0);
+  });
+
+  it('shares stock and maximum quantity across option lines', async () => {
+    const { env, submit, orders } = await shop();
+    env.tabs.updateCells('Goods', 0, { options_json: '{"choices":["Round","Square"]}', stock_mode: 'total', stock: '3' });
+    const lines = [{ goodId: 'g1', qty: 2, note: '', option: 'Round' }, { goodId: 'g1', qty: 2, note: '', option: 'Square' }];
+    expect(submit({ lines })).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+    env.tabs.updateCells('Goods', 0, { stock: '10', max_qty: '3' });
+    expect(submit({ lines })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    expect(orders()).toHaveLength(0);
+  });
+
   it.each(['', 'FALSE'])('refuses customer item notes when the saved setting is %j, without saving an order', async (setting) => {
     const { env, submit, orders } = await shop();
     env.tabs.updateCells('Goods', 0, { allow_customer_notes: setting });

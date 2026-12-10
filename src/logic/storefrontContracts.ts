@@ -16,6 +16,7 @@ import { photoUrlsSchema } from './goodPhotos';
 import { formQuestionSchema, type FormQuestion } from './orderContracts';
 import { publicGalleryPhotoSchema } from './galleryContracts';
 import { publicReviewSchema } from './reviewContracts';
+import { goodOptionSchema } from './goodOptions';
 
 /** "Only N left" shows at this many or fewer. */
 export const LOW_STOCK = 5;
@@ -303,6 +304,7 @@ export const orderSubmitPayload = z.object({
         goodId: z.string().trim().min(1).max(64),
         qty: z.number().int().positive().max(10_000),
         note: z.string().trim().max(SUBMIT_LIMITS.itemNote),
+        option: goodOptionSchema.optional(),
         /** The add-ons chosen on this good; the shop script checks and prices them (ADDON-01). */
         addOnIds: z
           .array(z.string().trim().min(1).max(64))

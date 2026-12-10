@@ -45,6 +45,8 @@ BakeDesk - {Shop name}/       renamed when the shop name changes (D-120)
 
 ### Catalog behavior
 
+- **Options (GOOD-OPTIONS-01, D-202):** a good's Sale settings has an **Options** field, one type per line. All types share the good's price, ingredients, recipe, stock and quantity limits. Customers choose one; boxes and add-ons do not gain options. The baker's order editor can select an offered option for a new line or change a saved choice, while leaving old choices and prices intact by default.
+
 - **Customer notes (GOOD-NOTES-01, D-194):** a good or box's Sale settings has an **Allow customer notes** switch, off by default. It controls only that good's optional item note before adding it to an order. It does not change order-level notes, form questions, inspiration photos or past orders.
 
 - The Goods screen shows a photo grid with search, category filter, a sellable toggle, a status chip (Active, Hidden, Archived) and a Featured star.

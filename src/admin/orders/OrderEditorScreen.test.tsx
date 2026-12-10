@@ -106,6 +106,37 @@ afterEach(() => {
 });
 
 describe('OrderEditorScreen', () => {
+  it('requires an option when the baker adds a new good line', async () => {
+    const editor = editorData();
+    editor.goods[0] = { ...editor.goods[0]!, options: ['Round', 'Square'] };
+    const shop = stubShop({ 'orders.editorData': ok(editor), 'drops.list': dropsList });
+    renderScreen('/admin/orders/new?drop=d1');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText(/^Name/, { selector: 'input' }), 'Ada Baker');
+    await user.selectOptions(screen.getByLabelText('Add a good'), 'Chocolate Chip');
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
+    expect(await screen.findByText('Choose an option.')).toBeInTheDocument();
+    expect(sentRequests(shop).some((request) => request.action === 'orders.save')).toBe(false);
+  });
+
+  it.each(['light', 'dark'] as const)('lets the baker change a saved option without changing the good (%s)', async (colorScheme) => {
+    const editor = editorData();
+    editor.goods[0] = { ...editor.goods[0]!, options: ['Round', 'Square'] };
+    const shop = stubShop({
+      'orders.editorData': ok(editor),
+      'orders.get': ok({ ...savedOrder, lines: [{ ...savedOrder.lines[0]!, variant: 'Option: Round' }] }),
+      'orders.save': ok({ saved: true, orderId: 'o1', orderNumber: '2026-0007', warnings: [] }),
+    });
+    renderScreen('/admin/order/edit?id=o1', { colorScheme, accent: '#2255aa' });
+    const picker = await screen.findByRole('combobox', { name: 'Option for Chocolate Chip' });
+    expect(screen.getByText('Option: Round')).toBeInTheDocument();
+    await userEvent.selectOptions(picker, 'Square');
+    await userEvent.click(screen.getByRole('button', { name: 'Save order' }));
+    await waitFor(() => expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).toMatchObject({
+      lines: [expect.objectContaining({ goodId: 'choc', option: 'Square', variant: '' })],
+    }));
+  });
+
   it('preserves the saved payment deadline when pickup changes, and sends an explicitly edited deadline', async () => {
     const shop = stubShop({
       'orders.editorData': ok(editorData()),

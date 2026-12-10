@@ -267,7 +267,7 @@ Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level f
 
 `images_json` stores up to six ordered `{fileId, url}` photos for a good, box or add-on (GOOD-PHOTOS-01, D-197). The first photo is mirrored in `image_file_id` and `image_url` for cover-only views. Blank preserves an older row's single photo; `[]` explicitly removes all photos. Schema 20 adds this column without rewriting rows. Readers validate HTTPS links, file IDs, duplicates and the limit.
 
-`options_json` is no longer used (D-093): goods have no options, and a different flavor or size is its own good. The column stays so old data is untouched. Older order lines keep their saved choice as `variant`, for example `Flavor: Chocolate Chip`; new lines leave it empty.
+**Good options (GOOD-OPTIONS-01, D-202):** a good can offer one list of types with the same ingredients, recipe and price, such as Round and Square focaccia. Customers must choose one when options exist. Store up to 20 distinct names (80 characters each) in `options_json` as `{ "choices": ["Round", "Square"] }`. Stock and the largest order are shared across choices; each line keeps the good's minimum and step. Different recipes remain separate goods. Dormant legacy option-group arrays stay inactive and are not bulk rewritten; omitting options on a save preserves the cell. Save the choice on the order line as `variant`, such as `Option: Round`, for orders, invoices, emails and separate Bake List totals. Renaming/removing catalog options never changes saved snapshots or their agreed prices. D-202 supersedes D-093's no-options rule.
 
 **Faq** (Policies and FAQ section): `faq_id, question, answer, sort, active`
 
@@ -381,7 +381,7 @@ A Home Screen web app keeps its storage separate from Safari, and Google sign-in
 ### Server rules
 
 - **Availability.** A due date is orderable only if it is not blocked, falls inside the lead time and booking horizon, orders are not paused, and the day's non-canceled order count is below the daily cap. For each good: the date must match `available_dates` and `available_weekdays` when set; stock must cover the quantity under `stock_mode` (`total` or `per_date`). Requests reserve stock and capacity the moment they arrive; canceling releases them. Admin edits may override these checks with a warning.
-- **Totals** (integer cents): line total = (unit price + option price changes) x quantity; discounts apply to the subtotal; fees are added; tax applies to subtotal minus discounts plus fees marked taxable; round half up per line. New invoices ask for the full outstanding balance, ignoring old deposit settings. A good with `variable` or `none` price leaves the order total empty until the baker prices it; unknown or zero totals cannot be invoiced or treated as paid.
+- **Totals** (integer cents): line total = unit price x quantity; options do not change the price (D-202). Discounts apply to the subtotal; fees are added; tax applies to subtotal minus discounts plus fees marked taxable; round half up per line. New invoices ask for the full outstanding balance, ignoring old deposit settings. A good with `variable` or `none` price leaves the order total empty until the baker prices it; unknown or zero totals cannot be invoiced or treated as paid.
 - **Payment deadlines:** recompute and validate the payment cutoff inside the submission lock, including stale carts and drops that bypass ordinary lead time. “Ordering is closed for this pickup or delivery date” is distinct from “Sold out.” Do not silently backfill legacy deadlines.
 - **Theme.** `Theme.ts` calls `buildShopTheme(accent_color, tint_color, exact buttons)` from `src/logic/theme.ts`. Cache the result in `CacheService` for 6 hours under the key `theme:{accent}:{tint}:{THEME_GENERATOR_VERSION}` (with `exact-light`, `exact-dark` or `exact-lightdark` before the version when exact buttons are on); a cache miss rebuilds it. `settings.save` with a new accent or tint clears that cache and the storefront cache.
 - **Caching.** Cache `storefront.get` for 5 minutes in `CacheService` and clear it on any write to settings, goods, blocked dates or orders. Admin reads load whole tabs through one helper layer (`readTable`, `appendRow`, `updateRow`, batched `setValues`); that is comfortable to roughly 5,000 rows per tab.
@@ -435,6 +435,8 @@ BakeDesk - {Shop name}/       renamed when the shop name changes (D-120)
 - **Production math (Phase 8):** the Bake List can total ingredients by converting ordered quantities (`qty x pieces_per_unit`) into batches using each good's `yield_qty`, then summing `RecipeIngredients` into a shopping list.
 
 ### Catalog behavior
+
+- **Options (GOOD-OPTIONS-01, D-202):** a good's Sale settings has an **Options** field, one type per line. All types share the good's price, ingredients, recipe, stock and quantity limits. Customers choose one; boxes and add-ons do not gain options. The baker's order editor can select an offered option for a new line or change a saved choice, while leaving old choices and prices intact by default.
 
 - **Customer notes (GOOD-NOTES-01, D-194):** a good or box's Sale settings has an **Allow customer notes** switch, off by default. It controls only that good's optional item note before adding it to an order. It does not change order-level notes, form questions, inspiration photos or past orders.
 

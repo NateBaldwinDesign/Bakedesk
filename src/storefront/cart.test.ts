@@ -62,6 +62,16 @@ describe('snapQty', () => {
 });
 
 describe('addToCart', () => {
+  it('keeps different options separate and merges only matching options and add-ons', () => {
+    const round = item({ option: 'Round', addOnIds: ['gift'] });
+    const square = item({ option: 'Square', addOnIds: ['gift'] });
+    expect(addToCart([round], square)).toEqual([round, square]);
+    expect(addToCart([round], { ...round, qty: 2 })).toEqual([{ ...round, qty: 3 }]);
+    const restored = cartSchema.parse([round, square]);
+    const lines = cartLines(restored, [{ ...cookie, options: ['Round', 'Square'] }]);
+    expect(lines.map((line) => [line.name, line.unitPrice])).toEqual([['Cookies (Round)', 1800], ['Cookies (Square)', 1800]]);
+  });
+
   it('adds to the quantity when the same good is already in the request', () => {
     const cart = addToCart([item({ qty: 2, itemNote: 'Box them' })], item({ qty: 1, itemNote: 'Thanks' }));
     expect(cart).toEqual([item({ qty: 3, itemNote: 'Box them; Thanks' })]);

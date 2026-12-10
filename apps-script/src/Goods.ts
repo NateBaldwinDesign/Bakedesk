@@ -25,6 +25,7 @@ import { appendRow, logSkipped, newId, parsePayload, readTable, updateRow, type 
 import { renameFolder } from './DriveFolders';
 import { applyBulkChanges, dropHoldReason } from '../../src/logic/goodsBulk';
 import { goodPhotoCellSchema } from '../../src/logic/goodPhotos';
+import { goodOptionsCellSchema } from '../../src/logic/goodOptions';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const listOf = (text: string) => text.split(/[,|]/).map((part) => part.trim()).filter((part) => part !== '');
@@ -52,6 +53,7 @@ const goodRow = z
     min_qty: intCell,
     max_qty: intCell,
     qty_step: intCell,
+    options_json: textCell.pipe(goodOptionsCellSchema),
     allow_inspiration_photos: textCell,
     allow_customer_notes: textCell,
     featured: textCell,
@@ -121,6 +123,7 @@ const goodRow = z
       minQty: row.min_qty,
       maxQty: row.max_qty,
       qtyStep: row.qty_step,
+      ...(kind === 'good' && row.options_json !== undefined ? { options: row.options_json } : {}),
       availableDates: dates.filter((date): date is string => date !== null),
       availableWeekdays: weekdays,
       stockMode: stockMode as GoodRecord['stockMode'],
@@ -261,7 +264,7 @@ function knownAddOnIds(ids: readonly string[], goods: readonly GoodRecord[]): st
   return [...new Set(ids)].filter((id) => addOns.has(id));
 }
 
-/** Only the columns the Goods editor changes; photo, recipe, yield, sort and the unused options_json columns stay as they are. */
+/** Only the columns the Goods editor changes; omitted options and catalog assets stay as they are. */
 function goodCells(good: GoodInput, tagIds: string[]) {
   return {
     name: good.name,
@@ -278,6 +281,7 @@ function goodCells(good: GoodInput, tagIds: string[]) {
     min_qty: good.minQty ?? '',
     max_qty: good.maxQty ?? '',
     qty_step: good.qtyStep ?? '',
+    ...(good.options === undefined ? {} : { options_json: JSON.stringify({ choices: good.options }) }),
     available_dates: datesCell(good.availableDates),
     available_weekdays: weekdaysCell(good.availableWeekdays),
     stock_mode: good.stockMode,
@@ -336,6 +340,9 @@ export function saveGoodLocked(payload: unknown, env: ShopEnv): string {
   const others = existing.filter((row) => row.goodId !== goodId);
   const records = readGoods(env, 'goods.save').rows;
   const kind = goodId ? (records.find((row) => row.goodId === goodId)?.kind ?? input.kind) : input.kind;
+  if (kind !== 'good' && input.options?.length) {
+    throw new ShopError('BAD_REQUEST', 'Options are for goods, not boxes or add-ons.');
+  }
   if (kind === 'addon' && input.addOnIds && input.addOnIds.length > 0) {
     throw new ShopError('BAD_REQUEST', 'An add-on can’t offer other add-ons.');
   }

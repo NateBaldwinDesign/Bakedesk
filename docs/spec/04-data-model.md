@@ -24,7 +24,7 @@
 
 `images_json` stores up to six ordered `{fileId, url}` photos for a good, box or add-on (GOOD-PHOTOS-01, D-197). The first photo is mirrored in `image_file_id` and `image_url` for cover-only views. Blank preserves an older row's single photo; `[]` explicitly removes all photos. Schema 20 adds this column without rewriting rows. Readers validate HTTPS links, file IDs, duplicates and the limit.
 
-`options_json` is no longer used (D-093): goods have no options, and a different flavor or size is its own good. The column stays so old data is untouched. Older order lines keep their saved choice as `variant`, for example `Flavor: Chocolate Chip`; new lines leave it empty.
+**Good options (GOOD-OPTIONS-01, D-202):** a good can offer one list of types with the same ingredients, recipe and price, such as Round and Square focaccia. Customers must choose one when options exist. Store up to 20 distinct names (80 characters each) in `options_json` as `{ "choices": ["Round", "Square"] }`. Stock and the largest order are shared across choices; each line keeps the good's minimum and step. Different recipes remain separate goods. Dormant legacy option-group arrays stay inactive and are not bulk rewritten; omitting options on a save preserves the cell. Save the choice on the order line as `variant`, such as `Option: Round`, for orders, invoices, emails and separate Bake List totals. Renaming/removing catalog options never changes saved snapshots or their agreed prices. D-202 supersedes D-093's no-options rule.
 
 **Faq** (Policies and FAQ section): `faq_id, question, answer, sort, active`
 

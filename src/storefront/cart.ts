@@ -11,6 +11,7 @@ export const cartItemSchema = z.object({
   goodId: z.string(),
   qty: z.number().int().positive(),
   itemNote: z.string(),
+  option: z.string().max(80).optional(),
   /** The add-ons chosen on this good, in order (ADDON-01). Carts saved before add-ons have none. */
   addOnIds: z.array(z.string()).optional(),
 });
@@ -38,9 +39,9 @@ const sameAddOns = (a: CartItem, b: CartItem) => {
   return first.length === second.length && first.every((id, index) => id === second[index]);
 };
 
-/** Adds an item, or adds its quantity to the line with the same good and the same add-ons (owner choice). */
+/** Merge only matching goods, options and add-ons. */
 export function addToCart(cart: readonly CartItem[], added: CartItem): CartItem[] {
-  const at = cart.findIndex((line) => line.goodId === added.goodId && sameAddOns(line, added));
+  const at = cart.findIndex((line) => line.goodId === added.goodId && (line.option ?? '') === (added.option ?? '') && sameAddOns(line, added));
   if (at === -1) return [...cart, added];
   return cart.map((line, index) =>
     index === at ? { ...line, qty: line.qty + added.qty, itemNote: joinNotes(line.itemNote, added.itemNote) } : line,
@@ -87,7 +88,7 @@ export function cartLines(cart: readonly CartItem[], goods: readonly PublicGood[
       {
         index,
         good,
-        name: good.name,
+        name: item.option ? `${good.name} (${item.option})` : good.name,
         qty: item.qty,
         itemNote: item.itemNote,
         unitPrice: price,

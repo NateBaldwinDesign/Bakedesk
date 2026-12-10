@@ -638,6 +638,21 @@ const openGood = async (name: string) => {
 };
 
 describe('Good page and request (P5-T01 part 2, BK-08)', () => {
+  it.each(['light', 'dark'] as const)('requires an option and shows the chosen type in the cart (%s)', async (colorScheme) => {
+    const data = cookieShop();
+    data.goods[0] = { ...data.goods[0]!, options: ['Round', 'Square'] };
+    show(data, { colorScheme, accent: '#2255aa' });
+    const sheet = await openGood('Chocolate Chip');
+    const add = within(sheet).getByRole('button', { name: 'Add to order · $18.00' });
+    expect(add).toBeDisabled();
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Square' }));
+    expect(add).toBeEnabled();
+    await userEvent.click(add);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Chocolate Chip' })).not.toBeInTheDocument());
+    await userEvent.click(screen.getByRole('button', { name: 'View cart' }));
+    expect(await screen.findByText('Chocolate Chip (Square)')).toBeInTheDocument();
+  });
+
   it.each([
     ['light', undefined],
     ['dark', '#2255AA'],

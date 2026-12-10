@@ -106,6 +106,23 @@ afterEach(() => {
 });
 
 describe('GoodsScreen', () => {
+  it.each(['light', 'dark'] as const)('edits a good’s options in %s mode', async (colorScheme) => {
+    const shop = stubShop({
+      'goods.list': ok(data([good({ options: ['Round'] })])),
+      'goods.save': ok({ ...data([good({ options: ['Round', 'Square'] })]), goodId: 'g1' }),
+    });
+    renderAt('/admin/good?id=g1&tab=sale', { colorScheme, accent: '#2255aa' });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'Sale settings' }));
+    const options = screen.getByRole('textbox', { name: 'Options' });
+    expect(options).toHaveValue('Round');
+    await user.type(options, '{Enter}Square');
+    await user.click(screen.getByRole('button', { name: 'Save good' }));
+    await waitFor(() => expect(sentRequests(shop).find((request) => request.action === 'goods.save')?.payload).toMatchObject({
+      good: { options: ['Round', 'Square'] },
+    }));
+  });
+
   it.each(['light', 'dark'] as const)('shows or hides Featured items and Menu on the storefront from the Goods list in %s mode (VIS-01)', async (colorScheme) => {
     const shop = stubShop({
       'goods.list': ok(twoGoods),

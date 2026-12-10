@@ -54,6 +54,16 @@ const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
 });
 
 describe('withSavedGood (D-134)', () => {
+  it('round-trips options without overwriting dormant lists on an unrelated edit', () => {
+    expect(toGoodPayload(goodValues(good()), 'g1').options).toBeUndefined();
+    const values = goodValues(good({ options: ['Round', 'Square'] }));
+    expect(toGoodPayload(values, 'g1').options).toEqual(['Round', 'Square']);
+    expect(withSavedGood(good(), toGoodPayload(values, 'g1')).options).toEqual(['Round', 'Square']);
+    values.options = [];
+    expect(toGoodPayload(values, 'g1').options).toEqual([]);
+    expect(goodRules.options(['Round', 'round'])).toContain('different name');
+  });
+
   it('keeps customer notes off for new and older goods, and carries edits through saving', () => {
     expect(blankGood().allowCustomerNotes).toBe(false);
     expect(goodValues(good()).allowCustomerNotes).toBe(false);

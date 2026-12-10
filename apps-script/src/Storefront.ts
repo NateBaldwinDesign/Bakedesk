@@ -152,6 +152,7 @@ function publicGood(good: GoodRecord, extras: GoodExtras): PublicGood {
     minQty: good.minQty,
     maxQty: good.maxQty,
     qtyStep: good.qtyStep,
+    ...(good.options === undefined ? {} : { options: good.options }),
     availableDates: good.availableDates,
     availableWeekdays: good.availableWeekdays,
     stockMode: good.stockMode,

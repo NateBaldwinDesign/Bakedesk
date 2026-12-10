@@ -6,7 +6,7 @@
  * when a customer opens a good, so the form parts stay out of the storefront's first load.
  */
 import { useId, useState, type ReactNode } from 'react';
-import { Accordion, Badge, Button, Checkbox, Group, Image, NumberInput, Stack, Text, Textarea, Title, UnstyledButton } from '@mantine/core';
+import { Accordion, Badge, Button, Checkbox, Group, Image, NumberInput, Radio, Stack, Text, Textarea, Title, UnstyledButton } from '@mantine/core';
 import { IconArrowLeft, IconChevronRight, IconGift, IconPlus } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import { SidePanel } from '../components/SidePanel';
@@ -283,6 +283,9 @@ function GoodPanel({
   const rules = qtyRules(good);
   const [qty, setQty] = useState<number>(rules.min);
   const [note, setNote] = useState('');
+  const [option, setOption] = useState('');
+  const options = good.options ?? [];
+  const optionMissing = options.length > 0 && !options.includes(option);
   const [addOnIds, setAddOnIds] = useState<string[]>([]);
   const gifts = good.addOns.filter((addOn) => addOn.included && !addOnSoldOut(addOn));
   const choices = good.addOns.filter((addOn) => !addOn.included);
@@ -299,9 +302,9 @@ function GoodPanel({
   const addOnsEach = choices.reduce((sum, addOn) => sum + (addOnIds.includes(addOn.addOnId) && !addOnSoldOut(addOn) ? addOn.price : 0), 0);
 
   const add = () => {
-    if (reason) return;
+    if (reason || optionMissing) return;
     const chosen = choices.filter((addOn) => addOnIds.includes(addOn.addOnId) && !addOnSoldOut(addOn)).map((addOn) => addOn.addOnId);
-    onAdd({ goodId: good.goodId, qty: snapQty(qty, rules), itemNote: good.allowCustomerNotes === true ? note.trim() : '', ...(chosen.length ? { addOnIds: chosen } : {}) }, choice);
+    onAdd({ goodId: good.goodId, qty: snapQty(qty, rules), itemNote: good.allowCustomerNotes === true ? note.trim() : '', ...(options.length ? { option } : {}), ...(chosen.length ? { addOnIds: chosen } : {}) }, choice);
     notifications.show({ message: `Added ${good.name} to your ${drop ? 'order' : 'cart'}.` });
   };
 
@@ -317,7 +320,7 @@ function GoodPanel({
       )}
     </Stack>
   ) : (
-    <Button onClick={add} fullWidth size="lg">
+    <Button onClick={add} fullWidth size="lg" disabled={optionMissing}>
       {price === null ? 'Add to order' : `Add to order · ${formatCents((price + addOnsEach) * snapQty(qty, rules))}`}
     </Button>
   );
@@ -399,6 +402,13 @@ function GoodPanel({
           <Stack gap="md">
             {!reason && (
               <>
+                {options.length > 0 && (
+                  <Radio.Group label="Options" description="Choose one." required value={option} onChange={setOption}>
+                    <Stack gap="xs" mt="xs">
+                      {options.map((label) => <Radio key={label} value={label} label={label} />)}
+                    </Stack>
+                  </Radio.Group>
+                )}
                 <NumberInput
                   label={good.unitLabel.trim() ? `How many (${good.unitLabel.trim()})` : 'How many'}
                   description={rules.step > 1 ? `In steps of ${rules.step}` : undefined}

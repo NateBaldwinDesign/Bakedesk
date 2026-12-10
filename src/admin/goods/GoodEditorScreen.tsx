@@ -333,6 +333,20 @@ function SaleTab({ form, held, goods }: { form: Form; held: HeldBy | null; goods
 
       <AddOnOptionsSection form={form} goods={goods} />
 
+      {values.kind === 'good' && (
+        <Section title="Options">
+          <Textarea
+            label="Options"
+            description="One option per line, such as Round or Square. Customers must choose one. All options share this good’s price, recipe, stock and quantity limits. Leave empty for no options."
+            autosize
+            minRows={3}
+            value={(values.options ?? []).join('\n')}
+            onChange={(event) => form.setFieldValue('options', event.currentTarget.value.split('\n'))}
+            error={form.errors.options}
+          />
+        </Section>
+      )}
+
       <Section title="Quantity">
         <div className={classes.trio}>
           <NumberInput label="Smallest order" min={0} allowDecimal={false} allowNegative={false} {...form.getInputProps('minQty')} />

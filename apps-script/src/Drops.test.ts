@@ -70,6 +70,21 @@ async function shop() {
 }
 
 describe('drops.save and drops.list (BK-02)', () => {
+  it('publishes good options in a drop and shares its quantity limit between choices', async () => {
+    const { env, call, saved, order } = await shop();
+    env.tabs.updateCells('Goods', 0, { options_json: '{"choices":["Round","Square"]}' });
+    const dropId = saved().drops[0]!.dropId;
+    const storefront = call('storefront.get');
+    if (!storefront.ok) throw new Error(storefront.error.message);
+    expect(storefrontDataSchema.parse(storefront.data).drops?.[0]?.goods.find((good) => good.goodId === 'g1')?.options).toEqual(['Round', 'Square']);
+    expect(order({ dropId, lines: [{ goodId: 'g1', qty: 4, note: '', option: 'Round' }, { goodId: 'g1', qty: 4, note: '', option: 'Square' }] })).toMatchObject({
+      ok: false, error: { code: 'BAD_REQUEST' },
+    });
+    const reply = order({ dropId, lines: [{ goodId: 'g1', qty: 2, note: '', option: 'Round' }, { goodId: 'g1', qty: 2, note: '', option: 'Square' }] });
+    expect(reply).toMatchObject({ ok: true, data: { total: 1200 } });
+    expect(env.tabs.readRows('OrderItems').map((line) => line.variant)).toEqual(['Option: Round', 'Option: Square']);
+  });
+
   it('saves a drop and lists it with how much is ordered', async () => {
     const { saved, call } = await shop();
     const list = saved();

@@ -574,7 +574,9 @@ function RequestForm({
               ref={submitRef}
               onClick={() => {
                 if (submit.isPending) return;
-                setProblem(null);
+                const found = stepProblem('review', values, ordering, goods, cart);
+                setProblem(found);
+                if (found) return;
                 if (!estimate.needsBaker && estimate.total > 0) onPlacing(estimate.total);
                 submit.mutate();
               }}

@@ -4,6 +4,7 @@
  * types, so these schemas reach the site only where something really validates with them.
  */
 import { z } from 'zod';
+import { goodOptionsSchema } from './goodOptions';
 
 export const ORDER_STATUSES = ['Request', 'Pending Deposit', 'Confirmed', 'Paid', 'Complete', 'Canceled'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
@@ -31,6 +32,7 @@ export const goodSchema = z.object({
   minQty: count.nullable(),
   maxQty: count.nullable(),
   qtyStep: z.number().int().positive().nullable(),
+  options: goodOptionsSchema.optional(),
   /** Only these dates when not empty. */
   availableDates: z.array(dateText),
   /** Only these weekdays when not empty; 0 is Sunday. */

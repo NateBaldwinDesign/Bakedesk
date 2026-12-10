@@ -9,6 +9,7 @@
  * nothing counted against stock.
  */
 import { newlySoldOut } from '../../src/logic/soldOut';
+import { optionProblem, optionVariant } from '../../src/logic/goodOptions';
 import { paymentDeadline, paymentOverdue, paymentPolicyDays } from '../../src/logic/paymentDeadline';
 import { itemName, itemText } from '../../src/logic/printCenter';
 import { isAddOnLine, offeredAddOns } from '../../src/logic/addOns';
@@ -122,6 +123,8 @@ function priceLines(
   for (const line of input.lines) {
     const good = goods.get(line.goodId);
     if (!good) throw new ShopError('CONFLICT', 'Something in your cart isn’t on the menu anymore. Please check your cart.');
+    const optionError = optionProblem(good, line.option);
+    if (optionError) throw new ShopError('CONFLICT', `${optionError} Please remove it from your cart and add it again.`);
     if (sale.drop && !sale.drop.goods.some((item) => item.goodId === good.goodId)) {
       throw new ShopError('BAD_REQUEST', `${good.name} isn’t part of this drop. Please order it on its own.`);
     }
@@ -134,7 +137,7 @@ function priceLines(
       throw new ShopError('CONFLICT', `${good.name} doesn’t accept customer notes. Please remove it from your cart and add it again without a note.`);
     }
     used.set(good, (used.get(good) ?? 0) + line.qty);
-    lines.push({ goodId: good.goodId, goodName: good.name, variant: '', qty: line.qty, unitPrice: unitPrice(good), itemNote: line.note });
+    lines.push({ goodId: good.goodId, goodName: good.name, variant: line.option ? optionVariant(line.option) : '', qty: line.qty, unitPrice: unitPrice(good), itemNote: line.note });
     const lineNo = lines.length;
     const record = records.get(good.goodId);
     const chosen = chosenAddOns(record, (line.addOnIds ?? []).filter((id) => records.get(id)?.alwaysIncluded !== true), records);
@@ -150,6 +153,9 @@ function priceLines(
     }
   }
   for (const [good, qty] of used) {
+    if (good.options?.length && good.maxQty !== null && qty > good.maxQty) {
+      throw new ShopError('BAD_REQUEST', goodProblemText('too_many', good));
+    }
     const left = stockLeft(good, input.dueDate, others);
     if (left !== null && qty > left) throw new ShopError('CONFLICT', goodProblemText('out_of_stock', good));
   }

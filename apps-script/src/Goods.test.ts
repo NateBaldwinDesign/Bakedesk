@@ -54,6 +54,29 @@ describe('goods.list (P3-T01)', () => {
 });
 
 describe('goods.save (P3-T01)', () => {
+  it('saves one options list, exposes it publicly and keeps it when an older editor omits it', async () => {
+    const { env, call } = await signedInShop();
+    const result = saved(call('goods.save', { good: { name: 'Focaccia', price: 1200, options: [' Round ', 'Square'] } }));
+    expect(result.goods[0]).toMatchObject({ options: ['Round', 'Square'], price: 1200 });
+    expect(env.tabs.readRows('Goods')[0]?.options_json).toBe('{"choices":["Round","Square"]}');
+    saved(call('goods.save', { good: { goodId: result.goodId, name: 'Focaccia', price: 1200 } }));
+    expect(env.tabs.readRows('Goods')[0]?.options_json).toBe('{"choices":["Round","Square"]}');
+    expect(call('storefront.get')).toMatchObject({ ok: true, data: { goods: [expect.objectContaining({ options: ['Round', 'Square'] })] } });
+    expect(errorText(call('goods.save', { good: { name: 'Other', price: 100, options: ['Round', 'round'] } }))).toMatch(/BAD_REQUEST/);
+    saved(call('goods.save', { good: { goodId: result.goodId, name: 'Focaccia', price: 1200, options: [] } }));
+    expect(env.tabs.readRows('Goods')[0]?.options_json).toBe('{"choices":[]}');
+    expect(errorText(call('goods.save', { good: { name: 'Box', kind: 'box', price: 100, options: ['Round'] } }))).toMatch(/BAD_REQUEST/);
+    expect(errorText(call('goods.save', { good: { name: 'Gift', kind: 'addon', price: 100, options: ['Round'] } }))).toMatch(/BAD_REQUEST/);
+  });
+
+  it('logs malformed options rather than silently accepting a damaged list', async () => {
+    const { env, call } = await signedInShop();
+    env.tabs.appendRows('Goods', [{ good_id: 'bad-options', name: 'Damaged', price: '3', options_json: '{"choices":["Same","same"]}' }]);
+    const reply = call('goods.list');
+    expect(reply).toMatchObject({ ok: true, data: { goods: [] } });
+    expect(env.tabs.readRows('Log').some((row) => row.message?.includes('options_json'))).toBe(true);
+  });
+
   it('defaults new goods to no customer notes and saves the switch independently for each good', async () => {
     const { env, call } = await signedInShop();
     const first = saved(call('goods.save', { good: { name: 'Cookies', price: 300 } }));
@@ -105,7 +128,7 @@ describe('goods.save (P3-T01)', () => {
     const { env, call } = await signedInShop();
     const oldOptions = JSON.stringify([{ name: 'Size', required: true, choices: [{ label: 'Large', priceChange: 500 }] }]);
     env.tabs.appendRows('Goods', [{ good_id: 'pie', name: 'Pie', price: '20', options_json: oldOptions }]);
-    const data = saved(call('goods.save', { good: { goodId: 'pie', name: 'Apple Pie', price: 2000, options: [{ name: 'X' }] } }));
+    const data = saved(call('goods.save', { good: { goodId: 'pie', name: 'Apple Pie', price: 2000 } }));
     expect(data.goods[0]).not.toHaveProperty('options');
     expect(env.tabs.readRows('Goods')[0]).toMatchObject({ name: 'Apple Pie', options_json: oldOptions });
   });

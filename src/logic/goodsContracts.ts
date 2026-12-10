@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { goodSchema } from './model';
 import { base64Length, JPEG_BASE64 } from './drive';
 import { goodPhotoListSchema, photoUrlSchema, photoUrlsSchema } from './goodPhotos';
+import { goodOptionsSchema } from './goodOptions';
 
 export const GOOD_STATUSES = ['Active', 'Hidden', 'Archived'] as const;
 /**
@@ -122,6 +123,8 @@ export const goodsSavePayload = z.object({
     minQty: quantity,
     maxQty: quantity,
     qtyStep: z.number().int().min(1).max(1000).nullable().default(null),
+    /** One required choice at the good's price. Left out preserves the saved options. */
+    options: goodOptionsSchema.optional(),
     availableDates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-24.')).max(60).default([]),
     availableWeekdays: z.array(z.number().int().min(0).max(6)).max(7).default([]),
     stockMode: z.enum(['none', 'total', 'per_date']).default('none'),

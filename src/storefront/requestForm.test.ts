@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Ordering, PublicGood } from '../logic/storefrontContracts';
-import { askedQuestions, calendarFile, dayProblem, customizationAllowed, dropStartValues, REQUEST_STEPS, requestPayload, stepProblem, stepsFor, type RequestValues } from './requestForm';
+import { askedQuestions, calendarFile, dayProblem, customizationAllowed, dropStartValues, EMPTY_VALUES, REQUEST_STEPS, requestPayload, stepProblem, stepsFor, type RequestValues } from './requestForm';
 
 const ordering: Ordering = {
   today: '2026-11-30',
@@ -55,6 +55,19 @@ const goods = [
 const item = (goodId: string, qty = 1) => ({ goodId, qty, itemNote: '' });
 
 describe('dayProblem', () => {
+  it('keeps choices in the submission and blocks missing, stale or over-limit options at review', () => {
+    const menu = [good({ goodId: 'pie', name: 'Pie', options: ['Round', 'Square'], maxQty: 3 })];
+    const cart = [{ ...item('pie'), option: 'Round' }];
+    const values = { ...EMPTY_VALUES, dueDate: '2026-12-05' };
+    expect(requestPayload(values, cart, 5000, false).lines[0]).toMatchObject({ option: 'Round' });
+    expect(stepProblem('review', values, ordering, menu, cart)).toBeNull();
+    expect(stepProblem('review', values, ordering, menu, [item('pie')])).toContain('Choose an option');
+    expect(stepProblem('review', values, ordering, menu, [{ ...item('pie'), option: 'Old' }])).toContain('no longer offered');
+    expect(stepProblem('review', values, ordering, menu, [
+      { ...item('pie', 2), option: 'Round' }, { ...item('pie', 2), option: 'Square' },
+    ])).toContain('at most 3');
+  });
+
   it('allows the entire payment deadline day and closes the next day without claiming stock sold out', () => {
     expect(dayProblem('2026-12-03', { ...ordering, paymentPolicyDays: 3 }, goods, [item('pie')])).toBeNull();
     expect(dayProblem('2026-12-02', { ...ordering, paymentPolicyDays: 3 }, goods, [item('pie')])).toMatch(/Ordering is closed/);

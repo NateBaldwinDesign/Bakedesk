@@ -81,6 +81,31 @@ describe('orders.editorData (P3-T02)', () => {
 });
 
 describe('orders.save (P3-T02)', () => {
+  it('warns about the combined stock and maximum across option lines', async () => {
+    const { env, call } = await shop();
+    env.tabs.updateCells('Goods', 0, { options_json: '{"choices":["Round","Square"]}', max_qty: '3', stock_mode: 'per_date', stock: '3' });
+    const result = data(call('orders.save', order({ lines: [
+      { goodId: 'choc', qty: 2, option: 'Round' }, { goodId: 'choc', qty: 2, option: 'Square' },
+    ] })), ordersSaveDataSchema);
+    expect(result.saved).toBe(false);
+    expect(result.warnings).toHaveLength(2);
+    expect(env.tabs.readRows('Orders')).toHaveLength(0);
+  });
+
+  it('requires current options on new lines but retains saved choices and prices after renaming', async () => {
+    const { env, call } = await shop();
+    env.tabs.updateCells('Goods', 0, { options_json: '{"choices":["Round","Square"]}' });
+    expect(errorOf(call('orders.save', order()))).toMatchObject({ code: 'BAD_REQUEST' });
+    expect(errorOf(call('orders.save', order({ override: true, lines: [{ goodId: 'choc', qty: 1, option: 'Gone' }] })))).toMatchObject({ code: 'BAD_REQUEST' });
+    const saved = data(call('orders.save', order({ lines: [{ goodId: 'choc', qty: 2, option: 'Round', unitPrice: 1 }] })), ordersSaveDataSchema);
+    expect(env.tabs.readRows('OrderItems')[0]).toMatchObject({ variant: 'Option: Round', unit_price: '18.00' });
+    env.tabs.updateCells('Goods', 0, { options_json: '{"choices":["Square"]}', price: '20' });
+    data(call('orders.save', order({ orderId: saved.orderId, lines: [{ goodId: 'choc', qty: 2, variant: 'Option: Round' }] })), ordersSaveDataSchema);
+    expect(env.tabs.readRows('OrderItems')[0]).toMatchObject({ variant: 'Option: Round', unit_price: '18.00' });
+    data(call('orders.save', order({ orderId: saved.orderId, lines: [{ goodId: 'choc', qty: 2, option: 'Square' }] })), ordersSaveDataSchema);
+    expect(env.tabs.readRows('OrderItems')[0]).toMatchObject({ variant: 'Option: Square', unit_price: '20.00' });
+  });
+
   it('puts a new order in the chosen drop, and keeps the drop when editing (NAV-DROPS-01)', async () => {
     const { env, call } = await shop();
     const saved = data(call('orders.save', order()), ordersSaveDataSchema);

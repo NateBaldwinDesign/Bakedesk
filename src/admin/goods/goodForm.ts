@@ -1,5 +1,6 @@
 /** The good editor's form values and how they map to and from `goods.save` (plan Section 7, P3-T01). */
 import type { GoodKind, GoodRecord, GoodsSaveInput, GoodStatus } from '../../logic/goodsContracts';
+import { goodOptionsSchema } from '../../logic/goodOptions';
 
 type Amount = number | '';
 
@@ -23,6 +24,8 @@ export interface GoodFormValues {
   minQty: Amount;
   maxQty: Amount;
   qtyStep: Amount;
+  /** Undefined leaves dormant legacy data untouched until the baker edits this field. */
+  options: string[] | undefined;
   /** Which list applies (BK-05); the other lists are cleared on save. "any" means every open day. */
   availableWhen: AvailableWhen;
   availableDates: string[];
@@ -69,6 +72,7 @@ export const blankGood = (kind: GoodKind = 'good'): GoodFormValues => ({
   minQty: '',
   maxQty: '',
   qtyStep: '',
+  options: undefined,
   availableWhen: 'any',
   availableDates: [],
   availableWeekdays: [],
@@ -140,6 +144,7 @@ export function goodValues(good: GoodRecord): GoodFormValues {
     minQty: orBlank(good.minQty),
     maxQty: orBlank(good.maxQty),
     qtyStep: orBlank(good.qtyStep),
+    options: good.options ? [...good.options] : undefined,
     ...availability(good),
     stockMode: good.stockMode,
     stock: orBlank(good.stock),
@@ -172,6 +177,7 @@ export function toGoodPayload(values: GoodFormValues, goodId: string | undefined
     minQty: orNull(values.minQty),
     maxQty: orNull(values.maxQty),
     qtyStep: orNull(values.qtyStep),
+    ...(values.kind === 'good' && values.options !== undefined ? { options: values.options.map((option) => option.trim()).filter(Boolean) } : {}),
     availableDates: values.availableWhen === 'dates' ? [...values.availableDates].sort() : [],
     availableWeekdays: values.availableWhen === 'weekdays' ? values.availableWeekdays.map(Number).sort((a, b) => a - b) : [],
     stockMode: values.stockMode,
@@ -207,6 +213,7 @@ export function withSavedGood(good: GoodRecord, saved: GoodsSaveInput): GoodReco
     minQty: saved.minQty ?? null,
     maxQty: saved.maxQty ?? null,
     qtyStep: saved.qtyStep ?? null,
+    ...(saved.options === undefined ? {} : { options: saved.options }),
     availableDates: unique(saved.availableDates).sort(),
     availableWeekdays: unique(saved.availableWeekdays).sort((a, b) => a - b),
     stockMode,
@@ -223,6 +230,11 @@ export function withSavedGood(good: GoodRecord, saved: GoodsSaveInput): GoodReco
 
 /** The same checks the shop script makes, shown next to the field (the script still checks on save). */
 export const goodRules = {
+  options: (value: string[] | undefined) => {
+    if (value === undefined) return null;
+    const parsed = goodOptionsSchema.safeParse(value.map((option) => option.trim()).filter(Boolean));
+    return parsed.success ? null : parsed.error.issues[0]?.message;
+  },
   name: (value: string) => (value.trim() === '' ? 'Add a name.' : null),
   price: (value: Amount, values: GoodFormValues) => {
     if ((values.kind !== 'addon' && values.priceType !== 'fixed') || value !== '' || (values.kind === 'addon' && values.alwaysIncluded)) return null;

@@ -16,6 +16,7 @@ import {
 import { balanceDue, orderTotals, unitPrice, type OrderTotals } from '../../logic/totals';
 import { paymentStatus } from '../../logic/payments';
 import { paymentOverdue } from '../../logic/paymentDeadline';
+import { optionVariant } from '../../logic/goodOptions';
 
 export interface LineValues {
   /** Keeps React keys steady while lines are added and removed. */
@@ -24,8 +25,10 @@ export interface LineValues {
   goodId: string | null;
   name: string;
   qty: number | string;
-  /** A choice saved before options were removed (D-093), kept as it was; blank for new lines. */
+  /** A saved choice snapshot, kept as it was; blank for new lines. */
   variant: string;
+  /** Set only when the baker deliberately chooses an option; saved snapshots otherwise stay unchanged. */
+  option?: string;
   /** Cents saved with that choice (it may have cost extra); the script keeps it while the choice stays. */
   variantPrice: number | null;
   /** Dollars, for custom lines and goods priced by hand. */
@@ -132,7 +135,7 @@ function chosenAddOns(line: LineValues, editor: EditorData): AddOnChoice[] {
 export function linePrice(line: LineValues, editor: EditorData): number | null {
   const good = findGood(editor, line.goodId);
   if (pricedByHand(good)) return toCents(line.price);
-  return line.variant !== '' && line.variantPrice !== null ? line.variantPrice : unitPrice(good as Good);
+  return !line.option && line.variant !== '' && line.variantPrice !== null ? line.variantPrice : unitPrice(good as Good);
 }
 
 const quantity = (qty: number | string) => (typeof qty === 'number' && Number.isInteger(qty) && qty > 0 ? qty : 0);
@@ -250,7 +253,8 @@ export function toPayload(values: OrderFormValues, editor: EditorData, orderId: 
       goodId: line.goodId,
       name: line.goodId === null ? line.name.trim() : '',
       qty: quantity(line.qty),
-      variant: line.goodId === null ? '' : line.variant,
+      variant: line.goodId === null || line.option ? '' : line.variant,
+      ...(line.goodId !== null && line.option ? { option: line.option } : {}),
       unitPrice: pricedByHand(findGood(editor, line.goodId)) ? toCents(line.price) : null,
       itemNote: line.itemNote,
       addOnIds: line.goodId === null ? [] : line.addOnIds,
@@ -270,10 +274,10 @@ export function toPayload(values: OrderFormValues, editor: EditorData, orderId: 
 
 /**
  * Goods whose stock depends on other orders the editor doesn't load, so only the shop script can check them. The
- * editor doesn't know add-on stock either, so an order with add-ons, before or after the edit, waits for the script.
+ * Options also wait for current choice validation and combined limits; add-ons need the script's stock check.
  */
 export const needsScriptCheck = (values: OrderFormValues, editor: EditorData, order?: OrderDetail): boolean =>
-  values.lines.some((line) => findGood(editor, line.goodId)?.stockMode === 'per_date' || (line.goodId !== null && line.addOnIds.length > 0)) ||
+  values.lines.some((line) => line.option !== undefined || !!findGood(editor, line.goodId)?.options?.length || findGood(editor, line.goodId)?.stockMode === 'per_date' || (line.goodId !== null && line.addOnIds.length > 0)) ||
   (order?.lines.some((line) => typeof line.addOnFor === 'number' && line.addOnFor > 0) ?? false);
 
 /** How many of each good the saved order holds, which counts as available while it's edited. */
@@ -325,7 +329,7 @@ export function editedOrder(order: OrderDetail, values: OrderFormValues, editor:
       lineNo,
       goodId: good ? good.goodId : null,
       goodName: good ? good.name : line.name.trim(),
-      variant: good ? line.variant : '',
+      variant: good ? (line.option ? optionVariant(line.option) : line.variant) : '',
       qty,
       unitPrice: price,
       lineTotal: price === null ? null : price * qty,

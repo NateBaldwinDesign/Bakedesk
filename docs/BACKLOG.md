@@ -34,6 +34,18 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### GOOD-OPTIONS-01 Restore simple options on goods - done locally
+- **Goal:** one good can offer customer-selected types without separate recipes, ingredients or prices.
+- **Spec files:** Sections 4, 6, 7, 8, 9, 10 and 14; D-202 supersedes the no-options part of D-093.
+- **Skills:** apps-script-endpoint, shared-logic-tdd, sheet-schema-change, admin-screen, mantine-ui, storefront-and-invoice, security-review, onboarding-docs, release-and-report.
+- **Files:** shared model, goods/order/storefront contracts and `goodOptions.ts`; script Goods, Storefront, OrderSubmit, OrderEditor; good and order editors; cart and checkout; related tests, version settings and docs.
+- **Acceptance met:** a good's Sale settings has one Options list; customers must choose one. Up to 20 unique names, 80 characters each. Options share price, recipe, ingredients, stock and quantity rules; the largest order applies across choices. Different options stay on separate cart/order lines, with the choice saved in `variant` and carried to order details, invoices, emails, Open Orders and separate Bake List totals. Admin orders require a current choice on new lines and retain saved choices/prices until deliberately changed. Missing/stale selections are refused, never dropped. Dormant legacy groups remain inactive and untouched on unrelated edits. No new Sheet column or migration.
+- **Out of scope:** option-specific recipes, photos, pricing or stock, multiple groups, box-content choices, new services/packages, live deployment and browser testing.
+- **Verification:** `npm run verify`; focused options, editor, checkout and script regression tests.
+- **Local result:** full verification passed on 2026-12-09: 187 test files, 2,502 tests; typecheck, lint, color/dependency checks, script/site builds and all bundle budgets passed. No commit, push or live deployment.
+- **Human check:** update to script 0.95.0, then on iPhone Safari and Home Screen in light/dark and larger text: create two focaccia options, order both, check invoice/order/paid reports, edit a choice, rename it and confirm history stays unchanged.
+- **Dependencies:** existing `options_json` and saved `variant` support; owner-confirmed single required choice, same price and shared limits.
+
 ### ADMIN-ORDERS-02 Orders back as the first tab, with a drop filter - done
 - **Goal:** orders are one tap away while the baker takes orders (D-201).
 - **Skills:** admin-screen, mantine-ui, print-report, release-and-report.

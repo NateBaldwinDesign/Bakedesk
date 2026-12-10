@@ -144,7 +144,7 @@ function ItemLines({ form, editor }: { form: Form; editor: EditorData }) {
                 </Text>
                 {line.variant !== '' && (
                   <Text size="sm" c="dimmed" style={wrap}>
-                    {line.variant}
+                    {line.option ? `Option: ${line.option}` : line.variant}
                   </Text>
                 )}
               </Stack>
@@ -159,6 +159,21 @@ function ItemLines({ form, editor }: { form: Form; editor: EditorData }) {
               </ActionIcon>
             </Group>
             {!good && <TextInput label="Item name" maxLength={120} {...form.getInputProps(`lines.${index}.name`)} />}
+            {!!good?.options?.length && (
+              <NativeSelect
+                label={`Option for ${good.name}`}
+                required={!line.variant}
+                value={line.option ?? ''}
+                data={[
+                  { value: '', label: line.variant ? `Keep saved: ${line.variant}` : 'Choose an option' },
+                  ...good.options.map((option) => ({ value: option, label: option })),
+                ]}
+                onChange={(event) => {
+                  form.setFieldValue(`lines.${index}.option`, event.currentTarget.value || undefined);
+                }}
+                error={form.errors[`lines.${index}.option`]}
+              />
+            )}
             <NumberInput
               label="Quantity"
               description={good?.unitLabel ? `Per ${good.unitLabel}` : undefined}
@@ -299,6 +314,12 @@ function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormPro
           return values.lines[index]?.goodId === null && value.trim() === '' ? 'Name this item' : null;
         },
         qty: (value) => (isWholeQty(value) ? null : 'Use a whole number of 1 or more'),
+        option: (value, values, path) => {
+          const line = values.lines[Number(path.split('.')[1])];
+          if (!line) return null;
+          const good = findGood(editor, line.goodId);
+          return good?.options?.length && !line.variant && !value ? 'Choose an option.' : null;
+        },
       },
     },
   });

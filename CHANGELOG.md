@@ -1,5 +1,11 @@
 # Changelog
 
+## Shop script 0.95.0 and site update
+
+- **Options are back on goods.** In a good's **Sale settings**, add one option per line under **Options**. Customers choose one before adding the good. All options use the same price, recipe, ingredients, stock and quantity limits.
+- Different choices stay separate in the cart, orders, invoices, emails and production reports. The baker can choose options in the order editor. Renaming or removing an option never changes saved order choices or their agreed prices (GOOD-OPTIONS-01, D-202).
+- The site needs script 0.95.0. Follow **Options on goods (script 0.95.0)** in `docs/SETUP.md`: paste, save and redeploy the existing web app as a **New version**. No setup run, new permission, package or service. Older unused option groups stay inactive; no live data is migrated.
+
 ## Shop script 0.94.0 and site update
 
 - **No free-form notes at checkout unless a good allows customization.** The checkout's first step (order questions, notes, inspiration photos) only shows when a good in the cart has **Allow customization requests** on. Otherwise the shop script saves no notes or photos (SF-CHECKOUT-01, D-199).

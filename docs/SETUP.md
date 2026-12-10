@@ -85,6 +85,29 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 
 **Updating the script later:**
 
+**Options on goods (script 0.95.0)**
+
+A good can offer types such as Round or Square focaccia without separate recipes or prices. Customers must choose one. Choices stay visible on orders, invoices, emails and production reports, even after you rename or remove an option.
+
+1. Publish the prepared site update so its script download includes version 0.95.0.
+2. Copy the script using **Getting the script** above, or use the local build described there.
+3. In the shop Sheet, open **Extensions > Apps Script**.
+4. Replace the general code in `shop.gs` (or `Code.gs`) with that copy.
+5. Click **Save**.
+6. Open **Deploy > Manage deployments**.
+7. Select the existing web app and click **Edit** (the pencil).
+8. Choose **New version**.
+9. Click **Deploy**, keeping the same web app URL.
+10. Refresh BakeDesk.
+11. Open a good under **Goods**.
+12. Open **Sale settings**.
+13. In **Options**, type one option on each line.
+14. Tap **Save good**.
+
+No **setup** run or new permission is needed if your shop is already on 0.94.0. All types share the good's price, ingredients, recipe, stock and quantity limits. Leave **Options** empty for goods without choices. Boxes and add-ons keep working as before. Older unused option groups are not restored automatically or bulk rewritten.
+
+**Having trouble?** If choices do not appear, check that you deployed a **New version**, kept the same web app URL and refreshed BakeDesk. A customer with an older cart may need to remove that good and add it again to choose a current option.
+
 **Checkout and drop updates (script 0.94.0)**
 
 Checkout skips its notes step unless a good allows customization requests, and each drop can hide the farmstand while it's open.

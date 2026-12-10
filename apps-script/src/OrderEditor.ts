@@ -1,6 +1,7 @@
 /** `orders.editorData` and `orders.save`: the admin order editor (plan Sections 6 and 8, P3-T02 part 2). */
 import { z } from 'zod';
 import { checkDate, checkGood, stockLeft } from '../../src/logic/availability';
+import { optionProblem, optionVariant } from '../../src/logic/goodOptions';
 import type { GoodRecord } from '../../src/logic/goodsContracts';
 import { goodSchema, type DepositRule, type Good, type Order, type OrderLine } from '../../src/logic/model';
 import {
@@ -306,8 +307,7 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
     const goods = withHeldBack(new Map(readOrderGoods(env, 'orders.save').rows.map((good) => [good.goodId, good])), held);
     const others = bookedOrders(env, input.orderId ?? '');
     const warnings: string[] = [];
-    // Choices saved before options were removed (D-093) stay on the order's own lines; nothing else can add one.
-    // Its saved price stays too, since a choice could cost extra.
+    // Keep saved choice snapshots and their agreed prices, including legacy price-changing choices.
     const oldItems = existing ? (itemsByOrder(env).get(existing.order_id) ?? []) : [];
     const savedVariants = new Map(
       oldItems
@@ -336,11 +336,15 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
       }
       const problem = checkGood(good, { date: input.dueDate, qty: line.qty }, others);
       if (problem) warnings.push(goodProblemText(problem, good));
-      const saved = savedVariants.get(`${good.goodId}\n${line.variant}`);
+      const saved = line.option === undefined ? savedVariants.get(`${good.goodId}\n${line.variant}`) : undefined;
+      if (saved === undefined) {
+        const problem = optionProblem(good, line.option);
+        if (problem) throw new ShopError('BAD_REQUEST', problem);
+      }
       lines.push({
         goodId: good.goodId,
         goodName: good.name,
-        variant: saved === undefined ? '' : line.variant,
+        variant: line.option ? optionVariant(line.option) : saved === undefined ? '' : line.variant,
         qty: line.qty,
         unitPrice: good.priceType === 'fixed' ? (saved ?? unitPrice(good)) : line.unitPrice,
         itemNote: line.itemNote,
@@ -361,6 +365,13 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
         lines.push({ goodId: addOn.goodId, goodName: addOn.name, variant: '', qty: line.qty, unitPrice: unitPrice(priced), itemNote: '', addOnFor: lineNo });
       }
     });
+    for (const good of goods.values()) {
+      if (!good.options?.length) continue;
+      const qty = lines.filter((line) => line.goodId === good.goodId).reduce((sum, line) => sum + line.qty, 0);
+      if (good.maxQty !== null && qty > good.maxQty) warnings.push(goodProblemText('too_many', good));
+      const left = stockLeft(good, input.dueDate, others);
+      if (left !== null && qty > left) warnings.push(goodProblemText('out_of_stock', good));
+    }
     for (const [addOnId, qty] of addOnQty) {
       const addOn = goods.get(addOnId);
       const left = addOn ? stockLeft(addOn, input.dueDate, others) : null;

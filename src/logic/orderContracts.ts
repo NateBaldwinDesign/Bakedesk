@@ -7,6 +7,7 @@ import type { DateProblem, GoodProblem } from './availability';
 import { availabilityRulesSchema, depositRuleSchema, goodSchema, ORDER_STATUSES, type AvailabilityRules } from './model';
 import { REMINDER_KINDS } from './reminders';
 import { GOOD_STATUSES, MAX_ADDON_OPTIONS } from './goodsContracts';
+import { goodOptionSchema } from './goodOptions';
 
 /** The Orders list segments: Requests, Open, Complete and All. */
 export const ORDER_VIEWS = ['requests', 'open', 'complete', 'all'] as const;
@@ -210,8 +211,9 @@ const saveLine = z
     /** Custom lines only; goods keep their name from the Goods tab. */
     name: z.string().trim().max(120).default(''),
     qty: z.number().int().min(1, 'Use a quantity of 1 or more.').max(10_000, 'Use a quantity under 10,000.'),
-    /** A choice saved before options were removed (D-093); the script keeps it only if the order already had it. */
+    /** A saved choice snapshot; kept only if this order already had it. */
     variant: z.string().max(500).default(''),
+    option: goodOptionSchema.optional(),
     /** Used only for custom lines and goods the baker prices by hand; fixed prices come from the Goods tab. */
     unitPrice: cents.nonnegative().max(10_000_000).nullable().default(null),
     itemNote: z.string().trim().max(500, 'Keep each item note under 500 characters.').default(''),

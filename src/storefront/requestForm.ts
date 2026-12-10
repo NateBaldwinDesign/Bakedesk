@@ -8,6 +8,7 @@ import { DEFAULT_PAYMENT_DAYS, paymentDeadline, paymentOverdue } from '../logic/
 import { looksLikeEmail, phoneDigits, requestDateText, type FormQuestion, type OrderSubmitInput, type Ordering, type PublicDrop, type PublicGood } from '../logic/storefrontContracts';
 import type { CartItem } from './cart';
 import { asGood, bookedOrders } from './goodAction';
+import { optionProblem } from '../logic/goodOptions';
 
 export interface RequestValues {
   dueDate: string | null;
@@ -98,8 +99,22 @@ export function stepProblem(
       if (email && !looksLikeEmail(email)) return 'Check your email address.';
       return ordering.termsRequired && !values.termsAccepted ? 'Please agree to the terms.' : null;
     }
-    case 'review':
+    case 'review': {
+      const quantities = new Map<string, number>();
+      for (const item of cart) {
+        const good = goods.find((good) => good.goodId === item.goodId);
+        if (!good) continue;
+        const problem = optionProblem(good, item.option);
+        if (problem) return `${problem} Remove it from your cart and add it again.`;
+        quantities.set(good.goodId, (quantities.get(good.goodId) ?? 0) + item.qty);
+      }
+      for (const good of goods) {
+        if (good.options?.length && good.maxQty !== null && (quantities.get(good.goodId) ?? 0) > good.maxQty) {
+          return `Choose at most ${good.maxQty} ${good.name} across all options.`;
+        }
+      }
       return null;
+    }
   }
 }
 
@@ -131,7 +146,7 @@ export function requestPayload(
     dueDate: values.dueDate ?? '',
     fulfillment: values.fulfillment,
     address: values.fulfillment === 'delivery' ? values.address.trim() : '',
-    lines: cart.map((item) => ({ goodId: item.goodId, qty: item.qty, note: item.itemNote, ...(item.addOnIds?.length ? { addOnIds: item.addOnIds } : {}) })),
+    lines: cart.map((item) => ({ goodId: item.goodId, qty: item.qty, note: item.itemNote, ...(item.option ? { option: item.option } : {}), ...(item.addOnIds?.length ? { addOnIds: item.addOnIds } : {}) })),
     answers: customizable
       ? Object.entries(values.answers)
           .filter(([, value]) => value.trim() !== '')
