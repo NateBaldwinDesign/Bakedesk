@@ -34,7 +34,7 @@ import {
   dayProblem,
   dropStartValues,
   EMPTY_VALUES,
-  photosAllowed,
+  customizationAllowed,
   requestPayload,
   stepProblem,
   stepsFor,
@@ -314,21 +314,21 @@ function RequestForm({
   const { online } = useNetwork();
   const [startedAt] = useState(() => Date.now());
   const [values, setValues] = useState<RequestValues>(() => (drop ? dropStartValues(drop) : EMPTY_VALUES));
-  const steps = stepsFor(drop);
   const goods = drop ? drop.goods : data.goods;
+  const customizable = customizationAllowed(goods, cart);
+  const steps = stepsFor(drop, customizable);
   const [stepIndex, setStepIndex] = useState(0);
   const [month, setMonth] = useState(ordering.today.slice(0, 7));
   const [problem, setProblem] = useState<string | null>(null);
   const step = steps[stepIndex] ?? 'review';
   const set = (changes: Partial<RequestValues>) => setValues((current) => ({ ...current, ...changes }));
-  const withPhotos = photosAllowed(goods, cart);
 
   const submit = useMutation({
     mutationFn: async () =>
       (
         await callShop(shopId, 'order.submit', {
           schema: orderSubmitDataSchema,
-          payload: { ...requestPayload(values, withOfferedAddOns(cart, goods), Date.now() - startedAt, withPhotos, drop?.dropId), testCode: readTestCode() ?? undefined },
+          payload: { ...requestPayload(values, withOfferedAddOns(cart, goods), Date.now() - startedAt, customizable, drop?.dropId), testCode: readTestCode() ?? undefined },
         })
       ).data,
     onSuccess: (result) => onSent(result, values),
@@ -439,7 +439,7 @@ function RequestForm({
             value={values.notes}
             onChange={(event) => set({ notes: event.currentTarget.value })}
           />
-          {withPhotos && <RequestPhotos photos={values.photos} onChange={(photos) => set({ photos })} />}
+          <RequestPhotos photos={values.photos} onChange={(photos) => set({ photos })} />
         </Stack>
       )}
 
@@ -520,7 +520,7 @@ function RequestForm({
               )),
             ])}
           </Stack>
-          {withPhotos && values.photos.length > 0 && (
+          {customizable && values.photos.length > 0 && (
             <Text size="sm">{values.photos.length === 1 ? '1 photo' : `${values.photos.length} photos`}</Text>
           )}
           <Group justify="space-between">

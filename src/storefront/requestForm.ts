@@ -51,8 +51,12 @@ export const REQUEST_STEPS = ['day', 'handoff', 'details', 'contact', 'review'] 
 export type RequestStep = (typeof REQUEST_STEPS)[number];
 const DROP_STEPS: readonly RequestStep[] = ['details', 'contact', 'review'];
 
-/** A drop sets the day and pickup, so its order skips those steps (BK-02). */
-export const stepsFor = (drop: PublicDrop | null): readonly RequestStep[] => (drop ? DROP_STEPS : REQUEST_STEPS);
+/**
+ * A drop sets the day and pickup, so its order skips those steps (BK-02). The details step (questions, notes and
+ * inspiration photos) shows only when a good in the cart allows customization requests (SF-CHECKOUT-01).
+ */
+export const stepsFor = (drop: PublicDrop | null, customizable: boolean): readonly RequestStep[] =>
+  (drop ? DROP_STEPS : REQUEST_STEPS).filter((step) => customizable || step !== 'details');
 
 export const EMPTY_VALUES: RequestValues = {
   dueDate: null,
@@ -108,8 +112,8 @@ export function askedQuestions(ordering: Ordering, goods: readonly PublicGood[],
   );
 }
 
-/** True when a good in the request takes inspiration photos. */
-export function photosAllowed(goods: readonly PublicGood[], cart: readonly CartItem[]): boolean {
+/** True when a good in the request allows customization requests (questions, notes and inspiration photos). */
+export function customizationAllowed(goods: readonly PublicGood[], cart: readonly CartItem[]): boolean {
   const ids = new Set(cart.map((item) => item.goodId));
   return goods.some((good) => good.allowInspirationPhotos && ids.has(good.goodId));
 }
@@ -118,7 +122,7 @@ export function requestPayload(
   values: RequestValues,
   cart: readonly CartItem[],
   elapsedMs: number,
-  withPhotos: boolean,
+  customizable: boolean,
   dropId?: string,
 ): OrderSubmitInput {
   return {
@@ -128,12 +132,14 @@ export function requestPayload(
     fulfillment: values.fulfillment,
     address: values.fulfillment === 'delivery' ? values.address.trim() : '',
     lines: cart.map((item) => ({ goodId: item.goodId, qty: item.qty, note: item.itemNote, ...(item.addOnIds?.length ? { addOnIds: item.addOnIds } : {}) })),
-    answers: Object.entries(values.answers)
-      .filter(([, value]) => value.trim() !== '')
-      .map(([questionId, value]) => ({ questionId, value: value.trim() })),
-    notes: values.notes.trim(),
+    answers: customizable
+      ? Object.entries(values.answers)
+          .filter(([, value]) => value.trim() !== '')
+          .map(([questionId, value]) => ({ questionId, value: value.trim() }))
+      : [],
+    notes: customizable ? values.notes.trim() : '',
     termsAccepted: values.termsAccepted,
-    photos: withPhotos ? values.photos : [],
+    photos: customizable ? values.photos : [],
     website: values.website,
     elapsedMs,
   };

@@ -53,7 +53,7 @@ const pie: PublicGood = {
   allergens: '',
   imageUrl: '',
   featured: false,
-  allowInspirationPhotos: false,
+  allowInspirationPhotos: true,
   stockLeft: null,
   dailyStock: null,
   tagIds: [],
@@ -504,11 +504,18 @@ describe('RequestPage inspiration photos (P5-T01 part 4)', () => {
     });
   });
 
-  it('offers no photos when no good in the request takes them', async () => {
-    open(shop(), ok({ orderNumber: '1042', total: 6000 }));
-    await fillIn(() => {
-      expect(screen.queryByRole('button', { name: 'Add photos' })).not.toBeInTheDocument();
-    });
+  it('skips the details step when no good in the request allows customization (SF-CHECKOUT-01)', async () => {
+    open({ ...shop(), goods: [{ ...pie, allowInspirationPhotos: false }] }, ok({ orderNumber: '1042', total: 6000 }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Wednesday, December 2, available' }).catch(async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Next month' }));
+      return screen.getByRole('button', { name: 'Wednesday, December 2, available' });
+    }));
+    await next();
+    expect(screen.getByRole('heading', { level: 1, name: 'Pickup or delivery' })).toBeInTheDocument();
+    await next();
+    expect(screen.getByRole('heading', { level: 1, name: 'How to reach you' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Anything else the baker should know?')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add photos' })).not.toBeInTheDocument();
   });
 });
 

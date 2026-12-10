@@ -34,6 +34,15 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### SF-CHECKOUT-01 Checkout details step only for customization requests - done
+- **Goal:** stop free-typed notes unless the baker offers customization; the whole details step (questions, notes, inspiration photos) follows one per-good switch.
+- **Spec files:** Section 10.1; D-199.
+- **Skills:** storefront-and-invoice, apps-script-endpoint, mantine-ui, security-review, release-and-report.
+- **Files:** `src/storefront/requestForm.ts`, `RequestScreen.tsx`, their tests; `apps-script/src/OrderSubmit.ts` and test; goods editor and bulk edit labels; glossary.
+- **Acceptance met:** the good setting is now **Allow customization requests**. Checkout shows **A few details** only when a good in the cart has it on, for regular orders and drops. Otherwise the step is skipped, the browser sends no notes, answers or photos, and the shop script drops any that arrive and asks no order questions. The Sheet column is unchanged.
+- **Release:** ships with script 0.94.0 (see SF-DROP-FARMSTAND-01).
+- **Human check:** checkout with and without a customizable good, on iPhone in light and dark mode.
+
 ### SF-COPY-01 Copy the payment note - done
 - **Goal:** customers can copy "Shop order number" in one tap for their payment app.
 - **Skills:** mantine-ui, storefront-and-invoice, release-and-report.

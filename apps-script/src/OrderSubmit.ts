@@ -77,10 +77,12 @@ function checkRateLimits(env: ShopEnv, keys: readonly string[]): void {
 /**
  * The answers to the questions this request is asked (shop-wide ones plus those for its goods or their categories),
  * in order, refusing missing required answers and unknown choices. Answers to other questions are dropped.
+ * Questions are part of a customization request, so none are asked unless a good in it allows one (SF-CHECKOUT-01).
  */
 function checkAnswers(env: ShopEnv, input: OrderSubmitInput): { label: string; value: string }[] {
   const given = new Map(input.answers.map((answer) => [answer.questionId, answer.value]));
   const goods = new Map(readGoods(env, 'order.submit').rows.map((good) => [good.goodId, good]));
+  if (!input.lines.some((line) => goods.get(line.goodId)?.allowInspirationPhotos === true)) return [];
   const inRequest = input.lines.map((line) => ({ goodId: line.goodId, categoryId: goods.get(line.goodId)?.categoryId ?? '' }));
   return questionsFor(readQuestions(env).rows, inRequest).flatMap((question) => {
     const value = given.get(question.questionId) ?? '';
@@ -278,7 +280,8 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
       fulfillment: input.fulfillment,
       address: input.fulfillment === 'delivery' ? input.address : '',
       answers_json: JSON.stringify(answers),
-      customer_notes: input.notes,
+      // Notes come only with a customization request (SF-CHECKOUT-01).
+      customer_notes: photosAllowed ? input.notes : '',
       subtotal: dollars(totals?.subtotal ?? null),
       adjustments_json: JSON.stringify(totals?.applied ?? []),
       total: dollars(totals?.total ?? null),

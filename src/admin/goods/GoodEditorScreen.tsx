@@ -295,7 +295,8 @@ function SaleTab({ form, held, goods }: { form: Form; held: HeldBy | null; goods
           {...form.getInputProps('allowCustomerNotes', { type: 'checkbox' })}
         />
         <Switch
-          label="Customers can add inspiration photos"
+          label="Allow customization requests"
+          description="At checkout, customers can answer your order questions, add notes and share inspiration photos. Off by default."
           {...form.getInputProps('allowInspirationPhotos', { type: 'checkbox' })}
         />
       </Section>

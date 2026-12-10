@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Ordering, PublicGood } from '../logic/storefrontContracts';
-import { askedQuestions, calendarFile, dayProblem, dropStartValues, photosAllowed, REQUEST_STEPS, requestPayload, stepProblem, stepsFor, type RequestValues } from './requestForm';
+import { askedQuestions, calendarFile, dayProblem, customizationAllowed, dropStartValues, REQUEST_STEPS, requestPayload, stepProblem, stepsFor, type RequestValues } from './requestForm';
 
 const ordering: Ordering = {
   today: '2026-11-30',
@@ -95,7 +95,7 @@ const values: RequestValues = {
 
 describe('requestPayload', () => {
   it('sends only what the shop script needs, and no address for pickup', () => {
-    expect(requestPayload(values, [{ goodId: 'pie', qty: 2, itemNote: 'Hi' }], 12_345, false)).toEqual({
+    expect(requestPayload(values, [{ goodId: 'pie', qty: 2, itemNote: 'Hi' }], 12_345, true)).toEqual({
       customer: { name: 'Ada', email: 'ada@example.com', phone: '' },
       dueDate: '2026-12-05',
       fulfillment: 'pickup',
@@ -104,7 +104,7 @@ describe('requestPayload', () => {
       answers: [{ questionId: 'q1', value: 'Morning' }],
       notes: 'Thanks',
       termsAccepted: true,
-      photos: [],
+      photos: ['/9j/one'],
       website: '',
       elapsedMs: 12_345,
     });
@@ -117,17 +117,17 @@ describe('requestPayload', () => {
     ]);
   });
 
-  it('sends the photos only when a chosen good takes them', () => {
-    expect(requestPayload(values, [], 0, true).photos).toEqual(['/9j/one']);
+  it('sends no answers, notes or photos when no chosen good allows customization (SF-CHECKOUT-01)', () => {
+    expect(requestPayload(values, [], 0, false)).toMatchObject({ answers: [], notes: '', photos: [] });
   });
 });
 
-describe('photosAllowed', () => {
-  it('is true only when a good in the request takes inspiration photos', () => {
+describe('customizationAllowed', () => {
+  it('is true only when a good in the request allows customization requests', () => {
     const cake = good({ goodId: 'cake', allowInspirationPhotos: true });
-    expect(photosAllowed([...goods, cake], [item('pie'), item('cake')])).toBe(true);
-    expect(photosAllowed([...goods, cake], [item('pie')])).toBe(false);
-    expect(photosAllowed(goods, [item('cake')])).toBe(false);
+    expect(customizationAllowed([...goods, cake], [item('pie'), item('cake')])).toBe(true);
+    expect(customizationAllowed([...goods, cake], [item('pie')])).toBe(false);
+    expect(customizationAllowed(goods, [item('cake')])).toBe(false);
   });
 });
 
@@ -207,8 +207,13 @@ describe('drop orders (BK-02)', () => {
   const drop = { dropId: 'd1', name: 'Pies', message: '', state: 'open' as const, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07', goods: [], photoUrl: '', featured: [], theme: null };
 
   it('skips the day and pickup steps, since the drop sets them', () => {
-    expect(stepsFor(drop)).toEqual(['details', 'contact', 'review']);
-    expect(stepsFor(null)).toEqual(REQUEST_STEPS);
+    expect(stepsFor(drop, true)).toEqual(['details', 'contact', 'review']);
+    expect(stepsFor(null, true)).toEqual(REQUEST_STEPS);
+  });
+
+  it('skips the details step when no good in the cart allows customization (SF-CHECKOUT-01)', () => {
+    expect(stepsFor(drop, false)).toEqual(['contact', 'review']);
+    expect(stepsFor(null, false)).toEqual(['day', 'handoff', 'contact', 'review']);
   });
 
   it('starts on the drop’s pickup day, for pickup', () => {

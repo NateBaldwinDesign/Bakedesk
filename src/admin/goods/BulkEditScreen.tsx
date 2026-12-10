@@ -153,7 +153,7 @@ function BulkFields({ form, data }: { form: Form; data: GoodsData }) {
         <OnOffField form={form} field="sellable" label="For sale" />
         <NativeSelect label="Status" data={[LEAVE, ...GOOD_STATUSES]} {...form.getInputProps('status')} />
         <OnOffField form={form} field="featured" label="Featured" />
-        <OnOffField form={form} field="allowInspirationPhotos" label="Customers can add inspiration photos" />
+        <OnOffField form={form} field="allowInspirationPhotos" label="Allow customization requests" />
       </Section>
 
       <Section title="Price">

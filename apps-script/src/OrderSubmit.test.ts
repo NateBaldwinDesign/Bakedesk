@@ -18,13 +18,14 @@ async function shop() {
       good_id: 'g1',
       name: 'Cookies',
       allow_customer_notes: 'TRUE',
+      allow_inspiration_photos: 'TRUE',
       price: '3',
       sort: '1',
       // Saved before options were removed (D-093); the script ignores it.
       options_json: JSON.stringify([{ name: 'Flavor', required: true, choices: [{ label: 'Plain', priceChange: 0 }, { label: 'Fancy', priceChange: 100 }] }]),
     },
     { good_id: 'g2', name: 'Fudge', price: '10', stock_mode: 'total', stock: '3', sort: '2' },
-    { good_id: 'g3', name: 'Wedding Cake', price_type: 'variable', sort: '3' },
+    { good_id: 'g3', name: 'Wedding Cake', price_type: 'variable', allow_inspiration_photos: 'TRUE', sort: '3' },
     { good_id: 'g4', name: 'Bread', price: '5', stock_mode: 'per_date', stock: '2', sort: '4' },
     { good_id: 'g5', name: 'Custom Cake', price_type: 'variable', allow_inspiration_photos: 'TRUE', sort: '5' },
   ]);
@@ -365,9 +366,19 @@ describe('order.submit inspiration photos (P5-T01 part 4)', () => {
     expect(env.tabs.readRows('Settings').find((row) => row.key === 'drive_customer_photos_id')?.value).toBe(folder?.parentId);
   });
 
+  it('drops notes and answers, and skips questions, when no chosen good allows customization (SF-CHECKOUT-01)', async () => {
+    const { env, ok, orders } = await shop();
+    env.tabs.appendRows('FormQuestions', [
+      { question_id: 'q1', label: 'Pickup time', type: 'choice', options: 'Morning|Afternoon', required: 'TRUE', sort: '1', active: 'TRUE' },
+    ]);
+    ok({ lines: [{ goodId: 'g2', qty: 1, note: '' }], notes: 'Please write a rude word on it', answers: [{ questionId: 'q1', value: 'Morning' }], photos: [PHOTO] });
+    expect(orders()[0]).toMatchObject({ customer_notes: '', answers_json: '[]', photo_file_ids: '' });
+    expect(savedPhotos(env)).toEqual([]);
+  });
+
   it('ignores photos when no chosen good allows them', async () => {
     const { env, ok, orders } = await shop();
-    ok({ photos: [PHOTO] });
+    ok({ lines: [{ goodId: 'g2', qty: 1, note: '' }], photos: [PHOTO] });
     expect(savedPhotos(env)).toEqual([]);
     expect(orders()[0]?.photo_file_ids).toBe('');
   });

@@ -1701,3 +1701,10 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Storage and safety:** additive `archived` booleans in Messages and Reviews, blank meaning active. Session-protected archive/restore and delete actions validate payloads and write under the existing lock. Delete rechecks archived state under that lock; active deletion is refused. Existing conflict guards and the save list retain pending/error handling and cross-device refresh. No bulk deletion or live data operation is part of implementation.
 - **Release:** script 0.93.0, minimum script 0.93.0, schema 21 and one setup run. No new package, service, permission, sign-in or Drive change.
 - **Date:** 2026-12-09
+
+## D-199 Checkout details only with a customization request (SF-CHECKOUT-01)
+- **Context:** the owner doesn't want customers typing free-form requests the baker can't accept. Notes only make sense when a good can be customized, and then inspiration photos do too.
+- **Decision:** a good's **Allow inspiration photos** switch becomes **Allow customization requests** (same `allow_inspiration_photos` column). The checkout's details step (order questions, notes, photos) shows only when a good in the cart has it on. When none does, the shop script saves no notes, answers or photos and asks no questions; it drops them quietly rather than refusing the order (owner's choice).
+- **Release:** script 0.94.0. No schema, package or service change.
+- **Date:** 2026-12-09
+
