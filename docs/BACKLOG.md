@@ -34,6 +34,13 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### SF-CHECKOUT-02 Payment terms on "How to reach you" - done
+- **Goal:** customers see the payment rules before placing an order, in the same words as the review step.
+- **Skills:** storefront-and-invoice, mantine-ui, release-and-report.
+- **Files:** `src/storefront/RequestScreen.tsx` and test; `src/admin/settings/StorefrontContentScreen.tsx`.
+- **Acceptance met:** "How to reach you" always shows a small **Payment terms** heading with "Your order will not be fulfilled until full payment is received and verified. Payment must be received by {date}. Unpaid orders will be canceled and cannot be fulfilled." The baker's own terms and **I agree to the terms** follow under it when terms are required. The Settings **Terms** field says the payment deadline is already shown automatically.
+- **Human check:** on iPhone, check the step with terms on and off, in light and dark mode and at a larger text size.
+
 ### SF-CHECKOUT-01 Checkout details step only for customization requests - done
 - **Goal:** stop free-typed notes unless the baker offers customization; the whole details step (questions, notes, inspiration photos) follows one per-good switch.
 - **Spec files:** Section 10.1; D-199.

@@ -481,16 +481,22 @@ function RequestForm({
               onChange={(event) => set({ website: event.currentTarget.value })}
             />
           </div>
-          {ordering.termsRequired && (
-            <Stack gap="xs">
-              {ordering.termsText && <Text className={classes.prose}>{ordering.termsText}</Text>}
+          <Stack gap="xs">
+            <Title order={2} size="h4">Payment terms</Title>
+            <Text size="sm">
+              Your order will not be fulfilled until full payment is received and verified.
+              {values.dueDate &&
+                ` Payment must be received by ${longDate(paymentDeadline(values.dueDate, ordering.paymentPolicyDays ?? DEFAULT_PAYMENT_DAYS))}. Unpaid orders will be canceled and cannot be fulfilled.`}
+            </Text>
+            {ordering.termsRequired && ordering.termsText && <Text className={classes.prose}>{ordering.termsText}</Text>}
+            {ordering.termsRequired && (
               <Checkbox
                 label="I agree to the terms"
                 checked={values.termsAccepted}
                 onChange={(event) => set({ termsAccepted: event.currentTarget.checked })}
               />
-            </Stack>
-          )}
+            )}
+          </Stack>
         </Stack>
       )}
 

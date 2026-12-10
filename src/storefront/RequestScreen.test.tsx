@@ -179,6 +179,8 @@ async function fillIn(onDetails: () => unknown = () => undefined) {
   await next();
 
   expect(screen.getByRole('heading', { level: 1, name: 'How to reach you' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 2, name: 'Payment terms' })).toBeInTheDocument();
+  expect(screen.getByText(/Payment must be received by .+\. Unpaid orders will be canceled/)).toBeInTheDocument();
   await userEvent.type(screen.getByLabelText(/Your name/), 'Ada');
   await userEvent.type(screen.getByLabelText('Email'), 'ada@example.com');
   await next();
@@ -505,7 +507,8 @@ describe('RequestPage inspiration photos (P5-T01 part 4)', () => {
   });
 
   it('skips the details step when no good in the request allows customization (SF-CHECKOUT-01)', async () => {
-    open({ ...shop(), goods: [{ ...pie, allowInspirationPhotos: false }] }, ok({ orderNumber: '1042', total: 6000 }));
+    const data = shop();
+    open({ ...data, goods: [{ ...pie, allowInspirationPhotos: false }], ordering: { ...data.ordering, termsRequired: false } }, ok({ orderNumber: '1042', total: 6000 }));
     await userEvent.click(await screen.findByRole('button', { name: 'Wednesday, December 2, available' }).catch(async () => {
       await userEvent.click(screen.getByRole('button', { name: 'Next month' }));
       return screen.getByRole('button', { name: 'Wednesday, December 2, available' });
@@ -516,6 +519,11 @@ describe('RequestPage inspiration photos (P5-T01 part 4)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'How to reach you' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Anything else the baker should know?')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add photos' })).not.toBeInTheDocument();
+    // Payment terms show even when the baker's own terms are off (SF-CHECKOUT-02).
+    expect(screen.getByRole('heading', { level: 2, name: 'Payment terms' })).toBeInTheDocument();
+    expect(screen.getByText(/full payment is received and verified\. Payment must be received by/)).toBeInTheDocument();
+    expect(screen.queryByText('No refunds after baking.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'I agree to the terms' })).not.toBeInTheDocument();
   });
 });
 

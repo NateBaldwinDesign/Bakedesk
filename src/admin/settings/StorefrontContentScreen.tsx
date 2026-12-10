@@ -363,7 +363,7 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
           />
           <Textarea
             label="Terms"
-            description="Shown on the request form, for example your refund rules."
+            description="Shown on the request form, for example your refund rules. Payment terms and the payment deadline are already shown automatically, so you don’t need to add them here."
             autosize
             minRows={3}
             maxLength={5000}
