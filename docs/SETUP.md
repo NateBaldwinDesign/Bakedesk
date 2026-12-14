@@ -85,6 +85,21 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 
 **Updating the script later:**
 
+**Drop total sales (script 0.98.0)**
+
+Each drop on the **Drops** list, and each drop's details, shows **Total sales**: the money recorded as paid for that drop's orders, less refunds.
+
+1. Publish the prepared site update so its script download includes version 0.98.0.
+2. Copy the script using **Getting the script** above, or use the local build described there.
+3. In the shop Sheet, open **Extensions > Apps Script**.
+4. Replace the general code in `shop.gs` (or `Code.gs`) with that copy.
+5. Click **Save**.
+6. Open **Deploy > Manage deployments**, select the existing web app and click **Edit** (the pencil).
+7. Choose **New version**, then click **Deploy**, keeping the same web app URL.
+8. Refresh BakeDesk.
+
+No **setup** run or new permission is needed. Until you update, the Drops screens simply don't show total sales.
+
 **Order photos and email option names (script 0.97.0)**
 
 New and edited admin orders show a photo beside each good. A good with saved options shows an option dropdown after you add it to the order. The order-received and updated-invoice emails use names like **Christmas wreath focaccia (Oregano)**, matching checkout.

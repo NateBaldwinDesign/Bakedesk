@@ -7,6 +7,7 @@ import { IconPlus } from '@tabler/icons-react';
 import { Link, useSearchParams } from 'react-router';
 import { adminPaths } from '../../logic/siteLinks';
 import { shortDate } from '../../components/dates/formatDate';
+import { formatCents } from '../../components/formatMoney';
 import type { DropsListData } from '../../logic/dropContracts';
 import { dropState } from '../../logic/drops';
 import { STATUS_COLOR } from '../../theme/shopTheme';
@@ -58,6 +59,7 @@ function DropCard({ drop, today }: { drop: ListedDrop; today: string }) {
         <Text size="sm" c="dimmed">
           Orders {shortDate(drop.opensOn)} to {shortDate(drop.closesOn)} · {ordered} ordered
         </Text>
+        {drop.sales !== undefined && <Text size="sm">Total sales {formatCents(drop.sales)}</Text>}
       </Stack>
       </Group>
     </Card>

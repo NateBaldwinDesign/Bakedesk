@@ -1764,3 +1764,9 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Pieces in each:** hidden from the good editor because nothing else uses it. The Sheet column and saved values stay untouched (kept for later ingredient math, Section 7) and are carried through on save.
 - **Safety and release:** site-only change. No package, shop script, Sheet or sign-in change.
 - **Date:** 2026-12-14
+
+## D-208 Each drop shows its total sales from recorded payments (DROP-SALES-01)
+- **Owner choice:** each drop card on the Drops list and the drop's details show **Total sales**: the money actually received for that drop's orders. It adds up the Payments rows (refunds subtract), never the cached "amount paid" on the order (Section 4 payment authority). Money kept from canceled orders still counts. Test orders count only while their drop is still marked Test, like ordered counts. No order count is added beside it.
+- **Contract:** `drops.list` gains an optional `sales` (integer cents) per drop. Older scripts send nothing, and the site hides the line.
+- **Safety and release:** script 0.98.0; minimum stays 0.96.0. Admin-only, behind the existing sign-in; no new action, Sheet column, setup run, permission, package or service.
+- **Date:** 2026-12-14

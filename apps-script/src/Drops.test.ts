@@ -97,6 +97,35 @@ describe('drops.save and drops.list (BK-02)', () => {
     expect(reply.ok && dropsListDataSchema.parse(reply.data).drops).toHaveLength(1);
   });
 
+  it('lists each drop’s total sales from its recorded payments, refunds included (DROP-SALES-01)', async () => {
+    const { env, call, saved, order } = await shop();
+    const dropId = saved().drops[0]?.dropId ?? '';
+    for (const name of ['Ada', 'Bo', 'Cy', 'Di']) {
+      const reply = order({ dropId, customer: { name, email: `${name.toLowerCase()}@example.com`, phone: '' } });
+      if (!reply.ok) throw new Error(reply.error.message);
+    }
+    const [paid, refunded, canceled, test] = env.tabs.readRows('Orders').map((row) => row.order_id ?? '');
+    env.tabs.updateCells('Orders', 2, { status: 'Canceled' });
+    env.tabs.updateCells('Orders', 3, { is_test: 'TRUE' });
+    env.tabs.appendRows('Orders', [{ order_id: 'loose', status: 'Open', due_date: '2026-12-01' }]);
+    env.tabs.appendRows('Payments', [
+      { payment_id: 'p1', order_id: paid, amount: '20' },
+      { payment_id: 'p2', order_id: refunded, amount: '20' },
+      { payment_id: 'p3', order_id: refunded, amount: '-5' },
+      { payment_id: 'p4', order_id: canceled, amount: '7.50' },
+      { payment_id: 'p5', order_id: test, amount: '20' },
+      { payment_id: 'p6', order_id: 'loose', amount: '99' },
+    ]);
+    const sales = () => {
+      const reply = call('drops.list');
+      if (!reply.ok) throw new Error(reply.error.message);
+      return dropsListDataSchema.parse(reply.data).drops[0]?.sales;
+    };
+    expect(sales()).toBe(4250);
+    saved({ dropId, test: true });
+    expect(sales()).toBe(6250);
+  });
+
   it('is for the signed-in baker only', async () => {
     const { env } = await shop();
     const reply = handleRequest(JSON.stringify({ action: 'drops.list' }), env);

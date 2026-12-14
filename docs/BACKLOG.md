@@ -744,6 +744,16 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Human check:** after publishing, in iPhone Safari in light and dark mode, check the rendered link, then add a fresh Home Screen shortcut and confirm its opaque background. Existing saved shortcuts may keep their old icon.
 - **Depends on:** none.
 
+### DROP-SALES-01 Total sales on each drop ✅ Done locally
+- **Goal:** see how much money each drop has brought in, on its card in the Drops list and in its details.
+- **Spec files:** Sections 4 and 8; D-208.
+- **Skills:** apps-script-endpoint, admin-screen, mantine-ui, release-and-report.
+- **Files:** `apps-script/src/Drops.ts`, `src/logic/dropContracts.ts`, `src/admin/drops/DropsScreen.tsx`, `DropScreen.tsx`; tests; `apps-script/src/Main.ts` (script 0.98.0); `docs/SETUP.md`, `CHANGELOG.md`.
+- **Acceptance:** each card reads "Total sales $X"; the details show Total sales with "Based on recorded payments, less refunds"; the amount is payments minus refunds, keeps money from canceled orders, and counts test orders only on Test drops; nothing shows with an older script.
+- **Release:** script 0.98.0; minimum stays 0.96.0. No setup run, migration, permission, package or service.
+- **Human check:** paste and deploy the new script as a New version, refresh BakeDesk, and compare a drop's total with its payments in the Sheet. Check the cards and details on iPhone in light and dark mode.
+- **Depends on:** none.
+
 ### BAKE-LIST-01 Clearer Bake List: just Qty, and boxes to pack ✅ Done locally
 - **Goal:** the Bake List says plainly how many of each good to bake. Boxes are listed separately as boxes to fill, and their goods count in the bake rows.
 - **Spec files:** Section 9.3; D-207.

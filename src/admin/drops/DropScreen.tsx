@@ -5,6 +5,7 @@ import { IconReceipt } from '@tabler/icons-react';
 import { Link, useSearchParams } from 'react-router';
 import { BakeryLoader } from '../../components/BakeryLoader';
 import { shortDate } from '../../components/dates/formatDate';
+import { formatCents } from '../../components/formatMoney';
 import type { DropsListData } from '../../logic/dropContracts';
 import { dropState } from '../../logic/drops';
 import { STATUS_COLOR } from '../../theme/shopTheme';
@@ -19,7 +20,7 @@ type ListedDrop = DropsListData['drops'][number];
 
 const wrap = { overflowWrap: 'anywhere' } as const;
 
-/** The drop's dates, state and order count, and a link to its orders. */
+/** The drop's dates, state, order count and total sales, and a link to its orders. */
 function DropHeader({ drop, today }: { drop: ListedDrop; today: string }) {
   const badge = STATE_BADGE[dropState(drop, today)];
   return (
@@ -38,6 +39,19 @@ function DropHeader({ drop, today }: { drop: ListedDrop; today: string }) {
       <Text size="sm" c="dimmed">
         Orders {shortDate(drop.opensOn)} to {shortDate(drop.closesOn)} · {orderedCount(drop)} ordered
       </Text>
+      {drop.sales !== undefined && (
+        <Stack gap={0} mt="xs" role="group" aria-label="Total sales">
+          <Text size="sm" c="dimmed">
+            Total sales
+          </Text>
+          <Text fz="xl" fw={700}>
+            {formatCents(drop.sales)}
+          </Text>
+          <Text size="xs" c="dimmed">
+            Based on recorded payments, less refunds
+          </Text>
+        </Stack>
+      )}
       <Button
         component={Link}
         to={`/admin/orders?drop=${encodeURIComponent(drop.dropId)}`}

@@ -20,7 +20,7 @@ import { heroIconsCell, heroIconsOf } from '../../src/logic/heroIcons';
 import { boolCell, dateCell, textCell } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
 import { readGoods } from './Goods';
-import { itemsByOrder, orderRow } from './Orders';
+import { itemsByOrder, orderRow, paymentRow } from './Orders';
 import { shopToday } from './Schedule';
 import { clearStorefrontCache, readSettings } from './Settings';
 import { shopFolder } from './DriveFolders';
@@ -120,11 +120,31 @@ export function droppedQty(env: ShopEnv, testDrops: ReadonlySet<string> = new Se
   return byDrop;
 }
 
+/**
+ * Each drop's total sales in cents: the recorded payments on its orders, refunds subtracted, canceled orders
+ * included (they keep any money not refunded). Test orders count only for drops still marked Test (DROP-SALES-01).
+ */
+export function dropSales(env: ShopEnv, testDrops: ReadonlySet<string>): Map<string, number> {
+  const dropOf = new Map<string, string>();
+  for (const order of readTable(env, 'Orders', orderRow).rows) {
+    if (order.drop_id === '' || (order.is_test && !testDrops.has(order.drop_id))) continue;
+    dropOf.set(order.order_id, order.drop_id);
+  }
+  const sales = new Map<string, number>();
+  for (const payment of readTable(env, 'Payments', paymentRow).rows) {
+    const dropId = dropOf.get(payment.order_id);
+    if (dropId !== undefined) sales.set(dropId, (sales.get(dropId) ?? 0) + payment.amount);
+  }
+  return sales;
+}
+
 export function listDrops(env: ShopEnv): DropsListData {
   const drops = readDrops(env, 'drops.list');
-  const ordered = droppedQty(env, testDropIds(drops));
+  const testDrops = testDropIds(drops);
+  const ordered = droppedQty(env, testDrops);
+  const sales = dropSales(env, testDrops);
   return dropsListDataSchema.parse({
-    drops: drops.map((drop) => ({ ...drop, ordered: ordered.get(drop.dropId) ?? {} })),
+    drops: drops.map((drop) => ({ ...drop, ordered: ordered.get(drop.dropId) ?? {}, sales: sales.get(drop.dropId) ?? 0 })),
     today: shopToday(env, readSettings(env)),
   });
 }

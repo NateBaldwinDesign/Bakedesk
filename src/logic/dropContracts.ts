@@ -64,7 +64,13 @@ export type Drop = z.infer<typeof dropSchema>;
 
 /** drops.list: every drop, newest pickup first, with how many of each good its orders hold. */
 export const dropsListDataSchema = z.object({
-  drops: z.array(dropSchema.extend({ ordered: z.record(z.string(), z.number().int().nonnegative()) })),
+  drops: z.array(
+    dropSchema.extend({
+      ordered: z.record(z.string(), z.number().int().nonnegative()),
+      /** Total sales in cents: recorded payments on the drop's orders, less refunds (DROP-SALES-01). Missing from older shop scripts. */
+      sales: z.number().int().optional(),
+    }),
+  ),
   today: dateText,
 });
 export type DropsListData = z.infer<typeof dropsListDataSchema>;

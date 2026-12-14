@@ -124,12 +124,16 @@ describe('Drops (BK-02)', () => {
   });
 
   it.each(['light', 'dark'] as const)('lists drops with their state in words, in %s mode', async (colorScheme) => {
-    stubShop({ 'drops.list': ok(list([drop, { ...drop, dropId: 'd0', name: 'Fall bread', ended: true, ordered: {} }])) });
+    stubShop({ 'drops.list': ok(list([{ ...drop, sales: 41250 }, { ...drop, dropId: 'd0', name: 'Fall bread', ended: true, ordered: {} }])) });
     renderAt('/admin/drops', { colorScheme, accent: '#2255aa' });
     const open = await screen.findByRole('link', { name: 'Holiday pies' });
     expect(within(open).getByText('Open')).toBeInTheDocument();
     expect(within(open).getByText(/4 ordered/)).toBeInTheDocument();
-    expect(within(screen.getByRole('link', { name: 'Fall bread' })).getByText('Closed')).toBeInTheDocument();
+    expect(within(open).getByText('Total sales $412.50')).toBeInTheDocument();
+    const fall = screen.getByRole('link', { name: 'Fall bread' });
+    expect(within(fall).getByText('Closed')).toBeInTheDocument();
+    // An older shop script sends no sales, so the line stays hidden.
+    expect(within(fall).queryByText(/Total sales/)).not.toBeInTheDocument();
     // Drops is a main tab now (NAV-DROPS-01), with no way back to Settings.
     expect(screen.getByRole('heading', { level: 1, name: 'Drops' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Back to Settings' })).not.toBeInTheDocument();
@@ -392,11 +396,14 @@ describe('Test mode on the Drops page (TEST-01)', () => {
 
 describe('Drop page and Drops list (NAV-DROPS-01, ADMIN-ORDERS-02)', () => {
   it.each(['light', 'dark'] as const)('opens a drop on its details, with a link to its orders, in %s mode', async (colorScheme) => {
-    stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods), 'settings.get': ok(shopSettings({})) });
+    stubShop({ 'drops.list': ok(list([{ ...drop, sales: 0 }])), 'goods.list': ok(goods), 'settings.get': ok(shopSettings({})) });
     renderAt('/admin/drop?id=d1', { colorScheme, accent: '#2255aa' });
     expect(await screen.findByRole('textbox', { name: /^Name/ })).toHaveValue('Holiday pies');
     expect(screen.getByText('Pickup Mon, Dec 7')).toBeInTheDocument();
     expect(screen.getByText(/4 ordered/)).toBeInTheDocument();
+    const sales = screen.getByRole('group', { name: 'Total sales' });
+    expect(within(sales).getByText('$0.00')).toBeInTheDocument();
+    expect(within(sales).getByText('Based on recorded payments, less refunds')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'See orders' })).toHaveAttribute('href', '/admin/orders?drop=d1');
     expect(screen.queryByRole('radio', { name: 'Bake & print' })).not.toBeInTheDocument();
   });

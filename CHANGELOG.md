@@ -1,5 +1,11 @@
 # Changelog
 
+## Shop script 0.98.0 and site update
+
+- **Total sales on each drop.** Drop cards on the Drops list and each drop's details show the money recorded as paid for that drop, less refunds (DROP-SALES-01, D-208).
+- **Clearer Bake List.** The Bake List shows only Qty (and Orders). Boxes get their own **Boxes to pack** table, and their goods count in the bake rows (BAKE-LIST-01, D-207).
+- Follow **Drop total sales (script 0.98.0)** in `docs/SETUP.md`: paste, save and redeploy as a **New version**. No setup run, new permission, package or service. The minimum script stays 0.96.0.
+
 ## Site update: static iPhone Home Screen icon
 
 - Every page keeps the opaque 180x180 PNG Home Screen icon, including after JavaScript loads. Uploaded shop logos still change the browser tab icon, but no longer generate a JPEG data URI for the Home Screen icon (BRAND-03, D-205).
