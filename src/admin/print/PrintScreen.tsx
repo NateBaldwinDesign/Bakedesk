@@ -74,7 +74,7 @@ export function PrintScreen({ drop }: { drop?: PrintDrop } = {}) {
   const [includeComplete, setIncludeComplete] = useState(false);
   const [options, setOptions] = useState<SheetOptions>({ groupByDay: true, contact: true, balance: true, internalNotes: false });
   const [reportKind, setReportKind] = useState<Report>('orders');
-  const [bakeSwitches, setBakeSwitches] = useState<BakeSwitches>({ orderCount: true, pieces: true, notes: false });
+  const [bakeSwitches, setBakeSwitches] = useState<BakeSwitches>({ orderCount: true, notes: false });
   const [splitChoice, setSplitChoice] = useState<boolean | null>(null);
 
   const chosen = preset === 'custom' ? custom : presetRange(preset, today);
@@ -157,7 +157,6 @@ export function PrintScreen({ drop }: { drop?: PrintDrop } = {}) {
                 <Switch label="Split by day" checked={bakeOptions.splitByDay} onChange={(event) => setSplitChoice(event.currentTarget.checked)} />
               )}
               <Switch label="Order count" checked={bakeSwitches.orderCount} onChange={toggleBake('orderCount')} />
-              <Switch label="Pieces" checked={bakeSwitches.pieces} onChange={toggleBake('pieces')} />
               <Switch label="Item notes" checked={bakeSwitches.notes} onChange={toggleBake('notes')} />
             </>
           ) : (

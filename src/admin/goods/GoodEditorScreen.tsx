@@ -320,14 +320,6 @@ function SaleTab({ form, held, goods }: { form: Form; held: HeldBy | null; goods
         )}
         <div className={classes.pair}>
           <TextInput label="Sold by the" placeholder="dozen" maxLength={30} {...form.getInputProps('unitLabel')} />
-          <NumberInput
-            label="Pieces in each"
-            description="For the Bake List, like 12 cookies in a dozen."
-            min={0}
-            allowDecimal={false}
-            allowNegative={false}
-            {...form.getInputProps('piecesPerUnit')}
-          />
         </div>
       </Section>
 

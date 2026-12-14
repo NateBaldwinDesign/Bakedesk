@@ -1,7 +1,7 @@
 /** The Bake List: the same component is the on-screen preview and the printout (plan Section 9.3). */
 import { Table, Text, Title } from '@mantine/core';
-import { bakeItemText, type BakeListOptions } from '../../logic/printCenter';
-import type { BakeList, BakeListRow } from '../../logic/reports';
+import { bakeItemText, boxContentsText, type BakeListOptions } from '../../logic/printCenter';
+import type { BakeList, BakeListRow, BoxToPack } from '../../logic/reports';
 
 interface Props {
   list: BakeList;
@@ -16,11 +16,12 @@ interface Props {
   dayText: (date: string) => string;
 }
 
-function ItemRow({ row, options }: { row: BakeListRow; options: BakeListOptions }) {
+function ItemRow({ row, options }: { row: BakeListRow | BoxToPack; options: BakeListOptions }) {
   return (
     <Table.Tr className="bd-row">
       <Table.Td>
         <div className="bd-strong">{bakeItemText(row)}</div>
+        {'contents' in row && row.contents.length > 0 && <div>Each box: {boxContentsText(row)}</div>}
         {options.notes &&
           row.notes.map((note) => (
             <div key={note}>
@@ -29,14 +30,12 @@ function ItemRow({ row, options }: { row: BakeListRow; options: BakeListOptions 
           ))}
       </Table.Td>
       <Table.Td className="bd-money">{row.qty}</Table.Td>
-      <Table.Td>{row.unitLabel}</Table.Td>
-      {options.pieces && <Table.Td className="bd-money">{row.pieces ?? ''}</Table.Td>}
       {options.orderCount && <Table.Td className="bd-money">{row.orderCount}</Table.Td>}
     </Table.Tr>
   );
 }
 
-function Section({ heading, rows, options, columns }: { heading: string | null; rows: BakeListRow[]; options: BakeListOptions; columns: number }) {
+function Section({ heading, rows, options, columns }: { heading: string | null; rows: readonly (BakeListRow | BoxToPack)[]; options: BakeListOptions; columns: number }) {
   return (
     <Table.Tbody className="bd-day-group">
       {heading && (
@@ -53,8 +52,21 @@ function Section({ heading, rows, options, columns }: { heading: string | null; 
   );
 }
 
+function Head({ first, options }: { first: string; options: BakeListOptions }) {
+  return (
+    <Table.Thead>
+      <Table.Tr>
+        <Table.Th>{first}</Table.Th>
+        <Table.Th className="bd-money">Qty</Table.Th>
+        {options.orderCount && <Table.Th className="bd-money">Orders</Table.Th>}
+      </Table.Tr>
+    </Table.Thead>
+  );
+}
+
 export function BakeListSheet({ list, options, shopName, summary, rangeText, printedAt, dayText }: Props) {
-  const columns = 3 + (options.pieces ? 1 : 0) + (options.orderCount ? 1 : 0);
+  const columns = 2 + (options.orderCount ? 1 : 0);
+  const totalHeading = options.splitByDay ? `Total for ${rangeText}` : null;
   return (
     <article className="bd-paper" aria-label="Bake List">
       <header className="bd-report-header">
@@ -68,27 +80,39 @@ export function BakeListSheet({ list, options, shopName, summary, rangeText, pri
         <Text size="sm">Printed {printedAt}</Text>
       </header>
 
-      {list.total.length === 0 ? (
+      {list.total.length === 0 && list.boxes.length === 0 ? (
         <Text className="bd-empty">Nothing to bake in these dates.</Text>
       ) : (
-        <div className="bd-report-scroll">
-          <Table className="bd-report bd-report-narrow">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Item</Table.Th>
-                <Table.Th className="bd-money">Qty</Table.Th>
-                <Table.Th>Unit</Table.Th>
-                {options.pieces && <Table.Th className="bd-money">Pieces</Table.Th>}
-                {options.orderCount && <Table.Th className="bd-money">Orders</Table.Th>}
-              </Table.Tr>
-            </Table.Thead>
-            {options.splitByDay &&
-              list.days.map((day) => (
-                <Section key={day.date} heading={dayText(day.date)} rows={day.rows} options={options} columns={columns} />
-              ))}
-            <Section heading={options.splitByDay ? `Total for ${rangeText}` : null} rows={list.total} options={options} columns={columns} />
-          </Table>
-        </div>
+        <>
+          {list.total.length > 0 && (
+            <div className="bd-report-scroll">
+              <Table className="bd-report bd-report-narrow" aria-label="To bake">
+                <Head first="Item" options={options} />
+                {options.splitByDay &&
+                  list.days
+                    .filter((day) => day.rows.length > 0)
+                    .map((day) => <Section key={day.date} heading={dayText(day.date)} rows={day.rows} options={options} columns={columns} />)}
+                <Section heading={totalHeading} rows={list.total} options={options} columns={columns} />
+              </Table>
+            </div>
+          )}
+          {list.boxes.length > 0 && (
+            <section className="bd-report-scroll">
+              <Title order={4} size="h5" mt="md">
+                Boxes to pack
+              </Title>
+              <Text size="sm">Fill these from the baked goods above. Their goods are already counted in the list.</Text>
+              <Table className="bd-report bd-report-narrow" aria-label="Boxes to pack">
+                <Head first="Box" options={options} />
+                {options.splitByDay &&
+                  list.days
+                    .filter((day) => day.boxes.length > 0)
+                    .map((day) => <Section key={day.date} heading={dayText(day.date)} rows={day.boxes} options={options} columns={columns} />)}
+                <Section heading={totalHeading} rows={list.boxes} options={options} columns={columns} />
+              </Table>
+            </section>
+          )}
+        </>
       )}
     </article>
   );

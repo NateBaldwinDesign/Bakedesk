@@ -1757,3 +1757,10 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Privacy:** events carry goods, amounts, order numbers, steps and payment methods only, never names, contact details, addresses, notes or invoice links (tests check this). The checkout and message privacy notes now say Google Analytics counts visits.
 - **Safety and release:** site-only change. No package, shop script, Sheet or sign-in change. The owner must set up the GA4 tags in GTM and check them in GTM Preview.
 - **Date:** 2026-12-10
+
+## D-207 The Bake List shows only Qty, and boxes are packed, not baked (BAKE-LIST-01)
+- **Cause:** the Bake List had Qty, Unit and Pieces columns. Goods inside boxes were added to Pieces when the good had "Pieces in each" saved, or to Qty when it didn't, so Tuxedo cookies in a box showed Qty 0 and Pieces 3. Clearing "Sold by the" didn't clear "Pieces in each". Boxes also appeared as something to bake.
+- **Owner choice:** columns are Item, Qty and (optional) Orders. Qty is what was ordered plus what goes into boxes, with an "Includes N for boxes" note. Boxes leave the bake rows and get their own **Boxes to pack** table at the bottom with how many to fill and what goes in one box. The Pieces switch is gone. The Open Orders sheet is unchanged.
+- **Pieces in each:** hidden from the good editor because nothing else uses it. The Sheet column and saved values stay untouched (kept for later ingredient math, Section 7) and are carried through on save.
+- **Safety and release:** site-only change. No package, shop script, Sheet or sign-in change.
+- **Date:** 2026-12-14

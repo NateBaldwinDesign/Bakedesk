@@ -744,6 +744,15 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Human check:** after publishing, in iPhone Safari in light and dark mode, check the rendered link, then add a fresh Home Screen shortcut and confirm its opaque background. Existing saved shortcuts may keep their old icon.
 - **Depends on:** none.
 
+### BAKE-LIST-01 Clearer Bake List: just Qty, and boxes to pack ✅ Done locally
+- **Goal:** the Bake List says plainly how many of each good to bake. Boxes are listed separately as boxes to fill, and their goods count in the bake rows.
+- **Spec files:** Section 9.3; D-207.
+- **Skills:** print-report, shared-logic-tdd, mantine-ui, release-and-report.
+- **Files:** `src/logic/reports.ts`, `src/logic/printCenter.ts`, `src/admin/print/BakeListSheet.tsx`, `PrintScreen.tsx`, `src/admin/goods/GoodEditorScreen.tsx`; tests; `docs/BUILD_PLAN.md`.
+- **Acceptance:** columns are Item, Qty and Orders; no Unit or Pieces column or switch; a box never appears as a bake row; each good inside a box adds to its Qty with an "Includes N for boxes" note; a Boxes to pack table at the bottom shows each box, how many and what goes in one; the CSV matches.
+- **Human check:** on iPhone in light and dark mode, open a drop's Bake & print, pick Bake List and check Tuxedo cookies and the Tidings & Treasures box; print or save as PDF and check the Boxes to pack table.
+- **Depends on:** BOX-01 (done).
+
 ### ANALYTICS-01 Google Analytics events on customer pages ✅ Done locally
 - **Goal:** load the owner's Google Tag Manager on the storefront, checkout and invoice (never the admin) and send events for viewed goods, cart adds and removals, checkout steps, purchases, messages, payment links and social links.
 - **Spec files:** D-206.

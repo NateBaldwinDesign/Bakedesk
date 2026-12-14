@@ -222,14 +222,36 @@ describe('PrintScreen: Bake List (P4-T01)', () => {
     expect(within(paper).getByText('Sun, Dec 20')).toBeInTheDocument();
     expect(within(paper).getByText('Total for Sat, Dec 19 – Sun, Dec 20')).toBeInTheDocument();
     expect(rowText(paper, 'Chocolate Chip Cookies')).toEqual([
-      ['Chocolate Chip Cookies', '3', 'dozen', '36', '2'],
-      ['Chocolate Chip Cookies', '3', 'dozen', '36', '2'],
+      ['Chocolate Chip Cookies', '3', '2'],
+      ['Chocolate Chip Cookies', '3', '2'],
     ]);
     expect(rowText(paper, 'Sourdough Loaf, Flavor: Rosemary')).toEqual([
-      ['Sourdough Loaf, Flavor: Rosemary', '6', 'loaf', '', '1'],
-      ['Sourdough Loaf, Flavor: Rosemary', '6', 'loaf', '', '1'],
+      ['Sourdough Loaf, Flavor: Rosemary', '6', '1'],
+      ['Sourdough Loaf, Flavor: Rosemary', '6', '1'],
     ]);
+    expect(within(paper).getAllByRole('row')[0]?.textContent).toBe('ItemQtyOrders');
+    expect(screen.queryByRole('switch', { name: 'Pieces' })).not.toBeInTheDocument();
     expect(screen.queryByRole('article', { name: 'Open Orders sheet' })).not.toBeInTheDocument();
+  });
+
+  it('bakes what goes in a box and lists the box under Boxes to pack (BOX-01)', async () => {
+    const goods = [...goodsList.goods, { ...goodsList.goods[0]!, goodId: 'box', name: 'Cookie Box', kind: 'box' as const, unitLabel: 'box' }];
+    const boxContents = [{ boxId: 'box', lineNo: 1, goodId: 'snick', qty: 3 }];
+    const boxed = orders.map((order) =>
+      order.orderId === 'A'
+        ? { ...order, lines: [...order.lines, { goodId: 'box', goodName: 'Cookie Box', variant: '', qty: 2, unitPrice: 2400, itemNote: '' }] }
+        : order,
+    );
+    stubShop({ 'reports.orders': ok({ orders: boxed, problems: [] }), 'goods.list': ok({ ...goodsList, goods, boxContents }), ping: PING });
+    renderScreen('/admin/print?from=2026-12-19&to=2026-12-19');
+    await sheet();
+    await openBakeList();
+    const paper = await bakeSheet();
+    const bake = within(paper).getByRole('table', { name: 'To bake' });
+    expect(rowText(bake, 'Snickerdoodle Cookies')).toEqual([['Snickerdoodle Cookies', '7', '2']]);
+    expect(within(bake).queryByText('Cookie Box')).not.toBeInTheDocument();
+    const pack = within(paper).getByRole('table', { name: 'Boxes to pack' });
+    expect(rowText(pack, 'Cookie Box')).toEqual([['Cookie BoxEach box: 3 × Snickerdoodle Cookies', '2', '1']]);
   });
 
   it('adds requests, and hides columns and the day split when switched off', async () => {
@@ -239,12 +261,11 @@ describe('PrintScreen: Bake List (P4-T01)', () => {
     await openBakeList();
     const paper = await bakeSheet();
     expect(screen.queryByRole('switch', { name: 'Include requests' })).not.toBeInTheDocument();
-    expect(rowText(paper, 'Snickerdoodle Cookies').at(-1)).toEqual(['Snickerdoodle Cookies', '1', 'dozen', '12', '1']);
+    expect(rowText(paper, 'Snickerdoodle Cookies').at(-1)).toEqual(['Snickerdoodle Cookies', '1', '1']);
     await userEvent.click(screen.getByRole('switch', { name: 'Split by day' }));
-    await userEvent.click(screen.getByRole('switch', { name: 'Pieces' }));
     await userEvent.click(screen.getByRole('switch', { name: 'Order count' }));
     expect(within(paper).queryByText('Sat, Dec 19')).not.toBeInTheDocument();
-    expect(rowText(paper, 'Snickerdoodle Cookies')).toEqual([['Snickerdoodle Cookies', '1', 'dozen']]);
+    expect(rowText(paper, 'Snickerdoodle Cookies')).toEqual([['Snickerdoodle Cookies', '1']]);
   });
 
   it('shows item notes only when asked', async () => {
@@ -273,8 +294,8 @@ describe('PrintScreen: Bake List (P4-T01)', () => {
     await bakeSheet();
     await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
     const text = await createUrl.mock.calls[0]?.[0].text();
-    expect(text?.split('\r\n')[0]).toBe('Day,Item,Qty,Unit,Pieces,Orders');
-    expect(text).toContain('Total,Chocolate Chip Cookies,3,dozen,36,2');
+    expect(text?.split('\r\n')[0]).toBe('Day,Item,Qty,Orders');
+    expect(text).toContain('Total,Chocolate Chip Cookies,3,2');
   });
 
   it('says so when nothing is due', async () => {

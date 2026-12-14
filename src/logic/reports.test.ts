@@ -52,26 +52,25 @@ describe('openOrdersReport (Section 9.5)', () => {
 });
 
 describe('bakeList (Section 9.5)', () => {
-  const row = (r: { name: string; variant: string; qty: number; pieces: number | null; orderCount: number }) =>
-    [r.name, r.variant, r.qty, r.pieces, r.orderCount] as const;
+  const row = (r: { name: string; variant: string; qty: number; orderCount: number }) => [r.name, r.variant, r.qty, r.orderCount] as const;
 
   it('totals each item per day and for the range, in category then name order', () => {
     const list = bakeList(seed.orders, seed.goods, seed.categories, range);
     expect(list.days.map((day) => [day.date, day.rows.map(row)])).toEqual([
       ['2026-12-19', [
-        ['Chocolate Chip Cookies', '', 3, 36, 2],
-        ['Snickerdoodle Cookies', '', 1, 12, 1],
-        ['Sourdough Loaf', 'Flavor: Plain', 1, null, 1],
+        ['Chocolate Chip Cookies', '', 3, 2],
+        ['Snickerdoodle Cookies', '', 1, 1],
+        ['Sourdough Loaf', 'Flavor: Plain', 1, 1],
       ]],
-      ['2026-12-20', [['Sourdough Loaf', 'Flavor: Rosemary', 6, null, 1]]],
+      ['2026-12-20', [['Sourdough Loaf', 'Flavor: Rosemary', 6, 1]]],
     ]);
     expect(list.total.map(row)).toEqual([
-      ['Chocolate Chip Cookies', '', 3, 36, 2],
-      ['Snickerdoodle Cookies', '', 1, 12, 1],
-      ['Sourdough Loaf', 'Flavor: Plain', 1, null, 1],
-      ['Sourdough Loaf', 'Flavor: Rosemary', 6, null, 1],
+      ['Chocolate Chip Cookies', '', 3, 2],
+      ['Snickerdoodle Cookies', '', 1, 1],
+      ['Sourdough Loaf', 'Flavor: Plain', 1, 1],
+      ['Sourdough Loaf', 'Flavor: Rosemary', 6, 1],
     ]);
-    expect(list.total[0]?.unitLabel).toBe('dozen');
+    expect(list.boxes).toEqual([]);
   });
 
   it('gives an add-on its own total row, at its good’s quantity (ADDON-01)', () => {
@@ -93,7 +92,7 @@ describe('bakeList (Section 9.5)', () => {
 
   it('does not add unpaid requests even when an old client asks', () => {
     const snick = bakeList(seed.orders, seed.goods, seed.categories, { ...range, includeRequests: true }).total[1];
-    expect(snick).toMatchObject({ name: 'Snickerdoodle Cookies', qty: 1, pieces: 12, orderCount: 1 });
+    expect(snick).toMatchObject({ name: 'Snickerdoodle Cookies', qty: 1, orderCount: 1 });
   });
 
   it('groups variants and one-off lines ignoring case and extra spaces, joins notes, and drops zero totals', () => {
@@ -117,26 +116,48 @@ describe('bakeList (Section 9.5)', () => {
     ]);
   });
 
-  it('keeps a box as its own line and adds its goods, as single pieces, to their rows (BOX-01)', () => {
+  it('packs boxes separately and adds what is inside them to each good’s Qty (BOX-01)', () => {
     const base = seed.orders[0];
     if (!base) throw new Error('seed');
-    const goods = [...seed.goods, { ...seed.goods[0]!, goodId: 'box', name: 'Cookie Box', categoryId: '', unitLabel: 'box', piecesPerUnit: null }];
+    const goods = [
+      ...seed.goods,
+      { ...seed.goods[0]!, goodId: 'box', name: 'Cookie Box', categoryId: '', unitLabel: 'box', piecesPerUnit: null },
+      { ...seed.goods[0]!, goodId: 'tux', name: 'Tuxedo Cookies', categoryId: '', unitLabel: '', piecesPerUnit: 1 },
+    ];
     const contents = [
       { boxId: 'box', lineNo: 1, goodId: 'choc', qty: 4 },
-      { boxId: 'box', lineNo: 2, goodId: 'sour', qty: 1 },
+      { boxId: 'box', lineNo: 2, goodId: 'tux', qty: 3 },
     ];
     const orders = [
-      { ...base, orderId: 'x', lines: [
+      { ...base, dueDate: '2026-12-19', orderId: 'x', lines: [
         { goodId: 'box', goodName: 'Cookie Box', variant: '', qty: 2, unitPrice: 2400, itemNote: 'Gift wrap' },
         { goodId: 'choc', goodName: 'Chocolate Chip Cookies', variant: '', qty: 1, unitPrice: 1800, itemNote: '' },
       ] },
-      { ...base, orderId: 'y', lines: [{ goodId: 'box', goodName: 'Cookie Box', variant: '', qty: 0, unitPrice: 2400, itemNote: '' }] },
+      { ...base, dueDate: '2026-12-20', orderId: 'y', lines: [{ goodId: 'box', goodName: 'Cookie Box', variant: '', qty: 1, unitPrice: 2400, itemNote: '' }] },
+      { ...base, dueDate: '2026-12-20', orderId: 'z', lines: [{ goodId: 'box', goodName: 'Cookie Box', variant: '', qty: 0, unitPrice: 2400, itemNote: '' }] },
     ];
-    const total = bakeList(orders, goods, seed.categories, range, contents).total;
-    expect(total.map((r) => [r.name, r.variant, r.qty, r.pieces, r.orderCount, r.notes])).toEqual([
-      ['Chocolate Chip Cookies', '', 1, 20, 1, ['Includes 8 for boxes']],
-      ['Sourdough Loaf', '', 2, null, 1, ['Includes 2 for boxes']],
-      ['Cookie Box', '', 2, null, 1, ['Gift wrap']],
+    const list = bakeList(orders, goods, seed.categories, range, contents);
+    expect(list.total.map((r) => [r.name, r.qty, r.orderCount, r.notes])).toEqual([
+      ['Chocolate Chip Cookies', 13, 2, ['Includes 12 for boxes']],
+      ['Tuxedo Cookies', 9, 2, ['Includes 9 for boxes']],
+    ]);
+    expect(list.total.map((r) => r.name)).not.toContain('Cookie Box');
+    expect(list.boxes).toEqual([
+      {
+        name: 'Cookie Box',
+        variant: '',
+        qty: 3,
+        orderCount: 2,
+        notes: ['Gift wrap'],
+        contents: [
+          { name: 'Chocolate Chip Cookies', qty: 4 },
+          { name: 'Tuxedo Cookies', qty: 3 },
+        ],
+      },
+    ]);
+    expect(list.days.map((day) => [day.date, day.boxes.map((box) => box.qty)])).toEqual([
+      ['2026-12-19', [2]],
+      ['2026-12-20', [1]],
     ]);
   });
 

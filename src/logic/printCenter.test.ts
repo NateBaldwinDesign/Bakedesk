@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { seed } from '../../tests/seed';
-import { bakeItemText, bakeListCsv, csvText, itemText, openOrdersCsv, orderDetails, presetRange } from './printCenter';
+import { bakeItemText, bakeListCsv, boxContentsText, csvText, itemText, openOrdersCsv, orderDetails, presetRange } from './printCenter';
 import { bakeList, openOrdersReport } from './reports';
 
 describe('presetRange', () => {
@@ -89,7 +89,7 @@ describe('openOrdersCsv (Section 9.5)', () => {
 
 describe('bakeListCsv (Section 9.5)', () => {
   const list = bakeList(seed.orders, seed.goods, seed.categories, { from: '2026-12-19', to: '2026-12-20' });
-  const all = { splitByDay: true, orderCount: true, pieces: true, notes: true };
+  const all = { splitByDay: true, orderCount: true, notes: true };
 
   it('names an item with its variant', () => {
     expect(bakeItemText({ name: 'Sourdough Loaf', variant: 'Flavor: Rosemary' })).toBe('Sourdough Loaf, Flavor: Rosemary');
@@ -98,28 +98,38 @@ describe('bakeListCsv (Section 9.5)', () => {
 
   it('lists each day, then the range total', () => {
     const rows = bakeListCsv(list, all);
-    expect(rows[0]).toEqual(['Day', 'Item', 'Qty', 'Unit', 'Pieces', 'Orders', 'Notes']);
+    expect(rows[0]).toEqual(['Day', 'Item', 'Qty', 'Orders', 'Notes']);
     expect(rows.slice(1)).toEqual([
-      ['2026-12-19', 'Chocolate Chip Cookies', '3', 'dozen', '36', '2', ''],
-      ['2026-12-19', 'Snickerdoodle Cookies', '1', 'dozen', '12', '1', ''],
-      ['2026-12-19', 'Sourdough Loaf, Flavor: Plain', '1', 'loaf', '', '1', ''],
-      ['2026-12-20', 'Sourdough Loaf, Flavor: Rosemary', '6', 'loaf', '', '1', ''],
-      ['Total', 'Chocolate Chip Cookies', '3', 'dozen', '36', '2', ''],
-      ['Total', 'Snickerdoodle Cookies', '1', 'dozen', '12', '1', ''],
-      ['Total', 'Sourdough Loaf, Flavor: Plain', '1', 'loaf', '', '1', ''],
-      ['Total', 'Sourdough Loaf, Flavor: Rosemary', '6', 'loaf', '', '1', ''],
+      ['2026-12-19', 'Chocolate Chip Cookies', '3', '2', ''],
+      ['2026-12-19', 'Snickerdoodle Cookies', '1', '1', ''],
+      ['2026-12-19', 'Sourdough Loaf, Flavor: Plain', '1', '1', ''],
+      ['2026-12-20', 'Sourdough Loaf, Flavor: Rosemary', '6', '1', ''],
+      ['Total', 'Chocolate Chip Cookies', '3', '2', ''],
+      ['Total', 'Snickerdoodle Cookies', '1', '1', ''],
+      ['Total', 'Sourdough Loaf, Flavor: Plain', '1', '1', ''],
+      ['Total', 'Sourdough Loaf, Flavor: Rosemary', '6', '1', ''],
     ]);
   });
 
   it('gives only the total and the chosen columns when not split', () => {
-    const rows = bakeListCsv(list, { splitByDay: false, orderCount: false, pieces: false, notes: true });
-    expect(rows[0]).toEqual(['Day', 'Item', 'Qty', 'Unit', 'Notes']);
+    const rows = bakeListCsv(list, { splitByDay: false, orderCount: false, notes: true });
+    expect(rows[0]).toEqual(['Day', 'Item', 'Qty', 'Notes']);
     expect(rows).toHaveLength(5);
     expect(rows.slice(1).every((row) => row[0] === 'Total')).toBe(true);
   });
 
   it('joins item notes', () => {
-    const withNotes = { days: [], total: [{ ...list.total[0]!, notes: ['Extra crispy', 'No nuts'] }] };
+    const withNotes = { days: [], boxes: [], total: [{ ...list.total[0]!, notes: ['Extra crispy', 'No nuts'] }] };
     expect(bakeListCsv(withNotes, all)[1]?.at(-1)).toBe('Extra crispy; No nuts');
+  });
+
+  it('lists boxes to pack after the bake rows, with what goes in each', () => {
+    const box = { name: 'Cookie Box', variant: '', qty: 2, orderCount: 1, notes: [], contents: [{ name: 'Tuxedo Cookies', qty: 3 }, { name: 'Grinch Cookies', qty: 2 }] };
+    const withBox = { days: [{ date: '2026-12-19', rows: [], boxes: [box] }], total: [], boxes: [box] };
+    expect(boxContentsText(box)).toBe('3 × Tuxedo Cookies, 2 × Grinch Cookies');
+    expect(bakeListCsv(withBox, all).slice(1)).toEqual([
+      ['2026-12-19', 'Pack Cookie Box (3 × Tuxedo Cookies, 2 × Grinch Cookies)', '2', '1', ''],
+      ['Total', 'Pack Cookie Box (3 × Tuxedo Cookies, 2 × Grinch Cookies)', '2', '1', ''],
+    ]);
   });
 });
