@@ -164,7 +164,7 @@ export function getEditorData(payload: unknown, env: ShopEnv): EditorData {
   return {
     today,
     goods: records
-      .filter((good) => good.status === 'Active' && good.sellable)
+      .filter((good) => good.kind !== 'addon' && good.status !== 'Archived')
       .map((good) => ({ ...goodSchema.parse(good), imageUrl: good.imageUrl, kind: good.kind })),
     ...editorAddOns(records),
     adjustments: listAdjustments(env)
@@ -281,9 +281,14 @@ export function replaceItems(env: ShopEnv, orderId: string, lines: OrderLine[], 
   );
 }
 
-function chosenDrop(env: ShopEnv, dropId: string | undefined): string {
-  if (dropId === undefined) throw new ShopError('BAD_REQUEST', 'Choose the drop for this order.');
-  if (!readDrops(env, 'orders.save').some((drop) => drop.dropId === dropId)) {
+/** The drop a saved order belongs to: '' for no drop. `undefined` keeps an edited order's drop (ORDER-ONEOFF-01). */
+function chosenDrop(env: ShopEnv, dropId: string | null | undefined, existing: { drop_id: string } | null): string {
+  if (dropId === undefined) {
+    if (existing) return existing.drop_id;
+    throw new ShopError('BAD_REQUEST', 'Choose a drop, or No drop.');
+  }
+  if (dropId === null) return '';
+  if (dropId !== existing?.drop_id && !readDrops(env, 'orders.save').some((drop) => drop.dropId === dropId)) {
     throw new ShopError('BAD_REQUEST', 'That drop isn’t in your Sheet anymore. Reload and choose another.');
   }
   return dropId;
@@ -299,8 +304,8 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
     const settings = readSettings(env);
     const today = shopToday(env, settings);
     const existing = input.orderId === undefined ? null : findOrder(env, input.orderId);
-    // A new order belongs to a drop that's in the Sheet; an edit keeps the order's drop (NAV-DROPS-01).
-    const dropId = existing ? existing.drop_id : chosenDrop(env, input.dropId);
+    // A new order picks a drop or no drop; an edit may move it (NAV-DROPS-01, ORDER-ONEOFF-01).
+    const dropId = chosenDrop(env, input.dropId, existing);
     if (!existing && input.paidSoFar === 'deposit') throw new ShopError('BAD_REQUEST', 'Create the order with Nothing yet, then record the actual partial payment on its order page.');
     // A test order never holds stock (TEST-01).
     const holdsStock = existing?.status !== 'Canceled' && existing?.is_test !== true;
@@ -337,7 +342,8 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
         throw new ShopError('BAD_REQUEST', `Item ${index + 1} isn’t in your Goods tab anymore. Remove it and add it again.`);
       }
       const problem = checkGood(good, { date: input.dueDate, qty: line.qty }, others);
-      if (problem) warnings.push(goodProblemText(problem, good));
+      // The baker may add Hidden and not-for-sale goods to an order she adds herself (ORDER-ONEOFF-01).
+      if (problem && !(problem === 'not_sold' && good.status !== 'Archived')) warnings.push(goodProblemText(problem, good));
       const saved = line.option === undefined ? savedVariants.get(`${good.goodId}\n${line.variant}`) : undefined;
       if (saved === undefined) {
         const problem = optionProblem(good, line.option);
@@ -423,6 +429,7 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
       balance_due: totals === null ? '' : dollars(totals.total - amountPaid),
       ...(status === 'Paid' && existing?.status !== 'Paid' ? { paid_at: now } : status === 'Request' ? { paid_at: '' } : {}),
       updated_at: now,
+      ...(existing && dropId !== existing.drop_id ? { drop_id: dropId } : {}),
     };
 
     let orderId: string;

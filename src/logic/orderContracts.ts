@@ -274,8 +274,11 @@ export type EmailResult = (typeof EMAIL_RESULTS)[number];
 export const ordersSavePayload = z.object({
   /** Leave out to add a new order. */
   orderId: z.string().trim().min(1).max(64).optional(),
-  /** New orders only: the drop the order belongs to; the script requires it and edits keep the saved drop (NAV-DROPS-01). */
-  dropId: z.string().trim().min(1, 'Choose the drop for this order.').max(64).optional(),
+  /**
+   * The drop the order belongs to; null for no drop (ORDER-ONEOFF-01). A new order must send one or the other. An edit
+   * that leaves it out keeps the saved drop.
+   */
+  dropId: z.string().trim().min(1).max(64).nullable().optional(),
   customer: z.object({
     name: z.string().trim().min(1, 'Add the customer’s name.').max(120, 'Keep the name under 120 characters.'),
     email: z.union([z.literal(''), z.string().trim().email('Use an email address like you@example.com.').max(254)]).default(''),

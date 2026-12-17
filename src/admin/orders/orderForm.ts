@@ -49,7 +49,7 @@ export interface AddOnChoice {
 }
 
 export interface OrderFormValues {
-  /** The drop the order belongs to. Chosen for new orders only; edits keep the saved drop (NAV-DROPS-01). */
+  /** The drop the order belongs to, `NO_DROP` for none, or '' while a new order hasn't chosen (ORDER-ONEOFF-01). */
   dropId: string;
   name: string;
   email: string;
@@ -71,6 +71,15 @@ export interface OrderFormValues {
   /** New orders only: what the customer already paid, and how. */
   paidSoFar: PaidSoFar;
   paidMethod: PaymentMethod;
+}
+
+/** The drop choice for an order that belongs to no drop, like a one-off special request (ORDER-ONEOFF-01). */
+export const NO_DROP = 'none';
+
+/** How a good reads in the "Add a good" list, saying when it isn't on the menu. */
+export function goodChoiceLabel(good: Pick<Good, 'name' | 'status' | 'sellable'>): string {
+  if (good.status !== 'Active') return `${good.name} · ${good.status}`;
+  return good.sellable ? good.name : `${good.name} · Not for sale`;
 }
 
 let nextKey = 0;
@@ -211,7 +220,7 @@ export function orderValues(order: OrderDetail, editor: EditorData): OrderFormVa
     return [group.line, ...group.addOns].map((line) => asLine(line, undefined, []));
   });
   const values: OrderFormValues = {
-    dropId: order.dropId,
+    dropId: order.dropId || NO_DROP,
     name: order.customerName,
     email: order.customerEmail,
     phone: order.customerPhone,
@@ -238,7 +247,8 @@ export function orderValues(order: OrderDetail, editor: EditorData): OrderFormVa
 /** What the shop script receives. It re-prices everything it can from the Sheet. */
 export function toPayload(values: OrderFormValues, editor: EditorData, orderId: string | undefined, override: boolean): OrdersSavePayload {
   return {
-    ...(orderId ? { orderId } : { dropId: values.dropId }),
+    ...(orderId ? { orderId } : {}),
+    dropId: values.dropId === NO_DROP ? null : values.dropId,
     customer: {
       name: values.name.trim(),
       email: values.email.trim(),
@@ -274,9 +284,11 @@ export function toPayload(values: OrderFormValues, editor: EditorData, orderId: 
 
 /**
  * Goods whose stock depends on other orders the editor doesn't load, so only the shop script can check them. The
- * Options also wait for current choice validation and combined limits; add-ons need the script's stock check.
+ * Options also wait for current choice validation and combined limits; add-ons need the script's stock check. Moving
+ * an order to another drop, or out of one, waits too, so each drop's Orders list refreshes.
  */
 export const needsScriptCheck = (values: OrderFormValues, editor: EditorData, order?: OrderDetail): boolean =>
+  (order !== undefined && values.dropId !== (order.dropId || NO_DROP)) ||
   values.lines.some((line) => line.option !== undefined || !!findGood(editor, line.goodId)?.options?.length || findGood(editor, line.goodId)?.stockMode === 'per_date' || (line.goodId !== null && line.addOnIds.length > 0)) ||
   (order?.lines.some((line) => typeof line.addOnFor === 'number' && line.addOnFor > 0) ?? false);
 

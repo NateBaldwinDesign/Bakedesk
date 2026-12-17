@@ -42,11 +42,13 @@ import {
   editedOrder,
   editWarnings,
   findGood,
+  goodChoiceLabel,
   linePrice,
   liveTotals,
   needsScriptCheck,
   newCustomLine,
   newGoodLine,
+  NO_DROP,
   orderValues,
   pricedByHand,
   stockGoods,
@@ -309,7 +311,7 @@ interface OrderFormProps {
   shopId: string;
   editor: EditorData;
   order?: OrderDetail;
-  /** New orders: the drops to choose from, and the drop the baker came from. */
+  /** The drops to choose from, and the drop the baker came from (new orders). */
   drops?: DropsListData;
   fromDrop?: string;
 }
@@ -324,11 +326,12 @@ function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormPro
   const canEmailUpdate = order !== undefined && order.invoiceSentAt !== '' && order.status !== 'Canceled';
   const [emailUpdate, setEmailUpdate] = useState(true);
   const saveEdit = useSaveOrder(shopId);
-  const choices = drops ? dropChoices(drops, fromDrop) : [];
+  const savedDrop = order?.dropId ?? '';
+  const choices = drops ? dropChoices(drops, order ? savedDrop : fromDrop) : [];
   const form = useForm<OrderFormValues>({
     initialValues: order ? orderValues(order, editor) : blankOrder(editor, choices.find((drop) => drop.dropId === fromDrop)),
     validate: {
-      dropId: (value) => (order || value !== '' ? null : 'Choose the drop for this order'),
+      dropId: (value) => (value !== '' ? null : 'Choose a drop, or No drop'),
       name: (value) => (value.trim() === '' ? 'Add the customer’s name' : null),
       email: (value) => (value.trim() === '' || looksLikeEmail(value.trim()) ? null : 'Use an email address like you@example.com'),
       dueDate: (value) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? null : 'Choose the due date'),
@@ -494,19 +497,19 @@ function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormPro
           </Section>
 
           <Section title="Due">
-            {!order && (
-              <NativeSelect
-                label="Drop"
-                required
-                description={choices.length === 0 ? 'Add a drop first. Every new order belongs to one.' : undefined}
-                data={[
-                  { value: '', label: 'Choose a drop', disabled: true },
-                  ...choices.map((drop) => ({ value: drop.dropId, label: `${drop.name} (pickup ${shortDate(drop.pickupDate)})` })),
-                ]}
-                {...form.getInputProps('dropId')}
-                onChange={(event) => changeDrop(event.currentTarget.value)}
-              />
-            )}
+            <NativeSelect
+              label="Drop"
+              required
+              description="Choose No drop for a one-off order outside your drops."
+              data={[
+                ...(order ? [] : [{ value: '', label: 'Choose a drop', disabled: true }]),
+                { value: NO_DROP, label: 'No drop (one-off order)' },
+                ...(savedDrop !== '' && !choices.some((drop) => drop.dropId === savedDrop) ? [{ value: savedDrop, label: 'This order’s drop' }] : []),
+                ...choices.map((drop) => ({ value: drop.dropId, label: `${drop.name} (pickup ${shortDate(drop.pickupDate)})` })),
+              ]}
+              {...form.getInputProps('dropId')}
+              onChange={(event) => changeDrop(event.currentTarget.value)}
+            />
             <TextInput label="Due date" type="date" required {...form.getInputProps('dueDate')} />
             <TextInput
               label="Payment deadline"
@@ -547,7 +550,7 @@ function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormPro
               disabled={editor.goods.length === 0}
               data={[
                 { value: '', label: editor.goods.length === 0 ? 'No goods in your Goods tab yet' : 'Choose a good' },
-                ...editor.goods.map((good) => ({ value: good.goodId, label: good.name })),
+                ...editor.goods.map((good) => ({ value: good.goodId, label: goodChoiceLabel(good) })),
               ]}
               value={goodToAdd ?? ''}
               onChange={(event) => addGood(event.currentTarget.value || null)}
@@ -682,7 +685,7 @@ export function OrderEditorScreen() {
   const needsOrder = orderId !== '';
   const editor = useEditorData(shopId, orderId);
   const order = useOrder(shopId, orderId, needsOrder);
-  // A new order picks its drop, so the drops load first.
+  // A new order picks its drop, so the drops load first. An edit opens without them and offers its own drop.
   const drops = useDrops(shopId);
   const failed = editor.error ?? (needsOrder ? order.error : drops.error);
   const notFound = failed instanceof ApiError && failed.code === 'NOT_FOUND';
@@ -718,7 +721,7 @@ export function OrderEditorScreen() {
     );
   } else {
     return needsOrder ? (
-      <OrderForm shopId={shopId} editor={editor.data} order={order.data} />
+      <OrderForm shopId={shopId} editor={editor.data} order={order.data} drops={drops.data} />
     ) : (
       <OrderForm shopId={shopId} editor={editor.data} drops={drops.data} fromDrop={fromDrop} />
     );

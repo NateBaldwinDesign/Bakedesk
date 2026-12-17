@@ -1770,3 +1770,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Contract:** `drops.list` gains an optional `sales` (integer cents) per drop. Older scripts send nothing, and the site hides the line.
 - **Safety and release:** script 0.98.0; minimum stays 0.96.0. Admin-only, behind the existing sign-in; no new action, Sheet column, setup run, permission, package or service.
 - **Date:** 2026-12-14
+
+## D-209 The baker can add one-off orders with any good, in or out of a drop (ORDER-ONEOFF-01)
+- **Context:** the baker takes special requests, like Pretzels that are Hidden and not in the open drop, with their own due date. The order editor forced every new order into a drop (D-190) and offered only Active, for-sale goods.
+- **Owner choices:** the Drop list adds **No drop (one-off order)**; a new order from outside a drop page starts with nothing chosen and must pick a drop or No drop. **Add a good** lists Active and Hidden goods, for sale or not, but not Archived goods (add-ons stay with their goods), labelled "· Hidden" or "· Not for sale". These goods save without the "not for sale" warning; dates, days, stock, min/max and due-date warnings stay, with **Save anyway**. Edits can move an order into another current or upcoming drop, or out of its drop.
+- **Contract:** `orders.save` takes `dropId` as an ID, `null` (no drop) or left out. A new order must send an ID or `null`; an edit that leaves it out keeps its drop, so older app versions behave as before. A chosen drop must be in the Sheet (the order's own drop is always allowed). A drop change saves through the script, not the instant edit path (D-134), so each drop's Orders list refreshes.
+- **Unchanged:** customer ordering and K5: customers still can't order Hidden or not-for-sale goods. Drop limits still don't apply to orders the baker adds. Stock still counts for goods that track it.
+- **Release:** script 0.99.0; `MIN_SCRIPT_VERSION` 0.99.0, because an older script refuses No drop. Paste and deploy a New version; no setup run, Sheet column, permission, package or service.
+- **Date:** 2026-12-17

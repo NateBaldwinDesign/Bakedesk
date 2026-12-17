@@ -85,6 +85,19 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 
 **Updating the script later:**
 
+**One-off orders (script 0.99.0)**
+
+When you add or edit an order, you can choose **No drop (one-off order)** and add any good that isn't Archived, including Hidden and not-for-sale goods. BakeDesk needs this script version before the admin opens.
+
+1. Publish the prepared site update so its script download includes version 0.99.0.
+2. Copy the script using **Getting the script** above, or use the local build described there.
+3. In the shop Sheet, open **Extensions > Apps Script**.
+4. Replace the general code in `shop.gs` (or `Code.gs`) with that copy.
+5. Click **Save**.
+6. Open **Deploy > Manage deployments**, select the existing web app and click **Edit** (the pencil).
+7. Choose **New version**, then click **Deploy**, keeping the same web app URL.
+8. Refresh BakeDesk.
+
 **Drop total sales (script 0.98.0)**
 
 Each drop on the **Drops** list, and each drop's details, shows **Total sales**: the money recorded as paid for that drop's orders, less refunds.

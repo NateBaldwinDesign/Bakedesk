@@ -744,6 +744,16 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Human check:** after publishing, in iPhone Safari in light and dark mode, check the rendered link, then add a fresh Home Screen shortcut and confirm its opaque background. Existing saved shortcuts may keep their old icon.
 - **Depends on:** none.
 
+### ORDER-ONEOFF-01 One-off orders with any good, in or out of a drop ✅ Done locally
+- **Goal:** the baker can add an order for any good at any time (for example Pretzels, which are Hidden and not in the open drop) with its own due date, in a drop or in no drop.
+- **Spec files:** Section 8; D-190, D-209.
+- **Skills:** apps-script-endpoint, admin-screen, mantine-ui, release-and-report.
+- **Files:** `src/logic/orderContracts.ts`, `apps-script/src/OrderEditor.ts`, `src/admin/orders/orderForm.ts`, `OrderEditorScreen.tsx`; tests; `apps-script/src/Main.ts` (script 0.99.0), `src/config.ts`; `docs/SETUP.md`, `CHANGELOG.md`.
+- **Acceptance:** the Drop list offers **No drop (one-off order)** on new and edited orders; a new order must choose a drop or No drop; No drop leaves the due date for the baker; **Add a good** lists Active and Hidden goods, for sale or not, but not Archived goods or add-ons, and marks the ones not on the menu; those save with no "not for sale" warning while other warnings keep **Save anyway**; an edit can move an order into another drop or out of one, and that save waits for the Sheet. Customer ordering is unchanged (K5).
+- **Release:** script 0.99.0; minimum 0.99.0. No setup run, migration, permission, package or service.
+- **Human check:** paste and deploy the new script as a New version, refresh BakeDesk. On iPhone in light and dark mode, add a No drop order with a Hidden good and a custom due date; check it under Orders › No drop. Edit a drop order, move it to No drop and back.
+- **Depends on:** none.
+
 ### DROP-SALES-01 Total sales on each drop ✅ Done locally
 - **Goal:** see how much money each drop has brought in, on its card in the Drops list and in its details.
 - **Spec files:** Sections 4 and 8; D-208.

@@ -1,5 +1,10 @@
 # Changelog
 
+## Shop script 0.99.0 and site update
+
+- **One-off orders with any good.** When you add an order, the **Drop** list has **No drop (one-off order)**, and **Add a good** lists Hidden and not-for-sale goods too (marked "· Hidden" or "· Not for sale"). They save without a "not for sale" warning; other warnings still offer **Save anyway**. When editing, you can move an order into another drop or out of its drop (ORDER-ONEOFF-01, D-209).
+- Follow **One-off orders (script 0.99.0)** in `docs/SETUP.md`: paste, save and redeploy as a **New version**. No setup run, new permission, package or service. The minimum script is now 0.99.0, so BakeDesk asks for this update before it opens the admin.
+
 ## Shop script 0.98.0 and site update
 
 - **Total sales on each drop.** Drop cards on the Drops list and each drop's details show the money recorded as paid for that drop, less refunds (DROP-SALES-01, D-208).

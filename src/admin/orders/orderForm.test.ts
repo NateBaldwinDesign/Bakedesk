@@ -8,10 +8,12 @@ import {
   editedOrder,
   editedSummary,
   editWarnings,
+  goodChoiceLabel,
   liveTotals,
   needsScriptCheck,
   newCustomLine,
   newGoodLine,
+  NO_DROP,
   orderValues,
   stockGoods,
   toPayload,
@@ -103,6 +105,21 @@ describe('order form helpers', () => {
       override: false,
     });
     expect(toPayload(values, EDITOR, 'o1', true)).toMatchObject({ orderId: 'o1', paidSoFar: 'none', override: true });
+  });
+
+  it('sends null for No drop, and treats a saved order without a drop as No drop (ORDER-ONEOFF-01)', () => {
+    const values = { ...blankOrder(EDITOR, { dropId: 'd1', pickupDate: '2026-12-11' }), lines: [newGoodLine(CAKE)] };
+    expect(toPayload(values, EDITOR, undefined, false).dropId).toBe('d1');
+    expect(toPayload({ ...values, dropId: NO_DROP }, EDITOR, undefined, false).dropId).toBeNull();
+    const order = { dropId: '', status: 'Request', lines: [], answers: [], adjustments: [] } as unknown as OrderDetail;
+    expect(orderValues(order, EDITOR).dropId).toBe(NO_DROP);
+    expect(needsScriptCheck({ ...orderValues(order, EDITOR), dropId: 'd1' }, EDITOR, order)).toBe(true);
+  });
+
+  it('labels goods that aren’t on the menu in the Add a good list (ORDER-ONEOFF-01)', () => {
+    expect(goodChoiceLabel(CAKE)).toBe('Layer Cake');
+    expect(goodChoiceLabel({ ...CAKE, status: 'Hidden' })).toBe('Layer Cake · Hidden');
+    expect(goodChoiceLabel({ ...CAKE, sellable: false })).toBe('Layer Cake · Not for sale');
   });
 
   it('fills the form from a saved order, spotting a hand-set deposit', () => {

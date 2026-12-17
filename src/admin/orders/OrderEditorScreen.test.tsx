@@ -264,11 +264,54 @@ describe('OrderEditorScreen', () => {
     expect(screen.getByRole('link', { name: 'Back to Orders' })).toHaveAttribute('href', '/admin/orders');
     await user.type(screen.getByLabelText(/^Name/, { selector: 'input' }), 'Ada Baker');
     await user.click(screen.getByRole('button', { name: 'Save order' }));
-    expect(screen.getByText('Choose the drop for this order')).toBeInTheDocument();
+    expect(screen.getByText('Choose a drop, or No drop')).toBeInTheDocument();
     expect(sentRequests(shop).some((request) => request.action === 'orders.save')).toBe(false);
 
     await user.selectOptions(screen.getByLabelText(/^Drop/), 'Spring bread (pickup Sat, Mar 6)');
     expect(screen.getByLabelText(/^Due date/)).toHaveValue('2027-03-06');
+  });
+
+  it('adds a one-off order with no drop and a Hidden good (ORDER-ONEOFF-01)', async () => {
+    const editor = editorData();
+    editor.goods = [...editor.goods, { ...(editor.goods[0] as EditorData['goods'][number]), goodId: 'pretzel', name: 'Pretzels', status: 'Hidden', sellable: false }];
+    const shop = stubShop({
+      'orders.editorData': ok(editor),
+      'drops.list': dropsList,
+      'orders.save': ok({ saved: true, orderId: 'o9', orderNumber: '2026-0009', warnings: [] }),
+    });
+    renderScreen('/admin/orders/new');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText(/^Name/, { selector: 'input' }), 'Ada Baker');
+    await user.selectOptions(screen.getByLabelText(/^Drop/), 'No drop (one-off order)');
+    expect(screen.getByLabelText(/^Due date/)).toHaveValue('');
+    await user.type(screen.getByLabelText(/^Due date/), '2026-12-20');
+    await user.selectOptions(screen.getByLabelText('Add a good'), 'Pretzels · Hidden');
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
+    expect(await screen.findByText('Order page')).toBeInTheDocument();
+    expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).toMatchObject({
+      dropId: null,
+      dueDate: '2026-12-20',
+      lines: [{ goodId: 'pretzel' }],
+    });
+  });
+
+  it('moves an order out of its drop and waits for the Sheet (ORDER-ONEOFF-01)', async () => {
+    const shop = stubShop({
+      'orders.editorData': ok(editorData()),
+      'orders.get': ok(savedOrder),
+      'drops.list': dropsList,
+      'orders.save': ok({ saved: true, orderId: 'o1', orderNumber: '2026-0007', warnings: [] }),
+    });
+    renderScreen('/admin/order/edit?id=o1');
+    const user = userEvent.setup();
+    const drop = await screen.findByLabelText(/^Drop/);
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Holiday pies (pickup Mon, Dec 7)' })).toBeInTheDocument());
+    expect(drop).toHaveValue('d1');
+    await user.selectOptions(drop, 'No drop (one-off order)');
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
+    expect(await screen.findByText('Order page')).toBeInTheDocument();
+    expect(saveQueue.status(SHOP).pending).toHaveLength(0);
+    expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).toMatchObject({ orderId: 'o1', dropId: null });
   });
 
   it('edits an existing order with its values filled in', async () => {

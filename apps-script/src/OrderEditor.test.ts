@@ -59,7 +59,7 @@ describe('orders.editorData (P3-T02)', () => {
     expect(editor.goods.find((good) => good.goodId === 'cake')).toMatchObject({ imageUrl: '', kind: 'box' });
   });
 
-  it('returns goods for sale, active adjustments, questions, customers, the rules and busy days', async () => {
+  it('returns goods that aren’t Archived, active adjustments, questions, customers, the rules and busy days', async () => {
     const { env, call } = await shop();
     env.tabs.appendRows('Adjustments', [
       { adj_id: 'tax', name: 'Sales tax', kind: 'tax', mode: 'percent', amount: '8', active: 'TRUE', auto_apply: 'TRUE' },
@@ -79,9 +79,9 @@ describe('orders.editorData (P3-T02)', () => {
     ]);
     const editor = data(call('orders.editorData', { orderId: 'me' }), editorDataSchema);
     expect(editor.today).toBe('2026-11-30');
-    expect(editor.goods.map((good) => good.goodId)).toEqual(['choc', 'cake', 'custom']);
-    expect(editor.goods[1]).not.toHaveProperty('options');
-    expect(editor.goods[2]?.priceType).toBe('variable');
+    expect(editor.goods.map((good) => good.goodId)).toEqual(['frost', 'choc', 'cake', 'custom']);
+    expect(editor.goods[2]).not.toHaveProperty('options');
+    expect(editor.goods[3]?.priceType).toBe('variable');
     expect(editor.adjustments).toEqual([
       { adjId: 'tax', name: 'Sales tax', kind: 'tax', mode: 'percent', amount: 8, taxable: false, autoApply: true },
     ]);
@@ -124,20 +124,54 @@ describe('orders.save (P3-T02)', () => {
     expect(env.tabs.readRows('OrderItems')[0]).toMatchObject({ variant: 'Option: Square', unit_price: '20.00' });
   });
 
-  it('puts a new order in the chosen drop, and keeps the drop when editing (NAV-DROPS-01)', async () => {
+  it('puts a new order in the chosen drop, and keeps the drop when an edit leaves it out (NAV-DROPS-01)', async () => {
     const { env, call } = await shop();
     const saved = data(call('orders.save', order()), ordersSaveDataSchema);
     const row = () => env.tabs.readRows('Orders').find((candidate) => candidate.order_id === saved.orderId);
     expect(row()?.drop_id).toBe(TEST_DROP_ROW.drop_id);
-    data(call('orders.save', order({ orderId: saved.orderId, dropId: 'drop_other' })), ordersSaveDataSchema);
+    data(call('orders.save', order({ orderId: saved.orderId, dropId: undefined })), ordersSaveDataSchema);
     expect(row()?.drop_id).toBe(TEST_DROP_ROW.drop_id);
   });
 
-  it('refuses a new order without a drop, or with one that isn’t in the Sheet (NAV-DROPS-01)', async () => {
+  it('saves a new order with no drop, and moves an order out of and into a drop (ORDER-ONEOFF-01)', async () => {
     const { env, call } = await shop();
-    expect(errorOf(call('orders.save', order({ dropId: undefined })))).toMatchObject({ code: 'BAD_REQUEST', message: 'Choose the drop for this order.' });
+    const saved = data(call('orders.save', order({ dropId: null })), ordersSaveDataSchema);
+    expect(saved.saved).toBe(true);
+    const row = () => env.tabs.readRows('Orders').find((candidate) => candidate.order_id === saved.orderId);
+    expect(row()?.drop_id).toBe('');
+    data(call('orders.save', order({ orderId: saved.orderId, dropId: TEST_DROP_ROW.drop_id })), ordersSaveDataSchema);
+    expect(row()?.drop_id).toBe(TEST_DROP_ROW.drop_id);
+    data(call('orders.save', order({ orderId: saved.orderId, dropId: null })), ordersSaveDataSchema);
+    expect(row()?.drop_id).toBe('');
+    expect(errorOf(call('orders.save', order({ orderId: saved.orderId, dropId: 'drop_gone' })))?.code).toBe('BAD_REQUEST');
+    expect(row()?.drop_id).toBe('');
+  });
+
+  it('refuses a new order that picks neither a drop nor No drop, or a drop that isn’t in the Sheet (NAV-DROPS-01)', async () => {
+    const { env, call } = await shop();
+    expect(errorOf(call('orders.save', order({ dropId: undefined })))).toMatchObject({ code: 'BAD_REQUEST', message: 'Choose a drop, or No drop.' });
     expect(errorOf(call('orders.save', order({ dropId: 'drop_gone' })))?.code).toBe('BAD_REQUEST');
     expect(env.tabs.readRows('Orders')).toHaveLength(0);
+  });
+
+  it('adds Hidden and not-for-sale goods without a warning, but still warns about Archived ones (ORDER-ONEOFF-01)', async () => {
+    const { env, call } = await shop();
+    env.tabs.updateCells('Goods', 0, { status: 'Hidden' });
+    const hidden = data(call('orders.save', order({ dropId: null, lines: [{ goodId: 'choc', qty: 1 }, { goodId: 'frost', qty: 1, unitPrice: 500 }] })), ordersSaveDataSchema);
+    expect(hidden).toMatchObject({ saved: true, warnings: [] });
+    const archived = data(call('orders.save', order({ dropId: null, lines: [{ goodId: 'old', qty: 1 }] })), ordersSaveDataSchema);
+    expect(archived.saved).toBe(false);
+    expect(archived.warnings).toHaveLength(1);
+  });
+
+  it('offers Hidden and not-for-sale goods in the editor, but not Archived goods or add-ons (ORDER-ONEOFF-01)', async () => {
+    const { env, call } = await shop();
+    env.tabs.updateCells('Goods', 0, { status: 'Hidden' });
+    env.tabs.appendRows('Goods', [{ good_id: 'box', name: 'Gift box', kind: 'addon', price: '2', status: 'Active' }]);
+    const editor = data(call('orders.editorData', {}), editorDataSchema);
+    expect(editor.goods.map((good) => good.goodId)).toEqual(['frost', 'choc', 'cake', 'custom']);
+    expect(editor.goods[1]?.status).toBe('Hidden');
+    expect(editor.goods[0]?.sellable).toBe(false);
   });
 
   it('keeps an agreed deadline and legacy deposit when policy or pickup changes, until explicitly edited', async () => {
