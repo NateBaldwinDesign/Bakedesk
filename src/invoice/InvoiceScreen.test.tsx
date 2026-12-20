@@ -214,6 +214,7 @@ describe('Customer order page (P5-T03)', () => {
     const venmo = within(pay).getByRole('link', { name: 'Pay with Venmo' });
     expect(venmo).toHaveAttribute('href', expect.stringContaining('venmo.com'));
     expect(venmo).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(within(pay).getByText('Pay with Zelle')).toBeInTheDocument();
     expect(within(pay).getByText('pay@crumb.test')).toBeInTheDocument();
     expect(within(pay).getByRole('button', { name: 'Copy the Zelle details' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'hi@crumb.test' })).toHaveAttribute('href', 'mailto:hi@crumb.test');

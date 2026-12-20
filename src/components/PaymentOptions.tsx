@@ -3,6 +3,7 @@ import { paymentLink, type LinkMethod } from '../logic/invoice';
 import type { InvoiceData } from '../logic/invoiceContracts';
 import { PAYMENT_METHOD_LABELS } from '../logic/orderContracts';
 import { track } from '../analytics';
+import classes from './PaymentOptions.module.css';
 
 function PayWith({ method, handle, amount, note }: { method: LinkMethod; handle: string; amount: number; note: string }) {
   const link = paymentLink(method, handle, amount, note);
@@ -23,13 +24,16 @@ function PayWith({ method, handle, amount, note }: { method: LinkMethod; handle:
     );
   }
   return (
-    <Group justify="space-between" wrap="nowrap">
-      <Text style={{ overflowWrap: 'anywhere' }}>
-        {label}: <strong>{handle}</strong>
-      </Text>
+    <Group justify="space-between" wrap="nowrap" className={classes.manual}>
+      <Stack gap={0}>
+        <Text fw={600}>Pay with {label}</Text>
+        <Text size="sm" className={classes.handle}>
+          Send to <strong>{handle}</strong>
+        </Text>
+      </Stack>
       <CopyButton value={handle}>
         {({ copied, copy }) => (
-          <Button variant="subtle" onClick={copy} aria-label={`Copy the ${label} details`}>
+          <Button variant="default" onClick={copy} aria-label={`Copy the ${label} details`}>
             {copied ? 'Copied' : 'Copy'}
           </Button>
         )}

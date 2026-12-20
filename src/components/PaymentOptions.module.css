@@ -1,0 +1,11 @@
+.manual {
+  background: var(--mantine-primary-color-light);
+  color: var(--mantine-primary-color-light-color);
+  border-radius: var(--mantine-radius-default);
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  min-height: 44px;
+}
+
+.handle {
+  overflow-wrap: anywhere;
+}
