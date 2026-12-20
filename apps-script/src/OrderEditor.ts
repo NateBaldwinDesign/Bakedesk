@@ -25,7 +25,7 @@ import { orderChanges } from '../../src/logic/orderChanges';
 import { ShopError, type ShopEnv } from './Env';
 import { readDrops } from './Drops';
 import { readGoods as readGoodRecords } from './Goods';
-import { emailCustomer, longDay, orderEmailLook, orderLink, updatedInvoiceEmail } from './Notify';
+import { emailCustomer, longDay, orderEmailLook, orderLink, sendRequestReceived, updatedInvoiceEmail } from './Notify';
 import { findOrder, itemsByOrder, orderRow, type OrderRow } from './Orders';
 import { newInvoiceToken, paidSoFar } from './Payments';
 import { readRules, shopToday } from './Schedule';
@@ -434,6 +434,7 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
 
     let orderId: string;
     let orderNumber: string;
+    let invoiceToken = existing?.invoice_token ?? '';
     if (existing) {
       orderId = existing.order_id;
       orderNumber = existing.order_number;
@@ -441,13 +442,14 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
     } else {
       orderId = newId(env, 'ord');
       orderNumber = nextOrderNumber(env, settings, today);
+      invoiceToken = newInvoiceToken(env);
       appendRow(env, 'Orders', {
         ...values,
         order_id: orderId,
         order_number: orderNumber,
         drop_id: dropId,
         source: 'manual',
-        invoice_token: newInvoiceToken(env),
+        invoice_token: invoiceToken,
         invoice_sent_at: totals !== null && totals.total > 0 ? now : '',
         created_at: now,
       });
@@ -470,7 +472,21 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
     }
     replaceItems(env, orderId, lines, input.dueDate, status);
     logLine(env, 'info', 'orders.save', `${existing ? 'Changed' : 'Added'} order ${orderNumber} for ${input.customer.name}.`);
-    const email = existing ? emailUpdatedInvoice(env, settings, input, existing, oldItems, lines, totals?.total ?? null, deposit) : 'off';
+    const email = existing
+      ? emailUpdatedInvoice(env, settings, input, existing, oldItems, lines, totals?.total ?? null, deposit)
+      : input.email
+        ? sendRequestReceived(env, settings, {
+          email: input.customer.email,
+          name: input.customer.name,
+          dueDate: input.dueDate,
+          paymentDueDate: paymentDueDate ?? '',
+          orderNumber,
+          orderToken: invoiceToken,
+          total: totals?.total ?? null,
+          lines,
+          test: false,
+        }, input.siteUrl)
+        : 'off';
     return { saved: true, orderId, orderNumber, warnings, email };
   });
 }
@@ -486,8 +502,8 @@ function addOnsOnOrder(items: readonly { good_id: string; addon_for: number | nu
 }
 
 /**
- * Emails the customer what changed (OR-04, D-115), only when the baker asked, the invoice was already sent, the order
- * isn't canceled or unpriced, and something the customer sees changed.
+ * Emails the customer what changed (OR-04, D-115), only when the baker asked, the order isn't canceled or unpriced,
+ * and something the customer sees changed. It no longer waits for the invoice to have been sent (ORDER-EMAIL-01).
  */
 function emailUpdatedInvoice(
   env: ShopEnv,
@@ -499,7 +515,7 @@ function emailUpdatedInvoice(
   total: number | null,
   deposit: number | null,
 ): EmailResult {
-  if (!input.email || was.invoice_sent_at === '' || was.status === 'Canceled' || total === null) return 'off';
+  if (!input.email || was.status === 'Canceled' || total === null) return 'off';
   const changes = orderChanges(
     {
       dueDate: was.due_date,

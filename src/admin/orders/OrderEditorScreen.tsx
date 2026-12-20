@@ -21,6 +21,7 @@ import {
   Title,
 } from '@mantine/core';
 import { useForm, type UseFormReturnType } from '@mantine/form';
+import { modals } from '@mantine/modals';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconChevronLeft, IconPlus, IconTrash } from '@tabler/icons-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -37,6 +38,7 @@ import { dropChoices } from '../drops/dropPage';
 import { useDrops } from '../drops/dropsApi';
 import {
   blankOrder,
+  customerSeesChanges,
   dateHint,
   addOnChoices,
   editedOrder,
@@ -316,15 +318,53 @@ interface OrderFormProps {
   fromDrop?: string;
 }
 
+/**
+ * Asks before a customer email goes out (ORDER-EMAIL-01): send it and save, save without it, or go back to the order.
+ */
+function confirmEmail(name: string, address: string, what: string, save: (email: boolean) => void) {
+  const id = modals.open({
+    title: 'Send the customer an email?',
+    children: (
+      <Stack gap="lg">
+        <Text size="sm" style={wrap}>
+          Saving will email {what} to {name || 'the customer'} at {address}. Are you sure you want to send it?
+        </Text>
+        <Stack gap="xs">
+          <Button
+            onClick={() => {
+              modals.close(id);
+              save(true);
+            }}
+          >
+            Send email and save
+          </Button>
+          <Button
+            variant="default"
+            onClick={() => {
+              modals.close(id);
+              save(false);
+            }}
+          >
+            Save without email
+          </Button>
+          <Button variant="subtle" onClick={() => modals.close(id)}>
+            Cancel
+          </Button>
+        </Stack>
+      </Stack>
+    ),
+  });
+}
+
 function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const online = useOnline();
   const [warnings, setWarnings] = useState<string[]>([]);
   const [goodToAdd, setGoodToAdd] = useState<string | null>(null);
-  // Only orders whose invoice already went out get the updated one (OR-04).
-  const canEmailUpdate = order !== undefined && order.invoiceSentAt !== '' && order.status !== 'Canceled';
-  const [emailUpdate, setEmailUpdate] = useState(true);
+  // New orders get the Order received email; edits get the updated invoice (OR-04, ORDER-EMAIL-01). On by default.
+  const canEmail = order?.status !== 'Canceled';
+  const [emailOn, setEmailOn] = useState(true);
   const saveEdit = useSaveOrder(shopId);
   const savedDrop = order?.dropId ?? '';
   const choices = drops ? dropChoices(drops, order ? savedDrop : fromDrop) : [];
@@ -351,29 +391,64 @@ function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormPro
     },
   });
 
-  const emailsUpdate = (values: OrderFormValues) => canEmailUpdate && emailUpdate && values.email.trim() !== '';
-  // New orders, the updated-invoice email and per-date stock wait for the Sheet; other edits save at once (D-134).
-  const waitsForSheet = (values: OrderFormValues) => !order || emailsUpdate(values) || needsScriptCheck(values, editor, order);
-  const payloadFor = (values: OrderFormValues, override: boolean) => ({
+  const emailAsked = (values: OrderFormValues) => canEmail && emailOn && values.email.trim() !== '';
+  // An edit emails only when something the customer sees changed; the shop script checks again.
+  const emails = (values: OrderFormValues) => emailAsked(values) && (!order || customerSeesChanges(order, values, editor));
+  const emailWhat = order ? 'the updated invoice' : 'their order details';
+  // New orders, emails and per-date stock wait for the Sheet; other edits save at once (D-134).
+  const waitsForSheet = (values: OrderFormValues, email = emails(values)) => !order || email || needsScriptCheck(values, editor, order);
+  const payloadFor = (values: OrderFormValues, override: boolean, email: boolean) => ({
     ...toPayload(values, editor, order?.orderId, override),
-    email: emailsUpdate(values),
+    email,
     siteUrl: siteUrl(),
   });
+  // Why an asked-for edit email didn't go out, when the shop script just says 'off'.
+  const skippedNote = (values: OrderFormValues, email: boolean) =>
+    order && emailAsked(values) && !email && !emails(values)
+      ? liveTotals(values, editor) === null
+        ? ' No email sent: the order has no price yet.'
+        : ' No email sent: nothing the customer sees changed.'
+      : '';
 
   const save = useMutation({
-    mutationFn: ({ values, override }: { values: OrderFormValues; override: boolean }) => saveOrder(shopId, payloadFor(values, override)),
-    onSuccess: (result) => {
+    mutationFn: ({ values, override, email }: { values: OrderFormValues; override: boolean; email: boolean }) =>
+      saveOrder(shopId, payloadFor(values, override, email)),
+    onSuccess: (result, { values, email }) => {
       if (!result.saved) {
         setWarnings(result.warnings);
         return;
       }
       form.resetDirty();
       void queryClient.invalidateQueries({ queryKey: ordersKey(shopId) });
-      const note = emailNote(result.email, 'the updated invoice');
+      const note = emailNote(result.email, emailWhat) || skippedNote(values, email);
       showSaved(note ? `Order ${result.orderNumber} saved.${note}` : `Order ${result.orderNumber} saved`);
       void navigate(adminPaths.order(result.orderId), AFTER_SAVE);
     },
   });
+
+  const saveWith = (values: OrderFormValues, override: boolean, email: boolean) => {
+    if (waitsForSheet(values, email) || !order) {
+      save.mutate({ values, override, email });
+      return;
+    }
+    const found = override ? [] : editWarnings(values, editor, order);
+    if (found.length > 0) {
+      setWarnings(found);
+      return;
+    }
+    void saveEdit({
+      action: 'orders.save',
+      payload: payloadFor(values, override, false),
+      label: `Edit order ${order.orderNumber}`,
+      order,
+      next: editedOrder(order, values, editor),
+      alsoChanges: stockGoods(values, editor, order),
+    });
+    form.resetDirty(values);
+    const note = skippedNote(values, false);
+    showInstantSaved(note ? `Order ${order.orderNumber} saved.${note}` : `Order ${order.orderNumber} saved`);
+    void navigate(adminPaths.order(order.orderId), AFTER_SAVE);
+  };
 
   const submit = (override: boolean) =>
     form.onSubmit((values) => {
@@ -382,26 +457,11 @@ function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormPro
         form.setFieldError('lines', 'Add at least one item');
         return;
       }
-      if (waitsForSheet(values) || !order) {
-        save.mutate({ values, override });
+      if (emails(values)) {
+        confirmEmail(values.name.trim(), values.email.trim(), emailWhat, (email) => saveWith(values, override, email));
         return;
       }
-      const found = override ? [] : editWarnings(values, editor, order);
-      if (found.length > 0) {
-        setWarnings(found);
-        return;
-      }
-      void saveEdit({
-        action: 'orders.save',
-        payload: payloadFor(values, override),
-        label: `Edit order ${order.orderNumber}`,
-        order,
-        next: editedOrder(order, values, editor),
-        alsoChanges: stockGoods(values, editor, order),
-      });
-      form.resetDirty(values);
-      showInstantSaved(`Order ${order.orderNumber} saved`);
-      void navigate(adminPaths.order(order.orderId), AFTER_SAVE);
+      saveWith(values, override, false);
     });
 
   const totals = liveTotals(form.values, editor);
@@ -458,7 +518,7 @@ function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormPro
             )}
             {waits && !online && (
               <Text size="sm" c="dimmed">
-                {offlineNote(order !== undefined && emailsUpdate(form.values), order !== undefined)}
+                {offlineNote(order !== undefined && emails(form.values), order !== undefined)}
               </Text>
             )}
           </>
@@ -614,18 +674,20 @@ function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormPro
             />
           </Section>
 
-          {canEmailUpdate && (
+          {canEmail && (
             <Section title="Tell the customer">
               <Switch
-                label="Email the customer the updated invoice"
+                label={order ? 'Email the customer the updated invoice' : 'Email the customer their order'}
                 description={
                   form.values.email.trim() === ''
                     ? 'Add the customer’s email to send it.'
-                    : 'Lists what changed. Sent only if something they see changed, like the date, items or total.'
+                    : order
+                      ? 'Lists what changed. Sent only if something they see changed, like the date, items or total.'
+                      : 'The same Order received email customers get when they order from your shop, with a link to their order.'
                 }
-                checked={emailUpdate && form.values.email.trim() !== ''}
+                checked={emailOn && form.values.email.trim() !== ''}
                 disabled={form.values.email.trim() === ''}
-                onChange={(event) => setEmailUpdate(event.currentTarget.checked)}
+                onChange={(event) => setEmailOn(event.currentTarget.checked)}
               />
             </Section>
           )}

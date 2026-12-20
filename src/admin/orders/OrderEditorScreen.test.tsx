@@ -135,6 +135,7 @@ describe('OrderEditorScreen', () => {
     const second = screen.getAllByRole('combobox', { name: /Option for Chocolate Chip/ })[1]!;
     expect(second).toHaveValue('');
     await user.selectOptions(second, 'Square');
+    await user.click(screen.getByRole('switch', { name: /^Email the customer their order/ }));
     await user.click(screen.getByRole('button', { name: 'Save order' }));
     await waitFor(() => expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).toMatchObject({
       lines: [
@@ -235,15 +236,22 @@ describe('OrderEditorScreen', () => {
     expect(within(paid).queryByRole('radio', { name: /Deposit paid/ })).not.toBeInTheDocument();
     await user.click(within(paid).getByRole('radio', { name: /Paid in full/ }));
     await user.selectOptions(screen.getByLabelText('Paid by'), 'Cash App');
+    // A new order emails the customer their order by default, after asking (ORDER-EMAIL-01).
+    expect(screen.getByRole('switch', { name: /^Email the customer their order/ })).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Save order' }));
+    const ask = await screen.findByRole('dialog', { name: 'Send the customer an email?' });
+    expect(within(ask).getByText(/email their order details to Ada Baker at ada@example\.com/)).toBeInTheDocument();
+    await user.click(within(ask).getByRole('button', { name: 'Send email and save' }));
     expect(await screen.findByText('This order breaks your shop’s rules')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Save anyway' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Send the customer an email?' })).getByRole('button', { name: 'Save without email' }));
     expect(await screen.findByText('Order page')).toBeInTheDocument();
     expect(await screen.findByText('Order 2026-0001 saved')).toBeInTheDocument();
 
     const saves = sentRequests(shop).filter((request) => request.action === 'orders.save');
     expect(saves.map((request) => (request.payload as { override: boolean }).override)).toEqual([false, true]);
+    expect(saves.map((request) => (request.payload as { email: boolean }).email)).toEqual([true, false]);
     expect(saves[1]?.payload).toMatchObject({
       dropId: 'd1',
       customer: { name: 'Ada Baker', email: 'ada@example.com', phone: '555-0100' },
@@ -286,6 +294,7 @@ describe('OrderEditorScreen', () => {
     expect(screen.getByLabelText(/^Due date/)).toHaveValue('');
     await user.type(screen.getByLabelText(/^Due date/), '2026-12-20');
     await user.selectOptions(screen.getByLabelText('Add a good'), 'Pretzels · Hidden');
+    await user.click(screen.getByRole('switch', { name: /^Email the customer their order/ }));
     await user.click(screen.getByRole('button', { name: 'Save order' }));
     expect(await screen.findByText('Order page')).toBeInTheDocument();
     expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).toMatchObject({
@@ -405,7 +414,9 @@ describe('OrderEditorScreen', () => {
     renderScreen('/admin/order/edit?id=o1');
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText(/^Name/, { selector: 'input' }), ' Jr');
+    await changeQuantity(user, '5');
     await user.click(screen.getByRole('button', { name: 'Save order' }));
+    await user.click(await screen.findByRole('button', { name: 'Send email and save' }));
     expect(await screen.findByText('Item 1 isn’t in your Goods tab.', {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Name/, { selector: 'input' })).toHaveValue('Grace Hopper Jr');
   });
@@ -431,6 +442,12 @@ describe('OrderEditorScreen', () => {
   });
 });
 
+async function changeQuantity(user: ReturnType<typeof userEvent.setup>, qty: string) {
+  const quantity = screen.getByRole('textbox', { name: 'Quantity' });
+  await user.clear(quantity);
+  await user.type(quantity, qty);
+}
+
 describe('OrderEditorScreen updated invoice email (OR-04)', () => {
   const sent = sentOrder;
 
@@ -444,8 +461,11 @@ describe('OrderEditorScreen updated invoice email (OR-04)', () => {
     const user = userEvent.setup();
     const toggle = await screen.findByRole('switch', { name: /^Email the customer the updated invoice/ });
     expect(toggle).toBeChecked();
-    await user.type(screen.getByLabelText(/^Name/, { selector: 'input' }), ' Jr');
+    await changeQuantity(user, '5');
     await user.click(screen.getByRole('button', { name: 'Save order' }));
+    const ask = await screen.findByRole('dialog', { name: 'Send the customer an email?' });
+    expect(within(ask).getByText(/email the updated invoice to Grace Hopper at grace@example\.com/)).toBeInTheDocument();
+    await user.click(within(ask).getByRole('button', { name: 'Send email and save' }));
     expect(await screen.findByText('Order 2026-0007 saved. Emailed the updated invoice to the customer.')).toBeInTheDocument();
     expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).toMatchObject({
       email: true,
@@ -453,25 +473,48 @@ describe('OrderEditorScreen updated invoice email (OR-04)', () => {
     });
   });
 
-  it('sends no email when switched off, and has no switch before the invoice is sent', async () => {
+  it('sends no email and asks nothing when switched off', async () => {
     const shop = stubShop({
       'orders.editorData': ok(editorData()),
       'orders.get': ok(sent),
       'orders.save': ok({ saved: true, orderId: 'o1', orderNumber: '2026-0007', warnings: [], email: 'off' }),
     });
-    const view = renderScreen('/admin/order/edit?id=o1');
+    renderScreen('/admin/order/edit?id=o1');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('switch', { name: /^Email the customer the updated invoice/ }));
-    await user.type(screen.getByLabelText(/^Name/, { selector: 'input' }), ' Jr');
+    await changeQuantity(user, '5');
     await user.click(screen.getByRole('button', { name: 'Save order' }));
     expect(await screen.findByText('Order page')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Send the customer an email?' })).not.toBeInTheDocument();
     await waitFor(() => expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).toMatchObject({ email: false }));
-    view.unmount();
+  });
 
-    stubShop({ 'orders.editorData': ok(editorData()), 'orders.get': ok(savedOrder) });
+  it('offers the email even before the invoice was sent, and Cancel goes back without saving (ORDER-EMAIL-01)', async () => {
+    const shop = stubShop({ 'orders.editorData': ok(editorData()), 'orders.get': ok({ ...sent, invoiceSentAt: '' }) });
     renderScreen('/admin/order/edit?id=o1');
-    expect(await screen.findByRole('heading', { name: 'Edit order 2026-0007' })).toBeInTheDocument();
-    expect(screen.queryByRole('switch', { name: /^Email the customer the updated invoice/ })).not.toBeInTheDocument();
+    const user = userEvent.setup();
+    expect(await screen.findByRole('switch', { name: /^Email the customer the updated invoice/ })).toBeChecked();
+    await changeQuantity(user, '5');
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Send the customer an email?' })).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Send the customer an email?' })).not.toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: 'Edit order 2026-0007' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Quantity' })).toHaveValue('5');
+    expect(sentRequests(shop).some((request) => request.action === 'orders.save')).toBe(false);
+  });
+
+  it('says no email went out when nothing the customer sees changed', async () => {
+    stubShop({
+      'orders.editorData': ok(editorData()),
+      'orders.get': ok(sent),
+      'orders.save': ok({ saved: true, orderId: 'o1', orderNumber: '2026-0007', warnings: [], email: 'off' }),
+    });
+    renderScreen('/admin/order/edit?id=o1');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText(/^Name/, { selector: 'input' }), ' Jr');
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
+    expect(await screen.findByText('Order 2026-0007 saved. No email sent: nothing the customer sees changed.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Send the customer an email?' })).not.toBeInTheDocument();
   });
 });
 

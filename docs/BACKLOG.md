@@ -744,6 +744,16 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Human check:** after publishing, in iPhone Safari in light and dark mode, check the rendered link, then add a fresh Home Screen shortcut and confirm its opaque background. Existing saved shortcuts may keep their old icon.
 - **Depends on:** none.
 
+### ORDER-EMAIL-01 Manual order emails and the Enter key ✅ Done locally
+- **Goal:** Enter never saves an admin page by surprise; a manual order emails the customer the same "Order received" email as the storefront; any customer email from the order editor is confirmed first.
+- **Spec files:** Section 8; D-115, D-210.
+- **Skills:** apps-script-endpoint, admin-screen, mantine-ui, security-review, release-and-report.
+- **Files:** `src/components/EditPage.tsx`, `src/admin/orders/OrderEditorScreen.tsx`, `orderForm.ts`, `src/logic/orderContracts.ts`, `apps-script/src/OrderEditor.ts`, `Notify.ts`, `OrderSubmit.ts`; tests; `apps-script/src/Main.ts` (script 0.100.0), `src/config.ts`; `docs/SETUP.md`, `CHANGELOG.md`.
+- **Acceptance:** Enter in a one-line field on any `EditPage` page does nothing; Enter in a multi-line box adds a line; Enter on a focused button presses it. A new order shows **Email the customer their order**, on by default, and sends the Order received email with the order link. Edits offer the updated invoice email even before the invoice is sent. When an email would go out, **Send the customer an email?** offers **Send email and save**, **Save without email** and **Cancel**; Cancel saves nothing. Edits with no change the customer sees skip the dialog and say no email was sent.
+- **Release:** script 0.100.0; minimum 0.100.0. No setup run, migration, permission, package or service.
+- **Human check:** paste and deploy the new script as a New version, refresh BakeDesk. On iPhone in light and dark mode: in a new order, tap Go/return in Name and Quantity (nothing saves) and in Notes (new line). Add an order for yourself with the email on, choose **Send email and save**, and check the email and its link. Edit it, add an item, check the dialog's three choices. In the Sheet's Log tab, look for "Emailed the updated invoice for order …".
+- **Depends on:** none.
+
 ### ORDER-ONEOFF-01 One-off orders with any good, in or out of a drop ✅ Done locally
 - **Goal:** the baker can add an order for any good at any time (for example Pretzels, which are Hidden and not in the open drop) with its own due date, in a drop or in no drop.
 - **Spec files:** Section 8; D-190, D-209.

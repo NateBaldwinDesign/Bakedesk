@@ -16,7 +16,8 @@ import {
 import { balanceDue, orderTotals, unitPrice, type OrderTotals } from '../../logic/totals';
 import { paymentStatus } from '../../logic/payments';
 import { paymentOverdue } from '../../logic/paymentDeadline';
-import { optionVariant } from '../../logic/goodOptions';
+import { optionVariant, savedOptionItemName } from '../../logic/goodOptions';
+import { orderChanges, type OrderSnapshot } from '../../logic/orderChanges';
 
 export interface LineValues {
   /** Keeps React keys steady while lines are added and removed. */
@@ -405,3 +406,24 @@ export const editedSummary = (summary: OrderSummary, order: OrderDetail): OrderS
   paymentOverdue: order.paymentOverdue,
   delivery: order.fulfillment === 'delivery',
 });
+
+const snapshot = (order: OrderDetail): OrderSnapshot => ({
+  dueDate: order.dueDate,
+  dueTime: order.dueTime,
+  fulfillment: order.fulfillment,
+  address: order.address,
+  items: order.lines.map((line) => ({ name: savedOptionItemName(line.goodName, line.variant), qty: line.qty ?? 0 })),
+  total: order.total,
+  deposit: order.depositRequired,
+});
+
+/**
+ * Whether an edit changes something the customer sees, so the updated invoice email has something to say. Uses the
+ * same check as the shop script (OR-04), which still decides.
+ */
+export function customerSeesChanges(order: OrderDetail, values: OrderFormValues, editor: EditorData): boolean {
+  const next = editedOrder(order, values, editor);
+  if (order.status === 'Canceled' || next.total === null) return false;
+  if ((next.paymentDueDate ?? '') !== (order.paymentDueDate ?? '')) return true;
+  return orderChanges(snapshot(order), { ...snapshot(next), deposit: order.depositRequired }).length > 0;
+}

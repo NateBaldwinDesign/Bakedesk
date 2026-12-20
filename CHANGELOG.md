@@ -1,5 +1,12 @@
 # Changelog
 
+## Shop script 0.100.0 and site update
+
+- **Enter no longer saves.** On admin pages with a Save button, Enter (or Go on iPhone) in a one-line field does nothing. It still adds a line in a notes box, and still presses Save when Save is selected.
+- **Manual orders email the customer.** A new order has **Email the customer their order**, on by default. It sends the same Order received email customers get from the shop, with a link to their order. Edits offer **Email the customer the updated invoice** even before the invoice was sent.
+- **You're asked first.** Before an email goes out, BakeDesk asks **Send the customer an email?** with **Send email and save**, **Save without email** or **Cancel**. If nothing the customer sees changed, no email is sent and the saved message says so (ORDER-EMAIL-01, D-210).
+- Follow **Manual order emails (script 0.100.0)** in `docs/SETUP.md`: paste, save and redeploy as a **New version**. No setup run, new permission, package or service. The minimum script is now 0.100.0, so BakeDesk asks for this update before it opens the admin.
+
 ## Shop script 0.99.0 and site update
 
 - **One-off orders with any good.** When you add an order, the **Drop** list has **No drop (one-off order)**, and **Add a good** lists Hidden and not-for-sale goods too (marked "· Hidden" or "· Not for sale"). They save without a "not for sale" warning; other warnings still offer **Save anyway**. When editing, you can move an order into another drop or out of its drop (ORDER-ONEOFF-01, D-209).

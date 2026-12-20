@@ -5,7 +5,10 @@
  */
 import { z } from 'zod';
 import type { EmailsTestData } from '../../src/logic/alertContracts';
-import { emailLookFrom, oneLine, previewEmail, testOrderLook, type EmailContent, type EmailLook } from '../../src/logic/email';
+import { isAddOnLine } from '../../src/logic/addOns';
+import { emailLookFrom, oneLine, orderLink, previewEmail, requestReceivedEmail, testOrderLook, type EmailContent, type EmailLook } from '../../src/logic/email';
+import { savedOptionItemName } from '../../src/logic/goodOptions';
+import type { OrderLine } from '../../src/logic/model';
 import type { EmailResult } from '../../src/logic/orderContracts';
 import type { ShopEnv } from './Env';
 import { readSettings, shopTheme } from './Settings';
@@ -53,6 +56,37 @@ export function emailCustomer(env: ShopEnv, address: string, look: EmailLook, co
   }
   logLine(env, 'info', 'notify', `Emailed ${what}.`);
   return 'sent';
+}
+
+/** What the "Order received" email needs about a just-saved order. */
+export interface ReceivedOrder {
+  email: string;
+  name: string;
+  dueDate: string;
+  paymentDueDate: string;
+  orderNumber: string;
+  orderToken: string;
+  total: number | null;
+  lines: OrderLine[];
+  test: boolean;
+}
+
+/**
+ * The "Order received" email (REQ-EMAIL-01). The storefront sends it on every request, and the admin order editor
+ * on a new order when the baker leaves "Email the customer their order" on (ORDER-EMAIL-01), so both read the same.
+ */
+export function sendRequestReceived(env: ShopEnv, settings: Record<string, string>, order: ReceivedOrder, siteUrl: string): EmailResult {
+  const look = orderEmailLook(env, settings, { is_test: order.test });
+  const content = requestReceivedEmail(look, {
+    customerName: order.name,
+    orderNumber: order.orderNumber,
+    dueDate: order.dueDate,
+    paymentDueDate: order.paymentDueDate,
+    items: order.lines.map((line) => ({ qty: line.qty, text: savedOptionItemName(line.goodName, line.variant), addOn: isAddOnLine(line) })),
+    total: order.total,
+    link: siteUrl === '' ? '' : orderLink(siteUrl, order.orderToken),
+  });
+  return emailCustomer(env, order.email, look, content, `the request-received note for order ${order.orderNumber}`);
 }
 
 /** emails.test (EM-01): a sample invoice to the owner, built from the saved email settings, and what happened. */

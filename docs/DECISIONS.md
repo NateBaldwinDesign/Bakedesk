@@ -961,7 +961,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:**
   - New admin action `orders.paymentNotReceived` (script 0.47.0). It clears `customer_marked_paid_at`, so the invoice page asks for payment again, and logs it. It refuses when the customer never said they paid. The order page shows a small **Payment hasn't arrived** button inside the "The customer says they sent payment" box; its confirm box has **Email … that it hasn't arrived**, on by default. The email says thanks, it hasn't arrived yet, please check or reply, with what's still due and **View and pay**.
   - `orders.save` takes `email` and `siteUrl`. When editing an order whose invoice was already sent (not Canceled, and priced), the editor shows **Email the customer the updated invoice**, on by default. The script compares the order before and after (`orderChanges` in `src/logic/orderChanges.ts`) and emails only if something the customer sees changed: date, time, pickup or delivery, address, items, total or deposit. Notes for the baker never count. The email lists what changed (old → new), the new total, what's due now, and a link to their invoice.
-  - Orders whose invoice hasn't been sent get no email; the baker sends the invoice as usual. Removing a payment sends no email.
+  - Orders whose invoice hasn't been sent get no email; the baker sends the invoice as usual. Removing a payment sends no email. (Changed by D-210: edits can email whether or not the invoice was sent.)
   - The update email uses the order's existing invoice link, so the customer's link never changes.
   - Admin only; no new public action. Emails go only to that order's customer, through the existing `emailCustomer` (Gmail's daily limit applies).
 - **Assumptions (owner was away; recommended answers taken):** both emails are on by default with a way to skip; the update email lists changes rather than resending the full invoice; no email when a payment is removed.
@@ -1778,3 +1778,16 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Unchanged:** customer ordering and K5: customers still can't order Hidden or not-for-sale goods. Drop limits still don't apply to orders the baker adds. Stock still counts for goods that track it.
 - **Release:** script 0.99.0; `MIN_SCRIPT_VERSION` 0.99.0, because an older script refuses No drop. Paste and deploy a New version; no setup run, Sheet column, permission, package or service.
 - **Date:** 2026-12-17
+
+## D-210 Enter never saves an admin page; manual orders email the customer, after asking (ORDER-EMAIL-01)
+- **Context:** while the baker typed a manual order, pressing Enter (or iPhone's Go key) saved and closed it. A new manual order sent the customer nothing, so they never got the "Order received" email storefront customers get. An edit's **Email the customer the updated invoice** appeared only after the invoice had gone out (D-115), and the baker reported adding items with it on but no email arriving.
+- **Decision:**
+  - On every `EditPage` admin page, Enter in a one-line field does nothing. Enter still adds a line in a multi-line box and still presses a focused button, including **Save**. Fields in sheets opened from the page aren't affected.
+  - A new order has **Email the customer their order**, on by default (off and greyed out with no email address). It sends the same **Order received** email as the storefront (`requestReceivedEmail`, now shared through `sendRequestReceived` in `Notify.ts`), with a link to their order. The per-address daily limit still applies to storefront orders only.
+  - An edit offers **Email the customer the updated invoice** whether or not the invoice was sent; the `invoice_sent_at` condition is gone from the app and the script. Canceled and unpriced orders still send nothing.
+  - Before any of these emails, a dialog asks **Send the customer an email?** with **Send email and save**, **Save without email** and **Cancel** (nothing saved). It shows only when an email would really go out: for edits, the app runs the same `orderChanges` check as the script and skips the dialog when nothing the customer sees changed. Then the saved message says "No email sent: nothing the customer sees changed." (or that the order has no price yet).
+- **Email bug finding:** the script and tests send the update email for added items when asked. The likely cause was the hidden switch (the order's invoice hadn't been sent) rather than a send failure; the app now offers the email and always says what happened. The Sheet's Log tab shows "Emailed the updated invoice for order …" when one goes out.
+- **Contract:** unchanged shape. `orders.save` `email` now also applies to new orders; replies keep the same `EMAIL_RESULTS`, so older app versions still read them.
+- **Release:** script 0.100.0; `MIN_SCRIPT_VERSION` 0.100.0, because an older script ignores the new-order email. Paste and deploy a New version; no setup run, Sheet column, permission, package or service.
+- **Date:** 2026-12-17
+

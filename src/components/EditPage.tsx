@@ -1,4 +1,4 @@
-import { useContext, useEffect, type FormEventHandler, type ReactNode } from 'react';
+import { useContext, useEffect, type FormEventHandler, type KeyboardEvent, type ReactNode } from 'react';
 import { Button, Text, Title } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { UNSAFE_DataRouterContext, useBlocker } from 'react-router';
@@ -79,6 +79,7 @@ export function EditPage({ back, title, description, save, feedback, children, a
           save.onSubmit(event);
           showFirstProblem(event.currentTarget);
         }}
+        onKeyDown={ignoreEnterInFields}
         noValidate
       >
         {content}
@@ -88,6 +89,21 @@ export function EditPage({ back, title, description, save, feedback, children, a
     </>
   );
 }
+
+/**
+ * The browser saves the whole form when Enter is pressed in a one-line field, which closed pages half-done.
+ * Enter only adds a line in a multi-line box or presses a focused button, like Save.
+ */
+function ignoreEnterInFields(event: KeyboardEvent<HTMLFormElement>) {
+  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+  const target = event.target;
+  // Sheets are portaled but their keys still bubble through React; their own forms keep Enter.
+  if (target instanceof HTMLInputElement && target.form === event.currentTarget && !BUTTON_INPUTS.has(target.type)) {
+    event.preventDefault();
+  }
+}
+
+const BUTTON_INPUTS = new Set(['submit', 'button', 'reset', 'image']);
 
 /**
  * A field that fails its check may be far down the page or on another tab, so Save would seem to do nothing.

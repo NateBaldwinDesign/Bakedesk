@@ -461,18 +461,43 @@ describe('orders.save emails the updated invoice (OR-04)', () => {
     expect(sent?.htmlBody).toContain(`${SITE}#/i/${'T'.repeat(32)}`);
   });
 
-  it('sends nothing when the box is off, nothing the customer sees changed, or the invoice was never sent', async () => {
+  it('sends nothing when the box is off or nothing the customer sees changed', async () => {
     const { env, call, orderId } = await sentOrder();
     expect(data(call('orders.save', order({ orderId, lines: [{ goodId: 'choc', qty: 3 }] })), ordersSaveDataSchema).email).toBe('off');
     expect(data(call('orders.save', order({ orderId, lines: [{ goodId: 'choc', qty: 3 }], internalNotes: 'Use the blue box', email: true, siteUrl: SITE })), ordersSaveDataSchema).email).toBe('off');
     expect(env.mailbox).toHaveLength(0);
+  });
 
-    const fresh = await shop();
-    const saved = data(fresh.call('orders.save', order()), ordersSaveDataSchema);
-    fresh.env.tabs.updateCells('Orders', 0, { invoice_sent_at: '' });
-    const edit = order({ orderId: saved.orderId, dueDate: '2026-12-11', email: true, siteUrl: SITE });
-    expect(data(fresh.call('orders.save', edit), ordersSaveDataSchema).email).toBe('off');
-    expect(fresh.env.mailbox).toHaveLength(0);
+  it('emails added items even when the invoice was never sent (ORDER-EMAIL-01)', async () => {
+    const { env, call } = await shop();
+    const saved = data(call('orders.save', order()), ordersSaveDataSchema);
+    env.tabs.updateCells('Orders', 0, { invoice_sent_at: '' });
+    const edit = order({ orderId: saved.orderId, lines: [{ goodId: 'choc', qty: 2 }, { goodId: 'cake', qty: 1 }], email: true, siteUrl: SITE });
+    expect(data(call('orders.save', edit), ordersSaveDataSchema).email).toBe('sent');
+    expect(env.mailbox.at(-1)?.body).toContain('Added: 1 × Layer Cake');
+  });
+});
+
+describe('orders.save emails a new order (ORDER-EMAIL-01)', () => {
+  const SITE = 'https://baker.github.io/Bakedesk/';
+
+  it('sends the same Order received email as the storefront, with a link to the order', async () => {
+    const { env, call } = await shop();
+    const saved = data(call('orders.save', order({ email: true, siteUrl: SITE })), ordersSaveDataSchema);
+    expect(saved).toMatchObject({ saved: true, email: 'sent' });
+    const [sent] = env.mailbox;
+    expect(sent?.to).toBe('ada@example.com');
+    expect(sent?.subject).toMatch(/Order received 2026-0001$/);
+    expect(sent?.body).toContain('Item: 2 × Chocolate Chip');
+    expect(sent?.htmlBody).toContain(`${SITE}#/i/${env.tabs.readRows('Orders')[0]?.invoice_token}`);
+  });
+
+  it('sends nothing when the baker turns it off, and says when there is no address', async () => {
+    const { env, call } = await shop();
+    expect(data(call('orders.save', order()), ordersSaveDataSchema).email).toBe('off');
+    const noAddress = order({ customer: { name: 'Ada', email: '', phone: '' }, email: true, siteUrl: SITE });
+    expect(data(call('orders.save', noAddress), ordersSaveDataSchema).email).toBe('noAddress');
+    expect(env.mailbox).toHaveLength(0);
   });
 });
 

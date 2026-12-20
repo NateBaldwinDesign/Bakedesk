@@ -302,7 +302,10 @@ export const ordersSavePayload = z.object({
   paidMethod: z.enum(PAYMENT_METHODS).default('venmo'),
   /** Save even though the date or an item breaks the shop's rules. */
   override: z.boolean().default(false),
-  /** Editing only: email the customer the updated invoice if anything they see changed (OR-04). */
+  /**
+   * Email the customer: a new order gets the "Order received" email (ORDER-EMAIL-01); an edit gets the updated
+   * invoice if anything they see changed (OR-04).
+   */
   ...emailFields,
 }).refine(needsSiteUrl, SITE_URL_MISSING);
 export type OrdersSavePayload = z.input<typeof ordersSavePayload>;

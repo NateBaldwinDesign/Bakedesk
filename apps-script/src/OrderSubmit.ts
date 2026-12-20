@@ -9,10 +9,10 @@
  * nothing counted against stock.
  */
 import { newlySoldOut } from '../../src/logic/soldOut';
-import { optionProblem, optionVariant, savedOptionItemName } from '../../src/logic/goodOptions';
+import { optionProblem, optionVariant } from '../../src/logic/goodOptions';
 import { paymentDeadline, paymentOverdue, paymentPolicyDays } from '../../src/logic/paymentDeadline';
 import { itemText } from '../../src/logic/printCenter';
-import { isAddOnLine, offeredAddOns } from '../../src/logic/addOns';
+import { offeredAddOns } from '../../src/logic/addOns';
 import type { GoodRecord } from '../../src/logic/goodsContracts';
 import { alertOwner } from './Alerts';
 import { checkDate, checkGood, stockLeft } from '../../src/logic/availability';
@@ -32,7 +32,7 @@ import { bookedOrders, nextOrderNumber, readQuestions, replaceItems, upsertCusto
 import { readRules, shopToday } from './Schedule';
 import { checkoutInvoice } from './Invoice';
 import type { InvoiceData } from '../../src/logic/invoiceContracts';
-import { emailCustomer, orderEmailLook, orderLink, requestReceivedEmail } from './Notify';
+import { sendRequestReceived } from './Notify';
 import { newInvoiceToken } from './Payments';
 import { changeTotalStock } from './Stock';
 import { clearStorefrontCache, readSettings } from './Settings';
@@ -366,18 +366,7 @@ function emailRequestReceived(
     return;
   }
   const settings = readSettings(env);
-  const site = (settings.site_url ?? '').trim();
-  const look = orderEmailLook(env, settings, { is_test: order.test });
-  const content = requestReceivedEmail(look, {
-    customerName: order.name,
-    orderNumber: order.orderNumber,
-    dueDate: order.dueDate,
-    paymentDueDate: order.paymentDueDate,
-    items: order.lines.map((line) => ({ qty: line.qty, text: savedOptionItemName(line.goodName, line.variant), addOn: isAddOnLine(line) })),
-    total: order.total,
-    link: site === '' ? '' : orderLink(site, order.orderToken),
-  });
-  emailCustomer(env, order.email, look, content, `the request-received note for order ${order.orderNumber}`);
+  sendRequestReceived(env, settings, order, (settings.site_url ?? '').trim());
 }
 
 /** Storefront requests (not test orders) from this email in the last 24 hours, counting the one just saved. */

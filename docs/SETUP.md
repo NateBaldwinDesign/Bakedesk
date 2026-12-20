@@ -85,6 +85,10 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 
 **Updating the script later:**
 
+**Manual order emails (script 0.100.0)**
+
+New orders you add can email the customer their Order received email, and BakeDesk asks before any customer email goes out. BakeDesk needs this script version before the admin opens. Follow the same steps as **One-off orders** below, using version 0.100.0.
+
 **One-off orders (script 0.99.0)**
 
 When you add or edit an order, you can choose **No drop (one-off order)** and add any good that isn't Archived, including Hidden and not-for-sale goods. BakeDesk needs this script version before the admin opens.

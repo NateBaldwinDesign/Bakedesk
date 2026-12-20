@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { TextInput } from '@mantine/core';
+import { Textarea, TextInput } from '@mantine/core';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, Link, RouterProvider, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -145,6 +145,21 @@ describe('EditPage', () => {
 
     expect(await screen.findByText('Other page')).toBeInTheDocument();
     expect(screen.queryByText('Leave without saving?')).not.toBeInTheDocument();
+  });
+
+  it('keeps Enter from saving in a one-line field, but not in a multi-line box or on a button', () => {
+    renderWithProviders(
+      <EditPage back={null} title="Notes" save={{ label: 'Save notes', dirty: true, saving: false, onSubmit: vi.fn() }}>
+        <TextInput label="Title" />
+        <Textarea label="Notes" />
+      </EditPage>,
+    );
+    const enter = { key: 'Enter', code: 'Enter' };
+    // fireEvent returns false when the page cancelled what the browser would do (save the form).
+    expect(fireEvent.keyDown(screen.getByLabelText('Title'), enter)).toBe(false);
+    expect(fireEvent.keyDown(screen.getByLabelText('Notes'), enter)).toBe(true);
+    expect(fireEvent.keyDown(screen.getByRole('button', { name: 'Save notes' }), enter)).toBe(true);
+    expect(fireEvent.keyDown(screen.getByLabelText('Title'), { key: 'a' })).toBe(true);
   });
 
   it('has no Save button while loading', () => {
