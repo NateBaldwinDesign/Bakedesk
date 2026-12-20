@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { notifications } from '@mantine/notifications';
 import { renderWithProviders } from '../../../tests/renderWithProviders';
+import { addGoods, closeGoodsPicker, offeredGoods, openGoodsPicker } from '../../../tests/goodsPicker';
 import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/fakeShop';
 import type { SettingsData } from '../../logic/contracts';
 import type { GoodRecord, GoodsData } from '../../logic/goodsContracts';
@@ -72,13 +73,11 @@ describe('FarmstandScreen (FS-02)', () => {
     expect(await screen.findByText(/Nothing on the farmstand yet/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Farmstand' })).toBeInTheDocument();
 
-    const picker = screen.getByRole('combobox', { name: /^Add a good/ });
     // Only Active goods with a set price can go on the farmstand.
-    expect(within(picker).queryByRole('option', { name: 'Custom cake' })).not.toBeInTheDocument();
-    expect(within(picker).queryByRole('option', { name: 'Old scone' })).not.toBeInTheDocument();
-    await userEvent.selectOptions(picker, 'g1');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: /^Add a good/ }), 'g2');
-    expect(within(screen.getByRole('combobox', { name: /^Add a good/ })).queryByRole('option', { name: 'Apple pie' })).not.toBeInTheDocument();
+    await openGoodsPicker(userEvent, 'Add goods');
+    expect(offeredGoods()).toEqual(['Apple pie', 'Sourdough loaf']);
+    await closeGoodsPicker(userEvent);
+    await addGoods(userEvent, ['Apple pie', 'Sourdough loaf']);
 
     await userEvent.click(screen.getAllByRole('radio', { name: 'Coming soon' })[1]!);
     await userEvent.type(screen.getAllByRole('textbox', { name: /^How many/ })[0]!, '6');

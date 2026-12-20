@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { notifications } from '@mantine/notifications';
 import { createMemoryRouter, MemoryRouter, Outlet, Route, RouterProvider, Routes } from 'react-router';
 import { renderWithProviders } from '../../../tests/renderWithProviders';
+import { addGoods, closeGoodsPicker, offeredGoods, openGoodsPicker } from '../../../tests/goodsPicker';
 import { fail, ok, SESSION_TOKEN, sentRequests, stubShop } from '../../../tests/fakeShop';
 import type { SettingsData } from '../../logic/contracts';
 import type { DropsListData } from '../../logic/dropContracts';
@@ -940,11 +941,11 @@ describe('Boxes (BOX-01)', () => {
 
     expect(await screen.findByRole('textbox', { name: /Chocolate chip/ })).toHaveValue('4');
     expect(screen.getByText('Flour, Butter')).toBeInTheDocument();
-    const picker = screen.getByRole('combobox', { name: 'Add a good' });
-    expect(within(picker).queryByRole('option', { name: 'Cookie box' })).not.toBeInTheDocument();
-    expect(within(picker).queryByRole('option', { name: 'Chocolate chip' })).not.toBeInTheDocument();
-    await user.selectOptions(picker, 'Snickerdoodle');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    const picker = await openGoodsPicker(user, 'Add goods');
+    expect(offeredGoods()).not.toContain('Cookie box');
+    expect(picker.getByRole('checkbox', { name: /^Chocolate chip/ })).toBeDisabled();
+    await closeGoodsPicker(user);
+    await addGoods(user, ['Snickerdoodle']);
     expect(screen.getByRole('button', { name: 'Save box' })).toBeDisabled();
     const snickQty = screen.getByRole('textbox', { name: /Snickerdoodle/ });
     await user.clear(snickQty);

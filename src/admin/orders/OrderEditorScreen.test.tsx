@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { notifications } from '@mantine/notifications';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { renderWithProviders } from '../../../tests/renderWithProviders';
+import { addGoods } from '../../../tests/goodsPicker';
 import { fail, ok, SESSION_TOKEN, sentRequests, stubShop, type FakeReply } from '../../../tests/fakeShop';
 import { editorDataSchema, type EditorData, type OrderDetail } from '../../logic/orderContracts';
 import { signedInShop } from '../../../apps-script/src/testEnv';
@@ -123,7 +124,7 @@ describe('OrderEditorScreen', () => {
     renderScreen('/admin/orders/new?drop=d1', { colorScheme, accent: '#2255aa' });
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText(/^Name/, { selector: 'input' }), 'Ada Baker');
-    await user.selectOptions(screen.getByLabelText('Add a good'), 'Chocolate Chip');
+    await addGoods(user, ['Chocolate Chip']);
     expect(screen.getByRole('img', { name: 'Chocolate Chip' })).toHaveAttribute('src', expect.stringContaining('&sz=w200'));
     const option = screen.getByRole('combobox', { name: /Option for Chocolate Chip/ });
     expect(option).toHaveValue('');
@@ -131,7 +132,7 @@ describe('OrderEditorScreen', () => {
     expect(await screen.findByText('Choose an option.')).toBeInTheDocument();
     expect(sentRequests(shop).some((request) => request.action === 'orders.save')).toBe(false);
     await user.selectOptions(option, 'Round');
-    await user.selectOptions(screen.getByLabelText('Add a good'), 'Chocolate Chip');
+    await addGoods(user, ['Chocolate Chip']);
     const second = screen.getAllByRole('combobox', { name: /Option for Chocolate Chip/ })[1]!;
     expect(second).toHaveValue('');
     await user.selectOptions(second, 'Square');
@@ -224,7 +225,7 @@ describe('OrderEditorScreen', () => {
     await user.type(screen.getByLabelText(/^Due date/), '2026-12-01');
     expect(screen.getByText(/sooner than your lead time of 3 days\. You can still save it\./)).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText('Add a good'), 'Chocolate Chip');
+    await addGoods(user, ['Chocolate Chip']);
     const totals = screen.getByRole('region', { name: 'Totals' });
     expect(within(totals).getByText('$19.80')).toBeInTheDocument();
     expect(within(totals).queryByText('Deposit needed')).not.toBeInTheDocument();
@@ -293,7 +294,7 @@ describe('OrderEditorScreen', () => {
     await user.selectOptions(screen.getByLabelText(/^Drop/), 'No drop (one-off order)');
     expect(screen.getByLabelText(/^Due date/)).toHaveValue('');
     await user.type(screen.getByLabelText(/^Due date/), '2026-12-20');
-    await user.selectOptions(screen.getByLabelText('Add a good'), 'Pretzels · Hidden');
+    await addGoods(user, ['Pretzels · Hidden']);
     await user.click(screen.getByRole('switch', { name: /^Email the customer their order/ }));
     await user.click(screen.getByRole('button', { name: 'Save order' }));
     expect(await screen.findByText('Order page')).toBeInTheDocument();
@@ -404,7 +405,7 @@ describe('OrderEditorScreen', () => {
     const user = userEvent.setup();
     expect(await screen.findByRole('heading', { name: 'New order' })).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Cookie size' })).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Add a good'), 'Chocolate Chip');
+    await addGoods(user, ['Chocolate Chip']);
     expect(screen.getByRole('textbox', { name: 'Cookie size' })).toBeInTheDocument();
   });
 
@@ -438,7 +439,7 @@ describe('OrderEditorScreen', () => {
     stubShop({ 'orders.editorData': ok(editorData({ goods: [], problems: ['Goods: row 3 has a price BakeDesk can’t read.'] })), 'drops.list': dropsList });
     renderScreen('/admin/orders/new');
     expect(await screen.findByText('Goods: row 3 has a price BakeDesk can’t read.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Add a good')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add goods: No goods in your Goods tab yet' })).toBeDisabled();
   });
 });
 

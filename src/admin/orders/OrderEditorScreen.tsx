@@ -36,6 +36,11 @@ import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
 import { dropChoices } from '../drops/dropPage';
 import { useDrops } from '../drops/dropsApi';
+import { useGoods } from '../goods/goodsApi';
+import { AddGoodsPicker } from '../goods/GoodsPicker';
+import type { GoodRecord } from '../../logic/goodsContracts';
+import type { PickerGood } from '../goods/pickerFilter';
+import { priceText } from '../goods/goodForm';
 import {
   blankOrder,
   customerSeesChanges,
@@ -356,12 +361,31 @@ function confirmEmail(name: string, address: string, what: string, save: (email:
   });
 }
 
+/** The order's goods as picker rows; the Goods tab list adds tags and search words when it's loaded. A good can be added again for another option. */
+function orderPickerGoods(editor: EditorData, catalog: readonly GoodRecord[]): PickerGood[] {
+  const byId = new Map(catalog.map((good) => [good.goodId, good]));
+  return editor.goods.map((good) => {
+    const full = byId.get(good.goodId);
+    return {
+      goodId: good.goodId,
+      name: goodChoiceLabel(good),
+      detail: priceText(good, formatCents),
+      categoryId: good.categoryId,
+      tagIds: full?.tagIds ?? [],
+      searchText: full ? `${full.description} ${full.allergens}` : '',
+      imageUrl: good.imageUrl ?? '',
+      isBox: good.kind === 'box',
+      added: false,
+    };
+  });
+}
+
 function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const online = useOnline();
   const [warnings, setWarnings] = useState<string[]>([]);
-  const [goodToAdd, setGoodToAdd] = useState<string | null>(null);
+  const catalog = useGoods(shopId);
   // New orders get the Order received email; edits get the updated invoice (OR-04, ORDER-EMAIL-01). On by default.
   const canEmail = order?.status !== 'Canceled';
   const [emailOn, setEmailOn] = useState(true);
@@ -482,10 +506,9 @@ function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormPro
     form.setValues((values) => ({ dropId, dueDate: values.dueDate || (drop?.pickupDate ?? '') }));
   };
 
-  const addGood = (goodId: string | null) => {
+  const addGood = (goodId: string) => {
     const good = findGood(editor, goodId);
     if (good) form.insertListItem('lines', newGoodLine(good));
-    setGoodToAdd(null);
   };
 
   return (
@@ -605,15 +628,14 @@ function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormPro
             )}
             <ItemLines form={form} editor={editor} />
             <Divider />
-            <NativeSelect
-              label="Add a good"
-              disabled={editor.goods.length === 0}
-              data={[
-                { value: '', label: editor.goods.length === 0 ? 'No goods in your Goods tab yet' : 'Choose a good' },
-                ...editor.goods.map((good) => ({ value: good.goodId, label: goodChoiceLabel(good) })),
-              ]}
-              value={goodToAdd ?? ''}
-              onChange={(event) => addGood(event.currentTarget.value || null)}
+            <AddGoodsPicker
+              label="Add goods"
+              title="Add goods to the order"
+              emptyText="No goods in your Goods tab yet"
+              goods={orderPickerGoods(editor, catalog.data?.goods ?? [])}
+              categories={catalog.data?.categories}
+              tags={catalog.data?.tags}
+              onAdd={(goodIds) => goodIds.forEach(addGood)}
             />
             <Button
               variant="light"

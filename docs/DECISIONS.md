@@ -1791,3 +1791,9 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Release:** script 0.100.0; `MIN_SCRIPT_VERSION` 0.100.0, because an older script ignores the new-order email. Paste and deploy a New version; no setup run, Sheet column, permission, package or service.
 - **Date:** 2026-12-17
 
+## D-211 A searchable sheet replaces the long goods dropdowns (GOODS-PICKER-01)
+- **Context:** with hundreds of goods, the plain **Add a good** dropdowns on Farmstand, Drops, Orders, Box contents and the Gallery were hard to scan, especially on a phone.
+- **Owner choices:** one shared picker for all five screens. Tapping **Choose goods** opens a bottom sheet on phones and a centered dialog from tablet width up (D-076). It has a search box (name, description and allergens), category chips (one at a time, with **All**), tag chips (a good must have every picked tag), a count and **Clear filters**. On Farmstand, Drops, Orders and Box contents the baker ticks several goods and taps **Add N goods**; goods already added show ticked, greyed out and "Added", and ticking stops at the screen's limit. The Gallery picks one good and closes. Rows show name and price on phones, plus a small photo on wider screens.
+- **Why not Mantine Select or Combobox:** they would push the admin bundle over its budget (D-039). The picker uses only Drawer, Chip, Checkbox and TextInput, which the admin already loads; admin first load stays under 240 KB.
+- **Unchanged:** which goods each screen offers, every limit and how lines are saved. The order editor still lets a good be added twice (for another option). No script, Sheet, package or service change.
+- **Date:** 2026-12-20

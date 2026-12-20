@@ -1,8 +1,8 @@
 /** A box's contents: which goods go in it and how many of each, plus the ingredients and allergens they bring (BOX-01). */
 import { useEffect, useState } from 'react';
-import { ActionIcon, Alert, Button, Card, Group, NativeSelect, NumberInput, Stack, Text } from '@mantine/core';
+import { ActionIcon, Alert, Button, Card, Group, NumberInput, Stack, Text } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconTrash } from '@tabler/icons-react';
 import { ApiError, friendlyError } from '../../api/client';
 import { useOnline } from '../../components/OfflineBanner';
 import { showSaved } from '../../components/savedToast';
@@ -10,6 +10,9 @@ import { boxAllergens, boxContentsOf, boxIngredientNames } from '../../logic/box
 import { MAX_BOX_LINES, type GoodRecord, type GoodsData } from '../../logic/goodsContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { saveBox, storeGoods } from './goodsApi';
+import { AddGoodsPicker } from './GoodsPicker';
+import { pickerGoods } from './pickerFilter';
+import { formatCents } from '../../components/formatMoney';
 import { GoodSection as Section } from './GoodSection';
 import classes from './GoodEditor.module.css';
 
@@ -32,7 +35,6 @@ function ContentsEditor({ shopId, box, data, onChangedChange }: { shopId: string
   const queryClient = useQueryClient();
   const saved = savedLines(box, data);
   const [lines, setLines] = useState<DraftLine[]>(saved);
-  const [picked, setPicked] = useState('');
   const changed = !sameLines(lines, saved);
   useEffect(() => {
     onChangedChange?.(changed);
@@ -49,16 +51,6 @@ function ContentsEditor({ shopId, box, data, onChangedChange }: { shopId: string
   });
 
   const nameOf = (goodId: string) => data.goods.find((good) => good.goodId === goodId)?.name ?? 'A good no longer in the Sheet';
-  // Boxes can't hold boxes, and archived goods are put away.
-  const choices = data.goods.filter(
-    (good) => good.kind === 'good' && good.status !== 'Archived' && !lines.some((line) => line.goodId === good.goodId),
-  );
-  const full = lines.length >= MAX_BOX_LINES;
-  const add = () => {
-    if (picked === '') return;
-    setLines((current) => [...current, { goodId: picked, qty: 1 }]);
-    setPicked('');
-  };
   const setQty = (index: number, qty: number | string) =>
     setLines((current) => current.map((line, i) => (i === index ? { ...line, qty } : line)));
   const badQty = lines.some((line) => typeof line.qty !== 'number' || line.qty < 1 || !Number.isInteger(line.qty));
@@ -98,24 +90,21 @@ function ContentsEditor({ shopId, box, data, onChangedChange }: { shopId: string
           </Card>
         ))
       )}
-      <Group gap="xs" align="flex-end" wrap="nowrap">
-        <NativeSelect
-          label="Add a good"
-          data={[{ value: '', label: choices.length === 0 ? 'No more goods to add' : 'Choose a good' }, ...choices.map((good) => ({ value: good.goodId, label: good.name }))]}
-          value={picked}
-          onChange={(event) => setPicked(event.currentTarget.value)}
-          disabled={full || choices.length === 0}
-          style={{ flex: 1 }}
-        />
-        <Button variant="light" leftSection={<IconPlus aria-hidden size={18} />} onClick={add} disabled={picked === '' || full} mih={44}>
-          Add
-        </Button>
-      </Group>
-      {full && (
-        <Text size="sm" c="dimmed">
-          A box can hold up to {MAX_BOX_LINES} different goods.
-        </Text>
-      )}
+      <AddGoodsPicker
+        label="Add goods"
+        description="Boxes can’t hold other boxes or archived goods."
+        title={`Add goods to ${box.name || 'the box'}`}
+        goods={pickerGoods(
+          data.goods.filter((good) => good.kind === 'good' && good.status !== 'Archived'),
+          lines.map((line) => line.goodId),
+          formatCents,
+        )}
+        categories={data.categories}
+        tags={data.tags}
+        room={MAX_BOX_LINES - lines.length}
+        roomNote={`A box can hold up to ${MAX_BOX_LINES} different goods.`}
+        onAdd={(goodIds) => setLines((current) => [...current, ...goodIds.map((goodId) => ({ goodId, qty: 1 }))])}
+      />
       {save.isError && (
         <Alert color={STATUS_COLOR.error} title="Couldn’t save the contents">
           <Text size="sm" style={wrap}>

@@ -31,9 +31,11 @@ import {
   FARMSTAND_LOCATION_MAX,
   type FarmstandStatus,
 } from '../../logic/farmstand';
-import type { GoodRecord } from '../../logic/goodsContracts';
+import type { GoodRecord, GoodsData } from '../../logic/goodsContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useGoods } from '../goods/goodsApi';
+import { AddGoodsPicker } from '../goods/GoodsPicker';
+import { pickerGoods } from '../goods/pickerFilter';
 import { ShopFarmstandPhoto } from '../settings/ShopHero';
 import { useInstantSettings, useShopSettings } from '../settings/settingsApi';
 import { useAdminContext } from '../shell/AdminShell';
@@ -166,15 +168,14 @@ function ItemRow({
   );
 }
 
-function FarmstandForm({ shopId, data, goods }: { shopId: string; data: SettingsData; goods: readonly GoodRecord[] }) {
+function FarmstandForm({ shopId, data, catalog }: { shopId: string; data: SettingsData; catalog: GoodsData }) {
+  const { goods } = catalog;
   const form = useForm<FarmstandFormValues>({ initialValues: farmstandFormValues(data.settings, goods) });
   const [problem, setProblem] = useState<string | null>(null);
   const saveSettings = useInstantSettings(shopId);
   const byId = new Map(goods.map((good) => [good.goodId, good]));
   const names = new Map(goods.map((good) => [good.goodId, good.name]));
   const listed = new Set(form.values.items.map((item) => item.goodId));
-  const addable = goods.filter((good) => canFarmstand(good) && !listed.has(good.goodId));
-  const full = form.values.items.length >= FARMSTAND_ITEMS_MAX;
   const closeChoices = CLOSE_TIME_CHOICES.some((choice) => choice.value === form.values.closeTime)
     ? CLOSE_TIME_CHOICES
     : [{ value: form.values.closeTime, label: form.values.closeTime }, ...CLOSE_TIME_CHOICES];
@@ -237,23 +238,16 @@ function FarmstandForm({ shopId, data, goods }: { shopId: string; data: Settings
           {form.values.items.map((item, index) => (
             <ItemRow key={item.goodId} form={form} good={byId.get(item.goodId)} index={index} count={form.values.items.length} />
           ))}
-          <NativeSelect
-            label="Add a good"
-            description={
-              full
-                ? `The farmstand holds up to ${FARMSTAND_ITEMS_MAX} goods.`
-                : 'Active goods with a set price can be on the farmstand.'
-            }
-            data={[
-              { value: '', label: addable.length === 0 ? 'No more goods to add' : 'Choose a good' },
-              ...addable.map((good) => ({ value: good.goodId, label: good.name })),
-            ]}
-            value=""
-            disabled={addable.length === 0 || full}
-            onChange={(event) => {
-              const goodId = event.currentTarget.value;
-              if (goodId) form.insertListItem('items', { goodId, status: 'available', qty: '' });
-            }}
+          <AddGoodsPicker
+            label="Add goods"
+            title="Add goods to the farmstand"
+            description={`Active goods with a set price can be on the farmstand, up to ${FARMSTAND_ITEMS_MAX}.`}
+            goods={pickerGoods(goods.filter(canFarmstand), [...listed], formatCents)}
+            categories={catalog.categories}
+            tags={catalog.tags}
+            room={FARMSTAND_ITEMS_MAX - form.values.items.length}
+            roomNote={`The farmstand holds up to ${FARMSTAND_ITEMS_MAX} goods.`}
+            onAdd={(goodIds) => goodIds.forEach((goodId) => form.insertListItem('items', { goodId, status: 'available', qty: '' }))}
           />
         </Stack>
       </Stack>
@@ -265,7 +259,7 @@ export function FarmstandScreen() {
   const { shopId } = useAdminContext();
   const settings = useShopSettings(shopId);
   const goods = useGoods(shopId);
-  if (settings.data && goods.data) return <FarmstandForm shopId={shopId} data={settings.data} goods={goods.data.goods} />;
+  if (settings.data && goods.data) return <FarmstandForm shopId={shopId} data={settings.data} catalog={goods.data} />;
   const failed = settings.error ?? goods.error;
   return (
     <EditPage back={null} title="Farmstand">

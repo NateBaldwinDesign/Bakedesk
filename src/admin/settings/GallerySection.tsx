@@ -1,6 +1,6 @@
 /** Storefront content > Gallery: 3 to 6 good photos or standalone uploads with captions. */
 import { useRef, useState } from 'react';
-import { ActionIcon, Alert, Badge, Box, Button, Card, Drawer, FileButton, Group, Image, NativeSelect, Radio, Skeleton, Stack, Text, TextInput, Title } from '@mantine/core';
+import { ActionIcon, Alert, Badge, Box, Button, Card, Drawer, FileButton, Group, Image, Radio, Skeleton, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconArrowDown, IconArrowUp, IconPhoto, IconPlus } from '@tabler/icons-react';
 import { ApiError, friendlyError } from '../../api/client';
@@ -12,6 +12,9 @@ import { SheetSave } from '../../components/SheetSave';
 import { GALLERY_CAPTION_MAX, GALLERY_MAX, GALLERY_MIN, type GalleryItem, type GalleryListData } from '../../logic/galleryContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useGoods } from '../goods/goodsApi';
+import { OneGoodPicker } from '../goods/GoodsPicker';
+import { pickerGoods } from '../goods/pickerFilter';
+import { formatCents } from '../../components/formatMoney';
 import { SectionSwitch } from './SectionSwitch';
 import { addGalleryPhoto, galleryKey, removeGalleryPhoto, useGallery } from './galleryApi';
 import { saveQueue } from '../sync/saveQueue';
@@ -74,13 +77,17 @@ function AddPhotoForm({ shopId, onDone }: { shopId: string; onDone: () => void }
       <ContentBusy visible={add.isPending} label="Adding photo" />
       <Stack gap="md">
         {source !== 'standalone' && (
-          <NativeSelect
+          <OneGoodPicker
             label="Good"
+            title="Pick a good"
             description="The photo is named after this good on your storefront."
-            data={[{ value: '', label: goods.isPending ? 'Loading your goods…' : 'Pick a good' }, ...active.map((good) => ({ value: good.goodId, label: good.name }))]}
+            placeholder={goods.isPending ? 'Loading your goods…' : 'Pick a good'}
+            goods={pickerGoods(active, [], formatCents)}
+            categories={goods.data?.categories}
+            tags={goods.data?.tags}
             value={goodId}
-            onChange={(event) => {
-              setGoodId(event.currentTarget.value);
+            onPick={(id) => {
+              setGoodId(id);
               setProblem('');
             }}
             disabled={goods.isPending}

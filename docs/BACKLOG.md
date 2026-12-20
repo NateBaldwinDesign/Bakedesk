@@ -754,6 +754,16 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Human check:** paste and deploy the new script as a New version, refresh BakeDesk. On iPhone in light and dark mode: in a new order, tap Go/return in Name and Quantity (nothing saves) and in Notes (new line). Add an order for yourself with the email on, choose **Send email and save**, and check the email and its link. Edit it, add an item, check the dialog's three choices. In the Sheet's Log tab, look for "Emailed the updated invoice for order …".
 - **Depends on:** none.
 
+### GOODS-PICKER-01 Searchable goods picker with category and tag filters ✅ Done locally
+- **Goal:** find and add goods quickly from hundreds, on phone and desktop, when filling the Farmstand, a Drop, an order, a box or the Gallery.
+- **Spec files:** Section 14; D-039, D-076, D-211.
+- **Skills:** mantine-ui, admin-screen, ios-pwa-check, release-and-report.
+- **Files:** `src/admin/goods/GoodsPicker.tsx`, `GoodsPicker.module.css`, `pickerFilter.ts`; `FarmstandScreen.tsx`, `DropEditorScreen.tsx`, `OrderEditorScreen.tsx`, `BoxContentsTab.tsx`, `GallerySection.tsx`; tests and `tests/goodsPicker.ts`.
+- **Acceptance:** **Choose goods** opens a bottom sheet on phones and a dialog on wider screens; search, a category chip and tag chips narrow the list together and show a count; **Clear filters** resets them; added goods show "Added" and can't be ticked again (except in orders); **Add N goods** adds the ticked goods in order and respects each screen's limit; the Gallery picks one good. Admin bundle stays within budget.
+- **Release:** app only. No script, setup run, migration, permission, package or service.
+- **Human check:** on iPhone in light and dark mode, open Farmstand › **Choose goods**: the sheet fills most of the screen, the keyboard doesn't hide the search box, chips scroll sideways, and **Add N goods** stays reachable. Repeat on a laptop: it's a centered dialog with photos. Try a Drop, a box's contents, a new order and Settings › Gallery.
+- **Depends on:** none.
+
 ### ORDER-ONEOFF-01 One-off orders with any good, in or out of a drop ✅ Done locally
 - **Goal:** the baker can add an order for any good at any time (for example Pretzels, which are Hidden and not in the open drop) with its own due date, in a drop or in no drop.
 - **Spec files:** Section 8; D-190, D-209.

@@ -16,6 +16,7 @@ import {
   toGoodPayload,
   withSavedGood,
 } from './goodForm';
+import { filterPickerGoods, NO_PICKER_FILTER, pickerGoods } from './pickerFilter';
 
 const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   addOnIds: [], kind: 'good',
@@ -208,6 +209,16 @@ describe('goodForm', () => {
     expect(filterGoods(goods, { ...all, categoryId: 'bread' }).map((g) => g.goodId)).toEqual(['g1']);
     expect(filterGoods(goods, { ...all, status: 'Hidden' }).map((g) => g.goodId)).toEqual(['g2']);
     expect(filterGoods(goods, { ...all, sellableOnly: true }).map((g) => g.goodId)).toEqual(['g1']);
+  });
+
+  it('turns goods into picker rows that search the description and allergens', () => {
+    const rows = pickerGoods([good(), good({ goodId: 'g2', name: 'Box', kind: 'box', tagIds: ['gf'] })], ['g2'], formatCents);
+    expect(rows.map((row) => [row.goodId, row.detail, row.isBox, row.added])).toEqual([
+      ['g1', '$12.50 per loaf', false, false],
+      ['g2', '$12.50 per loaf', true, true],
+    ]);
+    expect(filterPickerGoods(rows, { ...NO_PICKER_FILTER, search: 'tangy wheat' }).map((row) => row.goodId)).toEqual(['g1', 'g2']);
+    expect(filterPickerGoods(rows, { ...NO_PICKER_FILTER, tagIds: ['gf'] }).map((row) => row.goodId)).toEqual(['g2']);
   });
 
   it('matches a good’s category by ID, or by a name typed into the Sheet, and drops one that’s gone', () => {

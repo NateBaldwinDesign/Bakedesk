@@ -3,7 +3,7 @@
  * A saved drop's form is its page's Details tab (NAV-DROPS-01).
  */
 import { lazy, Suspense, useState, type ReactNode } from 'react';
-import { ActionIcon, Alert, Box, Button, Card, Group, NativeSelect, SimpleGrid, Skeleton, Stack, Switch, Text, TextInput, Textarea, Title } from '@mantine/core';
+import { ActionIcon, Alert, Box, Button, Card, Group, SimpleGrid, Skeleton, Stack, Switch, Text, TextInput, Textarea, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { modals } from '@mantine/modals';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -14,9 +14,12 @@ import { useOnline } from '../../components/OfflineBanner';
 import { DROP_LIMITS, type DropsListData, type DropsSaveInput } from '../../logic/dropContracts';
 import { dropState } from '../../logic/drops';
 import { adminPaths } from '../../logic/siteLinks';
-import type { GoodRecord } from '../../logic/goodsContracts';
+import type { GoodRecord, GoodsData } from '../../logic/goodsContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useGoods } from '../goods/goodsApi';
+import { AddGoodsPicker } from '../goods/GoodsPicker';
+import { pickerGoods } from '../goods/pickerFilter';
+import { formatCents } from '../../components/formatMoney';
 import { useAdminContext } from '../shell/AdminShell';
 import { dropFormProblem, dropFormValues, dropPayload, newDropValues, staysEnded, type DropFormValues } from './dropForm';
 import { deleteDrop, dropsKey, saveDrop, useDrops } from './dropsApi';
@@ -63,16 +66,17 @@ const canDrop = (good: GoodRecord) => good.kind !== 'addon' && good.status !== '
 function DropForm({
   shopId,
   data,
-  goods,
+  catalog,
   dropId,
   header,
 }: {
   shopId: string;
   data: DropsListData;
-  goods: readonly GoodRecord[];
+  catalog: GoodsData;
   dropId: string;
   header?: ReactNode;
 }) {
+  const { goods } = catalog;
   const online = useOnline();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -146,7 +150,6 @@ function DropForm({
       labels: { confirm: 'End drop', cancel: 'Keep it open' },
       onConfirm: () => submit(true),
     });
-  const addable = goods.filter((good) => canDrop(good) && !form.values.items.some((item) => item.goodId === good.goodId));
   const isOpen = saved !== undefined && dropState(saved, data.today) !== 'closed';
 
   return (
@@ -272,16 +275,16 @@ function DropForm({
               </Card>
             );
           })}
-          <NativeSelect
-            label="Add a good"
-            description="Goods with a set price can be in a drop."
-            data={[{ value: '', label: addable.length === 0 ? 'No more goods to add' : 'Choose a good' }, ...addable.map((good) => ({ value: good.goodId, label: good.name }))]}
-            value=""
-            disabled={addable.length === 0}
-            onChange={(event) => {
-              const goodId = event.currentTarget.value;
-              if (goodId) form.insertListItem('items', { goodId, minQty: '', maxQty: '', qty: '', featured: false });
-            }}
+          <AddGoodsPicker
+            label="Add goods"
+            title="Add goods to the drop"
+            description={`Goods with a set price can be in a drop, up to ${DROP_LIMITS.goods}.`}
+            goods={pickerGoods(goods.filter(canDrop), form.values.items.map((item) => item.goodId), formatCents)}
+            categories={catalog.categories}
+            tags={catalog.tags}
+            room={DROP_LIMITS.goods - form.values.items.length}
+            roomNote={`A drop holds up to ${DROP_LIMITS.goods} goods.`}
+            onAdd={(goodIds) => goodIds.forEach((goodId) => form.insertListItem('items', { goodId, minQty: '', maxQty: '', qty: '', featured: false }))}
           />
         </Stack>
         <Stack gap="lg">
@@ -353,7 +356,7 @@ export function DropEditor({ dropId, header }: { dropId: string; header?: ReactN
         </EditPage>
       );
     }
-    return <DropForm key={dropId} shopId={shopId} data={drops.data} goods={goods.data.goods} dropId={dropId} header={header} />;
+    return <DropForm key={dropId} shopId={shopId} data={drops.data} catalog={goods.data} dropId={dropId} header={header} />;
   }
   const failed = drops.error ?? goods.error;
   return (
