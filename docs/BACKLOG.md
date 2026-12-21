@@ -34,6 +34,17 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### APP-VERSION-01 Give every app deployment an advancing semantic version - done locally
+- **Goal:** identify the installed app in Settings without comparing build IDs.
+- **Spec files:** Sections 0, 0A and 13; D-214.
+- **Skills:** onboarding-docs, release-and-report.
+- **Files:** deployment workflow, Vite version definition, `tools/deployment-version.ts`, focused tests and owner documentation.
+- **Acceptance met:** every new deployment run advances the patch using the workflow counter; retries keep the same version; package major/minor changes are preserved; local builds use the package version; invalid release inputs fail explicitly. The existing build ID, cache-busting and separate script version remain.
+- **Out of scope:** app update timing, UI layout, script releases, packages/services, live deployment and unrelated Farmstand changes.
+- **Verification:** `npm run verify` passed: 194 files, 2,631 tests, typecheck, lint (one existing warning), color/package checks, script/site builds and all bundle budgets. New tests cover version advancement, retries, deliberate releases, invalid/unsafe inputs and the actual production version/build literals.
+- **Human check:** after publishing two new runs, compare Settings > Admin in desktop and iPhone Safari/Home Screen, in light and dark mode. Apply the update before comparing. Committed at the owner's request; no browser/device test, push or live deployment was performed.
+- **Dependencies:** none.
+
 ### PRINT-FIX-01 Bake List split by day without a repeated total; help when the iPhone won't print ✅ Done locally
 - **Goal:** a split Bake List shows each day once with no week-long total, and tapping Print in the Home Screen app never just does nothing.
 - **Spec files:** Sections 9.3 and 9.5; D-050, D-212.

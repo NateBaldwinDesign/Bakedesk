@@ -1805,3 +1805,10 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
   - Print stays `window.print()`. If the print sheet hasn't opened 1.5 seconds after tapping Print (no `beforeprint`) and BakeDesk is running from the Home Screen, a closable warning explains the Apple bug and says to update to iOS 27.3 or later, or print from Safari, or use Download CSV. The same check runs for Print receipt. Browser tabs never show it.
 - **Unchanged:** what each report counts, the Open Orders sheet, `print.css`. No script, Sheet, package or service change.
 - **Date:** 2026-12-21
+
+## D-214 Each app deployment advances its semantic patch version (APP-VERSION-01)
+- **Context:** Settings read `package.json` version `0.1.0` on every deployment. Only the commit build ID changed, making installed releases hard to identify.
+- **Owner choice:** automatically advance the patch on each new deployment; deliberately choose minor/major releases for larger changes.
+- **Implementation:** the existing Verify and deploy workflow passes `github.run_number` as build-only `BAKEDESK_DEPLOYMENT_NUMBER`. Vite sets the app version to the package major/minor and package patch plus that counter. Local builds without the counter retain the package version. Invalid or unsafe numbers fail the build. No new package, service, repository write permission, release tag or automatic commit is needed.
+- **Consequences:** versions increase across new workflow runs, including manual runs of the same commit. Pull requests, failed and canceled runs can leave gaps; retries of one run keep its version. The counter continues across deliberate minor/major bumps; do not reset it or replace the workflow with a new counter. Failed deployments leave the previous version live. The build ID and cache-buster remain; the separately maintained shop script version is unchanged.
+- **Date:** 2026-12-21

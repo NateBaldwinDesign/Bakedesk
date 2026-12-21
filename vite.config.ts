@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { DEFAULT_SHOP_THEME } from './src/theme/generated/defaultTheme.ts';
 import { ROUTE_PATHS } from './src/routePaths.ts';
 import { routePages } from './tools/route-pages.ts';
+import { deploymentVersion } from './tools/deployment-version.ts';
 import { STOREFRONT_TITLE, pageTitle } from './src/siteBrand.ts';
 
 const chromagentic = fileURLToPath(new URL('./vendor/chromagentic/src/index.ts', import.meta.url));
@@ -48,7 +49,7 @@ export default defineConfig({
   base: process.env.VITE_BASE ?? '/',
   define: {
     __APP_NAME__: JSON.stringify(pkg.displayName),
-    __APP_VERSION__: JSON.stringify(pkg.version),
+    __APP_VERSION__: JSON.stringify(deploymentVersion(pkg.version, process.env.BAKEDESK_DEPLOYMENT_NUMBER)),
     // Changes with every deploy, so saved data from an older build is thrown away.
     __APP_BUILD__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'local'),
   },

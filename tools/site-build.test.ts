@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { access, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { DEFAULT_SHOP_THEME } from '../src/theme/generated/defaultTheme';
 import { ROUTE_PATHS } from '../src/routePaths';
 import { decodePng } from './build-icons';
+import { deploymentVersion } from './deployment-version';
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -25,6 +26,7 @@ describe('custom-domain production build', () => {
     const workflow = await readFile(join(root, '.github/workflows/deploy.yml'), 'utf8');
     const base = /^[ \t]+VITE_BASE:[ \t]*([^\r\n]+)$/m.exec(workflow)?.[1]?.trim();
     if (!base) throw new Error('The deployment workflow must specify VITE_BASE.');
+    expect(workflow).toContain('BAKEDESK_DEPLOYMENT_NUMBER: ${{ github.run_number }}');
 
     const outDir = await mkdtemp(join(tmpdir(), 'bakedesk-site-build-'));
     try {
@@ -33,9 +35,27 @@ describe('custom-domain production build', () => {
         'build', '--outDir', outDir, '--emptyOutDir', '--logLevel', 'error',
       ], {
         cwd: root,
-        env: { ...process.env, NODE_ENV: 'production', VITE_BASE: base.replace('${{ github.event.repository.name }}', 'Bakedesk') },
+        env: {
+          ...process.env,
+          NODE_ENV: 'production',
+          VITE_BASE: base.replace('${{ github.event.repository.name }}', 'Bakedesk'),
+          BAKEDESK_DEPLOYMENT_NUMBER: '42',
+          GITHUB_SHA: 'abcdef0123456789abcdef0123456789abcdef0123',
+        },
         timeout: 90_000,
       });
+
+      const pkg = z.object({ version: z.string() }).parse(JSON.parse(await readFile(join(root, 'package.json'), 'utf8')));
+      const scripts = await Promise.all(
+        (await readdir(join(outDir, 'assets')))
+          .filter((name) => name.endsWith('.js'))
+          .map((name) => readFile(join(outDir, 'assets', name), 'utf8')),
+      );
+      const versions = scripts.flatMap((script) =>
+        [...script.matchAll(/["'`](\d+\.\d+\.\d+)["'`]/g)].map((match) => match[1]),
+      );
+      expect(versions).toContain(deploymentVersion(pkg.version, '42'));
+      expect(scripts.some((script) => /["'`]abcdef0["'`]/.test(script))).toBe(true);
 
       const html = await readFile(join(outDir, 'index.html'), 'utf8');
       for (const path of ['', ...ROUTE_PATHS]) {
