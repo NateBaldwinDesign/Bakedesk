@@ -96,7 +96,7 @@ describe('bakeListCsv (Section 9.5)', () => {
     expect(bakeItemText({ name: 'Cake', variant: '' })).toBe('Cake');
   });
 
-  it('lists each day, then the range total', () => {
+  it('lists only the days when split, with no repeated range total', () => {
     const rows = bakeListCsv(list, all);
     expect(rows[0]).toEqual(['Day', 'Item', 'Qty', 'Orders', 'Notes']);
     expect(rows.slice(1)).toEqual([
@@ -104,10 +104,6 @@ describe('bakeListCsv (Section 9.5)', () => {
       ['2026-12-19', 'Snickerdoodle Cookies', '1', '1', ''],
       ['2026-12-19', 'Sourdough Loaf, Flavor: Plain', '1', '1', ''],
       ['2026-12-20', 'Sourdough Loaf, Flavor: Rosemary', '6', '1', ''],
-      ['Total', 'Chocolate Chip Cookies', '3', '2', ''],
-      ['Total', 'Snickerdoodle Cookies', '1', '1', ''],
-      ['Total', 'Sourdough Loaf, Flavor: Plain', '1', '1', ''],
-      ['Total', 'Sourdough Loaf, Flavor: Rosemary', '6', '1', ''],
     ]);
   });
 
@@ -120,7 +116,7 @@ describe('bakeListCsv (Section 9.5)', () => {
 
   it('joins item notes', () => {
     const withNotes = { days: [], boxes: [], total: [{ ...list.total[0]!, notes: ['Extra crispy', 'No nuts'] }] };
-    expect(bakeListCsv(withNotes, all)[1]?.at(-1)).toBe('Extra crispy; No nuts');
+    expect(bakeListCsv(withNotes, { ...all, splitByDay: false })[1]?.at(-1)).toBe('Extra crispy; No nuts');
   });
 
   it('lists boxes to pack after the bake rows, with what goes in each', () => {
@@ -129,6 +125,8 @@ describe('bakeListCsv (Section 9.5)', () => {
     expect(boxContentsText(box)).toBe('3 × Tuxedo Cookies, 2 × Grinch Cookies');
     expect(bakeListCsv(withBox, all).slice(1)).toEqual([
       ['2026-12-19', 'Pack Cookie Box (3 × Tuxedo Cookies, 2 × Grinch Cookies)', '2', '1', ''],
+    ]);
+    expect(bakeListCsv(withBox, { ...all, splitByDay: false }).slice(1)).toEqual([
       ['Total', 'Pack Cookie Box (3 × Tuxedo Cookies, 2 × Grinch Cookies)', '2', '1', ''],
     ]);
   });

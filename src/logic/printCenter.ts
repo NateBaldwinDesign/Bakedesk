@@ -116,7 +116,7 @@ export const bakeItemText = (row: Pick<BakeListRow, 'name' | 'variant'>) => (row
 /** What goes in one box: "3 × Tuxedo Cookies, 2 × Grinch Cookies". */
 export const boxContentsText = (box: Pick<BoxToPack, 'contents'>) => box.contents.map((item) => `${item.qty} × ${item.name}`).join(', ');
 
-/** The Bake List as spreadsheet rows, header first: each day when split, then the range total. */
+/** The Bake List as spreadsheet rows, header first: each day when split, else the range total. */
 export function bakeListCsv(list: BakeList, options: BakeListOptions): string[][] {
   const header = [
     'Day',
@@ -136,8 +136,8 @@ export function bakeListCsv(list: BakeList, options: BakeListOptions): string[][
     ...rows.map((item) => row(day, item)),
     ...boxes.map((box) => row(day, box)),
   ];
-  const days = options.splitByDay ? list.days.flatMap((day) => rowsFor(day.date, day.rows, day.boxes)) : [];
-  return [header, ...days, ...rowsFor('Total', list.total, list.boxes)];
+  if (options.splitByDay) return [header, ...list.days.flatMap((day) => rowsFor(day.date, day.rows, day.boxes))];
+  return [header, ...rowsFor('Total', list.total, list.boxes)];
 }
 
 /** Rows as CSV text. Cells that a spreadsheet would run as a formula get an apostrophe first. */

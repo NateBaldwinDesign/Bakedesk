@@ -142,6 +142,17 @@ describe('PrintScreen: Open Orders sheet (P4-T01)', () => {
     expect(text?.split('\r\n')[0]).toBe('Due date,Due time,Order,Customer,Phone,Items,Details,Fulfillment,Status,Balance due');
   });
 
+  it('explains when the Home Screen app does not open the print sheet (PRINT-FIX-01)', async () => {
+    stubShop({ 'reports.orders': ok({ orders, problems: [] }), ping: PING });
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({ matches: query === '(display-mode: standalone)', media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList);
+    vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    renderScreen();
+    await sheet();
+    await userEvent.click(screen.getByRole('button', { name: 'Print' }));
+    expect(await screen.findByText('Your iPhone didn’t open the print sheet', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByText(/or use Download CSV\.$/)).toBeInTheDocument();
+  });
+
   it('says so when no orders are due, and turns off Print', async () => {
     stubShop({ 'reports.orders': ok({ orders: [], problems: [] }), ping: PING });
     renderScreen('/admin/print');
@@ -212,7 +223,7 @@ const rowText = (paper: HTMLElement, name: string) =>
     .map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent));
 
 describe('PrintScreen: Bake List (P4-T01)', () => {
-  it.each(['light', 'dark'] as const)('splits the range by day, then totals it, in %s mode', async (colorScheme) => {
+  it.each(['light', 'dark'] as const)('splits the range by day with no repeated total, in %s mode', async (colorScheme) => {
     stubShop({ 'reports.orders': ok({ orders, problems: [] }), 'goods.list': ok(goodsList), ping: PING });
     renderScreen(undefined, { colorScheme, accent: '#2255aa' });
     await sheet();
@@ -220,15 +231,9 @@ describe('PrintScreen: Bake List (P4-T01)', () => {
     const paper = await bakeSheet();
     expect(within(paper).getByText('Sat, Dec 19')).toBeInTheDocument();
     expect(within(paper).getByText('Sun, Dec 20')).toBeInTheDocument();
-    expect(within(paper).getByText('Total for Sat, Dec 19 – Sun, Dec 20')).toBeInTheDocument();
-    expect(rowText(paper, 'Chocolate Chip Cookies')).toEqual([
-      ['Chocolate Chip Cookies', '3', '2'],
-      ['Chocolate Chip Cookies', '3', '2'],
-    ]);
-    expect(rowText(paper, 'Sourdough Loaf, Flavor: Rosemary')).toEqual([
-      ['Sourdough Loaf, Flavor: Rosemary', '6', '1'],
-      ['Sourdough Loaf, Flavor: Rosemary', '6', '1'],
-    ]);
+    expect(within(paper).queryByText(/^Total for/)).not.toBeInTheDocument();
+    expect(rowText(paper, 'Chocolate Chip Cookies')).toEqual([['Chocolate Chip Cookies', '3', '2']]);
+    expect(rowText(paper, 'Sourdough Loaf, Flavor: Rosemary')).toEqual([['Sourdough Loaf, Flavor: Rosemary', '6', '1']]);
     expect(within(paper).getAllByRole('row')[0]?.textContent).toBe('ItemQtyOrders');
     expect(screen.queryByRole('switch', { name: 'Pieces' })).not.toBeInTheDocument();
     expect(screen.queryByRole('article', { name: 'Open Orders sheet' })).not.toBeInTheDocument();
@@ -295,7 +300,8 @@ describe('PrintScreen: Bake List (P4-T01)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Download CSV' }));
     const text = await createUrl.mock.calls[0]?.[0].text();
     expect(text?.split('\r\n')[0]).toBe('Day,Item,Qty,Orders');
-    expect(text).toContain('Total,Chocolate Chip Cookies,3,2');
+    expect(text).toContain('2026-12-19,Chocolate Chip Cookies,3,2');
+    expect(text).not.toContain('Total,');
   });
 
   it('says so when nothing is due', async () => {

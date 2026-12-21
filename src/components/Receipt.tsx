@@ -8,6 +8,7 @@ import { Button, Text, Title } from '@mantine/core';
 import { groupOrderLines } from '../logic/addOns';
 import { longDate } from './dates/formatDate';
 import { formatCents } from './formatMoney';
+import { PrintSheetHelp, usePrintSheet } from './PrintSheet';
 import '../styles/print.css';
 
 export interface ReceiptData {
@@ -120,6 +121,7 @@ function Receipt({ receipt, printedOn }: { receipt: ReceiptData; printedOn: stri
 export function PrintReceipt({ label, receipt }: { label: string; receipt: ReceiptData }) {
   const [requests, setRequests] = useState(0);
   const asked = requests > 0;
+  const { print, blocked, dismiss } = usePrintSheet();
 
   useEffect(() => {
     if (!asked) return undefined;
@@ -128,8 +130,8 @@ export function PrintReceipt({ label, receipt }: { label: string; receipt: Recei
   }, [asked]);
 
   useEffect(() => {
-    if (requests > 0) window.print();
-  }, [requests]);
+    if (requests > 0) print();
+  }, [requests, print]);
 
   const printedOn = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   return (
@@ -137,6 +139,7 @@ export function PrintReceipt({ label, receipt }: { label: string; receipt: Recei
       <Button variant="light" w="fit-content" onClick={() => setRequests((count) => count + 1)}>
         {label}
       </Button>
+      {blocked && <PrintSheetHelp onClose={dismiss} />}
       {asked && createPortal(<Receipt receipt={receipt} printedOn={printedOn} />, document.body)}
     </>
   );

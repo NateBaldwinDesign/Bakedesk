@@ -9,6 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { ApiError, friendlyError, ping } from '../../api/client';
 import { useOnline } from '../../components/OfflineBanner';
+import { PrintSheetHelp, usePrintSheet } from '../../components/PrintSheet';
 import { shortDate, todayDate } from '../../components/dates/formatDate';
 import {
   bakeListCsv,
@@ -66,6 +67,7 @@ function dropRange(drop: PrintDrop, orders: readonly { dueDate: string }[] | und
 export function PrintScreen({ drop }: { drop?: PrintDrop } = {}) {
   const { shopId } = useAdminContext();
   const online = useOnline();
+  const printSheet = usePrintSheet();
   const [params] = useSearchParams();
   const linked = isDate(params.get('from')) ? { from: params.get('from') ?? '', to: params.get('to') ?? '' } : null;
   const today = todayDate();
@@ -170,7 +172,7 @@ export function PrintScreen({ drop }: { drop?: PrintDrop } = {}) {
         </SimpleGrid>
 
         <Group gap="sm">
-          <Button leftSection={<IconPrinter aria-hidden size={20} />} onClick={() => window.print()} disabled={!hasRows}>
+          <Button leftSection={<IconPrinter aria-hidden size={20} />} onClick={printSheet.print} disabled={!hasRows}>
             Print
           </Button>
           <Button
@@ -182,6 +184,7 @@ export function PrintScreen({ drop }: { drop?: PrintDrop } = {}) {
             Download CSV
           </Button>
         </Group>
+        {printSheet.blocked && <PrintSheetHelp onClose={printSheet.dismiss} extra="use Download CSV" />}
 
         {orders.isError && !orders.data && (
           <Alert color={STATUS_COLOR.error} title="Couldn’t load your orders">
@@ -232,7 +235,6 @@ export function PrintScreen({ drop }: { drop?: PrintDrop } = {}) {
           options={bakeOptions}
           shopName={shopName}
           summary={summary}
-          rangeText={dates}
           printedAt={printedText(new Date())}
           dayText={shortDate}
         />

@@ -34,6 +34,16 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 
 ## Done
 
+### PRINT-FIX-01 Bake List split by day without a repeated total; help when the iPhone won't print ✅ Done locally
+- **Goal:** a split Bake List shows each day once with no week-long total, and tapping Print in the Home Screen app never just does nothing.
+- **Spec files:** Sections 9.3 and 9.5; D-050, D-212.
+- **Skills:** print-report, shared-logic-tdd, mantine-ui, ios-pwa-check, release-and-report.
+- **Files:** `src/logic/printCenter.ts`, `src/admin/print/BakeListSheet.tsx`, `PrintScreen.tsx`, `src/components/PrintSheet.tsx` (new), `src/components/Receipt.tsx`; tests; `docs/BUILD_PLAN.md`.
+- **Acceptance:** Split by day on lists only the days in the bake rows, Boxes to pack and CSV; off lists only the total. In the Home Screen app, if the print sheet doesn't open, a warning explains the iOS 27.0 to 27.2 bug and what to do; it never shows in a browser tab or when the sheet opens.
+- **Release:** app only. No script, setup run, migration, permission, package or service.
+- **Human check:** on iPhone, check Settings › General › About › iOS Version. In the Home Screen app tap Print on Bake & print and Print receipt on an order: iOS 27.0 to 27.2 shows the warning; 27.3 or later opens the print sheet. Open a drop's Bake List for a week with Split by day on: only the due days show, no "Total for". Check light and dark mode.
+- **Depends on:** none.
+
 ### SF-LOADER-01 Friendly farm-and-bakery loading messages - done
 - **Goal:** storefront visitors see welcoming shop copy instead of technical app-update wording.
 - **Spec files:** Sections 10, 11 and 14; D-123, D-172.

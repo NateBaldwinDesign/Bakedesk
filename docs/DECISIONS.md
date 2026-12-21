@@ -366,7 +366,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:**
   - A "Report" switch at the top of the Print tab picks Open Orders or Bake List. Dates and the Include requests and Include complete switches are shared.
   - The Bake List uses the same orders as the Open Orders sheet plus the existing `goods.list` reply (unit, pieces per unit and category order), so the shop script doesn't change. Goods load only when the Bake List is open. The totals come from `bakeList()` in `src/logic/reports.ts`.
-  - Split by day is on by default and only shows when the dates cover more than one day. When it's on, each day is followed by "Total for" the whole range. Order count and Pieces start on; Item notes start off.
+  - Split by day is on by default and only shows when the dates cover more than one day. When it's on, each day is followed by "Total for" the whole range. (Replaced by D-212: a split list shows only the days.) Order count and Pieces start on; Item notes start off.
   - Quantity and unit are separate columns ("6 | loaf"), so the list never needs to guess plurals.
   - The Bake List prints in portrait. Its CSV has a Day column: the date for each day's rows and "Total" for the range total.
 - **Consequences:** Script stays at 0.16.0. The admin first load is unchanged. The owner checks printing on the iPhone.
@@ -1797,3 +1797,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Why not Mantine Select or Combobox:** they would push the admin bundle over its budget (D-039). The picker uses only Drawer, Chip, Checkbox and TextInput, which the admin already loads; admin first load stays under 240 KB.
 - **Unchanged:** which goods each screen offers, every limit and how lines are saved. The order editor still lets a good be added twice (for another option). No script, Sheet, package or service change.
 - **Date:** 2026-12-20
+
+## D-212 A split Bake List shows only the days; the app explains when the iPhone won't print (PRINT-FIX-01)
+- **Context:** with Split by day on, the Bake List added "Total for" the whole range after the days (D-050). For a drop due on one day but printed for a week, every quantity showed twice. Separately, Print did nothing in the Home Screen app on the owner's iPhone while it still worked on a computer. The app code hadn't changed. iOS 27.0 to 27.2 ignore `window.print()` in Home Screen apps: no print sheet, no error, no `beforeprint` event (WebKit bug 327504, https://bugs.webkit.org/show_bug.cgi?id=327504). A public test reports it fixed in iOS 27.3 (https://tips.ojapp.app/en/ios-pwa-window-print-2/).
+- **Owner choices:**
+  - Split by day on: the Bake List, its Boxes to pack table and its CSV list only the days, with no range total. Off: only the range total, as before.
+  - Print stays `window.print()`. If the print sheet hasn't opened 1.5 seconds after tapping Print (no `beforeprint`) and BakeDesk is running from the Home Screen, a closable warning explains the Apple bug and says to update to iOS 27.3 or later, or print from Safari, or use Download CSV. The same check runs for Print receipt. Browser tabs never show it.
+- **Unchanged:** what each report counts, the Open Orders sheet, `print.css`. No script, Sheet, package or service change.
+- **Date:** 2026-12-21

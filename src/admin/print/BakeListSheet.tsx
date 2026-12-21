@@ -1,4 +1,7 @@
-/** The Bake List: the same component is the on-screen preview and the printout (plan Section 9.3). */
+/**
+ * The Bake List: the same component is the on-screen preview and the printout (plan Section 9.3).
+ * Split by day lists each day only; otherwise one total for the dates (PRINT-FIX-01).
+ */
 import { Table, Text, Title } from '@mantine/core';
 import { bakeItemText, boxContentsText, type BakeListOptions } from '../../logic/printCenter';
 import type { BakeList, BakeListRow, BoxToPack } from '../../logic/reports';
@@ -9,8 +12,6 @@ interface Props {
   shopName: string;
   /** Dates and statuses, in words. */
   summary: string;
-  /** The dates, in words, for the total's heading. */
-  rangeText: string;
   printedAt: string;
   /** Day headings in words. */
   dayText: (date: string) => string;
@@ -64,9 +65,8 @@ function Head({ first, options }: { first: string; options: BakeListOptions }) {
   );
 }
 
-export function BakeListSheet({ list, options, shopName, summary, rangeText, printedAt, dayText }: Props) {
+export function BakeListSheet({ list, options, shopName, summary, printedAt, dayText }: Props) {
   const columns = 2 + (options.orderCount ? 1 : 0);
-  const totalHeading = options.splitByDay ? `Total for ${rangeText}` : null;
   return (
     <article className="bd-paper" aria-label="Bake List">
       <header className="bd-report-header">
@@ -88,11 +88,13 @@ export function BakeListSheet({ list, options, shopName, summary, rangeText, pri
             <div className="bd-report-scroll">
               <Table className="bd-report bd-report-narrow" aria-label="To bake">
                 <Head first="Item" options={options} />
-                {options.splitByDay &&
+                {options.splitByDay ? (
                   list.days
                     .filter((day) => day.rows.length > 0)
-                    .map((day) => <Section key={day.date} heading={dayText(day.date)} rows={day.rows} options={options} columns={columns} />)}
-                <Section heading={totalHeading} rows={list.total} options={options} columns={columns} />
+                    .map((day) => <Section key={day.date} heading={dayText(day.date)} rows={day.rows} options={options} columns={columns} />)
+                ) : (
+                  <Section heading={null} rows={list.total} options={options} columns={columns} />
+                )}
               </Table>
             </div>
           )}
@@ -104,11 +106,13 @@ export function BakeListSheet({ list, options, shopName, summary, rangeText, pri
               <Text size="sm">Fill these from the baked goods above. Their goods are already counted in the list.</Text>
               <Table className="bd-report bd-report-narrow" aria-label="Boxes to pack">
                 <Head first="Box" options={options} />
-                {options.splitByDay &&
+                {options.splitByDay ? (
                   list.days
                     .filter((day) => day.boxes.length > 0)
-                    .map((day) => <Section key={day.date} heading={dayText(day.date)} rows={day.boxes} options={options} columns={columns} />)}
-                <Section heading={totalHeading} rows={list.boxes} options={options} columns={columns} />
+                    .map((day) => <Section key={day.date} heading={dayText(day.date)} rows={day.boxes} options={options} columns={columns} />)
+                ) : (
+                  <Section heading={null} rows={list.boxes} options={options} columns={columns} />
+                )}
               </Table>
             </section>
           )}

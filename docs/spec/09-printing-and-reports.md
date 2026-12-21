@@ -22,7 +22,7 @@
 
 ### 9.3 Bake List (production summary)
 
-**Filters:** the same date presets and statuses; 'Split by day' (on by default when the range spans more than one day, always followed by a range total); toggles to show order count per item and item notes.
+**Filters:** the same date presets and statuses; 'Split by day' (on by default when the range spans more than one day; when on, each day is listed with no range total, and when off, only the range total shows, D-212); toggles to show order count per item and item notes.
 
 **Aggregation:** group lines by good plus normalized variant (trimmed, collapsed spaces, case-insensitive); custom one-off lines group by lowercase name. Add-ons get their own rows like goods. Sum quantities and show just the number ordered (no unit or pieces column, D-207). A box is packed, not baked: it never gets a bake row; each good inside it adds `boxes x qty in each box` to that good's Qty, with a note like 'Includes 6 for boxes'. A separate **Boxes to pack** table at the bottom lists each box, how many to fill and what goes in one box (split by day like the bake rows). Sort by category order, then name, then variant. Omit anything with a zero total.
 
@@ -48,7 +48,8 @@ Goods: Chocolate Chip Cookies ($18 per dozen, 12 pieces per dozen), Snickerdoodl
 **Expected, range 2026-12-19 to 2026-12-20, default statuses:**
 
 - **Open Orders sheet:** three rows in this order: A, B, C. All balances $0.00. Footer: 3 orders, $0.00 balance due.
-- **Bake List, split by day:** Sat Dec 19: Chocolate Chip Cookies 3 (2 orders); Snickerdoodle Cookies 1 (1 order); Sourdough Loaf, Plain, 1 (1 order). Sun Dec 20: Sourdough Loaf, Rosemary, 6 (1 order). Range total: Chocolate Chip 3; Snickerdoodle 1; Sourdough Plain 1; Sourdough Rosemary 6.
+- **Bake List, split by day:** Sat Dec 19: Chocolate Chip Cookies 3 (2 orders); Snickerdoodle Cookies 1 (1 order); Sourdough Loaf, Plain, 1 (1 order). Sun Dec 20: Sourdough Loaf, Rosemary, 6 (1 order). No range total after the days.
+- **Bake List, not split:** Chocolate Chip 3; Snickerdoodle 1; Sourdough Plain 1; Sourdough Rosemary 6.
 - **Old 'include Requests' input:** ignored; D never appears in production and Snickerdoodle remains 1.
 - **Never included by default:** E (canceled) and F (outside the range and Complete).
 

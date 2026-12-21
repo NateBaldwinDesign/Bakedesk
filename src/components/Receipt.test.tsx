@@ -67,6 +67,14 @@ describe('PrintReceipt', () => {
     expect(within(paper).getByText('Paid in full')).toBeInTheDocument();
   });
 
+  it('explains when the Home Screen app does not open the print sheet (PRINT-FIX-01)', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({ matches: query === '(display-mode: standalone)', media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList);
+    vi.spyOn(window, 'print').mockImplementation(() => {});
+    renderWithProviders(<PrintReceipt label="Print receipt" receipt={receipt()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Print receipt' }));
+    expect(await screen.findByText('Your iPhone didn’t open the print sheet', {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+
   it('takes the print class off the page when it goes away', async () => {
     vi.spyOn(window, 'print').mockImplementation(() => {});
     const view = renderWithProviders(<PrintReceipt label="Print receipt" receipt={receipt()} />);
