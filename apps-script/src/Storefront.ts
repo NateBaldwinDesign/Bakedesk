@@ -1,6 +1,13 @@
 /** The public storefront (plan Section 10.1, P5-T01): everything customers see, kept in the script cache for a minute. */
 import { z } from 'zod';
-import { canFarmstand, parseFarmstandItems } from '../../src/logic/farmstand';
+import {
+  canFarmstand,
+  isFarmstandOpen,
+  noticeIconFor,
+  NOTICE_REASONS,
+  parseFarmstandItems,
+  type NoticeReason,
+} from '../../src/logic/farmstand';
 import { photoUrlFor as photoUrl } from '../../src/logic/drive';
 import { shopHeader } from '../../src/logic/headerLogo';
 import { heroIconsOf } from '../../src/logic/heroIcons';
@@ -248,11 +255,30 @@ function publicDrops(
   ];
 }
 
+/** A closed notice still running at `now` (FS-NOTICE-01); null when there is none. */
+function farmstandNotice(settings: Record<string, string>, now: Date): PublicFarmstand['notice'] {
+  const until = (settings.farmstand_notice_until ?? '').trim();
+  const reason = (settings.farmstand_notice_reason ?? '').trim();
+  if (!isFarmstandOpen(until, now) || !(NOTICE_REASONS as readonly string[]).includes(reason)) return null;
+  const known = reason as NoticeReason;
+  return {
+    reason: known,
+    icon: noticeIconFor(known, (settings.farmstand_notice_icon ?? '').trim()),
+    message: (settings.farmstand_notice_message ?? '').trim(),
+    until,
+  };
+}
+
 /**
  * The farmstand (FS-01): the baker's goods in their order, skipping any that are no longer Active with a set price.
  * Null when the section is off or nothing is left to show. Bought in person only, so nothing here is orderable.
  */
-function publicFarmstand(settings: Record<string, string>, rows: readonly GoodRecord[], extras: GoodExtras): PublicFarmstand | null {
+function publicFarmstand(
+  settings: Record<string, string>,
+  rows: readonly GoodRecord[],
+  extras: GoodExtras,
+  now: Date,
+): PublicFarmstand | null {
   if (!notOff(settings.section_farmstand_on)) return null;
   const usable = new Map(rows.filter(canFarmstand).map((good) => [good.goodId, good]));
   const items = parseFarmstandItems(settings.farmstand_goods_json).flatMap((item) => {
@@ -263,6 +289,7 @@ function publicFarmstand(settings: Record<string, string>, rows: readonly GoodRe
   if (items.length === 0) return null;
   return {
     openUntil: (settings.farmstand_open_until ?? '').trim(),
+    notice: farmstandNotice(settings, now),
     location: (settings.farmstand_location ?? '').trim(),
     photoUrl: photoUrl(settings.farmstand_photo_file_id),
     items,
@@ -325,7 +352,7 @@ function buildStorefront(env: ShopEnv, test: boolean): StorefrontData {
   const goods = withBoxes(sold, extras, (good) => startsLater(good, today));
   const inDrops = new Map(rows.filter((good) => good.status !== 'Archived').map((good) => [good.goodId, good]));
   const shownDrops = publicDrops(env, drops, inDrops, today, extras, settings, test);
-  const farmstand = publicFarmstand(settings, rows, extras);
+  const farmstand = publicFarmstand(settings, rows, extras, env.now());
   const used = new Set(
     [...goods, ...shownDrops.flatMap((drop) => drop.goods), ...(farmstand?.items.map((item) => item.good) ?? [])].flatMap((good) => [
       ...good.tagIds,

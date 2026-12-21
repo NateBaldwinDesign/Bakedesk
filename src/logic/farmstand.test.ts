@@ -4,7 +4,13 @@ import {
   closeTimeOf,
   CLOSE_TIME_CHOICES,
   clockLabel,
+  dateIn,
+  endOfDayIn,
   farmstandBannerText,
+  farmstandNoticeBannerText,
+  noticeClosedText,
+  noticeIconFor,
+  noticeProblem,
   farmstandItemNote,
   isFarmstandOpen,
   openUntilFor,
@@ -137,5 +143,50 @@ describe('canFarmstand', () => {
     expect(canFarmstand({ status: 'Hidden', priceType: 'fixed', price: 500 })).toBe(false);
     expect(canFarmstand({ status: 'Active', priceType: 'variable', price: 500 })).toBe(false);
     expect(canFarmstand({ status: 'Active', priceType: 'fixed', price: null })).toBe(false);
+  });
+});
+
+describe('closed notice (FS-NOTICE-01)', () => {
+  const zone = 'America/Denver';
+  // 9:00 AM Monday, December 21, in Denver.
+  const now = new Date('2026-12-21T16:00:00Z');
+
+  it('ends at 11:59:59 PM on its last day in the shop’s time zone', () => {
+    expect(dateIn(now, zone)).toBe('2026-12-21');
+    expect(dateIn(new Date('2026-12-22T05:00:00Z'), zone)).toBe('2026-12-21');
+    expect(endOfDayIn('2026-12-21', zone).toISOString()).toBe('2026-12-22T06:59:59.000Z');
+    expect(endOfDayIn('2026-07-04', zone).toISOString()).toBe('2026-07-05T05:59:59.000Z');
+  });
+
+  it('says today, tomorrow, a weekday or a date', () => {
+    const through = (date: string) => endOfDayIn(date, zone).toISOString();
+    expect(noticeClosedText(through('2026-12-21'), now, zone)).toBe('Closed today');
+    expect(noticeClosedText(through('2026-12-22'), now, zone)).toBe('Closed through tomorrow');
+    expect(noticeClosedText(through('2026-12-24'), now, zone)).toBe('Closed through Thu');
+    expect(noticeClosedText(through('2027-01-04'), now, zone)).toBe('Closed through Mon, Jan 4');
+  });
+
+  it('puts the reason in the banner, except for Other', () => {
+    const until = endOfDayIn('2026-12-21', zone).toISOString();
+    expect(farmstandNoticeBannerText({ reason: 'wind', until }, now, zone)).toBe('Farmstand closed today: too windy');
+    expect(farmstandNoticeBannerText({ reason: 'away', until: endOfDayIn('2026-12-23', zone).toISOString() }, now, zone)).toBe(
+      'Farmstand closed through Wed: we’re away',
+    );
+    expect(farmstandNoticeBannerText({ reason: 'other', until }, now, zone)).toBe('Farmstand closed today');
+  });
+
+  it('uses each reason’s own icon, and the baker’s pick for Other', () => {
+    expect(noticeIconFor('rain', 'heart')).toBe('rain');
+    expect(noticeIconFor('other', 'heart')).toBe('heart');
+    expect(noticeIconFor('other', 'nonsense')).toBe('alert');
+  });
+
+  it('checks the message and the last day', () => {
+    const ok = { reason: 'wind', message: '', through: '2026-12-21' };
+    expect(noticeProblem(ok, '2026-12-21')).toBeNull();
+    expect(noticeProblem({ ...ok, reason: 'other' }, '2026-12-21')).toContain('short message');
+    expect(noticeProblem({ ...ok, message: 'x'.repeat(141) }, '2026-12-21')).toContain('140 characters');
+    expect(noticeProblem({ ...ok, through: '2026-12-20' }, '2026-12-21')).toContain('today or a later day');
+    expect(noticeProblem({ ...ok, through: '2027-03-01' }, '2026-12-21')).toContain('within 60 days');
   });
 });

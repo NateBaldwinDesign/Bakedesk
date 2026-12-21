@@ -177,3 +177,69 @@ describe('visible sections (VIS-01)', () => {
     expect(save({ section_menu_on: 'maybe' }).ok).toBe(false);
   });
 });
+
+describe('farmstand.setNotice (FS-NOTICE-01)', () => {
+  // The test clock: 5:00 AM in Denver on November 30.
+  const today = '2026-11-30';
+
+  it('needs the owner to be signed in', async () => {
+    const { env } = await shop();
+    const payload = { reason: 'wind', through: today };
+    const reply = handleRequest(JSON.stringify({ action: 'farmstand.setNotice', payload }), env);
+    expect(reply).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED' } });
+  });
+
+  it('closes the farmstand through the end of the chosen day and shows the notice to customers', async () => {
+    const { env, call, setting, save, visit } = await shop();
+    expect(save({ farmstand_goods_json: items([{ goodId: 'g1', status: 'available', qty: null }]) }).ok).toBe(true);
+    expect(call('farmstand.setOpen', { open: true }).ok).toBe(true);
+    env.cache.put(STOREFRONT_CACHE_KEY, '{}', 60);
+
+    const reply = call('farmstand.setNotice', { reason: 'wind', icon: 'heart', message: '  =Gusts   to 40 mph ', through: today });
+    expect(reply.ok).toBe(true);
+    expect(setting('farmstand_open_until')).toBe('');
+    expect(setting('farmstand_notice_until')).toBe('2026-12-01T06:59:59.000Z');
+    expect(setting('farmstand_notice_icon')).toBe('wind');
+    expect(setting('farmstand_notice_message')).toBe("'=Gusts to 40 mph");
+    expect(env.cache.get(STOREFRONT_CACHE_KEY)).toBeNull();
+    expect(visit().farmstand?.notice).toMatchObject({ reason: 'wind', icon: 'wind', until: '2026-12-01T06:59:59.000Z' });
+
+    env.clock.now = new Date('2026-12-01T07:00:00Z');
+    env.cache.remove(STOREFRONT_CACHE_KEY);
+    expect(visit().farmstand?.notice).toBeNull();
+  });
+
+  it('keeps the baker’s icon for Other, extends, and ends early', async () => {
+    const { call, setting } = await shop();
+    expect(call('farmstand.setNotice', { reason: 'other', icon: 'heart', message: 'Family wedding', through: today }).ok).toBe(true);
+    expect(setting('farmstand_notice_icon')).toBe('heart');
+    expect(call('farmstand.setNotice', { reason: 'other', icon: 'heart', message: 'Family wedding', through: '2026-12-02' }).ok).toBe(
+      true,
+    );
+    expect(setting('farmstand_notice_until')).toBe('2026-12-03T06:59:59.000Z');
+    expect(call('farmstand.setNotice', { end: true }).ok).toBe(true);
+    expect(setting('farmstand_notice_until')).toBe('');
+    expect(setting('farmstand_notice_reason')).toBe('');
+  });
+
+  it('ends the notice when the farmstand opens', async () => {
+    const { call, setting } = await shop();
+    expect(call('farmstand.setNotice', { reason: 'rain', through: today }).ok).toBe(true);
+    expect(call('farmstand.setOpen', { open: true }).ok).toBe(true);
+    expect(setting('farmstand_notice_until')).toBe('');
+  });
+
+  it('refuses a past day, Other without a message, unknown reasons, and edits through settings.save', async () => {
+    const { call, setting, save } = await shop();
+    const message = (payload: unknown) => {
+      const reply = call('farmstand.setNotice', payload);
+      return reply.ok ? 'saved' : reply.error.message;
+    };
+    expect(message({ reason: 'wind', through: '2026-11-29' })).toContain('today or a later day');
+    expect(message({ reason: 'other', through: today })).toContain('short message');
+    expect(message({ reason: 'hail', through: today })).not.toBe('saved');
+    const sneaky = save({ farmstand_notice_until: '2099-01-01T00:00:00Z' });
+    expect(sneaky.ok ? 'saved' : sneaky.error.message).toContain('farmstand_notice_until is set by BakeDesk itself');
+    expect(setting('farmstand_notice_until')).toBe('');
+  });
+});

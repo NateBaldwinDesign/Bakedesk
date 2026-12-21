@@ -693,6 +693,15 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Human check:** on iPhone in light and dark, open and close the farmstand and check the strip; open a drop and check the badge.
 - **Depends on:** FS-03.
 
+### FS-NOTICE-01 Closed notice for weather or an event ✅ Done
+- **Goal:** when the farmstand has to close for wind, rain or an event, the baker says why and customers see it on the storefront.
+- **Spec files:** D-213, D-155, D-157.
+- **Skills:** shared-logic-tdd, apps-script-endpoint, admin-screen, mantine-ui, storefront-and-invoice, security-review, release-and-report.
+- **Files:** `src/logic/farmstandStatus.ts`, `farmstand.ts`, `storefrontContracts.ts`, `schema.ts`, `actionKinds.ts`; `apps-script/src/Farmstand.ts`, `Storefront.ts`, `Settings.ts`, `Main.ts`; `src/components/FarmstandNoticeIcon.tsx`; `src/admin/farmstand/NoticeSheet.tsx`, `FarmstandScreen.tsx`, `farmstandApi.ts`; `src/storefront/Storefront.tsx`, `Farmstand.tsx`; tests.
+- **Acceptance:** **Close for weather or an event** on the Farmstand tab opens a sheet with a reason (Too windy, Rain, Storms, Snow or ice, Weather, An event, We’re away, Other with its own icon), an optional message (140 characters; needed for Other) and **Closed through** (today up to 60 days ahead). Saving closes the farmstand. The banner says "Farmstand closed today: too windy" and the Farmstand section shows the icon, "Closed today: Too windy" and the message. The notice ends by itself after its last day, or with **End notice** or Open. **Extend or change** picks a later day. Script 0.101.0, now the minimum.
+- **Human check:** on iPhone in light and dark, set a Too windy notice, check the storefront banner and section, then end it.
+- **Depends on:** FS-03, BANNER-02.
+
 ### FS-03 Farmstand on the storefront ✅ Done
 - **Goal:** customers see what's at the farmstand, after the Menu, marked **Buy in person only**.
 - **Spec files:** D-155.

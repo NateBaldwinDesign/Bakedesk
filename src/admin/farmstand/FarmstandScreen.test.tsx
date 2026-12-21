@@ -9,6 +9,7 @@ import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/
 import type { SettingsData } from '../../logic/contracts';
 import type { GoodRecord, GoodsData } from '../../logic/goodsContracts';
 import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
+import { dateIn, endOfDayIn } from '../../logic/farmstand';
 import { saveSessionToken } from '../auth/session';
 import { saveQueue } from '../sync/saveQueue';
 import { FarmstandScreen } from './FarmstandScreen';
@@ -136,6 +137,66 @@ describe('FarmstandScreen (FS-02)', () => {
     // Opening doesn't count as an unsaved change to the form.
     expect(screen.getByRole('button', { name: 'Save farmstand' })).toBeInTheDocument();
     expect(screen.queryByText(/unsaved/i)).not.toBeInTheDocument();
+  });
+
+  it.each(['light', 'dark'] as const)('closes the farmstand for weather with a reason and message, then ends it (FS-NOTICE-01, %s mode)', async (colorScheme) => {
+    const today = dateIn(new Date(), 'America/Denver');
+    const shop = stubShop({
+      'settings.get': ok(settings({ farmstand_open_until: new Date(Date.now() + 3_600_000).toISOString() })),
+      'goods.list': ok(goods),
+      'farmstand.setNotice': ok(settings()),
+    });
+    renderScreen({ colorScheme, accent: '#2255AA' });
+    const card = await screen.findByRole('region', { name: 'Open or closed' });
+    await userEvent.click(within(card).getByRole('button', { name: 'Close for weather or an event' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Close for weather or an event' });
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Rain' }));
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Message' }), 'Too wet to keep the bread dry');
+    expect(within(sheet).getByLabelText('Closed through')).toHaveValue(today);
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close the farmstand' }));
+
+    await waitFor(() =>
+      expect(payloadOf(shop, 'farmstand.setNotice')).toEqual({ reason: 'rain', icon: 'rain', message: 'Too wet to keep the bread dry', through: today }),
+    );
+    expect(await within(card).findByText('Closed')).toBeInTheDocument();
+    const notice = within(card).getByRole('group', { name: 'Closed notice' });
+    expect(within(notice).getByText('Closed today: Rain')).toBeInTheDocument();
+    expect(within(notice).getByText('Too wet to keep the bread dry')).toBeInTheDocument();
+
+    await userEvent.click(within(card).getByRole('button', { name: 'End notice' }));
+    await waitFor(() => expect(sentRequests(shop).some((r) => r.action === 'farmstand.setNotice' && 'end' in (r.payload as object))).toBe(true));
+    expect(within(card).queryByRole('group', { name: 'Closed notice' })).toBeNull();
+  });
+
+  it('asks for a message and lets the baker pick an icon for Other, and extends a running notice (FS-NOTICE-01)', async () => {
+    const today = dateIn(new Date(), 'America/Denver');
+    const notice = {
+      farmstand_notice_until: endOfDayIn(today, 'America/Denver').toISOString(),
+      farmstand_notice_reason: 'away',
+      farmstand_notice_icon: 'away',
+      farmstand_notice_message: '',
+    };
+    const shop = stubShop({ 'settings.get': ok(settings(notice)), 'goods.list': ok(goods), 'farmstand.setNotice': ok(settings()) });
+    renderScreen();
+    const card = await screen.findByRole('region', { name: 'Open or closed' });
+    expect(within(card).getByText('Closed today: We’re away')).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: 'Extend or change' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Change the closed notice' });
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Other' }));
+    await userEvent.click(within(sheet).getByRole('radio', { name: 'Heart' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Save notice' }));
+    expect(await within(sheet).findByText('Add a short message saying why it’s closed.')).toBeInTheDocument();
+    expect(payloadOf(shop, 'farmstand.setNotice')).toBeUndefined();
+
+    const later = new Date(Date.parse(`${today}T12:00:00Z`) + 2 * 86_400_000).toISOString().slice(0, 10);
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Message' }), 'Family wedding');
+    const through = within(sheet).getByLabelText('Closed through');
+    await userEvent.clear(through);
+    await userEvent.type(through, later);
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Save notice' }));
+    await waitFor(() =>
+      expect(payloadOf(shop, 'farmstand.setNotice')).toEqual({ reason: 'other', icon: 'heart', message: 'Family wedding', through: later }),
+    );
   });
 
   it('says when the farmstand is hidden on the storefront', async () => {

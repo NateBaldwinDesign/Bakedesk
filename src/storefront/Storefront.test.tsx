@@ -1595,6 +1595,7 @@ describe('Farmstand on the storefront (FS-03)', () => {
     const data = fullShop();
     data.farmstand = {
       openUntil,
+      notice: null,
       location: 'End of the driveway, 12 Mill Rd',
       photoUrl: 'https://example.com/stand.jpg',
       items: [
@@ -1680,6 +1681,7 @@ describe('Farmstand on the storefront (FS-03)', () => {
     view.unmount();
     show(standShop(new Date(Date.now() - 60_000).toISOString()));
     expect(await screen.findByText('Closed right now. Come back soon!')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Farmstand' })).not.toHaveAttribute('data-notice');
   });
 
   it('marks each good sold out, coming soon or how many are left, all bought in person only', async () => {
@@ -1824,6 +1826,34 @@ describe('Farmstand on the storefront (FS-03)', () => {
     expect(banner).toHaveAttribute('data-open', 'false');
     await userEvent.click(within(banner).getByRole('button', { name: 'Farmstand is closed, come back soon!' }));
     expect(scrollIntoView.mock.contexts.at(-1)).toBe(screen.getByRole('region', { name: 'Farmstand' }));
+  });
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('says why it is closed while a closed notice is on, (FS-NOTICE-01, %s mode)', async (colorScheme, accent) => {
+    const tonight = new Date();
+    tonight.setHours(23, 59, 59, 0);
+    const data = standShop('');
+    data.farmstand!.notice = { reason: 'wind', icon: 'wind', message: 'Gusts up to 40 mph, stay safe!', until: tonight.toISOString() };
+    show(data, { colorScheme, accent });
+    const banner = await screen.findByRole('status', { name: 'Farmstand' });
+    expect(banner).toHaveTextContent('Farmstand closed today: too windy');
+    expect(banner).toHaveAttribute('data-open', 'false');
+    expect(banner.querySelector('svg')).toHaveClass('tabler-icon-wind');
+    const stand = screen.getByRole('region', { name: 'Farmstand' });
+    expect(await within(stand).findByText('Closed today: Too windy')).toBeInTheDocument();
+    expect(within(stand).getByText('Gusts up to 40 mph, stay safe!')).toBeInTheDocument();
+    expect(banner).toHaveAttribute('data-notice', 'true');
+    expect(within(stand).getByText('Closed today: Too windy').closest('[data-notice]')).not.toBeNull();
+  });
+
+  it('goes back to the usual closed words once a closed notice has ended (FS-NOTICE-01)', async () => {
+    const data = standShop('');
+    data.farmstand!.notice = { reason: 'rain', icon: 'rain', message: '', until: new Date(Date.now() - 1000).toISOString() };
+    show(data);
+    expect(await screen.findByRole('status', { name: 'Farmstand' })).toHaveTextContent('Farmstand is closed, come back soon!');
+    expect(await screen.findByText('Closed right now. Come back soon!')).toBeInTheDocument();
   });
 
   it('leaves the farmstand, its link and its icon out when the shop sends none', async () => {

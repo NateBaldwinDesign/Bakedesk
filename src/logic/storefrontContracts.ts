@@ -3,7 +3,7 @@
  * carries only what customers may see: never internal notes, recipes, payment handles or other customers.
  */
 import { heroIconsSchema } from './heroIcons';
-import { FARMSTAND_STATUSES } from './farmstandStatus';
+import { FARMSTAND_STATUSES, NOTICE_ICONS, NOTICE_REASONS } from './farmstandStatus';
 import { z } from 'zod';
 import type { DateProblem } from './availability';
 import { shopThemeSchema } from './contracts';
@@ -176,6 +176,19 @@ export type StorefrontSections = z.infer<typeof storefrontSectionsSchema>;
 export const publicFarmstandSchema = z.object({
   /** ISO time it closes itself; blank when closed. */
   openUntil: z.string().default(''),
+  /**
+   * Closed for weather or an event (FS-NOTICE-01), until `until` by the device clock; null when there's no notice.
+   * Unknown reasons or icons from a newer shop script fall back instead of breaking the page.
+   */
+  notice: z
+    .object({
+      reason: z.enum(NOTICE_REASONS).catch('other'),
+      icon: z.enum(NOTICE_ICONS).catch('alert'),
+      message: z.string().default(''),
+      until: z.string(),
+    })
+    .nullable()
+    .default(null),
   location: z.string().default(''),
   photoUrl: z.string().default(''),
   items: z.array(

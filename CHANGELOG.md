@@ -1,5 +1,10 @@
 # Changelog
 
+## Shop script 0.101.0 and site update
+
+- **Closed notice for the farmstand.** On the Farmstand tab, **Close for weather or an event** lets you pick a reason (Too windy, Rain, Storms, Snow or ice, Weather, An event, We’re away or Other with your own icon), add a short message and choose the last day it's closed. The storefront banner turns a soft warning color and says, for example, "Farmstand closed today: too windy", and the Farmstand section shows the reason and your message in a box with the same tint. It ends by itself after the last day; **End notice** or Open ends it sooner, and **Extend or change** picks a later day (FS-NOTICE-01, D-213).
+- Follow **Farmstand closed notice (script 0.101.0)** in `docs/SETUP.md`: paste, save and redeploy as a **New version**. No setup run, new permission, package or service. The minimum script is now 0.101.0, so BakeDesk asks for this update before it opens the admin.
+
 ## Shop script 0.100.0 and site update
 
 - **Enter no longer saves.** On admin pages with a Save button, Enter (or Go on iPhone) in a one-line field does nothing. It still adds a line in a notes box, and still presses Save when Save is selected.

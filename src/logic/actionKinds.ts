@@ -30,6 +30,7 @@ export const ADMIN_ACTION_KINDS: Readonly<Record<string, ActionKind>> = {
   'settings.uploadFarmstandPhoto': 'storefront',
   'settings.removeFarmstandPhoto': 'storefront',
   'farmstand.setOpen': 'storefront',
+  'farmstand.setNotice': 'storefront',
   'alerts.save': 'change',
   'alerts.test': 'none',
   'calendar.get': 'read',

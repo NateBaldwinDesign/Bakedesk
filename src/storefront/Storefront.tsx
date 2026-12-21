@@ -18,7 +18,8 @@ import {
 } from '@mantine/core';
 import { useNetwork } from '@mantine/hooks';
 import { IconBuildingStore } from '@tabler/icons-react';
-import { farmstandBannerText } from '../logic/farmstandStatus';
+import { farmstandBannerText, farmstandNoticeBannerText, type FarmstandNotice } from '../logic/farmstandStatus';
+import { FarmstandNoticeIcon } from '../components/FarmstandNoticeIcon';
 import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
 import type { PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
@@ -146,18 +147,22 @@ function Prose({ children, lead = false }: { children: string; lead?: boolean })
 
 /**
  * The farmstand banner (K4, BANNER-02, D-157): a strip across the very top of the page that scrolls away with it
- * (D-098) and only says whether the farmstand is open. Tapping it jumps down to the farmstand, unless an open drop
- * hides the farmstand section (SF-DROP-FARMSTAND-01).
+ * (D-098) and only says whether the farmstand is open, and why it's closed while a closed notice is on (FS-NOTICE-01).
+ * Tapping it jumps down to the farmstand, unless an open drop hides the farmstand section (SF-DROP-FARMSTAND-01).
  */
-function FarmstandBanner({ open, linked }: { open: boolean; linked: boolean }) {
+function FarmstandBanner({ open, notice, linked }: { open: boolean; notice: FarmstandNotice | null; linked: boolean }) {
   const content = (
     <>
-      <IconBuildingStore size={18} stroke={1.75} aria-hidden="true" className={classes.stripIcon} />
-      <span className={classes.stripText}>{farmstandBannerText(open)}</span>
+      {notice ? (
+        <FarmstandNoticeIcon icon={notice.icon} size={18} className={classes.stripIcon} />
+      ) : (
+        <IconBuildingStore size={18} stroke={1.75} aria-hidden="true" className={classes.stripIcon} />
+      )}
+      <span className={classes.stripText}>{notice ? farmstandNoticeBannerText(notice, new Date()) : farmstandBannerText(open)}</span>
     </>
   );
   return (
-    <div className={classes.strip} data-open={open} role="status" aria-label="Farmstand">
+    <div className={classes.strip} data-open={open} data-notice={notice ? true : undefined} role="status" aria-label="Farmstand">
       <div className={classes.inner}>
         {linked ? (
           <UnstyledButton className={classes.stripButton} onClick={() => jumpTo(SECTION_IDS.farmstand)}>
@@ -527,6 +532,9 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const sheet = useGoodSheet();
   useTrackViewItem(data, sheet.shown);
   const farmstandOpen = useFarmstandOpen(data?.farmstand?.openUntil ?? '');
+  const notice = data?.farmstand?.notice ?? null;
+  const noticeOn = useFarmstandOpen(notice?.until ?? '');
+  const farmstandNotice = !farmstandOpen && noticeOn ? notice : null;
   const testLinkGone = useTestMode().expired;
 
   if (isPending) {
@@ -687,7 +695,11 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
         }
       >
         <Suspense fallback={null}>
-          <FarmstandBody farmstand={farmstand} open={farmstandOpen} categories={data.categories} tags={data.tags} />
+          <FarmstandBody
+            farmstand={farmstand}
+            open={farmstandOpen}
+            notice={farmstandNotice}
+            categories={data.categories} tags={data.tags} />
         </Suspense>
       </Section>
     ),
@@ -731,7 +743,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
 
   return (
     <DecorSides.Provider value={decorSides(shownDecor, aboutFirst)}>
-      {data.farmstand !== null && <FarmstandBanner open={farmstandOpen} linked={farmstand !== null} />}
+      {data.farmstand !== null && <FarmstandBanner open={farmstandOpen} notice={farmstandNotice} linked={farmstand !== null} />}
       <StoreHeader
         name={shop.name}
         {...brandOf(shop)}

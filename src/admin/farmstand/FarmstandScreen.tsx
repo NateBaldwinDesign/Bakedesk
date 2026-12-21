@@ -29,6 +29,8 @@ import {
   CLOSE_TIME_CHOICES,
   FARMSTAND_ITEMS_MAX,
   FARMSTAND_LOCATION_MAX,
+  NOTICE_REASON_LABEL,
+  noticeClosedText,
   type FarmstandStatus,
 } from '../../logic/farmstand';
 import type { GoodRecord, GoodsData } from '../../logic/goodsContracts';
@@ -39,7 +41,9 @@ import { pickerGoods } from '../goods/pickerFilter';
 import { ShopFarmstandPhoto } from '../settings/ShopHero';
 import { useInstantSettings, useShopSettings } from '../settings/settingsApi';
 import { useAdminContext } from '../shell/AdminShell';
-import { useFarmstandOpen } from './farmstandApi';
+import { useFarmstandNotice, useFarmstandOpen } from './farmstandApi';
+import { NoticeSheet } from './NoticeSheet';
+import { FarmstandNoticeIcon } from '../../components/FarmstandNoticeIcon';
 import {
   farmstandFormProblem,
   farmstandFormValues,
@@ -59,6 +63,9 @@ const STATUS_CHOICES: { value: FarmstandStatus; label: string }[] = [
 /** Open or closed right now, with the big button that changes it. Saves at once, apart from the form. */
 function OpenCard({ shopId }: { shopId: string }) {
   const stand = useFarmstandOpen(shopId);
+  const closure = useFarmstandNotice(shopId);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const { notice } = closure;
   return (
     <Card component="section" aria-label="Open or closed">
       <Stack gap="md">
@@ -74,18 +81,58 @@ function OpenCard({ shopId }: { shopId: string }) {
               ? 'Your farmstand is hidden on your storefront. Turn on Show on storefront below so customers can see it.'
               : stand.open
                 ? 'Your storefront says the farmstand is open. It closes itself at the time shown.'
-                : 'Your storefront says the farmstand is closed.'}
+                : notice
+                  ? 'Your storefront says why the farmstand is closed. The notice ends by itself after its last day.'
+                  : 'Your storefront says the farmstand is closed.'}
           </Text>
         </Stack>
-        <Button
-          variant={stand.open ? 'default' : 'filled'}
-          onClick={() => stand.setOpen(!stand.open)}
-          disabled={!stand.ready}
-          style={{ alignSelf: 'flex-start' }}
-        >
-          {stand.open ? 'Close the farmstand' : 'Open the farmstand'}
-        </Button>
+        {notice && (
+          <Group gap="sm" wrap="nowrap" align="flex-start" aria-label="Closed notice" role="group">
+            <FarmstandNoticeIcon icon={notice.icon} />
+            <Stack gap={2} style={{ minWidth: 0 }}>
+              <Text fw={600} style={wrap}>
+                {noticeClosedText(notice.until, new Date(), closure.timezone)}
+                {notice.reason === 'other' ? '' : `: ${NOTICE_REASON_LABEL[notice.reason]}`}
+              </Text>
+              {notice.message && <Text style={wrap}>{notice.message}</Text>}
+            </Stack>
+          </Group>
+        )}
+        <Group gap="sm">
+          <Button
+            variant={stand.open ? 'default' : 'filled'}
+            onClick={() => stand.setOpen(!stand.open)}
+            disabled={!stand.ready}
+          >
+            {stand.open ? 'Close the farmstand' : 'Open the farmstand'}
+          </Button>
+          {notice ? (
+            <>
+              <Button variant="light" size="compact-sm" mih={44} onClick={() => setSheetOpen(true)}>
+                Extend or change
+              </Button>
+              <Button variant="subtle" size="compact-sm" mih={44} onClick={closure.endNotice}>
+                End notice
+              </Button>
+            </>
+          ) : (
+            <Button variant="light" size="compact-sm" mih={44} onClick={() => setSheetOpen(true)} disabled={!stand.ready}>
+              Close for weather or an event
+            </Button>
+          )}
+        </Group>
       </Stack>
+      <NoticeSheet
+        opened={sheetOpen}
+        notice={notice}
+        today={closure.today}
+        through={closure.through}
+        onSave={(input) => {
+          closure.setNotice(input);
+          setSheetOpen(false);
+        }}
+        onClose={() => setSheetOpen(false)}
+      />
     </Card>
   );
 }

@@ -97,6 +97,10 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 
 **Updating the script later:**
 
+**Farmstand closed notice (script 0.101.0)**
+
+On the Farmstand tab, **Close for weather or an event** tells customers why the farmstand is closed, for example Too windy, until a day you pick. BakeDesk needs this script version before the admin opens. Follow the same steps as **One-off orders** below, using version 0.101.0. No setup run is needed.
+
 **Manual order emails (script 0.100.0)**
 
 New orders you add can email the customer their Order received email, and BakeDesk asks before any customer email goes out. BakeDesk needs this script version before the admin opens. Follow the same steps as **One-off orders** below, using version 0.100.0.

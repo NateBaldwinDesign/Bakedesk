@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 
-import { FARMSTAND_STATUSES, type FarmstandStatus } from './farmstandStatus';
+import { FARMSTAND_STATUSES, NOTICE_ICONS, NOTICE_REASONS, type FarmstandStatus } from './farmstandStatus';
 
 export * from './farmstandStatus';
 
@@ -47,6 +47,38 @@ export function parseFarmstandItems(text: string | undefined): FarmstandItem[] {
 /** `farmstand.setOpen` (FS-01): the script works out when it closes itself; the app never sends a time. */
 export const farmstandSetOpenPayload = z.object({ open: z.boolean() });
 export type FarmstandSetOpenInput = z.infer<typeof farmstandSetOpenPayload>;
+
+/** Longest closed notice message, and the furthest ahead a notice can run (FS-NOTICE-01). */
+export const NOTICE_MESSAGE_MAX = 140;
+export const NOTICE_DAYS_MAX = 60;
+
+/**
+ * `farmstand.setNotice` (FS-NOTICE-01): close the farmstand for weather or an event, through the end of `through` in
+ * the shop's time zone, or `{ end: true }` to end the notice early. The script works out the end time.
+ */
+export const farmstandSetNoticePayload = z.union([
+  z.object({ end: z.literal(true) }),
+  z.object({
+    reason: z.enum(NOTICE_REASONS),
+    icon: z.enum(NOTICE_ICONS).optional(),
+    message: z.string().max(NOTICE_MESSAGE_MAX * 2).default(''),
+    through: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  }),
+]);
+export type FarmstandSetNoticeInput = z.infer<typeof farmstandSetNoticePayload>;
+
+/** What's wrong with a closed notice, in plain English, or null. `today` is the shop's date. */
+export function noticeProblem(
+  input: { reason: string; message: string; through: string },
+  today: string,
+): string | null {
+  const message = input.message.trim();
+  if (message.length > NOTICE_MESSAGE_MAX) return `Keep the message to ${NOTICE_MESSAGE_MAX} characters or fewer.`;
+  if (input.reason === 'other' && message === '') return 'Add a short message saying why it’s closed.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.through) || input.through < today) return 'Pick today or a later day.';
+  if (input.through > addDays(today, NOTICE_DAYS_MAX)) return `Pick a day within ${NOTICE_DAYS_MAX} days.`;
+  return null;
+}
 
 const CLOSE_TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -91,13 +123,34 @@ function wallClock(format: Intl.DateTimeFormat, at: number): number {
   return Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'), part('second'));
 }
 
-/** The instant the zone's clock reads the given time on the day `now` falls on there. */
-function sameDayAt(format: Intl.DateTimeFormat, now: Date, hour: number, minute: number, second: number): Date {
-  const today = new Date(wallClock(format, now.getTime()));
-  const wanted = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), hour, minute, second);
+/** The instant the zone's clock reads `wanted` (a wall clock time written as if it were UTC). */
+function zoneInstant(format: Intl.DateTimeFormat, wanted: number): Date {
   let guess = wanted - (wallClock(format, wanted) - wanted);
   guess = wanted - (wallClock(format, guess) - guess);
   return new Date(guess);
+}
+
+/** The instant the zone's clock reads the given time on the day `now` falls on there. */
+function sameDayAt(format: Intl.DateTimeFormat, now: Date, hour: number, minute: number, second: number): Date {
+  const today = new Date(wallClock(format, now.getTime()));
+  return zoneInstant(format, Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), hour, minute, second));
+}
+
+/** The date `now` falls on in the zone, like 2026-12-21. */
+export function dateIn(now: Date, timezone: string): string {
+  return new Date(wallClock(zoneFormat(timezone), now.getTime())).toISOString().slice(0, 10);
+}
+
+/** 11:59:59 PM on `date` (YYYY-MM-DD) in the zone: when a closed notice for that day ends. */
+export function endOfDayIn(date: string, timezone: string): Date {
+  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
+  return zoneInstant(zoneFormat(timezone), Date.UTC(year, month - 1, day, 23, 59, 59));
+}
+
+/** `date` plus some days, as YYYY-MM-DD. */
+export function addDays(date: string, days: number): string {
+  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
 /**

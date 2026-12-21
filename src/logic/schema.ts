@@ -223,6 +223,11 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('farmstand_location'),
     own('farmstand_photo_file_id'),
     own('farmstand_goods_json', '[]'),
+    /** A closed notice (FS-NOTICE-01): when it ends (ISO; blank is none), its reason, icon and short message. */
+    own('farmstand_notice_until'),
+    own('farmstand_notice_reason'),
+    own('farmstand_notice_icon'),
+    own('farmstand_notice_message'),
     own('script_version', scriptVersion),
     own('schema_version', String(SCHEMA_VERSION)),
   ];

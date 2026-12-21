@@ -1,6 +1,14 @@
-import { Badge, Box, Group, Text } from '@mantine/core';
+import { Badge, Box, Group, Stack, Text } from '@mantine/core';
 import { IconBuildingStore, IconMapPin } from '@tabler/icons-react';
-import { clockLabel, farmstandItemNote, type FarmstandNote } from '../logic/farmstand';
+import {
+  clockLabel,
+  farmstandItemNote,
+  NOTICE_REASON_LABEL,
+  noticeClosedText,
+  type FarmstandNote,
+  type FarmstandNotice,
+} from '../logic/farmstand';
+import { FarmstandNoticeIcon } from '../components/FarmstandNoticeIcon';
 import type { PublicFarmstand, StorefrontData } from '../logic/storefrontContracts';
 import { GoodCard, useGoodLink } from './GoodCard';
 import { iconKindOf } from './goodLabels';
@@ -30,11 +38,14 @@ export function farmstandStatusText(open: boolean, openUntil: string): string {
 export default function FarmstandBody({
   farmstand,
   open,
+  notice = null,
   categories,
   tags,
 }: {
   farmstand: PublicFarmstand;
   open: boolean;
+  /** A closed notice still running by this device's clock (FS-NOTICE-01). */
+  notice?: FarmstandNotice | null;
   categories: StorefrontData['categories'];
   tags: StorefrontData['tags'];
 }) {
@@ -47,12 +58,25 @@ export default function FarmstandBody({
   const shown = farmstand.items.filter((item) => matchingIds.has(item.good.goodId));
   return (
     <>
-      <Group gap="xs" wrap="nowrap" align="flex-start">
-        <IconBuildingStore size={22} aria-hidden="true" className={classes.farmstandIcon} />
-        <Text fw={600} className={classes.wrap}>
-          {farmstandStatusText(open, farmstand.openUntil)}
-        </Text>
-      </Group>
+      {notice ? (
+        <Group gap="xs" wrap="nowrap" align="flex-start" className={classes.farmstandNotice} data-notice>
+          <FarmstandNoticeIcon icon={notice.icon} className={classes.farmstandIcon} />
+          <Stack gap={2} style={{ minWidth: 0 }}>
+            <Text fw={600} className={classes.wrap}>
+              {noticeClosedText(notice.until, new Date())}
+              {notice.reason === 'other' ? '' : `: ${NOTICE_REASON_LABEL[notice.reason]}`}
+            </Text>
+            {notice.message && <Text className={classes.wrap}>{notice.message}</Text>}
+          </Stack>
+        </Group>
+      ) : (
+        <Group gap="xs" wrap="nowrap" align="flex-start">
+          <IconBuildingStore size={22} aria-hidden="true" className={classes.farmstandIcon} />
+          <Text fw={600} className={classes.wrap}>
+            {farmstandStatusText(open, farmstand.openUntil)}
+          </Text>
+        </Group>
+      )}
       {farmstand.location && (
         <Group gap="xs" wrap="nowrap" align="flex-start">
           <IconMapPin size={22} aria-hidden="true" className={classes.farmstandIcon} />
