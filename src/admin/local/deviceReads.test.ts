@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { encodeFields } from '../../../apps-script/src/FirestoreRest';
 import { copyTabs, MIRRORED_TABS } from '../../../apps-script/src/Mirror';
+import { createOrderRecord } from '../../../apps-script/src/OrderRecords';
+import { changesDocPath } from '../../../apps-script/src/FirestoreTabs';
 import { memoryDocStore, signedInShop } from '../../../apps-script/src/testEnv';
 import { ApiError, type FirestoreDoc } from '../../api/client';
 import { SHOP_DATA_PATH } from '../../logic/publishedMenu';
@@ -25,12 +27,17 @@ async function setUp() {
     get: vi.fn(async (_project: string, _token: string, paths: readonly string[]) =>
       store.get(paths).map((doc): FirestoreDoc | null => (doc ? { fields: encodeFields(doc.data), updateTime: doc.updateTime } : null)),
     ),
+    changedSince: vi.fn(async (_project: string, _token: string, parent: string, collection: string, since: string) =>
+      [...store.docs.entries()]
+        .filter(([path, doc]) => path.startsWith(`${parent}/${collection}/`) && String(doc.data.changedAt ?? '') > since)
+        .map(([path, doc]) => ({ id: path.slice(path.lastIndexOf('/') + 1), fields: encodeFields(doc.data), updateTime: doc.updateTime, changedAt: String(doc.data.changedAt) })),
+    ),
   } satisfies DeviceReadDeps;
-  const read = (action = 'categories.list', signal?: AbortSignal) =>
-    readOnDevice({ shopId: SHOP, projectId: 'bakedesk-test', apiKey: KEY, device, action, schema: anySchema, signal }, deps);
+  const read = (action = 'categories.list', signal?: AbortSignal, payload?: unknown) =>
+    readOnDevice({ shopId: SHOP, projectId: 'bakedesk-test', apiKey: KEY, device, action, payload, schema: anySchema, signal }, deps);
   const changes = () => readChangesOnDevice({ shopId: SHOP, projectId: 'bakedesk-test', apiKey: KEY, device }, deps);
   const recopy = () => copyTabs(env.tabs, store, SHOP_DATA_PATH, MIRRORED_TABS, env.sha256Hex);
-  return { call, deps, read, changes, recopy, tick: (ms: number) => (clock += ms) };
+  return { env, call, store, deps, read, changes, recopy, tick: (ms: number) => (clock += ms) };
 }
 
 beforeEach(() => {
@@ -103,5 +110,37 @@ describe('readChangesOnDevice (FB-06)', () => {
     expect(deps.get).toHaveBeenCalledTimes(1);
     tick(PAUSE_MS + 1);
     expect(await changes()).not.toBeNull();
+  });
+});
+
+describe('order and payment records on this device (FB-08 step 3)', () => {
+  async function withRecord() {
+    const shop = await setUp();
+    createOrderRecord(shop.store, SHOP_DATA_PATH, { order: { order_id: 'ord_r', customer_name: 'Record Ada', status: 'Confirmed', due_date: '2026-12-10' }, items: [] }, { today: '2026-12-01', startCount: 0 });
+    return shop;
+  }
+  const names = (result: unknown) => (result as { data: { orders: { customerName: string }[] } }).data.orders.map((row) => row.customerName);
+
+  it('keeps reading the copied tabs until the records become the main copy', async () => {
+    const { deps, read } = await withRecord();
+    expect(names(await read('orders.list', undefined, { view: 'all' }))).toEqual([]);
+    expect(deps.changedSince).not.toHaveBeenCalled();
+  });
+
+  it('reads orders from the records once they are the main copy, fetching only changes after that', async () => {
+    const { store, deps, read } = await withRecord();
+    store.commit([{ kind: 'set', path: changesDocPath(SHOP_DATA_PATH), data: { recordsMain: 1 }, onlyFields: ['recordsMain'] }]);
+    expect(names(await read('orders.list', undefined, { view: 'all' }))).toEqual(['Record Ada']);
+    expect(deps.changedSince).toHaveBeenCalledWith('bakedesk-test', 'pass', SHOP_DATA_PATH, 'orders', new Date(0).toISOString(), expect.anything());
+    deps.changedSince.mockClear();
+    await read('orders.list', undefined, { view: 'all' });
+    expect(deps.changedSince.mock.calls.find(([, , , collection]) => collection === 'orders')?.[4]).not.toBe(new Date(0).toISOString());
+  });
+
+  it('lets the script answer when the records can not be fetched', async () => {
+    const { store, deps, read } = await withRecord();
+    store.commit([{ kind: 'set', path: changesDocPath(SHOP_DATA_PATH), data: { recordsMain: 1 }, onlyFields: ['recordsMain'] }]);
+    deps.changedSince.mockRejectedValueOnce(new ApiError('NETWORK'));
+    expect(await read('orders.list', undefined, { view: 'all' })).toBeNull();
   });
 });

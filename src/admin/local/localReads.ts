@@ -16,6 +16,7 @@ import { getOrder, listOrders } from '../../../apps-script/src/Orders';
 import { getEditorData } from '../../../apps-script/src/OrderEditor';
 import { reportOrders } from '../../../apps-script/src/Reports';
 import { SHOP_DATA_PATH } from '../../logic/publishedMenu';
+import { TABS } from '../../logic/schema';
 import { ScriptOnly } from './scriptOnly';
 
 export { ScriptOnly };
@@ -45,8 +46,36 @@ export const LOCAL_HANDLERS: Readonly<Record<string, LocalHandler>> = {
   'reports.orders': (payload, env) => reportOrders(payload, env),
 };
 
+/** Rows a tab should read from instead of its pages (the order and payment records, FB-08); null to use the pages. */
+export type RowsFor = (tab: string) => Record<string, string>[] | null;
+
+/** Firestore's tabs, with some tabs' rows coming from `rowsFor` instead. Read-only, like the pages. */
+function deviceTabs(store: DocStore, rowsFor: RowsFor | undefined): ShopEnv['tabs'] {
+  const pages = firestoreTabs(store, SHOP_DATA_PATH);
+  if (!rowsFor) return pages;
+  const knownHeaders = (tab: string): string[] => [...(TABS[tab as keyof typeof TABS] ?? [])];
+  const headers = (tab: string): string[] => {
+    try {
+      return pages.headers(tab) ?? knownHeaders(tab);
+    } catch {
+      return knownHeaders(tab);
+    }
+  };
+  return {
+    ...pages,
+    headers: (tab) => (rowsFor(tab) ? headers(tab) : pages.headers(tab)),
+    readRows: (tab) => {
+      const rows = rowsFor(tab);
+      if (!rows) return pages.readRows(tab);
+      // Like a Sheet row, every column is there, empty when the record doesn't have it.
+      const blank = Object.fromEntries(headers(tab).map((header) => [header, '']));
+      return rows.map((row) => ({ ...blank, ...row }));
+    },
+  };
+}
+
 /** A read-only shop on this device: Firestore's tabs, the shop's clock, and nothing else. */
-export function browserEnv(store: DocStore, now: () => Date): ShopEnv {
+export function browserEnv(store: DocStore, now: () => Date, rowsFor?: RowsFor): ShopEnv {
   return {
     setupComplete: scriptOnly,
     now,
@@ -59,7 +88,7 @@ export function browserEnv(store: DocStore, now: () => Date): ShopEnv {
     sessions: { read: scriptOnly, write: scriptOnly },
     timezone: scriptOnly,
     markSetupComplete: scriptOnly,
-    tabs: firestoreTabs(store, SHOP_DATA_PATH),
+    tabs: deviceTabs(store, rowsFor),
     cache: { get: () => null, put: () => undefined, remove: () => undefined },
     drive: {
       folderUsable: scriptOnly,

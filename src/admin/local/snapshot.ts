@@ -72,12 +72,16 @@ function readVersions(found: StoredDoc | null | undefined): Map<string, number> 
   return versions;
 }
 
+/** A snapshot of the copied tabs, and whether the order and payment records are the main copy yet (FB-08 step 4). */
+export type Snapshot = DocStore & { recordsMain: boolean };
+
 /**
  * A read-only DocStore holding every copied tab as of now. Tabs Firestore doesn't have yet, and Sessions and Log,
  * throw `ScriptOnly`, so a handler never mistakes "not copied" for "empty".
  */
-export async function readSnapshot(cache: SnapshotCache, root: string, fetchDocs: FetchDocs): Promise<DocStore> {
-  const versions = readVersions((await fetchDocs([changesDocPath(root)]))[0]);
+export async function readSnapshot(cache: SnapshotCache, root: string, fetchDocs: FetchDocs): Promise<Snapshot> {
+  const changes = (await fetchDocs([changesDocPath(root)]))[0];
+  const versions = readVersions(changes);
   const waits: Promise<unknown>[] = [];
   const toLoad = new Map<string, number>();
   for (const [tab, version] of versions) {
@@ -111,6 +115,7 @@ export async function readSnapshot(cache: SnapshotCache, root: string, fetchDocs
   const tabsRoot = `${root}/tabs/`;
   const tabOf = (path: string) => (path.startsWith(tabsRoot) ? path.slice(tabsRoot.length).split('/')[0] ?? '' : '');
   return {
+    recordsMain: changes?.data.recordsMain === 1,
     get: (paths) =>
       paths.map((path) => {
         if (!versions.has(tabOf(path))) throw new ScriptOnly();

@@ -24,6 +24,7 @@ import { tidyDevices } from './Devices';
 import { adoptOldFiles as copyOldFiles, describeAdopt } from './AdoptFiles';
 import { checkShopFiles, describeFileCheck } from './FileCheck';
 import { copyTabs, describeCopy, MIRRORED_TABS, pendingTabs, recordChanges } from './Mirror';
+import { needsRecordSync } from './OrderRecords';
 import { STOREFRONT_CACHE_KEY } from './Settings';
 import { getStorefront } from './Storefront';
 
@@ -452,21 +453,27 @@ function shopDocStore(projectId: string): DocStore {
 }
 
 const COPY_PENDING_PROPERTY = 'firestore_copy_pending';
+const RECORDS_PENDING_PROPERTY = 'firestore_records_pending';
 
 /**
  * Copies the tabs this run changed, plus any a past copy missed, to Firestore (FB-03). Holds the script lock
  * so the Sheet can't change mid-copy. Never throws: a failed copy is kept for the 10-minute job to retry.
+ * Order and payment records (FB-08 step 2) are only noted as due here, so saves stay fast; `syncRecords`
+ * (the 10-minute job) brings them up to date.
  */
-function copyChangesQuietly(): void {
+function copyChangesQuietly({ syncRecords = false }: { syncRecords?: boolean } = {}): void {
   const projectId = firebaseProjectId();
   if (!projectId) return;
   const properties = PropertiesService.getScriptProperties();
   const tabs = pendingTabs(properties.getProperty(COPY_PENDING_PROPERTY), changedTabs);
   changedTabs.clear();
-  if (tabs.length === 0) return;
+  if (needsRecordSync(tabs)) properties.setProperty(RECORDS_PENDING_PROPERTY, 'yes');
+  const recordsDue = syncRecords && properties.getProperty(RECORDS_PENDING_PROPERTY) !== null;
+  if (tabs.length === 0 && !recordsDue) return;
   try {
-    googleEnv.withLock(() => copyTabs(sheetTabs, shopDocStore(projectId), SHOP_DATA_PATH, tabs, googleEnv.sha256Hex));
+    googleEnv.withLock(() => copyTabs(sheetTabs, shopDocStore(projectId), SHOP_DATA_PATH, tabs, googleEnv.sha256Hex, { syncRecords: recordsDue }));
     properties.deleteProperty(COPY_PENDING_PROPERTY);
+    if (recordsDue) properties.deleteProperty(RECORDS_PENDING_PROPERTY);
   } catch (error) {
     properties.setProperty(COPY_PENDING_PROPERTY, tabs.join(','));
     googleEnv.logError(`Copying ${tabs.join(', ')} to Firestore failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -485,9 +492,10 @@ export function copyToFirestore(): string {
   }
   try {
     const report = googleEnv.withLock(() =>
-      copyTabs(sheetTabs, shopDocStore(projectId), SHOP_DATA_PATH, MIRRORED_TABS, googleEnv.sha256Hex, { check: true }),
+      copyTabs(sheetTabs, shopDocStore(projectId), SHOP_DATA_PATH, MIRRORED_TABS, googleEnv.sha256Hex, { check: true, syncRecords: true }),
     );
     PropertiesService.getScriptProperties().deleteProperty(COPY_PENDING_PROPERTY);
+    PropertiesService.getScriptProperties().deleteProperty(RECORDS_PENDING_PROPERTY);
     tidyDevicesQuietly();
     const text = describeCopy(report);
     if (report.mismatched.length) googleEnv.logError(`Firestore copy check failed: ${report.mismatched.join(', ')}`);
@@ -585,7 +593,7 @@ function publishStorefrontQuietly(): string {
 
 /** Run by the 10-minute trigger, or from the editor: catches edits made straight in the Sheet and the change of day. */
 export function publishStorefront(): string {
-  copyChangesQuietly();
+  copyChangesQuietly({ syncRecords: true });
   const report = publishStorefrontQuietly();
   Logger.log(report);
   return report;

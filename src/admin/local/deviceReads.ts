@@ -4,7 +4,7 @@
  * problem here only ever costs the old, slower path.
  */
 import type { ZodType } from 'zod';
-import { ApiError, firebaseRenew, firestoreGet, serverClockOffset, type FirebasePass, type ShopResult } from '../../api/client';
+import { ApiError, firebaseRenew, firestoreChangedSince, firestoreGet, serverClockOffset, type FirebasePass, type ShopResult } from '../../api/client';
 import { ShopError } from '../../../apps-script/src/Env';
 import { decodeFields } from '../../../apps-script/src/FirestoreRest';
 import { changesDocPath, type StoredDoc } from '../../../apps-script/src/FirestoreTabs';
@@ -12,6 +12,7 @@ import { SHOP_DATA_PATH } from '../../logic/publishedMenu';
 import { forgetFirebaseDevice, readFirebaseDevice, saveFirebaseDevice, type StoredFirebaseDevice } from '../auth/session';
 import { browserEnv, runLocalRead } from './localReads';
 import { ScriptOnly } from './scriptOnly';
+import { emptyRecordCache, recordRows, refreshRecords, type FetchChanged, type RecordCache } from './records';
 import { emptySnapshotCache, readSnapshot, type FetchDocs, type SnapshotCache } from './snapshot';
 
 /** After a failure, the script answers everything for this long before the device tries again. */
@@ -24,11 +25,12 @@ const BATCH = 100;
 export interface DeviceReadDeps {
   renew: typeof firebaseRenew;
   get: typeof firestoreGet;
+  changedSince: typeof firestoreChangedSince;
   /** This device's clock, in milliseconds. */
   now: () => number;
 }
 
-const defaultDeps: DeviceReadDeps = { renew: firebaseRenew, get: firestoreGet, now: () => Date.now() };
+const defaultDeps: DeviceReadDeps = { renew: firebaseRenew, get: firestoreGet, changedSince: firestoreChangedSince, now: () => Date.now() };
 
 interface Pass {
   uid: string;
@@ -40,6 +42,7 @@ interface Pass {
 const passes = new Map<string, Pass>();
 const renewing = new Map<string, Promise<Pass>>();
 const snapshots = new Map<string, SnapshotCache>();
+const records = new Map<string, RecordCache>();
 const pausedUntil = new Map<string, number>();
 
 /** Forgets everything kept in memory (tests, and sign-out in this tab). */
@@ -47,6 +50,7 @@ export function resetDeviceReads(): void {
   passes.clear();
   renewing.clear();
   snapshots.clear();
+  records.clear();
   pausedUntil.clear();
 }
 
@@ -88,6 +92,17 @@ function fetcher(projectId: string, idToken: string, deps: DeviceReadDeps, signa
     return answers.flat().map((doc): StoredDoc | null => (doc ? { data: decodeFields(doc.fields), updateTime: doc.updateTime } : null));
   };
 }
+
+function changedFetcher(projectId: string, idToken: string, deps: DeviceReadDeps, signal?: AbortSignal): FetchChanged {
+  return async (collection, since) =>
+    (await deps.changedSince(projectId, idToken, SHOP_DATA_PATH, collection, since, { signal })).map((found) => ({
+      id: found.id,
+      doc: { data: decodeFields(found.fields), updateTime: found.updateTime },
+      changedAt: found.changedAt,
+    }));
+}
+
+const RECORD_TABS = new Set(['Orders', 'OrderItems', 'Payments']);
 
 export interface DeviceReadRequest<T> {
   shopId: string;
@@ -149,8 +164,20 @@ export async function readOnDevice<T>(request: DeviceReadRequest<T>, deps: Devic
       snapshots.set(shopId, cache);
     }
     const store = await readSnapshot(cache, SHOP_DATA_PATH, fetcher(projectId, pass.idToken, deps, signal));
+    let rows: ReturnType<typeof recordRows> | null = null;
+    if (store.recordsMain) {
+      // Once phones save orders straight to Firestore (FB-08 step 4), the records are the main copy: fetch only what changed.
+      let kept = records.get(shopId);
+      if (!kept) {
+        kept = emptyRecordCache();
+        records.set(shopId, kept);
+      }
+      await refreshRecords(kept, changedFetcher(projectId, pass.idToken, deps, signal));
+      rows = recordRows(kept);
+    }
+    const rowsFor = rows ? (tab: string) => (RECORD_TABS.has(tab) ? rows[tab as keyof typeof rows] : null) : undefined;
     const at = new Date(deps.now() + serverClockOffset());
-    const data = schema.safeParse(runLocalRead(action, payload, browserEnv(store, () => at)));
+    const data = schema.safeParse(runLocalRead(action, payload, browserEnv(store, () => at, rowsFor)));
     if (!data.success) throw new Error(`The ${action} answer from Firebase did not match.`);
     return { data: data.data, version: 'firestore', serverTime: at.toISOString() };
   } catch (error) {

@@ -94,9 +94,23 @@ describe('copyTabs', () => {
     sheet.create('Log', ['at']);
     const store = memoryDocStore();
     const first = copyTabs(sheet, store, ROOT, ['Orders', 'Goods', 'Log'], sha, { check: true, limits: small });
-    expect(first).toEqual({ copied: ['Orders'], unchanged: [], missing: ['Goods'], mismatched: [] });
+    expect(first).toEqual({ copied: ['Orders'], unchanged: [], missing: ['Goods'], mismatched: [], records: null });
     expect(firestoreTabs(store, ROOT).readRows('Orders')).toEqual(sheet.readRows('Orders'));
     expect(copyTabs(sheet, store, ROOT, ['Orders'], sha).unchanged).toEqual(['Orders']);
     expect(describeCopy(first)).toContain('Not in the Sheet yet (run setup): Goods');
+  });
+
+  it('also brings the order and payment records up to date when asked (FB-08)', () => {
+    const sheet = makeTestEnv().tabs;
+    sheet.create('Orders', ['order_id', 'status']);
+    sheet.create('OrderItems', ['order_id', 'good_name']);
+    sheet.create('Payments', ['payment_id', 'amount']);
+    sheet.create('Settings', ['key', 'value']);
+    sheet.appendRows('Orders', [{ order_id: 'ord_a', status: 'Open' }]);
+    const store = memoryDocStore();
+    const report = copyTabs(sheet, store, ROOT, ['Orders'], sha, { syncRecords: true });
+    expect(report.records).toEqual({ saved: 1, removed: 0, skipped: [] });
+    expect(describeCopy(report)).toContain('Order and payment records: 1 saved, 0 marked removed');
+    expect(copyTabs(sheet, store, ROOT, ['Orders'], sha).records).toBeNull();
   });
 });

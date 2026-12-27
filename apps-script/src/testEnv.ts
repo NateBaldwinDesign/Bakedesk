@@ -319,7 +319,8 @@ export function memoryDocStore() {
       for (const write of writes) {
         if (write.kind === 'delete') docs.delete(write.path);
         else {
-          const stamps = Object.fromEntries((write.serverTime ?? []).map((field) => [field, updateTime]));
+          const at = new Date(Date.UTC(2026, 11, 1) + clock * 1000).toISOString();
+          const stamps = Object.fromEntries((write.serverTime ?? []).map((field) => [field, at]));
           docs.set(write.path, { data: { ...(write.onlyFields ? docs.get(write.path)?.data : {}), ...write.data, ...stamps }, updateTime });
         }
       }

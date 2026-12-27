@@ -97,6 +97,13 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 
 **Updating the script later:**
 
+**Order and payment records (script 0.104.0)**
+
+Nothing you see changes yet. The script starts keeping one Firestore record per order and per payment, ready for a later update that lets phones save orders straight away. BakeDesk still opens with 0.102.0 or later.
+
+1. Follow the same steps as **One-off orders** below, using version 0.104.0 (paste, save, redeploy as a **New version**). No new permission.
+2. Optional: choose `copyToFirestore` in the function menu and click **Run** to make the records now instead of at 2 am. The log ends with a line like "Order and payment records: 57 saved".
+
 **Faster admin (script 0.102.0)**
 
 New goods, drops and orders appear at once, photos upload in the background, customer order pages open faster, and Settings > Emails shows how many customer emails are left today. BakeDesk needs this script version before the admin opens.

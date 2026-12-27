@@ -294,6 +294,80 @@ export async function firestoreGet(
   return paths.map((path) => found.get(prefix + path) ?? null);
 }
 
+const runQuerySchema = z.array(
+  z.object({ document: z.object({ name: z.string(), fields: z.unknown().optional(), updateTime: z.string() }).optional() }),
+);
+
+/** A record found by `firestoreChangedSince`: its ID within the collection, plus the document. */
+export interface FirestoreFound extends FirestoreDoc {
+  id: string;
+  changedAt: string;
+}
+
+const timestampOf = (fields: unknown): string => {
+  const value = typeof fields === 'object' && fields !== null ? (fields as Record<string, unknown>).changedAt : undefined;
+  const stamp = typeof value === 'object' && value !== null ? (value as Record<string, unknown>).timestampValue : undefined;
+  return typeof stamp === 'string' ? stamp : '';
+};
+
+/**
+ * Finds the records in one collection below `parent` whose Firestore-stamped `changedAt` is later than `since`
+ * (FB-08 step 3, D-218): a read-only `documents:runQuery` with this device's pass. Pages through the answers
+ * oldest first, so a device only downloads what changed since it last looked.
+ */
+export async function firestoreChangedSince(
+  projectId: string,
+  idToken: string,
+  parent: string,
+  collection: string,
+  since: string,
+  { signal, fetchImpl = fetch, pageSize = 300 }: { signal?: AbortSignal; fetchImpl?: typeof fetch; pageSize?: number } = {},
+): Promise<FirestoreFound[]> {
+  if (!/^[a-z]+$/i.test(collection) || !/^[A-Za-z0-9_/-]+$/.test(parent)) throw new ApiError('BAD_REQUEST');
+  const database = firestoreDatabase(projectId);
+  const parentName = `${database}/documents/${parent}`;
+  const prefix = `${parentName}/${collection}/`;
+  const found: FirestoreFound[] = [];
+  let after: { at: string; name: string } | null = null;
+  for (;;) {
+    const structuredQuery = {
+      from: [{ collectionId: collection }],
+      where: { fieldFilter: { field: { fieldPath: 'changedAt' }, op: 'GREATER_THAN', value: { timestampValue: since } } },
+      orderBy: [
+        { field: { fieldPath: 'changedAt' }, direction: 'ASCENDING' },
+        { field: { fieldPath: '__name__' }, direction: 'ASCENDING' },
+      ],
+      limit: pageSize,
+      ...(after ? { startAt: { values: [{ timestampValue: after.at }, { referenceValue: after.name }], before: false } } : {}),
+    };
+    let response: Response;
+    try {
+      response = await fetchImpl(`https://firestore.googleapis.com/v1/${parentName}:runQuery`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ structuredQuery }),
+        credentials: 'omit',
+        signal,
+      });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      throw new ApiError('NETWORK');
+    }
+    if (response.status === 401 || response.status === 403) throw new ApiError('FORBIDDEN');
+    if (response.status === 429) throw new ApiError('RATE_LIMITED');
+    if (!response.ok) throw new ApiError('SERVER');
+    const parsed = runQuerySchema.safeParse(await response.json().catch(() => null));
+    if (!parsed.success) throw new ApiError('BAD_RESPONSE');
+    const page = parsed.data.flatMap((item) => (item.document && item.document.name.startsWith(prefix) ? [item.document] : []));
+    for (const doc of page) {
+      found.push({ id: doc.name.slice(prefix.length), fields: doc.fields ?? {}, updateTime: doc.updateTime, changedAt: timestampOf(doc.fields) });
+    }
+    const last = page.at(-1);
+    if (page.length < pageSize || !last) return found;
+    after = { at: timestampOf(last.fields), name: last.name };
+  }
+}
+
 /** The message to show for any thrown value. */
 export function friendlyError(error: unknown): string {
   return error instanceof ApiError ? error.friendly : FRIENDLY.SERVER;

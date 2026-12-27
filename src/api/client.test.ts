@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { ApiError, callShop, fetchPublishedMenu, firebaseRenew, firebaseSignUp, firestoreGet, friendlyError, onShopAnswer, ping } from './client';
+import { ApiError, callShop, fetchPublishedMenu, firebaseRenew, firebaseSignUp, firestoreChangedSince, firestoreGet, friendlyError, onShopAnswer, ping } from './client';
 import { publishedMenuBody } from '../logic/publishedMenu';
 
 const SHOP = `AKfycb${'a'.repeat(60)}`;
@@ -212,5 +212,42 @@ describe('firestoreGet (FB-05)', () => {
   ])('turns HTTP %i into %s', async (status, code) => {
     const fetchImpl = vi.fn(async () => json({}, status)) as unknown as typeof fetch;
     await expect(firestoreGet('bakedesk-test', 'pass', ['shops/main/meta/changes'], { fetchImpl })).rejects.toMatchObject({ code });
+  });
+});
+
+describe('firestoreChangedSince (FB-08 step 3)', () => {
+  const DOCS = 'projects/bakedesk-test/databases/(default)/documents/';
+  const doc = (id: string, at: string) => ({
+    document: { name: `${DOCS}shops/main/orders/${id}`, fields: { changedAt: { timestampValue: at } }, updateTime: at },
+    readTime: at,
+  });
+
+  it('asks read-only for records changed after a time, page by page, oldest first', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(json([doc('ord_a', '2026-12-27T10:00:00Z'), doc('ord_b', '2026-12-27T11:00:00Z')]))
+      .mockResolvedValueOnce(json([{ readTime: 'x' }])) as unknown as typeof fetch;
+    const docs = await firestoreChangedSince('bakedesk-test', 'pass', 'shops/main', 'orders', '2026-12-27T09:00:00Z', { fetchImpl, pageSize: 2 });
+    expect(docs.map((found) => found.id)).toEqual(['ord_a', 'ord_b']);
+    const calls = (fetchImpl as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls;
+    expect(calls[0]?.[0]).toBe('https://firestore.googleapis.com/v1/projects/bakedesk-test/databases/(default)/documents/shops/main:runQuery');
+    expect(calls[0]?.[1]).toMatchObject({ method: 'POST', credentials: 'omit', headers: expect.objectContaining({ Authorization: 'Bearer pass' }) });
+    const first = JSON.parse(calls[0]?.[1].body as string) as { structuredQuery: Record<string, unknown> };
+    expect(first.structuredQuery).toMatchObject({
+      from: [{ collectionId: 'orders' }],
+      where: { fieldFilter: { field: { fieldPath: 'changedAt' }, op: 'GREATER_THAN', value: { timestampValue: '2026-12-27T09:00:00Z' } } },
+      limit: 2,
+    });
+    const second = JSON.parse(calls[1]?.[1].body as string) as { structuredQuery: { startAt: unknown } };
+    expect(second.structuredQuery.startAt).toEqual({
+      values: [{ timestampValue: '2026-12-27T11:00:00Z' }, { referenceValue: `${DOCS}shops/main/orders/ord_b` }],
+      before: false,
+    });
+  });
+
+  it('refuses anything but a plain collection name and turns refusals into FORBIDDEN', async () => {
+    const fetchImpl = vi.fn(async () => json({}, 403)) as unknown as typeof fetch;
+    await expect(firestoreChangedSince('bakedesk-test', 'pass', 'shops/main', '../x', '1970-01-01T00:00:00Z', { fetchImpl })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(firestoreChangedSince('bakedesk-test', 'pass', 'shops/main', 'orders', '1970-01-01T00:00:00Z', { fetchImpl })).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 });

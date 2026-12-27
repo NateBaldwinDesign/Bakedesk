@@ -1,5 +1,11 @@
 # Changelog
 
+## Shop script 0.104.0 (order and payment records, behind the scenes)
+
+- **Orders and payments now also get one Firestore record each (FB-08 step 2, D-218).** The Sheet is still the main copy and nothing you see changes. After you save an order or payment, the 10-minute job copies just the changed ones into records; the 2 am copy checks them all. This gets Firestore ready for phones to save orders directly in a later update.
+- **The admin can now fetch only the orders that changed (FB-08 step 3).** It stays switched off until that later update, so for now the admin reads orders exactly as before.
+- Paste, save and redeploy as a **New version**. No new permission, package or service. Optional: run `copyToFirestore` once from the editor to make the records straight away; its log ends with a line like "Order and payment records: 57 saved".
+
 ## Shop script 0.103.1 (removes the temporary permission)
 
 - **The read-only Drive permission from 0.103.0 is gone again (D-217).** `adoptOldFiles` copied every old file across on 2026-12-27, so the script is back to opening only files it made. Replace the code and `appsscript.json`, click **Save**, then run `checkFiles` once: every line should say everything opens. **Don't redeploy.**

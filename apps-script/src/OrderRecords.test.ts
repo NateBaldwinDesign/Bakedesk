@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { ShopError } from './Env';
 import { commitBody, decodeFields } from './FirestoreRest';
@@ -7,6 +8,8 @@ import {
   createOrderRecord,
   createPaymentRecord,
   deletePaymentRecord,
+  isRemovedRecord,
+  syncOrderRecords,
   orderCounterPath,
   orderNumberText,
   orderRecordPath,
@@ -16,7 +19,7 @@ import {
   RECORD_MAX_BYTES,
   type OrderRecord,
 } from './OrderRecords';
-import { memoryDocStore } from './testEnv';
+import { makeTestEnv, memoryDocStore } from './testEnv';
 
 const ROOT = 'shops/main';
 const NUMBERING = { today: '2026-12-27', startCount: 41 };
@@ -54,7 +57,7 @@ describe('createOrderRecord', () => {
     createOrderRecord(store, ROOT, order('ord_a'), NUMBERING);
     const body = JSON.parse(commitBody('projects/p/databases/(default)', store.commits[0] ?? [])) as { writes: { updateTransforms?: unknown }[] };
     expect(body.writes[0]?.updateTransforms).toEqual([{ fieldPath: 'changedAt', setToServerValue: 'REQUEST_TIME' }]);
-    expect(stored(store, 'ord_a')?.changedAt).toMatch(/^t\d+$/);
+    expect(stored(store, 'ord_a')?.changedAt).toMatch(/^2026-12-01T/);
     expect(decodeFields({ changedAt: { timestampValue: '2026-12-27T20:45:00.123456Z' } })).toEqual({ changedAt: '2026-12-27T20:45:00.123456Z' });
   });
 
@@ -142,11 +145,14 @@ describe('payment records', () => {
     expect(readPaymentRecord(store.get([paymentRecordPath(ROOT, 'pay_a')])[0] ?? null)?.payment).toEqual(payment);
   });
 
-  it('deletes a payment (the shop script only)', () => {
+  it('marks a deleted payment as removed, so devices fetching changes hear about it', () => {
     const store = memoryDocStore();
     createPaymentRecord(store, ROOT, payment);
     deletePaymentRecord(store, ROOT, 'pay_a');
-    expect(store.docs.has(paymentRecordPath(ROOT, 'pay_a'))).toBe(false);
+    const found = store.get([paymentRecordPath(ROOT, 'pay_a')])[0] ?? null;
+    expect(isRemovedRecord(found)).toBe(true);
+    expect(readPaymentRecord(found)).toBeNull();
+    expect(found?.data.changedAt).toMatch(/^2026-12-01T/);
   });
 });
 
@@ -155,5 +161,76 @@ describe('reading records', () => {
     expect(readOrderRecord(null)).toBeNull();
     expect(() => readOrderRecord({ data: { order: 'not json', items: '[]' }, updateTime: 't1' })).toThrow(ShopError);
     expect(() => readOrderRecord({ data: { order: '{"order_id":1}', items: '[]' }, updateTime: 't1' })).toThrow(ShopError);
+  });
+});
+
+describe('syncOrderRecords (step 2: the Sheet is still the main copy)', () => {
+  const hash = (text: string) => createHash('sha256').update(text).digest('hex');
+  const sheetWith = () => {
+    const tabs = makeTestEnv().tabs;
+    tabs.create('Orders', ['order_id', 'order_number', 'status']);
+    tabs.create('OrderItems', ['order_id', 'line_no', 'good_name']);
+    tabs.create('Payments', ['payment_id', 'order_id', 'amount']);
+    tabs.create('Settings', ['key', 'value', 'public']);
+    tabs.appendRows('Orders', [{ order_id: 'ord_a', order_number: '2026-0001', status: 'Open' }, { order_id: 'ord_b', order_number: '2026-0002', status: 'Request' }]);
+    tabs.appendRows('OrderItems', [{ order_id: 'ord_a', line_no: '1', good_name: 'Bread' }, { order_id: 'ord_b', line_no: '1', good_name: 'Pie' }, { order_id: 'ord_a', line_no: '2', good_name: 'Jam' }]);
+    tabs.appendRows('Payments', [{ payment_id: 'pay_a', order_id: 'ord_a', amount: '10.00' }]);
+    tabs.appendRows('Settings', [{ key: 'order_counter', value: '2', public: 'false' }]);
+    return tabs;
+  };
+
+  it('copies every order with its own items, every payment and the order counter', () => {
+    const store = memoryDocStore();
+    expect(syncOrderRecords(sheetWith(), store, ROOT, hash)).toMatchObject({ saved: 3, removed: 0, skipped: [] });
+    expect(stored(store, 'ord_a')?.items.map((item) => item.good_name)).toEqual(['Bread', 'Jam']);
+    expect(stored(store, 'ord_b')?.order.status).toBe('Request');
+    expect(readPaymentRecord(store.get([paymentRecordPath(ROOT, 'pay_a')])[0] ?? null)?.payment.amount).toBe('10.00');
+    expect(store.docs.get(orderCounterPath(ROOT))?.data).toEqual({ count: 2 });
+    expect(store.docs.get(`${ROOT}/meta/changes`)?.data).toMatchObject({ records: 1 });
+  });
+
+  it('rewrites only what changed, reading just two small documents', () => {
+    const store = memoryDocStore();
+    const sheet = sheetWith();
+    syncOrderRecords(sheet, store, ROOT, hash);
+    expect(syncOrderRecords(sheet, store, ROOT, hash)).toMatchObject({ saved: 0, removed: 0 });
+    sheet.updateCells('Orders', 1, { status: 'Open' });
+    const before = store.reads;
+    const commitsBefore = store.commits.length;
+    expect(syncOrderRecords(sheet, store, ROOT, hash)).toMatchObject({ saved: 1, removed: 0 });
+    expect(store.reads - before).toBe(2);
+    expect(store.commits.slice(commitsBefore).flat().filter((write) => write.path.includes('/orders/')).map((write) => write.path)).toEqual([orderRecordPath(ROOT, 'ord_b')]);
+  });
+
+  it('marks orders and payments deleted from the Sheet as removed, once', () => {
+    const store = memoryDocStore();
+    const sheet = sheetWith();
+    syncOrderRecords(sheet, store, ROOT, hash);
+    sheet.deleteRow('Orders', 0);
+    sheet.deleteRow('Payments', 0);
+    expect(syncOrderRecords(sheet, store, ROOT, hash)).toMatchObject({ saved: 0, removed: 2 });
+    expect(isRemovedRecord(store.get([orderRecordPath(ROOT, 'ord_a')])[0] ?? null)).toBe(true);
+    expect(syncOrderRecords(sheet, store, ROOT, hash)).toMatchObject({ saved: 0, removed: 0 });
+  });
+
+  it('the nightly check compares the real records and repairs any that drifted', () => {
+    const store = memoryDocStore();
+    const sheet = sheetWith();
+    syncOrderRecords(sheet, store, ROOT, hash);
+    store.docs.delete(orderRecordPath(ROOT, 'ord_a'));
+    expect(syncOrderRecords(sheet, store, ROOT, hash)).toMatchObject({ saved: 0 });
+    expect(syncOrderRecords(sheet, store, ROOT, hash, { check: true })).toMatchObject({ saved: 1 });
+    expect(stored(store, 'ord_a')?.order.status).toBe('Open');
+  });
+
+  it('skips rows it can’t save and says which, without stopping the rest', () => {
+    const store = memoryDocStore();
+    const sheet = sheetWith();
+    sheet.appendRows('Orders', [{ order_id: 'bad id!', order_number: 'x', status: 'Open' }, { order_id: '', order_number: '', status: '' }]);
+    expect(syncOrderRecords(sheet, store, ROOT, hash)).toMatchObject({ saved: 3, skipped: ['bad id!'] });
+  });
+
+  it('does nothing before setup has made the tabs', () => {
+    expect(syncOrderRecords(makeTestEnv().tabs, memoryDocStore(), ROOT, hash)).toBeNull();
   });
 });

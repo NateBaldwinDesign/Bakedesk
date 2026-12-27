@@ -1807,14 +1807,15 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Date:** 2026-12-21
 
 ## D-218 How order and payment records are laid out, and how phones will fetch only what changed (FB-08 step 1)
-- **Status:** built as a switched-off module (`apps-script/src/OrderRecords.ts`, script code only). Nothing live reads or writes these records yet.
+- **Status:** step 1 built as a module (`apps-script/src/OrderRecords.ts`). Step 2 in script 0.104.0: the script copies the Sheet's orders and payments into records in its background jobs. Step 3 built in the admin, switched off until step 4 sets `recordsMain` in `meta/changes`.
 - **Context:** D-216 gives each order and each payment its own Firestore record. A phone reading every order record one by one would cost one read per order every time, instead of about 2 reads for today's pages of 400 rows.
 - **Decision:**
   - `shops/main/orders/{order_id}` holds the Orders row and its OrderItems rows (as JSON text), so an order and its items always save together. `shops/main/payments/{payment_id}` holds one Payments row. `shops/main/meta/orderCounter` holds the last order number used; it starts from the Sheet's `order_counter` the first time.
   - A new order and the counter save together, each "only if unchanged". On a clash the script reads again and takes the next number (up to 4 tries). Sending the same order or payment twice saves it once and keeps its first number.
   - Every save asks Firestore to stamp `changedAt` with its own clock. Later (step 3) a phone keeps its copy of the orders and asks only for records changed since it last looked. That keeps reads low without a shared change counter, which would bring back the clashes D-216 removed.
   - A record over 100 KB is refused with a plain message (a real order is a few KB). Record IDs must be letters, digits, `_` or `-`.
-- **Still to approve:** step 3's "changed since" read uses Firestore's `documents:runQuery` (read-only). It is a new Firestore address for the admin, so it needs the owner's OK before it's built (AGENTS.md security list).
+- **Step 2 (script 0.104.0):** saves only note that records are due (a script property), so saving stays fast. The 10-minute job copies the changed rows into records, and the 2 am copy checks every record against the Sheet. A deleted row becomes a small "removed" marker rather than vanishing, so phones hear about it. Notes in `meta/recordHashes` remember what was copied, so unchanged rows cost nothing. The order counter is only ever raised to the Sheet's `order_counter`.
+- **Step 3 (admin):** the phone keeps orders and payments in memory and asks Firestore (`documents:runQuery`, read-only, owner approved 2026-12-27) only for records changed since a minute before the last one it saw. It does this only once `meta/changes.recordsMain` is 1; until then the pages are cheaper to read. Any failure falls back to the script. Keeping orders on the phone between app opens would store customer data on the device, so it waits for the owner's OK.
 - **Date:** 2026-12-27
 
 ## D-217 Copy the old account's Drive files once, with a short-lived read-only permission (ACCOUNT-MOVE-01)
