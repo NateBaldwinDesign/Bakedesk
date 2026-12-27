@@ -830,7 +830,7 @@ Cloudflare Pages is free with no credit card and comfortably covers this shop (5
 3. On the preview address, only look. Don't save alert or calendar settings or send emails from there, because links in emails use the address you're on.
 
 **4. Switch the shop address (a quiet time, like the evening)**
-1. In Cloudflare, open **Workers & Pages > bakedesk > Custom domains > Set up a custom domain**, enter `shop.annathanfarms.com` and continue. Do this before changing DNS, or the address shows an error.
+1. In Cloudflare, open **Workers & Pages > bakedesk > Custom domains > Set up a custom domain**, enter `shop.annathanfarms.com` and continue. On **Choose setup method**, pick **My DNS provider > Begin CNAME setup** (not "Begin DNS transfer"; that moves all of your DNS to Cloudflare and is a later step for the landing page). Cloudflare then shows the CNAME record it expects and waits for it. Do this before changing DNS, or the address shows an error.
 2. In GoDaddy's DNS for `annathanfarms.com`, edit the `shop` CNAME record: change its value from `natebaldwindesign.github.io` to the `pages.dev` address without `https://` (for example `bakedesk.pages.dev`). Leave every other record alone.
 3. Wait until Cloudflare shows the domain as **Active** (usually minutes, at most a day). Then open `https://shop.annathanfarms.com/`, `/admin` and an old order link, and open the Home Screen app. You stay signed in, because the address is the same.
 
