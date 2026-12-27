@@ -1,5 +1,11 @@
 # Changelog
 
+## Shop script 0.106.0 (the whole shop saved in Firestore first)
+
+- **Goods, drops, Settings and every other shop tab can now be saved in Firestore first (FB-09, D-220).** Nothing changes until you run `switchShopToFirestore` once from the editor. It copies and checks every tab first and changes nothing if one doesn't match. It also moves orders and payments if you haven't run `switchOrdersToFirestore` yet. After that, saving a good, a drop or a setting no longer waits on the Sheet.
+- **The Sheet becomes a backup copy (FB-10).** Those tabs are refreshed every 10 minutes and show a warning if you try to edit them. The weekly backup and **Back up now** now copy from Firestore. Sign-in sessions and the Log stay in the Sheet. To go back, run `switchShopToSheet`; it writes everything back to the Sheet first.
+- Paste, save and redeploy as a **New version**. No new permission, package or service. BakeDesk still opens with 0.102.0 or later.
+
 ## Shop script 0.105.0 (orders and payments saved in Firestore first)
 
 - **Orders and payments can now be saved in Firestore first (FB-08 step 4, D-219).** Nothing changes until you run `switchOrdersToFirestore` once from the editor. It checks that every order, item and payment in Firestore matches the Sheet, and changes nothing if any don't. After that, saving or paying for an order no longer waits on the Sheet, and the admin fetches only the orders that changed.

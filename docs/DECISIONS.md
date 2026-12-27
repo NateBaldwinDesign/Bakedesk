@@ -1806,6 +1806,18 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Unchanged:** what each report counts, the Open Orders sheet, `print.css`. No script, Sheet, package or service change.
 - **Date:** 2026-12-21
 
+## D-220 Goods, drops, Settings and the other shop tabs are saved in Firestore first; the Sheet becomes a backup copy (FB-09, FB-10)
+- **Status:** the owner asked to finish the Firebase plan on 2026-12-27; same approach as option A (D-219). Built in script 0.106.0, off until the owner runs `switchShopToFirestore`.
+- **Context:** after D-219 only orders and payments skipped the Sheet. Saving a good, a drop or a setting still waited on the Sheet before the next step (for example adding a photo to a new good).
+- **Decision:**
+  - Every copied tab except the order tabs (Settings, Categories, Tags, Goods, Faq, RecipeIngredients, BoxContents, FormQuestions, BlockedDates, Adjustments, Messages, Gallery, Reviews, Drops, Customers) is read and saved through its Firestore pages (`ShopTabs.ts` over `firestoreTabs`). Sessions, Log and the Sheet's report tabs stay in the Sheet.
+  - Each tab is kept in the script cache under its change number from `meta/changes`, so a request costs about one Firestore read plus any saves. The script lock reads the change numbers again, so a save never works from an old copy.
+  - The 10-minute job rewrites only the Sheet tabs whose change number moved on (header row included); the nightly job does the same. Those Sheet tabs get a warning-only protection that says they're a backup copy. The weekly backup and **Back up now** already read through the shop's tabs, so they now come from Firestore.
+  - `setup()` adds new tabs, columns and Settings keys to Firestore once switched; they reach the Sheet with the next export.
+  - `switchShopToFirestore` copies and checks every tab first and changes nothing if one doesn't match. It also runs `switchOrdersToFirestore` if orders aren't moved yet. `switchShopToSheet` writes everything back to the Sheet, checks it, and makes the Sheet the main copy again.
+- **Unchanged:** phones still send every save through the script; Firestore rules, public actions, sign-in, packages and services. Photos and recipe Docs stay in Drive.
+- **Date:** 2026-12-27
+
 ## D-219 Orders and payments are saved in Firestore first; the Sheet's order tabs become a copy (FB-08 step 4, option A)
 - **Status:** approved by the owner on 2026-12-27 (option A). Built in script 0.105.0, off until the owner runs `switchOrdersToFirestore`.
 - **Context:** step 4 was to let phones save orders and payments straight into Firestore. That needs new Firestore write rules and a second copy of every order rule on the phone. The owner chose option A instead: the script keeps doing every save, but saves to Firestore first.

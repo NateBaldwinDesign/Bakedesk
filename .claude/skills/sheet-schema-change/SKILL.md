@@ -19,7 +19,8 @@ The Sheet is the baker's own data, and they may edit it by hand. Changes must ne
 6. Prefix cell values starting with `=`, `+`, `-` or `@` with an apostrophe.
 7. `setup()` must be safe to run twice: add missing tabs, columns and Settings keys; never clear, reorder or rewrite existing ones.
 8. Renames and removals need a migration that copies data forward (example: `brand_primary` to `accent_color`) and bumps `schema_version`.
-9. Never delete Sheet rows or columns, or Drive files, without asking the owner first (AGENTS.md).
+9. Once the owner has run `switchShopToFirestore` (D-220), Firestore is the main copy and the Sheet is a backup rewritten every 10 minutes. Changes still go through `env.tabs` and `setup()`: new tabs, columns and Settings keys land in Firestore and reach the Sheet with the next export. Never write to `sheetTabs` directly for these tabs.
+10. Never delete Sheet rows or columns, or Drive files, without asking the owner first (AGENTS.md).
 
 ## Tests
 - In-memory `ShopEnv` Sheet: run `setup()` twice and compare; shuffle column order; add an unknown column; put a bad value in a cell.

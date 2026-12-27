@@ -127,6 +127,20 @@ function readPage(found: StoredDoc | null | undefined): string[][] | null {
   return pageRowsSchema.parse(JSON.parse(rows));
 }
 
+/** One whole tab: its headers, every row as cells, and its change number. Null when the tab doesn't exist. */
+export function readWholeTab(store: DocStore, root: string, tab: string): { headers: string[]; rows: string[][]; version: number } | null {
+  for (let tries = 0; tries < MAX_TRIES; tries += 1) {
+    const first = readTabDoc(store.get([tabDocPath(root, tab)])[0]);
+    if (!first) return null;
+    const [again, ...pages] = store.get([tabDocPath(root, tab), ...first.doc.pages.map((id) => pageDocPath(root, tab, id))]);
+    if (again?.updateTime !== first.updateTime) continue;
+    const rows = pages.map(readPage);
+    if (rows.some((page) => page === null)) continue;
+    return { headers: first.doc.headers, rows: rows.flatMap((page) => page ?? []), version: first.doc.version };
+  }
+  throw new ShopError('SERVER', BUSY);
+}
+
 /** The Firestore `tabs`. `root` is the shop's document path, for example `shops/abc`. */
 export function firestoreTabs(store: DocStore, root: string, limits: PageLimits = PAGE_LIMITS): ShopEnv['tabs'] {
   const tabPath = (tab: string) => tabDocPath(root, tab);
@@ -197,18 +211,7 @@ export function firestoreTabs(store: DocStore, root: string, limits: PageLimits 
       return [...next.writes, ...finishWrites(tab, next.doc, { updateTime })];
     });
 
-  const readAll = (tab: string) => {
-    for (let tries = 0; tries < MAX_TRIES; tries += 1) {
-      const first = readTabDoc(store.get([tabPath(tab)])[0]);
-      if (!first) return null;
-      const [again, ...pages] = store.get([tabPath(tab), ...first.doc.pages.map((id) => pagePath(tab, id))]);
-      if (again?.updateTime !== first.updateTime) continue;
-      const rows = pages.map(readPage);
-      if (rows.some((page) => page === null)) continue;
-      return { headers: first.doc.headers, rows: rows.flatMap((page) => page ?? []) };
-    }
-    throw new ShopError('SERVER', BUSY);
-  };
+  const readAll = (tab: string) => readWholeTab(store, root, tab);
 
   const createTab = (tab: string, headers: readonly string[], rows: readonly (readonly string[])[]) => {
     const empty: TabDoc = { headers: [...headers], pages: [], sizes: [], version: 0, nextPage: 1 };

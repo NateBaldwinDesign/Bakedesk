@@ -36,6 +36,15 @@ declare namespace GoogleAppsScript {
     setFrozenRows(rows: number): void;
     deleteRow(rowPosition: number): Sheet;
     getRange(row: number, column: number, rows: number, columns: number): Range;
+    clearContents(): Sheet;
+    protect(): Protection;
+    getProtections(type: unknown): Protection[];
+  }
+  interface Protection {
+    setWarningOnly(warningOnly: boolean): Protection;
+    setDescription(description: string): Protection;
+    getDescription(): string;
+    remove(): void;
   }
   interface CalendarEvent {
     getId(): string;
@@ -86,6 +95,7 @@ declare const PropertiesService: {
 
 declare const SpreadsheetApp: {
   getActiveSpreadsheet(): GoogleAppsScript.Spreadsheet | null;
+  ProtectionType: { SHEET: unknown };
 };
 
 declare const Session: {

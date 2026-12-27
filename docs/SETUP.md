@@ -97,6 +97,16 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 
 **Updating the script later:**
 
+**Whole shop saved in Firestore first (script 0.106.0)**
+
+Saving goods, drops, settings and everything else gets faster because the script no longer waits on the Sheet. The Sheet becomes a backup copy. BakeDesk still opens with 0.102.0 or later.
+
+1. Follow the same steps as **One-off orders** below, using version 0.106.0 (paste, save, redeploy as a **New version**). No new permission.
+2. In the function menu, choose `switchShopToFirestore` and click **Run**. The log should start with "Done." It also moves orders if you haven't run `switchOrdersToFirestore`. If it says "Stopped", nothing was changed: run `copyToFirestore`, then try again.
+3. On your phone, open BakeDesk, change a good's description and save, then add a photo to it. Both should go through straight away. Within 10 minutes the Sheet's Goods tab shows the change.
+4. **From now on, don't edit the Sheet by hand.** Every tab except Sessions and Log is a copy, rewritten every 10 minutes, and Google Sheets warns you if you try. Make changes in BakeDesk.
+5. To go back to the Sheet as the main copy, choose `switchShopToSheet` and click **Run** (and `switchOrdersToSheet` for orders). Each writes everything back to the Sheet first.
+
 **Orders saved in Firestore first (script 0.105.0)**
 
 Saving and paying for orders gets faster because the script no longer waits on the Sheet for them. The Sheet keeps a copy of your orders. BakeDesk still opens with 0.102.0 or later.
