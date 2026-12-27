@@ -803,7 +803,15 @@ Cloudflare Pages is free with no credit card and comfortably covers this shop (5
 **1. Make the Cloudflare account and keys**
 1. Sign up at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up) with the free plan. Skip any "add a domain" step for now.
 2. Copy your **Account ID**: in **Workers & Pages**, it's shown on the right side (or under **Account home > the three dots next to your account > Copy account ID**).
-3. Open **My Profile > API Tokens > Create Token**, choose **Create Custom Token**, name it `BakeDesk deploy`, and give it one permission: **Account > Cloudflare Pages > Edit**. Under **Account Resources** pick your account. Create it and copy the token. Cloudflare shows it only once.
+3. Make the API token:
+   1. Click your profile picture (top right) > **Settings** > **API credentials** > **API tokens** > **Create token**.
+   2. **Token name:** `BakeDesk deploy`.
+   3. Under **Policies**, click **Start from scratch** (not one of the ready-made templates), then **Start with an Account policy**.
+   4. For the account, pick your own account.
+   5. In the permission list, find **Cloudflare Pages** and set it to **Edit** (sometimes shown as read and write). Add nothing else.
+   6. **Token expiration:** **No expiration** is fine. Leave **Client IP address filtering** empty, because GitHub's machines change addresses.
+   7. Click **Continue to summary**, check that it lists only Cloudflare Pages Edit on your account, then **Create token**.
+   8. Copy the token (it starts with `cfut_`). Cloudflare shows it only once.
 
 **2. Save them in GitHub**
 1. Open [the repository's Actions settings](https://github.com/NateBaldwinDesign/Bakedesk/settings/secrets/actions).
