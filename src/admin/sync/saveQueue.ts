@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import { ApiError, callShop, serverClockOffset, type ClientErrorCode } from '../../api/client';
-import { readJson, readString, removeItem, subscribe, writeJson } from '../../storage';
+import { readJson, readPhoto, readString, removeItem, removePhoto, subscribe, writeJson } from '../../storage';
 import { clearSessionToken, readSessionToken } from '../auth/session';
 
 const changeSchema = z.object({
@@ -78,6 +78,14 @@ export interface QueueDeps {
   sleep: (ms: number) => Promise<void>;
   now: () => number;
   randomId: () => string;
+  /** Photos waiting on this device. A change whose payload has a `photoKey` sends the photo as `image` (D-215). */
+  photos?: { read: (key: string) => Promise<string | null>; remove: (key: string) => Promise<void> };
+}
+
+/** The key of the photo a waiting change uploads, if it uploads one. */
+export function photoKeyOf(payload: unknown): string | undefined {
+  if (typeof payload !== 'object' || payload === null || !('photoKey' in payload)) return undefined;
+  return typeof payload.photoKey === 'string' ? payload.photoKey : undefined;
 }
 
 /** Waits between tries when the shop can't be reached or has a passing problem. */
@@ -114,6 +122,21 @@ export function createSaveQueue(deps: QueueDeps) {
   const load = (shopId: string): Saved => readJson(unsentKey(shopId), savedSchema) ?? EMPTY;
   const notify = () => [...listeners].forEach((listener) => listener());
   const settled = (shopId: string) => [...settledListeners].forEach((listener) => listener(shopId));
+  const forgetPhoto = (payload: unknown) => {
+    const key = photoKeyOf(payload);
+    if (key && deps.photos) void deps.photos.remove(key);
+  };
+
+  /** The payload to send, with a waiting photo put in, or null when the photo is gone from the device. */
+  async function sendable(payload: unknown): Promise<unknown> {
+    const key = photoKeyOf(payload);
+    if (!key || typeof payload !== 'object' || payload === null) return payload;
+    const image = deps.photos ? await deps.photos.read(key) : null;
+    if (image === null) return null;
+    const rest: Record<string, unknown> = { ...payload };
+    delete rest.photoKey;
+    return { ...rest, image };
+  }
 
   function watch(shopId: string) {
     if (watched.has(shopId)) return;
@@ -169,9 +192,14 @@ export function createSaveQueue(deps: QueueDeps) {
   async function sendHead(shopId: string, change: QueuedChange, token: string): Promise<'next' | 'stop'> {
     const { confirmed } = load(shopId);
     const seenAt = change.items.reduce<string | undefined>((at, item) => later(at, confirmed[item]), change.seenAt);
+    const payload = await sendable(change.payload);
+    if (payload === null) {
+      fail(shopId, change, new ApiError('BAD_REQUEST', 'This photo is no longer on this device. Add it again.'));
+      return 'next';
+    }
     for (let attempt = 0; ; attempt += 1) {
       try {
-        const answer = await deps.send(shopId, change.action, { payload: change.payload, token, seenAt });
+        const answer = await deps.send(shopId, change.action, { payload, token, seenAt });
         const refused = refusedWarnings(answer.data);
         if (refused) throw new ApiError('BAD_REQUEST', refused);
         store(shopId, (current) => ({
@@ -179,6 +207,7 @@ export function createSaveQueue(deps: QueueDeps) {
           pending: current.pending.filter((c) => c.id !== change.id),
           confirmed: { ...current.confirmed, ...Object.fromEntries(change.items.map((item) => [item, answer.serverTime])) },
         }));
+        forgetPhoto(change.payload);
         const problem = change.emailed ? emailProblemIn(answer.data) : undefined;
         if (change.emailed && problem) {
           const notice = { shopId, emailed: change.emailed, problem };
@@ -291,10 +320,13 @@ export function createSaveQueue(deps: QueueDeps) {
       void run(shopId);
     },
     discard(shopId: string, id: string): void {
+      forgetPhoto(load(shopId).failed.find((c) => c.id === id)?.payload);
       store(shopId, (saved) => ({ ...saved, failed: saved.failed.filter((c) => c.id !== id) }));
     },
     /** Forgets every unsent change, for sign-out. */
     clear(shopId: string): void {
+      const { pending, failed } = load(shopId);
+      [...pending, ...failed].forEach((c) => forgetPhoto(c.payload));
       removeItem(unsentKey(shopId));
       releaseLock(shopId);
       notify();
@@ -353,4 +385,5 @@ export const saveQueue = createSaveQueue({
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   now: () => Date.now(),
   randomId,
+  photos: { read: readPhoto, remove: removePhoto },
 });

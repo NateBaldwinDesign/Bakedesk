@@ -5,7 +5,7 @@ import { notifications } from '@mantine/notifications';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { renderWithProviders } from '../../../tests/renderWithProviders';
 import { addGoods } from '../../../tests/goodsPicker';
-import { fail, ok, SESSION_TOKEN, sentRequests, stubShop, type FakeReply } from '../../../tests/fakeShop';
+import { fail, ok, SESSION_TOKEN, sentRequests, stubShop } from '../../../tests/fakeShop';
 import { editorDataSchema, type EditorData, type OrderDetail } from '../../logic/orderContracts';
 import { signedInShop } from '../../../apps-script/src/testEnv';
 import { saveSessionToken } from '../auth/session';
@@ -144,6 +144,9 @@ describe('OrderEditorScreen', () => {
         expect.objectContaining({ goodId: 'choc', option: 'Square', variant: '' }),
       ],
     }));
+    // Options need the script's check, so this new order waits for the Sheet and gets the script's ID (D-215).
+    expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).not.toHaveProperty('isNew');
+    expect(await screen.findByText('Order 2026-0001 saved')).toBeInTheDocument();
   });
 
   it.each(['good', 'box'] as const)('shows the existing missing-photo placeholder for a %s but not custom items', async (kind) => {
@@ -199,11 +202,11 @@ describe('OrderEditorScreen', () => {
   });
 
   it.each(['light', 'dark'] as const)('adds an order with live totals, then saves anyway after a warning (%s)', async (colorScheme) => {
-    const replies: FakeReply[] = [
-      ok({ saved: false, orderId: '', orderNumber: '', warnings: ['That day is sooner than your lead time of 3 days.'] }),
-      ok({ saved: true, orderId: 'new1', orderNumber: '2026-0001', warnings: [] }),
-    ];
-    const shop = stubShop({ 'orders.editorData': ok(editorData()), 'drops.list': dropsList, 'orders.save': () => replies.shift() as FakeReply });
+    const shop = stubShop({
+      'orders.editorData': ok(editorData()),
+      'drops.list': dropsList,
+      'orders.save': ok({ saved: true, orderId: 'new1', orderNumber: '2026-0001', warnings: [] }),
+    });
     renderScreen('/admin/orders/new?drop=d1', { colorScheme, accent: '#2255aa' });
     const user = userEvent.setup();
 
@@ -243,17 +246,19 @@ describe('OrderEditorScreen', () => {
     const ask = await screen.findByRole('dialog', { name: 'Send the customer an email?' });
     expect(within(ask).getByText(/email their order details to Ada Baker at ada@example\.com/)).toBeInTheDocument();
     await user.click(within(ask).getByRole('button', { name: 'Send email and save' }));
+    // The phone checks the shop's rules itself, so the warning shows before anything is sent (D-215).
     expect(await screen.findByText('This order breaks your shop’s rules')).toBeInTheDocument();
+    expect(sentRequests(shop).some((request) => request.action === 'orders.save')).toBe(false);
 
     await user.click(screen.getByRole('button', { name: 'Save anyway' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Send the customer an email?' })).getByRole('button', { name: 'Save without email' }));
     expect(await screen.findByText('Order page')).toBeInTheDocument();
-    expect(await screen.findByText('Order 2026-0001 saved')).toBeInTheDocument();
+    expect(await screen.findByText('Order for Ada Baker saved.')).toBeInTheDocument();
 
+    await waitFor(() => expect(sentRequests(shop).filter((request) => request.action === 'orders.save')).toHaveLength(1));
     const saves = sentRequests(shop).filter((request) => request.action === 'orders.save');
-    expect(saves.map((request) => (request.payload as { override: boolean }).override)).toEqual([false, true]);
-    expect(saves.map((request) => (request.payload as { email: boolean }).email)).toEqual([true, false]);
-    expect(saves[1]?.payload).toMatchObject({
+    expect(saves[0]?.payload).toMatchObject({ override: true, email: false, isNew: true, orderId: expect.stringMatching(/^ord_[a-z0-9]{10}$/) });
+    expect(saves[0]?.payload).toMatchObject({
       dropId: 'd1',
       customer: { name: 'Ada Baker', email: 'ada@example.com', phone: '555-0100' },
       dueDate: '2026-12-01',

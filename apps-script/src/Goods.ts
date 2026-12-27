@@ -21,6 +21,7 @@ import { readDrops } from './Drops';
 import { shopToday } from './Schedule';
 import { holdingDrop } from '../../src/logic/drops';
 import { listCategories, listTags } from './SetupData';
+import { isMadeId } from '../../src/logic/newIds';
 import { appendRow, logSkipped, newId, parsePayload, readTable, updateRow, type TableRead } from './Table';
 import { renameFolder } from './DriveFolders';
 import { applyBulkChanges, dropHoldReason } from '../../src/logic/goodsBulk';
@@ -334,12 +335,15 @@ export function saveGoodLocked(payload: unknown, env: ShopEnv): string {
     name: row.name ?? '',
     sort: intCell.safeParse(row.sort ?? '').data ?? 0,
   }));
-  if (goodId && !existing.some((row) => row.goodId === goodId)) {
+  // A new good the admin named itself (D-215); once it is in the Sheet, a resend just changes it.
+  const adding = goodId !== '' && input.isNew === true && !existing.some((row) => row.goodId === goodId);
+  if (adding && !isMadeId('good', goodId)) throw new ShopError('BAD_REQUEST', 'That new good’s ID isn’t valid.');
+  if (goodId && !adding && !existing.some((row) => row.goodId === goodId)) {
     throw new ShopError('NOT_FOUND', 'That good is no longer in the Sheet. Refresh and try again.');
   }
   const others = existing.filter((row) => row.goodId !== goodId);
   const records = readGoods(env, 'goods.save').rows;
-  const kind = goodId ? (records.find((row) => row.goodId === goodId)?.kind ?? input.kind) : input.kind;
+  const kind = goodId && !adding ? (records.find((row) => row.goodId === goodId)?.kind ?? input.kind) : input.kind;
   if (kind !== 'good' && input.options?.length) {
     throw new ShopError('BAD_REQUEST', 'Options are for goods, not boxes or add-ons.');
   }
@@ -358,7 +362,7 @@ export function saveGoodLocked(payload: unknown, env: ShopEnv): string {
   const knownTags = new Set(listTags(env).tags.map((tag) => tag.tagId));
   const tagIds = [...new Set(good.tagIds)].filter((id) => knownTags.has(id));
   const cells = { ...goodCells(good, tagIds), updated_at: stamp };
-  if (goodId) {
+  if (goodId && !adding) {
     const record = records.find((row) => row.goodId === goodId);
     const dropName = dropHolds(env, 'goods.save')(goodId);
     if (record && dropName && dropFieldsChanged(record, good)) throw new ShopError('CONFLICT', dropHoldReason(dropName));
@@ -368,7 +372,7 @@ export function saveGoodLocked(payload: unknown, env: ShopEnv): string {
       renameFolder(env, (before.folder_id ?? '').trim(), good.name.trim(), 'goods.save');
     }
   } else {
-    goodId = newId(env, 'good');
+    if (!adding) goodId = newId(env, 'good');
     const sort = existing.reduce((max, row) => Math.max(max, row.sort + 1), 1);
     appendRow(env, 'Goods', { ...cells, good_id: goodId, kind: good.kind, sort, created_at: stamp });
   }

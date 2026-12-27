@@ -22,7 +22,9 @@ import { pickerGoods } from '../goods/pickerFilter';
 import { formatCents } from '../../components/formatMoney';
 import { useAdminContext } from '../shell/AdminShell';
 import { dropFormProblem, dropFormValues, dropPayload, newDropValues, staysEnded, type DropFormValues } from './dropForm';
-import { deleteDrop, dropsKey, saveDrop, useDrops } from './dropsApi';
+import { deleteDrop, dropsKey, useDrops } from './dropsApi';
+import { makeId } from '../../logic/newIds';
+import { heroIconsSchema } from '../../logic/heroIcons';
 import { ordersKey } from '../orders/ordersApi';
 import { DropPhoto } from './DropPhoto';
 import { BackToDrops, dropsErrorText } from './dropParts';
@@ -40,23 +42,31 @@ const DropColorChoices = lazy(async () => ({ default: (await import('./DropColor
 
 const wrap = { overflowWrap: 'anywhere' } as const;
 
-/** The list as `drops.save` leaves it after changing a saved drop: newest pickup first. Its photo and orders stay. */
-function withSavedDrop(old: DropsListData, drop: DropsSaveInput): DropsListData {
-  const drops = old.drops.map((current) =>
-    current.dropId === drop.dropId
-      ? {
-          ...current,
-          name: drop.name,
-          message: drop.message,
-          pickupDate: drop.pickupDate,
-          opensOn: drop.opensOn,
-          closesOn: drop.closesOn,
-          goods: drop.goods.map((item) => ({ ...item, featured: item.featured ?? false })),
-          ended: drop.ended,
-          colors: drop.colors ? { ...drop.colors, secondary: drop.colors.secondary ?? 'none' } : null,
-        }
-      : current,
-  );
+/**
+ * The list as `drops.save` leaves it: newest pickup first. A changed drop keeps its photo and orders; a drop added on
+ * this device (D-215) joins the list with none yet.
+ */
+export function withSavedDrop(old: DropsListData, drop: DropsSaveInput): DropsListData {
+  const fields = {
+    name: drop.name,
+    message: drop.message,
+    pickupDate: drop.pickupDate,
+    opensOn: drop.opensOn,
+    closesOn: drop.closesOn,
+    goods: drop.goods.map((item) => ({ ...item, featured: item.featured ?? false })),
+    ended: drop.ended,
+    colors: drop.colors ? { ...drop.colors, secondary: drop.colors.secondary ?? 'none' } : null,
+    heroIcons: heroIconsSchema.nullable().catch(null).parse(drop.heroIcons ?? null),
+    test: drop.test,
+    hideFarmstand: drop.hideFarmstand,
+  };
+  const known = old.drops.some((current) => current.dropId === drop.dropId);
+  const drops = known
+    ? old.drops.map((current) => (current.dropId === drop.dropId ? { ...current, ...fields } : current))
+    : [
+        ...old.drops,
+        { dropId: drop.dropId, ...fields, photoUrl: '', ordered: {}, sales: 0 },
+      ];
   return { ...old, drops: drops.sort((a, b) => b.pickupDate.localeCompare(a.pickupDate)) };
 }
 
@@ -86,17 +96,6 @@ function DropForm({
   const goodsById = new Map(goods.map((good) => [good.goodId, good]));
   const doneMessage = (ended: boolean) =>
     ended && !saved?.ended ? 'Drop ended' : !ended && saved?.ended && !form.isDirty() ? 'Drop reopened' : 'Drop saved';
-  // A new drop waits for the Sheet to give it an ID; changes to a saved drop show at once (D-134).
-  const create = useMutation({
-    mutationFn: (ended: boolean) => saveDrop(shopId, dropPayload(dropId, form.values, ended)),
-    onSuccess: (list, ended) => {
-      const message = doneMessage(ended);
-      queryClient.setQueryData(dropsKey(shopId), list);
-      form.resetDirty();
-      showSaved(message);
-      void navigate('/admin/drops', AFTER_SAVE);
-    },
-  });
   const remove = useMutation({
     mutationFn: () => deleteDrop(shopId, dropId),
     onSuccess: (list) => {
@@ -120,23 +119,21 @@ function DropForm({
       onConfirm: () => remove.mutate(),
     });
   const saveChange = useInstantSave(shopId);
+  // Saves show at once (D-134); a new drop gets its ID on this device (D-215).
   const save = (ended: boolean) => {
-    if (!saved) {
-      create.mutate(ended);
-      return;
-    }
     const message = doneMessage(ended);
-    const payload = dropPayload(saved.dropId, form.values, ended);
+    const id = saved?.dropId ?? makeId('drop', [...crypto.getRandomValues(new Uint8Array(10))]);
+    const payload = saved ? dropPayload(id, form.values, ended) : { ...dropPayload(id, form.values, ended), isNew: true };
     form.resetDirty();
     void saveChange({
       action: 'drops.save',
       payload,
       label: `${message === 'Drop ended' ? 'End' : message === 'Drop reopened' ? 'Reopen' : 'Save'} drop ${payload.name}`,
-      items: [`drops:${saved.dropId}`],
+      items: [`drops:${id}`],
       patches: [patch<DropsListData>(dropsKey(shopId), (old) => withSavedDrop(old, payload))],
     });
     showInstantSaved(message);
-    void navigate(adminPaths.drop(saved.dropId), AFTER_SAVE);
+    void navigate(adminPaths.drop(id), saved ? AFTER_SAVE : { replace: true, ...AFTER_SAVE });
   };
   const submit = (ended: boolean) => {
     const found = dropFormProblem(form.values);
@@ -164,17 +161,12 @@ function DropForm({
           submit(staysEnded(saved, form.values));
         },
         dirty: form.isDirty(),
-        saving: create.isPending,
-        disabled: (!saved && !online) || remove.isPending,
+        saving: false,
+        disabled: remove.isPending,
       }}
       feedback={
         <>
           {problem && <Alert color={STATUS_COLOR.error}>{problem}</Alert>}
-          {create.isError && (
-            <Alert color={STATUS_COLOR.error} title="Couldn’t save the drop">
-              {dropsErrorText(create.error)}
-            </Alert>
-          )}
           {remove.isError && (
             <Alert color={STATUS_COLOR.error} title="Couldn’t delete the drop">
               <Text size="sm" style={wrap}>
@@ -182,7 +174,6 @@ function DropForm({
               </Text>
             </Alert>
           )}
-          {!online && !saved && <Text size="sm">You’re offline. Connect to the internet to save changes.</Text>}
         </>
       }
     >

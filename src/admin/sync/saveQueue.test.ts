@@ -213,6 +213,31 @@ describe('the save list', () => {
     expect(waited).toBe(true);
   });
 
+  it('sends a waiting photo in place of its key, and lets it go only once it saved (D-215)', async () => {
+    const kept = new Map([['p1', '/9j/one'], ['p2', '/9j/two']]);
+    const photos = { read: (key: string) => Promise.resolve(kept.get(key) ?? null), remove: (key: string) => Promise.resolve(void kept.delete(key)) };
+    const { queue, sent, answers } = setup({ photos });
+    answers.push(() => Promise.reject(new ApiError('BAD_REQUEST', 'That good was deleted.')));
+    queue.add(SHOP, { action: 'goods.addImage', payload: { goodId: 'g1', photoKey: 'p1' }, label: 'Add a photo', items: ['goods:g1'] });
+    queue.add(SHOP, { action: 'goods.addImage', payload: { goodId: 'g1', photoKey: 'p2' }, label: 'Add a photo', items: ['goods:g1'] });
+    await flush();
+    await flush();
+    expect(sent.map((item) => item.payload)).toEqual([{ goodId: 'g1', image: '/9j/one' }, { goodId: 'g1', image: '/9j/two' }]);
+    expect([...kept.keys()]).toEqual(['p1']);
+    queue.discard(SHOP, queue.status(SHOP).failed[0]?.id ?? '');
+    await flush();
+    expect(kept.size).toBe(0);
+  });
+
+  it('says so when a waiting photo is no longer on the device, without sending it', async () => {
+    const photos = { read: () => Promise.resolve(null), remove: () => Promise.resolve() };
+    const { queue, sent } = setup({ photos });
+    queue.add(SHOP, { action: 'drops.uploadPhoto', payload: { dropId: 'd1', photoKey: 'gone' }, label: 'Add the drop photo', items: ['drops:d1'] });
+    await flush();
+    expect(sent).toEqual([]);
+    expect(queue.status(SHOP).failed).toMatchObject([{ message: 'This photo is no longer on this device. Add it again.', canRetry: false }]);
+  });
+
   it('forgets everything on sign-out', () => {
     const { queue, setOnline } = setup();
     setOnline(false);

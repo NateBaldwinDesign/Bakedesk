@@ -101,10 +101,15 @@ const quantity = z.number().int().min(0).max(10_000).nullable().default(null);
 const longText = (limit: number) =>
   z.string().trim().max(limit, `Keep it under ${limit.toLocaleString('en-US')} characters.`).default('');
 
-/** Leave out `goodId` to add a good; include it to change one. New goods go to the end of the storefront. */
+/**
+ * Leave out `goodId` to add a good, or send a new ID with `isNew`; include an existing one to change it.
+ * New goods go to the end of the storefront.
+ */
 export const goodsSavePayload = z.object({
   good: z.object({
     goodId: z.string().trim().min(1).optional(),
+    /** Adding a good with an ID the admin made (D-215). Sent again after a lost answer, it changes that same good. */
+    isNew: z.boolean().optional(),
     /** Only read when adding; a good can't become a box later. */
     kind: z.enum(GOOD_KINDS).default('good'),
     name: z.string().trim().min(1, 'Add a name.').max(80, 'Keep the name under 80 characters.'),

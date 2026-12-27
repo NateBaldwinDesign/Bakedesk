@@ -12,6 +12,7 @@ import {
   liveTotals,
   needsScriptCheck,
   newCustomLine,
+  newOrderDetail,
   newGoodLine,
   NO_DROP,
   orderValues,
@@ -192,6 +193,21 @@ describe('order form helpers', () => {
       ]);
       expect(stockGoods(values, editor, order)).toEqual(['buns']);
       expect(stockGoods(values, editor, { ...order, status: 'Canceled' })).toEqual([]);
+    });
+
+    it('checks a new order like the shop script: the date always, Hidden goods allowed (D-215)', () => {
+      const hidden = { ...editor, goods: [...editor.goods, good({ goodId: 'secret', name: 'Secret Loaf', status: 'Hidden', sellable: false })] };
+      const values = { ...blankOrder(hidden), dueDate: '2026-12-01', lines: [newGoodLine(hidden.goods[4]!), { ...newGoodLine(STOCKED), qty: 2 }] };
+      expect(editWarnings(values, hidden)).toEqual(['That day is sooner than your lead time of 3 days.', 'Buns doesn’t have that many left.']);
+      expect(stockGoods(values, hidden)).toEqual(['buns']);
+    });
+
+    it('shows a new order at once as a Request with no number or link yet, paid in full when the baker says so (D-215)', () => {
+      const values = { ...blankOrder(EDITOR), dropId: 'drop_1', name: ' Ada ', dueDate: '2026-12-11', lines: [newGoodLine(CAKE)], paidSoFar: 'full' as const };
+      const shown = newOrderDetail('ord_abc123xyz0', values, EDITOR);
+      expect(shown).toMatchObject({ orderId: 'ord_abc123xyz0', orderNumber: '', invoiceToken: '', source: 'manual', customerName: 'Ada', dropId: 'drop_1', total: 4400, amountPaid: 4400, balanceDue: 0, status: 'Paid' });
+      expect(shown.payments).toMatchObject([{ amount: 4400, method: 'venmo' }]);
+      expect(newOrderDetail('ord_abc123xyz0', { ...values, dropId: NO_DROP, paidSoFar: 'none' }, EDITOR)).toMatchObject({ dropId: '', amountPaid: 0, status: 'Request', payments: [] });
     });
 
     it('leaves per-date stock for the shop script to check', () => {

@@ -30,12 +30,13 @@ import { GOOD_STATUSES, type GoodKind, type GoodRecord, type GoodsData } from '.
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { ordersKey } from '../orders/ordersApi';
 import { useAdminContext } from '../shell/AdminShell';
-import { blankGood, goodRules, goodValues, matchCategory, toGoodPayload, withSavedGood, type GoodFormValues } from './goodForm';
+import { blankGood, goodRules, goodValues, matchCategory, newGoodRecord, toGoodPayload, withSavedGood, type GoodFormValues } from './goodForm';
+import { makeId } from '../../logic/newIds';
 import { GoodPhoto } from './GoodPhoto';
 import { GoodSection as Section } from './GoodSection';
 import { AVAILABLE_WHEN, DatesEditor, OfferOnPicker, WeekdayChips } from './OfferOnFields';
 import { RecipeTab } from './RecipeTab';
-import { deleteGood, goodsKey, saveGood, storeGoods, useGoods } from './goodsApi';
+import { deleteGood, goodsKey, storeGoods, useGoods } from './goodsApi';
 import { patch, useInstantSave } from '../sync/useInstantSave';
 import {
   GOOD_TAB_LABELS,
@@ -503,20 +504,6 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
   const lostCategory = good !== undefined && good.categoryId.trim() !== '' && matchCategory(good.categoryId, data.categories) === '';
   const recipeBusy = (tab === 'recipe' || tab === 'contents') && editingIngredients;
 
-  // A new good waits for the Sheet to give it an ID; changes to a saved good show at once (D-134).
-  const create = useMutation({
-    mutationFn: (values: GoodFormValues) => saveGood(shopId, toGoodPayload(values, undefined)),
-    onSuccess: (result, values) => {
-      form.resetDirty(values);
-      storeGoods(queryClient, shopId, result);
-      // The order form lists goods too.
-      void queryClient.invalidateQueries({ queryKey: ordersKey(shopId) });
-      showSaved(`${values.name.trim()} saved`);
-      // Stay on the new good as its edit page, so the photo can be added and later saves change this good.
-      const savedPath = adminPaths.good(result.goodId);
-      void navigate(tab === 'sale' ? savedPath : `${savedPath}&tab=${tab}`, { replace: true, ...AFTER_SAVE });
-    },
-  });
   const remove = useMutation({
     mutationFn: (goodId: string) => deleteGood(shopId, goodId),
     onSuccess: (result) => {
@@ -527,27 +514,35 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
     },
   });
   const saveChange = useInstantSave(shopId);
+  // Changes show at once (D-134). A new good gets its ID on this device, so it opens as its own edit page right away
+  // and the photo can be added while the Sheet catches up (D-215).
   const save = (values: GoodFormValues) => {
-    if (!good) {
-      create.mutate(values);
-      return;
-    }
-    const payload = toGoodPayload(values, good.goodId);
+    const goodId = good?.goodId ?? makeId('good', [...crypto.getRandomValues(new Uint8Array(10))]);
+    const payload = good ? toGoodPayload(values, goodId) : { ...toGoodPayload(values, goodId), isNew: true };
     form.resetDirty(values);
     void saveChange({
       action: 'goods.save',
       payload: { good: payload },
       label: `Save ${payload.name}`,
-      items: [`goods:${good.goodId}`],
+      items: [`goods:${goodId}`],
       patches: [
         patch<GoodsData>(goodsKey(shopId), (old) => ({
           ...old,
-          goods: old.goods.map((g) => (g.goodId === good.goodId ? withSavedGood(g, payload) : g)),
+          goods: good
+            ? old.goods.map((g) => (g.goodId === goodId ? withSavedGood(g, payload) : g))
+            : [...old.goods, newGoodRecord(goodId, payload, old.goods)],
         })),
       ],
     });
     showInstantSaved(`${payload.name} saved`);
-    void navigate(listPath, AFTER_SAVE);
+    if (good) {
+      void navigate(listPath, AFTER_SAVE);
+      return;
+    }
+    // The order form lists goods too.
+    void queryClient.invalidateQueries({ queryKey: ordersKey(shopId) });
+    const savedPath = adminPaths.good(goodId);
+    void navigate(tab === 'sale' ? savedPath : `${savedPath}&tab=${tab}`, { replace: true, ...AFTER_SAVE });
   };
 
   const submit = form.onSubmit(
@@ -560,7 +555,7 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
   );
   return (
     <Box pos="relative">
-      <ContentBusy visible={create.isPending || remove.isPending} label={remove.isPending ? `Deleting the ${noun}` : `Saving the ${noun}`} />
+      <ContentBusy visible={remove.isPending} label={remove.isPending ? `Deleting the ${noun}` : `Saving the ${noun}`} />
       <Tabs value={tab} onChange={(value) => setTab(tabs.find((option) => option === value) ?? 'sale')}>
         <EditPage
           back={<Back kind={kind} />}
@@ -570,8 +565,8 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
             label: `Save ${noun}`,
             onSubmit: submit,
             dirty: form.isDirty() || lostCategory,
-            saving: create.isPending,
-            disabled: (!good && !online) || recipeBusy,
+            saving: false,
+            disabled: recipeBusy,
           }}
           feedback={
             <>
@@ -581,18 +576,6 @@ function GoodForm({ shopId, data, good }: { shopId: string; data: GoodsData; goo
                     {errorText(remove.error)}
                   </Text>
                 </Alert>
-              )}
-              {create.isError && (
-                <Alert color={STATUS_COLOR.error} title={`Couldn’t save the ${noun}`}>
-                  <Text size="sm" style={wrap}>
-                    {errorText(create.error)}
-                  </Text>
-                </Alert>
-              )}
-              {!online && !good && (
-                <Text size="sm" c="dimmed">
-                  You’re offline. Saving works again when you’re back online.
-                </Text>
               )}
               {recipeBusy && (
                 <Text size="sm" c="dimmed">

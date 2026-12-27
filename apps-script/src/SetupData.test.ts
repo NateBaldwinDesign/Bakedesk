@@ -6,6 +6,7 @@ import {
   blockedDataSchema,
   categoriesDataSchema,
   checkUpdateDataSchema,
+  emailsTodayDataSchema,
   faqDataSchema,
   tagsDataSchema,
 } from '../../src/logic/setupContracts';
@@ -224,5 +225,16 @@ describe('system.checkUpdate', () => {
 
     env.sheet.delete('Faq');
     expect(checkUpdateDataSchema.parse((call('system.checkUpdate') as { data: unknown }).data).sheetNeedsSetup).toBe(true);
+  });
+});
+
+describe('emails.today', () => {
+  it('reports how many customer emails Gmail still allows today, to a signed-in baker only', async () => {
+    const { env, call } = await signedInShop();
+    env.mailQuota = 12;
+    expect(emailsTodayDataSchema.parse((call('emails.today') as { data: unknown }).data)).toEqual({ left: 12 });
+    env.mailQuota = -1;
+    expect(emailsTodayDataSchema.parse((call('emails.today') as { data: unknown }).data)).toEqual({ left: 0 });
+    expect(ADMIN_ACTION_NAMES).toContain('emails.today');
   });
 });

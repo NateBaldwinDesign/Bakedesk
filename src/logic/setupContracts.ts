@@ -166,3 +166,7 @@ export const checkUpdateDataSchema = z.object({
   sheetNeedsSetup: z.boolean(),
 });
 export type CheckUpdateData = z.infer<typeof checkUpdateDataSchema>;
+
+/** How many more customer emails Gmail allows today (about 100 a day on a regular Gmail account). */
+export const emailsTodayDataSchema = z.object({ left: z.number().int().min(0) });
+export type EmailsTodayData = z.infer<typeof emailsTodayDataSchema>;

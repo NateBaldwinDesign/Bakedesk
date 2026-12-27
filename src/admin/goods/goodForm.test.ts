@@ -10,6 +10,7 @@ import {
   goodValues,
   matchCategory,
   moveItem,
+  newGoodRecord,
   offeredOn,
   onStorefront,
   priceText,
@@ -52,6 +53,15 @@ const good = (changes: Partial<GoodRecord> = {}): GoodRecord => ({
   tagIds: [],
   showIngredients: false,
   ...changes,
+});
+
+describe('newGoodRecord (D-215)', () => {
+  it('shows a good added on this device at the end of the list, as the script will save it', () => {
+    const values = { ...blankGood('box'), name: ' Holiday box ', price: 45 };
+    const record = newGoodRecord('good_abc123defg', toGoodPayload(values, undefined), [good({ sort: 7 }), good({ sort: 3 })]);
+    expect(record).toMatchObject({ goodId: 'good_abc123defg', kind: 'box', name: 'Holiday box', price: 4500, sort: 8, images: [] });
+    expect(newGoodRecord('good_abc123defg', toGoodPayload(values, undefined), []).sort).toBe(1);
+  });
 });
 
 describe('withSavedGood (D-134)', () => {

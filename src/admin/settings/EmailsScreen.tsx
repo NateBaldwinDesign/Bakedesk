@@ -45,6 +45,7 @@ import { sendTestEmail, useInstantSettings, useShopSettings } from './settingsAp
 import { showInstantSaved } from '../../components/savedToast';
 import { saveQueue } from '../sync/saveQueue';
 import { BakeryLoader } from '../../components/BakeryLoader';
+import { EmailsLeftLine } from './EmailsLeft';
 
 const errorText = (error: unknown) => {
   if (error instanceof ApiError && error.code === 'NOT_FOUND') {
@@ -250,6 +251,7 @@ function EmailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
             Every email starts with your shop name or a logo, uses your storefront colors, and ends with your logo and contact
             details from Brand.
           </Text>
+          <EmailsLeftLine shopId={shopId} />
           <Radio.Group
             label="Email heading"
             description="Choose a logo from Brand instead of the shop name. Its alt text is your shop name when images don't load. If the logo is removed, the heading uses your shop name."

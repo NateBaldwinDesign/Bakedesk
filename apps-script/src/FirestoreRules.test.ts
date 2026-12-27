@@ -23,6 +23,8 @@ describe('installRules', () => {
     expect(FIRESTORE_RULES).toContain('match /storefront/current');
     expect(FIRESTORE_RULES).toContain('request.auth.uid in get(/databases/$(database)/documents/devices/main).data');
     expect(FIRESTORE_RULES).not.toMatch(/allow (write|create|update|delete)/);
+    expect(FIRESTORE_RULES).toContain('match /invoices/{token} {\n      allow get: if true;');
+    expect(FIRESTORE_RULES).not.toMatch(/allow (read|list)[^;]*;[^}]*invoices|invoices[^}]*allow (read|list)/);
   });
 
   it('changes nothing when the rules are already live', () => {

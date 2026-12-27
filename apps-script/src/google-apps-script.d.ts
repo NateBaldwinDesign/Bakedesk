@@ -102,8 +102,13 @@ declare const UrlFetchApp: {
   fetch(
     url: string,
     options: { muteHttpExceptions: boolean; headers?: Record<string, string>; method?: 'get' | 'post' | 'patch'; contentType?: string; payload?: string },
-  ): { getResponseCode(): number; getContentText(): string };
+  ): { getResponseCode(): number; getContentText(): string; getBlob(): DriveBlob };
 };
+
+/** File contents as Apps Script hands them around. */
+interface DriveBlob {
+  setName(name: string): DriveBlob;
+}
 
 declare const Utilities: {
   getUuid(): string;
@@ -167,7 +172,8 @@ declare const CacheService: {
 /** The advanced Drive service (Drive API v3), turned on in appsscript.json. Used with the `drive.file` permission. */
 declare const Drive: {
   Files: {
-    get(fileId: string, options: { fields: string }): { id: string; mimeType: string; trashed: boolean };
+    get(fileId: string, options: { fields: string }): { id: string; mimeType: string; trashed: boolean; name?: string; ownedByMe?: boolean };
+    copy(resource: { name: string; parents: string[] }, fileId: string, options: { fields: string }): { id: string };
     create(resource: Record<string, unknown>, media: unknown, options: { fields: string }): { id: string };
     update(resource: Record<string, unknown>, fileId: string, media?: unknown, options?: Record<string, string>): unknown;
     list(options: { pageSize: number; fields: string; q?: string }): { files?: { id: string; name: string; createdTime: string }[] };

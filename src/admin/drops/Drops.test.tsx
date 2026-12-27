@@ -154,7 +154,16 @@ describe('Drops (BK-02)', () => {
   });
 
   it('creates a drop with a good and its limits, offering only goods with a set price', async () => {
-    const shop = stubShop({ 'drops.list': ok(list([])), 'goods.list': ok(goods), 'drops.save': ok(list()) });
+    let newId = '';
+    const added = () => list(newId ? [{ ...drop, dropId: newId }] : []);
+    const shop = stubShop({
+      'drops.list': () => ok(added()),
+      'goods.list': ok(goods),
+      'drops.save': () => {
+        newId = (sentRequests(shop).at(-1)?.payload as { dropId: string }).dropId;
+        return ok(added());
+      },
+    });
     renderAt('/admin/drops/new');
     await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), 'Holiday pies');
     await userEvent.click(screen.getByRole('button', { name: 'Save drop' }));
@@ -168,8 +177,12 @@ describe('Drops (BK-02)', () => {
     expect(screen.getByText('Save the drop first, then you can add a photo.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save drop' }));
     expect(await screen.findByText('Drop saved')).toBeInTheDocument();
+    // It opens as the new drop right away, with an ID made on this device (D-215), so the photo can be added.
+    expect(await screen.findByText('Add photo')).toBeInTheDocument();
+    await waitFor(() => expect(sentRequests(shop).some((r) => r.action === 'drops.save')).toBe(true));
     expect(sentRequests(shop).find((r) => r.action === 'drops.save')?.payload).toMatchObject({
-      dropId: '',
+      dropId: expect.stringMatching(/^drop_[a-z0-9]{10}$/),
+      isNew: true,
       name: 'Holiday pies',
       opensOn: '2026-11-30',
       closesOn: '2026-12-06',
@@ -215,11 +228,18 @@ describe('Drops (BK-02)', () => {
     const withPhoto = list([{ ...drop, photoUrl: 'https://lh3.googleusercontent.com/d/abc' }]);
     const shop = stubShop({ 'drops.list': ok(list()), 'goods.list': ok(goods), 'drops.uploadPhoto': ok(withPhoto), 'drops.removePhoto': ok(list()) });
     const user = userEvent.setup();
-    const { container } = renderAt('/admin/drop?id=d1&tab=details');
+    const { container, unmount } = renderAt('/admin/drop?id=d1&tab=details');
     expect(await screen.findByRole('button', { name: 'Add photo' })).toBeInTheDocument();
     await user.upload(container.ownerDocument.querySelector('input[type=file]') as HTMLInputElement, new File(['x'], 'pie.jpg', { type: 'image/jpeg' }));
+    expect(await screen.findByRole('img', { name: 'New photo for Holiday pies' })).toBeInTheDocument();
+    await waitFor(() => expect(sentRequests(shop).find((r) => r.action === 'drops.uploadPhoto')?.payload).toEqual({ dropId: 'd1', image: '/9j/AAAA' }));
+    await waitFor(() => expect(saveQueue.status(SHOP).pending).toEqual([]));
+    // Until the reload brings the saved photo, the new one stays on screen.
+    expect(screen.getByRole('img', { name: 'New photo for Holiday pies' })).toBeInTheDocument();
+    unmount();
+    stubShop({ 'drops.list': ok(withPhoto), 'goods.list': ok(goods), 'drops.removePhoto': ok(list()) });
+    renderAt('/admin/drop?id=d1&tab=details');
     expect(await screen.findByRole('img', { name: 'Photo for Holiday pies' })).toBeInTheDocument();
-    expect(sentRequests(shop).find((r) => r.action === 'drops.uploadPhoto')?.payload).toEqual({ dropId: 'd1', image: '/9j/AAAA' });
     await user.click(screen.getByRole('button', { name: 'Remove photo' }));
     expect(await screen.findByText('Photo removed')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add photo' })).toBeInTheDocument();
@@ -372,7 +392,16 @@ describe('Test mode on the Drops page (TEST-01)', () => {
   });
 
   it('saves the Test drop switch', async () => {
-    const shop = stubShop({ 'drops.list': ok(list([])), 'goods.list': ok(goods), 'drops.save': ok(list()) });
+    let newId = '';
+    const added = () => list(newId ? [{ ...drop, dropId: newId }] : []);
+    const shop = stubShop({
+      'drops.list': () => ok(added()),
+      'goods.list': ok(goods),
+      'drops.save': () => {
+        newId = (sentRequests(shop).at(-1)?.payload as { dropId: string }).dropId;
+        return ok(added());
+      },
+    });
     renderAt('/admin/drops/new');
     await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), 'Trial run');
     await addGoods(userEvent, ['Apple pie']);
@@ -383,7 +412,16 @@ describe('Test mode on the Drops page (TEST-01)', () => {
   });
 
   it('saves “Hide farmstand while this drop is open”, off by default (SF-DROP-FARMSTAND-01)', async () => {
-    const shop = stubShop({ 'drops.list': ok(list([])), 'goods.list': ok(goods), 'drops.save': ok(list()) });
+    let newId = '';
+    const added = () => list(newId ? [{ ...drop, dropId: newId }] : []);
+    const shop = stubShop({
+      'drops.list': () => ok(added()),
+      'goods.list': ok(goods),
+      'drops.save': () => {
+        newId = (sentRequests(shop).at(-1)?.payload as { dropId: string }).dropId;
+        return ok(added());
+      },
+    });
     renderAt('/admin/drops/new');
     await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), 'Holiday');
     await addGoods(userEvent, ['Apple pie']);

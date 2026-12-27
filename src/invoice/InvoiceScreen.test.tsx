@@ -425,6 +425,61 @@ describe('Customer order page (P5-T03)', () => {
   });
 });
 
+describe('Saved order page copy (FB-07)', () => {
+  const PROJECT = 'bakedesk-374e2';
+  /** The shop answers only when `release` is called; Firestore answers at once with `saved`. */
+  function showWithCopy(saved: InvoiceData | null, live: ReturnType<typeof ok> | ReturnType<typeof fail>) {
+    let release = () => {};
+    const shopAnswer = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const mock = vi.fn(async (url: string) => {
+      if (url.includes('firestore.googleapis.com')) {
+        if (!saved) return new Response('{}', { status: 404 });
+        return Response.json({ fields: { data: { stringValue: JSON.stringify(saved) }, publishedAt: { stringValue: '2026-11-30T11:00:00Z' } } });
+      }
+      await shopAnswer;
+      return Response.json({ ...live, version: '0.2.0', serverTime: '2026-11-30T12:00:00Z' });
+    });
+    vi.stubGlobal('fetch', mock);
+    renderWithProviders(
+      <MemoryRouter>
+        <InvoiceView shopId={SHOP} token={TOKEN} projectId={PROJECT} />
+      </MemoryRouter>,
+    );
+    return { mock, release };
+  }
+
+  it('shows the saved copy at once, holds back paying until the shop answers, then shows the shop’s answer', async () => {
+    const { mock, release } = showWithCopy(invoice({ orderNumber: 'BD-OLD' }), ok(invoice({ orderNumber: 'BD-1042' })));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Order BD-OLD' })).toBeInTheDocument();
+    expect(screen.getByText('Checking your order is up to date…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /I sent payment/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel my order' })).not.toBeInTheDocument();
+    expect(mock.mock.calls.map(([url]) => String(url))).toContain(
+      `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/invoices/${TOKEN}`,
+    );
+    release();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Order BD-1042' })).toBeInTheDocument();
+    expect(screen.queryByText('Checking your order is up to date…')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel my order' })).toBeInTheDocument();
+  });
+
+  it('shows not found when the shop no longer has the order, even with a saved copy', async () => {
+    const { release } = showWithCopy(invoice(), fail('NOT_FOUND', 'We couldn’t find that order.'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Order BD-1042' })).toBeInTheDocument();
+    release();
+    expect(await screen.findByRole('heading', { level: 1, name: 'We couldn’t find that order' })).toBeInTheDocument();
+  });
+
+  it('waits for the shop as before when there is no copy yet', async () => {
+    const { release } = showWithCopy(null, ok(invoice()));
+    expect(await screen.findByText('Finding your order…')).toBeInTheDocument();
+    release();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Order BD-1042' })).toBeInTheDocument();
+  });
+});
+
 describe('A drop’s own colors on the order page (DR-02)', () => {
   it.each(['light', 'dark'] as const)('uses the open drop’s colors in %s mode', async (colorScheme) => {
     const dropTheme = buildShopTheme('#2F5D8A');

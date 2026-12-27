@@ -250,13 +250,13 @@ describe('GoodEditorScreen', () => {
   });
 
   it('adds a good, showing a missing name above the tabs', async () => {
-    const saved = data([good({ goodId: 'new1', name: 'Cookies' })]);
-    let savedYet = false;
+    // The admin makes the new good's ID itself (D-215).
+    let newId = '';
     const shop = stubShop({
-      'goods.list': () => ok(savedYet ? saved : data([])),
+      'goods.list': () => ok(data(newId ? [good({ goodId: newId, name: 'Cookies' })] : [])),
       'goods.save': () => {
-        savedYet = true;
-        return ok({ ...saved, goodId: 'new1' });
+        newId ||= (sentRequests(shop).at(-1)?.payload as { good: { goodId: string } }).good.goodId;
+        return ok({ ...data([good({ goodId: newId, name: 'Cookies' })]), goodId: newId });
       },
     });
     renderAt('/admin/goods/new', { colorScheme: 'dark', accent: '#2255aa' });
@@ -286,12 +286,15 @@ describe('GoodEditorScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Save good' }));
     await waitFor(() =>
       expect(sentRequests(shop).filter((request) => request.action === 'goods.save').at(-1)?.payload).toMatchObject({
-        good: { goodId: 'new1', name: 'Cookies and cream' },
+        good: { goodId: newId, name: 'Cookies and cream' },
       }),
     );
+    expect(newId).toMatch(/^good_[a-z0-9]{10}$/);
     expect(sentRequests(shop).filter((request) => request.action === 'goods.save')).toHaveLength(2);
     expect(sentRequests(shop).find((request) => request.action === 'goods.save')?.payload).toEqual({
       good: expect.objectContaining({
+        goodId: newId,
+        isNew: true,
         name: 'Cookies',
         price: 1800,
         availableWeekdays: [5],
@@ -666,19 +669,24 @@ describe('GoodPhoto', () => {
     expect(await screen.findByText('Save the good first, then you can add a photo.')).toBeInTheDocument();
   });
 
-  it.each(['light', 'dark'] as const)('adds a photo and shows it (%s)', async (colorScheme) => {
-    const withPhoto = data([good({ imageUrl: `https://drive.google.com/thumbnail?id=${FILE_ID}&sz=w1000`, imageFileId: FILE_ID })]);
-    const shop = stubShop({ 'goods.list': ok(twoGoods), 'goods.addImage': ok({ ...withPhoto, goodId: 'g1' }) });
+  it.each(['light', 'dark'] as const)('shows a new photo at once and keeps it on the phone until it uploads (%s, D-215)', async (colorScheme) => {
+    const shop = stubShop({ 'goods.list': ok(twoGoods), 'goods.addImage': ok({ ...twoGoods, goodId: 'g1' }) });
     const { container } = renderAt('/admin/good?id=g1', { colorScheme, accent: '#2255aa' });
     const user = userEvent.setup();
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
 
     expect(await screen.findByText('No photo yet.')).toBeInTheDocument();
     await user.upload(container.ownerDocument.querySelector('input[type=file]') as HTMLInputElement, photo());
-    expect(await screen.findByRole('img', { name: 'Photo of Sourdough' }, { timeout: 4000 })).toBeInTheDocument();
-    expect(await screen.findByText('Photo saved')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add photo' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Test photo links' })).toHaveAttribute('href', '/admin/goods/photo-check');
-    expect(sentRequests(shop).find((request) => request.action === 'goods.addImage')?.payload).toEqual({ goodId: 'g1', image: '/9j/AAAA' });
+    expect(await screen.findByRole('img', { name: 'New photo 1 of Sourdough' })).toBeInTheDocument();
+    expect(screen.getByText('Waiting to upload when you’re back online')).toBeInTheDocument();
+    expect(screen.getByText('1 of 6 photos')).toBeInTheDocument();
+    expect(saveQueue.status(SHOP).pending).toMatchObject([{ action: 'goods.addImage', payload: { goodId: 'g1', photoKey: expect.any(String) }, items: ['goods:g1'] }]);
+    expect(sentRequests(shop).some((request) => request.action === 'goods.addImage')).toBe(false);
+
+    online.mockReturnValue(true);
+    saveQueue.resume(SHOP);
+    await waitFor(() => expect(sentRequests(shop).find((request) => request.action === 'goods.addImage')?.payload).toEqual({ goodId: 'g1', image: '/9j/AAAA' }));
+    await waitFor(() => expect(saveQueue.status(SHOP).pending).toEqual([]));
   });
 
   it('waits for a just-uploaded photo instead of showing a broken image', async () => {
@@ -690,15 +698,16 @@ describe('GoodPhoto', () => {
     expect(await screen.findByText('Getting your photo ready…')).toBeInTheDocument();
   });
 
-  it('shows the shop’s refusal when the photo can’t be saved', async () => {
+  it('lists a photo the shop refuses with the changes that didn’t save', async () => {
     stubShop({ 'goods.list': ok(twoGoods), 'goods.addImage': fail('BAD_REQUEST', 'That photo is too big. Try a smaller one.') });
     const { container } = renderAt('/admin/good?id=g1');
     const user = userEvent.setup();
 
     await screen.findByText('No photo yet.');
     await user.upload(container.ownerDocument.querySelector('input[type=file]') as HTMLInputElement, photo());
-    expect(await screen.findByText('That photo is too big. Try a smaller one.', {}, { timeout: 4000 })).toBeInTheDocument();
-    expect(screen.getByText('Couldn’t save the photo')).toBeInTheDocument();
+    await waitFor(() => expect(saveQueue.status(SHOP).failed).toMatchObject([
+      { action: 'goods.addImage', label: 'Add a photo to Sourdough', message: 'That photo is too big. Try a smaller one.' },
+    ]));
   });
 });
 

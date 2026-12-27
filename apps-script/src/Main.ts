@@ -62,7 +62,9 @@ import { submitOrder } from './OrderSubmit';
 import { getStorefront } from './Storefront';
 import { storefrontGetPayload } from '../../src/logic/storefrontContracts';
 import { deleteTestOrders, newTestLink } from './TestMode';
-import { cancelOrder, getInvoice, markSent } from './Invoice';
+import { cancelOrder, getInvoice, markSent, refreshInvoiceCopy } from './Invoice';
+import { parsePayload } from './Table';
+import { ordersSendInvoicePayload } from '../../src/logic/orderContracts';
 import { runBackup } from './Backups';
 import { markReminded } from './Reminders';
 import { checkConflict } from './Conflicts';
@@ -70,7 +72,7 @@ import { checkConflict } from './Conflicts';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.101.0';
+export const SCRIPT_VERSION = '0.103.1';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -185,12 +187,17 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'orders.addPayment': (payload, env) => addPayment(payload, env),
   'orders.deletePayment': (payload, env) => deletePayment(payload, env),
   'orders.setStatus': (payload, env) => setStatus(payload, env),
-  'orders.sendInvoice': (payload, env) => sendInvoice(payload, env),
+  'orders.sendInvoice': (payload, env) => {
+    const reply = sendInvoice(payload, env);
+    refreshInvoiceCopy(env, parsePayload(ordersSendInvoicePayload, payload).orderId);
+    return reply;
+  },
   'orders.paymentNotReceived': (payload, env) => paymentNotReceived(payload, env),
   'orders.markReminded': (payload, env) => markReminded(payload, env),
   'orders.deleteTests': (payload, env) => deleteTestOrders(payload, env),
   'reports.orders': (payload, env) => reportOrders(payload, env),
   'system.checkUpdate': (_payload, env) => checkUpdate(env, SCRIPT_VERSION),
+  'emails.today': (_payload, env) => ({ left: Math.max(0, Math.floor(env.mail.remainingQuota())) }),
 };
 
 export const PUBLIC_ACTION_NAMES = Object.keys(PUBLIC_ACTIONS);

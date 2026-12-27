@@ -35,7 +35,7 @@ const fetchMessage = 'Use src/api/client.ts for network calls.';
 const GOOGLE_SERVICES = ['SpreadsheetApp', 'DriveApp', 'DocumentApp', 'MailApp', 'GmailApp', 'PropertiesService', 'LockService', 'CacheService', 'ScriptApp', 'Session', 'UrlFetchApp', 'ContentService', 'HtmlService', 'Utilities', 'Logger'];
 function restrictedGlobals({ storage = false, network = false, google = false } = {}) {
   const names = google ? GOOGLE_SERVICES.map((name) => ({ name, message: 'Only apps-script/src/Google.ts touches Google services.' })) : [];
-  if (!storage) names.push({ name: 'localStorage', message: storageMessage }, { name: 'sessionStorage', message: storageMessage });
+  if (!storage) names.push({ name: 'localStorage', message: storageMessage }, { name: 'sessionStorage', message: storageMessage }, { name: 'indexedDB', message: storageMessage });
   if (!network) names.push({ name: 'fetch', message: fetchMessage });
   const properties = ['window', 'globalThis', 'self'].flatMap((object) =>
     names.map(({ name, message }) => ({ object, property: name, message })),

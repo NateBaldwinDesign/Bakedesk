@@ -6,10 +6,11 @@ import { IconPhoto, IconTrash } from '@tabler/icons-react';
 import { ApiError, friendlyError } from '../../api/client';
 import { ContentBusy } from '../../components/ContentBusy';
 import { useOnline } from '../../components/OfflineBanner';
-import { PhotoError, shrinkPhoto } from '../../components/photo';
+import { PhotoError } from '../../components/photo';
 import type { DropsListData } from '../../logic/dropContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
-import { dropsKey, removeDropPhoto, uploadDropPhoto } from './dropsApi';
+import { dropsKey, removeDropPhoto } from './dropsApi';
+import { addWaitingPhoto, useWaitingPhotos, WaitingPhoto } from '../sync/waitingPhotos';
 import { showSaved } from '../../components/savedToast';
 
 const errorText = (error: unknown) =>
@@ -23,9 +24,15 @@ export function DropPhoto({ shopId, dropId, name, photoUrl }: { shopId: string; 
     queryClient.setQueryData(dropsKey(shopId), list);
     showSaved(message);
   };
+  const waiting = useWaitingPhotos(shopId, 'drops.uploadPhoto', (payload) => payload.dropId === dropId, photoUrl).at(-1);
   const upload = useMutation({
-    mutationFn: async (file: File) => uploadDropPhoto(shopId, { dropId, image: await shrinkPhoto(file) }),
-    onSuccess: (list) => done(list, 'Photo saved'),
+    mutationFn: (file: File) =>
+      addWaitingPhoto(shopId, file, {
+        action: 'drops.uploadPhoto',
+        payload: { dropId },
+        label: `Add the photo for ${name || 'the drop'}`,
+        items: [`drops:${dropId}`],
+      }),
     onSettled: () => reset.current?.(),
   });
   const remove = useMutation({
@@ -33,6 +40,7 @@ export function DropPhoto({ shopId, dropId, name, photoUrl }: { shopId: string; 
     onSuccess: (list) => done(list, 'Photo removed'),
   });
   const busy = upload.isPending || remove.isPending;
+  const hasPhoto = Boolean(photoUrl || waiting);
   const failed = upload.error ?? remove.error;
 
   return (
@@ -51,7 +59,14 @@ export function DropPhoto({ shopId, dropId, name, photoUrl }: { shopId: string; 
           </Text>
           <Box pos="relative">
             <ContentBusy visible={busy} label={remove.isPending ? 'Removing the photo' : 'Uploading the photo'} />
-            {photoUrl ? (
+            {waiting ? (
+              <Stack gap={4}>
+                <WaitingPhoto photoKey={waiting} alt={`New photo for ${name || 'the drop'}`} radius="sm" h={200} fit="cover" />
+                <Text size="sm" c="dimmed">
+                  {online ? 'Uploading… It stays on this phone until your Drive has it.' : 'Waiting to upload when you’re back online.'}
+                </Text>
+              </Stack>
+            ) : photoUrl ? (
               <Image src={photoUrl} alt={`Photo for ${name || 'the drop'}`} radius="sm" h={200} fit="cover" />
             ) : (
               <Text size="sm" c="dimmed">
@@ -60,14 +75,14 @@ export function DropPhoto({ shopId, dropId, name, photoUrl }: { shopId: string; 
             )}
           </Box>
           <Group gap="xs">
-            <FileButton resetRef={reset} accept="image/*" disabled={!online || busy} onChange={(file) => file && upload.mutate(file)}>
+            <FileButton resetRef={reset} accept="image/*" disabled={busy} onChange={(file) => file && upload.mutate(file)}>
               {(props) => (
                 <Button variant="default" leftSection={<IconPhoto aria-hidden size={20} />} {...props}>
-                  {photoUrl ? 'Replace photo' : 'Add photo'}
+                  {hasPhoto ? 'Replace photo' : 'Add photo'}
                 </Button>
               )}
             </FileButton>
-            {photoUrl && (
+            {photoUrl && !waiting && (
               <Button variant="subtle" leftSection={<IconTrash aria-hidden size={20} />} disabled={!online || busy} onClick={() => remove.mutate()}>
                 Remove photo
               </Button>

@@ -10,6 +10,10 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 - **Skills:** onboarding-docs, drive-and-docs-assets, security-review, release-and-report.
 - **Files:** `docs/SETUP.md`, `docs/DECISIONS.md`, this card; private owner inventory and session plan.
 - **Documentation:** prepared. **Live migration:** not started; owner-run Google steps and checks remain pending.
+- **Found 2026-12-27 (half-finished move):** the web app already runs as the new account, but both accounts own a full set of the 4 scheduled jobs. Because the script only sees Drive folders made under the account running it (`drive.file`), each account's weekly backup can't see the other's folder and makes a new `BakeDesk - {shop}` folder, so each Drive now has two. Next step: delete the old account's 4 jobs (safe; the new account has all 4), keep every folder, then finish the file hand-over and check old photos and recipe Docs still open.
+- **checkFiles result 2026-12-27 (script 0.102.1, run as annathanfarms):** old jobs deleted; the Sheet is still owned by annaleebaldwinphotography. The script can't open any of the 10 recipe Docs, 16 goods photos, 21 goods folders, 5 storefront pictures (logo, cover, header logos, farm stand photo) or the Gallery folder, because all were made under the old account. Customers still see every photo (link-shared). Effects are admin-only: recipe previews fail, new photos for those goods land in new folders, deleting them leaves old files. Transferring ownership won't fix it (`drive.file` is per account). **Waiting on owner:** A) leave it and never retire the old account, or B) one-time copy: share the old folder with annathanfarms, add a temporary read-only Drive permission (D-173 change, needs approval), run an `adoptOldFiles` copy that updates the Sheet IDs, then remove the permission.
+- **Owner chose B on 2026-12-27 (D-217):** script 0.103.0 adds `adoptOldFiles` and a temporary `drive.readonly` permission. Owner steps: share the old folders with annathanfarms as Viewer, paste the code and `appsscript.json`, and run `adoptOldFiles`. Then a follow-up script release removes `drive.readonly`, and `checkFiles` should report every file opens. Still to do after that: retire the old account's access when the owner is ready.
+- **adoptOldFiles run 2026-12-27:** copied 10 recipe Docs, 16 goods photos, 5 storefront pictures and 6 gallery photos and replaced 38 old folders; nothing failed. Script 0.103.1 removes `drive.readonly`. Owner installed 0.103.1; `checkFiles` confirmed every file opens (6 shop folders, 10 recipe Docs, 57 goods photos, 109 goods folders, 6 storefront pictures, 1 drop photo, 6 gallery photos). File hand-over done. Still open: Sheet ownership stays with the old account (fine: the script runs as annathanfarms, an Editor); retire the old account's access only when the owner is ready.
 - **Acceptance:** transfer the same live Sheet, attached script and all referenced files without changing IDs; retain old editors; keep the same Firebase/sign-in projects; validate narrow Drive access before public cutover; create a new deployment under the new owner; confirm customer recipients and new sender/Reply-To, owner alerts, old invoice links, new backups and unique new-owner scheduled jobs. Preserve the old separate calendar/export and rebuild future sync under the new account.
 - **Out of scope:** merging old/test Sheets, reimporting recipes, deleting originals, new services/packages, broader Drive scopes, sign-in architecture, domain/DNS changes and the larger Firebase move.
 - **Verification:** documentation review against the current adapters and official Google guides; `npm run verify` before publishing. No browser/account operation was run by the agent.
@@ -25,14 +29,22 @@ Cards follow `docs/templates/task-card.md`. Work top to bottom; a card may start
 
 Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Docs and Drive stay for photos, recipe Docs, emails and a nightly backup copy. Work happens on `main` (owner, 2026-12-05). Stub cards; expand each at the start of its phase.
 
-- **FB-06** One REST check of `meta/changes` every 15 s replaces the 60-second Orders script call.
-- **FB-07** Invoice copy in Firestore, script as fallback.
-- **FB-08** Admin saves write to Firestore through the save list (including `goods.renameIngredient`, D-203); photos, recipe Docs, emails and Calendar still use the script.
-- **FB-09** Public actions and scheduled jobs read Firestore; `DATA_STORE` switch for rollback.
+- **FB-06** ✅ Done in Phase 1a (D-215).
+- **FB-07** ✅ Done in Phase 1a (D-215).
+- **FB-08** Admin saves write to Firestore through the save list (including `goods.renameIngredient`, D-203); photos, recipe Docs, emails and Calendar still use the script. Phase 1b spike done (`DropRush.test.ts`, D-216 approved): first move Orders (with their items) and Payments to one record each, created only if missing, with order numbers from a counter record. Phone write rules: listed devices only, no deletes, a size cap. Budget check: a full 60-order day is about 5,400 of the free 50,000 daily reads.
+- **FB-09** Public actions and scheduled jobs read Firestore; `DATA_STORE` switch for rollback. Customer orders save as one order record (D-216), so a stopped script can't leave half an order.
 - **FB-10** Nightly Sheet export, **Back up now** and the backup status.
 - **FB-11** Sheet writes off, Firestore is the main database; docs, glossary and owner iPhone check.
 
 ## Done
+
+### FB-PHASE-1A A faster admin: change checks, order page copies, device-made IDs, queued photos, emails left ✅ Done
+- **Goal:** new goods, drops, orders and photos appear at once and save in the background; order pages open faster.
+- **Spec files:** plan Section 3.4; D-169, D-215.
+- **Skills:** apps-script-endpoint, shared-logic-tdd, mantine-ui, admin-screen, security-review, release-and-report.
+- **Files:** `src/admin/local/useShopChanges.ts`, `src/logic/invoiceCopy.ts`, `src/logic/newIds` tests, `src/admin/sync/saveQueue.ts`, `src/admin/sync/waitingPhotos.tsx`, `src/admin/settings/EmailsLeft.tsx`, `src/storage.ts`, goods, drops, orders and invoice screens, `apps-script/src/` (Goods, Drops, OrderEditor, Invoice, FirestoreRules, Main 0.102.0), tests.
+- **Acceptance:** FB-06 and FB-07 as listed above; a new good, drop or simple order shows before the script answers and works offline; goods and drop photos wait on the device and upload in order; Emails shows the emails left today and Orders warns at 20 or fewer; an older script hides the count quietly.
+- **Human check:** see **Faster admin (script 0.102.0)** in `docs/SETUP.md`, then on iPhone (Home Screen app, light and dark): add a good with a photo and keep working; add a simple order; turn on Airplane Mode, add a good and a photo, turn it off and watch them save; open a customer order link; check Settings > Emails shows the count.
 
 ### APP-VERSION-01 Give every app deployment an advancing semantic version - done locally
 - **Goal:** identify the installed app in Settings without comparing build IDs.

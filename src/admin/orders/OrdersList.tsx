@@ -27,6 +27,7 @@ import { dropFilterOf, readDropChoice, type DropChoice } from '../drops/dropPage
 import { DeleteTestOrders } from './DeleteTestOrders';
 import { OrderRows, type OrderDrop } from './OrderRow';
 import { SetupChecklist } from './SetupChecklist';
+import { LowEmailsAlert } from '../settings/EmailsLeft';
 import { useOrders } from './ordersApi';
 import { newOrderPath, ORDER_VIEW_LABELS, readOrderView } from './orderViewParam';
 import { BakeryLoader } from '../../components/BakeryLoader';
@@ -116,6 +117,7 @@ export function OrdersTab() {
   return (
     <Stack gap="section">
       <SetupChecklist shopId={shopId} />
+      <LowEmailsAlert shopId={shopId} />
       <Stack gap="md">
         <Group justify="space-between" wrap="nowrap">
           <Title order={1}>Orders</Title>

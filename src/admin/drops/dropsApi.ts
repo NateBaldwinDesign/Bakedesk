@@ -1,7 +1,7 @@
 /** Drops, read and saved through the shop script (BK-02). */
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
-import { dropsListDataSchema, type DropsListData, type DropsSaveInput, type DropsUploadPhotoInput } from '../../logic/dropContracts';
+import { dropsListDataSchema, type DropsListData } from '../../logic/dropContracts';
 import { dropState, holdingDrop, type DropState } from '../../logic/drops';
 import { settingsDataSchema } from '../../logic/contracts';
 import { adminCall } from '../auth/authApi';
@@ -38,14 +38,7 @@ export function useHoldingDrop(shopId: string, goodId: string | undefined): Held
   return state === 'closed' ? null : { drop, state };
 }
 
-/** Replies with the whole list, so the screens update without loading it again. */
-export const saveDrop = async (shopId: string, drop: DropsSaveInput) =>
-  (await adminCall(shopId, 'drops.save', { schema: dropsListDataSchema, payload: drop })).data;
-
 /** Saves the drop's photo in the baker's Drive and replies with the whole list (DR-01). */
-export const uploadDropPhoto = async (shopId: string, payload: DropsUploadPhotoInput) =>
-  (await adminCall(shopId, 'drops.uploadPhoto', { schema: dropsListDataSchema, payload })).data;
-
 export const removeDropPhoto = async (shopId: string, dropId: string) =>
   (await adminCall(shopId, 'drops.removePhoto', { schema: dropsListDataSchema, payload: { dropId } })).data;
 

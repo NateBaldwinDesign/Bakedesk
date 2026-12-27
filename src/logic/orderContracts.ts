@@ -272,8 +272,10 @@ export const EMAIL_RESULTS = ['off', 'sent', 'noAddress', 'limit', 'failed'] as 
 export type EmailResult = (typeof EMAIL_RESULTS)[number];
 
 export const ordersSavePayload = z.object({
-  /** Leave out to add a new order. */
+  /** Leave out to add a new order, or send the ID the baker's phone made with `isNew` (D-215). */
   orderId: z.string().trim().min(1).max(64).optional(),
+  /** The order is new and `orderId` was made on the phone; a resend of an order that already saved changes nothing. */
+  isNew: z.boolean().optional(),
   /**
    * The drop the order belongs to; null for no drop (ORDER-ONEOFF-01). A new order must send one or the other. An edit
    * that leaves it out keeps the saved drop.

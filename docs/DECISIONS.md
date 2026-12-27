@@ -1806,6 +1806,43 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Unchanged:** what each report counts, the Open Orders sheet, `print.css`. No script, Sheet, package or service change.
 - **Date:** 2026-12-21
 
+## D-217 Copy the old account's Drive files once, with a short-lived read-only permission (ACCOUNT-MOVE-01)
+- **Status:** approved by the owner on 2026-12-27 (option B). Built in script 0.103.0 and run on 2026-12-27: it copied 10 recipe Docs, 16 goods photos, 5 storefront pictures and 6 gallery photos and replaced 38 old folders, with no failures. Script 0.103.1 removes the permission again.
+- **Context:** `checkFiles` (script 0.102.1, run as annathanfarms@gmail.com) showed that the script can't open any of the 10 recipe Docs, 16 goods photos, 21 goods folders, 5 storefront pictures or the Gallery folder. All were made while it ran as annaleebaldwinphotography@gmail.com, and `drive.file` only covers files made under the same account. Transferring ownership doesn't change that. Customers still see the photos (shared by link), but recipe previews fail, new files land in new folders, and the photos would vanish if the old account went away.
+- **Options:** A) leave the files with the old account forever; B) copy them once into the new account.
+- **Decision (owner):** B.
+  - Add `drive.readonly` to the shop script for one run. It can read the old files but can't change or delete anything.
+  - `adoptOldFiles` copies each file the shop uses that this account doesn't own into this account's BakeDesk folders. That covers recipe Docs (kept private), goods photos, storefront pictures, drop photos and gallery photos (shared by link as before). It points the Sheet at each copy and makes new folders for old ones.
+  - The old files are left alone. Running it again does nothing more.
+  - The next script release removes `drive.readonly` again.
+  - This changes D-173 for files only: their IDs and photo links change once. The Sheet, bound script and Firebase projects stay as they are.
+- **Why:** everything ends up owned by one account, the old account can be retired, and the wider permission exists only briefly. It is only used from the editor, never by the web app.
+- **Date:** 2026-12-27
+
+## D-216 Orders and payments get one Firestore record each before the Firestore switch (Phase 1b spike)
+- **Status:** approved by the owner on 2026-12-27. Built as the first step of FB-08; nothing live changed yet.
+- **Context:** the Phase 1b spike (`apps-script/src/DropRush.test.ts`) ran a drop-day rush against today's Firestore design, where each tab is stored as pages of up to 400 rows (FB-02).
+- **What it showed:**
+  - One customer order is 6 separate saves (Orders, OrderItems, Customers, the Settings order counter and others), about 18 documents. If the script stops halfway, half an order can be left behind.
+  - Every save rewrites the whole page: about 7 KB for the first order of the day, about 96 KB once 55 orders are on the page. Still far below Firestore's 1 MiB limit, so size is not the problem.
+  - About 90 documents are read per order. The script already caps customer orders at 60 a day, so a full drop day is about 5,400 of the free 50,000 daily reads.
+  - The script's lock keeps customer orders from clashing with each other. But once admin phones save straight to Firestore (FB-08), a phone saving Orders while the script saves an order forces the script to try again, and a steady stream of phone saves makes the order fail after 4 tries.
+- **Owner choice:** before FB-08 lets phones save Orders or Payments, store each order (with its items) and each payment as its own record, created only if it doesn't already exist. Order numbers come from one counter record updated with an "only if unchanged" check. Goods, Settings and the other small tabs can stay as pages. Phone write rules: listed devices only, no deletes, a size cap per record.
+- **Why:** an order is then saved all at once or not at all, phones and the script never fight over the same page, and each save stays small.
+- **Date:** 2026-12-27
+
+## D-215 The admin feels instant: device-made IDs, queued photos, order page copies and the emails-left count (Phase 1a)
+- **Context:** every new good, drop, order and photo waited 2 to 6 seconds for the shop script and the Sheet before the baker could carry on. Customer order pages waited for the script too.
+- **Owner choice:** Phase 1a of the Firebase move plan: make the admin feel instant before moving the main data (FB-08 onwards).
+- **How:**
+  - FB-06: the admin reads `meta/changes` from Firestore every 15 seconds and reloads only when a number changed; it falls back to the old script check.
+  - FB-07: the script keeps a copy of each customer order page at `invoices/{token}`. Anyone with the link may `get` that one document (the same as asking the script with the link); nobody may list them. The page reads the copy first and asks the script when it's missing. Rules install when `setup` or `authorize` runs.
+  - New goods, drops and orders get a random ID on the device and are sent with `isNew`. The script checks the ID's format, refuses one already in use, and still checks every price, date and quantity. New orders with options, add-ons or per-date stock wait for the script.
+  - Goods and drop photos are shrunk, kept on the device (IndexedDB, only in `src/storage.ts`) and sent through the save list. A photo is removed from the device only after it saves, or when the baker discards the change.
+  - `emails.today` (admin, read) returns Gmail's remaining daily quota from the script, since only the script can ask Gmail. Orders warns at 20 or fewer.
+- **Consequences:** a new item the script refuses disappears after the reload, and the save list says why. A lost reply after Drive stored a photo can add a duplicate photo the baker can remove. Settings photos (logo, hero and so on) still upload directly. Shop script 0.102.0, now the minimum. No new permission, package or service.
+- **Date:** 2026-12-27
+
 ## D-214 Each app deployment advances its semantic patch version (APP-VERSION-01)
 - **Context:** Settings read `package.json` version `0.1.0` on every deployment. Only the commit build ID changed, making installed releases hard to identify.
 - **Owner choice:** automatically advance the patch on each new deployment; deliberately choose minor/major releases for larger changes.

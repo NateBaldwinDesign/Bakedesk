@@ -250,6 +250,23 @@ describe('orders.save (P3-T02)', () => {
     expect(env.tabs.readRows('Customers')).toMatchObject([{ name: 'Ada L.', phone: '(555) 010-0100' }]);
   });
 
+  it('adds a new order under the ID the baker’s phone made, and a resend saves and emails nothing twice (D-215)', async () => {
+    const { env, call } = await shop();
+    const fresh = order({ orderId: 'ord_abc123xyz0', isNew: true, email: true, siteUrl: 'https://baker.github.io/Bakedesk/' });
+    expect(data(call('orders.save', fresh), ordersSaveDataSchema)).toMatchObject({ saved: true, orderId: 'ord_abc123xyz0', orderNumber: '2026-0001', email: 'sent' });
+    expect(data(call('orders.save', fresh), ordersSaveDataSchema)).toMatchObject({ saved: true, orderId: 'ord_abc123xyz0', orderNumber: '2026-0001', email: 'off' });
+    expect(env.tabs.readRows('Orders')).toHaveLength(1);
+    expect(env.tabs.readRows('OrderItems')).toHaveLength(1);
+    expect(env.mailbox).toHaveLength(1);
+  });
+
+  it('refuses a badly made new order ID, and an unknown ID that isn’t marked new (D-215)', async () => {
+    const { env, call } = await shop();
+    expect(errorOf(call('orders.save', order({ orderId: 'ord_BAD', isNew: true })))?.code).toBe('BAD_REQUEST');
+    expect(errorOf(call('orders.save', order({ orderId: 'ord_abc123xyz0' })))?.code).toBe('NOT_FOUND');
+    expect(env.tabs.readRows('Orders')).toHaveLength(0);
+  });
+
   it('warns about the date and items, saving nothing until the baker says save anyway', async () => {
     const { env, call } = await shop();
     const tooSoon = order({ dueDate: '2026-12-01', lines: [{ goodId: 'cake', qty: 3 }, { goodId: 'old', qty: 1 }] });

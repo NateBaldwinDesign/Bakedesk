@@ -6,6 +6,7 @@ import { z, type ZodType } from 'zod';
 import { apiResponseSchema, firebaseUidSchema, pingDataSchema, type ErrorCode, type PingData } from '../logic/contracts';
 import { shopUrl } from './shop';
 import { firestoreDatabase, isFirebaseApiKey, publishedMenuUrl, readPublishedMenu } from '../logic/publishedMenu';
+import { invoiceCopyUrl } from '../logic/invoiceCopy';
 
 export type ClientErrorCode = ErrorCode | 'NETWORK' | 'BAD_RESPONSE';
 
@@ -133,6 +134,28 @@ export async function fetchPublishedMenu<T>(
     if (!menu) return null;
     const data = schema.safeParse(JSON.parse(menu.dataJson));
     return data.success ? { publishedAt: menu.publishedAt, data: data.data } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The order page copy the shop script saved for one link (FB-07): one public read, no sign-in. Returns null on any
+ * problem, including no copy yet, because the shop script's answer follows anyway.
+ */
+export async function fetchInvoiceCopy<T>(
+  projectId: string,
+  token: string,
+  schema: ZodType<T>,
+  { signal, fetchImpl = fetch }: { signal?: AbortSignal; fetchImpl?: typeof fetch } = {},
+): Promise<T | null> {
+  try {
+    const response = await fetchImpl(invoiceCopyUrl(projectId, token), { credentials: 'omit', signal });
+    if (!response.ok) return null;
+    const copy = readPublishedMenu(await response.json());
+    if (!copy) return null;
+    const data = schema.safeParse(JSON.parse(copy.dataJson));
+    return data.success ? data.data : null;
   } catch {
     return null;
   }

@@ -75,9 +75,10 @@ export const dropsListDataSchema = z.object({
 });
 export type DropsListData = z.infer<typeof dropsListDataSchema>;
 
-/** drops.save: a new drop has a blank ID. */
+/** drops.save: a new drop has a blank ID, or an ID the admin made with `isNew` (D-215); a resend changes that drop. */
 export const dropsSavePayload = z.object({
   dropId: z.string().max(64),
+  isNew: z.boolean().optional(),
   name: z.string().trim().min(1, 'Give the drop a name.').max(DROP_LIMITS.name),
   message: z.string().trim().max(DROP_LIMITS.message),
   pickupDate: dateText,

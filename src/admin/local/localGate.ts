@@ -53,3 +53,19 @@ export async function tryLocalRead<T>(request: LocalReadRequest<T>): Promise<Sho
   }
   return readOnDevice({ shopId, projectId, apiKey, device, action, payload, schema, signal });
 }
+
+/** Each copied tab's change number, read on this device (FB-06); null when the device can't read Firestore. */
+export async function tryReadChanges(shopId: string, token: string, signal?: AbortSignal): Promise<Record<string, number> | null> {
+  const projectId = FIREBASE_PROJECT_ID;
+  const apiKey = FIREBASE_API_KEY;
+  if (!projectId || !apiKey) return null;
+  const device = readFirebaseDevice(shopId);
+  if (!device?.linkedFor || device.linkedFor !== (await sha256Hex(token))) return null;
+  let readChangesOnDevice: typeof import('./deviceReads').readChangesOnDevice;
+  try {
+    ({ readChangesOnDevice } = await import('./deviceReads'));
+  } catch {
+    return null;
+  }
+  return readChangesOnDevice({ shopId, projectId, apiKey, device, signal });
+}

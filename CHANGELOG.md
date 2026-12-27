@@ -1,5 +1,28 @@
 # Changelog
 
+## Shop script 0.103.1 (removes the temporary permission)
+
+- **The read-only Drive permission from 0.103.0 is gone again (D-217).** `adoptOldFiles` copied every old file across on 2026-12-27, so the script is back to opening only files it made. Replace the code and `appsscript.json`, click **Save**, then run `checkFiles` once: every line should say everything opens. **Don't redeploy.**
+
+## Shop script 0.103.0 (one-time, temporary permission)
+
+- **New `adoptOldFiles` step (ACCOUNT-MOVE-01, D-217).** It copies the recipe Docs, goods photos, storefront pictures and gallery photos that the old Google account still owns into this account's BakeDesk folders, and points the Sheet at the copies. The old files stay where they are, and running it twice is safe.
+- **This version adds a temporary read-only Drive permission** (`drive.readonly`) so the script can read the old files. Replace `appsscript.json` as well as the code. **Don't redeploy.** The next script version removes the permission again.
+
+## Shop script 0.102.1
+
+- **New `checkFiles` check (ACCOUNT-MOVE-01).** Run it from the Apps Script editor to see which recipe Docs, photos and folders the shop script can open while it runs as your account. It only reads; it changes nothing. Paste and save is enough; no redeploy, new permission, package or service.
+
+## Shop script 0.102.0 and site update
+
+- **A faster admin (Phase 1a of the Firebase move).**
+  - **New changes show up sooner.** The admin checks for changes every 15 seconds with one quick Firestore read, instead of asking the shop script every minute (FB-06).
+  - **New goods, drops and orders appear at once.** They get their ID on your phone, show up straight away and save in the background, even offline. New orders with options, add-ons or per-date stock still wait for the script, which checks them.
+  - **Photos for goods and drops upload in the background.** Add a photo and keep working: it shows "Uploading…" (or "Waiting to upload when you’re back online") until Drive has it. It stays on this device until it's saved.
+  - **Customer order pages open faster.** Each order page has a fast copy in Firestore; if the copy isn't there, the page asks the shop script as before (FB-07).
+  - **Emails left today.** Settings > Emails shows how many customer emails Gmail still allows today, and Orders warns you when 20 or fewer are left (D-215).
+- Follow **Faster admin (script 0.102.0)** in `docs/SETUP.md`: paste, save and redeploy as a **New version**, then run `setup` once. No new permission, package or service. The minimum script is now 0.102.0, so BakeDesk asks for this update before it opens the admin.
+
 ## Shop script 0.101.0 and site update
 
 - **Closed notice for the farmstand.** On the Farmstand tab, **Close for weather or an event** lets you pick a reason (Too windy, Rain, Storms, Snow or ice, Weather, An event, We’re away or Other with your own icon), add a short message and choose the last day it's closed. The storefront banner turns a soft warning color and says, for example, "Farmstand closed today: too windy", and the Farmstand section shows the reason and your message in a box with the same tint. It ends by itself after the last day; **End notice** or Open ends it sooner, and **Extend or change** picks a later day (FS-NOTICE-01, D-213).

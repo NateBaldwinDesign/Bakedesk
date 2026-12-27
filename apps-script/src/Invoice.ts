@@ -22,6 +22,7 @@ import { paidSoFar, writeOrder } from './Payments';
 import { changeTotalStock, heldQty } from './Stock';
 import { readSettings, shopDisplayName, shopTheme } from './Settings';
 import { checkTab, logLine, parsePayload, readTable, updateRow } from './Table';
+import { invoiceCopyPath } from '../../src/logic/invoiceCopy';
 
 const NOT_FOUND = 'We couldn’t find that order. Please check the link, or contact the shop.';
 /** One "I sent payment" a minute per order, so the Log can't be flooded. */
@@ -116,20 +117,79 @@ function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
   };
 }
 
+/** How long the script remembers that a copy is already current, so repeat views skip the Firestore write. */
+const COPY_MEMORY_SECONDS = 6 * 60 * 60;
+const copyMemoryKey = (env: ShopEnv, token: string) => `invoicecopy:${env.sha256Hex(token)}`;
+
+/**
+ * Saves the order page to Firestore (FB-07) so the next visit shows it at once. Skips the write when nothing changed
+ * since the last one. Never throws: the copy only makes the page faster, and the script still answers every visit.
+ */
+export function saveInvoiceCopy(env: ShopEnv, token: string, data: InvoiceData): void {
+  try {
+    const store = env.firestore();
+    if (!store) return;
+    const json = JSON.stringify(data);
+    const hash = env.sha256Hex(json);
+    const key = copyMemoryKey(env, token);
+    if (env.cache.get(key) === hash) return;
+    store.commit([{ kind: 'set', path: invoiceCopyPath(token), data: { data: json, publishedAt: env.now().toISOString() } }]);
+    env.cache.put(key, hash, COPY_MEMORY_SECONDS);
+  } catch (error) {
+    env.logError(`Saving the order page copy failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+/** Removes the copy of a link that no longer finds an order, so a deleted order's page can't still be read. Never throws. */
+function forgetInvoiceCopy(env: ShopEnv, token: string): void {
+  try {
+    env.firestore()?.commit([{ kind: 'delete', path: invoiceCopyPath(token) }]);
+    env.cache.remove(copyMemoryKey(env, token));
+  } catch (error) {
+    env.logError(`Removing an order page copy failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+/** Refreshes the copy after the baker sends the invoice, so the customer's first visit from the email is fast. */
+export function refreshInvoiceCopy(env: ShopEnv, orderId: string): void {
+  const raw = env.tabs.readRows('Orders').find((row) => (row.order_id ?? '').trim() === orderId);
+  const token = (raw?.invoice_token ?? '').trim();
+  if (token === '' || env.firestore() === null) return;
+  try {
+    saveInvoiceCopy(env, token, invoiceData(env, findByToken(env, token)));
+  } catch (error) {
+    env.logError(`Saving the order page copy failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
 /** The order's payment details for checkout, right after it is placed (PAY-CHECKOUT-03). Not a customer view: nothing is stamped or alerted. */
 export function checkoutInvoice(env: ShopEnv, token: string): InvoiceData {
-  return invoiceData(env, findByToken(env, token));
+  const data = invoiceData(env, findByToken(env, token));
+  saveInvoiceCopy(env, token, data);
+  return data;
+}
+
+/** The order for a link, removing that link's copy when there is no such order any more. */
+function findOrForget(env: ShopEnv, token: string): OrderRow {
+  try {
+    return findByToken(env, token);
+  } catch (error) {
+    if (error instanceof ShopError && error.code === 'NOT_FOUND') forgetInvoiceCopy(env, token);
+    throw error;
+  }
 }
 
 export function getInvoice(payload: unknown, env: ShopEnv): InvoiceData {
   const { token, checkout } = parsePayload(invoiceGetPayload, payload);
-  const order = findByToken(env, token);
+  const order = findOrForget(env, token);
   if (checkout !== true && order.invoice_sent_at !== '' && order.invoice_first_viewed_at === '') {
     env.withLock(() => updateRow(env, 'Orders', 'order_id', order.order_id, { invoice_first_viewed_at: env.now().toISOString() }));
     logLine(env, 'info', 'invoice.get', `The customer opened the invoice for order ${order.order_number}.`);
     alertOwner(env, { kind: 'viewed', orderId: order.order_id, orderNumber: order.order_number, customerName: order.customer_name });
   }
-  return invoiceData(env, order);
+  const data = invoiceData(env, order);
+  saveInvoiceCopy(env, token, data);
+  return data;
 }
 
 export function markSent(payload: unknown, env: ShopEnv): InvoiceData {
@@ -161,12 +221,13 @@ export function markSent(payload: unknown, env: ShopEnv): InvoiceData {
     method: input.method,
     note: input.note,
   });
+  saveInvoiceCopy(env, input.token, reply);
   return reply;
 }
 
 export function cancelOrder(payload: unknown, env: ShopEnv): InvoiceData {
   const { token } = parsePayload(invoiceCancelPayload, payload);
-  return env.withLock((): InvoiceData => {
+  const reply = env.withLock((): InvoiceData => {
     const order = findByToken(env, token);
     if (order.drop_id !== '' || !customerCanCancel(order.status, paidSoFar(env, order.order_id))) {
       throw new ShopError('BAD_REQUEST', 'This order can’t be canceled here anymore. Please contact the shop.');
@@ -179,4 +240,6 @@ export function cancelOrder(payload: unknown, env: ShopEnv): InvoiceData {
     logLine(env, 'info', 'invoice.cancel', `The customer canceled order ${order.order_number} from their order page.`);
     return invoiceData(env, findByToken(env, token));
   });
+  saveInvoiceCopy(env, token, reply);
+  return reply;
 }

@@ -8,7 +8,7 @@ import { useNetwork } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
 import { ApiError, callShop } from '../api/client';
-import { SHOP_ID } from '../config';
+import { FIREBASE_PROJECT_ID, SHOP_ID } from '../config';
 import { NotSetUp } from '../components/NotSetUp';
 import { PrintReceipt } from '../components/Receipt';
 import { groupOrderLines, isAddOnLine } from '../logic/addOns';
@@ -23,7 +23,7 @@ import { PAYMENT_METHOD_LABELS, type PaymentMethod } from '../logic/orderContrac
 import { saveShopTheme, useDropTheme } from '../theme/ShopThemeProvider';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { BakeryLoader } from '../components/BakeryLoader';
-import { invoiceKey, invoiceQueryOptions } from './invoiceApi';
+import { invoiceCopyQueryOptions, invoiceKey, invoiceQueryOptions } from './invoiceApi';
 import classes from '../storefront/Storefront.module.css';
 import { track } from '../analytics';
 
@@ -49,17 +49,23 @@ function problemText(failure: unknown): string {
 const notFound = (failure: unknown) =>
   failure instanceof ApiError && (failure.code === 'NOT_FOUND' || failure.code === 'BAD_REQUEST');
 
-function useInvoice(shopId: string, token: string) {
+/**
+ * The shop script's answer, and the saved copy (FB-07) shown at once while that answer is on its way. The script
+ * still answers every visit, so the page is always checked and the shop still hears when the customer opens it.
+ */
+function useInvoice(shopId: string, token: string, projectId: string | null) {
   const query = useQuery({
     ...invoiceQueryOptions(shopId, token),
     retry: (failures, error) => !notFound(error) && failures < 1,
   });
-  const theme = query.data?.theme;
+  const copy = useQuery({ ...invoiceCopyQueryOptions(shopId, token, projectId), enabled: projectId !== null && !query.data });
+  const shown = query.data ?? (query.isPending && copy.data ? copy.data : undefined);
+  const theme = shown?.theme;
   useEffect(() => {
     if (theme) saveShopTheme(shopId, theme);
   }, [shopId, theme]);
-  useDropTheme(shopId, query.data ? query.data.dropTheme : undefined);
-  return query;
+  useDropTheme(shopId, shown ? shown.dropTheme : undefined);
+  return { ...query, shown, checking: !query.data && shown !== undefined };
 }
 
 /**
@@ -288,7 +294,8 @@ function CancelOrder({ shopId, token }: { shopId: string; token: string }) {
   );
 }
 
-function OrderPage({ shopId, token, invoice }: { shopId: string; token: string; invoice: InvoiceData }) {
+/** While the saved copy is showing, paying and canceling wait for the shop's up-to-date answer. */
+function OrderPage({ shopId, token, invoice, checking = false }: { shopId: string; token: string; invoice: InvoiceData; checking?: boolean }) {
   const { shop, order } = invoice;
   const { online } = useNetwork();
   const paymentRequired = order.status !== 'Canceled' && order.status !== 'Complete'
@@ -348,7 +355,11 @@ function OrderPage({ shopId, token, invoice }: { shopId: string; token: string; 
         )}
         {!order.paymentDueDate && order.status === 'Request' && <Text size="sm">Payment deadline not set. Please check with {shop.name}.</Text>}
       </Stack>
-      <Pay shopId={shopId} token={token} invoice={invoice} />
+      {checking ? (
+        <BakeryLoader label="Checking your order is up to date…" />
+      ) : (
+        <Pay shopId={shopId} token={token} invoice={invoice} />
+      )}
       <Stack gap={4} component="section" aria-label="When and where">
         <Title order={2}>{order.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}</Title>
         <Text>{when}</Text>
@@ -371,7 +382,7 @@ function OrderPage({ shopId, token, invoice }: { shopId: string; token: string; 
         <Text size="sm" c="dimmed">
           Save this page’s link to check your order any time.
         </Text>
-        {invoice.canCancel && <CancelOrder shopId={shopId} token={token} />}
+        {invoice.canCancel && !checking && <CancelOrder shopId={shopId} token={token} />}
       </Stack>
       {(shop.contactEmail || shop.contactPhone) && (
         <Stack gap={4} component="section" aria-label="Contact">
@@ -402,12 +413,12 @@ const NOT_FOUND_MESSAGE = (
   </Message>
 );
 
-export function InvoiceView({ shopId, token }: { shopId: string; token: string }) {
-  const { data, error, isPending, refetch, isFetching } = useInvoice(shopId, token);
+export function InvoiceView({ shopId, token, projectId = FIREBASE_PROJECT_ID }: { shopId: string; token: string; projectId?: string | null }) {
+  const { shown, checking, error, isPending, refetch, isFetching } = useInvoice(shopId, token, projectId);
+  if (shown) return <OrderPage shopId={shopId} token={token} invoice={shown} checking={checking} />;
   if (isPending) {
     return <BakeryLoader fullScreen label="Finding your order…" />;
   }
-  if (data) return <OrderPage shopId={shopId} token={token} invoice={data} />;
   if (notFound(error)) return NOT_FOUND_MESSAGE;
   return (
     <Message title="We couldn’t load your order">

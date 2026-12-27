@@ -3,6 +3,7 @@
  * `order.submit` use. A drop sells chosen goods for one pickup day while it's open; its orders need the baker's review.
  */
 import { z } from 'zod';
+import { isMadeId } from '../../src/logic/newIds';
 import {
   dropsListDataSchema,
   dropItemSchema,
@@ -174,7 +175,9 @@ export function saveDrop(payload: unknown, env: ShopEnv): DropsListData {
     const today = shopToday(env, readSettings(env));
     const drops = readDrops(env, 'drops.save');
     const existing = drops.find((drop) => drop.dropId === input.dropId);
-    if (input.dropId !== '' && !existing) throw new ShopError('NOT_FOUND', 'That drop isn’t in your Sheet anymore.');
+    const adding = input.dropId !== '' && input.isNew === true && !existing;
+    if (adding && !isMadeId('drop', input.dropId)) throw new ShopError('BAD_REQUEST', 'That new drop’s ID isn’t valid.');
+    if (input.dropId !== '' && !existing && !adding) throw new ShopError('NOT_FOUND', 'That drop isn’t in your Sheet anymore.');
     // A test drop never shows to customers, so it can share goods and dates with real drops (TEST-01).
     if (!input.ended && input.test !== true) {
       for (const other of drops) {
@@ -212,7 +215,7 @@ export function saveDrop(payload: unknown, env: ShopEnv): DropsListData {
       updated_at: now,
     };
     if (existing) updateRow(env, 'Drops', 'drop_id', existing.dropId, values);
-    else appendRow(env, 'Drops', { drop_id: newId(env, 'drop'), ...values, created_at: now });
+    else appendRow(env, 'Drops', { drop_id: adding ? input.dropId : newId(env, 'drop'), ...values, created_at: now });
     clearStorefrontCache(env);
   });
   return listDrops(env);

@@ -55,6 +55,7 @@ import {
   needsScriptCheck,
   newCustomLine,
   newGoodLine,
+  newOrderDetail,
   NO_DROP,
   orderValues,
   pricedByHand,
@@ -66,7 +67,9 @@ import { emailNote, ordersKey, saveOrder, siteUrl, useEditorData, useOrder } fro
 import { ContentBusy } from '../../components/ContentBusy';
 import { AFTER_SAVE, EditPage } from '../../components/EditPage';
 import { showInstantSaved, showSaved } from '../../components/savedToast';
-import { useSaveOrder } from './OrderActions';
+import { orderDetailKey, useSaveOrder } from './OrderActions';
+import { makeId } from '../../logic/newIds';
+import { useInstantSave } from '../sync/useInstantSave';
 import { BakeryLoader } from '../../components/BakeryLoader';
 import { DrivePhoto } from '../../components/DrivePhoto';
 import { GoodPhotoStandIn } from '../../components/GoodPhotoStandIn';
@@ -390,6 +393,7 @@ function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormPro
   const canEmail = order?.status !== 'Canceled';
   const [emailOn, setEmailOn] = useState(true);
   const saveEdit = useSaveOrder(shopId);
+  const saveNow = useInstantSave(shopId);
   const savedDrop = order?.dropId ?? '';
   const choices = drops ? dropChoices(drops, order ? savedDrop : fromDrop) : [];
   const form = useForm<OrderFormValues>({
@@ -419,8 +423,10 @@ function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormPro
   // An edit emails only when something the customer sees changed; the shop script checks again.
   const emails = (values: OrderFormValues) => emailAsked(values) && (!order || customerSeesChanges(order, values, editor));
   const emailWhat = order ? 'the updated invoice' : 'their order details';
-  // New orders, emails and per-date stock wait for the Sheet; other edits save at once (D-134).
-  const waitsForSheet = (values: OrderFormValues, email = emails(values)) => !order || email || needsScriptCheck(values, editor, order);
+  // Options, add-ons, per-date stock and moving drops wait for the Sheet, and so do edits that email; the rest
+  // save at once (D-134). A new order's email goes out in the background, and only a problem pops up (D-215).
+  const waitsForSheet = (values: OrderFormValues, email = emails(values)) =>
+    order ? email || needsScriptCheck(values, editor, order) : needsScriptCheck(values, editor);
   const payloadFor = (values: OrderFormValues, override: boolean, email: boolean) => ({
     ...toPayload(values, editor, order?.orderId, override),
     email,
@@ -450,9 +456,35 @@ function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormPro
     },
   });
 
+  const addNow = (values: OrderFormValues, override: boolean, email: boolean) => {
+    const found = override ? [] : editWarnings(values, editor);
+    if (found.length > 0) {
+      setWarnings(found);
+      return;
+    }
+    const orderId = makeId('ord', [...crypto.getRandomValues(new Uint8Array(10))]);
+    const name = values.name.trim();
+    queryClient.setQueryData(orderDetailKey(shopId, orderId), newOrderDetail(orderId, values, editor));
+    void saveNow({
+      action: 'orders.save',
+      payload: { ...payloadFor(values, override, email), orderId, isNew: true },
+      label: `Add an order for ${name}`,
+      items: [`orders:${orderId}`, ...stockGoods(values, editor).map((goodId) => `goods:${goodId}`)],
+      patches: [],
+      ...(email ? { emailed: `the order details for ${name}’s new order` } : {}),
+    });
+    form.resetDirty(values);
+    showInstantSaved(`Order for ${name} saved.${email ? ' The email to the customer is on its way.' : ''}`);
+    void navigate(adminPaths.order(orderId), AFTER_SAVE);
+  };
+
   const saveWith = (values: OrderFormValues, override: boolean, email: boolean) => {
-    if (waitsForSheet(values, email) || !order) {
+    if (waitsForSheet(values, email)) {
       save.mutate({ values, override, email });
+      return;
+    }
+    if (!order) {
+      addNow(values, override, email);
       return;
     }
     const found = override ? [] : editWarnings(values, editor, order);

@@ -6,7 +6,7 @@ import { memoryDocStore, signedInShop } from '../../../apps-script/src/testEnv';
 import { ApiError, type FirestoreDoc } from '../../api/client';
 import { SHOP_DATA_PATH } from '../../logic/publishedMenu';
 import { readFirebaseDevice, saveFirebaseDevice } from '../auth/session';
-import { PAUSE_MS, readOnDevice, resetDeviceReads, type DeviceReadDeps } from './deviceReads';
+import { PAUSE_MS, readChangesOnDevice, readOnDevice, resetDeviceReads, type DeviceReadDeps } from './deviceReads';
 
 const SHOP = `AKfycb${'d'.repeat(60)}`;
 const KEY = `AIza${'B'.repeat(35)}`;
@@ -28,7 +28,9 @@ async function setUp() {
   } satisfies DeviceReadDeps;
   const read = (action = 'categories.list', signal?: AbortSignal) =>
     readOnDevice({ shopId: SHOP, projectId: 'bakedesk-test', apiKey: KEY, device, action, schema: anySchema, signal }, deps);
-  return { call, deps, read, tick: (ms: number) => (clock += ms) };
+  const changes = () => readChangesOnDevice({ shopId: SHOP, projectId: 'bakedesk-test', apiKey: KEY, device }, deps);
+  const recopy = () => copyTabs(env.tabs, store, SHOP_DATA_PATH, MIRRORED_TABS, env.sha256Hex);
+  return { call, deps, read, changes, recopy, tick: (ms: number) => (clock += ms) };
 }
 
 beforeEach(() => {
@@ -77,5 +79,29 @@ describe('readOnDevice (FB-05)', () => {
     stop.abort();
     deps.renew.mockRejectedValueOnce(new DOMException('Aborted', 'AbortError'));
     await expect(read('categories.list', stop.signal)).rejects.toThrow('Aborted');
+  });
+});
+
+describe('readChangesOnDevice (FB-06)', () => {
+  it('reads only the change numbers, which move when a tab changes', async () => {
+    const { call, deps, changes, recopy } = await setUp();
+    const before = await changes();
+    expect(before?.Categories).toEqual(expect.any(Number));
+    expect(deps.get).toHaveBeenLastCalledWith('bakedesk-test', 'pass', [`${SHOP_DATA_PATH}/meta/changes`], expect.anything());
+    call('categories.save', { category: { name: 'Breads' } });
+    recopy();
+    const after = await changes();
+    expect(after?.Categories).toBeGreaterThan(before?.Categories ?? Infinity);
+    expect(after?.Goods).toBe(before?.Goods);
+  });
+
+  it('gives up for a while when Firestore refuses, so the script poll takes over', async () => {
+    const { deps, changes, tick } = await setUp();
+    deps.get.mockRejectedValueOnce(new ApiError('SERVER'));
+    expect(await changes()).toBeNull();
+    expect(await changes()).toBeNull();
+    expect(deps.get).toHaveBeenCalledTimes(1);
+    tick(PAUSE_MS + 1);
+    expect(await changes()).not.toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ApiResponse } from '../../src/logic/contracts';
 import { invoiceDataSchema } from '../../src/logic/invoiceContracts';
 import { orderDetailSchema, ordersListDataSchema } from '../../src/logic/orderContracts';
-import { signedInShop, TEST_DROP_ROW } from './testEnv';
+import { memoryDocStore, signedInShop, TEST_DROP_ROW } from './testEnv';
 
 const TOKEN = 'Abc123'.repeat(5) + 'xy';
 const OTHER = 'Zzz999'.repeat(5) + 'zz';
@@ -229,6 +229,60 @@ describe('invoice.cancel (P5-T03, D-060)', () => {
     const confirmed = await shop({ status: 'Confirmed' });
     expect(errorOf(confirmed.visit('invoice.cancel', { token: TOKEN }))?.code).toBe('BAD_REQUEST');
     expect(confirmed.cells().status).toBe('Confirmed');
+  });
+});
+
+describe('order page copy in Firestore (FB-07)', () => {
+  const COPY = `invoices/${TOKEN}`;
+  async function withStore(changes: Record<string, string> = {}) {
+    const opened = await shop(changes);
+    const store = memoryDocStore();
+    opened.env.firestore = () => store;
+    const copy = () => {
+      const saved = store.docs.get(COPY)?.data.data;
+      return typeof saved === 'string' ? invoiceDataSchema.parse(JSON.parse(saved)) : null;
+    };
+    return { ...opened, store, copy };
+  }
+
+  it('saves what the customer sees, and skips the write when nothing changed', async () => {
+    const { visit, store, copy } = await withStore();
+    const invoice = data(visit('invoice.get', { token: TOKEN }));
+    expect(copy()).toEqual(invoice);
+    expect(store.docs.get(COPY)?.data.publishedAt).toBe('2026-11-30T12:00:00.000Z');
+    const writes = store.commits.length;
+    visit('invoice.get', { token: TOKEN });
+    expect(store.commits.length).toBe(writes);
+  });
+
+  it('keeps the copy current after the customer pays, cancels, or the baker sends the invoice', async () => {
+    const paying = await withStore();
+    paying.visit('invoice.markSent', { token: TOKEN, method: 'venmo' });
+    expect(paying.copy()?.order.customerMarkedPaid).toBe(true);
+
+    const canceling = await withStore();
+    canceling.visit('invoice.cancel', { token: TOKEN });
+    expect(canceling.copy()?.order.status).toBe('Canceled');
+
+    const sending = await withStore({ invoice_sent_at: '' });
+    sending.call('orders.sendInvoice', { orderId: 'o1', email: false });
+    expect(sending.copy()?.order.invoiceSent).toBe(true);
+  });
+
+  it('removes the copy once the link no longer finds an order', async () => {
+    const { env, visit, store } = await withStore();
+    visit('invoice.get', { token: TOKEN });
+    env.tabs.deleteRow('Orders', env.tabs.readRows('Orders').findIndex((row) => row.order_id === 'o1'));
+    expect(errorOf(visit('invoice.get', { token: TOKEN }))?.code).toBe('NOT_FOUND');
+    expect(store.docs.has(COPY)).toBe(false);
+  });
+
+  it('still answers the customer when Firestore fails', async () => {
+    const { visit, store } = await withStore();
+    store.beforeCommit = () => {
+      throw new Error('Firestore is down');
+    };
+    expect(data(visit('invoice.get', { token: TOKEN })).order.orderNumber).toBe('2026-0001');
   });
 });
 

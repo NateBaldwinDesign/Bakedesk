@@ -7,7 +7,7 @@ import type { ZodType } from 'zod';
 import { ApiError, firebaseRenew, firestoreGet, serverClockOffset, type FirebasePass, type ShopResult } from '../../api/client';
 import { ShopError } from '../../../apps-script/src/Env';
 import { decodeFields } from '../../../apps-script/src/FirestoreRest';
-import type { StoredDoc } from '../../../apps-script/src/FirestoreTabs';
+import { changesDocPath, type StoredDoc } from '../../../apps-script/src/FirestoreTabs';
 import { SHOP_DATA_PATH } from '../../logic/publishedMenu';
 import { forgetFirebaseDevice, readFirebaseDevice, saveFirebaseDevice, type StoredFirebaseDevice } from '../auth/session';
 import { browserEnv, runLocalRead } from './localReads';
@@ -100,6 +100,43 @@ export interface DeviceReadRequest<T> {
   signal?: AbortSignal;
 }
 
+/** Handles a failed device read: forgets what Firebase refused, and lets the script answer for a while. */
+function giveUp(shopId: string, device: StoredFirebaseDevice, error: unknown, deps: DeviceReadDeps): null {
+  if (error instanceof RenewRefused) {
+    forgetFirebaseDevice(shopId);
+    passes.delete(shopId);
+  } else if (error instanceof ApiError && error.code === 'FORBIDDEN') {
+    // The shop no longer lists this device: ask it again next time the app opens.
+    const stored = readFirebaseDevice(shopId);
+    if (stored?.uid === device.uid) saveFirebaseDevice(shopId, { uid: stored.uid, refreshToken: stored.refreshToken });
+    passes.delete(shopId);
+  }
+  pausedUntil.set(shopId, deps.now() + PAUSE_MS);
+  return null;
+}
+
+export type ChangesRequest = Omit<DeviceReadRequest<unknown>, 'action' | 'payload' | 'schema'>;
+
+/**
+ * Each copied tab's change number from `meta/changes`: one small Firestore read (FB-06). Null when the device
+ * can't read it now, so the caller falls back to asking the script.
+ */
+export async function readChangesOnDevice(request: ChangesRequest, deps: DeviceReadDeps = defaultDeps): Promise<Record<string, number> | null> {
+  const { shopId, projectId, apiKey, device, signal } = request;
+  if ((pausedUntil.get(shopId) ?? 0) > deps.now()) return null;
+  try {
+    const pass = await passFor(shopId, apiKey, device, deps, signal);
+    const [found] = await fetcher(projectId, pass.idToken, deps, signal)([changesDocPath(SHOP_DATA_PATH)]);
+    if (!found) return null;
+    const versions: Record<string, number> = {};
+    for (const [tab, version] of Object.entries(found.data)) if (typeof version === 'number') versions[tab] = version;
+    return versions;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return giveUp(shopId, device, error, deps);
+  }
+}
+
 /** The answer from this device, or null when the shop script should answer. Rethrows only a cancel. */
 export async function readOnDevice<T>(request: DeviceReadRequest<T>, deps: DeviceReadDeps = defaultDeps): Promise<ShopResult<T> | null> {
   const { shopId, projectId, apiKey, device, action, payload, schema, signal } = request;
@@ -119,16 +156,6 @@ export async function readOnDevice<T>(request: DeviceReadRequest<T>, deps: Devic
   } catch (error) {
     if (signal?.aborted) throw error;
     if (error instanceof ScriptOnly || error instanceof ShopError) return null;
-    if (error instanceof RenewRefused) {
-      forgetFirebaseDevice(shopId);
-      passes.delete(shopId);
-    } else if (error instanceof ApiError && error.code === 'FORBIDDEN') {
-      // The shop no longer lists this device: ask it again next time the app opens.
-      const stored = readFirebaseDevice(shopId);
-      if (stored?.uid === device.uid) saveFirebaseDevice(shopId, { uid: stored.uid, refreshToken: stored.refreshToken });
-      passes.delete(shopId);
-    }
-    pausedUntil.set(shopId, deps.now() + PAUSE_MS);
-    return null;
+    return giveUp(shopId, device, error, deps);
   }
 }

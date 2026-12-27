@@ -114,6 +114,22 @@ describe('goods.save (P3-T01)', () => {
     expect(env.store.has(STOREFRONT_CACHE_KEY)).toBe(false);
   });
 
+  it('adds a good under the ID the admin made, and a resend changes that same good (D-215)', async () => {
+    const { env, call } = await signedInShop();
+    const first = saved(call('goods.save', { good: { ...cookie, goodId: 'good_abc123defg', isNew: true } }));
+    expect(first.goodId).toBe('good_abc123defg');
+    const again = saved(call('goods.save', { good: { ...cookie, name: 'Cookies', goodId: 'good_abc123defg', isNew: true } }));
+    expect(again.goods.map((good) => [good.goodId, good.name])).toEqual([['good_abc123defg', 'Cookies']]);
+    expect(env.tabs.readRows('Goods')).toHaveLength(1);
+  });
+
+  it('refuses a made-up ID that isn’t the right shape, and never adds back a good without isNew', async () => {
+    const { env, call } = await signedInShop();
+    expect(errorText(call('goods.save', { good: { ...cookie, goodId: 'Robert);--', isNew: true } }))).toMatch(/^BAD_REQUEST/);
+    expect(errorText(call('goods.save', { good: { ...cookie, goodId: 'good_abc123defg' } }))).toMatch(/^NOT_FOUND/);
+    expect(env.tabs.readRows('Goods')).toHaveLength(0);
+  });
+
   it('changes a good without touching its photo, recipe or sort, and clears the price when it is set per order', async () => {
     const { env, call } = await signedInShop();
     env.tabs.appendRows('Goods', [

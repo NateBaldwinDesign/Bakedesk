@@ -32,7 +32,8 @@ import { readRules, shopToday } from './Schedule';
 import { changeTotalStock, heldQty, qtyByGood, withHeldBack } from './Stock';
 import { readSettings } from './Settings';
 import { listAdjustments } from './SetupData';
-import { appendRow, appendRows, logLine, logSkipped, newId, parsePayload, readTable, updateRow, type TableRead } from './Table';
+import { appendRow, appendRows, checkTab, logLine, logSkipped, newId, parsePayload, readTable, updateRow, type TableRead } from './Table';
+import { isMadeId } from '../../src/logic/newIds';
 
 /* ---------- Reading the tabs ---------- */
 
@@ -294,6 +295,19 @@ function chosenDrop(env: ShopEnv, dropId: string | null | undefined, existing: {
   return dropId;
 }
 
+/** The order being edited; null for a new order, which may bring the ID the baker's phone made for it (D-215). */
+function savedOrder(env: ShopEnv, orderId: string | undefined, isNew: boolean): OrderRow | null {
+  if (orderId === undefined) return null;
+  if (isNew) {
+    checkTab(env, 'Orders');
+    if (!env.tabs.readRows('Orders').some((row) => (row.order_id ?? '').trim() === orderId)) {
+      if (!isMadeId('ord', orderId)) throw new ShopError('BAD_REQUEST', 'That new order’s ID isn’t valid.');
+      return null;
+    }
+  }
+  return findOrder(env, orderId);
+}
+
 /**
  * Prices fixed goods from the Goods tab (never from the request), checks the date and each item against
  * the shop's rules, and saves only when there are no warnings or the baker chose to save anyway.
@@ -303,7 +317,9 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
   return env.withLock((): OrdersSaveData => {
     const settings = readSettings(env);
     const today = shopToday(env, settings);
-    const existing = input.orderId === undefined ? null : findOrder(env, input.orderId);
+    const existing = savedOrder(env, input.orderId, input.isNew === true);
+    // The phone sent this new order before and it saved; answer the same without saving or emailing again (D-215).
+    if (existing && input.isNew) return { saved: true, orderId: existing.order_id, orderNumber: existing.order_number, warnings: [], email: 'off' };
     // A new order picks a drop or no drop; an edit may move it (NAV-DROPS-01, ORDER-ONEOFF-01).
     const dropId = chosenDrop(env, input.dropId, existing);
     if (!existing && input.paidSoFar === 'deposit') throw new ShopError('BAD_REQUEST', 'Create the order with Nothing yet, then record the actual partial payment on its order page.');
@@ -440,7 +456,7 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
       orderNumber = existing.order_number;
       updateRow(env, 'Orders', 'order_id', orderId, values);
     } else {
-      orderId = newId(env, 'ord');
+      orderId = input.orderId ?? newId(env, 'ord');
       orderNumber = nextOrderNumber(env, settings, today);
       invoiceToken = newInvoiceToken(env);
       appendRow(env, 'Orders', {

@@ -55,6 +55,8 @@ export interface DriveItem {
   /** What a backup Sheet holds. */
   sheet?: BackupTab[];
   createdTime?: string;
+  /** Made under another Google account (ACCOUNT-MOVE-01): readable, but not this account's. */
+  otherOwner?: boolean;
 }
 
 export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
@@ -196,6 +198,18 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
         const item = env.files.get(fileId);
         if (!item) throw new Error(`File not found: ${fileId}`);
         item.trashed = true;
+      },
+      ownedByMe: (fileId) => {
+        const item = env.files.get(fileId);
+        return item !== undefined && !item.otherOwner;
+      },
+      copyFile: (fileId, folderId, name, linkShared) => {
+        const item = env.files.get(fileId);
+        if (!item || item.folder) throw new Error(`File not found: ${fileId}`);
+        return addDriveItem(env, {
+          name: name ?? item.name, parentId: folderId, folder: false, trashed: false, linkShared,
+          ...(item.content === undefined ? {} : { content: item.content }),
+        });
       },
     },
     mail: {

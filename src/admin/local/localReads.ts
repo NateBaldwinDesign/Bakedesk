@@ -67,6 +67,8 @@ export function browserEnv(store: DocStore, now: () => Date): ShopEnv {
       renameFolder: scriptOnly,
       saveImage: scriptOnly,
       fileUsable: scriptOnly,
+      ownedByMe: scriptOnly,
+      copyFile: scriptOnly,
       createDoc: scriptOnly,
       exportHtml: scriptOnly,
       createSheet: scriptOnly,

@@ -4,6 +4,7 @@
  * writes go through `toCell` so nothing typed in becomes a formula. Call the writers inside `env.withLock`.
  */
 import type { z } from 'zod';
+import { makeId } from '../../src/logic/newIds';
 import { missingColumns, TABS, type TabName } from '../../src/logic/schema';
 import { describeIssues, toCell, type CellValue } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
@@ -73,8 +74,7 @@ export function updateRow<T extends TabName>(
 
 /** A new row ID such as `cat_k3x9q2m7ab`: the prefix and 10 random lowercase letters and digits. */
 export function newId(env: ShopEnv, prefix: string): string {
-  const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  return `${prefix}_${env.randomBytes(10).map((byte) => alphabet[byte % alphabet.length]).join('')}`;
+  return makeId(prefix, env.randomBytes(10));
 }
 
 /** The payload checked by `schema`, or BAD_REQUEST naming the first problem in plain words. */

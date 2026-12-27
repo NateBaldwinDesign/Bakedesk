@@ -305,27 +305,28 @@ function heldByOrder(order: OrderDetail): Map<string, number> {
  * The warnings the shop script gives when an edited order breaks the shop's rules, worked out here so an edit can
  * save at once (D-134). Per-date stock needs other orders, so `needsScriptCheck` sends those edits to wait instead.
  */
-export function editWarnings(values: OrderFormValues, editor: EditorData, order: OrderDetail): string[] {
+export function editWarnings(values: OrderFormValues, editor: EditorData, order?: OrderDetail): string[] {
   const warnings: string[] = [];
-  if (values.dueDate !== (order.dueDate ?? '')) {
+  if (values.dueDate !== (order?.dueDate ?? '')) {
     const hint = dateHint(values.dueDate, editor);
     if (hint) warnings.push(hint);
   }
-  const held = heldByOrder(order);
+  const held = order ? heldByOrder(order) : new Map<string, number>();
   for (const line of values.lines) {
     const good = findGood(editor, line.goodId);
     if (!good) continue;
     const own = good.stockMode === 'total' ? (held.get(good.goodId) ?? 0) : 0;
     const problem = checkGood(own > 0 ? { ...good, stock: (good.stock ?? 0) + own } : good, { date: values.dueDate, qty: quantity(line.qty) }, []);
-    if (problem) warnings.push(goodProblemText(problem, good));
+    // Like the script, the baker may add Hidden and not-for-sale goods herself (ORDER-ONEOFF-01).
+    if (problem && !(problem === 'not_sold' && good.status !== 'Archived')) warnings.push(goodProblemText(problem, good));
   }
   return warnings;
 }
 
-/** The goods whose total stock an edit changes, so the save list knows this device changed them. */
-export function stockGoods(values: OrderFormValues, editor: EditorData, order: OrderDetail): string[] {
-  if (order.status === 'Canceled') return [];
-  const ids = new Set([...values.lines.map((line) => line.goodId), ...order.lines.map((line) => line.goodId)]);
+/** The goods whose total stock a new order or an edit changes, so the save list knows this device changed them. */
+export function stockGoods(values: OrderFormValues, editor: EditorData, order?: OrderDetail): string[] {
+  if (order?.status === 'Canceled') return [];
+  const ids = new Set([...values.lines.map((line) => line.goodId), ...(order?.lines ?? []).map((line) => line.goodId)]);
   return [...ids].filter((id) => findGood(editor, id)?.stockMode === 'total') as string[];
 }
 
@@ -389,6 +390,57 @@ export function editedOrder(order: OrderDetail, values: OrderFormValues, editor:
     status,
     depositRequired: order.depositRequired,
     balanceDue: balanceDue(total, order.amountPaid),
+  };
+}
+
+/**
+ * A new order as it will look once the shop script saves it, shown at once (D-215). Its number and customer link
+ * come from the script, so both stay blank until the order reloads.
+ */
+export function newOrderDetail(orderId: string, values: OrderFormValues, editor: EditorData): OrderDetail {
+  const blank: OrderDetail = {
+    orderId,
+    orderNumber: '',
+    status: 'Request',
+    source: 'manual',
+    customerName: '',
+    customerEmail: '',
+    customerPhone: '',
+    dueDate: null,
+    dueTime: null,
+    fulfillment: 'pickup',
+    address: '',
+    answers: [],
+    customerNotes: '',
+    internalNotes: '',
+    photoUrls: [],
+    lines: [],
+    subtotal: null,
+    adjustments: [],
+    total: null,
+    depositRequired: null,
+    amountPaid: 0,
+    balanceDue: null,
+    payments: [],
+    invoiceSentAt: '',
+    customerMarkedPaidAt: '',
+    canceledByCustomerAt: '',
+    invoiceToken: '',
+    needsReminder: [],
+    isTest: false,
+    dropId: values.dropId === NO_DROP ? '' : values.dropId,
+  };
+  const shown = editedOrder(blank, values, editor);
+  const paid = values.paidSoFar === 'full' && shown.total !== null ? shown.total : 0;
+  if (paid === 0) return { ...shown, depositRequired: shown.total };
+  return {
+    ...shown,
+    depositRequired: shown.total,
+    amountPaid: paid,
+    balanceDue: balanceDue(shown.total, paid),
+    status: paymentStatus('Request', shown.total, paid),
+    paymentOverdue: false,
+    payments: [{ paymentId: `unsaved-${orderId}`, date: editor.today, amount: paid, method: values.paidMethod, note: 'Recorded when the order was added' }],
   };
 }
 

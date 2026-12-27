@@ -265,7 +265,9 @@ function OrderReceipt({ shopId, order }: { shopId: string; order: OrderDetail })
 /** The order number, due date and fulfillment in one plain sentence under the name. */
 function summaryLine(order: OrderDetail): string {
   const due = order.dueDate ? `due ${dueLine(order)}` : 'no due date yet';
-  return `Order ${order.orderNumber}, ${due}, ${order.fulfillment === 'delivery' ? 'delivery' : 'pickup'}`;
+  // A new order gets its number from the shop script once it saves (D-215).
+  const which = order.orderNumber ? `Order ${order.orderNumber}` : 'New order (number coming)';
+  return `${which}, ${due}, ${order.fulfillment === 'delivery' ? 'delivery' : 'pickup'}`;
 }
 
 /**

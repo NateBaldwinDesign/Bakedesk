@@ -11,8 +11,6 @@ import {
   type GoodsData,
   type GoodsSaveBoxInput,
   type GoodsSaveIngredientsInput,
-  type GoodsSaveInput,
-  type GoodsUploadImageInput,
   goodsRemoveImagePayload,
   goodsReorderImagesPayload,
 } from '../../logic/goodsContracts';
@@ -41,10 +39,6 @@ export function useGoods(shopId: string, enabled = true) {
   return useQuery({ ...goodsQuery(shopId), enabled });
 }
 
-export async function saveGood(shopId: string, good: GoodsSaveInput) {
-  return (await adminCall(shopId, 'goods.save', { schema: goodsSaveDataSchema, payload: { good } })).data;
-}
-
 export async function reorderGoods(shopId: string, goodIds: string[]) {
   return (await adminCall(shopId, 'goods.reorder', { schema: goodsDataSchema, payload: { goodIds } })).data;
 }
@@ -56,10 +50,6 @@ export async function setGoodFeatured(shopId: string, goodId: string, featured: 
 /** Changes the same fields on many goods at once; goods that can't take a change come back in `skipped` (GOODS-BULK-01). */
 export async function bulkUpdateGoods(shopId: string, goodIds: string[], changes: GoodsBulkChangesInput) {
   return (await adminCall(shopId, 'goods.bulkUpdate', { schema: goodsBulkUpdateDataSchema, payload: { goodIds, changes } })).data;
-}
-
-export async function uploadGoodPhoto(shopId: string, payload: GoodsUploadImageInput) {
-  return (await adminCall(shopId, 'goods.addImage', { schema: goodsSaveDataSchema, payload })).data;
 }
 
 export async function removeGoodPhoto(shopId: string, payload: z.infer<typeof goodsRemoveImagePayload>) {

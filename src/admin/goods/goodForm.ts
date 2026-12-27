@@ -228,6 +228,47 @@ export function withSavedGood(good: GoodRecord, saved: GoodsSaveInput): GoodReco
   };
 }
 
+/** A good added on this device, shown at the end of the list before the Sheet has it (D-215). */
+export function newGoodRecord(goodId: string, saved: GoodsSaveInput, goods: readonly GoodRecord[]): GoodRecord {
+  const blank: GoodRecord = {
+    goodId,
+    kind: saved.kind ?? 'good',
+    name: '',
+    categoryId: '',
+    status: 'Active',
+    sellable: true,
+    priceType: 'fixed',
+    price: null,
+    unitLabel: '',
+    piecesPerUnit: null,
+    minQty: null,
+    maxQty: null,
+    qtyStep: null,
+    availableDates: [],
+    availableWeekdays: [],
+    stockMode: 'none',
+    stock: null,
+    description: '',
+    allergens: '',
+    internalNotes: '',
+    instantInvoice: false,
+    allowInspirationPhotos: false,
+    featured: false,
+    sort: Math.max(0, ...goods.map((good) => good.sort)) + 1,
+    imageUrl: '',
+    imageFileId: '',
+    images: [],
+    recipeDocId: '',
+    recipeUrl: '',
+    yieldQty: null,
+    yieldUnit: '',
+    tagIds: [],
+    showIngredients: false,
+    addOnIds: [],
+  };
+  return withSavedGood(blank, saved);
+}
+
 /** The same checks the shop script makes, shown next to the field (the script still checks on save). */
 export const goodRules = {
   options: (value: string[] | undefined) => {

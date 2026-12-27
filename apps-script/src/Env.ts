@@ -90,6 +90,10 @@ export interface ShopEnv {
     listFiles(folderId: string): { id: string; name: string; createdTime: string }[];
     /** Moves a file to the Drive trash, where the baker can still restore it for 30 days. */
     trash(fileId: string): void;
+    /** True when the account the script runs as owns the file or folder (ACCOUNT-MOVE-01). False when it can't be read. */
+    ownedByMe(fileId: string): boolean;
+    /** Copies a file into the folder, owned by this account, optionally renamed and shared by link. Returns the copy's ID. */
+    copyFile(fileId: string, folderId: string, name: string | null, linkShared: boolean): string;
   };
   /** Sends from the baker's Gmail (`MailApp`), which allows about 100 recipients a day on a free account. */
   mail: {

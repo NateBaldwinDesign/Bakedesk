@@ -32,6 +32,9 @@ const FOLDERS: Record<Exclude<ShopFolder, 'root'>, { key: string; name: string; 
   backups: { key: 'drive_backups_id', name: 'Backups', parent: 'root' },
 };
 
+/** The Settings key that holds the folder's ID. */
+export const shopFolderKey = (folder: ShopFolder): string => (folder === 'root' ? 'drive_root_id' : FOLDERS[folder].key);
+
 /** "BakeDesk - Annathan Farms", following the shop name in Settings > Brand. */
 export const rootFolderName = (shopName: string): string => `BakeDesk - ${shopName.trim() || 'Your shop'}`;
 
@@ -40,7 +43,7 @@ export const rootFolderName = (shopName: string): string => `BakeDesk - ${shopNa
  * trashed it. Call inside the script lock.
  */
 export function shopFolder(env: ShopEnv, folder: ShopFolder): string {
-  const key = folder === 'root' ? 'drive_root_id' : FOLDERS[folder].key;
+  const key = shopFolderKey(folder);
   const saved = readSetting(env, key);
   if (saved && env.drive.folderUsable(saved)) return saved;
   const made =

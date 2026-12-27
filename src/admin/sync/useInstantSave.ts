@@ -34,14 +34,7 @@ export function useInstantSave(shopId: string) {
     async (change: InstantChange) => {
       const first = change.patches[0];
       const readAt = first ? client.getQueryState(first.queryKey)?.dataUpdatedAt : undefined;
-      // A reload already on its way would bring back the old data over this change.
-      await Promise.all(change.patches.map(({ queryKey }) => client.cancelQueries({ queryKey })));
-      for (const { queryKey, update } of change.patches) {
-        const state = client.getQueryState(queryKey);
-        if (state?.data === undefined) continue;
-        // Keep the load time, so a second change to the same item still checks against what the Sheet sent.
-        client.setQueryData(queryKey, update(state.data), { updatedAt: state.dataUpdatedAt });
-      }
+      // Listed first, so a reload that starts now (like the next screen opening) waits for this change (D-215).
       saveQueue.add(shopId, {
         action: change.action,
         payload: change.payload,
@@ -50,6 +43,14 @@ export function useInstantSave(shopId: string) {
         ...(readAt ? { readAt } : {}),
         ...(change.emailed ? { emailed: change.emailed } : {}),
       });
+      // A reload already on its way would bring back the old data over this change.
+      await Promise.all(change.patches.map(({ queryKey }) => client.cancelQueries({ queryKey })));
+      for (const { queryKey, update } of change.patches) {
+        const state = client.getQueryState(queryKey);
+        if (state?.data === undefined) continue;
+        // Keep the load time, so a second change to the same item still checks against what the Sheet sent.
+        client.setQueryData(queryKey, update(state.data), { updatedAt: state.dataUpdatedAt });
+      }
     },
     [client, shopId],
   );

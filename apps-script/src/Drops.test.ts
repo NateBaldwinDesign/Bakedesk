@@ -97,6 +97,16 @@ describe('drops.save and drops.list (BK-02)', () => {
     expect(reply.ok && dropsListDataSchema.parse(reply.data).drops).toHaveLength(1);
   });
 
+  it('adds a drop under the ID the admin made; a resend changes it, and a badly shaped ID is refused (D-215)', async () => {
+    const { env, saved, save } = await shop();
+    expect(saved({ dropId: 'drop_abc123defg', isNew: true }).drops.map((drop) => drop.dropId)).toEqual(['drop_abc123defg']);
+    expect(saved({ dropId: 'drop_abc123defg', isNew: true, name: 'Holiday pies' }).drops.map((drop) => drop.name)).toEqual(['Holiday pies']);
+    expect(save({ dropId: 'good_abc123defg', isNew: true, pickupDate: '2027-02-10', opensOn: '2027-02-01', closesOn: '2027-02-08' })).toMatchObject({
+      ok: false, error: { code: 'BAD_REQUEST' },
+    });
+    expect(env.tabs.readRows('Drops')).toHaveLength(1);
+  });
+
   it('lists each drop’s total sales from its recorded payments, refunds included (DROP-SALES-01)', async () => {
     const { env, call, saved, order } = await shop();
     const dropId = saved().drops[0]?.dropId ?? '';

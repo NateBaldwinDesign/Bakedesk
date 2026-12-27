@@ -91,3 +91,67 @@ export function writeSessionJson(key: string, value: unknown): void {
     // As above: the cart still works in memory.
   }
 }
+
+/*
+ * Photos waiting to upload (D-215). They are too big for localStorage, so they wait in IndexedDB until Drive has them.
+ * If IndexedDB can't open (some private browsing), they wait in memory and only survive while the app stays open.
+ */
+const PHOTO_DB = 'bakedesk-photos';
+const PHOTO_STORE = 'photos';
+const memoryPhotos = new Map<string, string>();
+let photoDb: Promise<IDBDatabase | null> | null = null;
+
+function openPhotoDb(): Promise<IDBDatabase | null> {
+  photoDb ??= new Promise((resolve) => {
+    try {
+      if (typeof indexedDB === 'undefined') return resolve(null);
+      const request = indexedDB.open(PHOTO_DB, 1);
+      request.onupgradeneeded = () => request.result.createObjectStore(PHOTO_STORE);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => resolve(null);
+      request.onblocked = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+  return photoDb;
+}
+
+async function photoRequest<T>(mode: IDBTransactionMode, run: (photos: IDBObjectStore) => IDBRequest<T>): Promise<T | undefined> {
+  const db = await openPhotoDb();
+  if (!db) throw new Error('No IndexedDB');
+  return new Promise((resolve, reject) => {
+    const request = run(db.transaction(PHOTO_STORE, mode).objectStore(PHOTO_STORE));
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('IndexedDB failed'));
+  });
+}
+
+/** Keeps a shrunk photo (JPEG base64) on this device until it uploads. */
+export async function writePhoto(key: string, base64: string): Promise<void> {
+  try {
+    await photoRequest('readwrite', (photos) => photos.put(base64, key));
+  } catch {
+    memoryPhotos.set(key, base64);
+  }
+}
+
+export async function readPhoto(key: string): Promise<string | null> {
+  const remembered = memoryPhotos.get(key);
+  if (remembered !== undefined) return remembered;
+  try {
+    const found = await photoRequest<unknown>('readonly', (photos) => photos.get(key));
+    return typeof found === 'string' ? found : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function removePhoto(key: string): Promise<void> {
+  memoryPhotos.delete(key);
+  try {
+    await photoRequest('readwrite', (photos) => photos.delete(key));
+  } catch {
+    // Nothing more to clean up.
+  }
+}

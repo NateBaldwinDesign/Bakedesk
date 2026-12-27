@@ -21,6 +21,8 @@ import { restDocStore } from './FirestoreRest';
 import type { DocStore } from './FirestoreTabs';
 import { installRules, rulesFailureMessage } from './FirestoreRules';
 import { tidyDevices } from './Devices';
+import { adoptOldFiles as copyOldFiles, describeAdopt } from './AdoptFiles';
+import { checkShopFiles, describeFileCheck } from './FileCheck';
 import { copyTabs, describeCopy, MIRRORED_TABS, pendingTabs, recordChanges } from './Mirror';
 import { STOREFRONT_CACHE_KEY } from './Settings';
 import { getStorefront } from './Storefront';
@@ -147,6 +149,25 @@ function saveProblem(line: string): void {
 }
 
 const FOLDER_TYPE = 'application/vnd.google-apps.folder';
+const GOOGLE_DOC_TYPE = 'application/vnd.google-apps.document';
+const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+/** Downloads a file (a Google Doc as Word) with the script's own token. */
+function downloadFile(fileId: string, mimeType: string): DriveBlob {
+  const id = encodeURIComponent(fileId);
+  const url = mimeType === GOOGLE_DOC_TYPE
+    ? `https://www.googleapis.com/drive/v3/files/${id}/export?mimeType=${encodeURIComponent(DOCX_TYPE)}`
+    : `https://www.googleapis.com/drive/v3/files/${id}?alt=media`;
+  const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` } });
+  if (response.getResponseCode() !== 200) throw new Error(`Drive wouldn’t let the script read it (${response.getResponseCode()}).`);
+  return response.getBlob();
+}
+
+/** A copy made by uploading the file again, for when Drive won't copy it directly. Docs go through Word and back. */
+function uploadCopy(fileId: string, mimeType: string, name: string, folderId: string): string {
+  const blob = downloadFile(fileId, mimeType).setName(name);
+  return Drive.Files.create({ name, parents: [folderId], mimeType }, blob, { fields: 'id' }).id;
+}
 
 const driveFiles: ShopEnv['drive'] = {
   folderUsable: (folderId) => {
@@ -194,6 +215,26 @@ const driveFiles: ShopEnv['drive'] = {
   },
   trash: (fileId) => {
     Drive.Files.update({ trashed: true }, fileId);
+  },
+  ownedByMe: (fileId) => {
+    try {
+      return Drive.Files.get(fileId, { fields: 'ownedByMe' }).ownedByMe === true;
+    } catch {
+      return false;
+    }
+  },
+  copyFile: (fileId, folderId, name, linkShared) => {
+    const source = Drive.Files.get(fileId, { fields: 'name,mimeType' });
+    const copyName = name ?? source.name ?? 'Copy';
+    const mimeType = source.mimeType ?? '';
+    let id: string;
+    try {
+      id = Drive.Files.copy({ name: copyName, parents: [folderId] }, fileId, { fields: 'id' }).id;
+    } catch {
+      id = uploadCopy(fileId, mimeType, copyName, folderId);
+    }
+    if (linkShared) Drive.Permissions.create({ role: 'reader', type: 'anyone', allowFileDiscovery: false }, id);
+    return id;
   },
   createSheet: (folderId, name, tabs) => {
     // Every cell as a plain string, so nothing in the copy turns into a formula, date or number.
@@ -677,6 +718,27 @@ export function checkFirestore(): string {
 /** Run from the Apps Script editor (or tap Set up my Sheet in the app): adds any missing tabs, columns and settings. */
 export function setup(): string {
   const report = `${describeSetup(runSetup(googleEnv, SCRIPT_VERSION))} ${installJobs()}${installRulesQuietly()}`;
+  Logger.log(report);
+  return report;
+}
+
+/** Run from the Apps Script editor: lists which of the shop's Drive files the script can open as this account. Read-only. */
+export function checkFiles(): string {
+  const report = describeFileCheck(checkShopFiles(googleEnv), Session.getEffectiveUser().getEmail() || 'this account');
+  Logger.log(report);
+  return report;
+}
+
+/**
+ * Run once from the Apps Script editor after an account move (ACCOUNT-MOVE-01): copies the shop's files that another
+ * account owns into this account's folders and points the Sheet at the copies. Needs the temporary drive.readonly permission.
+ */
+export function adoptOldFiles(): string {
+  storefrontChanged = false;
+  changedTabs.clear();
+  const report = describeAdopt(copyOldFiles(googleEnv), Session.getEffectiveUser().getEmail() || 'this account');
+  if (storefrontChanged) publishStorefrontQuietly();
+  copyChangesQuietly();
   Logger.log(report);
   return report;
 }

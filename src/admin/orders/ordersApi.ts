@@ -1,5 +1,5 @@
 /** The Orders list and order detail, through the shop script (plan Section 8). */
-import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../../api/client';
 import {
   editorDataSchema,
@@ -12,10 +12,11 @@ import {
   type OrderView,
 } from '../../logic/orderContracts';
 import { adminCall } from '../auth/authApi';
+import { useShopChanges } from '../local/useShopChanges';
 
 export const ordersKey = (shopId: string) => ['orders', shopId];
 
-/** New requests show up without a refresh; the list asks again this often while open. */
+/** New requests show up without a refresh; without Firebase on this device the list asks the script this often. */
 export const ORDERS_POLL_MS = 60_000;
 
 const worthRetrying = (failures: number, error: unknown) =>
@@ -41,10 +42,13 @@ export const ordersListQuery = (shopId: string, view: OrderView, search: string,
   });
 
 export function useOrders(shopId: string, view: OrderView, search: string, dropId?: DropFilter, enabled = true) {
+  const queryClient = useQueryClient();
+  // With Firebase on this device, a 15-second check of what changed replaces the minute-long script poll (FB-06).
+  const watching = useShopChanges(shopId, enabled, () => void queryClient.invalidateQueries({ queryKey: ordersKey(shopId) }));
   return useQuery({
     ...ordersListQuery(shopId, view, search, dropId),
     enabled,
-    refetchInterval: ORDERS_POLL_MS,
+    refetchInterval: watching ? false : ORDERS_POLL_MS,
     // Keeps the last list on screen while another segment or search loads.
     placeholderData: keepPreviousData,
   });

@@ -98,6 +98,7 @@ export const ADMIN_ACTION_KINDS: Readonly<Record<string, ActionKind>> = {
   'orders.deleteTests': 'change',
   'reports.orders': 'read',
   'system.checkUpdate': 'read',
+  'emails.today': 'read',
 };
 
 /** Unknown and public actions count as reads: they never trigger a reload. */

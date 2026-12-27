@@ -97,6 +97,13 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 
 **Updating the script later:**
 
+**Faster admin (script 0.102.0)**
+
+New goods, drops and orders appear at once, photos upload in the background, customer order pages open faster, and Settings > Emails shows how many customer emails are left today. BakeDesk needs this script version before the admin opens.
+
+1. Follow the same steps as **One-off orders** below, using version 0.102.0.
+2. Then, in Apps Script, choose `setup` in the function menu and click **Run**. This lets customer order pages use their fast Firestore copy. It changes none of your data. Until you run it, order pages still open, just at the old speed.
+
 **Farmstand closed notice (script 0.101.0)**
 
 On the Farmstand tab, **Close for weather or an event** tells customers why the farmstand is closed, for example Too windy, until a day you pick. BakeDesk needs this script version before the admin opens. Follow the same steps as **One-off orders** below, using version 0.101.0. No setup run is needed.
@@ -673,6 +680,27 @@ The app name comes from `displayName` in `package.json`.
 - Icon: replace `brand/icon-source.png` with a square PNG of your logo (512 px is plenty), then run `npm run icons`.
 - Tab titles: edit `src/siteBrand.ts`. Home Screen name: `displayName` in `package.json`.
 - Publish. On iPhone, remove the Home Screen app and add it again to see a new icon or name.
+
+
+#### Check which files the script can open (script 0.102.1)
+
+Run this when photos or recipe Docs act up after a move. It only reads; it changes nothing.
+
+1. Open the shop's Apps Script project signed in as the account the shop runs as.
+2. Paste the new `dist-script/shop.gs` over the old code and click **Save**. No redeploy is needed.
+3. In the function menu at the top, choose **checkFiles** and click **Run**.
+4. Copy the text in the **Execution log**. It lists each kind of file (recipe Docs, goods photos, folders and so on) and names any the script can't open.
+
+
+#### Copy the old account's files across (script 0.103.0, one time)
+
+Do this only if `checkFiles` names files it can't open after an account move (D-217).
+
+1. Signed in as the **old** account, open Google Drive. For each **BakeDesk - {shop}** folder that account owns, click **Share** and add the new account as a **Viewer**.
+2. Signed in as the **new** account, open the shop's Apps Script project. Paste the new `dist-script/shop.gs` over the old code. Then replace everything in `appsscript.json` with the copy in `dist-script/appsscript.json`, which adds `drive.readonly`. Click **Save**. Don't redeploy.
+3. Choose **adoptOldFiles** in the function menu and click **Run**. Approve the new permission ("See and download all your Google Drive files").
+4. Copy the **Execution log**. It says how many files were copied and lists any it couldn't copy.
+5. Install script 0.103.1 or later, which removes the permission again: paste the code, replace `appsscript.json` with `dist-script/appsscript.json` (no `drive.readonly`) and click **Save**. Then run **checkFiles**: it should say the script can open every file.
 
 ## Deploy
 
