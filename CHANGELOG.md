@@ -4,6 +4,7 @@
 
 - **Orders and payments now also get one Firestore record each (FB-08 step 2, D-218).** The Sheet is still the main copy and nothing you see changes. After you save an order or payment, the 10-minute job copies just the changed ones into records; the 2 am copy checks them all. This gets Firestore ready for phones to save orders directly in a later update.
 - **The admin can now fetch only the orders that changed (FB-08 step 3).** It stays switched off until that later update, so for now the admin reads orders exactly as before.
+- **Once that's switched on, the admin also keeps its copy of orders and payments on your phone between app opens** (you approved this on 2026-12-27), so the Orders screen opens straight away. Signing out wipes it.
 - Paste, save and redeploy as a **New version**. No new permission, package or service. Optional: run `copyToFirestore` once from the editor to make the records straight away; its log ends with a line like "Order and payment records: 57 saved".
 
 ## Shop script 0.103.1 (removes the temporary permission)

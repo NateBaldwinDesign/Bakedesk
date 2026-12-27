@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { clearSessionToken } from '../auth/session';
 import { memoryDocStore } from '../../../apps-script/src/testEnv';
 import { changeOrderRecord, createOrderRecord, createPaymentRecord, deletePaymentRecord } from '../../../apps-script/src/OrderRecords';
 import { SHOP_DATA_PATH } from '../../logic/publishedMenu';
-import { emptyRecordCache, OVERLAP_MS, recordRows, refreshRecords, type FetchChanged } from './records';
+import { emptyRecordCache, loadRecordCache, OVERLAP_MS, recordRows, refreshRecords, storeRecordCache, type FetchChanged } from './records';
 
 const ROOT = SHOP_DATA_PATH;
 const numbering = { today: '2026-12-01', startCount: 0 };
@@ -84,5 +85,42 @@ describe('order and payment records on this device (FB-08 step 3)', () => {
     const damaged: FetchChanged = async (collection) =>
       collection === 'orders' ? [{ id: 'ord_a', doc: { data: { order: 'not json', changedAt: 'x' }, updateTime: 't1' }, changedAt: '2026-12-01T00:00:01Z' }] : [];
     await expect(refreshRecords(cache, damaged)).rejects.toThrow();
+  });
+});
+
+describe('the copy kept on this device between app opens', () => {
+  const SHOP = `AKfycb${'r'.repeat(60)}`;
+  afterEach(() => localStorage.clear());
+
+  it('opens with the stored copy and then fetches only what changed', async () => {
+    const store = memoryDocStore();
+    createOrderRecord(store, ROOT, order('ord_a', 'Ada'), numbering);
+    const first = loadRecordCache(SHOP);
+    await refreshRecords(first, changedFrom(store), () => storeRecordCache(SHOP, first));
+
+    const reopened = loadRecordCache(SHOP);
+    expect(recordRows(reopened).Orders.map((row) => row.customer_name)).toEqual(['Ada']);
+    const fetchChanged = changedFrom(store);
+    await refreshRecords(reopened, fetchChanged);
+    expect(fetchChanged.mock.calls.find(([collection]) => collection === 'orders')?.[1]).not.toBe(new Date(0).toISOString());
+  });
+
+  it('is wiped at sign-out', async () => {
+    const store = memoryDocStore();
+    createOrderRecord(store, ROOT, order('ord_a', 'Ada'), numbering);
+    const cache = loadRecordCache(SHOP);
+    await refreshRecords(cache, changedFrom(store), () => storeRecordCache(SHOP, cache));
+    clearSessionToken(SHOP);
+    expect(recordRows(loadRecordCache(SHOP)).Orders).toEqual([]);
+  });
+
+  it('only writes to the phone when something changed', async () => {
+    const onChange = vi.fn();
+    const cache = emptyRecordCache();
+    const store = memoryDocStore();
+    await refreshRecords(cache, changedFrom(store), onChange);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    await refreshRecords(cache, changedFrom(store), onChange);
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 });

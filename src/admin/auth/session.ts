@@ -15,9 +15,13 @@ export function saveSessionToken(shopId: string, token: string) {
   notify();
 }
 
+/** Where this device keeps its copy of the shop's orders and payments (FB-08, src/admin/local/records.ts). */
+export const recordsKey = (shopId: string) => `records:${shopId}`;
+
 export function clearSessionToken(shopId: string) {
   removeItem(key(shopId));
   removeItem(deviceKey(shopId));
+  removeItem(recordsKey(shopId));
   notify();
 }
 

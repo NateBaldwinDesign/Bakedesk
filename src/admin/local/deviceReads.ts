@@ -12,7 +12,7 @@ import { SHOP_DATA_PATH } from '../../logic/publishedMenu';
 import { forgetFirebaseDevice, readFirebaseDevice, saveFirebaseDevice, type StoredFirebaseDevice } from '../auth/session';
 import { browserEnv, runLocalRead } from './localReads';
 import { ScriptOnly } from './scriptOnly';
-import { emptyRecordCache, recordRows, refreshRecords, type FetchChanged, type RecordCache } from './records';
+import { forgetRecordCache, loadRecordCache, recordRows, storeRecordCache, refreshRecords, type FetchChanged, type RecordCache } from './records';
 import { emptySnapshotCache, readSnapshot, type FetchDocs, type SnapshotCache } from './snapshot';
 
 /** After a failure, the script answers everything for this long before the device tries again. */
@@ -119,11 +119,15 @@ export interface DeviceReadRequest<T> {
 function giveUp(shopId: string, device: StoredFirebaseDevice, error: unknown, deps: DeviceReadDeps): null {
   if (error instanceof RenewRefused) {
     forgetFirebaseDevice(shopId);
+    forgetRecordCache(shopId);
+    records.delete(shopId);
     passes.delete(shopId);
   } else if (error instanceof ApiError && error.code === 'FORBIDDEN') {
     // The shop no longer lists this device: ask it again next time the app opens.
     const stored = readFirebaseDevice(shopId);
     if (stored?.uid === device.uid) saveFirebaseDevice(shopId, { uid: stored.uid, refreshToken: stored.refreshToken });
+    forgetRecordCache(shopId);
+    records.delete(shopId);
     passes.delete(shopId);
   }
   pausedUntil.set(shopId, deps.now() + PAUSE_MS);
@@ -169,10 +173,14 @@ export async function readOnDevice<T>(request: DeviceReadRequest<T>, deps: Devic
       // Once phones save orders straight to Firestore (FB-08 step 4), the records are the main copy: fetch only what changed.
       let kept = records.get(shopId);
       if (!kept) {
-        kept = emptyRecordCache();
+        kept = loadRecordCache(shopId);
         records.set(shopId, kept);
       }
-      await refreshRecords(kept, changedFetcher(projectId, pass.idToken, deps, signal));
+      const saving = kept;
+      await refreshRecords(kept, changedFetcher(projectId, pass.idToken, deps, signal), () => {
+        // Not after sign-out, which wiped the copy while this fetch was running.
+        if (readFirebaseDevice(shopId)) storeRecordCache(shopId, saving);
+      });
       rows = recordRows(kept);
     }
     const rowsFor = rows ? (tab: string) => (RECORD_TABS.has(tab) ? rows[tab as keyof typeof rows] : null) : undefined;
