@@ -1,5 +1,11 @@
 # Changelog
 
+## Shop script 0.105.0 (orders and payments saved in Firestore first)
+
+- **Orders and payments can now be saved in Firestore first (FB-08 step 4, D-219).** Nothing changes until you run `switchOrdersToFirestore` once from the editor. It checks that every order, item and payment in Firestore matches the Sheet, and changes nothing if any don't. After that, saving or paying for an order no longer waits on the Sheet, and the admin fetches only the orders that changed.
+- **The Sheet's Orders, OrderItems and Payments tabs become a copy**, refreshed every 10 minutes. Don't edit those three tabs by hand while this is on: edits there are replaced. To go back, run `switchOrdersToSheet`; it writes everything back to the Sheet first.
+- Paste, save and redeploy as a **New version**. No new permission, package or service. BakeDesk still opens with 0.102.0 or later.
+
 ## Shop script 0.104.0 (order and payment records, behind the scenes)
 
 - **Orders and payments now also get one Firestore record each (FB-08 step 2, D-218).** The Sheet is still the main copy and nothing you see changes. After you save an order or payment, the 10-minute job copies just the changed ones into records; the 2 am copy checks them all. This gets Firestore ready for phones to save orders directly in a later update.

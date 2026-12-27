@@ -1806,6 +1806,19 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Unchanged:** what each report counts, the Open Orders sheet, `print.css`. No script, Sheet, package or service change.
 - **Date:** 2026-12-21
 
+## D-219 Orders and payments are saved in Firestore first; the Sheet's order tabs become a copy (FB-08 step 4, option A)
+- **Status:** approved by the owner on 2026-12-27 (option A). Built in script 0.105.0, off until the owner runs `switchOrdersToFirestore`.
+- **Context:** step 4 was to let phones save orders and payments straight into Firestore. That needs new Firestore write rules and a second copy of every order rule on the phone. The owner chose option A instead: the script keeps doing every save, but saves to Firestore first.
+- **Decision:**
+  - With the switch on (script property `orders_in_firestore`), the script reads and saves the Orders, OrderItems and Payments tabs through the order and payment records (D-218). Every other tab still uses the Sheet.
+  - Each request first asks Firestore only for records changed since the script last looked (kept in the script cache for up to 6 hours, or read in full when it's gone). Saves are held until the request finishes, then sent in one commit, each record "only if unchanged". If someone else changed a record first, the request answers "busy" and saves nothing.
+  - Order numbers still come from the Settings counter, under the same lock as before. All price, date and status checks are unchanged.
+  - The 10-minute job rewrites the Sheet's three order tabs from the records when they changed, so the Sheet stays a readable copy. Hand edits there are replaced. The 2 am job and the weekly backup read the records.
+  - `switchOrdersToFirestore` copies every row in, reads everything back and compares it with the Sheet, and changes nothing if any tab differs. Then it sets `meta/changes.recordsMain` to 1, so phones fetch only changed records (step 3). `switchOrdersToSheet` writes every record back to the Sheet, checks it, and turns it all off again.
+- **Unchanged:** Firestore rules (phones still can't write), public actions, the Sheet layout and `MIN_SCRIPT_VERSION`. No package, service or permission. Reads stay within the free 50,000 a day (about 4 per save).
+- **Partly pulls forward FB-09:** customer orders, invoices and scheduled jobs already read orders from Firestore while the switch is on.
+- **Date:** 2026-12-27
+
 ## D-218 How order and payment records are laid out, and how phones will fetch only what changed (FB-08 step 1)
 - **Status:** step 1 built as a module (`apps-script/src/OrderRecords.ts`). Step 2 in script 0.104.0: the script copies the Sheet's orders and payments into records in its background jobs. Step 3 built in the admin, switched off until step 4 sets `recordsMain` in `meta/changes`.
 - **Context:** D-216 gives each order and each payment its own Firestore record. A phone reading every order record one by one would cost one read per order every time, instead of about 2 reads for today's pages of 400 rows.

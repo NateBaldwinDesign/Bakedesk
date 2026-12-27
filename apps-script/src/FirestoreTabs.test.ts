@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ShopError, type ShopEnv } from './Env';
 import { firestoreTabs, MAX_TRIES, splitIntoPages, utf8Bytes, type DocWrite } from './FirestoreTabs';
-import { commitBody, decodeFields, encodeFields, restDocStore, type RestAnswer } from './FirestoreRest';
+import { commitBody, decodeFields, encodeFields, restChangedSince, restDocStore, type RestAnswer } from './FirestoreRest';
 import { makeTestEnv, memoryDocStore } from './testEnv';
 
 const ROOT = 'shops/abc';
@@ -238,5 +238,26 @@ describe('Firestore REST', () => {
     expect(store.commit([])).toBe('conflict');
     expect(() => store.commit([])).toThrow(/Firestore save failed: 500 oops/);
     expect(store.commit([])).toBe('saved');
+  });
+
+  it('finds changed records page by page, below the right parent only', () => {
+    const doc = (path: string, at: string) => ({
+      document: { name: `${DB}/documents/${path}`, fields: { order: { stringValue: path }, changedAt: { timestampValue: at } }, updateTime: at },
+    });
+    const calls: Array<{ parent?: string; query: Record<string, unknown> }> = [];
+    const pages = [
+      [doc('shops/a/orders/o1', 't1'), doc('shops/other/orders/o9', 't2')],
+      [doc('shops/a/orders/o2', 't3')],
+    ];
+    const search = restChangedSince(DB, (method, body, parent) => {
+      expect(method).toBe('runQuery');
+      calls.push({ parent, query: (JSON.parse(body) as { structuredQuery: Record<string, unknown> }).structuredQuery });
+      return answer(200, pages.shift() ?? []);
+    }, 2);
+    expect(search('shops/a', 'orders', 't0').map(({ id, changedAt }) => [id, changedAt])).toEqual([['o1', 't1'], ['o2', 't3']]);
+    expect(calls.map((call) => call.parent)).toEqual(['shops/a', 'shops/a']);
+    expect(calls[0]?.query.startAt).toBeUndefined();
+    expect(calls[1]?.query.startAt).toEqual({ values: [{ timestampValue: 't2' }, { referenceValue: `${DB}/documents/shops/other/orders/o9` }], before: false });
+    expect(() => search('shops/a', 'orders x', 't0')).toThrow(/isn’t allowed/);
   });
 });

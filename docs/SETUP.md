@@ -97,6 +97,16 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 
 **Updating the script later:**
 
+**Orders saved in Firestore first (script 0.105.0)**
+
+Saving and paying for orders gets faster because the script no longer waits on the Sheet for them. The Sheet keeps a copy of your orders. BakeDesk still opens with 0.102.0 or later.
+
+1. Follow the same steps as **One-off orders** below, using version 0.105.0 (paste, save, redeploy as a **New version**). No new permission.
+2. In the function menu, choose `switchOrdersToFirestore` and click **Run**. The log should start with "Done." and list how many orders, items and payments it checked. If it says "Stopped", nothing was changed: run `copyToFirestore`, then try again.
+3. On your phone, open BakeDesk, save a test order and record a payment. Both should appear straight away.
+4. **From now on, don't edit the Orders, OrderItems or Payments tabs in the Sheet by hand.** They are a copy, rewritten every 10 minutes, so edits there are replaced. Make changes in BakeDesk.
+5. To go back to the Sheet as the main copy, choose `switchOrdersToSheet` and click **Run**. It writes every order and payment back to the Sheet first.
+
 **Order and payment records (script 0.104.0)**
 
 Nothing you see changes yet. The script starts keeping one Firestore record per order and per payment, ready for a later update that lets phones save orders straight away. BakeDesk still opens with 0.102.0 or later.

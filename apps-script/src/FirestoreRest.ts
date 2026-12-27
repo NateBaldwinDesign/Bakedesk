@@ -10,8 +10,21 @@ export interface RestAnswer {
   text: string;
 }
 
-/** POSTs `body` to `.../documents:{method}` and returns the answer. */
-export type RestSend = (method: 'batchGet' | 'commit', body: string) => RestAnswer;
+/**
+ * POSTs `body` to `.../documents:{method}` and returns the answer. A `runQuery` goes to `.../documents/{parent}:runQuery`
+ * instead, so it searches the collections below `parent`.
+ */
+export type RestSend = (method: 'batchGet' | 'commit' | 'runQuery', body: string, parent?: string) => RestAnswer;
+
+/** A record found by a "changed since" search: its ID within the collection, the document and its `changedAt` stamp. */
+export interface ChangedDoc {
+  id: string;
+  doc: StoredDoc;
+  changedAt: string;
+}
+
+/** Finds the records in `collection` below `parent` whose Firestore-stamped `changedAt` is later than `since` (RFC 3339). */
+export type ChangedSince = (parent: string, collection: string, since: string) => ChangedDoc[];
 
 type RestValue =
   | { stringValue: string }
@@ -100,5 +113,53 @@ export function restDocStore(database: string, send: RestSend): DocStore {
       if (answer.status === 409 || (answer.status === 400 && answer.text.includes('FAILED_PRECONDITION'))) return 'conflict';
       throw failed('save', answer);
     },
+  };
+}
+
+const timestampOf = (fields: unknown): string => {
+  const value = typeof fields === 'object' && fields !== null ? (fields as Record<string, unknown>).changedAt : undefined;
+  const stamp = typeof value === 'object' && value !== null ? (value as Record<string, unknown>).timestampValue : undefined;
+  return typeof stamp === 'string' ? stamp : '';
+};
+
+/**
+ * The shop script's "changed since" search (FB-08 step 4, D-219): the same `runQuery` the admin uses (D-218), paged
+ * oldest first, so the script only downloads the order and payment records that changed since it last looked.
+ */
+export function restChangedSince(database: string, send: RestSend, pageSize = 300): ChangedSince {
+  return (parent, collection, since) => {
+    if (!/^[a-z]+$/i.test(collection) || !/^[A-Za-z0-9_/-]+$/.test(parent)) throw new ShopError('SERVER', 'That records search isn’t allowed.');
+    const prefix = `${database}/documents/${parent}/${collection}/`;
+    const found: ChangedDoc[] = [];
+    let after: { at: string; name: string } | null = null;
+    for (;;) {
+      const structuredQuery = {
+        from: [{ collectionId: collection }],
+        where: { fieldFilter: { field: { fieldPath: 'changedAt' }, op: 'GREATER_THAN', value: { timestampValue: since } } },
+        orderBy: [
+          { field: { fieldPath: 'changedAt' }, direction: 'ASCENDING' },
+          { field: { fieldPath: '__name__' }, direction: 'ASCENDING' },
+        ],
+        limit: pageSize,
+        ...(after ? { startAt: { values: [{ timestampValue: after.at }, { referenceValue: after.name }], before: false } } : {}),
+      };
+      const answer = send('runQuery', JSON.stringify({ structuredQuery }), parent);
+      if (answer.status >= 300) throw failed('search', answer);
+      const items: unknown = JSON.parse(answer.text);
+      const page: { name: string; fields: unknown; updateTime: string }[] = [];
+      for (const item of Array.isArray(items) ? items : []) {
+        const doc = (item as { document?: { name?: unknown; fields?: unknown; updateTime?: unknown } }).document;
+        if (doc && typeof doc.name === 'string' && typeof doc.updateTime === 'string') {
+          page.push({ name: doc.name, fields: doc.fields, updateTime: doc.updateTime });
+        }
+      }
+      for (const doc of page) {
+        if (!doc.name.startsWith(prefix)) continue;
+        found.push({ id: doc.name.slice(prefix.length), doc: { data: decodeFields(doc.fields), updateTime: doc.updateTime }, changedAt: timestampOf(doc.fields) });
+      }
+      const last = page.at(-1);
+      if (page.length < pageSize || !last) return found;
+      after = { at: timestampOf(last.fields), name: last.name };
+    }
   };
 }

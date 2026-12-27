@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import type { SessionRecord } from './Auth';
 import type { CalendarEvent } from '../../src/logic/calendar';
 import type { BackupTab, OutgoingEmail, ShopEnv } from './Env';
+import type { ChangedDoc, ChangedSince } from './FirestoreRest';
 import type { DocStore, DocWrite, StoredDoc } from './FirestoreTabs';
 
 export const CLIENT_ID = '1234567890-abc123.apps.googleusercontent.com';
@@ -328,4 +329,22 @@ export function memoryDocStore() {
     },
   };
   return store;
+}
+
+/** The in-memory "changed since" search over a `memoryDocStore`, like Firestore's `runQuery` on `changedAt`. */
+export function memoryChangedSince(store: ReturnType<typeof memoryDocStore>): ChangedSince & { searches: number } {
+  const search = Object.assign(
+    (parent: string, collection: string, since: string): ChangedDoc[] => {
+      search.searches += 1;
+      const prefix = `${parent}/${collection}/`;
+      const found = [...store.docs]
+        .filter(([path, doc]) => path.startsWith(prefix) && !path.slice(prefix.length).includes('/') && typeof doc.data.changedAt === 'string' && doc.data.changedAt > since)
+        .map(([path, doc]) => ({ id: path.slice(prefix.length), doc: { data: { ...doc.data }, updateTime: doc.updateTime }, changedAt: String(doc.data.changedAt) }))
+        .sort((a, b) => a.changedAt.localeCompare(b.changedAt) || a.id.localeCompare(b.id));
+      store.reads += Math.max(1, found.length);
+      return found;
+    },
+    { searches: 0 },
+  );
+  return search;
 }

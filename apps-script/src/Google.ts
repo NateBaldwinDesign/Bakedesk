@@ -17,14 +17,15 @@ import { routeKey } from '../../src/logic/route';
 import { importRecipeBatch as runRecipeImport } from './RecipeImport';
 import { firestoreCheckReport, planPublish, type FirestoreAnswer } from './PublishedMenu';
 import { firestoreDatabase, isFirebaseProjectId, publishedMenuUrl, SHOP_DATA_PATH } from '../../src/logic/publishedMenu';
-import { restDocStore } from './FirestoreRest';
-import type { DocStore } from './FirestoreTabs';
+import { restChangedSince, restDocStore, type ChangedSince, type RestSend } from './FirestoreRest';
+import { changesDocPath, type DocStore } from './FirestoreTabs';
 import { installRules, rulesFailureMessage } from './FirestoreRules';
 import { tidyDevices } from './Devices';
 import { adoptOldFiles as copyOldFiles, describeAdopt } from './AdoptFiles';
 import { checkShopFiles, describeFileCheck } from './FileCheck';
 import { copyTabs, describeCopy, MIRRORED_TABS, pendingTabs, recordChanges } from './Mirror';
-import { needsRecordSync } from './OrderRecords';
+import { needsRecordSync, syncOrderRecords } from './OrderRecords';
+import { differingTabs, forgetState, RECORD_TABS, recordTabRows, recordTabs, tabRowsHash, withRecordLock, type RecordTabs, type TabRows } from './RecordTabs';
 import { STOREFRONT_CACHE_KEY } from './Settings';
 import { getStorefront } from './Storefront';
 
@@ -112,6 +113,65 @@ const sheetTabs: ShopEnv['tabs'] = {
       writeText(sheet, index + 2, column + 1, [[value]]);
     }
   },
+};
+
+/** Rewrites every row below the header of an order tab from the records (FB-08 step 4). */
+function replaceSheetRows({ tab, headers, rows }: TabRows): void {
+  const sheet = existingTab(tab);
+  const last = sheet.getLastRow();
+  if (last > 1) sheet.getRange(2, 1, last - 1, Math.max(1, sheet.getLastColumn())).clearContent();
+  writeText(sheet, 2, 1, rows.map((row) => headers.map((name) => row[name] ?? '')));
+}
+
+/** Set by switchOrdersToFirestore: Orders, OrderItems and Payments are read and saved through Firestore (D-219). */
+const ORDERS_IN_FIRESTORE_PROPERTY = 'orders_in_firestore';
+const SHEET_COPY_HASH_PROPERTY = 'orders_sheet_copy_hash';
+
+const scriptCache: RecordTabsCache = {
+  get: (key) => CacheService.getScriptCache().get(key),
+  put: (key, value, seconds) => CacheService.getScriptCache().put(key, value, seconds),
+  remove: (key) => CacheService.getScriptCache().remove(key),
+};
+type RecordTabsCache = Pick<ShopEnv['cache'], 'get' | 'put' | 'remove'>;
+
+/** This run's records-backed tabs; undefined until first asked, null when the Sheet is still the main copy. */
+let orderRecordTabs: RecordTabs | null | undefined;
+
+function makeRecordTabs(projectId: string): RecordTabs {
+  const { store, changedSince } = shopFirestore(projectId);
+  return recordTabs({ sheet: sheetTabs, store, changedSince, root: SHOP_DATA_PATH, cache: scriptCache, now: () => new Date() });
+}
+
+function orderRecords(): RecordTabs | null {
+  if (orderRecordTabs !== undefined) return orderRecordTabs;
+  if (PropertiesService.getScriptProperties().getProperty(ORDERS_IN_FIRESTORE_PROPERTY) !== 'yes') return (orderRecordTabs = null);
+  const projectId = firebaseProjectId();
+  if (!projectId) {
+    throw new ShopError('SERVER', 'Orders are kept in Firestore, but the FIREBASE_PROJECT_ID script property is missing. Add it back in Project Settings.');
+  }
+  return (orderRecordTabs = makeRecordTabs(projectId));
+}
+
+/** The tabs handlers use: the Sheet, except the order tabs once they're kept in Firestore. */
+const liveTabs: ShopEnv['tabs'] = {
+  headers: (tab) => (orderRecords()?.tabs ?? sheetTabs).headers(tab),
+  create: (tab, headers) => (orderRecords()?.tabs ?? sheetTabs).create(tab, headers),
+  createReport: (tab, cells) => (orderRecords()?.tabs ?? sheetTabs).createReport(tab, cells),
+  addColumns: (tab, headers) => (orderRecords()?.tabs ?? sheetTabs).addColumns(tab, headers),
+  readRows: (tab) => (orderRecords()?.tabs ?? sheetTabs).readRows(tab),
+  appendRows: (tab, rows) => (orderRecords()?.tabs ?? sheetTabs).appendRows(tab, rows),
+  updateCells: (tab, index, values) => (orderRecords()?.tabs ?? sheetTabs).updateCells(tab, index, values),
+  deleteRow: (tab, index) => (orderRecords()?.tabs ?? sheetTabs).deleteRow(tab, index),
+};
+
+const scriptLock = <T>(work: () => T): T => {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) throw new ShopError('SERVER', 'The shop is busy saving something else. Try again in a moment.');
+  try {
+    return work();
+  } finally {
+    lock.releaseLock();
+  }
 };
 
 const PROBLEMS_KEY = 'recent_problems';
@@ -332,7 +392,7 @@ const googleEnv: ShopEnv = {
   setupComplete: () => PropertiesService.getScriptProperties().getProperty('setup_complete') === 'true',
   timezone: () => shopBook().getSpreadsheetTimeZone(),
   markSetupComplete: () => PropertiesService.getScriptProperties().setProperty('setup_complete', 'true'),
-  tabs: recordChanges(sheetTabs, changedTabs),
+  tabs: recordChanges(liveTabs, changedTabs),
   now: () => new Date(),
   ownerEmail: () => Session.getEffectiveUser().getEmail(),
   googleClientId: () => __GOOGLE_CLIENT_ID__,
@@ -354,13 +414,8 @@ const googleEnv: ShopEnv = {
   sha256Hex: (text) =>
     toHex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8)),
   withLock: (work) => {
-    const lock = LockService.getScriptLock();
-    if (!lock.tryLock(10000)) throw new ShopError('SERVER', 'The shop is busy saving something else. Try again in a moment.');
-    try {
-      return work();
-    } finally {
-      lock.releaseLock();
-    }
+    const records = orderRecords();
+    return records ? withRecordLock(records, scriptLock)(work) : scriptLock(work);
   },
   sessions: {
     read: () => {
@@ -424,6 +479,7 @@ const reply = (envelope: ApiResponse) =>
 export function doPost(event: GoogleAppsScript.Events.DoPost) {
   storefrontChanged = false;
   changedTabs.clear();
+  orderRecordTabs = undefined;
   const envelope = handleRequest(event?.postData?.contents ?? '', googleEnv);
   if (storefrontChanged) publishStorefrontQuietly();
   copyChangesQuietly();
@@ -438,10 +494,11 @@ function firebaseProjectId(): string | null {
 }
 
 /** The baker's Firestore, spoken to with the script's own access (the `datastore` permission), which rules don't limit. */
-function shopDocStore(projectId: string): DocStore {
+function shopFirestore(projectId: string): { store: DocStore; changedSince: ChangedSince } {
   const database = firestoreDatabase(projectId);
-  return restDocStore(database, (method, body) => {
-    const response = UrlFetchApp.fetch(`https://firestore.googleapis.com/v1/${database}/documents:${method}`, {
+  const send: RestSend = (method, body, parent) => {
+    const where = method === 'runQuery' ? `documents/${parent ?? ''}:runQuery` : `documents:${method}`;
+    const response = UrlFetchApp.fetch(`https://firestore.googleapis.com/v1/${database}/${where}`, {
       method: 'post',
       contentType: 'application/json',
       headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` },
@@ -449,8 +506,11 @@ function shopDocStore(projectId: string): DocStore {
       muteHttpExceptions: true,
     });
     return { status: response.getResponseCode(), text: response.getContentText() };
-  });
+  };
+  return { store: restDocStore(database, send), changedSince: restChangedSince(database, send) };
 }
+
+const shopDocStore = (projectId: string): DocStore => shopFirestore(projectId).store;
 
 const COPY_PENDING_PROPERTY = 'firestore_copy_pending';
 const RECORDS_PENDING_PROPERTY = 'firestore_records_pending';
@@ -467,16 +527,128 @@ function copyChangesQuietly({ syncRecords = false }: { syncRecords?: boolean } =
   const properties = PropertiesService.getScriptProperties();
   const tabs = pendingTabs(properties.getProperty(COPY_PENDING_PROPERTY), changedTabs);
   changedTabs.clear();
-  if (needsRecordSync(tabs)) properties.setProperty(RECORDS_PENDING_PROPERTY, 'yes');
-  const recordsDue = syncRecords && properties.getProperty(RECORDS_PENDING_PROPERTY) !== null;
+  let recordsMain: boolean;
+  try {
+    recordsMain = orderRecords() !== null;
+  } catch (error) {
+    googleEnv.logError(error instanceof Error ? error.message : String(error));
+    return;
+  }
+  // Once the records are the main copy, the Sheet must never be copied over them (D-219).
+  if (!recordsMain && needsRecordSync(tabs)) properties.setProperty(RECORDS_PENDING_PROPERTY, 'yes');
+  const recordsDue = !recordsMain && syncRecords && properties.getProperty(RECORDS_PENDING_PROPERTY) !== null;
+  if (recordsMain && syncRecords) copyRecordsToSheetQuietly();
   if (tabs.length === 0 && !recordsDue) return;
   try {
-    googleEnv.withLock(() => copyTabs(sheetTabs, shopDocStore(projectId), SHOP_DATA_PATH, tabs, googleEnv.sha256Hex, { syncRecords: recordsDue }));
+    googleEnv.withLock(() => copyTabs(liveTabs, shopDocStore(projectId), SHOP_DATA_PATH, tabs, googleEnv.sha256Hex, { syncRecords: recordsDue }));
     properties.deleteProperty(COPY_PENDING_PROPERTY);
     if (recordsDue) properties.deleteProperty(RECORDS_PENDING_PROPERTY);
   } catch (error) {
     properties.setProperty(COPY_PENDING_PROPERTY, tabs.join(','));
     googleEnv.logError(`Copying ${tabs.join(', ')} to Firestore failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+/**
+ * While orders are kept in Firestore, rewrites the Sheet's Orders, OrderItems and Payments tabs from the records
+ * when they changed (the 10-minute and nightly jobs). Never throws.
+ */
+function copyRecordsToSheetQuietly(): void {
+  try {
+    googleEnv.withLock(() => {
+      const records = orderRecords();
+      if (!records) return;
+      const copies = recordTabRows(records, sheetTabs);
+      const hash = tabRowsHash(copies, googleEnv.sha256Hex);
+      const properties = PropertiesService.getScriptProperties();
+      if (properties.getProperty(SHEET_COPY_HASH_PROPERTY) === hash) return;
+      copies.forEach(replaceSheetRows);
+      properties.setProperty(SHEET_COPY_HASH_PROPERTY, hash);
+    });
+  } catch (error) {
+    googleEnv.logError(`Copying orders to the Sheet failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+function setRecordsMain(projectId: string, on: boolean): void {
+  const saved = shopDocStore(projectId).commit([
+    { kind: 'set', path: changesDocPath(SHOP_DATA_PATH), data: { recordsMain: on ? 1 : 0, records: Date.now() }, onlyFields: ['recordsMain', 'records'] },
+  ]);
+  if (saved !== 'saved') throw new ShopError('SERVER', 'Firestore was busy. Run this again.');
+}
+
+/**
+ * Run once from the editor (FB-08 step 4, D-219): from now on orders and payments are saved in Firestore first and
+ * the Sheet's order tabs become a copy, rewritten every 10 minutes. Checks every order, line and payment arrived
+ * first, and changes nothing if any didn't. Undo with switchOrdersToSheet.
+ */
+export function switchOrdersToFirestore(): string {
+  const projectId = firebaseProjectId();
+  const finish = (text: string) => {
+    Logger.log(text);
+    return text;
+  };
+  if (!projectId) return finish('No FIREBASE_PROJECT_ID script property, so nothing was changed.');
+  const properties = PropertiesService.getScriptProperties();
+  if (properties.getProperty(ORDERS_IN_FIRESTORE_PROPERTY) === 'yes') return finish('Orders are already kept in Firestore. Nothing was changed.');
+  try {
+    return finish(
+      scriptLock(() => {
+        const { store } = shopFirestore(projectId);
+        const sync = syncOrderRecords(sheetTabs, store, SHOP_DATA_PATH, googleEnv.sha256Hex, { check: true });
+        if (!sync) return 'The order tabs aren’t set up yet. Run setup first. Nothing was changed.';
+        if (sync.skipped.length > 0) return `These rows couldn’t be saved in Firestore: ${sync.skipped.join(', ')}. Nothing was changed.`;
+        forgetState(scriptCache);
+        const records = makeRecordTabs(projectId);
+        const differ = differingTabs(sheetTabs, records);
+        if (differ.length > 0) return `Stopped: Firestore’s ${differ.join(', ')} don’t match the Sheet yet. Run copyToFirestore, then try again. Nothing was changed.`;
+        properties.setProperty(ORDERS_IN_FIRESTORE_PROPERTY, 'yes');
+        properties.setProperty(SHEET_COPY_HASH_PROPERTY, tabRowsHash(recordTabRows(records, sheetTabs), googleEnv.sha256Hex));
+        orderRecordTabs = undefined;
+        setRecordsMain(projectId, true);
+        const counts = RECORD_TABS.map((tab) => `${records.rows(tab).length} ${tab}`).join(', ');
+        return `Done. Orders and payments are now saved in Firestore first (${counts} checked).\nThe Sheet's Orders, OrderItems and Payments tabs are now a copy, refreshed every 10 minutes. Don't edit them by hand: edits there are replaced.\nTo go back, run switchOrdersToSheet.`;
+      }),
+    );
+  } catch (error) {
+    googleEnv.logError(`Switching orders to Firestore failed: ${error instanceof Error ? error.message : String(error)}`);
+    throw error;
+  }
+}
+
+/**
+ * Run from the editor to undo switchOrdersToFirestore: writes every order, line and payment from Firestore back to
+ * the Sheet, checks they match, and makes the Sheet the main copy again.
+ */
+export function switchOrdersToSheet(): string {
+  const projectId = firebaseProjectId();
+  const finish = (text: string) => {
+    Logger.log(text);
+    return text;
+  };
+  if (!projectId) return finish('No FIREBASE_PROJECT_ID script property, so nothing was changed.');
+  const properties = PropertiesService.getScriptProperties();
+  if (properties.getProperty(ORDERS_IN_FIRESTORE_PROPERTY) !== 'yes') return finish('Orders are already kept in the Sheet. Nothing was changed.');
+  try {
+    return finish(
+      scriptLock(() => {
+        const { store } = shopFirestore(projectId);
+        forgetState(scriptCache);
+        const records = makeRecordTabs(projectId);
+        recordTabRows(records, sheetTabs).forEach(replaceSheetRows);
+        const differ = differingTabs(sheetTabs, records);
+        if (differ.length > 0) return `Stopped: the Sheet's ${differ.join(', ')} didn’t come out the same as Firestore. Orders are still kept in Firestore.`;
+        properties.deleteProperty(ORDERS_IN_FIRESTORE_PROPERTY);
+        properties.deleteProperty(SHEET_COPY_HASH_PROPERTY);
+        orderRecordTabs = null;
+        setRecordsMain(projectId, false);
+        copyTabs(sheetTabs, store, SHOP_DATA_PATH, RECORD_TABS, googleEnv.sha256Hex, { syncRecords: true, check: true });
+        return 'Done. The Sheet is the main copy of orders and payments again, and holds every one Firestore had.';
+      }),
+    );
+  } catch (error) {
+    googleEnv.logError(`Switching orders back to the Sheet failed: ${error instanceof Error ? error.message : String(error)}`);
+    throw error;
   }
 }
 
@@ -491,8 +663,10 @@ export function copyToFirestore(): string {
     return 'No FIREBASE_PROJECT_ID script property.';
   }
   try {
+    const recordsMain = orderRecords() !== null;
+    if (recordsMain) copyRecordsToSheetQuietly();
     const report = googleEnv.withLock(() =>
-      copyTabs(sheetTabs, shopDocStore(projectId), SHOP_DATA_PATH, MIRRORED_TABS, googleEnv.sha256Hex, { check: true, syncRecords: true }),
+      copyTabs(liveTabs, shopDocStore(projectId), SHOP_DATA_PATH, MIRRORED_TABS, googleEnv.sha256Hex, { check: true, syncRecords: !recordsMain }),
     );
     PropertiesService.getScriptProperties().deleteProperty(COPY_PENDING_PROPERTY);
     PropertiesService.getScriptProperties().deleteProperty(RECORDS_PENDING_PROPERTY);
