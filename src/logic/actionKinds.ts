@@ -84,6 +84,8 @@ export const ADMIN_ACTION_KINDS: Readonly<Record<string, ActionKind>> = {
   'goods.delete': 'storefront',
   'goods.createRecipeDoc': 'change',
   'goods.recipePreview': 'read',
+  'goods.saveRecipeText': 'change',
+  'goods.readRecipeDoc': 'read',
   'schedule.get': 'read',
   'orders.list': 'read',
   'orders.get': 'read',

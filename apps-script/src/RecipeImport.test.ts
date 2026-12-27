@@ -2,18 +2,35 @@ import { describe, expect, it } from 'vitest';
 import { recipeBatchFixture } from '../../tests/fixtures/recipeImport';
 import { handleRequest } from './Main';
 import { importRecipeBatch } from './RecipeImport';
-import { signedInShop } from './testEnv';
+import { signedInShop, type TestEnv } from './testEnv';
 
 const sheetId = 'synthetic-sheet';
+
+/** Runs `change` on Goods writes that save a recipe's method (FB-11), and counts them. */
+function onRecipeTextWrite(env: TestEnv, change: (write: () => void, count: number) => void) {
+  const update = env.tabs.updateCells;
+  let count = 0;
+  env.tabs.updateCells = (tab, index, cells) => {
+    if (tab === 'Goods' && cells.recipe_method !== undefined) change(() => update(tab, index, cells), ++count);
+    else update(tab, index, cells);
+  };
+  return () => count;
+}
+
+const docsMade = (env: TestEnv) => [...env.files.values()].filter((file) => file.content !== undefined).length;
 
 async function stoppedRecipeImport() {
   const { env, call } = await signedInShop();
   const batch = { ...recipeBatchFixture(), publish: true };
   batch.recipes.push({ ...structuredClone(batch.recipes[0]!), key: 'second-cookie', name: 'Second cookie' });
-  const readDoc = env.drive.exportHtml;
-  env.drive.exportHtml = () => { throw new Error('Initial Doc verification failed'); };
+  const append = env.tabs.appendRows;
+  let lines = 0;
+  env.tabs.appendRows = (tab, rows) => {
+    if (tab === 'RecipeIngredients' && ++lines === 2) throw new Error('Second recipe could not be saved');
+    append(tab, rows);
+  };
   expect(importRecipeBatch({ mode: 'apply', expectedSheetId: sheetId, batch }, env, sheetId).ok).toBe(false);
-  env.drive.exportHtml = readDoc;
+  env.tabs.appendRows = append;
   const records = env.tabs.readRows('Goods').map((good, index) => ({
     key: batch.recipes[index]!.key, goodId: good.good_id!, docId: good.recipe_doc_id ?? '',
   }));
@@ -21,11 +38,11 @@ async function stoppedRecipeImport() {
 }
 
 describe('explicitly approved recipe recovery', () => {
-  it('previews without writes and fills only missing recipes using the existing Goods and Doc', async () => {
+  it('previews without writes and fills only missing recipes using the existing Goods', async () => {
     const { env, call, batch, records } = await stoppedRecipeImport();
     const before = JSON.stringify([[...env.sheet], [...env.files], [...env.store]]);
     const firstLines = env.tabs.readRows('RecipeIngredients');
-    const firstDoc = structuredClone(env.files.get(records[0]!.docId));
+    const firstMethod = env.tabs.readRows('Goods')[0]?.recipe_method;
     const request = { expectedSheetId: sheetId, batch, records };
 
     expect(importRecipeBatch({ ...request, mode: 'recover-preview' }, env, sheetId)).toMatchObject({
@@ -38,8 +55,9 @@ describe('explicitly approved recipe recovery', () => {
     });
     expect(env.tabs.readRows('Goods').map((good) => good.good_id)).toEqual(records.map((record) => record.goodId));
     expect(env.tabs.readRows('RecipeIngredients').filter((line) => line.good_id === records[0]!.goodId)).toEqual(firstLines);
-    expect(env.files.get(records[0]!.docId)).toEqual(firstDoc);
-    expect([...env.files.values()].filter((file) => file.content !== undefined)).toHaveLength(2);
+    expect(env.tabs.readRows('Goods')[0]?.recipe_method).toBe(firstMethod);
+    expect(env.tabs.readRows('Goods')[1]?.recipe_method).toBe('## Dough\nMix the ingredients.\nBake until set.');
+    expect(docsMade(env)).toBe(0);
     expect(JSON.stringify(call('storefront.get', {}))).toContain('Second cookie');
     expect(() => importRecipeBatch({ ...request, mode: 'recover-apply' }, env, sheetId)).toThrow(/already|reconcile/i);
   });
@@ -57,11 +75,11 @@ describe('explicitly approved recipe recovery', () => {
     expect(JSON.stringify([[...env.sheet], [...env.files], [...env.store]])).toBe(before);
   });
 
-  it.each(['ingredient', 'yield', 'doc-text', 'marker'])('preserves unexpected existing %s rather than overwriting it', async (change) => {
+  it.each(['ingredient', 'yield', 'recipe-text', 'marker'])('preserves unexpected existing %s rather than overwriting it', async (change) => {
     const { env, batch, records } = await stoppedRecipeImport();
     if (change === 'ingredient') env.tabs.appendRows('RecipeIngredients', [{ good_id: records[1]!.goodId, ingredient: 'Owner addition', line_no: '1' }]);
     if (change === 'yield') env.tabs.updateCells('Goods', 1, { yield_qty: '99' });
-    if (change === 'doc-text') env.drive.exportHtml = () => '<p>Owner changed this recipe</p>';
+    if (change === 'recipe-text') env.tabs.updateCells('Goods', 0, { recipe_method: 'Owner changed this recipe' });
     if (change === 'marker') env.tabs.updateCells('Goods', 1, { internal_notes: 'Unrelated good' });
     const before = JSON.stringify([[...env.sheet], [...env.files], [...env.store]]);
     expect(() => importRecipeBatch({ mode: 'recover-apply', expectedSheetId: sheetId, batch, records }, env, sheetId)).toThrow();
@@ -78,21 +96,18 @@ describe('explicitly approved recipe recovery', () => {
     expect(JSON.stringify([[...env.sheet], [...env.files], [...env.store]])).toBe(before);
   });
 
-  it('does not retry after an uncertain recovery Doc write', async () => {
+  it('does not retry after an uncertain recovery write', async () => {
     const { env, batch, records } = await stoppedRecipeImport();
-    const create = env.drive.createDoc;
-    let attempts = 0;
-    env.drive.createDoc = (...args) => {
-      attempts++;
-      create(...args);
-      throw new Error('Connection lost after creating Doc');
-    };
+    const attempts = onRecipeTextWrite(env, (write) => {
+      write();
+      throw new Error('Connection lost after saving the recipe');
+    });
     const request = { mode: 'recover-apply', expectedSheetId: sheetId, batch, records };
     expect(importRecipeBatch(request, env, sheetId)).toMatchObject({
-      ok: false, results: [{ docId: records[0]!.docId }, { goodId: records[1]!.goodId, state: 'incomplete' }],
+      ok: false, results: [{ state: 'verified' }, { goodId: records[1]!.goodId, state: 'incomplete' }],
     });
     expect(() => importRecipeBatch(request, env, sheetId)).toThrow(/already|reconcile/i);
-    expect(attempts).toBe(1);
+    expect(attempts()).toBe(1);
     expect(env.tabs.readRows('Goods').map((good) => good.status)).toEqual(['Hidden', 'Hidden']);
   });
 
@@ -109,7 +124,7 @@ describe('explicitly approved recipe recovery', () => {
     expect(importRecipeBatch(request, env, sheetId).ok).toBe(false);
     expect(() => importRecipeBatch(request, env, sheetId)).toThrow(/already|reconcile/i);
     expect(env.tabs.readRows('RecipeIngredients')).toHaveLength(1);
-    expect([...env.files.values()].filter((file) => file.content !== undefined)).toHaveLength(1);
+    expect(docsMade(env)).toBe(0);
   });
 
   it('rechecks the whole recovery under the lock before claiming it', async () => {
@@ -123,7 +138,7 @@ describe('explicitly approved recipe recovery', () => {
     expect(result.ok).toBe(false);
     expect(env.tabs.readRows('Goods')[1]?.yield_qty).toBe('99');
     expect(env.tabs.readRows('RecipeIngredients')).toHaveLength(1);
-    expect([...env.files.values()].filter((file) => file.content !== undefined)).toHaveLength(1);
+    expect(docsMade(env)).toBe(0);
   });
 
   it('leaves Goods and ingredients outside the approved recovery unchanged', async () => {
@@ -139,29 +154,41 @@ describe('explicitly approved recipe recovery', () => {
 });
 
 describe('editor-only recipe import', () => {
-  it.each(['&deg;', '&#176;', '&#xB0;'])('verifies a temperature exported by Google as %s without changing its value', async (entity) => {
+  it('saves the method and notes on the good as text and makes no Doc', async () => {
     const { env } = await signedInShop();
     const batch = recipeBatchFixture();
     batch.recipes[0]!.method[0]!.steps = ['Preheat the oven to 175\u00b0C.'];
-    const readDoc = env.drive.exportHtml;
-    env.drive.exportHtml = (id) => readDoc(id).replaceAll('\u00b0', entity);
 
     const result = importRecipeBatch({ mode: 'apply', expectedSheetId: sheetId, batch }, env, sheetId);
 
-    expect(result).toMatchObject({ ok: true, results: [{ state: 'verified' }] });
+    expect(result).toMatchObject({ ok: true, results: [{ state: 'verified', docId: '' }] });
+    const good = env.tabs.readRows('Goods')[0];
+    expect(good?.recipe_method).toBe('## Dough\nPreheat the oven to 175\u00b0C.');
+    expect(good?.recipe_notes).toMatch(/^Keep covered\.\nSource files: synthetic-page\.jpg\n/);
+    expect(good?.recipe_doc_id).toBe('');
+    expect(docsMade(env)).toBe(0);
+  });
+
+  it('refuses a method too long to save before writing', async () => {
+    const { env } = await signedInShop();
+    const batch = recipeBatchFixture();
+    batch.recipes[0]!.method[0]!.steps = Array.from({ length: 6 }, () => 'x'.repeat(4000));
+    const before = JSON.stringify([...env.sheet]);
+    expect(() => importRecipeBatch({ mode: 'apply', expectedSheetId: sheetId, batch }, env, sheetId)).toThrow(/too long/i);
+    expect(JSON.stringify([...env.sheet])).toBe(before);
   });
 
   it('still rejects a changed temperature and does not imply publication started', async () => {
     const { env } = await signedInShop();
     const batch = { ...recipeBatchFixture(), publish: true };
     batch.recipes[0]!.method[0]!.steps = ['Preheat the oven to 175\u00b0C.'];
-    const readDoc = env.drive.exportHtml;
-    env.drive.exportHtml = (id) => readDoc(id).replace('175\u00b0C', '180&deg;C');
+    const readRows = env.tabs.readRows;
+    env.tabs.readRows = (tab) => readRows(tab).map((row) => ({ ...row, recipe_method: (row.recipe_method ?? '').replace('175\u00b0C', '180\u00b0C') }));
 
     const result = importRecipeBatch({ mode: 'apply', expectedSheetId: sheetId, batch }, env, sheetId);
 
     expect(result).toMatchObject({ ok: false, results: [{ state: 'incomplete' }] });
-    expect(result.message).toMatch(/Doc could not be fully verified/);
+    expect(result.message).toMatch(/did not match the reviewed data/);
     expect(result.message).not.toMatch(/may already be Active/);
     expect(env.tabs.readRows('Goods')[0]?.status).toBe('Hidden');
   });
@@ -170,12 +197,11 @@ describe('editor-only recipe import', () => {
     const { env, call } = await signedInShop();
     const batch = { ...recipeBatchFixture(), publish: true };
     batch.recipes.push({ ...structuredClone(batch.recipes[0]!), key: 'second-cookie', name: 'Second cookie' });
-    const readDoc = env.drive.exportHtml;
-    env.drive.exportHtml = (id) => {
+    onRecipeTextWrite(env, (write) => {
       expect(env.tabs.readRows('Goods').every((good) => good.status === 'Hidden')).toBe(true);
       expect(JSON.stringify(call('storefront.get', {}))).not.toContain('Test cookie');
-      return readDoc(id);
-    };
+      write();
+    });
 
     expect(importRecipeBatch({ mode: 'preview', batch }, env, sheetId)).toMatchObject({ ok: true, publish: true });
     expect(env.tabs.readRows('Goods')).toHaveLength(0);
@@ -188,9 +214,9 @@ describe('editor-only recipe import', () => {
     expect(publicReply).not.toContain('synthetic-page.jpg');
     expect(publicReply).not.toContain('recipeDocId');
     expect(publicReply).not.toContain('Mix the ingredients.');
+    expect(publicReply).not.toContain('Keep covered.');
     for (const good of env.tabs.readRows('Goods')) {
       expect(good).toMatchObject({ status: 'Active', featured: 'FALSE', show_ingredients: 'FALSE', price: '' });
-      expect(env.files.get(good.recipe_doc_id ?? '')?.linkShared).toBe(false);
     }
   });
 
@@ -198,12 +224,10 @@ describe('editor-only recipe import', () => {
     const { env } = await signedInShop();
     const batch = { ...recipeBatchFixture(), publish: true };
     batch.recipes.push({ ...structuredClone(batch.recipes[0]!), key: 'second-cookie', name: 'Second cookie' });
-    const readDoc = env.drive.exportHtml;
-    let reads = 0;
-    env.drive.exportHtml = (id) => {
-      if (++reads === 2) throw new Error('Second Doc could not be verified');
-      return readDoc(id);
-    };
+    const update = env.tabs.updateCells;
+    let writes = 0;
+    env.tabs.updateCells = (tab, index, cells) => update(tab, index,
+      tab === 'Goods' && cells.recipe_method !== undefined && ++writes === 2 ? { ...cells, recipe_method: 'Changed in transit' } : cells);
 
     const result = importRecipeBatch({ mode: 'apply', expectedSheetId: sheetId, batch }, env, sheetId);
 
@@ -263,7 +287,7 @@ describe('editor-only recipe import', () => {
     expect(JSON.stringify([[...env.sheet], [...env.files], [...env.store]])).toBe(before);
   });
 
-  it('creates Hidden Goods, precise ingredient rows and private populated Docs, then reads them back', async () => {
+  it('creates Hidden Goods, precise ingredient rows and private recipe text, then reads them back', async () => {
     const { env, call } = await signedInShop();
     const batch = recipeBatchFixture();
     batch.recipes[0]!.ingredients[0]!.ingredient = '=Butter';
@@ -276,11 +300,9 @@ describe('editor-only recipe import', () => {
       min_qty: '', max_qty: '', pieces_per_unit: '', allergens: 'Milk', category_id: '', yield_qty: '12',
     });
     expect(env.tabs.readRows('RecipeIngredients')).toEqual([expect.objectContaining({ good_id: good?.good_id, qty: '113', ingredient: "'=Butter", unit: 'g' })]);
-    const doc = env.files.get(good?.recipe_doc_id ?? '');
-    expect(doc).toMatchObject({ parentId: good?.folder_id, linkShared: false });
-    expect(doc?.content).toContain('Mix &lt;script&gt;');
-    expect(doc?.content).toContain('synthetic-page.jpg');
-    expect(doc?.content).not.toContain('<script>');
+    expect(good?.recipe_method).toBe('## Dough\nMix <script>alert("x")</script> & flour.\nBake until set.');
+    expect(good?.recipe_notes).toContain('synthetic-page.jpg');
+    expect(docsMade(env)).toBe(0);
     const publicReply = call('storefront.get', {});
     expect(JSON.stringify(publicReply)).not.toContain('Test cookie');
     expect(env.mailbox).toHaveLength(0);
@@ -313,10 +335,10 @@ describe('editor-only recipe import', () => {
     expect(result).toMatchObject({ ok: true, results: [{ state: 'verified' }, { state: 'verified' }] });
     expect(env.tabs.readRows('Goods')[0]).toEqual(oldGood);
     expect(env.tabs.readRows('RecipeIngredients')[0]).toEqual(oldLine);
-    expect(env.tabs.readRows('Goods').slice(1)).toHaveLength(2);
-    const docs = env.tabs.readRows('Goods').slice(1).map((good) => good.recipe_doc_id);
-    expect(new Set(docs).size).toBe(2);
-    for (const id of docs) expect(env.files.get(id ?? '')?.linkShared).toBe(false);
+    expect(env.tabs.readRows('Goods').slice(1).map((good) => good.recipe_method)).toEqual([
+      '## Dough\nMix the ingredients.\nBake until set.', '## Dough\nMix the ingredients.\nBake until set.',
+    ]);
+    expect(docsMade(env)).toBe(0);
   });
 
   it('recognizes formula-protected names in a different batch before writing', async () => {
@@ -397,10 +419,10 @@ describe('editor-only recipe import', () => {
 
   it('reports partial writes, does not delete assets, and refuses blind reruns', async () => {
     const { env } = await signedInShop();
-    env.drive.exportHtml = () => { throw new Error('Temporary Drive failure'); };
+    onRecipeTextWrite(env, () => { throw new Error('Temporary Sheet failure'); });
     const batch = recipeBatchFixture();
     const result = importRecipeBatch({ mode: 'apply', expectedSheetId: sheetId, batch }, env, sheetId);
-    expect(result).toMatchObject({ ok: false, results: [{ state: 'incomplete', goodId: expect.any(String), docId: expect.any(String) }] });
+    expect(result).toMatchObject({ ok: false, results: [{ state: 'incomplete', goodId: expect.any(String), docId: '' }] });
     expect(env.tabs.readRows('Goods')[0]?.status).toBe('Hidden');
     expect([...env.files.values()].some((file) => file.trashed)).toBe(false);
     expect(() => importRecipeBatch({ mode: 'apply', expectedSheetId: sheetId, batch }, env, sheetId)).toThrow(/already/i);

@@ -1,4 +1,7 @@
-/** A good's recipe: the ingredient list (scaled by batch), and its Google Doc with an in-app preview (P3-T01 part 3). */
+/**
+ * A good's recipe: the ingredient list (scaled by batch), the method and notes, and a printable Google Doc made only when
+ * the baker asks, with an in-app preview (P3-T01 part 3, FB-11).
+ */
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   ActionIcon,
@@ -17,16 +20,17 @@ import {
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { IconExternalLink, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconExternalLink, IconPlus, IconPrinter, IconTrash } from '@tabler/icons-react';
 import { ApiError, friendlyError } from '../../api/client';
 import { useOnline } from '../../components/OfflineBanner';
 import type { GoodRecord, Ingredient } from '../../logic/goodsContracts';
 import { MAX_INGREDIENTS } from '../../logic/goodsContracts';
-import { formatQty, scaleQty } from '../../logic/recipe';
+import { formatQty, recipePrintUrl, scaleQty } from '../../logic/recipe';
 import { ingredientLibrary, STARTER_INGREDIENTS, type LibraryEntry } from '../../logic/ingredientNames';
 import { IngredientNameInput } from './IngredientNameInput';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { createRecipeDoc, saveIngredients, storeGoods, useRecipePreview } from './goodsApi';
+import { RecipeText, stepsOnlyInDoc } from './RecipeText';
 import { newIngredient, recipeRules, recipeValues, toIngredientsPayload, type RecipeFormValues } from './recipeForm';
 import { ContentBusy } from '../../components/ContentBusy';
 import { GoodSection as Section } from './GoodSection';
@@ -205,58 +209,82 @@ function IngredientEditor({
 function RecipeDoc({ shopId, good, writeBlocked }: { shopId: string; good: GoodRecord; writeBlocked: boolean }) {
   const queryClient = useQueryClient();
   const [showPreview, setShowPreview] = useState(false);
+  const [printDocId, setPrintDocId] = useState('');
   const preview = useRecipePreview(shopId, good.goodId, good.recipeDocId, showPreview && good.recipeDocId !== '');
-  const create = useMutation({
+  const make = useMutation<Awaited<ReturnType<typeof createRecipeDoc>>, Error, 'print' | 'save'>({
     mutationFn: () => createRecipeDoc(shopId, good.goodId),
-    onSuccess: (result) => {
+    onSuccess: (result, purpose) => {
       storeGoods(queryClient, shopId, result);
-      showSaved('Recipe Doc made in your Drive');
+      void queryClient.invalidateQueries({ queryKey: ['recipePreview', shopId, good.goodId] });
+      const docId = result.goods.find((item) => item.goodId === good.goodId)?.recipeDocId ?? '';
+      if (purpose === 'print') setPrintDocId(docId);
+      else showSaved(good.recipeDocId ? 'Google Doc updated' : 'Google Doc made in your Drive');
     },
   });
-
-  if (!good.recipeUrl) {
-    return (
-      <Stack gap="sm" align="flex-start">
-        <Text size="sm" c="dimmed">
-          Make a Google Doc for the method and notes. It starts with the yield and ingredients above, is saved in this good’s folder in your Drive (BakeDesk, then Goods) and stays private to
-          you.
-        </Text>
-        <Button onClick={() => create.mutate()} loading={create.isPending} disabled={writeBlocked}>
-          Make recipe Doc
-        </Button>
-        {create.isError && (
-          <Alert color={STATUS_COLOR.error} title="Couldn’t make the recipe Doc">
-            <Text size="sm" style={wrap}>
-              {errorText(create.error)}
-            </Text>
-          </Alert>
-        )}
-      </Stack>
-    );
-  }
+  const blocked = stepsOnlyInDoc(good);
+  const busy = make.isPending;
 
   return (
     <Stack gap="sm">
+      <Text size="sm" c="dimmed">
+        {good.recipeDocId
+          ? 'The Google Doc is a printable copy of this recipe. Make changes here in BakeDesk; printing or updating rewrites the Doc.'
+          : 'Print makes a private Google Doc from the yield, ingredients, method and notes, saved in this good’s folder in your Drive (BakeDesk, then Goods).'}
+      </Text>
+      {blocked && (
+        <Text size="sm" c="dimmed">
+          Copy the steps from the Google Doc into Method and notes first, so printing doesn’t replace them.
+        </Text>
+      )}
       <Group gap="xs">
         <Button
-          component="a"
-          href={good.recipeUrl}
-          target="_blank"
-          rel="noopener noreferrer"
           variant="default"
-          rightSection={<IconExternalLink aria-hidden size={18} />}
+          leftSection={<IconPrinter aria-hidden size={18} />}
+          onClick={() => make.mutate('print')}
+          loading={busy && make.variables === 'print'}
+          disabled={writeBlocked || blocked || busy}
         >
-          Open in Google Docs
+          Print recipe
         </Button>
+        <Button variant="default" size="compact-sm" onClick={() => make.mutate('save')} loading={busy && make.variables === 'save'} disabled={writeBlocked || blocked || busy}>
+          {good.recipeDocId ? 'Update Google Doc' : 'Make Google Doc'}
+        </Button>
+        {good.recipeUrl && (
+          <Button
+            component="a"
+            href={good.recipeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            variant="subtle"
+            size="compact-sm"
+            rightSection={<IconExternalLink aria-hidden size={16} />}
+          >
+            Open in Google Docs
+          </Button>
+        )}
         {good.recipeDocId !== '' && (
-          <Button variant="light" onClick={() => setShowPreview((shown) => !shown)}>
+          <Button variant="subtle" size="compact-sm" onClick={() => setShowPreview((shown) => !shown)}>
             {showPreview ? 'Hide preview' : 'Show preview'}
           </Button>
         )}
       </Group>
-      <Text size="sm" c="dimmed">
-        Edit the method and notes in Google Docs. Ingredients changed here don’t update the Doc.
-      </Text>
+      {printDocId && (
+        <Alert title="Ready to print">
+          <Stack gap="sm" align="flex-start">
+            <Text size="sm">Open the PDF, then use Share, then Print (or your browser’s Print).</Text>
+            <Button component="a" href={recipePrintUrl(printDocId)} target="_blank" rel="noopener noreferrer" rightSection={<IconExternalLink aria-hidden size={18} />}>
+              Open the PDF
+            </Button>
+          </Stack>
+        </Alert>
+      )}
+      {make.isError && (
+        <Alert color={STATUS_COLOR.error} title="Couldn’t make the Google Doc">
+          <Text size="sm" style={wrap}>
+            {errorText(make.error)}
+          </Text>
+        </Alert>
+      )}
       {showPreview && preview.isPending && (
         <Stack gap="xs" aria-label="Loading the preview">
           <Skeleton height={20} width="60%" />
@@ -295,17 +323,18 @@ export function RecipeTab({
   shopId: string;
   good: GoodRecord | undefined;
   ingredients: Ingredient[];
-  /** Tells the page when the ingredients are open for editing, so it can hold back Save good. */
+  /** Tells the page when the ingredients or the method and notes are open for editing, so it can hold back Save good. */
   onEditingChange?: (editing: boolean) => void;
 }) {
   const online = useOnline();
   const [editing, setEditing] = useState(false);
+  const [editingText, setEditingText] = useState(false);
   // Every name the shop's recipes use, plus common baking ingredients, for the Ingredient field's suggestions.
   const library = useMemo(() => ingredientLibrary(ingredients, STARTER_INGREDIENTS), [ingredients]);
   useEffect(() => {
-    onEditingChange?.(editing);
+    onEditingChange?.(editing || editingText);
     return () => onEditingChange?.(false);
-  }, [editing, onEditingChange]);
+  }, [editing, editingText, onEditingChange]);
 
   if (!good) {
     return (
@@ -326,7 +355,10 @@ export function RecipeTab({
           <IngredientList good={good} lines={lines} onEdit={() => setEditing(true)} writeBlocked={writeBlocked} />
         )}
       </Section>
-      <Section title="Recipe Doc">
+      <Section title="Method and notes">
+        <RecipeText shopId={shopId} good={good} editing={editingText} onEditingChange={setEditingText} writeBlocked={writeBlocked} />
+      </Section>
+      <Section title="Google Doc">
         <RecipeDoc shopId={shopId} good={good} writeBlocked={writeBlocked} />
       </Section>
       {!online && (

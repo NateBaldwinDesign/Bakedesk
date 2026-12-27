@@ -622,8 +622,8 @@ describe('RecipeTab', () => {
     expect(payload.ingredients[0]?.ingredient).toBe('Ube jam');
   });
 
-  it('makes the recipe Doc, then previews it with the HTML cleaned', async () => {
-    const made = data([good({ recipeDocId: DOC_ID, recipeUrl: `https://docs.google.com/document/d/${DOC_ID}/edit` })]);
+  it('makes the Google Doc, then previews it with the HTML cleaned', async () => {
+    const made = data([good({ recipeDocId: DOC_ID, recipeUrl: `https://docs.google.com/document/d/${DOC_ID}/edit`, recipeMethod: 'Mix well.' })]);
     const shop = stubShop({
       'goods.list': ok(data([good()])),
       'goods.createRecipeDoc': ok({ ...made, goodId: 'g1' }),
@@ -632,7 +632,7 @@ describe('RecipeTab', () => {
     const { container } = renderAt('/admin/good?id=g1&tab=recipe', { colorScheme: 'dark', accent: '#2255aa' });
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('button', { name: 'Make recipe Doc' }));
+    await user.click(await screen.findByRole('button', { name: 'Make Google Doc' }));
     const open = await screen.findByRole('link', { name: 'Open in Google Docs' }, { timeout: 4000 });
     expect(open).toHaveAttribute('href', `https://docs.google.com/document/d/${DOC_ID}/edit`);
     expect(open).toHaveAttribute('target', '_blank');
@@ -643,6 +643,59 @@ describe('RecipeTab', () => {
     expect(await within(preview).findByText('Mix well.')).toBeInTheDocument();
     expect(container.ownerDocument.querySelector('article script')).toBeNull();
     expect(within(preview).getByText('Sourdough')).not.toHaveAttribute('style');
+  });
+
+  it.each(['light', 'dark'] as const)('edits and saves the method and notes, showing steps under their headings (%s, FB-11)', async (colorScheme) => {
+    const saved = good({ recipeMethod: '## Dough\nMix the flour.\nRest 1 hour.', recipeNotes: 'Freezes well' });
+    const shop = stubShop({ 'goods.list': ok(data([good()])), 'goods.saveRecipeText': ok({ ...data([saved]), goodId: 'g1' }) });
+    renderAt('/admin/good?id=g1&tab=recipe', { colorScheme, accent: '#2255aa' });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText('No method or notes yet.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Edit method and notes' }));
+    await user.type(screen.getByRole('textbox', { name: 'Method' }), '## Dough{enter}Mix the flour.{enter}Rest 1 hour.');
+    await user.type(screen.getByRole('textbox', { name: 'Notes' }), 'Freezes well');
+    await user.click(screen.getByRole('button', { name: 'Save method and notes' }));
+
+    await screen.findByText('Method and notes saved', {}, { timeout: 4000 });
+    expect(sentRequests(shop).find((request) => request.action === 'goods.saveRecipeText')?.payload).toEqual({
+      goodId: 'g1', method: '## Dough\nMix the flour.\nRest 1 hour.', notes: 'Freezes well',
+    });
+    expect(screen.getByRole('heading', { name: 'Dough' })).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Dough' })).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Mix the flour.', 'Rest 1 hour.']);
+    expect(within(screen.getByRole('list', { name: 'Notes' })).getByText('Freezes well')).toBeInTheDocument();
+  });
+
+  it('copies the steps from an older Doc for review, and blocks printing until they are saved (FB-11)', async () => {
+    const shop = stubShop({
+      'goods.list': ok(data([good({ recipeDocId: DOC_ID, recipeUrl: `https://docs.google.com/document/d/${DOC_ID}/edit` })])),
+      'goods.readRecipeDoc': ok({ method: 'Mix\nBake', notes: 'Freezes well', found: true }),
+    });
+    renderAt('/admin/good?id=g1&tab=recipe');
+    const user = userEvent.setup();
+
+    expect(await screen.findByText('The steps are still in the Google Doc')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Print recipe' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Update Google Doc' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Copy from Google Doc' }));
+
+    expect(await screen.findByRole('textbox', { name: 'Method' }, { timeout: 4000 })).toHaveValue('Mix\nBake');
+    expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue('Freezes well');
+    expect(screen.getByText(/Nothing is saved until you do/)).toBeInTheDocument();
+    expect(sentRequests(shop).some((request) => request.action === 'goods.saveRecipeText')).toBe(false);
+  });
+
+  it('prints by updating the Doc, then offers its PDF (FB-11)', async () => {
+    const withDoc = good({ recipeDocId: DOC_ID, recipeUrl: `https://docs.google.com/document/d/${DOC_ID}/edit`, recipeMethod: 'Mix' });
+    const shop = stubShop({ 'goods.list': ok(data([withDoc])), 'goods.createRecipeDoc': ok({ ...data([withDoc]), goodId: 'g1' }) });
+    renderAt('/admin/good?id=g1&tab=recipe', { colorScheme: 'dark', accent: '#2255aa' });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Print recipe' }));
+    const pdf = await screen.findByRole('link', { name: 'Open the PDF' }, { timeout: 4000 });
+    expect(pdf).toHaveAttribute('href', `https://docs.google.com/document/d/${DOC_ID}/export?format=pdf`);
+    expect(pdf).toHaveAttribute('target', '_blank');
+    expect(sentRequests(shop).filter((request) => request.action === 'goods.createRecipeDoc')).toHaveLength(1);
   });
 
   it('offers Try again when the preview can’t load', async () => {

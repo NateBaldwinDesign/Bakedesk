@@ -82,6 +82,8 @@ export interface ShopEnv {
     fileUsable(fileId: string): boolean;
     /** Makes a private Google Doc in the folder from HTML (Drive converts it). Returns the Doc ID. */
     createDoc(folderId: string, name: string, html: string): string;
+    /** Replaces everything in a Google Doc with this HTML (Drive converts it); the Doc keeps its ID and link. */
+    replaceDoc(fileId: string, html: string): void;
     /** A Google Doc exported as HTML. */
     exportHtml(fileId: string): string;
     /** Makes a private Google Sheet in the folder, one tab per entry, every cell as plain text. Returns its ID. */

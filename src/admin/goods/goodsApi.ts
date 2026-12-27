@@ -6,8 +6,10 @@ import {
   goodsDataSchema,
   goodsRenameIngredientDataSchema,
   goodsSaveDataSchema,
+  recipeDocTextDataSchema,
   recipePreviewDataSchema,
   type GoodsBulkChangesInput,
+  type GoodsSaveRecipeTextInput,
   type GoodsData,
   type GoodsSaveBoxInput,
   type GoodsSaveIngredientsInput,
@@ -79,6 +81,17 @@ export async function deleteGood(shopId: string, goodId: string) {
   return (await adminCall(shopId, 'goods.delete', { schema: goodsDataSchema, payload: { goodId } })).data;
 }
 
+/** Saves the good's method and notes in BakeDesk (FB-11). */
+export async function saveRecipeText(shopId: string, payload: GoodsSaveRecipeTextInput) {
+  return (await adminCall(shopId, 'goods.saveRecipeText', { schema: goodsSaveDataSchema, payload })).data;
+}
+
+/** The method and notes read out of the good's Google Doc, to check before saving; nothing is saved (FB-11). */
+export async function readRecipeDoc(shopId: string, goodId: string) {
+  return (await adminCall(shopId, 'goods.readRecipeDoc', { schema: recipeDocTextDataSchema, payload: { goodId } })).data;
+}
+
+/** Makes the good's printable Google Doc, or rewrites the one it has (FB-11). */
 export async function createRecipeDoc(shopId: string, goodId: string) {
   return (await adminCall(shopId, 'goods.createRecipeDoc', { schema: goodsSaveDataSchema, payload: { goodId } })).data;
 }

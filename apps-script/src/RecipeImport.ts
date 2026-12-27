@@ -3,8 +3,7 @@ import { importedRecipeContent, recipeImportMarker, recipeImportRequestSchema, t
 import { goodsSaveIngredientsPayload } from '../../src/logic/goodsContracts';
 import { toCell, type CellValue } from '../../src/logic/sheetCells';
 import { mergeAllergens } from '../../src/logic/allergens';
-import { recipeDocHtml, recipeDocUrl } from '../../src/logic/recipe';
-import { goodFolder } from './DriveFolders';
+import { MAX_RECIPE_TEXT, methodText, recipeDocUrl } from '../../src/logic/recipe';
 import { ShopError, type ShopEnv } from './Env';
 import { saveGoodLocked } from './Goods';
 import { clearStorefrontCache } from './Settings';
@@ -22,10 +21,23 @@ function checkShop(env: ShopEnv): void {
   for (const tab of ['Goods', 'RecipeIngredients', 'Settings', 'Categories', 'Tags', 'Log'] as const) checkTab(env, tab);
 }
 
+/** The method and notes saved on the good, in the same form the recipe tab edits (FB-11). */
+function recipeText(recipe: ReviewedRecipe) {
+  const content = importedRecipeContent(recipe);
+  return { recipe_method: methodText(content.method), recipe_notes: content.notes.join('\n') };
+}
+
+const hasRecipeText = (row: Record<string, string> | undefined) =>
+  (row?.recipe_method ?? '').trim() !== '' || (row?.recipe_notes ?? '').trim() !== '';
+
 function preflight(batch: RecipeImportBatch, env: ShopEnv): void {
   checkShop(env);
   const rows = env.tabs.readRows('Goods');
   for (const recipe of batch.recipes) {
+    const text = recipeText(recipe);
+    if (text.recipe_method.length > MAX_RECIPE_TEXT || text.recipe_notes.length > MAX_RECIPE_TEXT) {
+      throw new ShopError('BAD_REQUEST', `The method or notes for "${recipe.name}" are too long. Shorten them; nothing was saved.`);
+    }
     const marker = recipeImportMarker(batch.batchId, recipe.key);
     if (rows.some((row) => sameCell((row.name ?? '').trim().toLowerCase(), recipe.name.toLowerCase()) || (row.internal_notes ?? '').includes(marker))) {
       throw new ShopError('CONFLICT', `A good or import key for "${recipe.name}" is already present. Review the existing record; nothing was replaced.`);
@@ -66,6 +78,8 @@ function verifySavedFields(recipe: ReviewedRecipe, result: ImportResult, env: Sh
     category_id: '', tag_ids: '', allergens: state === 'reserved' ? '' : importedAllergens(recipe), instant_invoice: false, allow_inspiration_photos: false,
     recipe_doc_id: result.docId, recipe_url: result.docId ? recipeDocUrl(result.docId) : '',
     yield_qty: state === 'reserved' ? null : recipe.yieldQty, yield_unit: state === 'reserved' ? '' : recipe.yieldUnit,
+    // Older imports kept the method and notes in a Doc instead (FB-11).
+    ...(state === 'reserved' || result.docId ? { recipe_method: '', recipe_notes: '' } : recipeText(recipe)),
   };
   if (!good || !Object.entries(expectedGood).every(([key, value]) => sameCell(good[key], value))
     || lines.length !== expectedLines.length
@@ -76,6 +90,7 @@ function verifySavedFields(recipe: ReviewedRecipe, result: ImportResult, env: Sh
 
 function verifyRecipe(recipe: ReviewedRecipe, result: ImportResult, env: ShopEnv): void {
   verifySavedFields(recipe, result, env, 'complete');
+  if (!result.docId) return;
   const text = docText(env.drive.exportHtml(result.docId));
   const content = importedRecipeContent(recipe);
   const expected = [recipe.name, ...content.method.flatMap((section) => [section.heading, ...section.steps]), ...content.notes];
@@ -87,25 +102,15 @@ function verifyRecipe(recipe: ReviewedRecipe, result: ImportResult, env: ShopEnv
 function fillRecipeDetails(recipe: ReviewedRecipe, result: ImportResult, env: ShopEnv): void {
   result.state = 'incomplete';
   const ingredients = parsePayload(goodsSaveIngredientsPayload, { goodId: result.goodId, ...recipe });
-  const folderId = env.withLock(() => {
+  env.withLock(() => {
     verifySavedFields(recipe, result, env, 'reserved');
     appendRows(env, 'RecipeIngredients', ingredients.ingredients.map((line, index) => ({
       good_id: result.goodId, line_no: index + 1, ingredient: line.ingredient, qty: line.qty, unit: line.unit, note: line.note,
     })));
     if (!updateRow(env, 'Goods', 'good_id', result.goodId, {
       yield_qty: ingredients.yieldQty, yield_unit: ingredients.yieldUnit, allergens: importedAllergens(recipe),
-      updated_at: env.now().toISOString(),
-    })) throw new ShopError('CONFLICT', 'The good disappeared while its ingredients were saved. Reconcile before continuing.');
-    return goodFolder(env, result.goodId);
-  });
-  const html = recipeDocHtml({ ...recipe, content: importedRecipeContent(recipe) });
-  result.docId = env.drive.createDoc(folderId, `Recipe: ${recipe.name}`, html);
-  env.withLock(() => {
-    const good = env.tabs.readRows('Goods').find((row) => row.good_id === result.goodId);
-    if (!good || good.recipe_doc_id || good.status !== 'Hidden') throw new ShopError('CONFLICT', 'The good changed while its Doc was being made. Reconcile the reported Doc ID before retrying.');
-    if (!updateRow(env, 'Goods', 'good_id', result.goodId, {
-      recipe_doc_id: result.docId, recipe_url: recipeDocUrl(result.docId), updated_at: env.now().toISOString(),
-    })) throw new ShopError('CONFLICT', 'The good disappeared before its Doc could be linked. Reconcile the reported Doc ID.');
+      ...recipeText(recipe), updated_at: env.now().toISOString(),
+    })) throw new ShopError('CONFLICT', 'The good disappeared while its recipe was saved. Reconcile before continuing.');
   });
   verifyRecipe(recipe, result, env);
   result.state = 'verified';
@@ -129,7 +134,7 @@ function checkRecovery(batch: RecipeImportBatch, results: ImportResult[], env: S
     if (!result || matches.length !== 1 || matches[0]?.good_id !== result.goodId) {
       throw new ShopError('CONFLICT', 'The recovery IDs do not uniquely match the original import. Nothing was replaced.');
     }
-    if (result.docId) {
+    if (result.docId || hasRecipeText(matches[0])) {
       verifyRecipe(recipe, result, env);
       result.state = 'verified';
     } else {
@@ -144,8 +149,8 @@ function recoverRecipeBatch(request: RecipeRecoveryRequest, env: ShopEnv, sheetI
   if (request.mode === 'recover-preview') {
     return {
       ok: true, mode: request.mode, sheetId, publish: request.batch.publish === true,
-      existingGoods: results.length, keepExistingDocs: results.filter((result) => result.docId).length,
-      fillMissingRecipes: results.filter((result) => !result.docId).length,
+      existingGoods: results.length, keepExistingDocs: results.filter((result) => result.state === 'verified').length,
+      fillMissingRecipes: results.filter((result) => result.state !== 'verified').length,
       message: 'Recovery preview only. Existing records checked; no data changed.', results,
     };
   }
@@ -165,7 +170,7 @@ function recoverRecipeBatch(request: RecipeRecoveryRequest, env: ShopEnv, sheetI
     for (const recipe of request.batch.recipes) {
       const result = results.find((item) => item.key === recipe.key);
       if (!result) throw new ShopError('SERVER', 'A recovery record is missing.');
-      if (!result.docId) fillRecipeDetails(recipe, result, env);
+      if (result.state !== 'verified') fillRecipeDetails(recipe, result, env);
     }
     for (const recipe of request.batch.recipes) {
       const result = results.find((item) => item.key === recipe.key);
@@ -175,7 +180,7 @@ function recoverRecipeBatch(request: RecipeRecoveryRequest, env: ShopEnv, sheetI
     if (request.batch.publish) publishRecipes(request.batch, results, env);
     return {
       ok: true, mode: request.mode, sheetId,
-      message: request.batch.publish ? 'Recovery verified and published. Existing Goods and recipe Docs were preserved.' : 'Recovery verified. All Goods remain Hidden.',
+      message: request.batch.publish ? 'Recovery verified and published. Existing Goods and recipes were preserved.' : 'Recovery verified. All Goods remain Hidden.',
       results,
     };
   } catch (error) {
@@ -254,7 +259,7 @@ export function importRecipeBatch(payload: unknown, env: ShopEnv, sheetId: strin
     return {
       ok: true, mode: request.mode, sheetId,
       message: request.batch.publish
-        ? 'Saved, read back and published. All imported Goods are Active; recipe Docs remain private.'
+        ? 'Saved, read back and published. All imported Goods are Active; their recipes stay private.'
         : 'Saved and read back. All imported Goods remain Hidden.',
       results,
     };

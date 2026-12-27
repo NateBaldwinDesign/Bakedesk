@@ -97,6 +97,15 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 
 **Updating the script later:**
 
+**Recipes kept in BakeDesk (script 0.107.0)**
+
+Each good's method and notes move into BakeDesk, and Google Docs are made only when you print or ask for one. BakeDesk still opens with 0.102.0 or later.
+
+1. Follow the same steps as **One-off orders** below, using version 0.107.0 (paste, save, redeploy as a **New version**). No new permission.
+2. In the function menu, choose `setup` and click **Run**. It adds the two new Goods columns (`recipe_method` and `recipe_notes`) and changes nothing else.
+3. For each good that has a recipe Doc: open it in BakeDesk, go to the **Recipe** tab and tap **Copy from Google Doc**. Check the method and notes, fix anything that landed in the wrong box, then tap **Save method and notes**. Until you do, BakeDesk won't rewrite that Doc.
+4. Tap **Print recipe**, then **Open the PDF**, and use **Share > Print**. The Doc is rewritten each time, so make changes in BakeDesk, not in the Doc.
+
 **Whole shop saved in Firestore first (script 0.106.0)**
 
 Saving goods, drops, settings and everything else gets faster because the script no longer waits on the Sheet. The Sheet becomes a backup copy. BakeDesk still opens with 0.102.0 or later.
@@ -505,20 +514,20 @@ This is an optional agent-assisted workflow, not an upload feature inside BakeDe
 
 **Having trouble?** If the function menu shows only `importRecipeBatch`, the separate private batch file has not been added or saved correctly. Do not run that helper directly: it requires the recipe data and a preview/apply choice supplied by the generated functions. A `mode: Invalid discriminator value` error from running it directly happens before any recipe writes. Add and save the complete separate `RecipeBatch` file, then choose `previewRecipeImportBatch`. Your existing general script may be named `Code.gs`; that name is fine. An existing name or import key blocks the batch without overwriting it; review that record and ask for a reduced approved batch instead. A destination mismatch means you opened another shop or pasted the wrong ID; run preview in the correct Sheet again. Missing tabs/headers mean setup is incomplete: finish the normal setup steps before importing. If `importRecipeBatch` is not defined, update the general shop script first. Do not run `setup` automatically or grant broader permissions just to get past an import error.
 
-**Measurement limits:** ingredient quantities are stored as numbers with their original readings retained in the private Doc. The app currently displays/scales quantities to two decimals, so a displayed `0.13` can represent a stored `0.125` (1/8). Unknown/ranged amounts and yields stay unset until you supply an exact value. Method text and notes live in the Doc; the ingredient table is a snapshot, and later Sheet ingredient edits do not rewrite it.
+**Measurement limits:** ingredient quantities are stored as numbers with their original readings kept in the good's private recipe notes. The app currently displays/scales quantities to two decimals, so a displayed `0.13` can represent a stored `0.125` (1/8). Unknown/ranged amounts and yields stay unset until you supply an exact value. Imports from script 0.107.0 save the method and notes in BakeDesk (the good's **Recipe** tab) and make no Google Doc. Make or update the Doc from that tab when you want to print.
 
 #### Recover a stopped recipe import
 
-Do not run the original batch again or delete its records. Give the agent the execution result and, for a Doc comparison failure, its private **File > Download > Web Page (.html, zipped)** export. After reviewing the cause, explicitly approve recovery of the existing records. This is separate from changing the recipe readings.
+Do not run the original batch again or delete its records. Give the agent the execution result and, for an older import's Doc comparison failure, its private **File > Download > Web Page (.html, zipped)** export. After reviewing the cause, explicitly approve recovery of the existing records. This is separate from changing the recipe readings.
 
 1. Get the updated general script (0.53.3 or later) and a private recovery file prepared with your exact existing IDs. The agent generates it using `npx tsx tools/prepare-recipe-import.ts --recover PRIVATE_PLAN.json PRIVATE_RECOVERY.gs`; do not enter or guess IDs yourself.
 2. Open the shop Sheet's **Extensions > Apps Script**.
 3. Replace the general code in `Code.gs` (or `shop.gs`) with the updated general script, then **Save**.
 4. Replace all the old temporary `RecipeBatch` code with the supplied recovery file, then **Save**. Leave `appsscript.json` alone. Do not deploy while the private file is present.
 5. In the function menu beside **Debug**, choose **previewRecipeRecovery**, then **Run**. Do not select the underlying `importRecipeBatch` helper.
-6. Check the **Execution log**: `ok: true`, the correct Sheet ID, the expected `existingGoods`, `keepExistingDocs` and `fillMissingRecipes` counts, and your requested `publish` choice. Preview changes nothing.
+6. Check the **Execution log**: `ok: true`, the correct Sheet ID, the expected `existingGoods`, `keepExistingDocs` (recipes already saved) and `fillMissingRecipes` counts, and your requested `publish` choice. Preview changes nothing.
 7. Choose **applyRecipeRecovery**, then **Run** once. Success requires `ok: true` and every result `published` for a publishing batch, or `verified` if staying Hidden.
-8. Check the existing Goods, their ingredients and Restricted/private Docs in the app.
+8. Check the existing Goods, their ingredients and recipes in the app.
 9. After reconciling the result, delete only the temporary `RecipeBatch` script file.
 10. Choose **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy** to update the existing web app. Its URL stays the same.
 

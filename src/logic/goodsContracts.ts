@@ -7,6 +7,7 @@ import { goodSchema } from './model';
 import { base64Length, JPEG_BASE64 } from './drive';
 import { goodPhotoListSchema, photoUrlSchema, photoUrlsSchema } from './goodPhotos';
 import { goodOptionsSchema } from './goodOptions';
+import { MAX_RECIPE_TEXT } from './recipe';
 
 export const GOOD_STATUSES = ['Active', 'Hidden', 'Archived'] as const;
 /**
@@ -40,6 +41,9 @@ export const goodRecordSchema = goodSchema.extend({
   /** The recipe Google Doc in the baker's Drive; blank until "Make recipe Doc". */
   recipeDocId: z.string(),
   recipeUrl: z.string(),
+  /** The recipe's steps (one per line, "## " lines are headings) and notes, kept in BakeDesk (FB-11). Missing on older scripts. */
+  recipeMethod: z.string().optional(),
+  recipeNotes: z.string().optional(),
   /** How much one batch of the recipe makes, for example 2 loaves. */
   yieldQty: z.number().nullable(),
   yieldUnit: z.string(),
@@ -304,6 +308,21 @@ export type GoodsRenameIngredientData = z.infer<typeof goodsRenameIngredientData
 
 /** `goods.createRecipeDoc` and `goods.recipePreview` both name one saved good. */
 export const goodsRecipePayload = z.object({ goodId: z.string().trim().min(1) });
+
+const recipeText = (label: string) =>
+  z.string().trim().max(MAX_RECIPE_TEXT, `Keep the ${label} under ${MAX_RECIPE_TEXT.toLocaleString('en-US')} characters.`).default('');
+
+/** Saves a good's method and notes in BakeDesk (FB-11). */
+export const goodsSaveRecipeTextPayload = z.object({
+  goodId: z.string().trim().min(1),
+  method: recipeText('method'),
+  notes: recipeText('notes'),
+});
+export type GoodsSaveRecipeTextInput = z.input<typeof goodsSaveRecipeTextPayload>;
+
+/** The method and notes read out of a good's recipe Doc, for the baker to check before saving (FB-11). */
+export const recipeDocTextDataSchema = z.object({ method: z.string(), notes: z.string(), found: z.boolean() });
+export type RecipeDocTextData = z.infer<typeof recipeDocTextDataSchema>;
 
 /** The recipe Doc as Google exports it. Only `RecipePreview` shows it, after DOMPurify. */
 export const recipePreviewDataSchema = z.object({ html: z.string() });

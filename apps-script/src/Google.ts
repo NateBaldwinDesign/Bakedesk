@@ -302,6 +302,9 @@ const driveFiles: ShopEnv['drive'] = {
     const blob = Utilities.newBlob(html, 'text/html', name);
     return Drive.Files.create({ name, parents: [folderId], mimeType: 'application/vnd.google-apps.document' }, blob, { fields: 'id' }).id;
   },
+  replaceDoc: (fileId, html) => {
+    Drive.Files.update({ mimeType: 'application/vnd.google-apps.document' }, fileId, Utilities.newBlob(html, 'text/html', 'recipe.html'));
+  },
   exportHtml: (fileId) => {
     const response = UrlFetchApp.fetch(
       `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/export?mimeType=text%2Fhtml`,

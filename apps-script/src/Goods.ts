@@ -28,6 +28,12 @@ import { applyBulkChanges, dropHoldReason } from '../../src/logic/goodsBulk';
 import { goodPhotoCellSchema } from '../../src/logic/goodPhotos';
 import { goodOptionsCellSchema } from '../../src/logic/goodOptions';
 
+/** Method or notes text, without the apostrophe that blocks formulas (FB-11). Blank on Sheets without the column. */
+const recipeTextCell = z
+  .string()
+  .optional()
+  .transform((text) => (text ?? '').trim().replace(/^'(?=[=+\-@])/, ''));
+
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const listOf = (text: string) => text.split(/[,|]/).map((part) => part.trim()).filter((part) => part !== '');
 /** Blank means no for the optional yes/no columns. */
@@ -66,6 +72,8 @@ const goodRow = z
     sort: intCell,
     recipe_doc_id: textCell,
     recipe_url: textCell,
+    recipe_method: recipeTextCell,
+    recipe_notes: recipeTextCell,
     yield_qty: decimalCell,
     yield_unit: textCell,
     tag_ids: textCell,
@@ -136,6 +144,8 @@ const goodRow = z
       sort: row.sort ?? 0,
       recipeDocId: row.recipe_doc_id,
       recipeUrl: row.recipe_url,
+      recipeMethod: row.recipe_method,
+      recipeNotes: row.recipe_notes,
       yieldQty: row.yield_qty,
       yieldUnit: row.yield_unit,
       tagIds: [...new Set(listOf(row.tag_ids))],

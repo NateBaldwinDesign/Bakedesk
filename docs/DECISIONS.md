@@ -1806,6 +1806,19 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Unchanged:** what each report counts, the Open Orders sheet, `print.css`. No script, Sheet, package or service change.
 - **Date:** 2026-12-21
 
+## D-221 Recipe method and notes live in BakeDesk; Google Docs are made only when printing or asked for (FB-11)
+- **Status:** approved by the owner on 2026-12-28 (option A: "especially if it sets things up nicely for blog posts later on"). Built in script 0.107.0.
+- **Context:** with Firestore as the main database, the only reason to make a Google Doc for every recipe was to hold its method and notes. That bloats Drive and leaves the steps where BakeDesk can't read or reuse them (for example in a future blog post).
+- **Decision:**
+  - Goods get two text columns, `recipe_method` (one step per line; a line starting with `## ` is a heading) and `recipe_notes` (one note per line), saved with `goods.saveRecipeText` and up to 20,000 characters each. They are admin-only: `publicGood` lists customer fields one by one, so they never reach the storefront.
+  - `goods.createRecipeDoc` makes the good's private Doc from the yield, ingredients, method and notes, or rewrites the Doc it already has in place (`Drive.Files.update`), so each good keeps one Doc and one link. It refuses (CONFLICT) to rewrite a Doc while BakeDesk has no method or notes, so steps typed only in an older Doc are never lost.
+  - `goods.readRecipeDoc` reads the method and notes out of an older Doc by their headings (Method, Instructions, Directions or Steps; Notes). The baker checks them in the editor and taps Save; nothing is saved by reading. If no heading is found, all the text goes into Notes.
+  - **Print recipe** updates the Doc, then offers its PDF link (`/export?format=pdf`) to open and print. **Make/Update Google Doc** does the same without printing.
+  - The recipe image import saves the method and notes into these columns and makes no Doc. Older imports with a Doc still verify against it.
+  - Order reports still make no Docs. A "Make Google Doc" button for them is left as an option for the owner.
+- **Unchanged:** sign-in, Firestore rules, public actions, permissions, packages and services. `MIN_SCRIPT_VERSION` stays 0.102.0 because the new fields are optional.
+- **Date:** 2026-12-28
+
 ## D-220 Goods, drops, Settings and the other shop tabs are saved in Firestore first; the Sheet becomes a backup copy (FB-09, FB-10)
 - **Status:** the owner asked to finish the Firebase plan on 2026-12-27; same approach as option A (D-219). Built in script 0.106.0, off until the owner runs `switchShopToFirestore`.
 - **Context:** after D-219 only orders and payments skipped the Sheet. Saving a good, a drop or a setting still waited on the Sheet before the next step (for example adding a photo to a new good).

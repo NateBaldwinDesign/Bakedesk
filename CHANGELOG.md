@@ -1,5 +1,12 @@
 # Changelog
 
+## Shop script 0.107.0 (recipes kept in BakeDesk; Google Docs only when you print)
+
+- **Each good's method and notes now live in BakeDesk (FB-11, D-221).** The good's **Recipe** tab has a new **Method and notes** section: one step per line, and a line starting with `## ` becomes a heading. Your existing recipe Docs aren't changed. Tap **Copy from Google Doc** on each one to bring its steps in, check them and save.
+- **Google Docs are made only when you ask.** **Print recipe** makes or updates the good's private Doc and gives you its PDF to print. **Make Google Doc** / **Update Google Doc** does the same without printing. Each good keeps one Doc, rewritten each time, so Drive doesn't fill up. A Doc whose steps aren't in BakeDesk yet is never rewritten.
+- **Recipe imports save the method and notes in BakeDesk** and no longer make a Doc.
+- Paste, save and redeploy as a **New version**, then run `setup` once to add two Goods columns (`recipe_method`, `recipe_notes`). No new permission, package or service. BakeDesk still opens with 0.102.0 or later.
+
 ## Shop script 0.106.0 (the whole shop saved in Firestore first)
 
 - **Goods, drops, Settings and every other shop tab can now be saved in Firestore first (FB-09, D-220).** Nothing changes until you run `switchShopToFirestore` once from the editor. It copies and checks every tab first and changes nothing if one doesn't match. It also moves orders and payments if you haven't run `switchOrdersToFirestore` yet. After that, saving a good, a drop or a setting no longer waits on the Sheet.

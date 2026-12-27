@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiResponse } from '../../src/logic/contracts';
-import { goodsDataSchema, goodsRenameIngredientDataSchema, goodsSaveDataSchema, recipePreviewDataSchema } from '../../src/logic/goodsContracts';
+import { goodsDataSchema, goodsRenameIngredientDataSchema, goodsSaveDataSchema, recipeDocTextDataSchema, recipePreviewDataSchema } from '../../src/logic/goodsContracts';
 import { signedInShop } from './testEnv';
 
 const errorText = (reply: ApiResponse) => (reply.ok ? '' : `${reply.error.code}: ${reply.error.message}`);
@@ -79,10 +79,31 @@ describe('goods.saveIngredients (P3-T01 part 3)', () => {
   });
 });
 
+describe('goods.saveRecipeText (FB-11)', () => {
+  it('saves the method and notes on the good, blocking formulas', async () => {
+    const { call, goodId, goodRow } = await shopWithGood();
+    const reply = call('goods.saveRecipeText', { goodId, method: '  ## Dough\nMix  ', notes: '-Keeps 3 days' });
+    expect(errorText(reply)).toBe('');
+    expect(goodRow()).toMatchObject({ recipe_method: '## Dough\nMix', recipe_notes: "'-Keeps 3 days" });
+    // The apostrophe that blocks formulas never reaches the app.
+    expect(goodsSaveDataSchema.parse(dataOf(reply)).goods.find((good) => good.goodId === goodId)).toMatchObject({
+      recipeMethod: '## Dough\nMix',
+      recipeNotes: '-Keeps 3 days',
+    });
+  });
+
+  it('refuses a good that is gone or text that is too long', async () => {
+    const { call, goodId } = await shopWithGood();
+    expect(errorText(call('goods.saveRecipeText', { goodId: 'nope', method: 'Mix' }))).toMatch(/^NOT_FOUND/);
+    expect(errorText(call('goods.saveRecipeText', { goodId, method: 'x'.repeat(20_001) }))).toMatch(/^BAD_REQUEST/);
+  });
+});
+
 describe('goods.createRecipeDoc', () => {
-  it('makes a private Doc in the good’s own folder and links it to the good (D-120)', async () => {
+  it('makes a private Doc in the good’s own folder from the recipe in BakeDesk and links it (D-120, FB-11)', async () => {
     const { env, call, goodId, setting, goodRow } = await shopWithGood();
     call('goods.saveIngredients', { goodId, yieldQty: 2, yieldUnit: 'loaves', ingredients: [{ ingredient: 'Flour', qty: 1000, unit: 'g' }] });
+    call('goods.saveRecipeText', { goodId, method: '## Dough\nMix the flour', notes: 'Freezes well' });
 
     const reply = call('goods.createRecipeDoc', { goodId });
     expect(errorText(reply)).toBe('');
@@ -90,16 +111,23 @@ describe('goods.createRecipeDoc', () => {
     const doc = env.files.get(docId);
     expect(doc).toMatchObject({ name: 'Recipe: Sourdough', parentId: goodRow().folder_id, folder: false, linkShared: false });
     expect(doc?.content).toContain('<td>Flour</td><td>1,000</td>');
+    expect(doc?.content).toContain('<h3>Dough</h3><ol><li>Mix the flour</li></ol>');
+    expect(doc?.content).toContain('<p>Freezes well</p>');
     expect(env.files.get(goodRow().folder_id ?? '')).toMatchObject({ name: 'Sourdough', parentId: setting('drive_goods_id') });
     expect(goodRow().recipe_url).toBe(`https://docs.google.com/document/d/${docId}/edit`);
     expect(goodsSaveDataSchema.parse(dataOf(reply)).goods.find((good) => good.goodId === goodId)?.recipeDocId).toBe(docId);
   });
 
-  it('refuses a second Doc, but makes a new one when the old Doc was trashed', async () => {
+  it('rewrites the same Doc next time instead of making another, and makes a new one when it was trashed', async () => {
     const { env, call, goodId, goodRow } = await shopWithGood();
+    call('goods.saveRecipeText', { goodId, method: 'Mix' });
     call('goods.createRecipeDoc', { goodId });
     const first = goodRow().recipe_doc_id ?? '';
-    expect(errorText(call('goods.createRecipeDoc', { goodId }))).toMatch(/^CONFLICT/);
+    call('goods.saveRecipeText', { goodId, method: 'Mix\nBake' });
+    expect(errorText(call('goods.createRecipeDoc', { goodId }))).toBe('');
+    expect(goodRow().recipe_doc_id).toBe(first);
+    expect(env.files.get(first)?.content).toContain('<li>Bake</li>');
+    expect([...env.files.values()].filter((item) => item.name === 'Recipe: Sourdough')).toHaveLength(1);
 
     const item = env.files.get(first);
     if (item) item.trashed = true;
@@ -107,9 +135,36 @@ describe('goods.createRecipeDoc', () => {
     expect(goodRow().recipe_doc_id).not.toBe(first);
   });
 
+  it('won’t rewrite an older Doc whose steps aren’t in BakeDesk yet, so they aren’t lost', async () => {
+    const { env, call, goodId, goodRow } = await shopWithGood();
+    const docId = env.drive.createDoc('x', 'Recipe: Sourdough', '<h2>Method</h2><p>Hand-written steps</p>');
+    env.tabs.updateCells('Goods', 0, { recipe_doc_id: docId });
+    expect(errorText(call('goods.createRecipeDoc', { goodId }))).toMatch(/^CONFLICT: .*Copy from Google Doc/);
+    expect(env.files.get(docId)?.content).toContain('Hand-written steps');
+    expect(goodRow().recipe_doc_id).toBe(docId);
+  });
+
   it('refuses a good that is gone', async () => {
     const { call } = await shopWithGood();
     expect(errorText(call('goods.createRecipeDoc', { goodId: 'nope' }))).toMatch(/^NOT_FOUND/);
+  });
+});
+
+describe('goods.readRecipeDoc (FB-11)', () => {
+  it('reads the method and notes out of the Doc without saving them', async () => {
+    const { env, call, goodId, goodRow } = await shopWithGood();
+    const docId = env.drive.createDoc('x', 'Recipe', '<h2>Method</h2><ol><li>Mix</li></ol><h2>Notes</h2><p>Freezes well</p>');
+    env.tabs.updateCells('Goods', 0, { recipe_doc_id: docId });
+    const reply = call('goods.readRecipeDoc', { goodId });
+    expect(errorText(reply)).toBe('');
+    expect(recipeDocTextDataSchema.parse(dataOf(reply))).toEqual({ method: 'Mix', notes: 'Freezes well', found: true });
+    expect(goodRow().recipe_method ?? '').toBe('');
+  });
+
+  it('says when there is no Doc', async () => {
+    const { call, goodId } = await shopWithGood();
+    expect(errorText(call('goods.readRecipeDoc', { goodId }))).toMatch(/^NOT_FOUND/);
+    expect(errorText(call('goods.readRecipeDoc', { goodId: 'nope' }))).toMatch(/^NOT_FOUND/);
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decimalCell } from './sheetCells';
-import { formatQty, recipeDocHtml, recipeDocUrl, scaleQty } from './recipe';
+import { formatQty, methodText, parseMethod, parseNotes, recipeDocHtml, recipeDocUrl, recipeFromDocHtml, recipePrintUrl, scaleQty } from './recipe';
 
 describe('decimalCell', () => {
   it('reads amounts a baker might type', () => {
@@ -40,7 +40,8 @@ describe('the recipe Doc', () => {
     expect(html).toContain('<title>Recipe: Sourdough</title>');
     expect(html).toContain('2 loaves');
     expect(html).toContain('<td>Flour</td><td>1,000</td><td>g</td><td>bread flour</td>');
-    expect(html).toMatch(/snapshot/i);
+    expect(html).toMatch(/printable copy/i);
+    expect(html).toContain('No method yet');
   });
 
   it('escapes what the baker typed', () => {
@@ -57,5 +58,67 @@ describe('the recipe Doc', () => {
 
   it('links to the Doc in Google Docs', () => {
     expect(recipeDocUrl('abc')).toBe('https://docs.google.com/document/d/abc/edit');
+  });
+});
+
+describe('the method and notes text (FB-11)', () => {
+  it('reads one step per line, with ## lines as section headings', () => {
+    expect(parseMethod('Mix the flour\n\n## Bake\n  Heat the oven  \nBake 40 minutes')).toEqual([
+      { heading: '', steps: ['Mix the flour'] },
+      { heading: 'Bake', steps: ['Heat the oven', 'Bake 40 minutes'] },
+    ]);
+    expect(parseMethod('  \n')).toEqual([]);
+  });
+
+  it('writes sections back to the same text', () => {
+    const sections = [{ heading: '', steps: ['Mix'] }, { heading: 'Bake', steps: ['Heat', 'Bake'] }];
+    expect(methodText(sections)).toBe('Mix\n\n## Bake\nHeat\nBake');
+    expect(parseMethod(methodText(sections))).toEqual(sections);
+  });
+
+  it('reads notes one per line, skipping blank ones', () => {
+    expect(parseNotes('Freeze well\n\n  Keeps 3 days ')).toEqual(['Freeze well', 'Keeps 3 days']);
+  });
+
+  it('puts the method and notes in the Doc, escaped', () => {
+    const html = recipeDocHtml({
+      name: 'Tart', yieldQty: null, yieldUnit: '', ingredients: [],
+      content: { method: [{ heading: '', steps: ['Mix <well>'] }, { heading: 'Bake', steps: ['Bake'] }], notes: ['A & B'] },
+    });
+    expect(html).toContain('<h2>Method</h2><ol><li>Mix &lt;well&gt;</li></ol><h3>Bake</h3><ol><li>Bake</li></ol>');
+    expect(html).toContain('<h2>Notes</h2><p>A &amp; B</p>');
+    expect(html).not.toContain('<h3></h3>');
+  });
+
+  it('links to a PDF of the Doc for printing', () => {
+    expect(recipePrintUrl('abc')).toBe('https://docs.google.com/document/d/abc/export?format=pdf');
+  });
+});
+
+describe('copying a Doc into BakeDesk (FB-11)', () => {
+  it('reads the method and notes from a Doc BakeDesk made', () => {
+    const html = recipeDocHtml({
+      name: 'Tart', yieldQty: 1, yieldUnit: 'tart', ingredients: [{ ingredient: 'Flour', qty: 100, unit: 'g', note: '' }],
+      content: { method: [{ heading: 'Crust', steps: ['Mix', 'Chill'] }, { heading: 'Bake', steps: ['Bake 30 minutes'] }], notes: ['Keeps 2 days'] },
+    });
+    expect(recipeFromDocHtml(html)).toEqual({ method: '## Crust\nMix\nChill\n\n## Bake\nBake 30 minutes', notes: 'Keeps 2 days', found: true });
+  });
+
+  it('reads a hand-written Doc the way Google exports it', () => {
+    const html = '<html><head><style>.c1{color:#000}</style></head><body><p class="title"><span>Grinch Cookies</span></p>'
+      + '<h2><span>Ingredients</span></h2><p><span>1 cup butter</span></p>'
+      + '<p><span class="c1">Instructions:</span></p><ol><li><span>Cream the butter &amp; sugar</span></li><li><span>Bake at 350&deg;F</span></li></ol>'
+      + '<h3><span>Rolling</span></h3><ul><li><span>Roll in sugar</span></li></ul>'
+      + '<h2><span>Notes</span></h2><p><span>Freezes&nbsp;well</span></p><p></p></body></html>';
+    expect(recipeFromDocHtml(html)).toEqual({
+      method: 'Cream the butter & sugar\nBake at 350\u00b0F\n\n## Rolling\nRoll in sugar',
+      notes: 'Freezes well',
+      found: true,
+    });
+  });
+
+  it('puts the whole Doc in Notes when it has no Method or Notes heading, so nothing is lost', () => {
+    const html = '<body><h1>Tart</h1><p>Mix it all</p><p>Bake</p></body>';
+    expect(recipeFromDocHtml(html)).toEqual({ method: '', notes: 'Tart\nMix it all\nBake', found: false });
   });
 });

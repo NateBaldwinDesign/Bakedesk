@@ -11,7 +11,7 @@ import { createPairCode, login, logout, redeemPairCode, requireSession, type Ses
 import { ShopError, type ShopEnv } from './Env';
 import { addGoodImage, removeGoodImage, reorderGoodImages, uploadGoodImage } from './GoodPhotos';
 import { bulkUpdateGoods, listGoods, reorderGoods, saveGood, setGoodFeatured } from './Goods';
-import { createRecipeDoc, recipePreview, renameIngredient, saveIngredients } from './Recipes';
+import { createRecipeDoc, readRecipeDoc, recipePreview, renameIngredient, saveIngredients, saveRecipeText } from './Recipes';
 import { saveBox } from './Boxes';
 import { deleteGood } from './DeleteGood';
 import { getEditorData, saveOrder } from './OrderEditor';
@@ -72,7 +72,7 @@ import { checkConflict } from './Conflicts';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.106.0';
+export const SCRIPT_VERSION = '0.107.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -179,6 +179,8 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'goods.delete': (payload, env) => deleteGood(payload, env),
   'goods.createRecipeDoc': (payload, env) => createRecipeDoc(payload, env),
   'goods.recipePreview': (payload, env) => recipePreview(payload, env),
+  'goods.saveRecipeText': (payload, env) => saveRecipeText(payload, env),
+  'goods.readRecipeDoc': (payload, env) => readRecipeDoc(payload, env),
   'schedule.get': (payload, env) => getSchedule(payload, env),
   'orders.list': (payload, env) => listOrders(payload, env),
   'orders.get': (payload, env) => getOrder(payload, env),

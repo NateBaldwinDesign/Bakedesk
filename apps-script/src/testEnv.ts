@@ -177,6 +177,11 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
       },
       createDoc: (folderId, name, html) =>
         addDriveItem(env, { name, parentId: folderId, folder: false, trashed: false, linkShared: false, content: html }),
+      replaceDoc: (fileId, html) => {
+        const item = env.files.get(fileId);
+        if (!item || item.trashed || item.content === undefined) throw new Error(`File not found: ${fileId}`);
+        item.content = html;
+      },
       exportHtml: (fileId) => {
         const item = env.files.get(fileId);
         if (!item || item.trashed || item.content === undefined) throw new Error(`File not found: ${fileId}`);

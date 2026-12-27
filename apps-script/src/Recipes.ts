@@ -1,17 +1,22 @@
-/** Recipes for goods: the ingredient list, the recipe Google Doc and its preview (plan Section 7, P3-T01 part 3). */
+/**
+ * Recipes for goods: the ingredient list, the method and notes, and the recipe Google Doc, a printable copy made only
+ * when the baker asks (plan Section 7, P3-T01 part 3, FB-11).
+ */
 import {
   goodsRecipePayload,
   goodsRenameIngredientPayload,
   goodsSaveIngredientsPayload,
+  goodsSaveRecipeTextPayload,
   MAX_RECIPE_HTML,
   type GoodsRenameIngredientData,
   type GoodsSaveData,
+  type RecipeDocTextData,
   type RecipePreviewData,
 } from '../../src/logic/goodsContracts';
 import { mergeAllergens } from '../../src/logic/allergens';
 import { ingredientKey } from '../../src/logic/ingredientNames';
 import { toCell } from '../../src/logic/sheetCells';
-import { recipeDocHtml, recipeDocUrl } from '../../src/logic/recipe';
+import { parseMethod, parseNotes, recipeDocHtml, recipeDocUrl, recipeFromDocHtml } from '../../src/logic/recipe';
 import { goodFolder } from './DriveFolders';
 import { ShopError, type ShopEnv } from './Env';
 import { goodsData, readIngredients } from './Goods';
@@ -106,25 +111,58 @@ export function renameIngredient(payload: unknown, env: ShopEnv): GoodsRenameIng
   return { ...goodsData(env, 'goods.renameIngredient'), changedGoods };
 }
 
-/** Makes the good's recipe Doc, private to the baker, from the current name, yield and ingredients. */
+/** Saves the good's method and notes in BakeDesk (FB-11). */
+export function saveRecipeText(payload: unknown, env: ShopEnv): GoodsSaveData {
+  const { goodId, method, notes } = parsePayload(goodsSaveRecipeTextPayload, payload);
+  env.withLock(() => {
+    if (!goodRow(env, goodId)) notFound();
+    updateRow(env, 'Goods', 'good_id', goodId, { recipe_method: method, recipe_notes: notes, updated_at: env.now().toISOString() });
+  });
+  return { ...goodsData(env, 'goods.saveRecipeText'), goodId };
+}
+
+const savedText = (cell: string | undefined) => (cell ?? '').trim().replace(/^'(?=[=+\-@])/, '');
+
+/**
+ * Makes the good's recipe Doc, private to the baker, from its name, yield, ingredients, method and notes; or rewrites
+ * the Doc it already has, so each good keeps one (FB-11). An older Doc is only rewritten once BakeDesk holds a method or
+ * notes, so steps written in the Doc are never replaced before they are copied in.
+ */
 export function createRecipeDoc(payload: unknown, env: ShopEnv): GoodsSaveData {
   const { goodId } = parsePayload(goodsRecipePayload, payload);
-  const { folderId, name, html } = env.withLock(() => {
+  const { existing, folderId, name, html } = env.withLock(() => {
     const row = goodRow(env, goodId) ?? notFound();
-    const existing = (row.recipe_doc_id ?? '').trim();
-    if (existing && env.drive.fileUsable(existing)) {
-      throw new ShopError('CONFLICT', 'This good already has a recipe Doc. Refresh to see it.');
+    const docId = (row.recipe_doc_id ?? '').trim();
+    const usable = docId !== '' && env.drive.fileUsable(docId);
+    const method = savedText(row.recipe_method);
+    const notes = savedText(row.recipe_notes);
+    if (usable && method === '' && notes === '') {
+      throw new ShopError(
+        'CONFLICT',
+        'This good’s Doc may still hold steps that aren’t in BakeDesk. Tap Copy from Google Doc and save them first, so they aren’t replaced.',
+      );
     }
     const good = goodsData(env, 'goods.createRecipeDoc').goods.find((item) => item.goodId === goodId);
     const goodName = good?.name ?? (row.name ?? '').trim();
     const lines = readIngredients(env, 'goods.createRecipeDoc').filter((line) => line.goodId === goodId);
     return {
-      folderId: goodFolder(env, goodId),
+      existing: usable ? docId : '',
+      folderId: usable ? '' : goodFolder(env, goodId),
       name: `Recipe: ${goodName}`,
-      html: recipeDocHtml({ name: goodName, yieldQty: good?.yieldQty ?? null, yieldUnit: good?.yieldUnit ?? '', ingredients: lines }),
+      html: recipeDocHtml({
+        name: goodName,
+        yieldQty: good?.yieldQty ?? null,
+        yieldUnit: good?.yieldUnit ?? '',
+        ingredients: lines,
+        content: { method: parseMethod(method), notes: parseNotes(notes) },
+      }),
     };
   });
 
+  if (existing) {
+    env.drive.replaceDoc(existing, html);
+    return { ...goodsData(env, 'goods.createRecipeDoc'), goodId };
+  }
   const docId = env.drive.createDoc(folderId, name, html);
   try {
     env.withLock(() => {
@@ -142,9 +180,7 @@ export function createRecipeDoc(payload: unknown, env: ShopEnv): GoodsSaveData {
   return { ...goodsData(env, 'goods.createRecipeDoc'), goodId };
 }
 
-/** The recipe Doc as HTML for the in-app preview. The app sanitizes it before showing it. */
-export function recipePreview(payload: unknown, env: ShopEnv): RecipePreviewData {
-  const { goodId } = parsePayload(goodsRecipePayload, payload);
+function docHtml(env: ShopEnv, goodId: string): string {
   const docId = ((goodRow(env, goodId) ?? notFound()).recipe_doc_id ?? '').trim();
   if (!docId || !env.drive.fileUsable(docId)) {
     throw new ShopError('NOT_FOUND', 'This good has no recipe Doc yet, or it was moved to the trash.');
@@ -153,5 +189,17 @@ export function recipePreview(payload: unknown, env: ShopEnv): RecipePreviewData
   if (html.length > MAX_RECIPE_HTML) {
     throw new ShopError('BAD_REQUEST', 'This recipe is too long to preview here. Open it in Google Docs instead.');
   }
-  return { html };
+  return html;
+}
+
+/** The method and notes read out of the good's Doc, for the baker to check and save; nothing is saved here (FB-11). */
+export function readRecipeDoc(payload: unknown, env: ShopEnv): RecipeDocTextData {
+  const { goodId } = parsePayload(goodsRecipePayload, payload);
+  return recipeFromDocHtml(docHtml(env, goodId));
+}
+
+/** The recipe Doc as HTML for the in-app preview. The app sanitizes it before showing it. */
+export function recipePreview(payload: unknown, env: ShopEnv): RecipePreviewData {
+  const { goodId } = parsePayload(goodsRecipePayload, payload);
+  return { html: docHtml(env, goodId) };
 }

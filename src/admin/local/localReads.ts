@@ -99,6 +99,7 @@ export function browserEnv(store: DocStore, now: () => Date, rowsFor?: RowsFor):
       ownedByMe: scriptOnly,
       copyFile: scriptOnly,
       createDoc: scriptOnly,
+      replaceDoc: scriptOnly,
       exportHtml: scriptOnly,
       createSheet: scriptOnly,
       listFiles: scriptOnly,
