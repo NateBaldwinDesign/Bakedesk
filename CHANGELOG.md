@@ -1,8 +1,13 @@
 # Changelog
 
+## Shop script 0.107.1 (BakeDesk is the only place recipes are written)
+
+- **The Copy from Google Doc button is gone (D-221).** Recipes are written only in BakeDesk, and Docs are only made from them. Instead, run `copyRecipesFromDocs` once from the editor to bring in the steps from your existing Docs. It leaves out the ingredients, fills only goods with no method or notes yet, and doesn't change the Docs.
+- Paste, save and redeploy as a **New version**. No new permission. If you already ran `setup` for 0.107.0, you don't need to run it again.
+
 ## Shop script 0.107.0 (recipes kept in BakeDesk; Google Docs only when you print)
 
-- **Each good's method and notes now live in BakeDesk (FB-11, D-221).** The good's **Recipe** tab has a new **Method and notes** section: one step per line, and a line starting with `## ` becomes a heading. Your existing recipe Docs aren't changed. Tap **Copy from Google Doc** on each one to bring its steps in, check them and save.
+- **Each good's method and notes now live in BakeDesk (FB-11, D-221).** The good's **Recipe** tab has a new **Method and notes** section: one step per line, and a line starting with `## ` becomes a heading. BakeDesk is now the only place you write recipes. To bring the steps from your existing recipe Docs in, run `copyRecipesFromDocs` once from the editor; it fills only goods with no method or notes yet, leaves out the ingredients (they're already in the ingredient list) and doesn't change the Docs.
 - **Google Docs are made only when you ask.** **Print recipe** makes or updates the good's private Doc and gives you its PDF to print. **Make Google Doc** / **Update Google Doc** does the same without printing. Each good keeps one Doc, rewritten each time, so Drive doesn't fill up. A Doc whose steps aren't in BakeDesk yet is never rewritten.
 - **Recipe imports save the method and notes in BakeDesk** and no longer make a Doc.
 - Paste, save and redeploy as a **New version**, then run `setup` once to add two Goods columns (`recipe_method`, `recipe_notes`). No new permission, package or service. BakeDesk still opens with 0.102.0 or later.

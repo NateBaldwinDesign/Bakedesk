@@ -10,13 +10,12 @@ import {
   MAX_RECIPE_HTML,
   type GoodsRenameIngredientData,
   type GoodsSaveData,
-  type RecipeDocTextData,
   type RecipePreviewData,
 } from '../../src/logic/goodsContracts';
 import { mergeAllergens } from '../../src/logic/allergens';
 import { ingredientKey } from '../../src/logic/ingredientNames';
 import { toCell } from '../../src/logic/sheetCells';
-import { parseMethod, parseNotes, recipeDocHtml, recipeDocUrl, recipeFromDocHtml } from '../../src/logic/recipe';
+import { MAX_RECIPE_TEXT, parseMethod, parseNotes, recipeDocHtml, recipeDocUrl, recipeFromDocHtml } from '../../src/logic/recipe';
 import { goodFolder } from './DriveFolders';
 import { ShopError, type ShopEnv } from './Env';
 import { goodsData, readIngredients } from './Goods';
@@ -139,7 +138,7 @@ export function createRecipeDoc(payload: unknown, env: ShopEnv): GoodsSaveData {
     if (usable && method === '' && notes === '') {
       throw new ShopError(
         'CONFLICT',
-        'This good’s Doc may still hold steps that aren’t in BakeDesk. Tap Copy from Google Doc and save them first, so they aren’t replaced.',
+        'This good’s Doc may still hold steps that aren’t in BakeDesk. Run copyRecipesFromDocs once in the Apps Script editor, so they aren’t replaced.',
       );
     }
     const good = goodsData(env, 'goods.createRecipeDoc').goods.find((item) => item.goodId === goodId);
@@ -192,10 +191,65 @@ function docHtml(env: ShopEnv, goodId: string): string {
   return html;
 }
 
-/** The method and notes read out of the good's Doc, for the baker to check and save; nothing is saved here (FB-11). */
-export function readRecipeDoc(payload: unknown, env: ShopEnv): RecipeDocTextData {
-  const { goodId } = parsePayload(goodsRecipePayload, payload);
-  return recipeFromDocHtml(docHtml(env, goodId));
+export interface CopyRecipesResult {
+  /** Goods whose method and notes were copied in under the Doc's own Method label. */
+  copied: string[];
+  /** Goods with no Method label in the Doc, so the method was guessed from its numbered steps. */
+  guessed: string[];
+  /** Goods whose Doc had no steps or notes to copy. */
+  empty: string[];
+  /** One plain-English line for each good that couldn't be copied. */
+  failed: string[];
+}
+
+/**
+ * Run once from the editor (FB-11, D-221): copies the method and notes out of each good's older recipe Doc into
+ * BakeDesk, so BakeDesk becomes the only place recipes are written. Only goods with no method and notes yet are
+ * filled, so running it again changes nothing. Ingredients are left out: they're already rows in BakeDesk.
+ */
+export function copyRecipesFromDocs(env: ShopEnv): CopyRecipesResult {
+  const result: CopyRecipesResult = { copied: [], guessed: [], empty: [], failed: [] };
+  const waiting = env.tabs
+    .readRows('Goods')
+    .filter((row) => (row.recipe_doc_id ?? '').trim() !== '' && savedText(row.recipe_method) === '' && savedText(row.recipe_notes) === '');
+  for (const row of waiting) {
+    const goodId = (row.good_id ?? '').trim();
+    const name = (row.name ?? '').trim() || goodId;
+    try {
+      const text = recipeFromDocHtml(docHtml(env, goodId));
+      if (text.method === '' && text.notes === '') {
+        result.empty.push(name);
+        continue;
+      }
+      if (text.method.length > MAX_RECIPE_TEXT || text.notes.length > MAX_RECIPE_TEXT) {
+        throw new ShopError('BAD_REQUEST', 'The Doc is too long to copy. Type its steps into BakeDesk instead.');
+      }
+      const saved = env.withLock(() => {
+        const current = goodRow(env, goodId);
+        if (!current || savedText(current.recipe_method) !== '' || savedText(current.recipe_notes) !== '') return false;
+        updateRow(env, 'Goods', 'good_id', goodId, { recipe_method: text.method, recipe_notes: text.notes, updated_at: env.now().toISOString() });
+        return true;
+      });
+      if (saved) (text.found ? result.copied : result.guessed).push(name);
+    } catch (error) {
+      result.failed.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  return result;
+}
+
+/** The editor log for copyRecipesFromDocs. */
+export function describeCopyRecipes(result: CopyRecipesResult): string {
+  const list = (names: string[]) => names.join(', ');
+  const lines = [
+    result.copied.length + result.guessed.length > 0
+      ? `Copied the method and notes for ${result.copied.length + result.guessed.length} ${result.copied.length + result.guessed.length === 1 ? 'good' : 'goods'} into BakeDesk. The Docs were not changed.`
+      : 'Nothing to copy: every good with a recipe Doc already has its method and notes in BakeDesk.',
+    ...(result.guessed.length > 0 ? [`Check these in BakeDesk: their Doc had no Method heading, so numbered steps went to Method and other lines to Notes: ${list(result.guessed)}`] : []),
+    ...(result.empty.length > 0 ? [`No steps or notes in the Doc: ${list(result.empty)}`] : []),
+    ...(result.failed.length > 0 ? ['Not copied (run it again after fixing these):', ...result.failed] : []),
+  ];
+  return lines.join('\n');
 }
 
 /** The recipe Doc as HTML for the in-app preview. The app sanitizes it before showing it. */

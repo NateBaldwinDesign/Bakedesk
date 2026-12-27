@@ -321,8 +321,6 @@ export const goodsSaveRecipeTextPayload = z.object({
 export type GoodsSaveRecipeTextInput = z.input<typeof goodsSaveRecipeTextPayload>;
 
 /** The method and notes read out of a good's recipe Doc, for the baker to check before saving (FB-11). */
-export const recipeDocTextDataSchema = z.object({ method: z.string(), notes: z.string(), found: z.boolean() });
-export type RecipeDocTextData = z.infer<typeof recipeDocTextDataSchema>;
 
 /** The recipe Doc as Google exports it. Only `RecipePreview` shows it, after DOMPurify. */
 export const recipePreviewDataSchema = z.object({ html: z.string() });

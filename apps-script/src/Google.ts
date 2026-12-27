@@ -22,6 +22,7 @@ import { changesDocPath, type DocStore } from './FirestoreTabs';
 import { installRules, rulesFailureMessage } from './FirestoreRules';
 import { tidyDevices } from './Devices';
 import { adoptOldFiles as copyOldFiles, describeAdopt } from './AdoptFiles';
+import { copyRecipesFromDocs as copyRecipesIn, describeCopyRecipes } from './Recipes';
 import { checkShopFiles, describeFileCheck } from './FileCheck';
 import { copyTabs, describeCopy, MIRRORED_TABS, pendingTabs, recordChanges } from './Mirror';
 import { needsRecordSync, syncOrderRecords } from './OrderRecords';
@@ -1090,6 +1091,16 @@ export function checkFiles(): string {
  * Run once from the Apps Script editor after an account move (ACCOUNT-MOVE-01): copies the shop's files that another
  * account owns into this account's folders and points the Sheet at the copies. Needs the temporary drive.readonly permission.
  */
+/** Run once from the Apps Script editor (FB-11): copies each older recipe Doc's method and notes into BakeDesk. */
+export function copyRecipesFromDocs(): string {
+  storefrontChanged = false;
+  changedTabs.clear();
+  const report = describeCopyRecipes(copyRecipesIn(googleEnv));
+  copyChangesQuietly();
+  Logger.log(report);
+  return report;
+}
+
 export function adoptOldFiles(): string {
   storefrontChanged = false;
   changedTabs.clear();

@@ -67,39 +67,93 @@ const blockText = (html: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-const METHOD_WORDS = /^(method|instructions|directions|steps)\s*:?$/i;
-const NOTES_WORDS = /^notes?\s*:?$/i;
-const OTHER_WORDS = /^(yield|ingredients)\s*:?$/i;
+const METHOD_WORDS = /^(method|instructions?|directions?|steps|procedure|preparation|how to make( it)?|to make)\b/i;
+const NOTES_WORDS = /^(notes?|tips?|baker'?s notes?|storage|to store)\b/i;
+const OTHER_WORDS = /^(yield|ingredients?|makes|serves|servings|you('ll| will) need|what you need|equipment)\b/i;
+const QUANTITY_LINE = /^(\d|[\u00bc-\u00be\u2150-\u215e]|a (cup|pinch|dash)|one |two |half )/i;
+const BAKEDESK_LINES = /^(a snapshot of the ingredients|a printable copy made by bakedesk|write the steps here|no method yet|add the ingredients in bakedesk|not set yet)/i;
+
+type DocBlock = { heading: boolean; ordered: boolean; listItem: boolean; text: string };
+type DocPart = 'none' | 'method' | 'notes' | 'other';
+
+/** The Doc's text blocks in order, without tables (ingredients live in BakeDesk's ingredient rows). */
+function docBlocks(html: string): DocBlock[] {
+  const body = html.replace(/<(style|script|head|table)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+  const lists: boolean[] = [];
+  const blocks: DocBlock[] = [];
+  for (const match of body.matchAll(/<(ol|ul)\b[^>]*>|<\/(ol|ul)>|<(h[1-6]|p|li)\b[^>]*>([\s\S]*?)<\/\3>/gi)) {
+    if (match[1]) lists.push(match[1].toLowerCase() === 'ol');
+    else if (match[2]) lists.pop();
+    else {
+      const tag = (match[3] ?? '').toLowerCase();
+      const text = blockText(match[4] ?? '').replace(/[\u200b-\u200d\ufeff]/g, '').trim();
+      if (text === '' || BAKEDESK_LINES.test(text)) continue;
+      blocks.push({ heading: tag.startsWith('h'), listItem: tag === 'li', ordered: tag === 'li' && lists[lists.length - 1] === true, text });
+    }
+  }
+  return blocks;
+}
+
+/** Which part a short label such as "Directions:" or "Baker's notes" starts, and any text after its colon. */
+function labelPart(block: DocBlock): { part: DocPart; rest: string } | null {
+  if (block.listItem) return null;
+  const found = (
+    [['method', METHOD_WORDS], ['notes', NOTES_WORDS], ['other', OTHER_WORDS]] as const
+  ).map(([part, words]) => ({ part, match: words.exec(block.text) })).find((entry) => entry.match);
+  if (!found?.match) return null;
+  const after = block.text.slice(found.match[0].length);
+  const colon = block.text.indexOf(':');
+  const label = colon >= 0 ? block.text.slice(0, colon) : block.text;
+  // A heading may say more ("Directions for the filling"); a plain line must be just the label, or the label and a colon.
+  const isLabel = block.heading ? label.split(' ').length <= 6 : /^\s*(\([^)]*\)\s*)?(:|$)/.test(after);
+  if (!isLabel) return null;
+  return { part: found.part, rest: colon >= 0 ? block.text.slice(colon + 1).trim() : '' };
+}
 
 /**
  * The method and notes from a recipe Doc exported as HTML, as Method and Notes box text, for the baker to check
- * before saving (FB-11). Finds the Method and Notes headings by their words; when there are none, the whole Doc goes
- * in Notes so nothing is lost and `found` is false.
+ * before saving (FB-11). Finds the parts by labels such as Method, Directions, Ingredients and Notes. Ingredients
+ * are skipped because BakeDesk already keeps them as rows. With no Method label, numbered steps become the method
+ * and other lines go to Notes, leaving out lines that start with an amount; `found` is then false.
  */
 export function recipeFromDocHtml(html: string): { method: string; notes: string; found: boolean } {
-  const body = html.replace(/<(style|script|head)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
-  const blocks = [...body.matchAll(/<(h[1-6]|p|li)\b[^>]*>([\s\S]*?)<\/\1>/gi)]
-    .map((match) => ({ heading: (match[1] ?? '').toLowerCase().startsWith('h'), text: blockText(match[2] ?? '') }))
-    .filter((block) => block.text !== '');
-  let part: 'none' | 'method' | 'notes' | 'other' = 'none';
+  const blocks = docBlocks(html);
+  let part: DocPart = 'none';
   let found = false;
   const method: RecipeSection[] = [];
   const notes: string[] = [];
+  const addStep = (text: string) => {
+    if (method.length === 0) method.push({ heading: '', steps: [] });
+    method[method.length - 1]?.steps.push(text);
+  };
   for (const block of blocks) {
-    if (METHOD_WORDS.test(block.text) || NOTES_WORDS.test(block.text) || OTHER_WORDS.test(block.text)) {
-      part = METHOD_WORDS.test(block.text) ? 'method' : NOTES_WORDS.test(block.text) ? 'notes' : 'other';
-      found ||= part !== 'other';
+    const label = labelPart(block);
+    if (label) {
+      part = label.part;
+      found ||= part === 'method';
+      if (label.rest && part === 'method') addStep(label.rest);
+      if (label.rest && part === 'notes') notes.push(label.rest);
     } else if (part === 'method' && block.heading) {
       method.push({ heading: block.text, steps: [] });
     } else if (part === 'method') {
-      if (method.length === 0) method.push({ heading: '', steps: [] });
-      method[method.length - 1]?.steps.push(block.text);
+      addStep(block.text);
     } else if (part === 'notes') {
       notes.push(block.text);
     }
   }
-  if (!found) return { method: '', notes: blocks.map((block) => block.text).join('\n'), found: false };
-  return { method: methodText(method), notes: notes.join('\n'), found: true };
+  if (found) return { method: methodText(method), notes: notes.join('\n'), found: true };
+  // No Method label: guess from the layout, keeping notes already found under a Notes label.
+  const guessed: string[] = [];
+  const extra: string[] = [];
+  part = 'none';
+  blocks.forEach((block, index) => {
+    const label = labelPart(block);
+    if (label) { part = label.part; return; }
+    if (part === 'other' || part === 'notes') return;
+    if (block.ordered) guessed.push(block.text);
+    else if (index > 0 && !QUANTITY_LINE.test(block.text)) extra.push(block.text);
+  });
+  return { method: guessed.join('\n'), notes: [...extra, ...notes].join('\n'), found: false };
 }
 
 /** The recipe Doc: a printable copy BakeDesk rewrites from the good's recipe each time (FB-11). */

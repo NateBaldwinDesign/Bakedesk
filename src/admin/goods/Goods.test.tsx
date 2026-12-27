@@ -666,23 +666,15 @@ describe('RecipeTab', () => {
     expect(within(screen.getByRole('list', { name: 'Notes' })).getByText('Freezes well')).toBeInTheDocument();
   });
 
-  it('copies the steps from an older Doc for review, and blocks printing until they are saved (FB-11)', async () => {
-    const shop = stubShop({
-      'goods.list': ok(data([good({ recipeDocId: DOC_ID, recipeUrl: `https://docs.google.com/document/d/${DOC_ID}/edit` })])),
-      'goods.readRecipeDoc': ok({ method: 'Mix\nBake', notes: 'Freezes well', found: true }),
-    });
+  it('keeps the steps in an older Doc safe until the one-time copy step has run (FB-11)', async () => {
+    stubShop({ 'goods.list': ok(data([good({ recipeDocId: DOC_ID, recipeUrl: `https://docs.google.com/document/d/${DOC_ID}/edit` })])) });
     renderAt('/admin/good?id=g1&tab=recipe');
-    const user = userEvent.setup();
 
-    expect(await screen.findByText('The steps are still in the Google Doc')).toBeInTheDocument();
+    expect(await screen.findByText('The steps are still in the old Google Doc')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit method and notes' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Print recipe' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Update Google Doc' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Copy from Google Doc' }));
-
-    expect(await screen.findByRole('textbox', { name: 'Method' }, { timeout: 4000 })).toHaveValue('Mix\nBake');
-    expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue('Freezes well');
-    expect(screen.getByText(/Nothing is saved until you do/)).toBeInTheDocument();
-    expect(sentRequests(shop).some((request) => request.action === 'goods.saveRecipeText')).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Copy from Google Doc' })).not.toBeInTheDocument();
   });
 
   it('prints by updating the Doc, then offers its PDF (FB-11)', async () => {

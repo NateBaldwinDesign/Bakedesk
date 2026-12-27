@@ -1,5 +1,4 @@
 /** A good's method and notes, kept in BakeDesk; the Google Doc is only a printable copy (FB-11). */
-import { useState } from 'react';
 import { Alert, Box, Button, Group, List, Stack, Text, Textarea, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -10,7 +9,7 @@ import { showSaved } from '../../components/savedToast';
 import type { GoodRecord } from '../../logic/goodsContracts';
 import { MAX_RECIPE_TEXT, parseMethod, parseNotes } from '../../logic/recipe';
 import { STATUS_COLOR } from '../../theme/shopTheme';
-import { readRecipeDoc, saveRecipeText, storeGoods } from './goodsApi';
+import { saveRecipeText, storeGoods } from './goodsApi';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const wrap = { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' } as const;
@@ -27,10 +26,10 @@ export const stepsOnlyInDoc = (good: GoodRecord) =>
 const tooLong = (label: string) => (value: string) =>
   value.length > MAX_RECIPE_TEXT ? `Keep the ${label} under ${MAX_RECIPE_TEXT.toLocaleString('en-US')} characters.` : null;
 
-function TextEditor({ shopId, good, start, copied, onDone }: { shopId: string; good: GoodRecord; start: TextValues; copied: boolean | null; onDone: () => void }) {
+function TextEditor({ shopId, good, onDone }: { shopId: string; good: GoodRecord; onDone: () => void }) {
   const online = useOnline();
   const queryClient = useQueryClient();
-  const form = useForm<TextValues>({ initialValues: start, validate: { method: tooLong('method'), notes: tooLong('notes') } });
+  const form = useForm<TextValues>({ initialValues: { method: good.recipeMethod ?? '', notes: good.recipeNotes ?? '' }, validate: { method: tooLong('method'), notes: tooLong('notes') } });
   const save = useMutation({
     mutationFn: (values: TextValues) => saveRecipeText(shopId, { goodId: good.goodId, ...values }),
     onSuccess: (result) => {
@@ -45,15 +44,6 @@ function TextEditor({ shopId, good, start, copied, onDone }: { shopId: string; g
       <ContentBusy visible={save.isPending} label="Saving the method and notes" />
       <form onSubmit={form.onSubmit((values) => save.mutate(values))} noValidate>
         <Stack gap="lg">
-          {copied !== null && (
-            <Alert title="Copied from the Google Doc">
-              <Text size="sm">
-                {copied
-                  ? 'Check the steps and notes below, then tap Save. Nothing is saved until you do.'
-                  : 'The Doc had no Method or Notes heading, so all of its text is in Notes. Move the steps into Method, then tap Save.'}
-              </Text>
-            </Alert>
-          )}
           <Textarea
             label="Method"
             description="One step per line. Start a line with ## to make a heading, like ## Dough."
@@ -143,52 +133,21 @@ export function RecipeText({
   onEditingChange: (editing: boolean) => void;
   writeBlocked: boolean;
 }) {
-  const [start, setStart] = useState<TextValues>({ method: '', notes: '' });
-  const [copied, setCopied] = useState<boolean | null>(null);
-  const copy = useMutation({
-    mutationFn: () => readRecipeDoc(shopId, good.goodId),
-    onSuccess: (doc) => {
-      setStart({ method: doc.method, notes: doc.notes });
-      setCopied(doc.found);
-      onEditingChange(true);
-    },
-  });
-
-  if (editing) {
-    return <TextEditor shopId={shopId} good={good} start={start} copied={copied} onDone={() => onEditingChange(false)} />;
-  }
-
-  const edit = () => {
-    setStart({ method: good.recipeMethod ?? '', notes: good.recipeNotes ?? '' });
-    setCopied(null);
-    onEditingChange(true);
-  };
+  if (editing) return <TextEditor shopId={shopId} good={good} onDone={() => onEditingChange(false)} />;
 
   return (
     <Stack gap="sm">
       {stepsOnlyInDoc(good) && (
-        <Alert title="The steps are still in the Google Doc">
-          <Text size="sm">Tap Copy from Google Doc to bring them into BakeDesk, check them, then save. After that, change them here.</Text>
+        <Alert title="The steps are still in the old Google Doc">
+          <Text size="sm">They appear here once the shop script’s one-time copy step (copyRecipesFromDocs) has run. After that, write and change them here.</Text>
         </Alert>
       )}
       <TextView good={good} />
       <Group gap="xs">
-        <Button variant="light" onClick={edit} disabled={writeBlocked}>
+        <Button variant="light" onClick={() => onEditingChange(true)} disabled={writeBlocked || stepsOnlyInDoc(good)}>
           Edit method and notes
         </Button>
-        {good.recipeDocId !== '' && (
-          <Button variant="default" size="compact-sm" onClick={() => copy.mutate()} loading={copy.isPending} disabled={writeBlocked}>
-            Copy from Google Doc
-          </Button>
-        )}
       </Group>
-      {copy.isError && (
-        <Alert color={STATUS_COLOR.error} title="Couldn’t read the Google Doc">
-          <Text size="sm" style={wrap}>
-            {errorText(copy.error)}
-          </Text>
-        </Alert>
-      )}
     </Stack>
   );
 }

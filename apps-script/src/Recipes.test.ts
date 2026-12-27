@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiResponse } from '../../src/logic/contracts';
-import { goodsDataSchema, goodsRenameIngredientDataSchema, goodsSaveDataSchema, recipeDocTextDataSchema, recipePreviewDataSchema } from '../../src/logic/goodsContracts';
+import { goodsDataSchema, goodsRenameIngredientDataSchema, goodsSaveDataSchema, recipePreviewDataSchema } from '../../src/logic/goodsContracts';
+import { copyRecipesFromDocs, describeCopyRecipes } from './Recipes';
 import { signedInShop } from './testEnv';
 
 const errorText = (reply: ApiResponse) => (reply.ok ? '' : `${reply.error.code}: ${reply.error.message}`);
@@ -139,7 +140,7 @@ describe('goods.createRecipeDoc', () => {
     const { env, call, goodId, goodRow } = await shopWithGood();
     const docId = env.drive.createDoc('x', 'Recipe: Sourdough', '<h2>Method</h2><p>Hand-written steps</p>');
     env.tabs.updateCells('Goods', 0, { recipe_doc_id: docId });
-    expect(errorText(call('goods.createRecipeDoc', { goodId }))).toMatch(/^CONFLICT: .*Copy from Google Doc/);
+    expect(errorText(call('goods.createRecipeDoc', { goodId }))).toMatch(/^CONFLICT: .*copyRecipesFromDocs/);
     expect(env.files.get(docId)?.content).toContain('Hand-written steps');
     expect(goodRow().recipe_doc_id).toBe(docId);
   });
@@ -150,21 +151,38 @@ describe('goods.createRecipeDoc', () => {
   });
 });
 
-describe('goods.readRecipeDoc (FB-11)', () => {
-  it('reads the method and notes out of the Doc without saving them', async () => {
-    const { env, call, goodId, goodRow } = await shopWithGood();
-    const docId = env.drive.createDoc('x', 'Recipe', '<h2>Method</h2><ol><li>Mix</li></ol><h2>Notes</h2><p>Freezes well</p>');
+describe('copyRecipesFromDocs (FB-11)', () => {
+  it('copies the method and notes of each older Doc into BakeDesk once, and leaves the Doc alone', async () => {
+    const { env, goodId, goodRow } = await shopWithGood();
+    const html = '<h2>Ingredients</h2><table><tr><td>Flour</td></tr></table><h2>Method</h2><ol><li>Mix</li></ol><h2>Notes</h2><p>Freezes well</p>';
+    const docId = env.drive.createDoc('x', 'Recipe', html);
     env.tabs.updateCells('Goods', 0, { recipe_doc_id: docId });
-    const reply = call('goods.readRecipeDoc', { goodId });
-    expect(errorText(reply)).toBe('');
-    expect(recipeDocTextDataSchema.parse(dataOf(reply))).toEqual({ method: 'Mix', notes: 'Freezes well', found: true });
-    expect(goodRow().recipe_method ?? '').toBe('');
+
+    const result = copyRecipesFromDocs(env);
+    expect(result).toEqual({ copied: ['Sourdough'], guessed: [], empty: [], failed: [] });
+    expect(goodRow()).toMatchObject({ good_id: goodId, recipe_method: 'Mix', recipe_notes: 'Freezes well' });
+    expect(env.files.get(docId)?.content).toBe(html);
+    expect(describeCopyRecipes(result)).toMatch(/^Copied the method and notes for 1 good into BakeDesk/);
+
+    env.tabs.updateCells('Goods', 0, { recipe_method: 'Changed in BakeDesk' });
+    expect(copyRecipesFromDocs(env)).toEqual({ copied: [], guessed: [], empty: [], failed: [] });
+    expect(goodRow().recipe_method).toBe('Changed in BakeDesk');
   });
 
-  it('says when there is no Doc', async () => {
-    const { call, goodId } = await shopWithGood();
-    expect(errorText(call('goods.readRecipeDoc', { goodId }))).toMatch(/^NOT_FOUND/);
-    expect(errorText(call('goods.readRecipeDoc', { goodId: 'nope' }))).toMatch(/^NOT_FOUND/);
+  it('lists Docs it had to guess at, Docs with nothing in them and Docs it could not open', async () => {
+    const { env } = await shopWithGood();
+    env.tabs.updateCells('Goods', 0, { recipe_doc_id: env.drive.createDoc('x', 'Recipe', '<h1>Sourdough</h1><ol><li>Mix</li></ol>') });
+    expect(copyRecipesFromDocs(env).guessed).toEqual(['Sourdough']);
+
+    const empty = await shopWithGood();
+    empty.env.tabs.updateCells('Goods', 0, { recipe_doc_id: empty.env.drive.createDoc('x', 'Recipe', '<h1>Sourdough</h1>') });
+    expect(copyRecipesFromDocs(empty.env).empty).toEqual(['Sourdough']);
+
+    const gone = await shopWithGood();
+    gone.env.tabs.updateCells('Goods', 0, { recipe_doc_id: 'missing-doc' });
+    const result = copyRecipesFromDocs(gone.env);
+    expect(result.failed).toEqual([expect.stringMatching(/^Sourdough: .*trash/)]);
+    expect(describeCopyRecipes(result)).toContain('Not copied');
   });
 });
 

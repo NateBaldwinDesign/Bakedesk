@@ -117,8 +117,22 @@ describe('copying a Doc into BakeDesk (FB-11)', () => {
     });
   });
 
-  it('puts the whole Doc in Notes when it has no Method or Notes heading, so nothing is lost', () => {
-    const html = '<body><h1>Tart</h1><p>Mix it all</p><p>Bake</p></body>';
-    expect(recipeFromDocHtml(html)).toEqual({ method: '', notes: 'Tart\nMix it all\nBake', found: false });
+  it('leaves the ingredients out, from a table or a list, wherever the Doc puts them', () => {
+    const html = '<body><p class="title"><span>Scones</span></p>'
+      + '<p><span>Ingredients for 12 scones</span></p><table><tr><td><p>Flour</p></td><td><p>2 cups</p></td></tr></table>'
+      + '<h2><span>Ingredients for the glaze</span></h2><ul><li>1 cup sugar</li><li>Lemon zest</li></ul>'
+      + '<p><b>Directions:</b> Preheat to 400&deg;F</p><ol><li>Cut in butter</li></ol>'
+      + '<p>Serves well warm</p><p>Tips</p><p>Freeze unbaked</p></body>';
+    expect(recipeFromDocHtml(html)).toEqual({
+      method: 'Preheat to 400\u00b0F\nCut in butter\nServes well warm',
+      notes: 'Freeze unbaked',
+      found: true,
+    });
+  });
+
+  it('with no Method label, takes the numbered list as the method and skips lines that start with an amount', () => {
+    const html = '<body><h1>Tart</h1><ul><li>1 cup flour</li><li>\u00bd tsp salt</li></ul>'
+      + '<ol><li>Mix it all</li><li>Bake</li></ol><p>Best the same day</p></body>';
+    expect(recipeFromDocHtml(html)).toEqual({ method: 'Mix it all\nBake', notes: 'Best the same day', found: false });
   });
 });

@@ -97,13 +97,13 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 
 **Updating the script later:**
 
-**Recipes kept in BakeDesk (script 0.107.0)**
+**Recipes kept in BakeDesk (script 0.107.1)**
 
 Each good's method and notes move into BakeDesk, and Google Docs are made only when you print or ask for one. BakeDesk still opens with 0.102.0 or later.
 
-1. Follow the same steps as **One-off orders** below, using version 0.107.0 (paste, save, redeploy as a **New version**). No new permission.
+1. Follow the same steps as **One-off orders** below, using version 0.107.1 (paste, save, redeploy as a **New version**). No new permission.
 2. In the function menu, choose `setup` and click **Run**. It adds the two new Goods columns (`recipe_method` and `recipe_notes`) and changes nothing else.
-3. For each good that has a recipe Doc: open it in BakeDesk, go to the **Recipe** tab and tap **Copy from Google Doc**. Check the method and notes, fix anything that landed in the wrong box, then tap **Save method and notes**. Until you do, BakeDesk won't rewrite that Doc.
+3. In the function menu, choose `copyRecipesFromDocs` and click **Run**. It copies the method and notes from each good's existing recipe Doc into BakeDesk, once. It skips the ingredients (they're already in BakeDesk), skips goods that already have a method or notes, and doesn't change the Docs. The log lists any good to check, for example one whose Doc had no Method heading. Until this has run, BakeDesk won't let you edit or print that good's recipe, so its steps can't be lost.
 4. Tap **Print recipe**, then **Open the PDF**, and use **Share > Print**. The Doc is rewritten each time, so make changes in BakeDesk, not in the Doc.
 
 **Whole shop saved in Firestore first (script 0.106.0)**

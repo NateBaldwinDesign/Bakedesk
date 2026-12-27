@@ -233,7 +233,7 @@ function RecipeDoc({ shopId, good, writeBlocked }: { shopId: string; good: GoodR
       </Text>
       {blocked && (
         <Text size="sm" c="dimmed">
-          Copy the steps from the Google Doc into Method and notes first, so printing doesn’t replace them.
+          Printing waits until the steps from the old Google Doc are in Method and notes, so they aren’t replaced.
         </Text>
       )}
       <Group gap="xs">
