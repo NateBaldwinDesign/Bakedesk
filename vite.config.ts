@@ -137,6 +137,8 @@ export default defineConfig({
           exclude: ['src/logic/**'],
           setupFiles: ['tests/setup.ts'],
           css: false,
+          // Long form walk-throughs can pass 5 seconds on GitHub's slower machines.
+          testTimeout: 20_000,
         },
       },
     ],
