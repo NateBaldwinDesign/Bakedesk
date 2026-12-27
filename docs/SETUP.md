@@ -822,7 +822,11 @@ Cloudflare Pages is free with no credit card and comfortably covers this shop (5
 
 **3. Look at the preview address**
 1. Open the `pages.dev` address in Safari. Check the storefront, a good, the order form (don't send it), and an old customer order link with `/#/i/` changed to the new address.
-2. To sign in to the admin there, first add the `pages.dev` address (for example `https://bakedesk.pages.dev`) to **Google Cloud > Google Auth Platform > Clients > BakeDesk web client > Authorized JavaScript origins**, the same way as in the step above. If your Firebase Web API key has website limits, add it there too.
+2. To sign in to the admin there, first tell Google that sign-in may happen on this address. This is in Google Cloud, not Firebase:
+   1. Open [console.cloud.google.com/auth/clients](https://console.cloud.google.com/auth/clients), signed in as the Google account that made BakeDesk's sign-in (the project picker at the top should show the BakeDesk project).
+   2. Click the BakeDesk web client (its Client ID matches your `GOOGLE_CLIENT_ID` GitHub variable).
+   3. Under **Authorized JavaScript origins**, click **Add URI** and enter `https://bakedesk.pages.dev` (no `/` at the end). Keep the others. Click **Save**. It can take a few minutes to start working.
+   4. Nothing changes in Firebase. Only if you once added **Website restrictions** to the Firebase key (**APIs & Services > Credentials** in the Firebase project) add `https://bakedesk.pages.dev/*` there too.
 3. On the preview address, only look. Don't save alert or calendar settings or send emails from there, because links in emails use the address you're on.
 
 **4. Switch the shop address (a quiet time, like the evening)**
