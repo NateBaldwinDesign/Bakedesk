@@ -1806,6 +1806,17 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Unchanged:** what each report counts, the Open Orders sheet, `print.css`. No script, Sheet, package or service change.
 - **Date:** 2026-12-21
 
+## D-218 How order and payment records are laid out, and how phones will fetch only what changed (FB-08 step 1)
+- **Status:** built as a switched-off module (`apps-script/src/OrderRecords.ts`, script code only). Nothing live reads or writes these records yet.
+- **Context:** D-216 gives each order and each payment its own Firestore record. A phone reading every order record one by one would cost one read per order every time, instead of about 2 reads for today's pages of 400 rows.
+- **Decision:**
+  - `shops/main/orders/{order_id}` holds the Orders row and its OrderItems rows (as JSON text), so an order and its items always save together. `shops/main/payments/{payment_id}` holds one Payments row. `shops/main/meta/orderCounter` holds the last order number used; it starts from the Sheet's `order_counter` the first time.
+  - A new order and the counter save together, each "only if unchanged". On a clash the script reads again and takes the next number (up to 4 tries). Sending the same order or payment twice saves it once and keeps its first number.
+  - Every save asks Firestore to stamp `changedAt` with its own clock. Later (step 3) a phone keeps its copy of the orders and asks only for records changed since it last looked. That keeps reads low without a shared change counter, which would bring back the clashes D-216 removed.
+  - A record over 100 KB is refused with a plain message (a real order is a few KB). Record IDs must be letters, digits, `_` or `-`.
+- **Still to approve:** step 3's "changed since" read uses Firestore's `documents:runQuery` (read-only). It is a new Firestore address for the admin, so it needs the owner's OK before it's built (AGENTS.md security list).
+- **Date:** 2026-12-27
+
 ## D-217 Copy the old account's Drive files once, with a short-lived read-only permission (ACCOUNT-MOVE-01)
 - **Status:** approved by the owner on 2026-12-27 (option B). Built in script 0.103.0 and run on 2026-12-27: it copied 10 recipe Docs, 16 goods photos, 5 storefront pictures and 6 gallery photos and replaced 38 old folders, with no failures. Script 0.103.1 removes the permission again.
 - **Context:** `checkFiles` (script 0.102.1, run as annathanfarms@gmail.com) showed that the script can't open any of the 10 recipe Docs, 16 goods photos, 21 goods folders, 5 storefront pictures or the Gallery folder. All were made while it ran as annaleebaldwinphotography@gmail.com, and `drive.file` only covers files made under the same account. Transferring ownership doesn't change that. Customers still see the photos (shared by link), but recipe previews fail, new files land in new folders, and the photos would vanish if the old account went away.

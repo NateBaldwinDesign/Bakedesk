@@ -26,7 +26,15 @@ export interface StoredDoc {
 export type Precondition = { updateTime: string } | { exists: false };
 
 export type DocWrite =
-  | { kind: 'set'; path: string; data: DocData; precondition?: Precondition; onlyFields?: readonly string[] }
+  | {
+      kind: 'set';
+      path: string;
+      data: DocData;
+      precondition?: Precondition;
+      onlyFields?: readonly string[];
+      /** Fields Firestore fills with its own save time (read back as a timestamp string). */
+      serverTime?: readonly string[];
+    }
   | { kind: 'delete'; path: string };
 
 /** Reads and all-or-nothing saves of documents, by path below the database root. */

@@ -318,7 +318,10 @@ export function memoryDocStore() {
       const updateTime = `t${String((clock += 1)).padStart(6, '0')}`;
       for (const write of writes) {
         if (write.kind === 'delete') docs.delete(write.path);
-        else docs.set(write.path, { data: { ...(write.onlyFields ? docs.get(write.path)?.data : {}), ...write.data }, updateTime });
+        else {
+          const stamps = Object.fromEntries((write.serverTime ?? []).map((field) => [field, updateTime]));
+          docs.set(write.path, { data: { ...(write.onlyFields ? docs.get(write.path)?.data : {}), ...write.data, ...stamps }, updateTime });
+        }
       }
       return 'saved';
     },

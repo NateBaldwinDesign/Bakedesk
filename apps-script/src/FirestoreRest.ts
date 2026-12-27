@@ -35,6 +35,7 @@ function decodeValue(value: unknown): FieldValue | null {
   if (typeof v.stringValue === 'string') return v.stringValue;
   if (typeof v.integerValue === 'string') return Number(v.integerValue);
   if (typeof v.doubleValue === 'number') return v.doubleValue;
+  if (typeof v.timestampValue === 'string') return v.timestampValue;
   if (typeof v.arrayValue === 'object' && v.arrayValue !== null) {
     const items = ((v.arrayValue as { values?: unknown[] }).values ?? []).map(decodeValue);
     if (items.every((item): item is string => typeof item === 'string')) return items;
@@ -62,6 +63,9 @@ export function commitBody(database: string, writes: readonly DocWrite[]): strin
       return {
         update: { name: name(write.path), fields: encodeFields(write.data) },
         ...(write.onlyFields ? { updateMask: { fieldPaths: write.onlyFields } } : {}),
+        ...(write.serverTime?.length
+          ? { updateTransforms: write.serverTime.map((fieldPath) => ({ fieldPath, setToServerValue: 'REQUEST_TIME' })) }
+          : {}),
         ...(write.precondition ? { currentDocument: write.precondition } : {}),
       };
     }),
