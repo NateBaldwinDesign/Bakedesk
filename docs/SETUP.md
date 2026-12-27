@@ -801,8 +801,8 @@ Sources: [GitHub project-specific custom domains](https://docs.github.com/en/pag
 Cloudflare Pages is free with no credit card and comfortably covers this shop (500 deployments a month, 20,000 files, 100 sites). The same GitHub workflow keeps building and checking the site and keeps the version numbers (D-214); once the keys below are saved, it also sends that same build to Cloudflare. GitHub Pages keeps receiving every deployment, so switching back is one DNS change. Your shop address, sign-in, Home Screen app and customer links don't change, because `shop.annathanfarms.com` stays the address. You don't need to move your nameservers for this; that only comes in Phase 3 for `annathanfarms.com` itself.
 
 **1. Make the Cloudflare account and keys**
-1. Sign up at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up) with the free plan. Skip any "add a domain" step for now.
-2. Copy your **Account ID**: in **Workers & Pages**, it's shown on the right side (or under **Account home > the three dots next to your account > Copy account ID**).
+1. Sign up at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up) with the free plan. Skip any "add a domain" step for now. Don't click **Create application** in **Workers & Pages**: the first GitHub run makes the `bakedesk` project for you.
+2. Copy your **Account ID**: open **Workers & Pages** and scroll to **Account details** at the bottom.
 3. Make the API token:
    1. Click your profile picture (top right) > **Settings** > **API credentials** > **API tokens** > **Create token**.
    2. **Token name:** `BakeDesk deploy`.
