@@ -103,4 +103,13 @@ describe('custom-domain production build', () => {
       await rm(outDir, { recursive: true, force: true });
     }
   }, 120_000);
+  it('publishes the one verified build to Cloudflare Pages without dropping GitHub Pages', async () => {
+    const workflow = await readFile(join(root, '.github/workflows/deploy.yml'), 'utf8');
+    const cloudflare = workflow.slice(workflow.indexOf('\n  cloudflare:'));
+    expect(workflow).toContain('uses: actions/deploy-pages@v4');
+    expect(cloudflare).toContain('needs: verify');
+    expect(cloudflare).toContain("vars.CLOUDFLARE_PROJECT_NAME != ''");
+    expect(cloudflare).toContain('pages deploy dist');
+    expect(cloudflare).not.toContain('npm run build');
+  });
 });

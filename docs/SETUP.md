@@ -796,6 +796,38 @@ The domain change alone does not require replacing your Apps Script code, runnin
 
 Sources: [GitHub project-specific custom domains](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/about-custom-domains-and-github-pages), [GitHub domain and HTTPS setup](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site), [GoDaddy CNAME records](https://www.godaddy.com/help/add-a-cname-record-19236).
 
+### Moving to Cloudflare Pages (Phase 2, HOST-01)
+
+Cloudflare Pages is free with no credit card and comfortably covers this shop (500 deployments a month, 20,000 files, 100 sites). The same GitHub workflow keeps building and checking the site and keeps the version numbers (D-214); once the keys below are saved, it also sends that same build to Cloudflare. GitHub Pages keeps receiving every deployment, so switching back is one DNS change. Your shop address, sign-in, Home Screen app and customer links don't change, because `shop.annathanfarms.com` stays the address. You don't need to move your nameservers for this; that only comes in Phase 3 for `annathanfarms.com` itself.
+
+**1. Make the Cloudflare account and keys**
+1. Sign up at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up) with the free plan. Skip any "add a domain" step for now.
+2. Copy your **Account ID**: in **Workers & Pages**, it's shown on the right side (or under **Account home > the three dots next to your account > Copy account ID**).
+3. Open **My Profile > API Tokens > Create Token**, choose **Create Custom Token**, name it `BakeDesk deploy`, and give it one permission: **Account > Cloudflare Pages > Edit**. Under **Account Resources** pick your account. Create it and copy the token. Cloudflare shows it only once.
+
+**2. Save them in GitHub**
+1. Open [the repository's Actions settings](https://github.com/NateBaldwinDesign/Bakedesk/settings/secrets/actions).
+2. Under **Secrets**, add `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID` (the account ID).
+3. Under **Variables**, add `CLOUDFLARE_PROJECT_NAME` with the value `bakedesk`. This turns the Cloudflare step on. To turn it off again, delete this variable.
+4. Open **Actions > Verify and deploy > Run workflow** on `main`. When it finishes, the **cloudflare** step is green and the site is at `https://bakedesk.pages.dev`. If that name was taken, Cloudflare shows the real address under **Workers & Pages > bakedesk**.
+   **Having trouble?** "Authentication error" means the token is missing the **Cloudflare Pages > Edit** permission or the account ID is wrong.
+
+**3. Look at the preview address**
+1. Open the `pages.dev` address in Safari. Check the storefront, a good, the order form (don't send it), and an old customer order link with `/#/i/` changed to the new address.
+2. To sign in to the admin there, first add the `pages.dev` address (for example `https://bakedesk.pages.dev`) to **Google Cloud > Google Auth Platform > Clients > BakeDesk web client > Authorized JavaScript origins**, the same way as in the step above. If your Firebase Web API key has website limits, add it there too.
+3. On the preview address, only look. Don't save alert or calendar settings or send emails from there, because links in emails use the address you're on.
+
+**4. Switch the shop address (a quiet time, like the evening)**
+1. In Cloudflare, open **Workers & Pages > bakedesk > Custom domains > Set up a custom domain**, enter `shop.annathanfarms.com` and continue. Do this before changing DNS, or the address shows an error.
+2. In GoDaddy's DNS for `annathanfarms.com`, edit the `shop` CNAME record: change its value from `natebaldwindesign.github.io` to the `pages.dev` address without `https://` (for example `bakedesk.pages.dev`). Leave every other record alone.
+3. Wait until Cloudflare shows the domain as **Active** (usually minutes, at most a day). Then open `https://shop.annathanfarms.com/`, `/admin` and an old order link, and open the Home Screen app. You stay signed in, because the address is the same.
+
+**To switch back:** change the `shop` CNAME back to `natebaldwindesign.github.io`. GitHub Pages has kept getting every deployment, so it is up to date.
+
+**Owner checks:** after the switch, check the storefront, a customer order link, baker sign-in and the Home Screen app in Safari, in light and dark mode. Reload a deep admin page (for example an order) and check it opens, not a "not found" page.
+
+Sources: [Cloudflare Pages limits](https://developers.cloudflare.com/pages/platform/limits/), [Cloudflare Pages custom domains](https://developers.cloudflare.com/pages/configuration/custom-domains/), [Direct Upload from CI](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/).
+
 ### 🔧 Test drops and orders before customers see them (script 0.78.0)
 1. Paste the new shop script, run `setup` once (it adds the Test columns), then update the deployment (**Deploy > Manage deployments > Edit > New version**).
 2. In the admin, open **Drops**. Under **Test link**, tap **Make a test link**, then **Copy test link**. Keep it private; anyone with it can place test orders.

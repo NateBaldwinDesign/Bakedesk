@@ -1806,6 +1806,14 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Unchanged:** what each report counts, the Open Orders sheet, `print.css`. No script, Sheet, package or service change.
 - **Date:** 2026-12-21
 
+## D-222 The site also deploys to Cloudflare Pages from the same workflow (HOST-01, Phase 2)
+- **Context:** the plan moves hosting to Cloudflare Pages so the landing page, drop pages and blog (Phases 3 to 5) can live on their own addresses, with proper address handling. The owner OK'd the move to free Cloudflare hosting in the plan. The deploy step stays off until the owner chooses to add the Cloudflare keys, so nothing changes without their say. A Cloudflare dashboard connection was turned down because it can't use the GitHub run counter, which would break version numbers (D-214).
+- **Decision:** the Verify and deploy workflow keeps building and checking once. After `verify`, a new `cloudflare` job downloads that same `dist/` and sends it with `cloudflare/wrangler-action@v3` (`pages deploy`), creating the project on its first run. It needs the secrets `CLOUDFLARE_API_TOKEN` (Cloudflare Pages Edit only) and `CLOUDFLARE_ACCOUNT_ID`, and runs only when the repository variable `CLOUDFLARE_PROJECT_NAME` is set. No npm package is added; the action runs wrangler on GitHub's machine.
+- **Free check:** Cloudflare Pages Free has no card and allows 500 deployments a month, 20,000 files and 100 projects; we use about 30 deployments and a few hundred files ([limits](https://developers.cloudflare.com/pages/platform/limits/)). A subdomain only needs a CNAME at GoDaddy; nameservers move only when `annathanfarms.com` itself is served (Phase 3).
+- **Rollback:** GitHub Pages keeps every deployment. The `shop` CNAME pointing back at `natebaldwindesign.github.io` undoes the switch.
+- **Not changed yet:** the D-136 copied pages and `?id=` addresses stay, so both hosts serve the same build. Cloudflare serves `index.html` for unknown addresses (no top-level `404.html`), so missing pages no longer show a "not found" there. Splitting the code into separate apps waits until Phase 3 needs a second site.
+- **Date:** 2026-12-28
+
 ## D-221 Recipe method and notes live in BakeDesk; Google Docs are made only when printing or asked for (FB-11)
 - **Status:** approved by the owner on 2026-12-28 (option A: "especially if it sets things up nicely for blog posts later on"). Built in script 0.107.0.
 - **Context:** with Firestore as the main database, the only reason to make a Google Doc for every recipe was to hold its method and notes. That bloats Drive and leaves the steps where BakeDesk can't read or reuse them (for example in a future blog post).

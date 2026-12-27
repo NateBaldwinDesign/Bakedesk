@@ -1,4 +1,5 @@
-# Checks every push and pull request with `npm run verify`; deploys main to GitHub Pages.
+# Checks every push and pull request with `npm run verify`; deploys main to GitHub Pages and, once its keys are set,
+# to Cloudflare Pages (D-222). GitHub Pages stays as the fallback.
 name: Verify and deploy
 
 on:
@@ -40,6 +41,12 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+      - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_PROJECT_NAME != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: dist
+          retention-days: 1
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -54,3 +61,21 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Skipped until the repository variable CLOUDFLARE_PROJECT_NAME is set (docs/SETUP.md, "Moving to Cloudflare Pages").
+  cloudflare:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_PROJECT_NAME != ''
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: dist
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # The first run makes the project; later runs only deploy.
+          preCommands: npx wrangler pages project create ${{ vars.CLOUDFLARE_PROJECT_NAME }} --production-branch=main || true
+          command: pages deploy dist --project-name=${{ vars.CLOUDFLARE_PROJECT_NAME }} --branch=main --commit-dirty=true
