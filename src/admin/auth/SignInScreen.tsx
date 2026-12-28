@@ -15,12 +15,30 @@ interface SignInScreenProps {
   shopId: string;
   /** The OAuth client ID, or null when the site was built without one (pairing still works). */
   googleClientId: string | null;
+  /** Which admin this is: the shop admin, or the blog admin on annathanfarms.com/admin (BLOG-05). */
+  admin?: 'shop' | 'blog';
 }
+
+const ADMIN_TEXT = {
+  shop: {
+    title: 'Baker sign-in',
+    google:
+      'Click the Google button below to sign in. Use the shop’s Google account or one added in its Sheet. The button shows your name before you sign in; that only means your browser knows your Google account.',
+    back: { to: '/', label: 'Back to the storefront' },
+  },
+  blog: {
+    title: 'Blog sign-in',
+    google:
+      'Sign in to write and publish blog posts. Use the shop’s Google account or one added in its Sheet. The button shows your name before you sign in; that only means your browser knows your Google account.',
+    back: { to: '/blog', label: 'Back to the blog' },
+  },
+} as const;
 
 const codeIsValid = (code: string) => authPairRedeemPayloadSchema.shape.code.safeParse(code).success;
 
 /** The baker's sign-in (plan Section 5.2): Google for the shop's account or an added one (D-124), or a pairing code from a signed-in device. */
-export function SignInScreen({ shopId, googleClientId }: SignInScreenProps) {
+export function SignInScreen({ shopId, googleClientId, admin = 'shop' }: SignInScreenProps) {
+  const text = ADMIN_TEXT[admin];
   const [error, setError] = useState<string | null>(null);
   const online = useNetwork().online;
   // Pairing is mainly for the Home Screen app, so elsewhere it stays tucked behind a link.
@@ -48,10 +66,10 @@ export function SignInScreen({ shopId, googleClientId }: SignInScreenProps) {
   return (
     <Stack gap="lg">
       <Stack gap="xs">
-        <Title order={1}>Baker sign-in</Title>
+        <Title order={1}>{text.title}</Title>
         <Text c="dimmed">
           {googleClientId
-            ? 'Click the Google button below to sign in. Use the shop’s Google account or one added in its Sheet. The button shows your name before you sign in; that only means your browser knows your Google account.'
+            ? text.google
             : 'Use a pairing code from a device that’s already signed in.'}
         </Text>
       </Stack>
@@ -103,8 +121,8 @@ export function SignInScreen({ shopId, googleClientId }: SignInScreenProps) {
         </Stack>
       )}
 
-      <Anchor component={Link} to="/" reloadDocument size="sm">
-        Back to the storefront
+      <Anchor component={Link} to={text.back.to} reloadDocument size="sm">
+        {text.back.label}
       </Anchor>
     </Stack>
   );

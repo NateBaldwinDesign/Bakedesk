@@ -49,7 +49,7 @@ function BlogAdminGate({ shopId }: { shopId: string }) {
     return (
       <StandalonePage>
         <Suspense fallback={<BakeryLoader name="Loading sign-in" />}>
-          <SignInScreen shopId={shopId} googleClientId={GOOGLE_CLIENT_ID} />
+          <SignInScreen shopId={shopId} googleClientId={GOOGLE_CLIENT_ID} admin="blog" />
         </Suspense>
       </StandalonePage>
     );

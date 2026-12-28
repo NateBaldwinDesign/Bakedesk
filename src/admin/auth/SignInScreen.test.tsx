@@ -42,6 +42,18 @@ describe('SignInScreen', () => {
     expect(screen.getByText(/the shop’s Google account or one added in its Sheet/)).toBeInTheDocument();
   });
 
+  it('names the blog admin and leads back to the blog there (BLOG-05)', () => {
+    renderWithProviders(
+      <MemoryRouter>
+        <SignInScreen shopId={SHOP} googleClientId={CLIENT} admin="blog" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('heading', { name: 'Blog sign-in' })).toBeInTheDocument();
+    expect(screen.getByText(/write and publish blog posts/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to the blog' })).toHaveAttribute('href', '/blog');
+    expect(screen.queryByText('Back to the storefront')).not.toBeInTheDocument();
+  });
+
   it.each(['light', 'dark'] as const)('signs the owner in with Google and keeps the session (%s mode)', async (scheme) => {
     const shop = stubShop({ 'auth.login': SESSION });
     show(CLIENT, scheme);
