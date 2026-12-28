@@ -68,6 +68,14 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     steps:
+      # Wrangler builds the drop page share-preview function from `functions/`, which imports `src/logic/` (D-225).
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # Only the function's packages are needed, so skip the Chromagentic submodule check.
+      - run: npm ci --ignore-scripts
       - uses: actions/download-artifact@v4
         with:
           name: site
