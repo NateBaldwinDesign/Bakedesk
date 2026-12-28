@@ -2,11 +2,11 @@
  * Write or change a blog post (BLOG-05). Laid out like WordPress: title and web address, cover, writing, then the
  * summary and category, with Save draft and Publish at the top (BLOG-07).
  */
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useState, type ChangeEvent } from 'react';
 import { Alert, Button, Checkbox, Group, Select, Skeleton, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { IconChevronLeft, IconExternalLink } from '@tabler/icons-react';
+import { IconAlertTriangle, IconChevronLeft, IconExternalLink } from '@tabler/icons-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { AFTER_SAVE, EditPage } from '../components/EditPage';
 import { BakeryLoader } from '../components/BakeryLoader';
@@ -16,7 +16,7 @@ import { BLOG_LIMITS, blogSlugFrom, type BlogListData, type PostRecord } from '.
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { useBlogAdminContext } from './BlogAdminShell';
 import { blogAdminPaths, blogErrorText, postPagePath, savePost, uploadPostPhoto, useBlog } from './blogAdminApi';
-import { justSaved, newPostValues, postActions, postDraft, postFormValues, savedMessage, withSiteUpdate, type PostFormValues, type PostStatus } from './postForm';
+import { justSaved, newPostValues, postActions, postDraft, postFormValues, savedMessage, slugDiffers, slugFollowsTitle, withSiteUpdate, type PostFormValues, type PostStatus } from './postForm';
 import { DISCLOSURE_TEXT } from '../blog/postParts';
 import { PostCover } from './PostCover';
 
@@ -88,7 +88,21 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
   });
   const saveAs = (status: PostStatus) => form.onSubmit((values) => save.mutate({ ...values, status }));
   const categories = data.categories.map((category) => ({ value: category.blogCategoryId, label: category.name }));
-  const slugPreview = form.values.slug.trim() || blogSlugFrom(form.values.title) || 'pie-crust-tips';
+  const everPublished = Boolean(saved?.publishedAt);
+  // The web address fills in from the title until the baker changes it by hand.
+  const [slugLinked, setSlugLinked] = useState(() => slugFollowsTitle(form.values, everPublished));
+  const titleInput = form.getInputProps('title');
+  const slugInput = form.getInputProps('slug');
+  const changeTitle = (event: ChangeEvent<HTMLInputElement>) => {
+    const title = event.currentTarget.value;
+    form.setFieldValue('title', title);
+    if (slugLinked) form.setFieldValue('slug', blogSlugFrom(title));
+  };
+  const changeSlug = (event: ChangeEvent<HTMLInputElement>) => {
+    const slug = event.currentTarget.value;
+    form.setFieldValue('slug', slug);
+    setSlugLinked(slugFollowsTitle({ title: form.values.title, slug }, everPublished));
+  };
   const published = saved?.status === 'published';
 
   return (
@@ -131,16 +145,31 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
     >
       <Stack gap="section">
         <Stack gap="lg">
-          <TextInput label="Title" maxLength={BLOG_LIMITS.title} {...form.getInputProps('title')} />
-          <TextInput
-            label="Web address"
-            description={`The end of the post’s link: …/blog/${slugPreview}/. Leave it blank to make one from the title. Changing it stops old links working.`}
-            maxLength={BLOG_LIMITS.slug}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            {...form.getInputProps('slug')}
-          />
+          <TextInput label="Title" maxLength={BLOG_LIMITS.title} {...titleInput} onChange={changeTitle} />
+          <Stack gap={6}>
+            <TextInput
+              label="Web address"
+              description={
+                everPublished
+                  ? 'The end of the post’s link, after …/blog/. Changing it stops old links working.'
+                  : 'The end of the post’s link, after …/blog/. Made from the title; change it if you like.'
+              }
+              maxLength={BLOG_LIMITS.slug}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              {...slugInput}
+              onChange={changeSlug}
+            />
+            {slugDiffers(form.values) && (
+              <Group gap={6} wrap="nowrap" c={STATUS_COLOR.warning}>
+                <IconAlertTriangle size={16} aria-hidden />
+                <Text size="sm" c="inherit">
+                  The web address doesn’t match the title. That’s fine if you meant it.
+                </Text>
+              </Group>
+            )}
+          </Stack>
         </Stack>
         <Stack gap="lg">
           <PostCover

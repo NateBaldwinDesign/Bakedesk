@@ -82,12 +82,19 @@ describe('Blog admin (BLOG-05)', () => {
     renderAt('/admin/post');
     await userEvent.type(await screen.findByRole('textbox', { name: 'Title' }), 'Flaky pie crust');
     await userEvent.type(screen.getByRole('textbox', { name: 'Writing' }), 'Keep it cold.');
-    expect(screen.getByText(/…\/blog\/flaky-pie-crust\//)).toBeInTheDocument();
+    const address = screen.getByRole('textbox', { name: 'Web address' });
+    expect(address).toHaveValue('flaky-pie-crust');
+    await userEvent.clear(address);
+    await userEvent.type(address, 'pie-crust');
+    expect(screen.getByText(/doesn’t match the title/)).toBeInTheDocument();
+    // Once changed by hand, it stays put when the title changes.
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), '!');
+    expect(address).toHaveValue('pie-crust');
     await userEvent.click(screen.getByRole('checkbox', { name: 'Show the affiliate disclosure' }));
     await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
     await waitFor(() =>
       expect(sentRequests(shop).find((request) => request.action === 'blog.savePost')?.payload).toEqual({
-        post: { title: 'Flaky pie crust', slug: '', excerpt: '', blogCategoryId: '', status: 'published', body: 'Keep it cold.', coverAlt: '', disclosure: true, coverFileId: '' },
+        post: { title: 'Flaky pie crust!', slug: 'pie-crust', excerpt: '', blogCategoryId: '', status: 'published', body: 'Keep it cold.', coverAlt: '', disclosure: true, coverFileId: '' },
       }),
     );
     expect(await screen.findByText('Post published. The blog updates in about 10 minutes.')).toBeInTheDocument();

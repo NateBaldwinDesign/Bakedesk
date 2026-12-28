@@ -1,5 +1,5 @@
 /** The post editor's values and wording, kept apart from the screen so they are easy to test (BLOG-05). */
-import type { PostRecord } from '../logic/blogContracts';
+import { blogSlugFrom, type PostRecord } from '../logic/blogContracts';
 import { siteUpdateText, type SiteUpdate } from '../logic/siteDeploy';
 import type { PostDraft } from './blogAdminApi';
 
@@ -59,6 +59,17 @@ export const postDraft = (postId: string | undefined, values: PostFormValues): P
   disclosure: values.disclosure,
   coverFileId: values.coverFileId,
 });
+
+/**
+ * The web address follows the title while it still matches it, but never once the post has been published,
+ * because changing it then breaks links people already have.
+ */
+export const slugFollowsTitle = (values: Pick<PostFormValues, 'title' | 'slug'>, published: boolean) =>
+  !published && (values.slug.trim() === '' || values.slug.trim() === blogSlugFrom(values.title));
+
+/** True when the baker has typed a web address that no longer matches the title. */
+export const slugDiffers = (values: Pick<PostFormValues, 'title' | 'slug'>) =>
+  values.slug.trim() !== '' && values.title.trim() !== '' && values.slug.trim().toLowerCase() !== blogSlugFrom(values.title);
 
 /** The editor leaves an empty paragraph behind when everything is deleted. */
 export const emptyBody = (html: string) => html.replace(/<p>\s*<\/p>/g, '').trim() === '';

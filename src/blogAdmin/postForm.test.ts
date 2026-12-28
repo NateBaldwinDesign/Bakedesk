@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyBody, newPostValues, postActions, postDraft, savedMessage, withSiteUpdate } from './postForm';
+import { emptyBody, newPostValues, postActions, postDraft, savedMessage, slugDiffers, slugFollowsTitle, withSiteUpdate } from './postForm';
 
 describe('post form (BLOG-05)', () => {
   it('offers Save draft and Publish for a draft, Switch to draft and Update once published (BLOG-07)', () => {
@@ -21,5 +21,15 @@ describe('post form (BLOG-05)', () => {
     expect(postDraft(undefined, values)).toEqual({ title: 'Pie crust', slug: 'pie-crust', excerpt: '', blogCategoryId: '', status: 'draft', body: '', coverAlt: '', disclosure: false, coverFileId: '' });
     expect(postDraft('p1', { ...values, body: '<p>Cold butter.</p>' })).toMatchObject({ postId: 'p1', body: '<p>Cold butter.</p>' });
     expect(emptyBody('<p> </p><p></p>')).toBe(true);
+  });
+
+  it('lets the web address follow the title until it is changed by hand, and never once published', () => {
+    expect(slugFollowsTitle({ title: 'Pie crust', slug: '' }, false)).toBe(true);
+    expect(slugFollowsTitle({ title: 'Pie crust', slug: 'pie-crust' }, false)).toBe(true);
+    expect(slugFollowsTitle({ title: 'Pie crust', slug: 'crust' }, false)).toBe(false);
+    expect(slugFollowsTitle({ title: 'Pie crust', slug: 'pie-crust' }, true)).toBe(false);
+    expect(slugDiffers({ title: 'Pie crust', slug: 'crust' })).toBe(true);
+    expect(slugDiffers({ title: 'Pie crust', slug: 'Pie-Crust' })).toBe(false);
+    expect(slugDiffers({ title: 'Pie crust', slug: '' })).toBe(false);
   });
 });
