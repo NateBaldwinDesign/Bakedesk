@@ -1955,3 +1955,16 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Cost ($0, D-065):** Pages Functions requests count toward the Workers free plan, 100,000 requests a day; requests that don't run a function (every other page and file) stay free and unlimited ([Pages Functions pricing](https://developers.cloudflare.com/pages/functions/pricing/), [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/)). Only drop page visits run it. No credit card, package or new account; the existing deploy token covers it.
 - **Unchanged:** the app page itself, the GitHub Pages fallback (no previews there), the shop script.
 - **Date:** 2026-12-27
+
+## D-226 The landing page is part of the shop app for now (SITE-04, Phase 3)
+- **Status:** owner approved (2026-12-28): "Option A for now", the proposed sections, and "take visitors straight to an open drop".
+- **Context:** `annathanfarms.com` needs a front page that points to the open or coming drop and the farmstand. The blog (Phase 4) will later live on the same address.
+- **Decision:**
+  - The landing page is a page of the existing storefront (`Storefront` with `page="landing"`), built only from the storefront's own parts: the farmstand strip, `StoreHeader`, `StoreHero` (always the shop's own hero), the coming-drop section with a **See the drop** button (or the "Now taking orders" box while a drop is open), a short menu of 6 goods (featured first) with **See everything**, About, and the footer. No new design.
+  - The same build answers both addresses. On `annathanfarms.com` (and `www`) the home page is the landing page; every other address there (drop pages, the farmstand, admin, order links) moves to the same address on `shop.annathanfarms.com`, so carts, sign-in and saved menus stay on one site. Its links go to the shop.
+  - While a drop is open, visitors to `annathanfarms.com` go straight to the shop (`redirectToOpenDrop`).
+  - `shop.annathanfarms.com/landing` shows the landing page on the shop's own address, so the owner can check it before the domain moves (SITE-05). It never redirects.
+  - Site switches live in `site.config.json` (`shopOrigin`, `landingHosts`, `redirectToOpenDrop`, `landingMenuPreview`), checked by `src/siteConfig.ts`; a missing or misspelled setting fails the tests. `shopHomeShowsOpenDrop` from the plan waits until it's needed: the shop home already shows the open drop.
+- **Owner requirement for Phase 4:** when the blog moves `annathanfarms.com` to its own Astro site, that site must share this front-end code: the same sections, hero, header, footer, components and styles (and the shop theme), not copies or look-alikes. Plan the Astro work around importing these parts.
+- **Cost:** $0. No package, service or shop script change.
+- **Date:** 2026-12-28

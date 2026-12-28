@@ -1,0 +1,23 @@
+import type { PublicGood } from './logic/storefrontContracts';
+import type { SiteConfig } from './siteConfig';
+
+/** True on the landing page's own address (annathanfarms.com), where `/` is the landing page (SITE-04). */
+export const isLandingHost = (hostname: string, site: SiteConfig) => site.landingHosts.includes(hostname.toLowerCase());
+
+/**
+ * On the landing host, every address other than the landing page itself (drop pages, the farmstand, admin, order
+ * links) moves to the same address on the shop, so carts, sign-in and saved menus stay on one site (SITE-04).
+ */
+export function landingRedirect(
+  where: { hostname: string; pathname: string; search: string; hash: string },
+  site: SiteConfig,
+): string | null {
+  if (!isLandingHost(where.hostname, site)) return null;
+  if (where.pathname === '/' && !where.hash.startsWith('#/')) return null;
+  return `${site.shopOrigin}${where.pathname}${where.search}${where.hash}`;
+}
+
+/** The landing page's menu preview: the baker's featured goods first, then the rest in menu order. */
+export function landingPreview(goods: readonly PublicGood[], count: number): PublicGood[] {
+  return [...goods.filter((good) => good.featured), ...goods.filter((good) => !good.featured)].slice(0, count);
+}

@@ -9,10 +9,13 @@ import { StandalonePage } from './components/StandalonePage';
 import { BakeryLoader, StorefrontLoader } from './components/BakeryLoader';
 import { pageTitle } from './siteBrand';
 import { loadGoogleTag } from './analytics';
+import { isLandingHost, landingRedirect } from './landing';
+import { leaveFor } from './leave';
+import { SITE } from './siteConfig';
 
 function Loading() {
   const { pathname, hash } = useLocation();
-  if ((pathname === '/' && orderTokenFromHash(hash) === null) || pathname === '/farmstand' || pathname.startsWith('/drops/')) return <StorefrontLoader />;
+  if ((pathname === '/' && orderTokenFromHash(hash) === null) || pathname === '/farmstand' || pathname === '/landing' || pathname.startsWith('/drops/')) return <StorefrontLoader />;
   return <BakeryLoader fullScreen name="Loading" />;
 }
 
@@ -70,10 +73,14 @@ function NotFound() {
 const StorefrontScreen = lazy(async () => ({ default: (await import('./storefront/StorefrontScreen')).StorefrontScreen }));
 const InvoiceScreen = lazy(async () => ({ default: (await import('./invoice/InvoiceScreen')).InvoiceScreen }));
 
-/** The home page is the storefront, or a customer's order page when the address ends in `#/i/CODE` (D-136). */
+/**
+ * The home page is the storefront, or a customer's order page when the address ends in `#/i/CODE` (D-136). On the
+ * landing address (annathanfarms.com) it is the landing page (SITE-04).
+ */
 export function HomeScreen() {
   const token = orderTokenFromHash(useLocation().hash);
-  return <Suspense fallback={<Loading />}>{token === null ? <StorefrontScreen /> : <InvoiceScreen token={token} />}</Suspense>;
+  const page = isLandingHost(window.location.hostname, SITE) ? 'landing' : 'home';
+  return <Suspense fallback={<Loading />}>{token === null ? <StorefrontScreen page={page} /> : <InvoiceScreen token={token} />}</Suspense>;
 }
 
 /** Keeps the browser tab title in step with the page: the shop's on customer pages, the admin's on admin pages. */
@@ -104,6 +111,15 @@ export const routes: RouteObject[] = [
         element: (
           <Suspense fallback={<Loading />}>
             <StorefrontScreen page="farmstand" />
+          </Suspense>
+        ),
+      },
+      {
+        // A preview of the landing page on the shop's own address, before annathanfarms.com points here (SITE-04).
+        path: 'landing',
+        element: (
+          <Suspense fallback={<Loading />}>
+            <StorefrontScreen page="landing" />
           </Suspense>
         ),
       },
@@ -216,9 +232,12 @@ export const routes: RouteObject[] = [
 
 /**
  * Clean addresses (D-136). The build writes a page for each address in `routePaths.ts`, since GitHub Pages can't send
- * unknown addresses to the app. Old `#/` links are swapped for their clean form first, without a reload.
+ * unknown addresses to the app. Old `#/` links are swapped for their clean form first, without a reload. On the
+ * landing address, any other page moves to the shop (SITE-04).
  */
 export function createAppRouter() {
+  const away = landingRedirect(window.location, SITE);
+  if (away !== null) leaveFor(away);
   captureTestLink();
   const next = upgradeHashAddress(window.location.hash);
   if (next !== null) window.history.replaceState(null, '', `${import.meta.env.BASE_URL.replace(/\/$/, '')}${next}`);

@@ -4,6 +4,7 @@
  */
 export const ROUTE_PATHS = [
   'farmstand',
+  'landing',
   'request',
   'admin',
   'admin/drops',

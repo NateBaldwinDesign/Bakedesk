@@ -850,6 +850,8 @@ Cloudflare Pages is free with no credit card and comfortably covers this shop (5
 
 **Share previews (SITE-03):** on Cloudflare, drop page links show the drop's name, photo and dates when pasted into Messages, Instagram or Facebook. There's nothing to set up. To check one, paste a drop page link into Messages, or into [Facebook's Sharing Debugger](https://developers.facebook.com/tools/debug/) (tap **Scrape Again** after changing a drop). A new or changed drop can take up to 5 minutes to show, and Facebook and Instagram may keep an old card for a while. The GitHub Pages fallback shows the plain card.
 
+**Landing page (SITE-04):** the same site also serves the landing page for `annathanfarms.com`. Until that address points to Cloudflare, preview it at `shop.annathanfarms.com/landing`. Its settings are in `site.config.json` in the project folder: `redirectToOpenDrop` (`true` sends visitors to the shop while a drop is open), `landingMenuPreview` (how many goods it shows), `shopOrigin` (the shop's address) and `landingHosts` (the addresses that show the landing page). Change one, commit, and the site updates with the next deploy.
+
 **To switch back:** change the `shop` CNAME back to `natebaldwindesign.github.io`. GitHub Pages has kept getting every deployment, so it is up to date.
 
 **Owner checks:** after the switch, check the storefront, a customer order link, baker sign-in and the Home Screen app in Safari, in light and dark mode. Reload a deep admin page (for example an order) and check it opens, not a "not found" page.

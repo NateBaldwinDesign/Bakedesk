@@ -14,6 +14,9 @@ import { RequestBar } from './RequestBar';
 import { writeSessionJson } from '../storage';
 import { saveStorefrontCopy } from './storefrontApi';
 import classes from './Storefront.module.css';
+import { leaveFor } from '../leave';
+
+vi.mock('../leave', () => ({ leaveFor: vi.fn() }));
 
 const SHOP = `AKfycb${'s'.repeat(60)}`;
 const LONG = 'Extraordinarily '.repeat(12).trim();
@@ -135,6 +138,11 @@ const show = (
         <Route path="/" element={<Storefront shopId={SHOP} fallbackName="BakeDesk" />} />
         <Route path="/farmstand" element={<Storefront shopId={SHOP} fallbackName="BakeDesk" page="farmstand" />} />
         <Route path="/drops/:slug" element={<Storefront shopId={SHOP} fallbackName="BakeDesk" page="drop" />} />
+        <Route path="/landing" element={<Storefront shopId={SHOP} fallbackName="BakeDesk" page="landing" />} />
+        <Route
+          path="/on-landing-host"
+          element={<Storefront shopId={SHOP} fallbackName="BakeDesk" page="landing" shopOrigin="https://shop.example.com" openDropRedirect="https://shop.example.com/" />}
+        />
       </Routes>
     </MemoryRouter>,
     options,
@@ -2096,5 +2104,85 @@ describe('Google Analytics events (D-206)', () => {
     instagram.addEventListener('click', (event) => event.preventDefault());
     await userEvent.click(instagram);
     expect(named('social_click')).toEqual([{ event: 'social_click', link_label: 'Instagram', link_url: 'https://instagram.com/crumb' }]);
+  });
+});
+
+describe('Landing page (SITE-04)', () => {
+  const landingShop = (): StorefrontData => {
+    const data = fullShop();
+    data.goods = [
+      ...data.goods,
+      ...['Rye', 'Bagels', 'Scones', 'Brownies', 'Biscotti'].map((name, index) => good({ goodId: `x${index}`, name, categoryId: 'c1' })),
+    ];
+    data.farmstand = { openUntil: '', notice: null, location: '', photoUrl: '', items: [] };
+    return data;
+  };
+  const upcoming = (): PublicDrop => ({
+    dropId: 'd1', name: 'Holiday pies', message: '', state: 'upcoming', opensOn: '2026-12-10', closesOn: '2026-12-15', pickupDate: '2026-12-20',
+    goods: [good({ goodId: 'p1', name: 'Pecan pie', price: 2600 })], photoUrl: '', featured: [], theme: null, hideFarmstand: false, slug: 'holiday-pies-2026',
+  });
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('shows the shop hero, the coming drop, a short menu and About (%s mode)', async (colorScheme, accent) => {
+    const data = landingShop();
+    data.drops = [upcoming()];
+    show(data, { colorScheme, accent }, {}, '/landing');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Small-batch bakes' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    const drop = screen.getByRole('region', { name: 'Holiday pies' });
+    expect(within(drop).getByRole('link', { name: 'See the drop' })).toHaveAttribute('href', '/drops/holiday-pies-2026');
+    const menu = screen.getByRole('region', { name: 'Menu' });
+    const goods = within(menu).getAllByRole('link').filter((link) => link.getAttribute('href')?.includes('good='));
+    expect(goods).toHaveLength(6);
+    expect(goods[0]).toHaveTextContent('Chocolate Chip');
+    expect(within(menu).getByText(LONG)).toBeInTheDocument();
+    expect(within(menu).queryByText('Biscotti')).toBeNull();
+    expect(within(menu).getByRole('link', { name: 'See everything' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('region', { name: 'About' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Farmstand' })).toHaveTextContent('closed');
+    expect(within(screen.getByRole('status', { name: 'Farmstand' })).getByRole('link')).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('region', { name: 'Farmstand' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'FAQ' })).toBeNull();
+  });
+
+  it('links to the shop from the landing address', async () => {
+    const data = landingShop();
+    data.drops = [upcoming()];
+    show(data, {}, {}, '/on-landing-host');
+    const menu = await screen.findByRole('region', { name: 'Menu' });
+    expect(within(menu).getByRole('link', { name: /Chocolate Chip/ })).toHaveAttribute('href', 'https://shop.example.com/?good=g1');
+    expect(within(menu).getByRole('link', { name: 'See everything' })).toHaveAttribute('href', 'https://shop.example.com/');
+    expect(screen.getByRole('link', { name: 'See the drop' })).toHaveAttribute('href', 'https://shop.example.com/drops/holiday-pies-2026');
+    expect(within(screen.getByRole('region', { name: 'Holiday pies' })).getByRole('link', { name: /Pecan pie/ })).toHaveAttribute(
+      'href',
+      'https://shop.example.com/?good=p1&drop=d1',
+    );
+    expect(leaveFor).not.toHaveBeenCalled();
+  });
+
+  it('sends visitors on the landing address straight to the shop while a drop is open', async () => {
+    const data = landingShop();
+    data.drops = [{ ...upcoming(), state: 'open' }];
+    show(data, {}, {}, '/on-landing-host');
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledWith('https://shop.example.com/'));
+    expect(screen.queryByRole('region', { name: 'Menu' })).toBeNull();
+  });
+
+  it('shows an open drop with a way to it, and the farmstand page, in the preview', async () => {
+    const data = landingShop();
+    data.drops = [{ ...upcoming(), state: 'open' }];
+    show(data, {}, {}, '/landing');
+    const callout = await screen.findByRole('region', { name: 'Holiday pies is taking orders' });
+    expect(within(callout).getByRole('link', { name: 'See the drop' })).toHaveAttribute('href', '/drops/holiday-pies-2026');
+    expect(within(screen.getByRole('status', { name: 'Farmstand' })).getByRole('link')).toHaveAttribute('href', '/farmstand');
+    expect(leaveFor).not.toHaveBeenCalled();
+  });
+
+  it('leaves out the menu when the shop has no goods', async () => {
+    show(emptyShop(), {}, {}, '/landing');
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Menu' })).toBeNull();
   });
 });

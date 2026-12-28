@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { AspectRatio, Badge, Button, Card, Image, Stack, Text } from '@mantine/core';
 import { Link, useLocation, useSearchParams, type To } from 'react-router';
 import type { PublicGood } from '../logic/storefrontContracts';
@@ -92,22 +92,28 @@ export function GoodCard({
 /** Marks a side panel opened from the page, so closing it can simply go back (and the phone's back gesture closes it). */
 export const SHEET_STATE = { sheet: true } as const;
 
+/** Set on the landing page: the shop's address (empty on the shop itself), so its links open the shop (SITE-04). */
+export const ShopLinkOrigin = createContext<string | null>(null);
+
 /**
  * Links that open a good's side panel on the storefront (`?good=ID`), keeping the menu's search and filters.
  * Drop goods carry their drop (`&drop=ID`); farmstand goods carry `&farmstand=1` for view-only details.
  */
 export function useGoodLink() {
   const [params] = useSearchParams();
+  const shopOrigin = useContext(ShopLinkOrigin);
   // The farmstand page and drop pages keep their own address, so closing a good stays there (SITE-01, SITE-02).
   const here = useLocation().pathname;
   const pathname = here === '/farmstand' || here.startsWith('/drops/') ? here : '/';
   return (goodId: string, dropId?: string, inPersonOnly = false): To => {
-    const next = new URLSearchParams(params);
+    // The landing page opens goods on the shop itself, without its own search and filters (SITE-04).
+    const next = new URLSearchParams(shopOrigin === null ? params : undefined);
     next.set('good', goodId);
     if (dropId) next.set('drop', dropId);
     else next.delete('drop');
     if (inPersonOnly) next.set('farmstand', '1');
     else next.delete('farmstand');
+    if (shopOrigin !== null) return `${shopOrigin}/?${next.toString()}`;
     return { pathname, search: `?${next.toString()}` };
   };
 }

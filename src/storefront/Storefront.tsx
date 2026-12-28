@@ -31,7 +31,10 @@ import { addToCart, addToDropCart } from './cart';
 import { cartAnalytics } from './cartAnalytics';
 import { analyticsItem, track, trackEcommerce } from '../analytics';
 import { unitPrice } from '../logic/totals';
-import { GoodCard, useGoodLink } from './GoodCard';
+import { GoodCard, ShopLinkOrigin, useGoodLink } from './GoodCard';
+import { landingPreview } from '../landing';
+import { leaveFor } from '../leave';
+import { SITE } from '../siteConfig';
 import { iconKindOf } from './goodLabels';
 import type { GoodChoice } from './GoodSheet';
 import { bookedOrders, goodAction, type GoodAction } from './goodAction';
@@ -151,7 +154,18 @@ function Prose({ children, lead = false }: { children: string; lead?: boolean })
  * Tapping it jumps down to the farmstand on this page (`here`), or opens the farmstand page while a drop is open
  * (`page`, SITE-01). It links nowhere while an open drop hides the farmstand (SF-DROP-FARMSTAND-01).
  */
-function FarmstandBanner({ open, notice, link }: { open: boolean; notice: FarmstandNotice | null; link: 'here' | 'page' | null }) {
+function FarmstandBanner({
+  open,
+  notice,
+  link,
+  pageTo = '/farmstand',
+}: {
+  open: boolean;
+  notice: FarmstandNotice | null;
+  link: 'here' | 'page' | null;
+  /** Where `page` goes: the landing page sends it to wherever the farmstand is on the shop (SITE-04). */
+  pageTo?: string;
+}) {
   const content = (
     <>
       {notice ? (
@@ -166,7 +180,7 @@ function FarmstandBanner({ open, notice, link }: { open: boolean; notice: Farmst
     <div className={classes.strip} data-open={open} data-notice={notice ? true : undefined} role="status" aria-label="Farmstand">
       <div className={classes.inner}>
         {link === 'page' ? (
-          <UnstyledButton component={Link} to="/farmstand" className={classes.stripButton}>
+          <UnstyledButton component={Link} to={pageTo} className={classes.stripButton}>
             {content}
           </UnstyledButton>
         ) : link === 'here' ? (
@@ -213,7 +227,7 @@ function DropGoods({
 }
 
 /** An upcoming drop (DR-01): what's coming and when, under the shop's own hero. Its goods open but can't be ordered yet. */
-function UpcomingDrop({ drop, categories }: { drop: PublicDrop; categories: StorefrontData['categories'] }) {
+function UpcomingDrop({ drop, categories, seeDrop }: { drop: PublicDrop; categories: StorefrontData['categories']; seeDrop?: string }) {
   const goodLink = useGoodLink();
   return (
     <Section id={SECTION_IDS.drop} title={drop.name} eyebrow="Coming soon">
@@ -221,6 +235,13 @@ function UpcomingDrop({ drop, categories }: { drop: PublicDrop; categories: Stor
         {dropDates(drop)}
       </Text>
       {drop.message && <Prose lead>{drop.message}</Prose>}
+      {seeDrop !== undefined && (
+        <Group>
+          <Button component={Link} to={seeDrop}>
+            See the drop
+          </Button>
+        </Group>
+      )}
       {drop.goods.length > 0 && (
         <Box className={classes.goodGrid}>
           {drop.goods.map((good) => (
@@ -233,7 +254,7 @@ function UpcomingDrop({ drop, categories }: { drop: PublicDrop; categories: Stor
 }
 
 /** On the farmstand page, the way back to the open drop (SITE-01). */
-function DropCallout({ drop }: { drop: PublicDrop }) {
+function DropCallout({ drop, to = '/' }: { drop: PublicDrop; to?: string }) {
   const title = `${drop.name} is taking orders`;
   return (
     <Section title={title} eyebrow="Now taking orders">
@@ -241,7 +262,7 @@ function DropCallout({ drop }: { drop: PublicDrop }) {
         {dropDates(drop)}
       </Text>
       <Group>
-        <Button component={Link} to="/">
+        <Button component={Link} to={to}>
           See the drop
         </Button>
       </Group>
@@ -307,6 +328,48 @@ function Menu({
           </Box>
         </Stack>
       ))}
+    </Section>
+  );
+}
+
+function AboutSection({ shop }: { shop: StorefrontData['shop'] }) {
+  return (
+    <Section id={SECTION_IDS.about} title="About" eyebrow="Our story">
+      <div className={shop.aboutImageUrl ? classes.about : undefined}>
+        {shop.aboutImageUrl && <Image src={shop.aboutImageUrl} alt="" radius="lg" loading="lazy" />}
+        <div className={classes.readable}>
+          <Prose lead>{shop.aboutText}</Prose>
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+/** The landing page's short menu: a few goods, each opening on the shop, and the way to the whole menu (SITE-04). */
+function MenuPreview({
+  goods,
+  categories,
+  actions,
+  menuTo,
+}: {
+  goods: readonly PublicGood[];
+  categories: StorefrontData['categories'];
+  actions: ReadonlyMap<string, GoodAction>;
+  menuTo: string;
+}) {
+  const goodLink = useGoodLink();
+  return (
+    <Section id={SECTION_IDS.menu} title="Menu" eyebrow="Everything we bake">
+      <Box className={classes.goodGrid}>
+        {goods.map((good) => (
+          <GoodCard key={good.goodId} good={good} iconKind={iconKindOf(good, categories)} action={actions.get(good.goodId)} to={goodLink(good.goodId)} />
+        ))}
+      </Box>
+      <Group>
+        <Button component={Link} to={menuTo} variant="light">
+          See everything
+        </Button>
+      </Group>
     </Section>
   );
 }
@@ -546,9 +609,27 @@ function useTrackViewItem(data: StorefrontData | undefined, shown: { goodId: str
  * The storefront's content (plan Section 10.1). Sections with nothing to show are hidden. `page="farmstand"` is the
  * farmstand's own page while a drop is open (SITE-01); at any other time it sends visitors to the home page.
  */
-export function Storefront({ shopId, fallbackName, page = 'home' }: { shopId: string; fallbackName: string; page?: 'home' | 'farmstand' | 'drop' }) {
+export function Storefront({
+  shopId,
+  fallbackName,
+  page = 'home',
+  shopOrigin = '',
+  openDropRedirect = null,
+}: {
+  shopId: string;
+  fallbackName: string;
+  page?: 'home' | 'farmstand' | 'drop' | 'landing';
+  /** The landing page's links go to the shop at this address; empty while it's previewed on the shop itself (SITE-04). */
+  shopOrigin?: string;
+  /** While a drop is open, the landing page sends visitors here instead (SITE-04). */
+  openDropRedirect?: string | null;
+}) {
   const slug = useParams().slug ?? '';
   const { data, error, isPending, refetch, isFetching, liveChecked } = useStorefront(shopId, undefined, page === 'drop' ? slug : null);
+  const leaving = page === 'landing' && openDropRedirect !== null && data?.drops?.[0]?.state === 'open' ? openDropRedirect : null;
+  useEffect(() => {
+    if (leaving !== null) leaveFor(leaving);
+  }, [leaving]);
   const { online } = useNetwork();
   const [cart, setCart] = useCart(shopId);
   const [dropCart, setDropCart] = useCart(shopId, 'drop');
@@ -738,6 +819,61 @@ export function Storefront({ shopId, fallbackName, page = 'home' }: { shopId: st
     );
   }
 
+  if (page === 'landing') {
+    if (leaving !== null) return <StorefrontLoader />;
+    const preview = sections.menu ? landingPreview(data.goods, SITE.landingMenuPreview) : [];
+    const dropTo = (shown: PublicDrop) => `${shopOrigin}${shown.slug ? `/drops/${shown.slug}` : '/'}`;
+    const landingDecor = new Set<DecorKey>();
+    if (preview.length > 0) landingDecor.add('menu');
+    if (upcomingDrop) landingDecor.add('drop');
+    if (hasAbout) landingDecor.add('about');
+    const landingJumps = [
+      { id: SECTION_IDS.drop, label: 'Coming soon', show: upcomingDrop !== undefined },
+      { id: SECTION_IDS.menu, label: 'Menu', show: preview.length > 0 },
+      { id: SECTION_IDS.about, label: 'About', show: hasAbout },
+    ].filter((jump) => jump.show);
+    const landingBands = [
+      (hasNotices || openDrop !== undefined || upcomingDrop !== undefined) && (
+        <div key="top" className={classes.sections}>
+          {notices}
+          {openDrop && <DropCallout drop={openDrop} to={dropTo(openDrop)} />}
+          {upcomingDrop && <UpcomingDrop drop={upcomingDrop} categories={data.categories} seeDrop={dropTo(upcomingDrop)} />}
+        </div>
+      ),
+      preview.length > 0 && (
+        <MenuPreview key="menu" goods={preview} categories={data.categories} actions={actions} menuTo={`${shopOrigin}/`} />
+      ),
+      hasAbout && <AboutSection key="about" shop={shop} />,
+    ].filter((section) => section !== false);
+    return (
+      <ShopLinkOrigin.Provider value={shopOrigin}>
+        <DecorSides.Provider value={decorSides(landingDecor)}>
+          {data.farmstand !== null && (
+            <FarmstandBanner
+              open={farmstandOpen}
+              notice={farmstandNotice}
+              link={farmstand !== null || standPage ? 'page' : null}
+              pageTo={`${shopOrigin}${standPage ? '/farmstand' : '/'}`}
+            />
+          )}
+          <StoreHeader name={shop.name} {...brandOf(shop)} links={landingJumps} />
+          <StoreHero
+            shop={shop}
+            ordering={data.ordering}
+            menuId={preview.length > 0 ? SECTION_IDS.menu : undefined}
+            aboutId={hasAbout ? SECTION_IDS.about : undefined}
+          />
+          {landingBands.map((section, index) => (
+            <Band key={section.key} raised={index % 2 === 0} separator>
+              {section}
+            </Band>
+          ))}
+          <StorefrontFooter name={shop.name} band raised={landingBands.length % 2 === 0} contact={hasContact ? shop : undefined} details={shop.businessDetails} />
+        </DecorSides.Provider>
+      </ShopLinkOrigin.Provider>
+    );
+  }
+
   if (page === 'farmstand' && openDrop && farmstandSection) {
     return (
       <DecorSides.Provider value={decorSides(new Set<DecorKey>(['farmstand']))}>
@@ -789,16 +925,7 @@ export function Storefront({ shopId, fallbackName, page = 'home' }: { shopId: st
       </Fragment>
     ),
     farmstandSection,
-    hasAbout && (
-      <Section key="about" id={SECTION_IDS.about} title="About" eyebrow="Our story">
-        <div className={shop.aboutImageUrl ? classes.about : undefined}>
-          {shop.aboutImageUrl && <Image src={shop.aboutImageUrl} alt="" radius="lg" loading="lazy" />}
-          <div className={classes.readable}>
-            <Prose lead>{shop.aboutText}</Prose>
-          </div>
-        </div>
-      </Section>
-    ),
+    hasAbout && <AboutSection key="about" shop={shop} />,
     shop.reviewsOn && <Reviews key="reviews" shopId={shopId} reviews={data.reviews} />,
     hasGallery && <Gallery key="gallery" photos={data.gallery} />,
     hasPolicies && (
