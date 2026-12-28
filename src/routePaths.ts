@@ -3,6 +3,7 @@
  * GitHub Pages serves them as real pages (D-136). `src/routes.test.tsx` fails if this list and the routes drift apart.
  */
 export const ROUTE_PATHS = [
+  'farmstand',
   'request',
   'admin',
   'admin/drops',

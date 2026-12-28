@@ -39,17 +39,20 @@ export function StoreHero({
   ordering,
   menuId,
   aboutId,
+  facts: factsOn = true,
 }: {
   shop: StorefrontData['shop'];
   ordering: StorefrontData['ordering'];
   /** Section ids the buttons jump to; left out when that section is hidden. */
   menuId?: string;
   aboutId?: string;
+  /** Off on the farmstand page, where the ordering facts don't apply (SITE-01). */
+  facts?: boolean;
 }) {
   const tagline = shop.tagline.trim();
   const heroText = shop.heroText.trim();
   const eyebrow = shop.heroEyebrow.trim() || (tagline ? shop.name : '');
-  const facts = heroFacts(shop, ordering);
+  const facts = factsOn ? heroFacts(shop, ordering) : [];
   const heroIcons = shownHeroIcons(null, shop.heroIcons);
   const logoShape = shop.coverUrl && shop.logoUrl ? shop.heroLogoShape : null;
   return (

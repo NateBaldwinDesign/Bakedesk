@@ -37,6 +37,15 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **FB-11** Sheet writes off, Firestore is the main database; docs, glossary and owner iPhone check. Recipe part ✅ done in scripts 0.107.0 and 0.107.1 (D-221): method and notes live in BakeDesk, and Google Docs are made only when printing or asked for. Still open: owner iPhone check after `switchShopToFirestore`; optional Make Google Doc for order reports.
 - **HOST-01** Phase 2: deploy to Cloudflare Pages too (D-222). Workflow job done and live: every deploy also goes to `https://bakedesk.pages.dev`; owner checked it on 2026-12-27. **Done 2026-12-27:** the `shop` CNAME points at `bakedesk.pages.dev`, and `shop.annathanfarms.com` is served by Cloudflare. GitHub Pages still deploys as the fallback (change the CNAME back to `natebaldwindesign.github.io` to undo).
 
+### Phase 3: landing page and drop pages
+Customer-facing changes launch only between drops. The nameservers move only after the landing page is built (owner, 2026-12-27).
+
+- **SITE-01** ✅ Done (D-223): while a drop is open, the home page shows only the drop and the farmstand gets its own `/farmstand` page; the strip opens it. Replaces SF-LAYOUT-01. Human check: on iPhone in light and dark mode, with a test drop open, tap the strip, open a farmstand good, and use **See the drop**.
+- **SITE-02** Drop addresses: each drop gets a short name (slug) and its own `/drops/{slug}` page, which stays up after the drop ends with an "ended" note. Schema change (Sheet and Firestore).
+- **SITE-03** Share previews: a free Cloudflare Pages Function fills in each drop page's title, picture and description for link previews.
+- **SITE-04** Landing page for `annathanfarms.com`, pointing to the open drop and the farmstand, with a small site settings file.
+- **SITE-05** SETUP steps to move the nameservers to Cloudflare and serve `annathanfarms.com` (only once SITE-04 is ready).
+
 ## Done
 
 ### FB-PHASE-1A A faster admin: change checks, order page copies, device-made IDs, queued photos, emails left ✅ Done
@@ -103,7 +112,7 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **Human check:** on desktop and a 390 px iPhone in light/dark mode and with larger text, check full-height left photos, rounded left corners, missing photos and long names; confirm every control remains usable without sideways scrolling.
 - **Dependencies:** none.
 
-### SF-LAYOUT-01 About between a drop's menu and the Farmstand - done
+### SF-LAYOUT-01 About between a drop's menu and the Farmstand - done (replaced by SITE-01, D-223)
 - **Goal:** customers can tell the drop's menu from the Farmstand.
 - **Skills:** storefront-and-invoice, mantine-ui, release-and-report.
 - **Files:** `src/storefront/Storefront.tsx`, `decor.tsx` and their tests.

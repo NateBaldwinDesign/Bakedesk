@@ -12,7 +12,7 @@ import { loadGoogleTag } from './analytics';
 
 function Loading() {
   const { pathname, hash } = useLocation();
-  if (pathname === '/' && orderTokenFromHash(hash) === null) return <StorefrontLoader />;
+  if ((pathname === '/' && orderTokenFromHash(hash) === null) || pathname === '/farmstand') return <StorefrontLoader />;
   return <BakeryLoader fullScreen name="Loading" />;
 }
 
@@ -99,6 +99,14 @@ export const routes: RouteObject[] = [
     ErrorBoundary: RouteError,
     children: [
       { index: true, Component: HomeScreen },
+      {
+        path: 'farmstand',
+        element: (
+          <Suspense fallback={<Loading />}>
+            <StorefrontScreen page="farmstand" />
+          </Suspense>
+        ),
+      },
       { path: 'request', lazy: async () => ({ Component: (await import('./storefront/RequestScreen')).RequestScreen }) },
       {
         path: 'admin',

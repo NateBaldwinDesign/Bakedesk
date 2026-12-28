@@ -1806,6 +1806,17 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Unchanged:** what each report counts, the Open Orders sheet, `print.css`. No script, Sheet, package or service change.
 - **Date:** 2026-12-21
 
+## D-223 While a drop is open, the farmstand has its own page (SITE-01, Phase 3)
+- **Status:** approved by the owner on 2026-12-27 (Phase 3 question 1, which changes K4).
+- **Context:** with a drop open, the storefront showed the drop's menu and the Farmstand on one long page, separated only by About (SF-LAYOUT-01). Customers could still mix them up, and the plan gives drops and the farmstand separate pages.
+- **Decision:**
+  - While a drop is open and doesn't hide the farmstand, the home page shows only the drop. The farmstand moves to `/farmstand`, and the top strip opens that page (K4).
+  - The farmstand page has the shop's hero without the ordering facts, any notices, a "Now taking orders" box naming the drop with a **See the drop** button, and the Farmstand section. Opening a farmstand good keeps the customer on that page.
+  - With no drop open, or a drop that hides the farmstand, `/farmstand` sends the customer to the home page, and the home page is unchanged. SF-LAYOUT-01's About move is removed.
+  - `/farmstand` is added to the copied pages (D-136) so it also works on GitHub Pages.
+- **Unchanged:** the shop script, Settings, what can be ordered and how.
+- **Date:** 2026-12-28
+
 ## D-222 The site also deploys to Cloudflare Pages from the same workflow (HOST-01, Phase 2)
 - **Context:** the plan moves hosting to Cloudflare Pages so the landing page, drop pages and blog (Phases 3 to 5) can live on their own addresses, with proper address handling. The owner OK'd the move to free Cloudflare hosting in the plan. The deploy step stays off until the owner chooses to add the Cloudflare keys, so nothing changes without their say. A Cloudflare dashboard connection was turned down because it can't use the GitHub run counter, which would break version numbers (D-214).
 - **Decision:** the Verify and deploy workflow keeps building and checking once. After `verify`, a new `cloudflare` job downloads that same `dist/` and sends it with `cloudflare/wrangler-action@v3` (`pages deploy`), creating the project on its first run. It needs the secrets `CLOUDFLARE_API_TOKEN` (Cloudflare Pages Edit only) and `CLOUDFLARE_ACCOUNT_ID`, and runs only when the repository variable `CLOUDFLARE_PROJECT_NAME` is set. No npm package is added; the action runs wrangler on GitHub's machine.

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { AspectRatio, Badge, Button, Card, Image, Stack, Text } from '@mantine/core';
-import { Link, useSearchParams, type To } from 'react-router';
+import { Link, useLocation, useSearchParams, type To } from 'react-router';
 import type { PublicGood } from '../logic/storefrontContracts';
 import type { GoodAction } from './goodAction';
 import { STATUS_COLOR } from '../theme/shopTheme';
@@ -98,6 +98,8 @@ export const SHEET_STATE = { sheet: true } as const;
  */
 export function useGoodLink() {
   const [params] = useSearchParams();
+  // The farmstand page keeps its own address, so closing a good stays there (SITE-01).
+  const pathname = useLocation().pathname === '/farmstand' ? '/farmstand' : '/';
   return (goodId: string, dropId?: string, inPersonOnly = false): To => {
     const next = new URLSearchParams(params);
     next.set('good', goodId);
@@ -105,6 +107,6 @@ export function useGoodLink() {
     else next.delete('drop');
     if (inPersonOnly) next.set('farmstand', '1');
     else next.delete('farmstand');
-    return { pathname: '/', search: `?${next.toString()}` };
+    return { pathname, search: `?${next.toString()}` };
   };
 }

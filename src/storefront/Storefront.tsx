@@ -20,7 +20,7 @@ import { useNetwork } from '@mantine/hooks';
 import { IconBuildingStore } from '@tabler/icons-react';
 import { farmstandBannerText, farmstandNoticeBannerText, type FarmstandNotice } from '../logic/farmstandStatus';
 import { FarmstandNoticeIcon } from '../components/FarmstandNoticeIcon';
-import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
 import type { PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
@@ -50,7 +50,7 @@ import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
 import { usePreloadStorefrontCode } from './usePreloadStorefrontCode';
 import { BakeryLoader, StorefrontLoader } from '../components/BakeryLoader';
 import { useFarmstandOpen } from './useFarmstandOpen';
-import { aboutBeforeFarmstand, DecorSides, decorSides, SectionIcon, Separator, useDecorParallax, type DecorKey } from './decor';
+import { DecorSides, decorSides, SectionIcon, Separator, useDecorParallax, type DecorKey } from './decor';
 
 const GoodSheet = lazy(() => import('./GoodSheet').then((module) => ({ default: module.GoodSheet })));
 const FarmstandBody = lazy(() => import('./Farmstand'));
@@ -148,9 +148,10 @@ function Prose({ children, lead = false }: { children: string; lead?: boolean })
 /**
  * The farmstand banner (K4, BANNER-02, D-157): a strip across the very top of the page that scrolls away with it
  * (D-098) and only says whether the farmstand is open, and why it's closed while a closed notice is on (FS-NOTICE-01).
- * Tapping it jumps down to the farmstand, unless an open drop hides the farmstand section (SF-DROP-FARMSTAND-01).
+ * Tapping it jumps down to the farmstand on this page (`here`), or opens the farmstand page while a drop is open
+ * (`page`, SITE-01). It links nowhere while an open drop hides the farmstand (SF-DROP-FARMSTAND-01).
  */
-function FarmstandBanner({ open, notice, linked }: { open: boolean; notice: FarmstandNotice | null; linked: boolean }) {
+function FarmstandBanner({ open, notice, link }: { open: boolean; notice: FarmstandNotice | null; link: 'here' | 'page' | null }) {
   const content = (
     <>
       {notice ? (
@@ -164,7 +165,11 @@ function FarmstandBanner({ open, notice, linked }: { open: boolean; notice: Farm
   return (
     <div className={classes.strip} data-open={open} data-notice={notice ? true : undefined} role="status" aria-label="Farmstand">
       <div className={classes.inner}>
-        {linked ? (
+        {link === 'page' ? (
+          <UnstyledButton component={Link} to="/farmstand" className={classes.stripButton}>
+            {content}
+          </UnstyledButton>
+        ) : link === 'here' ? (
           <UnstyledButton className={classes.stripButton} onClick={() => jumpTo(SECTION_IDS.farmstand)}>
             {content}
           </UnstyledButton>
@@ -223,6 +228,23 @@ function UpcomingDrop({ drop, categories }: { drop: PublicDrop; categories: Stor
           ))}
         </Box>
       )}
+    </Section>
+  );
+}
+
+/** On the farmstand page, the way back to the open drop (SITE-01). */
+function DropCallout({ drop }: { drop: PublicDrop }) {
+  const title = `${drop.name} is taking orders`;
+  return (
+    <Section title={title} eyebrow="Now taking orders">
+      <Text fw={600} className={classes.wrap}>
+        {dropDates(drop)}
+      </Text>
+      <Group>
+        <Button component={Link} to="/">
+          See the drop
+        </Button>
+      </Group>
     </Section>
   );
 }
@@ -518,8 +540,11 @@ function useTrackViewItem(data: StorefrontData | undefined, shown: { goodId: str
   }, [viewed]);
 }
 
-/** The storefront's content (plan Section 10.1). Sections with nothing to show are hidden. */
-export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackName: string }) {
+/**
+ * The storefront's content (plan Section 10.1). Sections with nothing to show are hidden. `page="farmstand"` is the
+ * farmstand's own page while a drop is open (SITE-01); at any other time it sends visitors to the home page.
+ */
+export function Storefront({ shopId, fallbackName, page = 'home' }: { shopId: string; fallbackName: string; page?: 'home' | 'farmstand' }) {
   const { data, error, isPending, refetch, isFetching } = useStorefront(shopId);
   const { online } = useNetwork();
   const [cart, setCart] = useCart(shopId);
@@ -564,10 +589,10 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   // One drop at a time (DR-01). While it is open, it takes over the page's Featured items and Menu.
   const drop = data.drops?.[0];
   const openDrop = drop?.state === 'open' ? drop : undefined;
-  const farmstand = openDrop?.hideFarmstand ? null : data.farmstand;
-  // While a drop is open, About sits between its menu and the Farmstand so the two menus aren't confused (SF-LAYOUT-01).
-  const aboutFirst = openDrop !== undefined && farmstand !== null;
-  const ordered = <T,>(items: T[], keyOf: (item: T) => string) => (aboutFirst ? aboutBeforeFarmstand(items, keyOf) : items);
+  // While a drop is open, the home page shows only the drop; the farmstand has its own page (SITE-01, K4).
+  const standPage = openDrop !== undefined && !openDrop.hideFarmstand && data.farmstand !== null;
+  if (page === 'farmstand' && !standPage) return <Navigate to="/" replace />;
+  const farmstand = page === 'farmstand' || !openDrop ? data.farmstand : null;
   const upcomingDrop = drop?.state === 'upcoming' && sections.upcomingDrop ? drop : undefined;
   const featured = !sections.featured
     ? []
@@ -585,7 +610,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   const actions = new Map(data.goods.map((good) => [good.goodId, goodAction(good, data.ordering, booked)]));
   // The baker's email and phone stay off the public page (D-130); only social links show.
   const hasContact = shop.socialLinks.length > 0;
-  const jumps = ordered([
+  const jumps = [
     { id: SECTION_IDS.drop, label: 'Coming soon', show: upcomingDrop !== undefined },
     { id: SECTION_IDS.featured, label: 'Featured items', show: featured.length > 0 },
     { id: SECTION_IDS.menu, label: 'Menu', show: menuShown && menuCount > 0 },
@@ -594,7 +619,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
     { id: SECTION_IDS.reviews, label: 'Reviews', show: shop.reviewsOn && data.reviews.length > 0 },
     { id: SECTION_IDS.faq, label: 'FAQ', show: hasFaq },
     { id: SECTION_IDS.contact, label: 'Contact', show: hasContact },
-  ].filter((jump) => jump.show), (jump) => jump.id);
+  ].filter((jump) => jump.show);
 
   const testMode = data.testMode === true;
   const hasNotices = !online || shop.paused || testMode || testLinkGone;
@@ -642,6 +667,62 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
     </Section>
   );
 
+  const notices = (
+    <>
+      <TestModeNotice testMode={testMode} />
+      {!online && (
+        <Alert color={STATUS_COLOR.warning} title="You’re offline" role="status">
+          This is the menu from your last visit. It may have changed.
+        </Alert>
+      )}
+      {shop.paused && (
+        <Alert color={STATUS_COLOR.info} title="Not taking orders right now" role="status">
+          You can still look at the menu and message the baker about any good.
+        </Alert>
+      )}
+    </>
+  );
+  const farmstandSection = farmstand !== null && (
+    <Section
+      key="farmstand"
+      id={SECTION_IDS.farmstand}
+      title="Farmstand"
+      eyebrow="First come, first served"
+      photo={
+        farmstand.photoUrl ? (
+          <img src={photoAtWidth(farmstand.photoUrl, PHOTO_WIDTH.thumb)} alt="" loading="lazy" className={classes.farmstandPhoto} />
+        ) : undefined
+      }
+    >
+      <Suspense fallback={null}>
+        <FarmstandBody farmstand={farmstand} open={farmstandOpen} notice={farmstandNotice} categories={data.categories} tags={data.tags} />
+      </Suspense>
+    </Section>
+  );
+  const requestBar = (
+    <RequestBar data={data} cart={cart} onCartChange={setCart} dropCart={dropCart} onDropCartChange={setDropCart} />
+  );
+
+  if (page === 'farmstand' && openDrop && farmstandSection) {
+    return (
+      <DecorSides.Provider value={decorSides(new Set<DecorKey>(['farmstand']))}>
+        <FarmstandBanner open={farmstandOpen} notice={farmstandNotice} link="here" />
+        <StoreHeader name={shop.name} {...brandOf(shop)} links={[]} />
+        <StoreHero shop={shop} ordering={data.ordering} facts={false} />
+        <Band raised separator>
+          <div className={classes.sections}>
+            {notices}
+            <DropCallout drop={openDrop} />
+          </div>
+        </Band>
+        <Band separator>{farmstandSection}</Band>
+        {requestBar}
+        {goodSheet}
+        <StorefrontFooter name={shop.name} band raised contact={hasContact ? shop : undefined} details={shop.businessDetails} />
+      </DecorSides.Provider>
+    );
+  }
+
   const shownDecor = new Set<DecorKey>();
   if (menuShown) shownDecor.add('menu');
   if (farmstand) shownDecor.add('farmstand');
@@ -653,20 +734,10 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
   if (hasFaq) shownDecor.add('faq');
   if (hasCta) shownDecor.add('cta');
 
-  const bands = ordered([
+  const bands = [
     (hasNotices || upcomingDrop || featuredGoods) && (
       <div key="top" className={classes.sections}>
-        <TestModeNotice testMode={testMode} />
-        {!online && (
-          <Alert color={STATUS_COLOR.warning} title="You’re offline" role="status">
-            This is the menu from your last visit. It may have changed.
-          </Alert>
-        )}
-        {shop.paused && (
-          <Alert color={STATUS_COLOR.info} title="Not taking orders right now" role="status">
-            You can still look at the menu and message the baker about any good.
-          </Alert>
-        )}
+        {notices}
         {upcomingDrop && <UpcomingDrop drop={upcomingDrop} categories={data.categories} />}
         {featuredGoods}
       </div>
@@ -682,27 +753,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
             : emptyMenu('The menu is being baked. Check back soon.')}
       </Fragment>
     ),
-    farmstand !== null && (
-      <Section
-        key="farmstand"
-        id={SECTION_IDS.farmstand}
-        title="Farmstand"
-        eyebrow="First come, first served"
-        photo={
-          farmstand.photoUrl ? (
-            <img src={photoAtWidth(farmstand.photoUrl, PHOTO_WIDTH.thumb)} alt="" loading="lazy" className={classes.farmstandPhoto} />
-          ) : undefined
-        }
-      >
-        <Suspense fallback={null}>
-          <FarmstandBody
-            farmstand={farmstand}
-            open={farmstandOpen}
-            notice={farmstandNotice}
-            categories={data.categories} tags={data.tags} />
-        </Suspense>
-      </Section>
-    ),
+    farmstandSection,
     hasAbout && (
       <Section key="about" id={SECTION_IDS.about} title="About" eyebrow="Our story">
         <div className={shop.aboutImageUrl ? classes.about : undefined}>
@@ -739,11 +790,13 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
       </Section>
     ),
     hasCta && <ContactPanel key="cta" shopId={shopId} shop={shop} />,
-  ].filter((section) => section !== false), (section) => String(section.key));
+  ].filter((section) => section !== false);
 
   return (
-    <DecorSides.Provider value={decorSides(shownDecor, aboutFirst)}>
-      {data.farmstand !== null && <FarmstandBanner open={farmstandOpen} notice={farmstandNotice} linked={farmstand !== null} />}
+    <DecorSides.Provider value={decorSides(shownDecor)}>
+      {data.farmstand !== null && (
+        <FarmstandBanner open={farmstandOpen} notice={farmstandNotice} link={farmstand !== null ? 'here' : standPage ? 'page' : null} />
+      )}
       <StoreHeader
         name={shop.name}
         {...brandOf(shop)}
@@ -774,7 +827,7 @@ export function Storefront({ shopId, fallbackName }: { shopId: string; fallbackN
           {section}
         </Band>
       ))}
-      <RequestBar data={data} cart={cart} onCartChange={setCart} dropCart={dropCart} onDropCartChange={setDropCart} />
+      {requestBar}
       {goodSheet}
       <StorefrontFooter name={shop.name} band raised={bands.length % 2 === 0} contact={hasContact ? shop : undefined} details={shop.businessDetails} />
     </DecorSides.Provider>

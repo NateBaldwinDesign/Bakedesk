@@ -1,5 +1,11 @@
 # Changelog
 
+## Site update: the farmstand gets its own page while a drop is open (SITE-01)
+
+- **While a drop is open, the home page shows only the drop (D-223).** The farmstand moves to its own page, `/farmstand`. The strip at the top ("Farmstand is currently open!") now opens that page instead of scrolling down. The farmstand page has a short "Now taking orders" box with a **See the drop** button back to the drop.
+- With no drop open, nothing changes: the farmstand stays on the home page. If a drop hides the farmstand, the strip doesn't link anywhere, as before.
+- No shop script change.
+
 ## Shop script 0.107.1 (BakeDesk is the only place recipes are written)
 
 - **The Copy from Google Doc button is gone (D-221).** Recipes are written only in BakeDesk, and Docs are only made from them. Instead, run `copyRecipesFromDocs` once from the editor to bring in the steps from your existing Docs. It leaves out the ingredients, fills only goods with no method or notes yet, and doesn't change the Docs.

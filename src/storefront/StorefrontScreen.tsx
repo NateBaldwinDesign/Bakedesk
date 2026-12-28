@@ -3,12 +3,12 @@ import { NotSetUp } from '../components/NotSetUp';
 import { StandalonePage } from '../components/StandalonePage';
 import { Band, Storefront, StorefrontFooter } from './Storefront';
 
-/** The customer storefront, the site's home page (plan Section 10.1). */
-export function StorefrontScreen() {
+/** The customer storefront, the site's home page (plan Section 10.1), or the farmstand's own page (SITE-01). */
+export function StorefrontScreen({ page = 'home' }: { page?: 'home' | 'farmstand' }) {
   return (
     <StandalonePage wide>
       {SHOP_ID ? (
-        <Storefront shopId={SHOP_ID} fallbackName={APP_NAME} />
+        <Storefront shopId={SHOP_ID} fallbackName={APP_NAME} page={page} />
       ) : (
         <>
           <Band>
