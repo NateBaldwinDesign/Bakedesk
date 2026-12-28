@@ -105,8 +105,9 @@ export default defineConfig({
         // The large app icons are only read when the app is installed, so they aren't kept for offline use.
         globIgnores: ['script/**', '*/**/index.html', 'icons/icon-512*.png'],
         navigateFallback: 'index.html',
-        // The shop script files are for the baker to open and copy, not app pages.
-        navigateFallbackDenylist: [/\/script\//],
+        // The shop script files are for the baker to open and copy, not app pages. The blog is its own plain
+        // pages (BLOG-01), so the app never stands in for them.
+        navigateFallbackDenylist: [/\/script\//, /\/blog(\/|$)/],
         runtimeCaching: [
           {
             urlPattern: ({ url }) =>

@@ -49,7 +49,7 @@ Customer-facing changes launch only between drops. The nameservers move only aft
 ### Phase 4: blog (D-227)
 No new packages. The blog uses the shop's own parts. Ads stay off until Phase 5.
 
-- **BLOG-01** Pre-render check: turn the shop's header, hero and footer into a finished `/blog/` page at build time, in light and dark mode, and confirm it looks the same as the storefront and keeps the shop's size limits. Stop and show the owner.
+- **BLOG-01** Pre-render check: turn the shop's header, hero and footer into a finished `/blog/` page at build time, in light and dark mode, and confirm it looks the same as the storefront and keeps the shop's size limits. Stop and show the owner. *Built 2026-12-28, waiting for the owner's look:* `tools/build-blog.ts` runs after `vite build`, reads the published menu, renders `src/blog/BlogHome.tsx` through `ShopThemeProvider` with `react-dom/server`, and writes `dist/blog/index.html` plus its stylesheet and fonts. No JavaScript for readers; light and dark follow the reader's saved choice. The page's stylesheet is the full Mantine set, about 41 KB compressed (no JavaScript budget applies); trim later if needed. A missing menu skips the page instead of stopping the deploy.
 - **BLOG-02** Post and category records: `posts/{id}` and `categories/{id}` in Firestore with Zod shapes, rules (only the owner writes), backup to the Sheet, and a public "published posts" copy.
 - **BLOG-03** Blog pages: `/blog`, `/blog/{post}`, `/blog/category/{slug}`, author page; reserved, hidden ad spaces (D-227); newest posts on the landing page.
 - **BLOG-04** Search and sharing: Article and Recipe structured data, share previews, `sitemap.xml`, `rss.xml`, `robots.txt`; `/blog` and these files never redirect to the shop.

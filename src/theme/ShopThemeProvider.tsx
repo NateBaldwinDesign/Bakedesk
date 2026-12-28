@@ -28,6 +28,8 @@ export function saveShopTheme(shopId: string, theme: ShopTheme): void {
   listeners.forEach((listener) => listener());
 }
 
+const noServerCopy = () => undefined;
+
 const dropCacheKey = (shopId: string) => `drop-theme:${shopId}`;
 const dropThemes = new Map<string, ShopTheme>();
 
@@ -105,8 +107,9 @@ interface ShopThemeProviderProps {
 
 /** The app's only MantineProvider (plan Section 14.1). */
 export function ShopThemeProvider({ children, shopTheme, shopId, forceColorScheme }: ShopThemeProviderProps) {
-  const saved = useSyncExternalStore(subscribeToSaves, () => (shopId ? savedThemes.get(shopId) : undefined));
-  const dropTheme = useSyncExternalStore(subscribeToSaves, () => (shopId ? dropThemes.get(shopId) : undefined));
+  // Pre-rendered blog pages (BLOG-01) have no device copies, so the server sees none.
+  const saved = useSyncExternalStore(subscribeToSaves, () => (shopId ? savedThemes.get(shopId) : undefined), noServerCopy);
+  const dropTheme = useSyncExternalStore(subscribeToSaves, () => (shopId ? dropThemes.get(shopId) : undefined), noServerCopy);
   const active = useMemo(() => dropTheme ?? resolveShopTheme(shopTheme ?? saved, shopId), [dropTheme, shopTheme, saved, shopId]);
 
   useEffect(() => {

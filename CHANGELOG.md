@@ -1,5 +1,10 @@
 # Changelog
 
+## Site update: the first blog page (BLOG-01)
+
+- **`annathanfarms.com/blog/` now shows a simple blog front page (D-227).** It uses your shop's header, hero, colors and footer, and says stories are on their way. It's a plain, fast page: no app loading, and light or dark follows each reader's choice.
+- It's rebuilt every time the site deploys, from your published menu. No shop script change and nothing to set up.
+
 ## Site update: the landing page (SITE-04)
 
 - **There's now a landing page for `annathanfarms.com` (D-226).** It shows your shop's hero, the coming drop with a **See the drop** button, the farmstand strip, a short menu (6 goods, featured first) with **See everything**, About, the Gallery and the footer. Everything on it opens the shop.

@@ -10,7 +10,7 @@
   "scripts": {
     "postinstall": "node tools/ensure-submodules.mjs",
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && tsx tools/build-blog.ts",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
