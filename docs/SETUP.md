@@ -848,6 +848,8 @@ Cloudflare Pages is free with no credit card and comfortably covers this shop (5
 2. In GoDaddy's DNS for `annathanfarms.com`, edit the `shop` CNAME record: change its value from `natebaldwindesign.github.io` to the `pages.dev` address without `https://` (for example `bakedesk.pages.dev`). Leave every other record alone.
 3. Wait until Cloudflare shows the domain as **Active** (usually minutes, at most a day). Then open `https://shop.annathanfarms.com/`, `/admin` and an old order link, and open the Home Screen app. You stay signed in, because the address is the same.
 
+**Share previews (SITE-03):** on Cloudflare, drop page links show the drop's name, photo and dates when pasted into Messages, Instagram or Facebook. There's nothing to set up. To check one, paste a drop page link into Messages, or into [Facebook's Sharing Debugger](https://developers.facebook.com/tools/debug/) (tap **Scrape Again** after changing a drop). A new or changed drop can take up to 5 minutes to show, and Facebook and Instagram may keep an old card for a while. The GitHub Pages fallback shows the plain card.
+
 **To switch back:** change the `shop` CNAME back to `natebaldwindesign.github.io`. GitHub Pages has kept getting every deployment, so it is up to date.
 
 **Owner checks:** after the switch, check the storefront, a customer order link, baker sign-in and the Home Screen app in Safari, in light and dark mode. Reload a deep admin page (for example an order) and check it opens, not a "not found" page.

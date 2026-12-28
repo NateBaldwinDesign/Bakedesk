@@ -56,7 +56,7 @@ docs/             BUILD_PLAN.md, spec/, DECISIONS.md, BACKLOG.md, GLOSSARY.md, S
 - `MantineProvider` is rendered only by `src/theme/ShopThemeProvider.tsx`.
 - `src/api/` may use only `@mantine/store` from Mantine.
 - `storefront/` and `invoice/` never import from `admin/`.
-- `fetch` only in `src/api/client.ts`; `localStorage` and `sessionStorage` only in `src/storage.ts`.
+- `fetch` only in `src/api/client.ts` (and the share-preview function in `functions/`, D-225); `localStorage` and `sessionStorage` only in `src/storage.ts`.
 - Google services (`SpreadsheetApp`, `LockService`, ...) only in `apps-script/src/Google.ts`.
 - `dayjs` only in `src/components/dates/`.
 - The shop script is the authority: the browser may compute prices and availability for display, but the script recomputes and validates every write. Never trust a price, date, status or quantity from a client.

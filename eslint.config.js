@@ -99,7 +99,7 @@ export default tseslint.config(
     plugins: { 'react-hooks': reactHooks },
     rules: reactHooks.configs.flat.recommended.rules,
   },
-  { files: ['src/logic/**'], rules: { 'no-restricted-imports': restrictedImports({ logic: true }) } },
+  { files: ['src/logic/**', 'functions/**'], rules: { 'no-restricted-imports': restrictedImports({ logic: true }) } },
   { files: ['src/logic/theme.ts', 'src/logic/theme.test.ts'], rules: { 'no-restricted-imports': restrictedImports({ logic: true, colorEngine: true }) } },
   {
     files: ['apps-script/src/**'],
@@ -116,6 +116,8 @@ export default tseslint.config(
   { files: ['src/components/dates/**'], rules: { 'no-restricted-imports': restrictedImports({ dayjs: true }) } },
   { files: ['src/storage.ts'], rules: restrictedGlobals({ storage: true }) },
   { files: ['src/api/client.ts'], rules: restrictedGlobals({ network: true }) },
+  // The drop page share-preview function reads the published menu at Cloudflare's edge (SITE-03, D-225).
+  { files: ['functions/**'], ignores: ['**/*.test.ts'], rules: restrictedGlobals({ network: true }) },
   { files: ['**/*.test.{ts,tsx}', 'tests/**'], rules: restrictedGlobals({ storage: true, network: true }) },
   {
     files: ['tools/**', 'vite.config.ts', '*.config.{js,cjs,ts}'],

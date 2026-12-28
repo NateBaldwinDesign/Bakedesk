@@ -8,6 +8,7 @@ import { ROUTE_PATHS } from './src/routePaths.ts';
 import { routePages } from './tools/route-pages.ts';
 import { deploymentVersion } from './tools/deployment-version.ts';
 import { STOREFRONT_TITLE, pageTitle } from './src/siteBrand.ts';
+import { isFirebaseProjectId } from './src/logic/publishedMenu.ts';
 
 const chromagentic = fileURLToPath(new URL('./vendor/chromagentic/src/index.ts', import.meta.url));
 const themeModule = fileURLToPath(new URL('./src/logic/theme.ts', import.meta.url));
@@ -18,6 +19,9 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
   displayName: string;
 };
 const { light, dark } = DEFAULT_SHOP_THEME.roles;
+/** Named in the page so the drop page share-preview function can find the published menu (SITE-03). */
+const projectSetting = process.env.VITE_FIREBASE_PROJECT_ID?.trim() ?? '';
+const firebaseProject = isFirebaseProjectId(projectSetting) ? projectSetting : '';
 
 /** Fills the %BD_*% placeholders in index.html from package.json and the generated default theme. */
 const htmlValues = (): Plugin => ({
@@ -27,7 +31,8 @@ const htmlValues = (): Plugin => ({
       .replaceAll('%BD_APP_NAME%', pkg.displayName)
       .replaceAll('%BD_STOREFRONT_TITLE%', STOREFRONT_TITLE)
       .replaceAll('%BD_LIGHT_BACKGROUND%', light.background)
-      .replaceAll('%BD_DARK_BACKGROUND%', dark.background),
+      .replaceAll('%BD_DARK_BACKGROUND%', dark.background)
+      .replaceAll('%BD_FIREBASE_PROJECT%', firebaseProject),
 });
 
 /**
@@ -125,7 +130,7 @@ export default defineConfig({
         test: {
           name: 'logic',
           environment: 'node',
-          include: ['src/logic/**/*.test.ts', 'apps-script/**/*.test.ts', 'tools/**/*.test.ts'],
+          include: ['src/logic/**/*.test.ts', 'apps-script/**/*.test.ts', 'tools/**/*.test.ts', 'functions/**/*.test.ts'],
         },
       },
       {

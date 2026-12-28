@@ -1,5 +1,10 @@
 # Changelog
 
+## Site update: drop links show the drop when shared (SITE-03)
+
+- **A drop page link now shows the drop's name, photo and dates when you paste it into Messages, Instagram or Facebook (D-225).** Before, every link showed the same plain "Order from Annathan Farms" card. Ended drops say "This drop has ended" in the preview.
+- This runs on Cloudflare, free. Nothing to set up and no shop script change. A new drop's preview appears within about 5 minutes of the menu updating.
+
 ## Shop script 0.108.1 (ended drop pages look like drop pages)
 
 - **An ended drop's page now uses the same design as the drop page (SITE-02, D-224).** Same hero with the photo beside the words, the drop's own colors, and the drop's goods underneath. Customers can look at the goods but can't order them. The hero says **This drop has ended**, gives the pickup date, and links to the current drop and the shop.
