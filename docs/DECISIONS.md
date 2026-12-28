@@ -2088,3 +2088,16 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 ## D-238: Reload once when an update replaced a piece of the app (UPDATE-04)
 - **Context:** Each deploy gives the app's pieces new file names. A page opened before an update (or during one) can ask for a piece by its old name and fail with "Failed to fetch dynamically imported module". The owner saw this on the blog admin right after a Publish.
 - **Decision:** `RouteError` checks the message (`src/pwa/missingPiece.ts`, with Chrome, Safari and Firefox wording). For a missing piece it shows "Loading the latest version" and reloads once, remembering the time in this tab's sessionStorage. Another failure within a minute shows the normal error page, so it can never loop.
+
+## D-239: Blog admin navigation, shared Settings screens and blog updates from Brand and Appearance (BLOG-16)
+- **Context:** The owner asked for the blog admin to navigate like the shop admin (side menu, phone tab bar), for About the author, Brand and Appearance as Settings cards, for fewer segmented controls, and for the same logo and icons as the shop admin.
+- **Decision:**
+  - The blog admin reuses the shop admin's frame styles (`AdminShell.module.css`, `SideNav.module.css`) with its own tabs: Posts (`/admin`, also active while writing a post), Categories and Settings. The side menu is its own chunk so `NavLink` stays out of the first load.
+  - `SettingsLinkCard` moved to `src/components/` and is shared by both Settings pages. `BackToMore` goes up one level (`..`), so it returns to `/admin/more` in the shop admin and `/admin/settings` in the blog admin.
+  - Brand and Appearance in the blog admin are the shop's own screens (not copies), lazily loaded at `/admin/settings/brand` and `/admin/settings/appearance`. `useAdminContext` moved to `src/admin/shell/adminContext.ts` so they don't pull the shop admin frame in. The blog admin keeps their instant saves going (resumes the save list on open and when back online) and shows the unsent-changes button in its header.
+  - The shop script rebuilds the blog after `settings.save` and the logo, header logo, hero and Our story photo actions when a setting the blog shows changed and at least one post is published (`withShopSiteUpdate` in `Blog.ts`). The keys: `business_name`, `tagline`, `hero_text`, `hero_eyebrow`, `hero_icons`, `hero_logo_on`, `hero_logo_shape`, `logo_file_id`, `logo_mask`, `cover_file_id`, `about_text`, `about_image_file_id`, every `header_*` key, `accent_color`, `tint_color`, `secondary_color`, `background_light`, `background_dark`, `card_contrast`, `exact_buttons_light` and `exact_buttons_dark`. Contact details, links, policies and ordering rules aren't on the blog, so they don't. The reply gets an optional `siteUpdate`; a failed or switched-off update never fails the save.
+  - The photo Shape picker is a `Chip.Group` (an option picker, plan Section 14), not a segmented control.
+  - `index.html` names the favicon with `%BASE_URL%`, so pages under `/admin/` no longer ask for `/admin/icons/favicon.png`. The Home Screen icons were already shared.
+- **Risk:** several Brand or Appearance changes in a row start several blog updates; the deploy workflow cancels the older run (`cancel-in-progress`), so the last one wins and the extra runs cost only a few free minutes.
+- **Cost:** $0.
+- **Date:** 2026-12-29

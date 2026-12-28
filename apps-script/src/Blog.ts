@@ -303,6 +303,35 @@ function withSiteUpdate(env: ShopEnv, data: BlogListData, rebuild: boolean): Blo
   return rebuild ? { ...data, siteUpdate: startSiteDeploy(env) } : data;
 }
 
+/**
+ * The Settings the blog's pages show (BLOG-16): the shop name, the hero and Our story words and photos, the logos and
+ * header, and the colors. Contact details, policies and ordering rules aren't on the blog.
+ */
+const BLOG_SETTINGS =
+  /^(business_name|tagline|hero_(text|eyebrow|icons|logo_on|logo_shape)|logo_file_id|logo_mask|cover_file_id|about_text|about_image_file_id|header_.+|accent_color|tint_color|secondary_color|background_(light|dark)|card_contrast|exact_buttons_(light|dark))$/;
+
+/** Whether a Settings change reaches the blog's pages. */
+function blogSettingsChanged(before: Record<string, string>, after: Record<string, string>): boolean {
+  return Object.keys({ ...before, ...after }).some((key) => BLOG_SETTINGS.test(key) && (before[key] ?? '').trim() !== (after[key] ?? '').trim());
+}
+
+/**
+ * Runs a Settings save, then rebuilds the blog when the save changed something its pages show and a post is published
+ * (BLOG-16): the blog's pages have the shop's name, story, logo and colors built in. Never fails the save.
+ */
+export function withShopSiteUpdate<T extends object>(env: ShopEnv, save: () => T): T & { siteUpdate?: SiteUpdate } {
+  const before = readSettings(env);
+  const data = save();
+  try {
+    if (!blogSettingsChanged(before, readSettings(env))) return data;
+    if (!env.tabs.headers('Posts') || !readPosts(env).some((post) => post.status === 'published')) return data;
+  } catch (error) {
+    env.logError(`Checking whether the blog needs updating failed: ${error instanceof Error ? error.message : String(error)}`);
+    return data;
+  }
+  return { ...data, siteUpdate: startSiteDeploy(env) };
+}
+
 /** Never throws: the save already worked, and the baker can try again with Update the blog. */
 function startSiteDeploy(env: ShopEnv): SiteUpdate {
   try {

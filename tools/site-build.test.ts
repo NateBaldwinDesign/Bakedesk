@@ -65,6 +65,8 @@ describe('custom-domain production build', () => {
         expect(links[0]![0], path).toContain('href="/icons/apple-touch-icon-180.png"');
         expect(links[0]![0], path).toContain('sizes="180x180"');
         expect(links[0]![0], path).toContain('type="image/png"');
+        // A full path, so pages under /admin/ don't ask for /admin/icons/favicon.png (BLOG-16).
+        expect(page, path).toContain('<link rel="icon" type="image/png" href="/icons/favicon.png" />');
       }
       const icon = decodePng(await readFile(join(outDir, 'icons/apple-touch-icon-180.png')));
       expect([icon.width, icon.height]).toEqual([180, 180]);

@@ -3,30 +3,36 @@
  * shop admin. It uses the same Google sign-in, but this address keeps its own sign-in.
  */
 import { lazy, Suspense, useEffect } from 'react';
-import { AppShell, Button, Group, Text } from '@mantine/core';
+import { AppShell, Button, Image, Text, UnstyledButton } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { IconWorld } from '@tabler/icons-react';
-import { Outlet, useOutletContext } from 'react-router';
+import { Link, Outlet, useLocation, useOutletContext } from 'react-router';
 import { ApiError, ping } from '../api/client';
 import { GOOGLE_CLIENT_ID, SHOP_ID } from '../config';
 import { checkSession } from '../admin/auth/authApi';
 import { useSessionToken } from '../admin/auth/session';
-import { useShopSettings } from '../admin/settings/settingsApi';
+import { logoUrl, useShopSettings } from '../admin/settings/settingsApi';
+import { useIsWideScreen } from '../admin/shell/useIsWideScreen';
+import type { AdminContext } from '../admin/shell/adminContext';
 import { useScrollToTop } from '../admin/shell/useScrollToTop';
 import { NotSetUp } from '../components/NotSetUp';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { StandalonePage } from '../components/StandalonePage';
 import { BakeryLoader } from '../components/BakeryLoader';
+import { useShopIcon } from '../components/useShopIcon';
 import { saveShopTheme } from '../theme/ShopThemeProvider';
 import { pointAtBlogAdminManifest } from './blogAdminApp';
-import classes from './BlogAdminShell.module.css';
+import classes from '../admin/shell/AdminShell.module.css';
+import { BLOG_ADMIN_TABS, isBlogTabActive } from './blogAdminTabs';
 
 const SignInScreen = lazy(() => import('../admin/auth/SignInScreen').then((module) => ({ default: module.SignInScreen })));
+// Only wide screens need it, and it keeps Mantine's NavLink out of the first load.
+const BlogSideNav = lazy(() => import('./BlogSideNav').then((module) => ({ default: module.BlogSideNav })));
+const BlogSaveStatus = lazy(() => import('./BlogSaveStatus').then((module) => ({ default: module.BlogSaveStatus })));
 const AdminModals = lazy(() => import('../admin/shell/AdminModals').then((module) => ({ default: module.AdminModals })));
 
-export interface BlogAdminContext {
-  shopId: string;
-}
+/** The same as the shop admin's, so the shop's Brand and Appearance screens work here (BLOG-16). */
+export type BlogAdminContext = AdminContext;
 
 export const useBlogAdminContext = () => useOutletContext<BlogAdminContext>();
 
@@ -64,6 +70,33 @@ function BlogAdminGate({ shopId }: { shopId: string }) {
   );
 }
 
+/** The floating pill of tabs on phones, like the shop admin's. */
+function PhoneTabs() {
+  const { pathname } = useLocation();
+  return (
+    <nav aria-label="Main" className={classes.tabs}>
+      {BLOG_ADMIN_TABS.map((tab) => (
+        <UnstyledButton
+          key={tab.to}
+          component={Link}
+          to={tab.to}
+          aria-current={isBlogTabActive(tab.to, pathname) ? 'page' : undefined}
+          className={classes.tab}
+        >
+          <span className={classes.tabIcon}>
+            <tab.Icon aria-hidden size={24} stroke={1.75} />
+          </span>
+          <span>{tab.label}</span>
+        </UnstyledButton>
+      ))}
+    </nav>
+  );
+}
+
+/**
+ * The same frame as the shop admin (BLOG-16): the logo and name on top, side navigation on wide screens with the page
+ * in a rounded panel beside it, and a floating pill of tabs on phones.
+ */
 function BlogAdminFrame({ shopId, token }: { shopId: string; token: string }) {
   // A refused token is cleared by adminCall, which brings back the sign-in screen. Offline, the frame stays.
   useQuery({
@@ -73,28 +106,81 @@ function BlogAdminFrame({ shopId, token }: { shopId: string; token: string }) {
     staleTime: 5 * 60_000,
   });
   const shop = useQuery({ queryKey: ['ping', shopId], queryFn: ({ signal }) => ping(shopId, { signal }), staleTime: 5 * 60_000 });
-  const savedTheme = useShopSettings(shopId).data?.theme;
+  const settings = useShopSettings(shopId);
+  const savedTheme = settings.data?.theme;
   useEffect(() => {
     if (savedTheme) saveShopTheme(shopId, savedTheme);
   }, [shopId, savedTheme]);
-  const shopName = shop.data?.data.shopName || 'Your shop';
+  const logo = settings.data ? logoUrl(settings.data.settings) : '';
+  useShopIcon(logo);
+  const isWide = useIsWideScreen();
+  const showName = isWide || !logo;
+  const name = `${shop.data?.data.shopName || 'Your shop'} Blog`;
 
   return (
-    <AppShell header={{ height: 'calc(3.5rem + env(safe-area-inset-top))' }} padding="md" withBorder={false} className={classes.shell}>
+    <AppShell
+      header={{ height: 'calc(3.5rem + env(safe-area-inset-top))' }}
+      navbar={isWide ? { width: '15rem', breakpoint: 'sm' } : undefined}
+      footer={isWide ? undefined : { height: 'calc(4rem + max(0.75rem, env(safe-area-inset-bottom)))' }}
+      padding="md"
+      withBorder={false}
+      className={classes.shell}
+    >
       <AppShell.Header className={classes.header}>
-        <Group justify="space-between" wrap="nowrap" h="100%" gap="sm">
+        {logo && (
+          <Image
+            src={logo}
+            alt={showName ? '' : name}
+            w={40}
+            h={40}
+            fit="contain"
+            radius="sm"
+            mr={showName ? undefined : 'auto'}
+            className={classes.logo}
+          />
+        )}
+        {showName && (
           <Text ff="heading" fw={700} fz="var(--mantine-h4-font-size)" className={classes.title}>
-            {shopName} Blog
+            {name}
           </Text>
-          <Button component="a" href="/blog/" variant="subtle" size="compact-md" mih={44} leftSection={<IconWorld aria-hidden size={20} stroke={1.75} />}>
-            View blog
-          </Button>
-        </Group>
+        )}
+        <Suspense fallback={null}>
+          <BlogSaveStatus shopId={shopId} />
+        </Suspense>
+        {/* Just the icon on the narrowest phones, so the name keeps some room. */}
+        <Button
+          component="a"
+          href="/blog/"
+          variant="subtle"
+          size="compact-md"
+          mih={44}
+          miw={44}
+          aria-label="View blog"
+          className={classes.storefrontLink}
+        >
+          <IconWorld aria-hidden size={20} stroke={1.75} className={classes.storefrontIcon} />
+          <span className={classes.storefrontText}>View blog</span>
+        </Button>
       </AppShell.Header>
+
+      {isWide ? (
+        <AppShell.Navbar aria-label="Main" className={classes.navbar}>
+          <Suspense fallback={null}>
+            <BlogSideNav />
+          </Suspense>
+        </AppShell.Navbar>
+      ) : (
+        <AppShell.Footer className={classes.footer}>
+          <PhoneTabs />
+        </AppShell.Footer>
+      )}
+
       <AppShell.Main className={classes.main}>
-        <div className={classes.content}>
-          <OfflineBanner />
-          <Outlet context={{ shopId } satisfies BlogAdminContext} />
+        <div className={classes.panel}>
+          <div className={classes.content}>
+            <OfflineBanner />
+            <Outlet context={{ shopId } satisfies BlogAdminContext} />
+          </div>
         </div>
       </AppShell.Main>
     </AppShell>

@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import Cropper, { type Area } from 'react-easy-crop';
-import { Box, Button, CloseButton, FileButton, Group, Image, Modal, SegmentedControl, Slider, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Box, Button, Chip, CloseButton, FileButton, Group, Image, Modal, Slider, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { cropPhoto, PhotoError } from '../components/photo';
 import { STATUS_COLOR } from '../theme/shopTheme';
@@ -117,16 +117,20 @@ export default function PhotoBlockDialog({ initial, uploadPhoto, onSave, onClose
           <Text size="sm" c="dimmed">
             One photo shows full width. Two or three show side by side, for steps.
           </Text>
-          <Stack gap={4}>
+          <Stack gap="xs">
             <Text id="photo-shape-label" size="sm" fw={500}>
               Shape
             </Text>
-            <SegmentedControl
-              aria-labelledby="photo-shape-label"
-              value={shape}
-              onChange={(value) => setShape(PHOTO_SHAPES.find((item) => item === value) ?? 'original')}
-              data={PHOTO_SHAPES.map((value) => ({ value, label: SHAPE_LABELS[value] }))}
-            />
+            {/* An option picker, so chips like the shop admin's, not a segmented control (BLOG-16, plan Section 14). */}
+            <Chip.Group value={shape} onChange={(value) => setShape(PHOTO_SHAPES.find((item) => item === value) ?? 'original')}>
+              <Group gap="xs" role="radiogroup" aria-labelledby="photo-shape-label">
+                {PHOTO_SHAPES.map((value) => (
+                  <Chip key={value} value={value} size="md">
+                    {SHAPE_LABELS[value]}
+                  </Chip>
+                ))}
+              </Group>
+            </Chip.Group>
           </Stack>
           {photos.map((photo, index) => (
             <Group key={`${photo.src}-${index}`} align="flex-start" wrap="nowrap" gap="sm">

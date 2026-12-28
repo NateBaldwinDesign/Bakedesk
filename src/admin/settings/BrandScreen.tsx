@@ -7,7 +7,7 @@ import { EditPage, type EditPageSave } from '../../components/EditPage';
 import { SectionSwitch } from './SectionSwitch';
 import type { SettingsData } from '../../logic/contracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
-import { useAdminContext } from '../shell/AdminShell';
+import { useAdminContext } from '../shell/adminContext';
 import { BackToMore } from './BackToMore';
 import { useInstantSettings, useShopSettings } from './settingsApi';
 import { showInstantSaved } from '../../components/savedToast';

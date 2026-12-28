@@ -13,7 +13,6 @@ import { STATUS_COLOR } from '../theme/shopTheme';
 import { useBlogAdminContext } from './BlogAdminShell';
 import { blogErrorText, saveCategory, useBlog } from './blogAdminApi';
 import { withSiteUpdate } from './postForm';
-import { BackToPosts } from './PostEditorScreen';
 
 const wrap = { overflowWrap: 'anywhere' } as const;
 
@@ -59,7 +58,6 @@ export function CategoriesScreen() {
   return (
     <Stack gap="section">
       <Stack gap="md">
-        <BackToPosts />
         <Title order={1}>Categories</Title>
         <Text c="dimmed">Each category gets its own page on the blog, listing its posts.</Text>
         <Group>

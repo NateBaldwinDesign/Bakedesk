@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SITE_UPDATES } from './siteDeploy';
 
 /** A six-digit sRGB hex color such as `#4f5d2f`. */
 export const hexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Expected a #RRGGBB color');
@@ -205,5 +206,7 @@ export const settingsDataSchema = z.object({
   /** True when the Sheet's accent_color is not a color, so the default is used instead. */
   accentInvalid: z.boolean(),
   theme: shopThemeSchema,
+  /** There only when a save changed what the blog shows while posts are published (BLOG-16). */
+  siteUpdate: z.enum(SITE_UPDATES).optional(),
 });
 export type SettingsData = z.infer<typeof settingsDataSchema>;

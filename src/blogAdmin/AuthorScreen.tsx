@@ -14,7 +14,7 @@ import { STATUS_COLOR } from '../theme/shopTheme';
 import { useBlogAdminContext } from './BlogAdminShell';
 import { blogErrorText, saveAuthor, useBlog } from './blogAdminApi';
 import { withSiteUpdate } from './postForm';
-import { BackToPosts } from './PostEditorScreen';
+import { BackToMore } from '../admin/settings/BackToMore';
 import { PostCover } from './PostCover';
 
 interface AuthorValues {
@@ -30,7 +30,7 @@ export function AuthorScreen() {
   if (blog.isError && !blog.data) {
     return (
       <Stack gap="md">
-        <BackToPosts />
+        <BackToMore />
         <Alert color={STATUS_COLOR.error} title="Couldn’t load About the author">
           <Stack gap="sm" align="flex-start">
             <Text size="sm">{blogErrorText(blog.error)}</Text>
@@ -59,7 +59,7 @@ function AuthorForm({ shopId, author }: { shopId: string; author: BlogAuthor }) 
   });
   return (
     <EditPage
-      back={<BackToPosts />}
+      back={<BackToMore />}
       title="About the author"
       description={<Text c="dimmed">Shown under every post. Leave it blank to use your shop’s Our story words and photo.</Text>}
       save={{ label: 'Save', onSubmit: form.onSubmit((values) => save.mutate(values)), dirty: form.isDirty(), saving: save.isPending, disabled: !online }}

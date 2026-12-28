@@ -274,7 +274,15 @@ export const landingRoutes: RouteObject[] = [
           { index: true, lazy: async () => ({ Component: (await import('./blogAdmin/PostsScreen')).PostsScreen }) },
           { path: 'post', lazy: async () => ({ Component: (await import('./blogAdmin/PostEditorScreen')).PostEditorScreen }) },
           { path: 'categories', lazy: async () => ({ Component: (await import('./blogAdmin/CategoriesScreen')).CategoriesScreen }) },
-          { path: 'author', lazy: async () => ({ Component: (await import('./blogAdmin/AuthorScreen')).AuthorScreen }) },
+          { path: 'settings', lazy: async () => ({ Component: (await import('./blogAdmin/SettingsScreen')).SettingsScreen }) },
+          { path: 'settings/author', lazy: async () => ({ Component: (await import('./blogAdmin/AuthorScreen')).AuthorScreen }) },
+          // The shop's own Brand and Appearance screens: they change the same Settings (BLOG-16).
+          { path: 'settings/brand', lazy: async () => ({ Component: (await import('./admin/settings/BrandScreen')).BrandScreen }) },
+          {
+            path: 'settings/appearance',
+            lazy: async () => ({ Component: (await import('./admin/settings/AppearanceScreen')).AppearanceScreen }),
+          },
+          { path: 'author', element: <MovedTo to="/admin/settings/author" /> },
           { path: '*', Component: NotFound },
         ],
       },

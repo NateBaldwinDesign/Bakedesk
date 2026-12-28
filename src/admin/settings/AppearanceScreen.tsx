@@ -21,7 +21,7 @@ import {
 } from '../../logic/theme';
 import { saveShopTheme } from '../../theme/ShopThemeProvider';
 import { STATUS_COLOR } from '../../theme/shopTheme';
-import { useAdminContext } from '../shell/AdminShell';
+import { useAdminContext } from '../shell/adminContext';
 import { ColorChoices } from './ColorChoices';
 import { BackToMore } from './BackToMore';
 import { useInstantSettings, useShopSettings } from './settingsApi';

@@ -27,7 +27,7 @@ import { archiveReview, deleteReview, listReviews, showReview, submitReview } fr
 import { testEmail } from './Notify';
 import { runSetup } from './Setup';
 import { ensureBlogTabs, listBlog, removePostCover, saveBlogAuthor,
-  saveBlogCategory, savePost, updateBlogSite, uploadPostCover, uploadPostPhoto } from './Blog';
+  saveBlogCategory, savePost, updateBlogSite, uploadPostCover, uploadPostPhoto, withShopSiteUpdate } from './Blog';
 import { setFarmstandNotice, setFarmstandOpen } from './Farmstand';
 import { getSettings, pingShopName, saveSettings } from './Settings';
 import {
@@ -74,7 +74,7 @@ import { checkConflict } from './Conflicts';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.116.0';
+export const SCRIPT_VERSION = '0.117.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -118,18 +118,18 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'auth.pairCreate': (_payload, env) => createPairCode(env),
   'setup.run': (_payload, env) => runSetup(env, SCRIPT_VERSION),
   'settings.get': (_payload, env) => getSettings(env),
-  'settings.save': (payload, env) => saveSettings(payload, env),
+  'settings.save': (payload, env) => withShopSiteUpdate(env, () => saveSettings(payload, env)),
   'settings.newTestLink': (payload, env) => newTestLink(payload, env),
-  'settings.uploadLogo': (payload, env) => uploadLogo(payload, env),
-  'settings.removeLogo': (payload, env) => removeLogo(payload, env),
-  'settings.uploadHeaderLogo': (payload, env) => uploadHeaderLogo(payload, env),
-  'settings.removeHeaderLogo': (payload, env) => removeHeaderLogo(payload, env),
-  'settings.uploadHeaderLogo2': (payload, env) => uploadHeaderLogo2(payload, env),
-  'settings.removeHeaderLogo2': (payload, env) => removeHeaderLogo2(payload, env),
-  'settings.uploadHero': (payload, env) => uploadHero(payload, env),
-  'settings.removeHero': (payload, env) => removeHero(payload, env),
-  'settings.uploadAboutPhoto': (payload, env) => uploadAboutPhoto(payload, env),
-  'settings.removeAboutPhoto': (payload, env) => removeAboutPhoto(payload, env),
+  'settings.uploadLogo': (payload, env) => withShopSiteUpdate(env, () => uploadLogo(payload, env)),
+  'settings.removeLogo': (payload, env) => withShopSiteUpdate(env, () => removeLogo(payload, env)),
+  'settings.uploadHeaderLogo': (payload, env) => withShopSiteUpdate(env, () => uploadHeaderLogo(payload, env)),
+  'settings.removeHeaderLogo': (payload, env) => withShopSiteUpdate(env, () => removeHeaderLogo(payload, env)),
+  'settings.uploadHeaderLogo2': (payload, env) => withShopSiteUpdate(env, () => uploadHeaderLogo2(payload, env)),
+  'settings.removeHeaderLogo2': (payload, env) => withShopSiteUpdate(env, () => removeHeaderLogo2(payload, env)),
+  'settings.uploadHero': (payload, env) => withShopSiteUpdate(env, () => uploadHero(payload, env)),
+  'settings.removeHero': (payload, env) => withShopSiteUpdate(env, () => removeHero(payload, env)),
+  'settings.uploadAboutPhoto': (payload, env) => withShopSiteUpdate(env, () => uploadAboutPhoto(payload, env)),
+  'settings.removeAboutPhoto': (payload, env) => withShopSiteUpdate(env, () => removeAboutPhoto(payload, env)),
   'settings.uploadFarmstandPhoto': (payload, env) => uploadFarmstandPhoto(payload, env),
   'settings.removeFarmstandPhoto': (payload, env) => removeFarmstandPhoto(payload, env),
   'farmstand.setOpen': (payload, env) => setFarmstandOpen(payload, env),

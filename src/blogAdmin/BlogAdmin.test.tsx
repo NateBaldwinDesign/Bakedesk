@@ -42,7 +42,7 @@ const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[
           <Route path="/admin" element={<PostsScreen />} />
           <Route path="/admin/post" element={<PostEditorScreen />} />
           <Route path="/admin/categories" element={<CategoriesScreen />} />
-          <Route path="/admin/author" element={<AuthorScreen />} />
+          <Route path="/admin/settings/author" element={<AuthorScreen />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -178,8 +178,9 @@ describe('Blog admin (BLOG-05)', () => {
       'blog.uploadPhoto': ok({ fileId: 'f1', url }),
       'blog.saveAuthor': ok({ ...blog(), author: { text: 'We bake.', imageFileId: 'f1', imageUrl: url }, siteUpdate: 'started' }),
     });
-    renderAt('/admin/author', { colorScheme, accent: '#2255aa' });
+    renderAt('/admin/settings/author', { colorScheme, accent: '#2255aa' });
     expect(await screen.findByRole('heading', { name: 'About the author' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Back to Settings' })[0]).toHaveAttribute('href', '/admin/settings');
     expect(screen.getByText(/Leave it blank to use your shop’s Our story/)).toBeInTheDocument();
     await userEvent.upload(document.querySelector('input[type="file"]') as HTMLInputElement, new File(['jpeg'], 'me.jpg', { type: 'image/jpeg' }));
     expect(await screen.findByRole('button', { name: 'Replace photo' })).toBeInTheDocument();
@@ -191,7 +192,7 @@ describe('Blog admin (BLOG-05)', () => {
 
   it('shows the script’s reason when About the author can’t be saved', async () => {
     stubShop({ 'blog.list': ok(blog()), 'blog.saveAuthor': fail('BAD_REQUEST', 'Keep it under 1500 characters.') });
-    renderAt('/admin/author');
+    renderAt('/admin/settings/author');
     await userEvent.type(await screen.findByRole('textbox', { name: 'About the author' }), 'Hi');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Keep it under 1500 characters.')).toBeInTheDocument();

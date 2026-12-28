@@ -68,5 +68,8 @@ export const blogAdminPaths = {
   newPost: '/admin/post',
   post: (postId: string) => `/admin/post?id=${encodeURIComponent(postId)}`,
   categories: '/admin/categories',
-  author: '/admin/author',
+  settings: '/admin/settings',
+  author: '/admin/settings/author',
+  brand: '/admin/settings/brand',
+  appearance: '/admin/settings/appearance',
 } as const;

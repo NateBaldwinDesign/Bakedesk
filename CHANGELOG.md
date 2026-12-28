@@ -1,5 +1,14 @@
 # Changelog
 
+## Shop script update (0.117.0): blog admin navigation and Settings (BLOG-16)
+
+- **The blog admin now looks and moves like the shop admin.** Its main pages are **Posts**, **Categories** and **Settings**: in a side menu on computers and tablets, and in the floating tab bar at the bottom on phones. The header shows your uploaded logo, and the browser tab uses it too.
+- **Settings** has cards for **About the author**, **Brand** and **Appearance**. Brand and Appearance are the same screens as in the shop admin, so a change in either admin shows on the storefront and the blog. The old address `/admin/author` still works.
+- **Changing Brand or Appearance now updates the blog** (when at least one post is published), because the blog's pages have your shop name, story, logo and colors built in. This happens from either admin. Contact details and links don't show on the blog, so they don't start an update.
+- The Shape picker for photos uses chips instead of a sliding switch.
+- The small browser-tab icon now loads on every admin page of both sites (it was missing under `/admin/`).
+- Update the shop script as usual (paste the new script, then **Deploy > Manage deployments > Edit > New version**). Until you do, Brand and Appearance changes don't update the blog on their own; use **Update the blog** on Posts.
+
 ## A page left open during a site update fixes itself (UPDATE-04)
 - If a page was opened before a site update, it could ask for a piece of the old app and show "Something went wrong: Failed to fetch dynamically imported module". It now reloads once by itself and picks up the new version. If that doesn't help, the usual error page shows. D-238.
 

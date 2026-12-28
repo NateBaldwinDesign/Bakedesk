@@ -35,7 +35,7 @@ describe('useShopIcon (SF-01)', () => {
 
   it('keeps the built-in icons when there is no logo', () => {
     renderHook(() => useShopIcon(''));
-    expect(iconLinks().icon?.getAttribute('href')).toBe('icons/favicon.png');
+    expect(iconLinks().icon?.getAttribute('href')).toBe('/icons/favicon.png');
     expect(iconLinks().icon?.getAttribute('type')).toBe('image/png');
     expect(iconLinks().apple?.getAttribute('href')).toBe(TOUCH_ICON);
   });
@@ -45,7 +45,7 @@ describe('useShopIcon (SF-01)', () => {
     rerender({ url: `${LOGO}&changed=1` });
     expect(iconLinks().apple?.getAttribute('href')).toBe(TOUCH_ICON);
     rerender({ url: '' });
-    expect(iconLinks().icon?.getAttribute('href')).toBe('icons/favicon.png');
+    expect(iconLinks().icon?.getAttribute('href')).toBe('/icons/favicon.png');
     expect(iconLinks().icon?.getAttribute('type')).toBe('image/png');
     expect(iconLinks().icon?.hasAttribute('sizes')).toBe(false);
     expect(iconLinks().apple?.getAttribute('href')).toBe(TOUCH_ICON);

@@ -117,12 +117,6 @@ export function PostsScreen() {
           <Button component={Link} to={blogAdminPaths.newPost} leftSection={<IconPlus aria-hidden size={18} />}>
             Write a post
           </Button>
-          <Button component={Link} to={blogAdminPaths.categories} variant="default">
-            Categories
-          </Button>
-          <Button component={Link} to={blogAdminPaths.author} variant="default">
-            About the author
-          </Button>
         </Group>
       </Stack>
       {body}

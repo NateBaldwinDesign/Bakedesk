@@ -1,15 +1,13 @@
 import type { ReactNode } from 'react';
-import { Card, Group, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
-import { IconArchive, IconBell, IconBuildingStore, IconCalendar, IconCalendarOff, IconCash, IconChevronRight, IconIdBadge2, IconMail, IconMessage, IconPalette, IconTags, IconWheat } from '@tabler/icons-react';
-import { Link } from 'react-router';
+import { Card, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { IconArchive, IconBell, IconBuildingStore, IconCalendar, IconCalendarOff, IconCash, IconIdBadge2, IconMail, IconPalette, IconTags, IconWheat } from '@tabler/icons-react';
 import { APP_BUILD, APP_VERSION } from '../../config';
 import { ScreenPlaceholder } from '../../components/ScreenPlaceholder';
+import { SettingsLinkCard, type SettingsLink } from '../../components/SettingsLinkCard';
 import { useAdminContext } from '../shell/AdminShell';
 import { CheckForUpdates } from './CheckForUpdates';
 import { DevicesSection } from './DevicesSection';
 import classes from './MoreScreen.module.css';
-
-type SettingsLink = { to: string; title: string; description: string; Icon: typeof IconMessage };
 
 const SETTINGS_GROUPS: ReadonlyArray<{ id: string; title: string; links: readonly SettingsLink[] }> = [
   {
@@ -48,28 +46,6 @@ const SETTINGS_GROUPS: ReadonlyArray<{ id: string; title: string; links: readonl
     ],
   },
 ];
-
-function SettingsLinkCard({ to, title, description, Icon }: SettingsLink) {
-  const id = `settings-${to.split('/').pop()}`;
-  return (
-    <Card component={Link} to={to} className={classes.link} padding="md" aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}>
-      <Group gap="md" wrap="nowrap" align="center">
-        <ThemeIcon variant="light" size={44} radius="xl" aria-hidden>
-          <Icon size={22} />
-        </ThemeIcon>
-        <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
-          <Text fw={600} id={`${id}-title`}>
-            {title}
-          </Text>
-          <Text size="sm" c="dimmed" id={`${id}-description`}>
-            {description}
-          </Text>
-        </Stack>
-        <IconChevronRight aria-hidden size={20} className={classes.chevron} />
-      </Group>
-    </Card>
-  );
-}
 
 function SettingsGroup({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (

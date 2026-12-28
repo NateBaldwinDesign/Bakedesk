@@ -10,7 +10,8 @@ import {
   IconSettings,
   IconWorld,
 } from '@tabler/icons-react';
-import { Link, Outlet, useLocation, useOutletContext } from 'react-router';
+import { Link, Outlet, useLocation } from 'react-router';
+import type { AdminContext } from './adminContext';
 import { ApiError, ping } from '../../api/client';
 import { GOOGLE_CLIENT_ID, SHOP_ID } from '../../config';
 import { checkSession } from '../auth/authApi';
@@ -101,12 +102,7 @@ export function AdminShell() {
   return <AdminGate shopId={SHOP_ID} />;
 }
 
-/** What every admin screen gets from the shell. */
-export interface AdminContext {
-  shopId: string;
-}
-
-export const useAdminContext = () => useOutletContext<AdminContext>();
+export { useAdminContext, type AdminContext } from './adminContext';
 
 /** Shows the sign-in screen until this device has a session token. */
 function AdminGate({ shopId }: { shopId: string }) {

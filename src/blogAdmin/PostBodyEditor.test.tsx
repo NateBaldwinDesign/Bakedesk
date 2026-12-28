@@ -65,11 +65,15 @@ describe('Photos block (BLOG-09)', () => {
       />,
       { colorScheme },
     );
+    const shapes = screen.getByRole('radiogroup', { name: 'Shape' });
+    expect(within(shapes).getByRole('radio', { name: 'Square' })).toBeChecked();
+    await userEvent.click(within(shapes).getByRole('radio', { name: 'Wide' }));
+    expect(within(shapes).getByRole('radio', { name: 'Wide' })).toBeChecked();
     await userEvent.type(screen.getByLabelText(/Describe photo 1/), 'Shaped dough');
     await userEvent.type(screen.getByLabelText('Caption (optional)'), '  Shape, then rest.  ');
     await userEvent.click(screen.getByRole('button', { name: 'Remove photo 2' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save photos' }));
-    expect(onSave).toHaveBeenCalledWith({ photos: [{ src: 'https://x.test/a.jpg', alt: 'Shaped dough' }], caption: 'Shape, then rest.', shape: 'square' });
+    expect(onSave).toHaveBeenCalledWith({ photos: [{ src: 'https://x.test/a.jpg', alt: 'Shaped dough' }], caption: 'Shape, then rest.', shape: 'wide' });
   });
 
   it('crops a newly chosen photo before it is added', async () => {

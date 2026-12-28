@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ApiResponse } from '../../src/logic/contracts';
+import { settingsDataSchema, type ApiResponse } from '../../src/logic/contracts';
 import { blogIndexSchema, blogListDataSchema, blogUpdateSiteDataSchema, publicPostSchema } from '../../src/logic/blogContracts';
 import { memoryDocStore, signedInShop } from './testEnv';
 import { handleRequest } from './Main';
@@ -350,5 +350,72 @@ describe('updating the blog site (BLOG-06)', () => {
     expect(reply.ok && blogUpdateSiteDataSchema.parse(reply.data)).toEqual({ siteUpdate: 'started' });
     const anonymous = handleRequest(JSON.stringify({ action: 'blog.updateSite', payload: {} }), env);
     expect(errorOf(anonymous)).toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+});
+
+describe('shop changes the blog shows (BLOG-16)', () => {
+  const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+  async function shop(result: () => 'started' | 'off' = () => 'started') {
+    const shop = await blog();
+    const errors: string[] = [];
+    let deploys = 0;
+    shop.env.startSiteDeploy = () => {
+      deploys += 1;
+      return result();
+    };
+    shop.env.logError = (line) => errors.push(line);
+    const settings = (reply: ApiResponse) => {
+      if (!reply.ok) throw new Error(reply.error.message);
+      return settingsDataSchema.parse(reply.data);
+    };
+    const saveSettings = (values: Record<string, string>) => settings(shop.call('settings.save', { values }));
+    const publish = () => shop.save({ title: 'Pie', body: '<p>.</p>', status: 'published' });
+    return { ...shop, errors, deploys: () => deploys, settings, saveSettings, publish };
+  }
+
+  it('rebuilds the blog when the shop name, story or colors change while posts are published', async () => {
+    const { publish, saveSettings, deploys } = await shop();
+    publish();
+    const before = deploys();
+    expect(saveSettings({ business_name: 'Annathan Farms' }).siteUpdate).toBe('started');
+    expect(saveSettings({ about_text: 'We bake on the farm.' }).siteUpdate).toBe('started');
+    expect(saveSettings({ accent_color: '#638E59' }).siteUpdate).toBe('started');
+    expect(deploys() - before).toBe(3);
+  });
+
+  it('rebuilds the blog when the logo changes while posts are published', async () => {
+    const { publish, call, settings } = await shop();
+    publish();
+    expect(settings(call('settings.uploadLogo', { image: PNG })).siteUpdate).toBe('started');
+    expect(settings(call('settings.removeLogo')).siteUpdate).toBe('started');
+  });
+
+  it('doesn’t rebuild with no published posts, for settings the blog doesn’t show, or when nothing changed', async () => {
+    const { save, publish, saveSettings, deploys } = await shop();
+    save({ title: 'Draft', body: '<p>.</p>' });
+    expect(saveSettings({ business_name: 'Annathan Farms' }).siteUpdate).toBeUndefined();
+    expect(deploys()).toBe(0);
+
+    publish();
+    const before = deploys();
+    expect(saveSettings({ policies_text: 'No refunds on pies.' }).siteUpdate).toBeUndefined();
+    expect(saveSettings({ business_name: 'Annathan Farms' }).siteUpdate).toBeUndefined();
+    expect(deploys()).toBe(before);
+  });
+
+  it('still saves when the blog update is off or fails', async () => {
+    const off = await shop(() => 'off');
+    off.publish();
+    expect(off.saveSettings({ business_name: 'Annathan Farms' })).toMatchObject({ siteUpdate: 'off', settings: { business_name: 'Annathan Farms' } });
+
+    const failed = await shop(() => {
+      throw new Error('GitHub answered 401');
+    });
+    failed.publish();
+    failed.errors.length = 0;
+    const saved = failed.saveSettings({ business_name: 'Annathan Farms' });
+    expect(saved).toMatchObject({ siteUpdate: 'failed', settings: { business_name: 'Annathan Farms' } });
+    expect(failed.errors).toEqual([expect.stringContaining('GitHub answered 401')]);
   });
 });
