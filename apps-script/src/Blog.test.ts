@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiResponse } from '../../src/logic/contracts';
-import { blogIndexSchema, blogListDataSchema, publicPostSchema } from '../../src/logic/blogContracts';
+import { blogIndexSchema, blogListDataSchema, blogUpdateSiteDataSchema, publicPostSchema } from '../../src/logic/blogContracts';
 import { memoryDocStore, signedInShop } from './testEnv';
 import { handleRequest } from './Main';
 
@@ -202,5 +202,64 @@ describe('blog photos (BLOG-05)', () => {
     expect(errorOf(call('blog.uploadPhoto', { image: 'iVBORw0KGgo' }))).toMatchObject({ code: 'BAD_REQUEST' });
     const reply = handleRequest(JSON.stringify({ action: 'blog.uploadPhoto', payload: { image: JPEG } }), env);
     expect(errorOf(reply)).toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+});
+
+describe('updating the blog site (BLOG-06)', () => {
+  const JPEG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDA==';
+
+  async function deploying(result: () => 'started' | 'off') {
+    const shop = await blog();
+    const errors: string[] = [];
+    let deploys = 0;
+    shop.env.startSiteDeploy = () => {
+      deploys += 1;
+      return result();
+    };
+    shop.env.logError = (line) => errors.push(line);
+    return { ...shop, errors, deploys: () => deploys };
+  }
+
+  it('rebuilds the site when a published post changes, but not for drafts', async () => {
+    const { save, call, list, deploys } = await deploying(() => 'started');
+    const draft = save({ title: 'Pie crust', body: '<p>Cold butter.</p>' });
+    expect(draft.siteUpdate).toBeUndefined();
+    expect(deploys()).toBe(0);
+
+    const postId = draft.posts[0]!.postId;
+    expect(save({ postId, title: 'Pie crust', body: '<p>Cold butter.</p>', status: 'published' }).siteUpdate).toBe('started');
+    expect(list(call('blog.uploadCover', { postId, image: JPEG })).siteUpdate).toBe('started');
+    expect(save({ postId, title: 'Pie crust', body: '<p>Cold butter.</p>', status: 'draft' }).siteUpdate).toBe('started');
+    expect(deploys()).toBe(3);
+  });
+
+  it('rebuilds after a category change only when posts are published', async () => {
+    const { save, call, list, deploys } = await deploying(() => 'started');
+    const category = (name: string) => list(call('blog.saveCategory', { category: { name } }));
+    expect(category('Bread').siteUpdate).toBeUndefined();
+    save({ title: 'Pie crust', body: '<p>Cold butter.</p>', status: 'published' });
+    expect(category('Pies').siteUpdate).toBe('started');
+    expect(deploys()).toBe(2);
+  });
+
+  it('says off without a GitHub key, and failed (still saved) when GitHub says no', async () => {
+    const off = await deploying(() => 'off');
+    expect(off.save({ title: 'Pie', body: '<p>.</p>', status: 'published' }).siteUpdate).toBe('off');
+
+    const failed = await deploying(() => {
+      throw new Error('GitHub answered 401');
+    });
+    const saved = failed.save({ title: 'Pie', body: '<p>.</p>', status: 'published' });
+    expect(saved.siteUpdate).toBe('failed');
+    expect(saved.posts).toHaveLength(1);
+    expect(failed.errors).toEqual([expect.stringContaining('GitHub answered 401')]);
+  });
+
+  it('lets the signed-in baker start an update by hand, and nobody else', async () => {
+    const { env, call } = await deploying(() => 'started');
+    const reply = call('blog.updateSite');
+    expect(reply.ok && blogUpdateSiteDataSchema.parse(reply.data)).toEqual({ siteUpdate: 'started' });
+    const anonymous = handleRequest(JSON.stringify({ action: 'blog.updateSite', payload: {} }), env);
+    expect(errorOf(anonymous)).toMatchObject({ code: 'UNAUTHORIZED' });
   });
 });

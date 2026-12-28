@@ -10,6 +10,7 @@ import { PhotoError, shrinkPhoto } from '../components/photo';
 import { showSaved } from '../components/savedToast';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { blogErrorText, removeCover, uploadCover } from './blogAdminApi';
+import { withSiteUpdate } from './postForm';
 
 const errorText = (error: unknown) => (error instanceof PhotoError ? error.message : blogErrorText(error));
 
@@ -19,12 +20,12 @@ export function PostCover({ shopId, postId, coverUrl, alt }: { shopId: string; p
   const reset = useRef<() => void>(null);
   const upload = useMutation({
     mutationFn: async (file: File) => uploadCover(queryClient, shopId, postId, await shrinkPhoto(file)),
-    onSuccess: () => showSaved('Cover photo saved'),
+    onSuccess: (list) => showSaved(withSiteUpdate('Cover photo saved', list.siteUpdate)),
     onSettled: () => reset.current?.(),
   });
   const remove = useMutation({
     mutationFn: () => removeCover(queryClient, shopId, postId),
-    onSuccess: () => showSaved('Cover photo removed'),
+    onSuccess: (list) => showSaved(withSiteUpdate('Cover photo removed', list.siteUpdate)),
   });
   const busy = upload.isPending || remove.isPending;
   const failed = upload.error ?? remove.error;

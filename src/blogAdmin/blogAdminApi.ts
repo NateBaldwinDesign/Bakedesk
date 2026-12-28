@@ -1,7 +1,7 @@
 /** The blog admin's reads and saves, through the shop script (BLOG-05). */
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError } from '../api/client';
-import { blogListDataSchema, blogPhotoDataSchema, type BlogListData } from '../logic/blogContracts';
+import { blogListDataSchema, blogPhotoDataSchema, blogUpdateSiteDataSchema, type BlogListData } from '../logic/blogContracts';
 import { adminCall } from '../admin/auth/authApi';
 
 export const blogKey = (shopId: string) => ['blog', shopId] as const;
@@ -46,6 +46,10 @@ export const removeCover = (client: QueryClient, shopId: string, postId: string)
 /** Saves a photo for inside a post and gives back its web address. */
 export const uploadPostPhoto = async (shopId: string, image: string) =>
   (await adminCall(shopId, 'blog.uploadPhoto', { schema: blogPhotoDataSchema, payload: { image } })).data;
+
+/** Asks the shop script to rebuild the public blog now (BLOG-06). */
+export const updateBlogSite = async (shopId: string) =>
+  (await adminCall(shopId, 'blog.updateSite', { schema: blogUpdateSiteDataSchema, payload: {} })).data.siteUpdate;
 
 /** Plain words for a failed read or save. An older shop script doesn't know the blog photo actions yet. */
 export function blogErrorText(error: unknown): string {

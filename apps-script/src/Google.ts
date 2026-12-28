@@ -14,6 +14,7 @@ import { runBackup } from './Backups';
 import { runAutoComplete, runReminders } from './Reminders';
 import { syncCalendarQuietly } from './Calendar';
 import { routeKey } from '../../src/logic/route';
+import { deployDispatchUrl, GITHUB_KEY, GITHUB_KEY_PROPERTY, githubRepoName } from '../../src/logic/siteDeploy';
 import { importRecipeBatch as runRecipeImport } from './RecipeImport';
 import { firestoreCheckReport, planPublish, type FirestoreAnswer } from './PublishedMenu';
 import { firestoreDatabase, isFirebaseProjectId, publishedMenuUrl, SHOP_DATA_PATH } from '../../src/logic/publishedMenu';
@@ -430,6 +431,28 @@ let storefrontChanged = false;
 /** Tabs written during this run, copied to Firestore when it ends (FB-03). */
 const changedTabs = new Set<string>();
 
+/**
+ * Asks GitHub to run the site's deploy workflow (BLOG-06, D-233). The key stays in the script properties and is never
+ * sent to a browser. The repository is built in from CI's GITHUB_REPOSITORY.
+ */
+function startSiteDeploy(): 'started' | 'off' {
+  const key = (PropertiesService.getScriptProperties().getProperty(GITHUB_KEY_PROPERTY) ?? '').trim();
+  if (!key) return 'off';
+  if (!GITHUB_KEY.test(key)) throw new Error(`The ${GITHUB_KEY_PROPERTY} script property isn't a GitHub key. Paste the key again (docs/SETUP.md).`);
+  const repo = githubRepoName(__GITHUB_REPO__);
+  if (!repo) throw new Error('This shop script copy doesn\'t know the site\'s GitHub repository. Paste the newest copy from the site.');
+  const reply = UrlFetchApp.fetch(deployDispatchUrl(repo), {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify({ ref: 'main' }),
+    headers: { Authorization: `Bearer ${key}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    muteHttpExceptions: true,
+  });
+  const code = reply.getResponseCode();
+  if (code !== 204) throw new Error(`GitHub answered ${code} when asked to update the site. The key may have expired (docs/SETUP.md).`);
+  return 'started';
+}
+
 const googleEnv: ShopEnv = {
   setupComplete: () => PropertiesService.getScriptProperties().getProperty('setup_complete') === 'true',
   timezone: () => shopBook().getSpreadsheetTimeZone(),
@@ -513,6 +536,7 @@ const googleEnv: ShopEnv = {
     const projectId = firebaseProjectId();
     return projectId ? shopDocStore(projectId) : null;
   },
+  startSiteDeploy,
 };
 
 const reply = (envelope: ApiResponse) =>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyBody, newPostValues, postDraft, saveLabel, savedMessage } from './postForm';
+import { emptyBody, newPostValues, postDraft, saveLabel, savedMessage, withSiteUpdate } from './postForm';
 
 describe('post form (BLOG-05)', () => {
   it('names the save by what it does', () => {
@@ -9,6 +9,12 @@ describe('post form (BLOG-05)', () => {
     expect(saveLabel('published', 'draft')).toBe('Unpublish');
     expect(savedMessage('draft', 'published')).toBe('Post published');
     expect(savedMessage('published', 'draft')).toBe('Post unpublished');
+  });
+
+  it('adds when the public blog changes, only after a change readers see (BLOG-06)', () => {
+    expect(withSiteUpdate('Draft saved', undefined)).toBe('Draft saved');
+    expect(withSiteUpdate('Post published', 'started')).toBe('Post published. The blog updates in about 10 minutes.');
+    expect(withSiteUpdate('Post saved', 'off')).toBe('Post saved. It shows on the blog after the next site update.');
   });
 
   it('sends a tidy post, and no writing when only an empty line is left', () => {

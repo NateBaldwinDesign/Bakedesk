@@ -1,13 +1,16 @@
 /** The blog admin's first page: every post, newest change first (BLOG-05). */
 import { Alert, Badge, Button, Card, Group, Stack, Text, Title } from '@mantine/core';
-import { IconPlus } from '@tabler/icons-react';
+import { useMutation } from '@tanstack/react-query';
+import { IconPlus, IconRefresh } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { BakeryLoader } from '../components/BakeryLoader';
+import { useOnline } from '../components/OfflineBanner';
+import { showSaved } from '../components/savedToast';
 import { shortDate } from '../components/dates/formatDate';
 import type { BlogListData } from '../logic/blogContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { useBlogAdminContext } from './BlogAdminShell';
-import { blogAdminPaths, blogErrorText, useBlog } from './blogAdminApi';
+import { blogAdminPaths, blogErrorText, updateBlogSite, useBlog } from './blogAdminApi';
 
 const wrap = { overflowWrap: 'anywhere' } as const;
 
@@ -31,6 +34,47 @@ function PostCard({ post, category }: { post: BlogListData['posts'][number]; cat
         </Text>
       </Stack>
     </Card>
+  );
+}
+
+/**
+ * Publishing rebuilds the blog on its own; this starts it by hand, for when that didn't start or after a change made
+ * straight in the Sheet (BLOG-06).
+ */
+function UpdateBlog({ shopId }: { shopId: string }) {
+  const online = useOnline();
+  const update = useMutation({
+    mutationFn: () => updateBlogSite(shopId),
+    onSuccess: (result) => {
+      if (result === 'started') showSaved('The blog updates in about 10 minutes.');
+    },
+  });
+  const problem =
+    update.data === 'off'
+      ? 'Add your GitHub key to the shop script to update the blog from here. The setup guide shows how.'
+      : update.data === 'failed'
+        ? 'GitHub didn’t start the update. Your GitHub key may have expired. The setup guide shows how to make a new one.'
+        : update.isError
+          ? blogErrorText(update.error)
+          : '';
+  return (
+    <Stack gap="xs" align="flex-start">
+      <Button
+        variant="default"
+        size="compact-sm"
+        leftSection={<IconRefresh aria-hidden size={16} />}
+        loading={update.isPending}
+        disabled={!online}
+        onClick={() => update.mutate()}
+      >
+        Update the blog
+      </Button>
+      {problem && (
+        <Text size="sm" c={STATUS_COLOR.error} role="alert" style={wrap}>
+          {problem}
+        </Text>
+      )}
+    </Stack>
   );
 }
 
@@ -60,6 +104,7 @@ export function PostsScreen() {
         {blog.data.posts.map((post) => (
           <PostCard key={post.postId} post={post} category={names.get(post.blogCategoryId) ?? ''} />
         ))}
+        {blog.data.posts.some((post) => post.status === 'published') && <UpdateBlog shopId={shopId} />}
       </Stack>
     );
   }

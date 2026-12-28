@@ -12,6 +12,7 @@ import { BLOG_LIMITS, type BlogCategoryRecord } from '../logic/blogContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { useBlogAdminContext } from './BlogAdminShell';
 import { blogErrorText, saveCategory, useBlog } from './blogAdminApi';
+import { withSiteUpdate } from './postForm';
 import { BackToPosts } from './PostEditorScreen';
 
 const wrap = { overflowWrap: 'anywhere' } as const;
@@ -85,8 +86,8 @@ function CategoryForm({ shopId, category, onDone }: { shopId: string; category: 
   const save = useMutation({
     mutationFn: (values: { name: string; description: string }) =>
       saveCategory(queryClient, shopId, { ...(category ? { blogCategoryId: category.blogCategoryId } : {}), name: values.name.trim(), description: values.description.trim() }),
-    onSuccess: () => {
-      showSaved(category ? 'Category saved' : 'Category added');
+    onSuccess: (list) => {
+      showSaved(withSiteUpdate(category ? 'Category saved' : 'Category added', list.siteUpdate));
       onDone();
     },
   });

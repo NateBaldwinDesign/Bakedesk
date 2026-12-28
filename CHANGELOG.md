@@ -1,5 +1,16 @@
 # Changelog
 
+## Shop script update (needed now): publishing updates the blog (BLOG-06, D-233)
+
+- **Publishing now updates the blog by itself.** Save a published post (or its cover, or a category) and the blog's pages rebuild in about 10 minutes. Drafts never change the blog. The message after saving says when it will show.
+- **Update the blog** on the Posts page starts an update by hand if one didn't start.
+- **Post photos now load from the blog itself** instead of Google Drive, so pages open faster and share previews are more reliable.
+- **To turn it on, once:**
+  1. On GitHub, signed in as NateBaldwinDesign, open **Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token**. Name it "BakeDesk blog", pick the longest expiration offered, choose **Only select repositories > Bakedesk**, and under **Repository permissions** set **Actions** to **Read and write**. Generate it and copy the key (it starts with `github_pat_`).
+  2. Open the shop script, then **Project Settings (gear) > Script properties > Add script property**. Property: `GITHUB_DEPLOY_KEY`. Value: the key. Save.
+  3. Update the shop script to 0.112.0: paste the new script from `shop.annathanfarms.com/script/shop.gs`, then **Deploy > Manage deployments > Edit > New version**.
+  4. When the key expires, GitHub emails you. Make a new one the same way and replace the value.
+
 ## Shop script update (needed now): write blog posts (BLOG-05, D-232)
 
 - **You can now write blog posts at `annathanfarms.com/admin`.** It's a separate, simple admin just for the blog: a list of posts, a writing page with headings, lists, links and photos, a cover photo for each post, and your categories (Recipes, Homesteading, or add your own). Add it to your Home Screen from Safari and it becomes its own "Blog" app. The shop admin hasn't changed.

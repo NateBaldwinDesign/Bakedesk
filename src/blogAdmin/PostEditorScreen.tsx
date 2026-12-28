@@ -13,7 +13,7 @@ import { BLOG_LIMITS, blogSlugFrom, type BlogListData, type PostRecord } from '.
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { useBlogAdminContext } from './BlogAdminShell';
 import { blogAdminPaths, blogErrorText, postPagePath, savePost, uploadPostPhoto, useBlog } from './blogAdminApi';
-import { justSaved, newPostValues, postDraft, postFormValues, saveLabel, savedMessage, type PostFormValues, type PostStatus } from './postForm';
+import { justSaved, newPostValues, postDraft, postFormValues, saveLabel, savedMessage, withSiteUpdate, type PostFormValues, type PostStatus } from './postForm';
 import { PostCover } from './PostCover';
 
 const PostBodyEditor = lazy(() => import('./PostBodyEditor'));
@@ -72,7 +72,7 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
     mutationFn: (values: PostFormValues) => savePost(queryClient, shopId, postDraft(saved?.postId, values)),
     onSuccess: (list, values) => {
       const post = justSaved(list.posts, saved?.postId);
-      showSaved(savedMessage(saved?.status, values.status));
+      showSaved(withSiteUpdate(savedMessage(saved?.status, values.status), list.siteUpdate));
       form.setInitialValues(post ? postFormValues(post) : values);
       form.reset();
       if (!saved && post) void navigate(blogAdminPaths.post(post.postId), { replace: true, ...AFTER_SAVE });

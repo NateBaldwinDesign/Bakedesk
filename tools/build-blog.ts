@@ -16,7 +16,8 @@ import { isFirebaseProjectId, publishedMenuUrl, readPublishedMenu } from '../src
 import { storefrontDataSchema, type StorefrontData } from '../src/logic/storefrontContracts.ts';
 import { BLOG_INDEX_PATH, blogCopyUrl, blogIndexSchema, blogPostPath, publicPostSchema, type BlogIndex } from '../src/logic/blogContracts.ts';
 import type { BlogBuild, BlogFile } from '../src/blog/render.tsx';
-import { preparePostBody } from './blogContent.ts';
+import { imageSources, preparePostBody } from './blogContent.ts';
+import { copyBlogPhotos, fetchPhoto, type DownloadPhoto } from './blogPhotos.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const ENTRY = 'src/blog/render.tsx';
@@ -136,7 +137,7 @@ async function readCopy(projectId: string, path: string): Promise<unknown> {
 }
 
 /**
- * The blog's list and each post's cleaned writing. Nothing here may stop the deploy: a missing list means no posts
+ * The blog's list and each post's writing as saved. Nothing here may stop the deploy: a missing list means no posts
  * yet, and a post whose writing can't be read is left out until the next deploy.
  */
 async function fetchBlog(projectId: string): Promise<{ index: BlogIndex; bodies: Map<string, string> }> {
@@ -146,10 +147,45 @@ async function fetchBlog(projectId: string): Promise<{ index: BlogIndex; bodies:
     const raw = await readCopy(projectId, blogPostPath(post.slug)).catch(() => null);
     const body = parsePostBody(raw, post.slug);
     if (body === null) console.warn(`Blog post skipped: the writing for "${post.slug}" could not be read.`);
-    else bodies.set(post.slug, preparePostBody(body));
+    else bodies.set(post.slug, body);
   }
   return { index, bodies };
 }
+
+/**
+ * Copies the posts' Drive photos into the site (BLOG-06) and cleans each post's writing. Covers get full addresses,
+ * since share previews need them; photos in the writing get site paths.
+ */
+export async function preparePosts({
+  index,
+  bodies,
+  siteDir,
+  siteOrigin,
+  download = fetchPhoto,
+}: {
+  index: BlogIndex;
+  bodies: ReadonlyMap<string, string>;
+  siteDir: string;
+  siteOrigin: string;
+  download?: DownloadPhoto;
+}): Promise<{ index: BlogIndex; bodies: Map<string, string> }> {
+  const urls = [...index.posts.map((post) => post.coverUrl), ...[...bodies.values()].flatMap(imageSources)];
+  const paths = await copyBlogPhotos(urls, download, async (path, bytes) => {
+    await mkdir(dirname(join(siteDir, path)), { recursive: true });
+    await writeFile(join(siteDir, path), bytes);
+  });
+  const cover = (url: string) => {
+    const path = paths.get(url);
+    return path ? `${siteOrigin}${path}` : url;
+  };
+  return {
+    index: { ...index, posts: index.posts.map((post) => ({ ...post, coverUrl: cover(post.coverUrl) })) },
+    bodies: new Map([...bodies].map(([slug, body]) => [slug, preparePostBody(body, (src) => paths.get(src) ?? '')])),
+  };
+}
+
+const readSiteConfig = async () =>
+  JSON.parse(await readFile(join(root, 'site.config.json'), 'utf8')) as { shopOrigin: string; landingHosts: string[] };
 
 export async function buildBlog({
   siteDir,
@@ -164,10 +200,7 @@ export async function buildBlog({
   index?: BlogIndex;
   bodies?: ReadonlyMap<string, string>;
 }): Promise<BlogFile[]> {
-  const config = JSON.parse(await readFile(join(root, 'site.config.json'), 'utf8')) as {
-    shopOrigin: string;
-    landingHosts: string[];
-  };
+  const config = await readSiteConfig();
   const work = await mkdtemp(join(tmpdir(), 'bakedesk-blog-'));
   try {
     const { entry, styles } = await bundleRenderer(work);
@@ -204,8 +237,10 @@ async function main() {
     console.warn('Blog skipped: the published menu could not be read.');
     return;
   }
-  const { index, bodies } = await fetchBlog(projectId);
-  const files = await buildBlog({ siteDir: join(root, 'dist'), data, year: new Date().getFullYear(), index, bodies });
+  const siteDir = join(root, 'dist');
+  const saved = await fetchBlog(projectId);
+  const { index, bodies } = await preparePosts({ ...saved, siteDir, siteOrigin: blogOrigins(await readSiteConfig()).siteOrigin });
+  const files = await buildBlog({ siteDir, data, year: new Date().getFullYear(), index, bodies });
   console.log(`Blog built: ${files.length} files (pages, sitemap, feed and robots.txt).`);
 }
 

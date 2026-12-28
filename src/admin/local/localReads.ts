@@ -110,6 +110,7 @@ export function browserEnv(store: DocStore, now: () => Date, rowsFor?: RowsFor):
     maps: { bestOrder: scriptOnly },
     logError: () => undefined,
     firestore: () => null,
+    startSiteDeploy: scriptOnly,
   };
 }
 

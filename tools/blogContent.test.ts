@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { preparePostBody } from './blogContent';
+import { imageSources, preparePostBody } from './blogContent';
 
 const paragraph = (words: number) => `<p>${'Flour water salt. '.repeat(words)}</p>`;
 
@@ -28,5 +28,13 @@ describe('preparePostBody', () => {
 
   it('adds no ad spaces to a short post', () => {
     expect(preparePostBody(paragraph(10))).not.toContain('data-ad-slot');
+  });
+
+  it('lists the photos in a post and points them at the site’s copies (BLOG-06)', () => {
+    const html = '<p><img src="https://drive.test/a"><img src="https://x.test/b.jpg"></p>';
+    expect(imageSources(html)).toEqual(['https://drive.test/a', 'https://x.test/b.jpg']);
+    const prepared = preparePostBody(html, (src) => (src === 'https://drive.test/a' ? '/blog/photos/a.jpg' : ''));
+    expect(prepared).toContain('src="/blog/photos/a.jpg"');
+    expect(prepared).toContain('src="https://x.test/b.jpg"');
   });
 });

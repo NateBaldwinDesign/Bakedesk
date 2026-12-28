@@ -72,7 +72,7 @@ describe('Blog admin (BLOG-05)', () => {
   });
 
   it('writes and publishes a new post', async () => {
-    const shop = stubShop({ 'blog.list': ok(blog([])), 'blog.savePost': ok(blog([post({ postId: 'p9', status: 'published' })])) });
+    const shop = stubShop({ 'blog.list': ok(blog([])), 'blog.savePost': ok({ ...blog([post({ postId: 'p9', status: 'published' })]), siteUpdate: 'started' }) });
     renderAt('/admin/post');
     await userEvent.type(await screen.findByRole('textbox', { name: 'Title' }), 'Flaky pie crust');
     await userEvent.type(screen.getByRole('textbox', { name: 'Writing' }), 'Keep it cold.');
@@ -84,7 +84,7 @@ describe('Blog admin (BLOG-05)', () => {
         post: { title: 'Flaky pie crust', slug: '', excerpt: '', blogCategoryId: '', status: 'published', body: 'Keep it cold.', coverAlt: '' },
       }),
     );
-    expect(await screen.findByText('Post published')).toBeInTheDocument();
+    expect(await screen.findByText('Post published. The blog updates in about 10 minutes.')).toBeInTheDocument();
   });
 
   it('asks for a title, and shows the script’s reason when a save is refused', async () => {
@@ -118,5 +118,25 @@ describe('Blog admin (BLOG-05)', () => {
       expect(sentRequests(shop).find((request) => request.action === 'blog.saveCategory')?.payload).toEqual({ category: { name: 'Homesteading', description: '' } }),
     );
     expect(await screen.findByRole('button', { name: 'Change Homesteading' })).toBeInTheDocument();
+  });
+
+  it('updates the blog by hand once a post is published, and says when it can’t (BLOG-06)', async () => {
+    stubShop({ 'blog.list': ok(blog()) });
+    const view = renderAt('/admin');
+    await screen.findByRole('link', { name: 'Flaky pie crust' });
+    expect(screen.queryByRole('button', { name: 'Update the blog' })).not.toBeInTheDocument();
+    view.unmount();
+
+    const shop = stubShop({ 'blog.list': ok(blog([post({ status: 'published' })])), 'blog.updateSite': ok({ siteUpdate: 'started' }) });
+    const started = renderAt('/admin');
+    await userEvent.click(await screen.findByRole('button', { name: 'Update the blog' }));
+    expect(await screen.findByText('The blog updates in about 10 minutes.')).toBeInTheDocument();
+    expect(sentRequests(shop).some((request) => request.action === 'blog.updateSite')).toBe(true);
+    started.unmount();
+
+    stubShop({ 'blog.list': ok(blog([post({ status: 'published' })])), 'blog.updateSite': ok({ siteUpdate: 'off' }) });
+    renderAt('/admin');
+    await userEvent.click(await screen.findByRole('button', { name: 'Update the blog' }));
+    expect(await screen.findByText(/Add your GitHub key/)).toHaveAttribute('role', 'alert');
   });
 });

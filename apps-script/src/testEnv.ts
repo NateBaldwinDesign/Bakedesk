@@ -260,6 +260,7 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
     },
     logError: () => undefined,
     firestore: () => null,
+    startSiteDeploy: () => 'off',
     ...overrides,
   };
   return env;

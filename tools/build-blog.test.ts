@@ -1,9 +1,12 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildShopTheme } from '../src/logic/theme';
 import { storefrontDataSchema } from '../src/logic/storefrontContracts';
 import type { BlogIndex } from '../src/logic/blogContracts';
 import { insertPostBody, renderBlogPages } from '../src/blog/render';
-import { blogOrigins, headerScript, parseBlogIndex, parsePostBody, parsePublishedMenu } from './build-blog';
+import { blogOrigins, headerScript, parseBlogIndex, parsePostBody, parsePublishedMenu, preparePosts } from './build-blog';
 
 describe('blogOrigins', () => {
   it('puts the blog on the landing domain and links back to the shop', () => {
@@ -232,5 +235,45 @@ describe('renderBlogPages: posts, categories and the about page', () => {
 
   it('never links to a post whose writing could not be read', () => {
     for (const html of byPath.values()) expect(html).not.toContain('/blog/missing-body/');
+  });
+});
+
+describe('preparePosts (BLOG-06)', () => {
+  const cover = `https://drive.google.com/thumbnail?id=${'c'.repeat(33)}&sz=w1000`;
+  const inside = `https://drive.google.com/thumbnail?id=${'d'.repeat(33)}&sz=w1000`;
+  const listed = (coverUrl: string): BlogIndex => ({
+    categories: [],
+    posts: [{ slug: 'pie', title: 'Pie', excerpt: '', categorySlug: '', coverUrl, coverAlt: '', publishedAt: '2026-12-01T10:00:00.000Z', publishedOn: '2026-12-01', updatedAt: '2026-12-01T10:00:00.000Z' }],
+  });
+
+  it('copies Drive photos into the site, with a full address for the cover and a path in the writing', async () => {
+    const siteDir = await mkdtemp(join(tmpdir(), 'bakedesk-photos-'));
+    try {
+      const { index, bodies } = await preparePosts({
+        index: listed(cover),
+        bodies: new Map([['pie', `<p><img src="${inside}" alt="Crust"></p>`]]),
+        siteDir,
+        siteOrigin: 'https://example.com',
+        download: async () => ({ bytes: new Uint8Array([255, 216]), type: 'image/jpeg' }),
+      });
+      expect(index.posts[0]!.coverUrl).toBe(`https://example.com/blog/photos/${'c'.repeat(33)}.jpg`);
+      expect(bodies.get('pie')).toContain(`src="/blog/photos/${'d'.repeat(33)}.jpg"`);
+      expect([...(await readFile(join(siteDir, `blog/photos/${'c'.repeat(33)}.jpg`)))]).toEqual([255, 216]);
+    } finally {
+      await rm(siteDir, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps Drive addresses when photos can’t be downloaded, and still cleans the writing', async () => {
+    const { index, bodies } = await preparePosts({
+      index: listed(cover),
+      bodies: new Map([['pie', `<h1>Crust</h1><img src="${inside}">`]]),
+      siteDir: '/nowhere',
+      siteOrigin: 'https://example.com',
+      download: async () => null,
+    });
+    expect(index.posts[0]!.coverUrl).toBe(cover);
+    expect(bodies.get('pie')).toContain(`src="${inside.replace('&', '&amp;')}"`);
+    expect(bodies.get('pie')).toContain('<h2>Crust</h2>');
   });
 });

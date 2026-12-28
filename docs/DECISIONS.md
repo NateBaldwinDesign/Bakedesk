@@ -2037,3 +2037,14 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Cost:** $0.
 - **Date:** 2026-12-29
 
+## D-233: Publishing updates the blog on its own (BLOG-06)
+- **Context:** The blog is plain pages built at deploy time (D-227, D-230), so a published post showed only after someone ran the deploy by hand. Its photos also loaded from Google Drive, which is slow and can stop serving a busy picture. D-227 approved "a free GitHub key saved in the shop script" for this.
+- **Decision:**
+  - **The shop script starts the deploy.** After a save that changes what readers see (a published post is saved, published or unpublished; a published post's cover changes; a category changes while posts are published), shop script 0.112.0 asks GitHub to run the **Verify and deploy** workflow on `main`. Drafts never start one. The reply's `siteUpdate` (`started`, `off` with no key, `failed`) adds a line to the toast, like "The blog updates in about 10 minutes."
+  - **The GitHub key** is a fine-grained key for this one repository with only **Actions: Read and write**. It lives in the script property `GITHUB_DEPLOY_KEY`, is checked for the GitHub key format, and is never sent to a browser. The repository name is built into the script from CI's `GITHUB_REPOSITORY`, so the copy pasted from the site always points at the right one. Only `https://api.github.com/repos/{owner}/{repo}/actions/workflows/deploy.yml/dispatches` is called.
+  - **Never fails a save.** The post is already saved when the deploy is asked for; a refused key or GitHub outage is logged (Apps Script, Executions, and the shop's problem list) and the toast says to try again.
+  - **Update the blog** (a small button on the Posts page, shown once a post is published) starts the deploy by hand through the admin-only `blog.updateSite`, for when the automatic one didn't start or after a change made straight in the Sheet. An anonymous caller can't start a deploy. Saves close together restart the run (the workflow cancels the older one), so the last save wins.
+  - **Photos are copied into the site at build time.** The blog build downloads each Drive photo in a post (cover and writing) once, 1600 px wide, to `/blog/photos/{id}.jpg|png|webp`, and the pages use those copies. Covers get full addresses because share previews need them. A photo that can't be copied keeps its Drive address; the deploy never stops for a photo. The landing page's newest-post covers stay on Drive for now.
+- **Security:** the key can only start or read workflow runs in this repository; it can't change code or settings. The repository is public, so a run costs nothing. If the key leaks, delete it on GitHub and make a new one.
+- **Cost:** $0. GitHub Actions is free for public repositories; the key is free. No new package.
+- **Date:** 2026-12-29

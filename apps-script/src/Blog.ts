@@ -20,6 +20,7 @@ import {
 import { dateInTimezone } from '../../src/logic/availability';
 import type { LatestPost } from '../../src/logic/storefrontContracts';
 import { photoUrlFor } from '../../src/logic/drive';
+import type { SiteUpdate } from '../../src/logic/siteDeploy';
 import { intCell, textCell } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
 import { clearStorefrontCache } from './Settings';
@@ -142,8 +143,8 @@ export function savePost(payload: unknown, env: ShopEnv): BlogListData {
   });
   // The landing page shows the newest posts, so its menu is rebuilt (BLOG-03).
   clearStorefrontCache(env);
-  if (after) publishBlogCopies(env, before, after);
-  return listBlog(env);
+  const published = after ? publishBlogCopies(env, before, after) : false;
+  return withSiteUpdate(env, listBlog(env), published && readersSee(before, after));
 }
 
 function readPost(env: ShopEnv, postId: string): PostRecord {
@@ -180,8 +181,8 @@ function setCover(env: ShopEnv, action: string, postId: string, fileId: string):
   }
   if (before && before.coverFileId !== fileId) trashOldPhoto(env, action, before.coverFileId);
   clearStorefrontCache(env);
-  if (after) publishBlogCopies(env, before, after);
-  return listBlog(env);
+  const published = after ? publishBlogCopies(env, before, after) : false;
+  return withSiteUpdate(env, listBlog(env), published && readersSee(before, after));
 }
 
 export function uploadPostCover(payload: unknown, env: ShopEnv): BlogListData {
@@ -223,8 +224,30 @@ export function saveBlogCategory(payload: unknown, env: ShopEnv): BlogListData {
     }
   });
   clearStorefrontCache(env);
-  publishBlogCopies(env);
-  return listBlog(env);
+  const published = publishBlogCopies(env);
+  return withSiteUpdate(env, listBlog(env), published && readPosts(env).some((p) => p.status === 'published'));
+}
+
+/** `blog.updateSite`: rebuilds the site now, for a deploy that didn't start or a change made in the Sheet (BLOG-06). */
+export function updateBlogSite(env: ShopEnv): { siteUpdate: SiteUpdate } {
+  return { siteUpdate: startSiteDeploy(env) };
+}
+
+/** A post change readers see: it was or is published. Drafts stay private, so they don't rebuild the site. */
+const readersSee = (before?: PostRecord, after?: PostRecord) => before?.status === 'published' || after?.status === 'published';
+
+function withSiteUpdate(env: ShopEnv, data: BlogListData, rebuild: boolean): BlogListData {
+  return rebuild ? { ...data, siteUpdate: startSiteDeploy(env) } : data;
+}
+
+/** Never throws: the save already worked, and the baker can try again with Update the blog. */
+function startSiteDeploy(env: ShopEnv): SiteUpdate {
+  try {
+    return env.startSiteDeploy();
+  } catch (error) {
+    env.logError(`Starting the blog update failed: ${error instanceof Error ? error.message : String(error)}`);
+    return 'failed';
+  }
 }
 
 /** The public list: published posts newest first, with only what readers see. */
@@ -269,12 +292,12 @@ export function latestPosts(env: ShopEnv): LatestPost[] {
 
 /**
  * Rewrites `blog/current`, the changed post's own copy, and removes a copy left at an old address or by unpublishing.
- * Never throws: the save already worked, and the next save writes the copies again.
+ * Never throws: the save already worked, and the next save writes the copies again. True when the copies were written.
  */
-function publishBlogCopies(env: ShopEnv, before?: PostRecord, after?: PostRecord): void {
+function publishBlogCopies(env: ShopEnv, before?: PostRecord, after?: PostRecord): boolean {
   try {
     const store = env.firestore();
-    if (!store) return;
+    if (!store) return false;
     const at = stamp(env);
     const writes: DocWrite[] = [{ kind: 'set', path: BLOG_INDEX_PATH, data: { data: JSON.stringify(blogIndex(readPosts(env), readCategories(env), env.timezone())), publishedAt: at } }];
     if (after?.status === 'published') {
@@ -285,7 +308,9 @@ function publishBlogCopies(env: ShopEnv, before?: PostRecord, after?: PostRecord
       writes.push({ kind: 'delete', path: blogPostPath(before.slug) });
     }
     store.commit(writes);
+    return true;
   } catch (error) {
     env.logError(`Saving the blog's public copy failed: ${error instanceof Error ? error.message : String(error)}`);
+    return false;
   }
 }

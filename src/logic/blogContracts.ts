@@ -4,6 +4,7 @@
  * written to `blog/current` (the list) and `blogPosts/{slug}` (one post), which anyone may read.
  */
 import { z } from 'zod';
+import { SITE_UPDATES } from './siteDeploy';
 import { slugWords } from './drops';
 import { base64Length, JPEG_BASE64 } from './drive';
 import { MAX_PHOTO_BYTES } from './goodsContracts';
@@ -58,7 +59,13 @@ export const postSchema = z.object({
 });
 export type PostRecord = z.infer<typeof postSchema>;
 
-export const blogListDataSchema = z.object({ posts: z.array(postSchema), categories: z.array(blogCategorySchema) });
+export const siteUpdateSchema = z.enum(SITE_UPDATES);
+/** `siteUpdate` is there only when the save changed what readers see (BLOG-06). */
+export const blogListDataSchema = z.object({
+  posts: z.array(postSchema),
+  categories: z.array(blogCategorySchema),
+  siteUpdate: siteUpdateSchema.optional(),
+});
 export type BlogListData = z.infer<typeof blogListDataSchema>;
 
 /** Leave out `postId` to start a post; include it to change one. A blank web address is made from the title. */
@@ -98,6 +105,9 @@ export const blogRemoveCoverPayload = z.object({ postId: z.string().trim().min(1
 export const blogUploadPhotoPayload = z.object({ image: jpegField });
 export const blogPhotoDataSchema = z.object({ fileId: z.string(), url: z.string() });
 export type BlogPhotoData = z.infer<typeof blogPhotoDataSchema>;
+
+/** `blog.updateSite`: asks GitHub to rebuild the site now (BLOG-06). */
+export const blogUpdateSiteDataSchema = z.object({ siteUpdate: siteUpdateSchema });
 
 /* ---------- Public copies ---------- */
 

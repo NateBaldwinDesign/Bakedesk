@@ -1,5 +1,6 @@
 /** The post editor's values and wording, kept apart from the screen so they are easy to test (BLOG-05). */
 import type { PostRecord } from '../logic/blogContracts';
+import { siteUpdateText, type SiteUpdate } from '../logic/siteDeploy';
 import type { PostDraft } from './blogAdminApi';
 
 export type PostStatus = PostRecord['status'];
@@ -51,6 +52,9 @@ export function savedMessage(was: PostStatus | undefined, now: PostStatus): stri
   if (now === 'published') return was === 'published' ? 'Post saved' : 'Post published';
   return was === 'published' ? 'Post unpublished' : 'Draft saved';
 }
+
+/** A toast that also says when the public blog changes, if the save changed it (BLOG-06). */
+export const withSiteUpdate = (title: string, update: SiteUpdate | undefined) => (update ? `${title}. ${siteUpdateText(update)}` : title);
 
 /** The post just saved: the list comes back newest change first. */
 export const justSaved = (posts: readonly PostRecord[], postId: string | undefined) =>

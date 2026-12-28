@@ -41,7 +41,12 @@ export async function bundleShopScript(clientId = ''): Promise<string> {
     charset: 'utf8',
     legalComments: 'inline',
     alias: { chromagentic: root('vendor/chromagentic/src/index.ts') },
-    define: { __GOOGLE_CLIENT_ID__: JSON.stringify(clientId), __THEME_CHECK_HASH__: JSON.stringify(themeCheckHash()) },
+    define: {
+      __GOOGLE_CLIENT_ID__: JSON.stringify(clientId),
+      __THEME_CHECK_HASH__: JSON.stringify(themeCheckHash()),
+      // The site's repository, so Publish can start a deploy (BLOG-06). CI sets GITHUB_REPOSITORY.
+      __GITHUB_REPO__: JSON.stringify(process.env.GITHUB_REPOSITORY ?? ''),
+    },
   });
   const code = result.outputFiles[0]?.text ?? '';
   return [

@@ -15,7 +15,15 @@ const PURIFY = {
 /** An ad space: reserved at a fixed size, hidden until ads are switched on in Phase 5. */
 export const adSlotHtml = (number: number) => `<aside data-ad-slot="${number}" hidden aria-hidden="true"></aside>`;
 
-export function preparePostBody(html: string): string {
+/** Every photo address in a post's writing, before cleaning (BLOG-06 copies the Drive ones into the site). */
+export function imageSources(html: string): string[] {
+  const { document } = new JSDOM('<!doctype html><body></body>').window;
+  document.body.innerHTML = html;
+  return [...document.body.querySelectorAll('img')].map((image) => image.getAttribute('src') ?? '').filter(Boolean);
+}
+
+/** `photoPath` gives the site's own copy of a photo, or '' to keep its address (BLOG-06). */
+export function preparePostBody(html: string, photoPath: (src: string) => string = () => ''): string {
   const { window } = new JSDOM('<!doctype html><body></body>');
   const clean = createDOMPurify(window).sanitize(html, PURIFY);
   const { document } = window;
@@ -26,7 +34,11 @@ export function preparePostBody(html: string): string {
     replacement.append(...heading.childNodes);
     heading.replaceWith(replacement);
   }
-  for (const image of document.body.querySelectorAll('img')) image.setAttribute('loading', 'lazy');
+  for (const image of document.body.querySelectorAll('img')) {
+    image.setAttribute('loading', 'lazy');
+    const copy = photoPath(image.getAttribute('src') ?? '');
+    if (copy) image.setAttribute('src', copy);
+  }
   for (const link of document.body.querySelectorAll('a[target]')) link.setAttribute('rel', 'noopener');
   const blocks = [...document.body.children];
   const positions = adSlotPositions(blocks.map((block) => ({ tag: block.tagName.toLowerCase(), text: (block.textContent ?? '').trim().length })));

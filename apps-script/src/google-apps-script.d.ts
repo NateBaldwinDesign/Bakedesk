@@ -76,6 +76,8 @@ declare namespace GoogleAppsScript {
 
 /** The OAuth client ID, written in by `npm run build:script` (tools/build-script.ts). */
 declare const __GOOGLE_CLIENT_ID__: string;
+/** `owner/name` of the site's GitHub repository, built in by tools/build-script.ts (BLOG-06). */
+declare const __GITHUB_REPO__: string;
 
 /** SHA-256 of the default theme's JSON as Node builds it, for the `checkTheme` spike (P0-S7). */
 declare const __THEME_CHECK_HASH__: string;

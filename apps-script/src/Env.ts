@@ -131,6 +131,11 @@ export interface ShopEnv {
   logError(line: string): void;
   /** The baker's own Firestore, reached with the script's access (FB-04), or null when Firebase isn't set up. */
   firestore(): DocStore | null;
+  /**
+   * Asks GitHub to rebuild the site (BLOG-06): 'started', or 'off' when no GitHub key is saved. Throws when GitHub
+   * says no, like an expired key.
+   */
+  startSiteDeploy(): 'started' | 'off';
 }
 
 export class ShopError extends Error {
