@@ -12,6 +12,7 @@ import { heroFacts } from './StoreHero';
 import { CartSheet } from './RequestSheets';
 import { RequestBar } from './RequestBar';
 import { writeSessionJson } from '../storage';
+import { saveStorefrontCopy } from './storefrontApi';
 import classes from './Storefront.module.css';
 
 const SHOP = `AKfycb${'s'.repeat(60)}`;
@@ -1970,6 +1971,14 @@ describe('Farmstand on the storefront (FS-03)', () => {
     expect(within(ended).getByRole('link', { name: 'Go to the shop' })).toHaveAttribute('href', '/');
     expect(screen.queryByText('Pecan pie')).toBeNull();
     expect(screen.queryByRole('button', { name: /Add to order/ })).toBeNull();
+  });
+
+  it('waits for the fresh menu before deciding a drop address is unknown, when this device has an older copy (SITE-02)', async () => {
+    saveStorefrontCopy(SHOP, standShop(), Date.now() - 60_000);
+    const data = standShop();
+    data.pastDrops = [{ slug: 'holiday-drop-2026', name: 'Holiday Drop', pickupDate: '2026-12-23', photoUrl: '' }];
+    show(data, {}, {}, '/drops/holiday-drop-2026');
+    expect(await screen.findByRole('region', { name: 'This drop has ended' })).toBeInTheDocument();
   });
 
   it('sends an unknown drop address to the home page (SITE-02)', async () => {

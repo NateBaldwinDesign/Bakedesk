@@ -567,7 +567,7 @@ function useTrackViewItem(data: StorefrontData | undefined, shown: { goodId: str
  */
 export function Storefront({ shopId, fallbackName, page = 'home' }: { shopId: string; fallbackName: string; page?: 'home' | 'farmstand' | 'drop' }) {
   const slug = useParams().slug ?? '';
-  const { data, error, isPending, refetch, isFetching } = useStorefront(shopId);
+  const { data, error, isPending, refetch, isFetching, liveChecked } = useStorefront(shopId);
   const { online } = useNetwork();
   const [cart, setCart] = useCart(shopId);
   const [dropCart, setDropCart] = useCart(shopId, 'drop');
@@ -616,7 +616,11 @@ export function Storefront({ shopId, fallbackName, page = 'home' }: { shopId: st
   if (page === 'farmstand' && !standPage) return <Navigate to="/" replace />;
   // A drop's own address shows the drop like the home page; an ended drop says so (SITE-02).
   const pastDrop = page === 'drop' && drop?.slug !== slug ? data.pastDrops?.find((past) => past.slug === slug) : undefined;
-  if (page === 'drop' && drop?.slug !== slug && !pastDrop) return <Navigate to="/" replace />;
+  if (page === 'drop' && drop?.slug !== slug && !pastDrop) {
+    // A copy saved on this device may predate the drop; wait for the shop's answer before sending visitors home.
+    if (!liveChecked) return <StorefrontLoader />;
+    return <Navigate to="/" replace />;
+  }
   const farmstand = page === 'farmstand' || !openDrop ? data.farmstand : null;
   const upcomingDrop = drop?.state === 'upcoming' && sections.upcomingDrop ? drop : undefined;
   const featured = !sections.featured
