@@ -2084,3 +2084,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Risk:** someone pressing **Run workflow** by hand on GitHub after a push that failed its checks would deploy that code. Only the owner can do that, and the failed push run is still shown.
 - **Cost:** $0; fewer GitHub Actions minutes.
 - **Date:** 2026-12-28
+
+## D-238: Reload once when an update replaced a piece of the app (UPDATE-04)
+- **Context:** Each deploy gives the app's pieces new file names. A page opened before an update (or during one) can ask for a piece by its old name and fail with "Failed to fetch dynamically imported module". The owner saw this on the blog admin right after a Publish.
+- **Decision:** `RouteError` checks the message (`src/pwa/missingPiece.ts`, with Chrome, Safari and Firefox wording). For a missing piece it shows "Loading the latest version" and reloads once, remembering the time in this tab's sessionStorage. Another failure within a minute shows the normal error page, so it can never loop.

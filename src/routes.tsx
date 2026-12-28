@@ -1,5 +1,6 @@
 import { Button, Group, Text } from '@mantine/core';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { z } from 'zod';
 import { createBrowserRouter, Link, Navigate, Outlet, useLocation, useRouteError, type RouteObject } from 'react-router';
 import { orderTokenFromHash, upgradeHashAddress } from './legacyAddress';
 import { captureTestLink } from './storefront/testMode';
@@ -12,6 +13,8 @@ import { loadGoogleTag } from './analytics';
 import { isBlogPath, isLandingHost, landingRedirect } from './landing';
 import { leaveFor } from './leave';
 import { SITE } from './siteConfig';
+import { shouldReloadForMissingPiece } from './pwa/missingPiece';
+import { readSessionJson, writeSessionJson } from './storage';
 
 function Loading() {
   const { pathname, hash } = useLocation();
@@ -29,12 +32,22 @@ function wayOut(pathname: string): { to: string; label: string } {
   return { to: '/admin/more', label: 'Go to More' };
 }
 
+const RELOAD_KEY = 'missingPieceReloadAt';
+
 /** Shown when a screen fails to load or draw. The error text helps the owner report what broke. */
 export function RouteError() {
   const error = useRouteError();
   const { pathname } = useLocation();
   const detail = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  // A page opened before a site update can miss a piece of the old app; one quiet reload fetches the new one.
+  const [reloading] = useState(() => shouldReloadForMissingPiece(detail, readSessionJson(RELOAD_KEY, z.number()), Date.now()));
+  useEffect(() => {
+    if (!reloading) return;
+    writeSessionJson(RELOAD_KEY, Date.now());
+    window.location.reload();
+  }, [reloading]);
   const out = wayOut(pathname);
+  if (reloading) return <BakeryLoader fullScreen name="Loading the latest version" />;
   return (
     <StandalonePage>
       <ScreenPlaceholder title="Something went wrong" order={1}>Reload the app to try again.</ScreenPlaceholder>

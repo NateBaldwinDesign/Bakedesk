@@ -1,5 +1,8 @@
 # Changelog
 
+## A page left open during a site update fixes itself (UPDATE-04)
+- If a page was opened before a site update, it could ask for a piece of the old app and show "Something went wrong: Failed to fetch dynamically imported module". It now reloads once by itself and picks up the new version. If that doesn't help, the usual error page shows. D-238.
+
 ## Faster blog updates (BLOG-15)
 
 - **Publishing now updates the blog in about 3 minutes instead of about 10.** A Publish only rebuilds the site; the full set of checks still runs whenever the code changes. No shop script update needed.

@@ -39,6 +39,27 @@ describe('RouteError', () => {
     expect(await screen.findByRole('link', { name: 'Go to Drops' })).toHaveAttribute('href', '/admin/drops');
   });
 
+  it('reloads once by itself when a site update replaced a piece of the app, then shows the error if it happens again', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const missing = () => {
+      throw new TypeError('Failed to fetch dynamically imported module: https://x.test/assets/BlogAdminShell-old.js');
+    };
+    const renderMissing = () =>
+      renderWithProviders(<RouterProvider router={createMemoryRouter([{ path: '*', Component: missing, ErrorBoundary: RouteError }])} />);
+    window.sessionStorage.clear();
+    const first = renderMissing();
+    expect(await screen.findByRole('status', { name: 'Loading the latest version' })).toBeInTheDocument();
+    expect(reload).toHaveBeenCalledTimes(1);
+    first.unmount();
+    renderMissing();
+    expect(await screen.findByRole('heading', { name: 'Something went wrong' })).toBeInTheDocument();
+    expect(reload).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+    window.sessionStorage.clear();
+  });
+
   it('sends customers back to the shop', async () => {
     renderBrokenAt('/request');
     expect(await screen.findByRole('link', { name: 'Go to the shop' })).toHaveAttribute('href', '/');
