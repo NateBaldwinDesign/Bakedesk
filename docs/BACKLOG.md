@@ -35,7 +35,7 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 - **FB-09** ✅ Done in script 0.106.0 (D-220): every other shop tab is saved in Firestore first, so public actions and scheduled jobs read Firestore. The rollback switch is `switchShopToSheet` (plus `switchOrdersToSheet`). The owner turns it on with `switchShopToFirestore`.
 - **FB-10** ✅ Done in script 0.106.0 (D-220): the Sheet copy is refreshed every 10 minutes and nightly, and marked as a backup; **Back up now** and the backup status already existed and now read from Firestore.
 - **FB-11** Sheet writes off, Firestore is the main database; docs, glossary and owner iPhone check. Recipe part ✅ done in scripts 0.107.0 and 0.107.1 (D-221): method and notes live in BakeDesk, and Google Docs are made only when printing or asked for. Still open: owner iPhone check after `switchShopToFirestore`; optional Make Google Doc for order reports.
-- **HOST-01** Phase 2: deploy to Cloudflare Pages too (D-222). Workflow job done and live: every deploy also goes to `https://bakedesk.pages.dev`; owner checked it on 2026-12-27. Owner step left: point the `shop` CNAME at Cloudflare (SETUP, "Moving to Cloudflare Pages", step 4).
+- **HOST-01** Phase 2: deploy to Cloudflare Pages too (D-222). Workflow job done and live: every deploy also goes to `https://bakedesk.pages.dev`; owner checked it on 2026-12-27. **Done 2026-12-27:** the `shop` CNAME points at `bakedesk.pages.dev`, and `shop.annathanfarms.com` is served by Cloudflare. GitHub Pages still deploys as the fallback (change the CNAME back to `natebaldwindesign.github.io` to undo).
 
 ## Done
 
