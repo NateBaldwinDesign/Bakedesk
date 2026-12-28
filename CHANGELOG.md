@@ -1,5 +1,12 @@
 # Changelog
 
+## Site update: the blog is ready for search and sharing (BLOG-04, D-231)
+
+- **Blog links now show a picture, title and summary** when pasted into Messages, Facebook, Pinterest and similar apps.
+- **Google gets the details it looks for** on each post (title, picture, dates, category), plus a sitemap listing every page, so new posts are found sooner.
+- **Readers can follow the blog** in a feed reader at `annathanfarms.com/rss.xml`.
+- No shop script change.
+
 ## Site update: the farmstand strip matches everywhere
 
 - **The "Farmstand is closed" strip at the top of the shop now has the same letter spacing as on the landing page.** On the shop, the strip is a button (it scrolls to the Farmstand section), and buttons were ignoring the strip's spacing. No shop script change.

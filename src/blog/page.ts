@@ -3,6 +3,7 @@
  * A small inline script sets the reader's saved light or dark choice before the page paints, as `index.html` does.
  */
 import type { ShopTheme } from '../logic/contracts';
+import { FEED_PATH, shareTags, structuredDataTags, type PageShare } from './seo';
 
 export interface BlogPageParts {
   /** The page's own words for the browser tab and search results. */
@@ -17,6 +18,12 @@ export interface BlogPageParts {
   /** The rendered page, already escaped by React. */
   body: string;
   theme: ShopTheme;
+  /** Share-preview details (BLOG-04, D-231); none leaves the preview tags out. */
+  share?: PageShare;
+  /** Schema.org items for search engines, written as JSON-LD. */
+  structuredData?: object[];
+  /** The blog's feed title, for the RSS link readers and feed apps find. */
+  feedTitle?: string;
 }
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -31,9 +38,15 @@ const COLOR_SCHEME_SCRIPT = `(function () {
   document.documentElement.setAttribute('data-mantine-color-scheme', choice);
 })();`;
 
-export function blogPageHtml({ title, description, canonicalUrl, styles, scripts, body, theme }: BlogPageParts): string {
+export function blogPageHtml(parts: BlogPageParts): string {
+  const { title, description, canonicalUrl, styles, scripts, body, theme, share, structuredData = [], feedTitle } = parts;
   const { light, dark } = theme.roles;
   const links = styles.map((href) => `    <link rel="stylesheet" href="${escapeHtml(href)}" />`).join('\n');
+  const extras = [
+    ...(feedTitle ? [`<link rel="alternate" type="application/rss+xml" title="${escapeHtml(feedTitle)}" href="${FEED_PATH}" />`] : []),
+    ...(share ? shareTags({ title, description, url: canonicalUrl, share }) : []),
+    ...structuredDataTags(structuredData),
+  ].map((line) => `    ${line}\n`);
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -46,7 +59,7 @@ export function blogPageHtml({ title, description, canonicalUrl, styles, scripts
     <meta name="description" content="${escapeHtml(description)}" />
     <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
     <link rel="icon" type="image/png" href="/icons/favicon.png" />
-${links}
+${extras.join('')}${links}
     <script>${COLOR_SCHEME_SCRIPT}</script>
 ${scripts.map((src) => `    <script type="module" src="${escapeHtml(src)}"></script>`).join('\n')}
   </head>

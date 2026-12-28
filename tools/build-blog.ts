@@ -178,7 +178,7 @@ export async function buildBlog({
     const files = renderBlogPages({ data, year, styles, script, index, bodies, ...blogOrigins(config) });
     for (const file of files) {
       await mkdir(dirname(join(siteDir, file.path)), { recursive: true });
-      await writeFile(join(siteDir, file.path), file.html);
+      await writeFile(join(siteDir, file.path), file.text);
     }
     // Only stylesheets and fonts go to the site; the Node bundle stays behind.
     const assets = await readdir(join(work, 'assets')).catch(() => []);
@@ -206,7 +206,7 @@ async function main() {
   }
   const { index, bodies } = await fetchBlog(projectId);
   const files = await buildBlog({ siteDir: join(root, 'dist'), data, year: new Date().getFullYear(), index, bodies });
-  console.log(`Blog built: ${files.length} pages in dist/blog/`);
+  console.log(`Blog built: ${files.length} files (pages, sitemap, feed and robots.txt).`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main();

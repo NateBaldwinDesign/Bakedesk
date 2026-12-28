@@ -114,7 +114,7 @@ const render = (extra: { script?: string } = {}) =>
     shopUrl: 'https://shop.example.com/',
     year: 2026,
     styles: ['/assets/blog.css'],
-  })[0]!.html;
+  })[0]!.text;
 
 describe('renderBlogPages: the front page', () => {
   it('builds the page with the shop header, hero and footer, without a browser', () => {
@@ -178,7 +178,7 @@ describe('renderBlogPages: posts, categories and the about page', () => {
     year: 2026,
     styles: [],
   });
-  const byPath = new Map(files.map((file) => [file.path, file.html]));
+  const byPath = new Map(files.map((file) => [file.path, file.text]));
 
   it('makes a page for each post with writing, each used category and the about page', () => {
     expect([...byPath.keys()].sort()).toEqual([
@@ -186,7 +186,39 @@ describe('renderBlogPages: posts, categories and the about page', () => {
       'blog/category/recipes/index.html',
       'blog/index.html',
       'blog/sourdough/index.html',
+      'robots.txt',
+      'rss.xml',
+      'sitemap.xml',
     ]);
+  });
+
+  it('gives the post page share-preview tags, article data and the feed link', () => {
+    const html = byPath.get('blog/sourdough/index.html') ?? '';
+    expect(html).toContain('<meta property="og:type" content="article" />');
+    expect(html).toContain('<meta property="og:url" content="https://example.com/blog/sourdough/" />');
+    expect(html).toContain('<meta property="article:published_time" content="2026-12-20T15:00:00Z" />');
+    expect(html).toContain('href="/rss.xml"');
+    const data = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((match) => JSON.parse(match[1]!));
+    expect(data[0]).toMatchObject({ '@type': 'BlogPosting', headline: 'Post sourdough', articleSection: 'Recipes', datePublished: '2026-12-20T15:00:00Z' });
+    expect(data[0].author.url).toBe('https://example.com/blog/about/');
+    expect(data[1].itemListElement.map((item: { name: string }) => item.name)).toEqual(['Blog', 'Recipes', 'Post sourdough']);
+  });
+
+  it('lists every page in the sitemap, the landing page first, with change dates for posts', () => {
+    const sitemap = byPath.get('sitemap.xml') ?? '';
+    const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]);
+    expect(urls).toEqual([
+      'https://example.com/',
+      'https://example.com/blog/',
+      'https://example.com/blog/sourdough/',
+      'https://example.com/blog/category/recipes/',
+      'https://example.com/blog/about/',
+    ]);
+    expect(sitemap).toContain('<url><loc>https://example.com/blog/sourdough/</loc><lastmod>2026-12-20T15:00:00Z</lastmod></url>');
+  });
+
+  it('points robots.txt at the sitemap on the landing address', () => {
+    expect(byPath.get('robots.txt')).toContain('Sitemap: https://example.com/sitemap.xml');
   });
 
   it('puts the writing and hidden ad spaces in the post page, with its own address', () => {

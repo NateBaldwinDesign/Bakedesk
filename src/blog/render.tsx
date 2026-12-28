@@ -14,6 +14,20 @@ import { BLOG_HEADER_DATA_ID, BLOG_HEADER_ID, BlogHeader } from './BlogHeader';
 import { BLOG_ABOUT_PATH, BlogAboutPage, BlogCategoryPage, BlogHome, BlogPostPage, categoryHref, POST_BODY_MARKER, usedCategories, type BlogSiteProps } from './pages';
 import { postHref } from '../storefront/PostCard';
 import { blogPageHtml } from './page';
+import {
+  blogData,
+  categoryData,
+  FEED_PATH,
+  newestChange,
+  postData,
+  robotsTxt,
+  rssXml,
+  SITEMAP_PATH,
+  sitemapXml,
+  type PageShare,
+  type ShopFacts,
+  type SitemapEntry,
+} from './seo';
 
 export interface BlogBuild {
   data: StorefrontData;
@@ -43,10 +57,10 @@ function renderHeader(data: StorefrontData, shopUrl: string): string {
 /** JSON that is safe inside a script tag: no `<` can close it early. */
 export const scriptJson = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
 
-/** One finished page: where it goes under `dist/` and its HTML. */
+/** One finished file: where it goes under `dist/` and its text (a page's HTML, the sitemap, the feed or robots.txt). */
 export interface BlogFile {
   path: string;
-  html: string;
+  text: string;
 }
 
 /** Puts the post's cleaned body where the marker is, once, inside the post's own element (D-230). */
@@ -68,31 +82,81 @@ export function renderBlogPages(build: BlogBuild & { index: BlogIndex; bodies: R
   const site: BlogSiteProps = { data, shopUrl, year, hasAbout: data.shop.aboutText.trim() !== '' };
   const name = data.shop.name;
   const header = renderHeader(data, shopUrl);
-  const page = (path: string, title: string, description: string, content: ReactNode, body?: string): BlogFile => {
+  const shop: ShopFacts = {
+    name,
+    siteOrigin,
+    logoUrl: data.shop.logoUrl,
+    ...(site.hasAbout ? { aboutUrl: `${siteOrigin}${BLOG_ABOUT_PATH}` } : {}),
+  };
+  const shopShare: PageShare = { type: 'website', siteName: name, imageUrl: data.shop.coverUrl, imageAlt: '' };
+  const blogDescription = `Stories, recipes and homesteading notes from ${name}.`;
+  const sitemap: SitemapEntry[] = [{ url: `${siteOrigin}/` }];
+  const page = (
+    path: string,
+    title: string,
+    description: string,
+    content: ReactNode,
+    extra: { share?: PageShare; structuredData?: object[]; body?: string; lastModified?: string } = {},
+  ): BlogFile => {
     let rendered = renderToString(<ShopThemeProvider shopTheme={data.theme}>{content}</ShopThemeProvider>);
-    if (body !== undefined) rendered = insertPostBody(rendered, body);
-    const html = blogPageHtml({
+    if (extra.body !== undefined) rendered = insertPostBody(rendered, extra.body);
+    const canonicalUrl = `${siteOrigin}${path}`;
+    sitemap.push({ url: canonicalUrl, ...(extra.lastModified ? { lastModified: extra.lastModified } : {}) });
+    const text = blogPageHtml({
       title,
       description,
-      canonicalUrl: `${siteOrigin}${path}`,
+      canonicalUrl,
       styles,
       body: `${header}\n${rendered}`,
       scripts: script ? [script] : [],
       theme: data.theme,
+      share: extra.share ?? shopShare,
+      structuredData: extra.structuredData ?? [],
+      feedTitle: `${name} blog`,
     });
-    return { path: `${path.slice(1)}index.html`, html };
+    return { path: `${path.slice(1)}index.html`, text };
   };
-  const files = [page('/blog/', `Blog · ${name}`, `Stories, recipes and homesteading notes from ${name}.`, <BlogHome site={site} index={index} />)];
+  const categoryFor = (slug: string) => {
+    const category = index.categories.find((item) => item.slug === slug);
+    return category ? { name: category.name, url: `${siteOrigin}${categoryHref(category.slug)}` } : undefined;
+  };
+  const files = [
+    page('/blog/', `Blog · ${name}`, blogDescription, <BlogHome site={site} index={index} />, {
+      structuredData: blogData(shop, blogDescription),
+      lastModified: newestChange(index.posts),
+    }),
+  ];
   for (const post of index.posts) {
+    const url = `${siteOrigin}${postHref(post.slug)}`;
     files.push(
-      page(postHref(post.slug), `${post.title} · ${name}`, post.excerpt || `${post.title}, from the ${name} blog.`, <BlogPostPage site={site} index={index} post={post} />, bodies.get(post.slug)),
+      page(postHref(post.slug), `${post.title} · ${name}`, post.excerpt || `${post.title}, from the ${name} blog.`, <BlogPostPage site={site} index={index} post={post} />, {
+        body: bodies.get(post.slug),
+        share: {
+          type: 'article',
+          siteName: name,
+          imageUrl: post.coverUrl || data.shop.coverUrl,
+          imageAlt: post.coverUrl ? post.coverAlt : '',
+          publishedAt: post.publishedAt,
+          modifiedAt: post.updatedAt,
+        },
+        structuredData: postData(shop, post, url, categoryFor(post.categorySlug)),
+        lastModified: post.updatedAt,
+      }),
     );
   }
   for (const category of usedCategories(index)) {
     files.push(
-      page(categoryHref(category.slug), `${category.name} · ${name}`, category.description || `${category.name} posts from ${name}.`, <BlogCategoryPage site={site} index={index} slug={category.slug} />),
+      page(categoryHref(category.slug), `${category.name} · ${name}`, category.description || `${category.name} posts from ${name}.`, <BlogCategoryPage site={site} index={index} slug={category.slug} />, {
+        structuredData: categoryData(shop, { name: category.name, url: `${siteOrigin}${categoryHref(category.slug)}` }),
+        lastModified: newestChange(index.posts.filter((post) => post.categorySlug === category.slug)),
+      }),
     );
   }
   if (site.hasAbout) files.push(page(BLOG_ABOUT_PATH, `About · ${name}`, `About ${name}.`, <BlogAboutPage site={site} />));
+  files.push(
+    { path: SITEMAP_PATH.slice(1), text: sitemapXml(sitemap) },
+    { path: FEED_PATH.slice(1), text: rssXml({ shop, description: blogDescription, index }) },
+    { path: 'robots.txt', text: robotsTxt(siteOrigin) },
+  );
   return files;
 }

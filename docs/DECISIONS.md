@@ -2011,3 +2011,14 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
   - `Band` moved to `src/storefront/Band.tsx` so blog pages don't load the whole storefront file. `tools/jsdom.d.ts` is a tiny local type file for jsdom (no `@types/jsdom` package added).
 - **Cost:** $0. No new package.
 - **Date:** 2026-12-28
+
+## D-231: Blog search and sharing (BLOG-04)
+- **Context:** D-227 asked for the blog to be easy to find and share: previews when a link is pasted into Messages, Facebook or Pinterest, structured data for Google, a sitemap, an RSS feed and `robots.txt`, all without new packages.
+- **Decision:**
+  - **Every blog page** gets `og:` and Twitter tags (the post's cover, or the shop's cover photo), its canonical address on the landing domain, and a link to the feed. Only `https://` pictures are used.
+  - **Structured data (JSON-LD):** the front page is a `Blog`; each post is a `BlogPosting` (headline up to 110 characters, cover, published and changed dates, category, the shop as author and publisher, linked to the About page when it exists) plus breadcrumbs; category pages have breadcrumbs. `<` is escaped so no title can end the script early.
+  - **Recipe structured data waits** until posts have recipe fields (ingredients, steps, times). Marking a post as a recipe without them would get warnings from Google, not rich results. It comes with "Start from a recipe" in Phase 5.
+  - **Files at the site root, written by the blog build:** `/sitemap.xml` (the landing page, the blog, posts, used categories and About, with change dates), `/rss.xml` (the newest 20 posts) and `/robots.txt` (everything open except `/admin`, pointing to the sitemap on the landing address). The shop and landing addresses share one Cloudflare Pages project, so both serve the same files. When the blog build is skipped, `public/robots.txt` (without the sitemap line) stands in.
+  - Real files win over the app's fallback on Cloudflare Pages, and the service worker's fallback skips these three addresses, so they never show the app or redirect to the shop.
+- **Cost:** $0. No new package.
+- **Date:** 2026-12-29
