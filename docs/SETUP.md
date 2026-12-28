@@ -564,12 +564,12 @@ The blog has its own simple admin, separate from the shop admin, at `https://ann
 
 #### Let publishing update the blog (script 0.112.0, BLOG-06)
 
-Publishing asks GitHub to rebuild the site, which takes about 10 minutes. It's free because the repository is public.
+Publishing asks GitHub to rebuild the site, which takes about 3 minutes (a code change takes about 8, because it runs every check first). It's free because the repository is public.
 1. On GitHub, signed in as the repository's owner, open **Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token**.
 2. Name it "BakeDesk blog". Pick the longest expiration offered. Under **Repository access** choose **Only select repositories** and pick this repository. Under **Repository permissions** set **Actions** to **Read and write** (nothing else). Generate it and copy the key; it starts with `github_pat_`.
 3. In the shop script, open **Project Settings (gear) > Script properties > Add script property**. Property: `GITHUB_DEPLOY_KEY`. Value: the key. Save. Never paste the key anywhere else.
 4. Update the shop script to 0.112.0 or later and deploy a new version.
-5. Publish a post: the message says "The blog updates in about 10 minutes." If it says the blog couldn't start updating, the key is wrong or expired: make a new one and replace the value. **Update the blog** on the Posts page tries again.
+5. Publish a post: the message says "The blog updates in about 3 minutes." If it says the blog couldn't start updating, the key is wrong or expired: make a new one and replace the value. **Update the blog** on the Posts page tries again.
 
 ### 🔧 Let a second person sign in
 

@@ -8,6 +8,7 @@ import { useOnline } from '../components/OfflineBanner';
 import { showSaved } from '../components/savedToast';
 import { shortDate } from '../components/dates/formatDate';
 import type { BlogListData } from '../logic/blogContracts';
+import { siteUpdateText } from '../logic/siteDeploy';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { useBlogAdminContext } from './BlogAdminShell';
 import { blogAdminPaths, blogErrorText, updateBlogSite, useBlog } from './blogAdminApi';
@@ -46,7 +47,7 @@ function UpdateBlog({ shopId }: { shopId: string }) {
   const update = useMutation({
     mutationFn: () => updateBlogSite(shopId),
     onSuccess: (result) => {
-      if (result === 'started') showSaved('The blog updates in about 10 minutes.');
+      if (result === 'started') showSaved(siteUpdateText('started'));
     },
   });
   const problem =

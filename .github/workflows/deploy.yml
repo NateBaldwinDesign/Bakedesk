@@ -27,7 +27,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run verify
+      # A Publish in the blog admin starts this by hand (workflow_dispatch, D-233). The code on main was already checked
+      # when it was pushed, so only the site is rebuilt with the new posts: about 2 minutes instead of 8 (D-237).
+      - run: ${{ github.event_name == 'workflow_dispatch' && 'npm run build:script && npm run build && npm run check:budget' || 'npm run verify' }}
         env:
           VITE_BASE: /
           # Each new run advances the app patch; retries keep the same release version.

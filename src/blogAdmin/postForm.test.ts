@@ -12,7 +12,7 @@ describe('post form (BLOG-05)', () => {
 
   it('adds when the public blog changes, only after a change readers see (BLOG-06)', () => {
     expect(withSiteUpdate('Draft saved', undefined)).toBe('Draft saved');
-    expect(withSiteUpdate('Post published', 'started')).toBe('Post published. The blog updates in about 10 minutes.');
+    expect(withSiteUpdate('Post published', 'started')).toBe('Post published. The blog updates in about 3 minutes.');
     expect(withSiteUpdate('Post saved', 'off')).toBe('Post saved. It shows on the blog after the next site update.');
   });
 

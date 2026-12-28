@@ -2077,3 +2077,10 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Security:** admin only, behind the session check. Only the words and photo address become public, which the baker chose to publish.
 - **Cost:** $0. No new package.
 - **Date:** 2026-12-29
+
+## D-237: A blog Publish only rebuilds the site (BLOG-15)
+- **Context:** Each Publish ran the whole **Verify and deploy** check (typecheck, lint and about 2,900 tests) before deploying, so a post took 6 to 9 minutes to show. The owner asked why every post change takes 10 minutes.
+- **Decision:** When the workflow is started by hand (`workflow_dispatch`, which is how the shop script starts it, D-233), the verify job runs only `npm run build:script && npm run build && npm run check:budget`. The code on `main` was already fully checked when it was pushed, and a Publish changes only posts, not code. Pushes and pull requests still run `npm run verify`. The baker's message now says "about 3 minutes".
+- **Risk:** someone pressing **Run workflow** by hand on GitHub after a push that failed its checks would deploy that code. Only the owner can do that, and the failed push run is still shown.
+- **Cost:** $0; fewer GitHub Actions minutes.
+- **Date:** 2026-12-28

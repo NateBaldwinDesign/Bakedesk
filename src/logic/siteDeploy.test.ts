@@ -21,7 +21,7 @@ describe('site deploy (BLOG-06)', () => {
   });
 
   it('tells the baker when the blog will change', () => {
-    expect(siteUpdateText('started')).toMatch(/about 10 minutes/);
+    expect(siteUpdateText('started')).toMatch(/about 3 minutes/);
     expect(siteUpdateText('off')).toMatch(/next site update/);
     expect(siteUpdateText('failed')).toMatch(/Update the blog/);
   });

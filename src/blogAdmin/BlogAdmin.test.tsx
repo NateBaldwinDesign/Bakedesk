@@ -99,7 +99,7 @@ describe('Blog admin (BLOG-05)', () => {
         post: { title: 'Flaky pie crust!', slug: 'pie-crust', excerpt: '', blogCategoryId: '', status: 'published', body: 'Keep it cold.', coverAlt: '', disclosure: true, coverFileId: '' },
       }),
     );
-    expect(await screen.findByText('Post published. The blog updates in about 10 minutes.')).toBeInTheDocument();
+    expect(await screen.findByText('Post published. The blog updates in about 3 minutes.')).toBeInTheDocument();
   });
 
   it('asks for a title, and shows the script’s reason when a save is refused', async () => {
@@ -207,7 +207,7 @@ describe('Blog admin (BLOG-05)', () => {
     const shop = stubShop({ 'blog.list': ok(blog([post({ status: 'published' })])), 'blog.updateSite': ok({ siteUpdate: 'started' }) });
     const started = renderAt('/admin');
     await userEvent.click(await screen.findByRole('button', { name: 'Update the blog' }));
-    expect(await screen.findByText('The blog updates in about 10 minutes.')).toBeInTheDocument();
+    expect(await screen.findByText('The blog updates in about 3 minutes.')).toBeInTheDocument();
     expect(sentRequests(shop).some((request) => request.action === 'blog.updateSite')).toBe(true);
     started.unmount();
 

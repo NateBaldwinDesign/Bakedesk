@@ -28,7 +28,7 @@ export const deployDispatchUrl = (repo: string): string => `https://api.github.c
 export function siteUpdateText(update: SiteUpdate): string {
   switch (update) {
     case 'started':
-      return 'The blog updates in about 10 minutes.';
+      return 'The blog updates in about 3 minutes.';
     case 'off':
       return 'It shows on the blog after the next site update.';
     case 'failed':

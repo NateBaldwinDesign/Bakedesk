@@ -112,4 +112,11 @@ describe('custom-domain production build', () => {
     expect(cloudflare).toContain('pages deploy dist');
     expect(cloudflare).not.toContain('npm run build');
   });
+
+  it('runs every check on a push, but only rebuilds the site for a blog Publish (D-237)', async () => {
+    const workflow = await readFile(join(root, '.github/workflows/deploy.yml'), 'utf8');
+    const step = /^[ \t]+- run: (\$\{\{ github\.event_name == 'workflow_dispatch'[^\r\n]+)$/m.exec(workflow)?.[1] ?? '';
+    expect(step).toContain("&& 'npm run build:script && npm run build && npm run check:budget'");
+    expect(step).toContain("|| 'npm run verify'");
+  });
 });
