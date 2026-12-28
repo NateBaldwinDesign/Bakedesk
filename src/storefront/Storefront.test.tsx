@@ -2128,8 +2128,12 @@ describe('Landing page (SITE-04)', () => {
   ] as const)('shows the shop hero, the coming drop, a short menu and About (%s mode)', async (colorScheme, accent) => {
     const data = landingShop();
     data.drops = [upcoming()];
+    data.gallery = [1, 2].map((n) => ({ goodName: `Loaf ${n}`, imageUrl: `https://example.com/g${n}.jpg` }));
     show(data, { colorScheme, accent }, {}, '/landing');
     expect(await screen.findByRole('heading', { level: 1, name: 'Small-batch bakes' })).toBeInTheDocument();
+    const gallery = screen.getByRole('region', { name: 'Gallery' });
+    expect(within(gallery).getAllByRole('img').map((img) => img.getAttribute('alt'))).toEqual(['Loaf 1', 'Loaf 2']);
+    expect(screen.getByRole('region', { name: 'About' }).compareDocumentPosition(gallery) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const drop = screen.getByRole('region', { name: 'Holiday pies' });
     expect(within(drop).getByRole('link', { name: 'See the drop' })).toHaveAttribute('href', '/drops/holiday-pies-2026');

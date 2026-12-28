@@ -827,6 +827,7 @@ export function Storefront({
     if (preview.length > 0) landingDecor.add('menu');
     if (upcomingDrop) landingDecor.add('drop');
     if (hasAbout) landingDecor.add('about');
+    if (hasGallery) landingDecor.add('gallery');
     const landingJumps = [
       { id: SECTION_IDS.drop, label: 'Coming soon', show: upcomingDrop !== undefined },
       { id: SECTION_IDS.menu, label: 'Menu', show: preview.length > 0 },
@@ -844,6 +845,7 @@ export function Storefront({
         <MenuPreview key="menu" goods={preview} categories={data.categories} actions={actions} menuTo={`${shopOrigin}/`} />
       ),
       hasAbout && <AboutSection key="about" shop={shop} />,
+      hasGallery && <Gallery key="gallery" photos={data.gallery} />,
     ].filter((section) => section !== false);
     return (
       <ShopLinkOrigin.Provider value={shopOrigin}>

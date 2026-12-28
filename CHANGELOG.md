@@ -2,10 +2,11 @@
 
 ## Site update: the landing page (SITE-04)
 
-- **There's now a landing page for `annathanfarms.com` (D-226).** It shows your shop's hero, the coming drop with a **See the drop** button, the farmstand strip, a short menu (6 goods, featured first) with **See everything**, About and the footer. Everything on it opens the shop.
+- **There's now a landing page for `annathanfarms.com` (D-226).** It shows your shop's hero, the coming drop with a **See the drop** button, the farmstand strip, a short menu (6 goods, featured first) with **See everything**, About, the Gallery and the footer. Everything on it opens the shop.
 - While a drop is open, people who visit `annathanfarms.com` go straight to the shop.
 - Preview it now at `shop.annathanfarms.com/landing`. It appears on `annathanfarms.com` once the domain moves to Cloudflare (SITE-05).
 - Site switches are in `site.config.json` (for example, set `redirectToOpenDrop` to `false` to always show the landing page). No shop script change.
+- Steps to move `annathanfarms.com` to Cloudflare are in the setup guide (SITE-05).
 
 ## Site update: drop links show the drop when shared (SITE-03)
 
