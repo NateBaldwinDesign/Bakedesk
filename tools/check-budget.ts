@@ -2,7 +2,7 @@
  * Measures the gzipped JavaScript each kind of visitor downloads on first load (plan Section 11)
  * from Vite's build manifest. Run after `npm run build` with `npm run check:budget`.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
@@ -16,6 +16,8 @@ export interface Budget {
   /** When false the number is reported but does not fail the build (see `note`). */
   enforced: boolean;
   note?: string;
+  /** A separately built page with its own manifest instead of the app's (the blog header, D-228). */
+  manifest?: string;
 }
 
 export const BUDGETS: Budget[] = [
@@ -42,6 +44,14 @@ export const BUDGETS: Budget[] = [
     maxKb: 230,
     enforced: true,
   },
+  {
+    name: 'Blog header',
+    // D-228: the blog's only script, so the shop header's Dark mode and High contrast switches work there too.
+    routes: ['src/blog/client.tsx'],
+    maxKb: 150,
+    enforced: true,
+    manifest: 'blog-manifest.json',
+  },
 ];
 
 /**
@@ -56,14 +66,14 @@ export function routeKey(manifest: Manifest, route: string): string | undefined 
 }
 
 /** Every file a visitor downloads before the page shows: the entry, the routes and their static imports. */
-export function firstLoadFiles(manifest: Manifest, routes: string[]): { js: string[]; css: string[] } {
+export function firstLoadFiles(manifest: Manifest, routes: string[], entries = ['index.html']): { js: string[]; css: string[] } {
   const seen = new Set<string>();
   const visit = (key: string) => {
     if (seen.has(key) || !manifest[key]) return;
     seen.add(key);
     manifest[key].imports?.forEach(visit);
   };
-  ['index.html', ...routes.map((route) => routeKey(manifest, route) ?? route)].forEach(visit);
+  [...entries, ...routes.map((route) => routeKey(manifest, route) ?? route)].forEach(visit);
   const chunks = [...seen].map((key) => manifest[key]!);
   return { js: chunks.map((c) => c.file), css: [...new Set(chunks.flatMap((c) => c.css ?? []))] };
 }
@@ -73,12 +83,19 @@ const gzipKb = (dist: URL, files: string[]) =>
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const dist = new URL('../dist/', import.meta.url);
-  const manifest = JSON.parse(readFileSync(new URL('.vite/manifest.json', dist), 'utf8')) as Manifest;
+  const readManifest = (name: string) => JSON.parse(readFileSync(new URL(`.vite/${name}`, dist), 'utf8')) as Manifest;
+  const appManifest = readManifest('manifest.json');
   let failed = false;
   for (const budget of BUDGETS) {
+    // The blog is only built when the Firebase project is set (always in the deploy), so local builds may skip it.
+    if (budget.manifest && !existsSync(new URL(`.vite/${budget.manifest}`, dist))) {
+      console.log(`${budget.name}: not built here, skipped`);
+      continue;
+    }
+    const manifest = budget.manifest ? readManifest(budget.manifest) : appManifest;
     const missing = budget.routes.filter((r) => !routeKey(manifest, r));
     if (missing.length) throw new Error(`${budget.name}: not in the build manifest: ${missing.join(', ')}`);
-    const { js, css } = firstLoadFiles(manifest, budget.routes);
+    const { js, css } = firstLoadFiles(manifest, budget.routes, budget.manifest ? [] : undefined);
     const jsKb = gzipKb(dist, js);
     const over = jsKb > budget.maxKb;
     const status = !over ? 'ok' : budget.enforced ? 'OVER BUDGET' : 'over (not enforced yet)';

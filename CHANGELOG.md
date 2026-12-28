@@ -1,5 +1,10 @@
 # Changelog
 
+## Site update: blog header switches (BLOG-01, D-228)
+
+- **The blog now uses your shop's own header, with the Dark mode and High contrast buttons.** Each reader's saved choice is honored, and the logo takes them to the blog's front page. A **Shop** link sits beside the buttons.
+- Nothing to set up and no shop script change.
+
 ## Site update: the first blog page (BLOG-01)
 
 - **`annathanfarms.com/blog/` now shows a simple blog front page (D-227).** It uses your shop's header, hero, colors and footer, and says stories are on their way. It's a plain, fast page: no app loading, and light or dark follows each reader's choice.

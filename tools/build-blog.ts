@@ -1,7 +1,8 @@
 /**
  * Builds the blog's front page into `dist/blog/index.html` after the site build (BLOG-01, D-227).
  * It reads the shop's published menu for the name, colors and hero, renders the page with the shop's own parts,
- * and copies the stylesheets and fonts beside it. Readers get plain HTML and CSS: no JavaScript, no Firestore.
+ * and copies the stylesheets and fonts beside it. Readers get plain HTML and CSS, plus the header's small script
+ * from the site build so its display switches work (D-228). No Firestore.
  * Run with `tsx tools/build-blog.ts` (part of `npm run build`).
  */
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -16,6 +17,7 @@ import type { BlogBuild } from '../src/blog/render.tsx';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const ENTRY = 'src/blog/render.tsx';
+const CLIENT_ENTRY = 'src/blog/client.tsx';
 
 type Manifest = Record<string, { file: string; css?: string[]; assets?: string[] }>;
 
@@ -51,6 +53,48 @@ async function bundleRenderer(outDir: string): Promise<{ entry: string; styles: 
   return { entry: join(outDir, chunk.file), styles: (chunk.css ?? []).map((file) => `/${file}`) };
 }
 
+/** The blog header's script from its build manifest (D-228), as a site path. */
+export function headerScript(manifest: Manifest): string | undefined {
+  const file = manifest[CLIENT_ENTRY]?.file;
+  return file ? `/${file}` : undefined;
+}
+
+/**
+ * Builds the header's script into the site's `assets/` on its own (D-228), so the shop's own files split exactly as
+ * before. Its manifest goes to `.vite/blog-manifest.json` for `npm run check:budget`.
+ */
+async function bundleHeaderScript(siteDir: string): Promise<string | undefined> {
+  const outDir = await mkdtemp(join(tmpdir(), 'bakedesk-blog-client-'));
+  try {
+    await build({
+      configFile: false,
+      root,
+      base: '/',
+      logLevel: 'error',
+      plugins: [react()],
+      build: {
+        manifest: true,
+        outDir,
+        emptyOutDir: true,
+        target: 'es2022',
+        cssCodeSplit: false,
+        rolldownOptions: { input: join(root, CLIENT_ENTRY) },
+      },
+    });
+    const manifestText = await readFile(join(outDir, '.vite/manifest.json'), 'utf8');
+    const manifest = JSON.parse(manifestText) as Manifest;
+    await mkdir(join(siteDir, '.vite'), { recursive: true });
+    await writeFile(join(siteDir, '.vite/blog-manifest.json'), manifestText);
+    // Only the scripts: the page's stylesheet already comes from the render build, with the same class names.
+    const files = (await readdir(join(outDir, 'assets'))).filter((name) => name.endsWith('.js'));
+    await mkdir(join(siteDir, 'assets'), { recursive: true });
+    for (const file of files) await cp(join(outDir, 'assets', file), join(siteDir, 'assets', file));
+    return headerScript(manifest);
+  } finally {
+    await rm(outDir, { recursive: true, force: true });
+  }
+}
+
 async function fetchMenu(projectId: string): Promise<StorefrontData | null> {
   const response = await fetch(publishedMenuUrl(projectId));
   if (!response.ok) return null;
@@ -68,7 +112,8 @@ export async function buildBlog({ siteDir, data, year }: { siteDir: string; data
     const { renderBlogHome } = (await import(pathToFileURL(entry).href)) as {
       renderBlogHome: (build: BlogBuild) => string;
     };
-    const html = renderBlogHome({ data, year, styles, ...blogOrigins(config) });
+    const script = await bundleHeaderScript(siteDir);
+    const html = renderBlogHome({ data, year, styles, script, ...blogOrigins(config) });
     await mkdir(join(siteDir, 'blog'), { recursive: true });
     await writeFile(join(siteDir, 'blog/index.html'), html);
     // Only stylesheets and fonts go to the site; the Node bundle stays behind.

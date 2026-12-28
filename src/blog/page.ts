@@ -1,6 +1,6 @@
 /**
  * The HTML around a pre-rendered blog page (BLOG-01, D-227). Pure text building, so it is tested without a browser.
- * The one small script sets the reader's saved light or dark choice before the page paints, as `index.html` does.
+ * A small inline script sets the reader's saved light or dark choice before the page paints, as `index.html` does.
  */
 import type { ShopTheme } from '../logic/contracts';
 
@@ -12,6 +12,8 @@ export interface BlogPageParts {
   canonicalUrl: string;
   /** Stylesheets from the build, as site paths. */
   styles: string[];
+  /** Module scripts from the site build, as site paths (the header's switches, D-228). */
+  scripts: string[];
   /** The rendered page, already escaped by React. */
   body: string;
   theme: ShopTheme;
@@ -29,7 +31,7 @@ const COLOR_SCHEME_SCRIPT = `(function () {
   document.documentElement.setAttribute('data-mantine-color-scheme', choice);
 })();`;
 
-export function blogPageHtml({ title, description, canonicalUrl, styles, body, theme }: BlogPageParts): string {
+export function blogPageHtml({ title, description, canonicalUrl, styles, scripts, body, theme }: BlogPageParts): string {
   const { light, dark } = theme.roles;
   const links = styles.map((href) => `    <link rel="stylesheet" href="${escapeHtml(href)}" />`).join('\n');
   return `<!doctype html>
@@ -46,6 +48,7 @@ export function blogPageHtml({ title, description, canonicalUrl, styles, body, t
     <link rel="icon" type="image/png" href="/icons/favicon.png" />
 ${links}
     <script>${COLOR_SCHEME_SCRIPT}</script>
+${scripts.map((src) => `    <script type="module" src="${escapeHtml(src)}"></script>`).join('\n')}
   </head>
   <body>
 ${body}

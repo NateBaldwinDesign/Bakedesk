@@ -1,17 +1,16 @@
 /**
- * The blog's front page, built into plain HTML when the site deploys (BLOG-01, D-227). Readers get no JavaScript,
- * so nothing here may depend on clicks or effects: links are plain links. The header, hero and footer are the
- * shop's own, so the blog looks like the same site.
+ * The blog's front page below the header, built into plain HTML when the site deploys (BLOG-01, D-227). No
+ * JavaScript runs here, so nothing may depend on clicks or effects: links are plain links. The hero and footer are
+ * the shop's own, so the blog looks like the same site. The header is a separate piece (`BlogHeader`, D-228).
  */
 import { Anchor, Group, Stack, Text, Title } from '@mantine/core';
-import { ShopBrand, brandOf } from '../components/ShopBrand';
 import type { StorefrontData } from '../logic/storefrontContracts';
 import { StoreHero } from '../storefront/StoreHero';
 import classes from '../storefront/Storefront.module.css';
 
 export interface BlogHomeProps {
   data: StorefrontData;
-  /** The shop's address, for the header and footer links (`site.config.json` `shopOrigin`). */
+  /** The shop's address, for the footer link (`site.config.json` `shopOrigin`). */
   shopUrl: string;
   /** The year for the footer, passed in so the page renders the same way every time. */
   year: number;
@@ -21,16 +20,6 @@ export function BlogHome({ data, shopUrl, year }: BlogHomeProps) {
   const { shop } = data;
   return (
     <>
-      <header className={classes.header}>
-        <Group className={classes.headerInner} gap="md" wrap="nowrap" justify="space-between">
-          <Anchor href="/blog/" underline="never" c="inherit" miw={0}>
-            <ShopBrand name={shop.name} look={brandOf(shop)} />
-          </Anchor>
-          <Anchor href={shopUrl} fw={600}>
-            Shop
-          </Anchor>
-        </Group>
-      </header>
       <main>
         <StoreHero shop={shop} ordering={data.ordering} facts={false} />
         <div className={classes.band}>

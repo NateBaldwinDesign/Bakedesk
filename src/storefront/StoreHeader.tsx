@@ -1,5 +1,5 @@
-import { lazy, Suspense, useState } from 'react';
-import { Burger, Group, UnstyledButton } from '@mantine/core';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { Anchor, Burger, Group, UnstyledButton } from '@mantine/core';
 import { ShopBrand, type BrandLook } from '../components/ShopBrand';
 import { useScrollSpy, useWindowScroll } from '@mantine/hooks';
 import { DisplayToggles } from './DisplayToggles';
@@ -39,7 +39,20 @@ export function NavLinks({ links, current, onPick, vertical = false }: { links: 
  * Phones get a menu button instead of the links, which opens them in a drawer. Its shadow fades in once the page scrolls.
  * The baker can hide the shop name when the logo already spells it out (SF-HEADER-01); the logo then carries the name.
  */
-export function StoreHeader({ name, links, ...look }: { name: string; links: NavLink[] } & BrandLook) {
+export function StoreHeader({
+  name,
+  links,
+  homeHref,
+  actions,
+  ...look
+}: {
+  name: string;
+  links: NavLink[];
+  /** Makes the logo and name a link, as on the blog (BLOG-01). */
+  homeHref?: string;
+  /** Extra links before the display switches, such as the blog's link to the shop. */
+  actions?: ReactNode;
+} & BrandLook) {
   const [menuOpen, setMenuOpen] = useState(false);
   const spy = useScrollSpy({ selector: `[${NAV_TARGET}]`, offset: SPY_OFFSET, getValue: (element) => element.id });
   const current = spy.initialized ? spy.data[spy.active]?.id : undefined;
@@ -50,13 +63,20 @@ export function StoreHeader({ name, links, ...look }: { name: string; links: Nav
     <header className={classes.header} data-scrolled={scroll.y > 0 || undefined}>
       <Group className={classes.headerInner} gap="md" wrap="nowrap" justify="space-between">
         {/* Plain text, not a heading: the hero holds the page's one H1 (D-098). */}
-        <ShopBrand name={name} look={look} />
+        {homeHref ? (
+          <Anchor href={homeHref} underline="never" c="inherit" miw={0}>
+            <ShopBrand name={name} look={look} />
+          </Anchor>
+        ) : (
+          <ShopBrand name={name} look={look} />
+        )}
         <Group gap="xs" wrap="nowrap" flex="none">
           {showNav && (
             <nav aria-label="On this page" className={classes.navBar}>
               <NavLinks links={links} current={current} onPick={jumpTo} />
             </nav>
           )}
+          {actions}
           <DisplayToggles />
           {showNav && (
             <Burger

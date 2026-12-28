@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildShopTheme } from '../src/logic/theme';
 import { storefrontDataSchema } from '../src/logic/storefrontContracts';
 import { renderBlogHome } from '../src/blog/render';
-import { blogOrigins, parsePublishedMenu } from './build-blog';
+import { blogOrigins, headerScript, parsePublishedMenu } from './build-blog';
 
 describe('blogOrigins', () => {
   it('puts the blog on the landing domain and links back to the shop', () => {
@@ -14,6 +14,13 @@ describe('blogOrigins', () => {
 
   it('refuses a site with no landing domain', () => {
     expect(() => blogOrigins({ shopOrigin: 'https://shop.example.com', landingHosts: [] })).toThrow(/landing host/);
+  });
+});
+
+describe('headerScript', () => {
+  it("finds the header's script in the site build, or nothing", () => {
+    expect(headerScript({ 'src/blog/client.tsx': { file: 'assets/blog-abc.js' } })).toBe('/assets/blog-abc.js');
+    expect(headerScript({})).toBeUndefined();
   });
 });
 
@@ -64,8 +71,9 @@ const data = storefrontDataSchema.parse({
   },
 });
 
-const render = () =>
+const render = (extra: { script?: string } = {}) =>
   renderBlogHome({
+    ...extra,
     data,
     siteOrigin: 'https://example.com',
     shopUrl: 'https://shop.example.com/',
@@ -83,6 +91,18 @@ describe('renderBlogHome', () => {
     expect(html).toContain('href="https://shop.example.com/"');
     expect(html).toContain('© <!-- -->2026<!-- --> <!-- -->Crumb &amp; Co');
     expect(html).not.toMatch(/<script[^>]*src=/);
+  });
+
+  it("includes the shop header's Dark mode and High contrast switches and their script (D-228)", () => {
+    const html = render({ script: '/assets/blog-abc.js' });
+    expect(html).toContain('<script type="module" src="/assets/blog-abc.js"></script>');
+    expect(html).toContain('aria-label="Dark mode"');
+    expect(html).toContain('aria-label="High contrast"');
+    expect(html).toContain('href="/blog/"');
+    const json = html.match(/<script type="application\/json" id="blog-header-data">(.*?)<\/script>/)?.[1] ?? '';
+    // The tagline's "<farm>" must not be able to close the script tag early.
+    expect(json).not.toContain('<');
+    expect(JSON.parse(json)).toMatchObject({ shop: { name: 'Crumb & Co' }, shopUrl: 'https://shop.example.com/' });
   });
 
   it('carries the shop colors for both light and dark mode', () => {

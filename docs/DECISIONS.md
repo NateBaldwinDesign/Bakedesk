@@ -1983,3 +1983,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Cost:** $0. No new package or service. GitHub Actions and Cloudflare Pages free tiers already in use.
 - **Sources:** [Google: subdomains vs subfolders](https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites), [Better Ads Standards](https://www.betterads.org/standards/), [AdSense ad placement policies](https://support.google.com/adsense/answer/1346295), [React `renderToString`](https://react.dev/reference/react-dom/server/renderToString), [Mantine server-side rendering](https://mantine.dev/guides/ssr/).
 - **Date:** 2026-12-28
+
+## D-228 The blog header's switches (a small script on blog pages)
+- **Status:** owner asked (2026-12-28): "honor user settings, but still offer the light/dark and regular/high contrast buttons. Again, the header should reuse design/functions from the shop too."
+- **Context:** D-227 made blog pages plain HTML with no script, so the shop header's Dark mode and High contrast buttons could not work there.
+- **Decision:** Blog pages use the shop's own `StoreHeader` (new optional `homeHref` and `actions` props: the logo links to `/blog/` and a **Shop** link sits beside the switches). The header is built into the page like the rest, then one small script (`src/blog/client.tsx`) takes over just the header so its switches work, using the header data written into the page. The rest of the page stays plain HTML. Saved choices are the shop's (`bakedesk:color-scheme` and the contrast setting), so a reader's choice carries between the shop's address and the blog only within the same address (browsers keep saved settings per address). If the script fails, the built header still shows and links.
+- The script is built on its own by `tools/build-blog.ts`, not with the shop, because adding it to the shop build reshuffled the shop's shared files and pushed the order page over its limit (232.2 of 230 KB). Its own limit is **150 KB** compressed (about 129 KB now: React, Mantine and the data checks), enforced by `npm run check:budget` when the blog is built.
+- **Cost:** $0. No new package.
+- **Date:** 2026-12-28
