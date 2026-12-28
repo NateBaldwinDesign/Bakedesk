@@ -3,7 +3,7 @@
 ## Shop script 0.108.1 (ended drop pages look like drop pages)
 
 - **An ended drop's page now uses the same design as the drop page (SITE-02, D-224).** Same hero with the photo beside the words, the drop's own colors, and the drop's goods underneath. Customers can look at the goods but can't order them. The hero says **This drop has ended**, gives the pickup date, and links to the current drop and the shop.
-- The menu now lists the 6 most recent ended drops, down from 24, because each one now carries its goods. Links to older drops go to the home page.
+- Pages stay up for the 24 most recent ended drops. Links to older drops go to the home page.
 - Paste, save and redeploy as a **New version**. No `setup` run and no new permission.
 
 ## Shop script 0.108.0 (each drop gets its own page)

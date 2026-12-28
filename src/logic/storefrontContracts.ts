@@ -152,8 +152,8 @@ export const pastDropSchema = publicDropSchema.extend({
 });
 export type PastDrop = z.infer<typeof pastDropSchema>;
 
-/** How many ended drops the storefront data lists, newest first. Each carries its goods, so the menu stays small. */
-export const PAST_DROPS_MAX = 6;
+/** How many ended drops the storefront data lists, newest first (owner's choice, D-224). */
+export const PAST_DROPS_MAX = 24;
 
 /** Longest shop location the baker can save, like “Prescott Valley, AZ”. */
 export const HERO_LOCATION_MAX = 60;
