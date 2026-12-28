@@ -1,5 +1,9 @@
 # Changelog
 
+## Site update: the farmstand strip matches everywhere
+
+- **The "Farmstand is closed" strip at the top of the shop now has the same letter spacing as on the landing page.** On the shop, the strip is a button (it scrolls to the Farmstand section), and buttons were ignoring the strip's spacing. No shop script change.
+
 ## Shop script update (not needed yet): blog pages and newest posts (BLOG-03, D-230)
 
 - **The blog now has a page for every post, a page for each category, and an About page.** Each post's writing is cleaned of pasted formatting, and empty, hidden spaces are saved for ads later (no ads show).

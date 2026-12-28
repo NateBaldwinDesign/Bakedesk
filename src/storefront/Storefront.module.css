@@ -431,6 +431,8 @@
   /* Lets the 44 px tap target reach into the padding, so the strip is only about 8 px taller than before. */
   margin-block: -0.75rem;
   color: inherit;
+  /* A button doesn't inherit letter spacing by default, so the strip would look different as a button and a link. */
+  letter-spacing: inherit;
   font-size: var(--mantine-font-size-sm);
   text-align: center;
 }
