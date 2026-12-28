@@ -7,6 +7,7 @@ import { renderWithProviders } from '../../tests/renderWithProviders';
 import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../tests/fakeShop';
 import type { BlogListData, PostRecord } from '../logic/blogContracts';
 import { saveSessionToken } from '../admin/auth/session';
+import { AuthorScreen } from './AuthorScreen';
 import { CategoriesScreen } from './CategoriesScreen';
 import { PostEditorScreen } from './PostEditorScreen';
 import { PostsScreen } from './PostsScreen';
@@ -31,7 +32,7 @@ const post = (changes: Partial<PostRecord> = {}): PostRecord => ({
   body: '<p>Keep it cold.</p>', coverFileId: '', coverAlt: '', disclosure: false, publishedAt: '', updatedAt: '2026-12-01T10:00:00.000Z', coverUrl: '', ...changes,
 });
 const category = { blogCategoryId: 'c1', name: 'Recipes', slug: 'recipes', description: '', sort: 1, updatedAt: '2026-12-01T10:00:00.000Z' };
-const blog = (posts: PostRecord[] = [post()], categories = [category]): BlogListData => ({ posts, categories });
+const blog = (posts: PostRecord[] = [post()], categories = [category]): BlogListData => ({ posts, categories, author: { text: '', imageFileId: '', imageUrl: '' } });
 
 const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[1] = {}) =>
   renderWithProviders(
@@ -41,6 +42,7 @@ const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[
           <Route path="/admin" element={<PostsScreen />} />
           <Route path="/admin/post" element={<PostEditorScreen />} />
           <Route path="/admin/categories" element={<CategoriesScreen />} />
+          <Route path="/admin/author" element={<AuthorScreen />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -167,6 +169,32 @@ describe('Blog admin (BLOG-05)', () => {
       expect(sentRequests(shop).find((request) => request.action === 'blog.saveCategory')?.payload).toEqual({ category: { name: 'Homesteading', description: '' } }),
     );
     expect(await screen.findByRole('button', { name: 'Change Homesteading' })).toBeInTheDocument();
+  });
+
+  it.each(['light', 'dark'] as const)('saves the About the author words and photo, and rebuilds the blog (BLOG-14, %s mode)', async (colorScheme) => {
+    const url = 'https://lh3.googleusercontent.com/d/f1';
+    const shop = stubShop({
+      'blog.list': ok(blog()),
+      'blog.uploadPhoto': ok({ fileId: 'f1', url }),
+      'blog.saveAuthor': ok({ ...blog(), author: { text: 'We bake.', imageFileId: 'f1', imageUrl: url }, siteUpdate: 'started' }),
+    });
+    renderAt('/admin/author', { colorScheme, accent: '#2255aa' });
+    expect(await screen.findByRole('heading', { name: 'About the author' })).toBeInTheDocument();
+    expect(screen.getByText(/Leave it blank to use your shop’s Our story/)).toBeInTheDocument();
+    await userEvent.upload(document.querySelector('input[type="file"]') as HTMLInputElement, new File(['jpeg'], 'me.jpg', { type: 'image/jpeg' }));
+    expect(await screen.findByRole('button', { name: 'Replace photo' })).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: 'About the author' }), 'We bake.');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sentRequests(shop).find((request) => request.action === 'blog.saveAuthor')?.payload).toEqual({ text: 'We bake.', imageFileId: 'f1' }));
+    expect(await screen.findByText(/^About the author saved\./)).toBeInTheDocument();
+  });
+
+  it('shows the script’s reason when About the author can’t be saved', async () => {
+    stubShop({ 'blog.list': ok(blog()), 'blog.saveAuthor': fail('BAD_REQUEST', 'Keep it under 1500 characters.') });
+    renderAt('/admin/author');
+    await userEvent.type(await screen.findByRole('textbox', { name: 'About the author' }), 'Hi');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Keep it under 1500 characters.')).toBeInTheDocument();
   });
 
   it('updates the blog by hand once a post is published, and says when it can’t (BLOG-06)', async () => {

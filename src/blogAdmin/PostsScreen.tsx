@@ -119,6 +119,9 @@ export function PostsScreen() {
           <Button component={Link} to={blogAdminPaths.categories} variant="default">
             Categories
           </Button>
+          <Button component={Link} to={blogAdminPaths.author} variant="default">
+            About the author
+          </Button>
         </Group>
       </Stack>
       {body}

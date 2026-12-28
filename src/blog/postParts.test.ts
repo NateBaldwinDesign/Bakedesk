@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BlogIndex, PostSummary } from '../logic/blogContracts';
-import { headingId, postHeadings, relatedPosts, shareLinks, shortBio, updatedDay } from './postParts';
+import { headingId, postAuthor, postHeadings, relatedPosts, shareLinks, shortBio, updatedDay } from './postParts';
 
 const post = (slug: string, categorySlug: string) => ({ slug, categorySlug }) as PostSummary;
 
@@ -21,9 +21,9 @@ describe('post page parts (BLOG-08)', () => {
   });
 
   it('picks related posts from the same category first, never the post itself', () => {
-    const index = { categories: [], posts: [post('a', 'r'), post('b', 'h'), post('c', 'r'), post('d', 'h'), post('e', 'r')] } as BlogIndex;
+    const index = { author: { text: '', imageUrl: '' }, categories: [], posts: [post('a', 'r'), post('b', 'h'), post('c', 'r'), post('d', 'h'), post('e', 'r')] } as BlogIndex;
     expect(relatedPosts(index, index.posts[0]!).map((item) => item.slug)).toEqual(['c', 'e', 'b']);
-    expect(relatedPosts({ categories: [], posts: [index.posts[0]!] }, index.posts[0]!)).toEqual([]);
+    expect(relatedPosts({ author: { text: '', imageUrl: '' }, categories: [], posts: [index.posts[0]!] }, index.posts[0]!)).toEqual([]);
   });
 
   it('builds share links with the address and title safely encoded', () => {
@@ -46,5 +46,13 @@ describe('post page parts (BLOG-08)', () => {
     expect(shortBio('We bake.')).toBe('We bake.');
     expect(shortBio(`We bake bread. ${'More words here. '.repeat(20)}`, 40)).toBe('We bake bread. More words here.');
     expect(shortBio('x'.repeat(50), 20)).toBe(`${'x'.repeat(19)}…`);
+  });
+
+  it("uses the blog's own author words and photo, else the shop's Our story (BLOG-14)", () => {
+    const shop = { aboutText: 'We bake bread.', aboutImageUrl: 'https://x/shop.jpg' };
+    expect(postAuthor({ text: 'Nate writes.', imageUrl: 'https://x/nate.jpg' }, shop)).toEqual({ text: 'Nate writes.', imageUrl: 'https://x/nate.jpg' });
+    expect(postAuthor({ text: '  ', imageUrl: '' }, shop)).toEqual({ text: 'We bake bread.', imageUrl: 'https://x/shop.jpg' });
+    expect(postAuthor({ text: 'Nate writes.', imageUrl: '' }, shop).imageUrl).toBe('https://x/shop.jpg');
+    expect(postAuthor({ text: '', imageUrl: 'https://x/nate.jpg' }, { aboutText: '', aboutImageUrl: '' })).toEqual({ text: '', imageUrl: '' });
   });
 });

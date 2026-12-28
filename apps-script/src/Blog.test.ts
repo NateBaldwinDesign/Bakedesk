@@ -53,7 +53,7 @@ describe('blog.* (BLOG-02)', () => {
     const { posts } = save({ title: 'Sourdough Starter, Day 1!', body: '<p>Flour and water.</p>' });
     expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({ slug: 'sourdough-starter-day-1', status: 'draft', publishedAt: '' });
-    expect(index()).toEqual({ categories: expect.any(Array), posts: [] });
+    expect(index()).toEqual({ author: { text: '', imageUrl: '' }, categories: expect.any(Array), posts: [] });
     expect(copy('sourdough-starter-day-1')).toBeNull();
   });
 
@@ -143,7 +143,7 @@ describe('blog.* (BLOG-02)', () => {
   it('needs the baker to be signed in', async () => {
     const { env } = await blog();
     const { handleRequest } = await import('./Main');
-    for (const action of ['blog.list', 'blog.savePost', 'blog.saveCategory']) {
+    for (const action of ['blog.list', 'blog.savePost', 'blog.saveCategory', 'blog.saveAuthor']) {
       expect(errorOf(handleRequest(JSON.stringify({ action, payload: {} }), env))?.code).toBe('UNAUTHORIZED');
     }
   });
@@ -152,6 +152,40 @@ describe('blog.* (BLOG-02)', () => {
     const { env, save } = await blog();
     env.firestore = () => null;
     expect(save({ title: 'Offline', body: '<p>Hi.</p>', status: 'published' }).posts).toHaveLength(1);
+  });
+});
+
+describe('about the author (BLOG-14)', () => {
+  const JPEG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDA==';
+  const fileOf = (reply: ApiResponse) => {
+    if (!reply.ok) throw new Error(reply.error.message);
+    return (reply.data as { fileId: string }).fileId;
+  };
+
+  it('starts blank, then saves the words and photo, updates the public copy and trashes a replaced photo', async () => {
+    const { env, call, list, index, save } = await blog();
+    expect(list(call('blog.list')).author).toEqual({ text: '', imageFileId: '', imageUrl: '' });
+    save({ title: 'Pie', body: '<p>.</p>', status: 'published' });
+
+    const first = fileOf(call('blog.uploadPhoto', { image: JPEG }));
+    const saved = list(call('blog.saveAuthor', { text: '  We bake.  ', imageFileId: first }));
+    expect(saved.author).toMatchObject({ text: 'We bake.', imageFileId: first, imageUrl: expect.stringContaining(first) });
+    expect(index()!.author).toEqual({ text: 'We bake.', imageUrl: saved.author.imageUrl });
+
+    const second = fileOf(call('blog.uploadPhoto', { image: JPEG }));
+    list(call('blog.saveAuthor', { text: 'We bake.', imageFileId: second }));
+    expect(env.files.get(first)?.trashed).toBe(true);
+
+    const cleared = list(call('blog.saveAuthor', { text: '', imageFileId: '' }));
+    expect(cleared.author).toEqual({ text: '', imageFileId: '', imageUrl: '' });
+    expect(env.files.get(second)?.trashed).toBe(true);
+  });
+
+  it('refuses a photo outside the Blog folder and words that are too long', async () => {
+    const { env, call } = await blog();
+    const elsewhere = env.drive.saveImage(env.drive.createFolder('Private', null), 'secret.jpg', JPEG);
+    expect(errorOf(call('blog.saveAuthor', { text: 'Hi', imageFileId: elsewhere }))).toMatchObject({ code: 'BAD_REQUEST' });
+    expect(errorOf(call('blog.saveAuthor', { text: 'x'.repeat(1501), imageFileId: '' }))).toMatchObject({ code: 'BAD_REQUEST' });
   });
 });
 
@@ -279,6 +313,13 @@ describe('updating the blog site (BLOG-06)', () => {
     expect(list(call('blog.uploadCover', { postId, image: JPEG })).siteUpdate).toBe('started');
     expect(save({ postId, title: 'Pie crust', body: '<p>Cold butter.</p>', status: 'draft' }).siteUpdate).toBe('started');
     expect(deploys()).toBe(3);
+  });
+
+  it('rebuilds after an author change only when posts are published (BLOG-14)', async () => {
+    const { save, call, list } = await deploying(() => 'started');
+    expect(list(call('blog.saveAuthor', { text: 'Hi', imageFileId: '' })).siteUpdate).toBeUndefined();
+    save({ title: 'Pie', body: '<p>.</p>', status: 'published' });
+    expect(list(call('blog.saveAuthor', { text: 'Hello', imageFileId: '' })).siteUpdate).toBe('started');
   });
 
   it('rebuilds after a category change only when posts are published', async () => {

@@ -1,5 +1,12 @@
 # Changelog
 
+## Shop script update (0.116.0): your own About the author (BLOG-14)
+
+- **About the author is now a full-width section under each post**, laid out like the shop's About section, instead of the small box.
+- **Blog admin > About the author** (button on the Posts screen) sets its words and photo. The photo also shows small next to your name at the top of each post. Leave either blank to use the shop's Our story words or photo.
+- Two Settings rows are added on their own: `blog_author_text` and `blog_author_image_file_id`.
+- Update the shop script as usual (paste the new script, then **Deploy > Manage deployments > Edit > New version**).
+
 ## Shop script update (0.115.1): Publish updates the blog again
 
 - **Publishing now starts the blog update.** The script copied from your computer didn't know which GitHub repository the site lives in, so it couldn't use your `GITHUB_DEPLOY_KEY`. It does now.

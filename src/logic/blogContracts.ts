@@ -14,7 +14,7 @@ export const POST_STATUSES = ['draft', 'published'] as const;
 export type PostStatus = (typeof POST_STATUSES)[number];
 
 /** Limits that keep every post inside one Sheet cell (50,000 characters) for the backup. */
-export const BLOG_LIMITS = { title: 150, excerpt: 300, body: 45_000, slug: 80, categoryName: 60, description: 300, coverAlt: 200 } as const;
+export const BLOG_LIMITS = { title: 150, excerpt: 300, body: 45_000, slug: 80, categoryName: 60, description: 300, coverAlt: 200, authorText: 1500 } as const;
 
 /** Lowercase letters, numbers and single dashes: the part of the address after `/blog/`. */
 export const BLOG_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -61,11 +61,21 @@ export const postSchema = z.object({
 });
 export type PostRecord = z.infer<typeof postSchema>;
 
+/**
+ * The About the author section under each post (BLOG-14). Blank text or photo means the shop's Our story text or
+ * photo is used instead.
+ */
+export const blogAuthorSchema = z.object({ text: z.string(), imageFileId: z.string(), imageUrl: z.string() });
+export type BlogAuthor = z.infer<typeof blogAuthorSchema>;
+export const NO_BLOG_AUTHOR: BlogAuthor = { text: '', imageFileId: '', imageUrl: '' };
+
 export const siteUpdateSchema = z.enum(SITE_UPDATES);
 /** `siteUpdate` is there only when the save changed what readers see (BLOG-06). */
 export const blogListDataSchema = z.object({
   posts: z.array(postSchema),
   categories: z.array(blogCategorySchema),
+  /** Scripts older than 0.116.0 don't send it. */
+  author: blogAuthorSchema.default(NO_BLOG_AUTHOR),
   siteUpdate: siteUpdateSchema.optional(),
 });
 export type BlogListData = z.infer<typeof blogListDataSchema>;
@@ -95,6 +105,12 @@ export const blogCategorySavePayload = z.object({
     slug: slugField.default(''),
     description: z.string().trim().max(BLOG_LIMITS.description, `Keep the description under ${BLOG_LIMITS.description} characters.`).default(''),
   }),
+});
+
+/** `blog.saveAuthor`: the About the author words and photo. A blank photo uses the shop's Our story photo. */
+export const blogAuthorSavePayload = z.object({
+  text: z.string().trim().max(BLOG_LIMITS.authorText, `Keep it under ${BLOG_LIMITS.authorText} characters.`),
+  imageFileId: z.string().trim().max(200),
 });
 
 const jpegField = z
@@ -134,7 +150,12 @@ export const postSummarySchema = z.object({
 export type PostSummary = z.infer<typeof postSummarySchema>;
 
 /** `blog/current`: every published post, newest first, and the categories in the baker's order. */
-export const blogIndexSchema = z.object({ categories: z.array(publicBlogCategorySchema), posts: z.array(postSummarySchema) });
+export const blogIndexSchema = z.object({
+  categories: z.array(publicBlogCategorySchema),
+  posts: z.array(postSummarySchema),
+  /** About the author (BLOG-14); copies made before have none, so the shop's Our story is used. */
+  author: z.object({ text: z.string(), imageUrl: z.string() }).default({ text: '', imageUrl: '' }),
+});
 export type BlogIndex = z.infer<typeof blogIndexSchema>;
 
 /**

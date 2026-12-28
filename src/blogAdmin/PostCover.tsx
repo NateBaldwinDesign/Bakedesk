@@ -20,7 +20,21 @@ export interface CoverValue {
   url: string;
 }
 
-export function PostCover({ shopId, value, alt, onChange }: { shopId: string; value: CoverValue; alt: string; onChange: (cover: CoverValue) => void }) {
+export function PostCover({
+  shopId,
+  value,
+  alt,
+  onChange,
+  label = 'Cover photo',
+  description = 'Shown at the top of the post, in the blog’s list and when someone shares the link.',
+}: {
+  shopId: string;
+  value: CoverValue;
+  alt: string;
+  onChange: (cover: CoverValue) => void;
+  label?: string;
+  description?: string;
+}) {
   const online = useOnline();
   const reset = useRef<() => void>(null);
   const upload = useMutation({
@@ -30,16 +44,16 @@ export function PostCover({ shopId, value, alt, onChange }: { shopId: string; va
   });
 
   return (
-    <Stack gap="xs" component="section" aria-label="Cover photo">
+    <Stack gap="xs" component="section" aria-label={label}>
       <Text fw={500} size="sm">
-        Cover photo
+        {label}
       </Text>
       <Text size="sm" c="dimmed">
-        Shown at the top of the post, in the blog’s list and when someone shares the link.
+        {description}
       </Text>
       {value.url && (
         <Box pos="relative" maw={480}>
-          <DrivePhoto src={value.url} alt={alt || 'Cover photo'} radius="md" />
+          <DrivePhoto src={value.url} alt={alt || label} radius="md" />
           <ContentBusy visible={upload.isPending} />
         </Box>
       )}
@@ -65,7 +79,7 @@ export function PostCover({ shopId, value, alt, onChange }: { shopId: string; va
         )}
       </Group>
       {upload.isError && (
-        <Alert color={STATUS_COLOR.error} title="Couldn’t add the cover photo">
+        <Alert color={STATUS_COLOR.error} title={`Couldn’t add the ${label.toLowerCase()}`}>
           <Text size="sm">{errorText(upload.error)}</Text>
         </Alert>
       )}

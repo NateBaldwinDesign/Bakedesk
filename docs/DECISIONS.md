@@ -2067,3 +2067,13 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Cost:** $0.
 - **Date:** 2026-12-29
 
+## D-236: About the author section (BLOG-14)
+- **Context:** The owner wanted the small author box under each post replaced by a section like the storefront's About, with words and a photo set from the blog admin.
+- **Decision:**
+  - **Section.** A full-width `Band` after the post, before More from the blog: the eyebrow "About the author", the shop name as the heading, then the photo and words in the storefront's About grid, and "More about us" when the shop has About words.
+  - **Settings.** Two private Settings keys, `blog_author_text` (up to 1,500 characters) and `blog_author_image_file_id`, added by `setup()` and saved only by the admin action `blog.saveAuthor`. The photo must be in the Blog folder, like covers; a replaced photo is trashed.
+  - **Fallback.** Blank words use the start of the shop's Our story (`shortBio`); a blank photo uses the Our story photo. So nothing changes for readers until the baker writes their own.
+  - **Public copy.** `blog/current` gets an optional `author: { text, imageUrl }`; older copies read as blank. The build copies the photo into the site like covers. Saving rebuilds the site when any post is published.
+- **Security:** admin only, behind the session check. Only the words and photo address become public, which the baker chose to publish.
+- **Cost:** $0. No new package.
+- **Date:** 2026-12-29

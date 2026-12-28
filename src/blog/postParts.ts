@@ -92,3 +92,15 @@ export function shortBio(aboutText: string, limit = 220): string {
   }
   return bio.trim() || `${text.slice(0, limit - 1).trimEnd()}…`;
 }
+
+/**
+ * The About the author section's words and photo (BLOG-14): what the baker wrote in the blog admin, else the start of
+ * the shop's Our story words and its photo. Blank text means there's no section.
+ */
+export function postAuthor(
+  author: BlogIndex['author'],
+  shop: { aboutText: string; aboutImageUrl: string },
+): { text: string; imageUrl: string } {
+  const text = author.text.trim() || shortBio(shop.aboutText);
+  return { text, imageUrl: text ? author.imageUrl || shop.aboutImageUrl : '' };
+}

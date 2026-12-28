@@ -40,6 +40,10 @@ export const savePost = (client: QueryClient, shopId: string, post: PostDraft) =
 export const saveCategory = (client: QueryClient, shopId: string, category: { blogCategoryId?: string; name: string; description: string }) =>
   change(client, shopId, 'blog.saveCategory', { category });
 
+/** The About the author words and photo under every post (BLOG-14). */
+export const saveAuthor = (client: QueryClient, shopId: string, author: { text: string; imageFileId: string }) =>
+  change(client, shopId, 'blog.saveAuthor', author);
+
 /** Saves a photo for inside a post and gives back its web address. */
 export const uploadPostPhoto = async (shopId: string, image: string) =>
   (await adminCall(shopId, 'blog.uploadPhoto', { schema: blogPhotoDataSchema, payload: { image } })).data;
@@ -64,4 +68,5 @@ export const blogAdminPaths = {
   newPost: '/admin/post',
   post: (postId: string) => `/admin/post?id=${encodeURIComponent(postId)}`,
   categories: '/admin/categories',
+  author: '/admin/author',
 } as const;

@@ -44,9 +44,9 @@ const copy = (dataJson: string) => ({
 
 describe('parseBlogIndex', () => {
   it('reads the public list, and treats a missing or broken one as no posts yet', () => {
-    expect(parseBlogIndex({ error: 'not found' })).toEqual({ categories: [], posts: [] });
-    expect(parseBlogIndex(copy('not json'))).toEqual({ categories: [], posts: [] });
-    expect(parseBlogIndex(copy('{"categories":[],"posts":[]}'))).toEqual({ categories: [], posts: [] });
+    expect(parseBlogIndex({ error: 'not found' })).toEqual(NO_POSTS);
+    expect(parseBlogIndex(copy('not json'))).toEqual(NO_POSTS);
+    expect(parseBlogIndex(copy('{"categories":[],"posts":[]}'))).toEqual(NO_POSTS);
   });
 });
 
@@ -105,7 +105,7 @@ const data = storefrontDataSchema.parse({
   },
 });
 
-const NO_POSTS: BlogIndex = { categories: [], posts: [] };
+const NO_POSTS: BlogIndex = { author: { text: '', imageUrl: '' }, categories: [], posts: [] };
 
 const render = (extra: { script?: string } = {}) =>
   renderBlogPages({
@@ -167,6 +167,7 @@ const post = (slug: string, categorySlug: string) => ({
 
 describe('renderBlogPages: posts, categories and the about page', () => {
   const index: BlogIndex = {
+    author: { text: '', imageUrl: '' },
     categories: [
       { slug: 'recipes', name: 'Recipes', description: '' },
       { slug: 'homesteading', name: 'Homesteading', description: '' },
@@ -234,6 +235,21 @@ describe('renderBlogPages: posts, categories and the about page', () => {
     expect(html).not.toContain('BAKEDESK-POST-BODY-GOES-HERE');
   });
 
+  it("shows the blog's own About the author words and photo when the baker wrote them (BLOG-14)", () => {
+    const pages = renderBlogPages({
+      data: { ...data, shop: { ...data.shop, aboutText: 'Shop story.' } },
+      index: { ...index, author: { text: 'Nate writes here.', imageUrl: 'https://example.com/blog/photos/nate.jpg' } },
+      bodies: new Map(index.posts.map((item) => [item.slug, '<p>x</p>'])),
+      siteOrigin: 'https://example.com',
+      shopUrl: 'https://shop.example.com/',
+      year: 2026,
+      styles: [],
+    });
+    const html = pages.find((file) => file.path === 'blog/sourdough/index.html')!.text;
+    expect(html).toMatch(/About the author[\s\S]*src="https:\/\/example.com\/blog\/photos\/nate.jpg"[\s\S]*Nate writes here\./);
+    expect(html.slice(html.indexOf('About the author'))).not.toContain('Shop story.');
+  });
+
   it('fills in breadcrumbs, byline, share links, the author box and related posts by itself (BLOG-08)', () => {
     const many: BlogIndex = { ...index, posts: [{ ...post('sourdough', 'recipes'), disclosure: true }, post('rye', 'recipes'), post('hens', 'homesteading')] };
     const body = '<h2 id="feed">Feed</h2><p>a</p><h2 id="mix">Mix</h2><p>b</p><h2 id="bake">Bake</h2>';
@@ -252,7 +268,8 @@ describe('renderBlogPages: posts, categories and the about page', () => {
     expect(html).toContain('<time dateTime="2026-12-20">December 20, 2026</time>');
     expect(html).toMatch(/In this post[\s\S]*href="#feed"[\s\S]*href="#mix"[\s\S]*href="#bake"/);
     expect(html).toContain('https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fexample.com%2Fblog%2Fsourdough%2F');
-    expect(html).toMatch(/Written by (<!-- -->)?Crumb &amp; Co/);
+    // About the author: a full-width section after the post, with the shop's Our story until the baker writes their own.
+    expect(html).toMatch(/data-post-body[\s\S]*<\/article>[\s\S]*About the author[\s\S]*Crumb &amp; Co[\s\S]*We bake\.[\s\S]*More about us[\s\S]*More from the blog/);
     expect(html).toMatch(/More from the blog[\s\S]*href="\/blog\/rye\/"[\s\S]*href="\/blog\/hens\/"/);
     // The header band holds the breadcrumbs, title, byline and share buttons, ahead of the writing.
     expect(html).toMatch(/data-page-heading[^>]*>[\s\S]*Breadcrumb[\s\S]*<h1[\s\S]*By <a[\s\S]*aria-label="Pin on Pinterest"[\s\S]*data-post-body/);
@@ -272,7 +289,9 @@ describe('renderBlogPages: posts, categories and the about page', () => {
 describe('preparePosts (BLOG-06)', () => {
   const cover = `https://drive.google.com/thumbnail?id=${'c'.repeat(33)}&sz=w1000`;
   const inside = `https://drive.google.com/thumbnail?id=${'d'.repeat(33)}&sz=w1000`;
+  const author = `https://drive.google.com/thumbnail?id=${'e'.repeat(33)}&sz=w1000`;
   const listed = (coverUrl: string): BlogIndex => ({
+    author: { text: 'We bake.', imageUrl: author },
     categories: [],
     posts: [{ slug: 'pie', title: 'Pie', excerpt: '', categorySlug: '', coverUrl, coverAlt: '', disclosure: false, publishedAt: '2026-12-01T10:00:00.000Z', publishedOn: '2026-12-01', updatedAt: '2026-12-01T10:00:00.000Z' }],
   });
@@ -289,6 +308,7 @@ describe('preparePosts (BLOG-06)', () => {
       });
       expect(index.posts[0]!.coverUrl).toBe(`https://example.com/blog/photos/${'c'.repeat(33)}.jpg`);
       expect(bodies.get('pie')).toContain(`src="/blog/photos/${'d'.repeat(33)}.jpg"`);
+      expect(index.author.imageUrl).toBe(`https://example.com/blog/photos/${'e'.repeat(33)}.jpg`);
       expect([...(await readFile(join(siteDir, `blog/photos/${'c'.repeat(33)}.jpg`)))]).toEqual([255, 216]);
     } finally {
       await rm(siteDir, { recursive: true, force: true });

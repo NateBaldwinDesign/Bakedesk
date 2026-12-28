@@ -261,6 +261,7 @@ export const landingRoutes: RouteObject[] = [
           { index: true, lazy: async () => ({ Component: (await import('./blogAdmin/PostsScreen')).PostsScreen }) },
           { path: 'post', lazy: async () => ({ Component: (await import('./blogAdmin/PostEditorScreen')).PostEditorScreen }) },
           { path: 'categories', lazy: async () => ({ Component: (await import('./blogAdmin/CategoriesScreen')).CategoriesScreen }) },
+          { path: 'author', lazy: async () => ({ Component: (await import('./blogAdmin/AuthorScreen')).AuthorScreen }) },
           { path: '*', Component: NotFound },
         ],
       },

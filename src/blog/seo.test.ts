@@ -73,7 +73,7 @@ describe('rssXml', () => {
     const xml = rssXml({
       shop,
       description: 'Notes',
-      index: { categories: [{ slug: 'recipes', name: 'Recipes & more', description: '' }], posts: [post('a'), post('b')] },
+      index: { author: { text: '', imageUrl: '' }, categories: [{ slug: 'recipes', name: 'Recipes & more', description: '' }], posts: [post('a'), post('b')] },
     });
     expect(xml).toContain('<title>Annathan &amp; Co blog</title>');
     expect(xml).toContain('<guid isPermaLink="true">https://example.com/blog/a/</guid>');
@@ -83,7 +83,7 @@ describe('rssXml', () => {
   });
 
   it('is still a valid, empty feed with no posts', () => {
-    const xml = rssXml({ shop, description: 'Notes', index: { categories: [], posts: [] } });
+    const xml = rssXml({ shop, description: 'Notes', index: { author: { text: '', imageUrl: '' }, categories: [], posts: [] } });
     expect(xml).not.toContain('<item>');
     expect(xml).not.toContain('lastBuildDate');
     expect(xml).toContain('</channel>');

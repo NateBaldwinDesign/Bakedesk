@@ -213,6 +213,9 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('drive_receipts_id'),
     /** Blog post covers and photos (BLOG-05). */
     own('drive_blog_id'),
+    /** The About the author section under blog posts (BLOG-14); blank uses the Our story text and photo. */
+    own('blog_author_text'),
+    own('blog_author_image_file_id'),
     own('drive_backups_id'),
     own('backup_last_at'),
     /** Google Calendar sync (CAL-01): on or off, `bakedesk` (its own calendar) or `main`, the calendar's ID and the last sync. */

@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import {
   BLOG_INDEX_PATH,
+  blogAuthorSavePayload,
   blogCategorySavePayload,
   blogPostPath,
   blogRemoveCoverPayload,
@@ -10,6 +11,7 @@ import {
   blogSlugFrom,
   POST_STATUSES,
   postSavePayload,
+  type BlogAuthor,
   type BlogCategoryRecord,
   type BlogIndex,
   type BlogListData,
@@ -24,7 +26,7 @@ import type { SiteUpdate } from '../../src/logic/siteDeploy';
 import { boolCell, intCell, textCell } from '../../src/logic/sheetCells';
 import { missingColumns, TABS } from '../../src/logic/schema';
 import { ShopError, type ShopEnv } from './Env';
-import { clearStorefrontCache } from './Settings';
+import { clearStorefrontCache, putSettings, readSettings } from './Settings';
 import type { DocWrite } from './FirestoreTabs';
 import { appendRow, logLine, logSkipped, newId, parsePayload, readTable, updateRow } from './Table';
 import { shopFolder } from './DriveFolders';
@@ -89,7 +91,25 @@ function readPosts(env: ShopEnv): PostRecord[] {
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-export const listBlog = (env: ShopEnv): BlogListData => ({ posts: readPosts(env), categories: readCategories(env) });
+export const listBlog = (env: ShopEnv): BlogListData => ({ posts: readPosts(env), categories: readCategories(env), author: readAuthor(env) });
+
+/** The About the author words and photo the baker saved; blank means the shop's Our story is used (BLOG-14). */
+function readAuthor(env: ShopEnv): BlogAuthor {
+  const settings = readSettings(env);
+  const imageFileId = (settings.blog_author_image_file_id ?? '').trim();
+  return { text: settings.blog_author_text ?? '', imageFileId, imageUrl: imageFileId ? photoUrlFor(imageFileId) : '' };
+}
+
+/** `blog.saveAuthor` (BLOG-14). Every published post shows the section, so the site rebuilds when any is published. */
+export function saveBlogAuthor(payload: unknown, env: ShopEnv): BlogListData {
+  const { text, imageFileId } = parsePayload(blogAuthorSavePayload, payload);
+  const before = readAuthor(env);
+  if (imageFileId && imageFileId !== before.imageFileId) checkBlogPhoto(env, imageFileId);
+  env.withLock(() => putSettings(env, { blog_author_text: text, blog_author_image_file_id: imageFileId }));
+  if (before.imageFileId !== imageFileId) trashOldPhoto(env, 'blog.saveAuthor', before.imageFileId);
+  const published = publishBlogCopies(env);
+  return withSiteUpdate(env, listBlog(env), published && readPosts(env).some((p) => p.status === 'published'));
+}
 
 const BLOG_TABS = ['BlogCategories', 'Posts'] as const;
 const blogTabsReady = (env: ShopEnv) =>
@@ -294,9 +314,15 @@ function startSiteDeploy(env: ShopEnv): SiteUpdate {
 }
 
 /** The public list: published posts newest first, with only what readers see. */
-export function blogIndex(posts: readonly PostRecord[], categories: readonly BlogCategoryRecord[], timezone: string): BlogIndex {
+export function blogIndex(
+  posts: readonly PostRecord[],
+  categories: readonly BlogCategoryRecord[],
+  timezone: string,
+  author: Pick<BlogAuthor, 'text' | 'imageUrl'> = { text: '', imageUrl: '' },
+): BlogIndex {
   const slugOf = new Map(categories.map((c) => [c.blogCategoryId, c.slug]));
   return {
+    author: { text: author.text, imageUrl: author.imageUrl },
     categories: categories.map((c) => ({ slug: c.slug, name: c.name, description: c.description })),
     posts: posts
       .filter((p) => p.status === 'published')
@@ -343,7 +369,7 @@ function publishBlogCopies(env: ShopEnv, before?: PostRecord, after?: PostRecord
     const store = env.firestore();
     if (!store) return false;
     const at = stamp(env);
-    const writes: DocWrite[] = [{ kind: 'set', path: BLOG_INDEX_PATH, data: { data: JSON.stringify(blogIndex(readPosts(env), readCategories(env), env.timezone())), publishedAt: at } }];
+    const writes: DocWrite[] = [{ kind: 'set', path: BLOG_INDEX_PATH, data: { data: JSON.stringify(blogIndex(readPosts(env), readCategories(env), env.timezone(), readAuthor(env))), publishedAt: at } }];
     if (after?.status === 'published') {
       const copy: PublicPost = { slug: after.slug, body: after.body, updatedAt: after.updatedAt };
       writes.push({ kind: 'set', path: blogPostPath(after.slug), data: { data: JSON.stringify(copy), publishedAt: at } });

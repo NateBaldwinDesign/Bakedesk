@@ -3,7 +3,7 @@
  * No JavaScript runs here, so nothing may depend on clicks or effects: links are plain links. The hero, bands, cards
  * and footer are the shop's own, so the blog looks like the same site. The header is separate (`BlogHeader`, D-228).
  */
-import { Anchor, AspectRatio, Avatar, Box, Breadcrumbs, Button, Group, Image, List, Paper, Stack, Text, Title, Typography } from '@mantine/core';
+import { Anchor, AspectRatio, Avatar, Box, Breadcrumbs, Button, Group, Image, List, Stack, Text, Title, Typography } from '@mantine/core';
 import { IconBrandFacebook, IconBrandPinterest, IconMail } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import type { BlogIndex, PostSummary } from '../logic/blogContracts';
@@ -13,7 +13,7 @@ import { Band } from '../storefront/Band';
 import { StoreHero } from '../storefront/StoreHero';
 import classes from '../storefront/Storefront.module.css';
 import blog from './Blog.module.css';
-import { CONTENTS_MIN_HEADINGS, DISCLOSURE_TEXT, relatedPosts, shareLinks, shortBio, updatedDay, type PostHeading } from './postParts';
+import { CONTENTS_MIN_HEADINGS, DISCLOSURE_TEXT, postAuthor, relatedPosts, shareLinks, updatedDay, type PostHeading } from './postParts';
 
 /** What every blog page knows about the site. */
 export interface BlogSiteProps {
@@ -240,22 +240,27 @@ function ShareRow({ url, post }: { url: string; post: PostSummary }) {
   );
 }
 
-function AuthorBox({ site }: { site: BlogSiteProps }) {
-  if (!site.hasAbout) return null;
-  const { shop } = site.data;
+/** About the author (BLOG-14): a full-width section like the shop's About, with words and a photo the baker picks. */
+function AuthorSection({ site, author }: { site: BlogSiteProps; author: { text: string; imageUrl: string } }) {
+  if (!author.text) return null;
   return (
-    <Paper withBorder radius="lg" p="lg">
-      <Group align="flex-start" wrap="nowrap" gap="md">
-        {shop.aboutImageUrl && <Avatar src={shop.aboutImageUrl} alt="" size="lg" />}
-        <Stack gap="xs">
-          <Text fw={600} className={classes.wrap}>
-            Written by {shop.name}
-          </Text>
-          <Text className={classes.wrap}>{shortBio(shop.aboutText)}</Text>
-          <Anchor href={BLOG_ABOUT_PATH}>More about us</Anchor>
-        </Stack>
-      </Group>
-    </Paper>
+    <Band separator>
+      <Stack component="section" gap="md" aria-labelledby="post-author">
+        <div className={classes.sectionHead}>
+          <Text className={classes.eyebrow}>About the author</Text>
+          <Title order={2} id="post-author" className={`${classes.display} ${classes.sectionTitle} ${classes.wrap}`}>
+            {site.data.shop.name}
+          </Title>
+        </div>
+        <div className={author.imageUrl ? classes.about : undefined}>
+          {author.imageUrl && <Image src={author.imageUrl} alt="" radius="lg" loading="lazy" />}
+          <Stack gap="md" className={classes.readable}>
+            <Text className={`${classes.prose} ${classes.lead} ${classes.wrap}`}>{author.text}</Text>
+            {site.hasAbout && <Anchor href={BLOG_ABOUT_PATH}>More about us</Anchor>}
+          </Stack>
+        </div>
+      </Stack>
+    </Band>
   );
 }
 
@@ -272,7 +277,7 @@ export interface BlogPostPageProps {
 export function BlogPostPage({ site, index, post, url, headings }: BlogPostPageProps) {
   const category = index.categories.find((item) => item.slug === post.categorySlug);
   const related = relatedPosts(index, post);
-  const { aboutImageUrl } = site.data.shop;
+  const author = postAuthor(index.author, site.data.shop);
   return (
     <BlogPage site={site}>
       <article>
@@ -284,7 +289,7 @@ export function BlogPostPage({ site, index, post, url, headings }: BlogPostPageP
               {post.title}
             </Title>
             <Group gap="sm" wrap="nowrap">
-              {site.hasAbout && aboutImageUrl && <Avatar src={aboutImageUrl} alt="" size="md" />}
+              {author.imageUrl && <Avatar src={author.imageUrl} alt="" size="md" />}
               <Byline site={site} post={post} />
             </Group>
             <ShareRow url={url} post={post} />
@@ -308,10 +313,10 @@ export function BlogPostPage({ site, index, post, url, headings }: BlogPostPageP
                 {POST_BODY_MARKER}
               </div>
             </Typography>
-            <AuthorBox site={site} />
           </Stack>
         </Band>
       </article>
+      <AuthorSection site={site} author={author} />
       <Band raised separator>
         <Stack gap="lg">
           {related.length > 0 && (
