@@ -46,6 +46,16 @@ Customer-facing changes launch only between drops. The nameservers move only aft
 - **SITE-04** ✅ Done (D-226): the landing page, part of the shop app for now, built from the storefront's own sections, with `site.config.json`. Preview it at `shop.annathanfarms.com/landing`; it goes live on `annathanfarms.com` with SITE-05. Human check: open the preview on iPhone in light and dark mode, tap **See the drop**, a good and **See everything**. The landing page also shows the Gallery (owner request, 2026-12-28).
 - **SITE-05** ✅ Done 2026-12-28: `annathanfarms.com` now uses Cloudflare's nameservers (registered at GoDaddy still), and the apex and `www` are custom domains on the `bakedesk` Pages project showing the landing page. Steps in docs/SETUP.md. Human check: on iPhone, open `annathanfarms.com`, `www`, the shop, baker sign-in, an old order link and the Home Screen app.
 
+### Phase 4: blog (D-227)
+No new packages. The blog uses the shop's own parts. Ads stay off until Phase 5.
+
+- **BLOG-01** Pre-render check: turn the shop's header, hero and footer into a finished `/blog/` page at build time, in light and dark mode, and confirm it looks the same as the storefront and keeps the shop's size limits. Stop and show the owner.
+- **BLOG-02** Post and category records: `posts/{id}` and `categories/{id}` in Firestore with Zod shapes, rules (only the owner writes), backup to the Sheet, and a public "published posts" copy.
+- **BLOG-03** Blog pages: `/blog`, `/blog/{post}`, `/blog/category/{slug}`, author page; reserved, hidden ad spaces (D-227); newest posts on the landing page.
+- **BLOG-04** Search and sharing: Article and Recipe structured data, share previews, `sitemap.xml`, `rss.xml`, `robots.txt`; `/blog` and these files never redirect to the shop.
+- **BLOG-05** Simple blog admin at `annathanfarms.com/admin`: separate app, sign-in, posts list, write (rich text; ask before adding the editor package), photos, categories, preview. Owner steps: add the address to Google sign-in and Firebase.
+- **BLOG-06** Publish: Publish button, shop script asks GitHub to deploy, photos copied from Drive during the build. Owner step: a free GitHub key saved in the shop script.
+
 ## Done
 
 ### FB-PHASE-1A A faster admin: change checks, order page copies, device-made IDs, queued photos, emails left ✅ Done
