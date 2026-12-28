@@ -6,6 +6,7 @@ import { heroIconsSchema } from './heroIcons';
 import { z } from 'zod';
 import { hexColorSchema } from './contracts';
 import { base64Length, JPEG_BASE64 } from './drive';
+import { isDropSlug } from './drops';
 import { MAX_PHOTO_BYTES } from './goodsContracts';
 
 const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-19.');
@@ -59,6 +60,8 @@ export const dropSchema = z.object({
   test: z.boolean().optional(),
   /** Hides the storefront's farmstand section while this drop is open (SF-DROP-FARMSTAND-01). */
   hideFarmstand: z.boolean().optional(),
+  /** The short name in the drop page's address, `/drops/{slug}` (SITE-02). Saved once, so shared links keep working. */
+  slug: z.string().optional(),
 });
 export type Drop = z.infer<typeof dropSchema>;
 
@@ -90,6 +93,13 @@ export const dropsSavePayload = z.object({
   heroIcons: heroIconsSchema.nullish(),
   test: z.boolean().optional(),
   hideFarmstand: z.boolean().optional(),
+  /** The drop page's short name (SITE-02); blank or missing keeps the saved one, or makes one from the name. */
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .refine((slug) => slug === '' || isDropSlug(slug), 'Use only letters, numbers and dashes in the page address, like holiday-pies-2026.')
+    .optional(),
 });
 export type DropsSaveInput = z.input<typeof dropsSavePayload>;
 

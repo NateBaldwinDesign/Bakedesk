@@ -133,6 +133,7 @@ const show = (
       <Routes>
         <Route path="/" element={<Storefront shopId={SHOP} fallbackName="BakeDesk" />} />
         <Route path="/farmstand" element={<Storefront shopId={SHOP} fallbackName="BakeDesk" page="farmstand" />} />
+        <Route path="/drops/:slug" element={<Storefront shopId={SHOP} fallbackName="BakeDesk" page="drop" />} />
       </Routes>
     </MemoryRouter>,
     options,
@@ -1942,6 +1943,38 @@ describe('Farmstand on the storefront (FS-03)', () => {
     if (hide === null) expect(await screen.findByRole('region', { name: 'Menu' })).toBeInTheDocument();
     else expect(await screen.findByText('Pecan pie')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Holiday pies is taking orders' })).toBeNull();
+  });
+
+  it('shows the open drop at its own address, and its goods open there (SITE-02)', async () => {
+    const data = standShop();
+    data.drops = [{ ...openDrop(false), slug: 'holiday-pies-2026' }];
+    show(data, {}, {}, '/drops/holiday-pies-2026');
+    const pie = await screen.findByRole('link', { name: /Pecan pie/ });
+    expect(pie.getAttribute('href')).toMatch(/^\/drops\/holiday-pies-2026\?good=p1/);
+    expect(screen.queryByRole('region', { name: 'Farmstand' })).toBeNull();
+  });
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('says an ended drop has ended, with links to the open drop and the shop (SITE-02, %s mode)', async (colorScheme, accent) => {
+    const data = standShop();
+    data.drops = [{ ...openDrop(false), slug: 'holiday-pies-2026' }];
+    data.pastDrops = [{ slug: 'fall-pies-2026', name: 'Fall pies', pickupDate: '2026-10-01', photoUrl: 'https://example.com/fall.jpg' }];
+    show(data, { colorScheme, accent }, {}, '/drops/fall-pies-2026');
+    const ended = await screen.findByRole('region', { name: 'This drop has ended' });
+    expect(within(ended).getByText('Fall pies')).toBeInTheDocument();
+    expect(within(ended).getByText(/October 1/)).toBeInTheDocument();
+    expect(within(ended).getByRole('img', { name: 'Fall pies' })).toBeInTheDocument();
+    expect(within(ended).getByRole('link', { name: 'See Holiday pies' })).toHaveAttribute('href', '/drops/holiday-pies-2026');
+    expect(within(ended).getByRole('link', { name: 'Go to the shop' })).toHaveAttribute('href', '/');
+    expect(screen.queryByText('Pecan pie')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Add to order/ })).toBeNull();
+  });
+
+  it('sends an unknown drop address to the home page (SITE-02)', async () => {
+    show(standShop(), {}, {}, '/drops/no-such-drop');
+    expect(await screen.findByRole('region', { name: 'Menu' })).toBeInTheDocument();
   });
 });
 

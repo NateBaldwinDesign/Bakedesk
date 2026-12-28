@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { seed } from '../../tests/seed';
 import type { Good } from './model';
 import type { Drop } from './dropContracts';
-import { dropDatesProblem, dropGood, dropsOverlap, dropState, holdingDrop, lockedGoodIds, showingDrop, testDrop } from './drops';
+import { dropDatesProblem, dropGood, dropsOverlap, dropSlugBase, dropState, holdingDrop, isDropSlug, lockedGoodIds, showingDrop, testDrop, withSlugs } from './drops';
 
 const drop = (over: Partial<Drop> = {}): Drop => ({
   dropId: 'd1',
@@ -128,5 +128,31 @@ describe('test drops (TEST-01)', () => {
     expect(testDrop([older], '2026-12-10')).toBeNull();
     expect(testDrop([drop({ test: true, ended: true })], '2026-12-10')).toBeNull();
     expect(testDrop([drop()], '2026-12-10')).toBeNull();
+  });
+});
+
+describe('drop short names (SITE-02)', () => {
+  it('makes a short name from the name and the pickup year', () => {
+    expect(dropSlugBase('Holiday Pies!', '2026-12-19')).toBe('holiday-pies-2026');
+    expect(dropSlugBase('Holiday Drop 2026', '2026-12-19')).toBe('holiday-drop-2026');
+    expect(dropSlugBase('  Crème brûlée & Co.  ', '2027-02-01')).toBe('creme-brulee-co-2027');
+    expect(dropSlugBase('!!!', '2027-02-01')).toBe('drop-2027');
+  });
+
+  it('keeps saved short names and gives each drop a different one', () => {
+    const named = withSlugs([
+      { dropId: 'a', name: 'Pies', pickupDate: '2026-12-19', slug: '' },
+      { dropId: 'b', name: 'Pies', pickupDate: '2026-11-01', slug: 'pies-2026' },
+      { dropId: 'c', name: 'Pies', pickupDate: '2026-10-01', slug: '' },
+    ]);
+    expect(named.map((drop) => drop.slug)).toEqual(['pies-2026-2', 'pies-2026', 'pies-2026-3']);
+  });
+
+  it('checks a short name from an address', () => {
+    expect(isDropSlug('holiday-pies-2026')).toBe(true);
+    expect(isDropSlug('Holiday')).toBe(false);
+    expect(isDropSlug('../admin')).toBe(false);
+    expect(isDropSlug('')).toBe(false);
+    expect(isDropSlug('a'.repeat(81))).toBe(false);
   });
 });

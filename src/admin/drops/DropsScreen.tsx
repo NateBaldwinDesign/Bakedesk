@@ -171,6 +171,12 @@ export function DropsScreen() {
           label="Show coming soon drops on storefront"
           description="Off hides a drop until it opens. An open drop always shows."
         />
+        <SectionSwitch
+          shopId={shopId}
+          settingKey="ended_drop_pages_on"
+          label="Keep ended drop pages up"
+          description="On, an ended drop’s link shows that it has ended. Off sends the link to your home page."
+        />
       </Stack>
       {body}
       <TestLinkCard shopId={shopId} />

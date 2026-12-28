@@ -48,7 +48,7 @@ export const TABS = {
   Messages: ['message_id', 'good_id', 'good_name', 'name', 'email', 'phone', 'message', 'answered', 'archived', ...STAMPS],
   Gallery: ['gallery_id', 'good_id', 'image_file_id', 'sort', 'caption', ...STAMPS],
   Reviews: ['review_id', 'stars', 'name', 'review', 'shown', 'archived', ...STAMPS],
-  Drops: ['drop_id', 'name', 'message', 'pickup_date', 'opens_on', 'closes_on', 'goods_json', 'ended', 'photo_file_id', 'accent_color', 'tint_color', 'exact_buttons_light', 'exact_buttons_dark', 'secondary_color', 'hero_icons', 'is_test', 'hide_farmstand', ...STAMPS],
+  Drops: ['drop_id', 'name', 'message', 'pickup_date', 'opens_on', 'closes_on', 'goods_json', 'ended', 'photo_file_id', 'accent_color', 'tint_color', 'exact_buttons_light', 'exact_buttons_dark', 'secondary_color', 'hero_icons', 'is_test', 'hide_farmstand', 'slug', ...STAMPS],
   Customers: ['customer_id', 'name', 'email', 'phone', 'notes_internal', 'first_order_date', ...STAMPS],
   Orders: [
     'order_id', 'order_number', 'status', 'source', 'customer_id', 'customer_name', 'customer_email', 'customer_phone',
@@ -120,6 +120,8 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     pub('announcement_until'),
     /** Visible sections (VIS-01): each storefront section's Show on storefront switch. Blank counts as on. */
     pub('section_upcoming_drop_on', 'TRUE'),
+    /** Ended drop pages (SITE-02): on keeps an ended drop's page up with an ended note; off sends its link home. */
+    pub('ended_drop_pages_on', 'TRUE'),
     pub('section_featured_on', 'TRUE'),
     pub('section_menu_on', 'TRUE'),
     pub('section_farmstand_on', 'TRUE'),

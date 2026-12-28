@@ -12,7 +12,7 @@ import { loadGoogleTag } from './analytics';
 
 function Loading() {
   const { pathname, hash } = useLocation();
-  if ((pathname === '/' && orderTokenFromHash(hash) === null) || pathname === '/farmstand') return <StorefrontLoader />;
+  if ((pathname === '/' && orderTokenFromHash(hash) === null) || pathname === '/farmstand' || pathname.startsWith('/drops/')) return <StorefrontLoader />;
   return <BakeryLoader fullScreen name="Loading" />;
 }
 
@@ -104,6 +104,15 @@ export const routes: RouteObject[] = [
         element: (
           <Suspense fallback={<Loading />}>
             <StorefrontScreen page="farmstand" />
+          </Suspense>
+        ),
+      },
+      {
+        // Only on Cloudflare Pages, which serves the app for any address; GitHub Pages has no copy for it (SITE-02, D-224).
+        path: 'drops/:slug',
+        element: (
+          <Suspense fallback={<Loading />}>
+            <StorefrontScreen page="drop" />
           </Suspense>
         ),
       },

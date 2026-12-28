@@ -9,6 +9,7 @@ import { sheetSafe } from './Auth';
 import type { ShopEnv } from './Env';
 import { mergeAllergens } from '../../src/logic/allergens';
 import { updateRow } from './Table';
+import { readDrops } from './Drops';
 
 /** The Sheet layout that first had auto allergens (ALLERGEN-01); older Sheets get them filled in once. */
 const AUTO_ALLERGENS_VERSION = 11;
@@ -49,6 +50,7 @@ export function runSetup(env: ShopEnv, scriptVersion: string): SetupReport {
     const version = Number(env.tabs.readRows('Settings').find((row) => (row.key ?? '').trim() === 'schema_version')?.value ?? 0);
     if (!(version >= AUTO_ALLERGENS_VERSION)) fillAllergens(env);
     report.removedSettings = migrateSettings(env);
+    fillDropSlugs(env);
 
     env.markSetupComplete();
     return report;
@@ -76,6 +78,15 @@ function migrateSettings(env: ShopEnv): string[] {
     if (key === 'schema_version' && Number(row.value) < SCHEMA_VERSION) env.tabs.updateCells('Settings', index, { value: String(SCHEMA_VERSION) });
   });
   return removed;
+}
+
+/** Saves a short name for each drop that has none yet (SITE-02), so older drops' page addresses stay put. */
+function fillDropSlugs(env: ShopEnv): void {
+  const blank = new Set(env.tabs.readRows('Drops').filter((row) => (row.slug ?? '').trim() === '').map((row) => (row.drop_id ?? '').trim()));
+  if (blank.size === 0) return;
+  for (const drop of readDrops(env, 'setup')) {
+    if (blank.has(drop.dropId)) updateRow(env, 'Drops', 'drop_id', drop.dropId, { slug: drop.slug });
+  }
 }
 
 /** One time: adds the allergens each good's recipe has to its Allergens text. Never takes anything out. */

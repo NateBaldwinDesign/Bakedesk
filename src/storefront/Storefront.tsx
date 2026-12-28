@@ -20,9 +20,9 @@ import { useNetwork } from '@mantine/hooks';
 import { IconBuildingStore } from '@tabler/icons-react';
 import { farmstandBannerText, farmstandNoticeBannerText, type FarmstandNotice } from '../logic/farmstandStatus';
 import { FarmstandNoticeIcon } from '../components/FarmstandNoticeIcon';
-import { Link, Navigate, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
-import type { PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
+import type { PastDrop, PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { DropHero, dropDates } from './DropHero';
 import { RequestBar } from './RequestBar';
@@ -41,6 +41,7 @@ import { GoodsSearchFilters } from '../components/GoodsSearchFilters';
 import { useStorefront } from './storefrontApi';
 import { useTestMode } from './testMode';
 import { TestModeNotice } from './TestModeNotice';
+import { longDate } from '../components/dates/formatDate';
 import { jumpTo, NAV_TARGET, StoreHeader } from './StoreHeader';
 import { brandOf } from '../components/ShopBrand';
 import { StoreHero } from './StoreHero';
@@ -243,6 +244,26 @@ function DropCallout({ drop }: { drop: PublicDrop }) {
       <Group>
         <Button component={Link} to="/">
           See the drop
+        </Button>
+      </Group>
+    </Section>
+  );
+}
+
+/** An ended drop's page: old links say it has ended and point to what's on now (SITE-02). */
+function EndedDrop({ past, current }: { past: PastDrop; current: PublicDrop | undefined }) {
+  return (
+    <Section title="This drop has ended" eyebrow={past.name}>
+      {past.photoUrl !== '' && <Image src={past.photoUrl} alt={past.name} radius="md" mah={320} fit="cover" />}
+      <Text className={classes.wrap}>Pickup was {longDate(past.pickupDate)}. Thank you to everyone who ordered!</Text>
+      <Group>
+        {current?.slug && (
+          <Button component={Link} to={`/drops/${current.slug}`}>
+            See {current.name}
+          </Button>
+        )}
+        <Button component={Link} to="/" variant={current?.slug ? 'default' : 'filled'}>
+          Go to the shop
         </Button>
       </Group>
     </Section>
@@ -544,7 +565,8 @@ function useTrackViewItem(data: StorefrontData | undefined, shown: { goodId: str
  * The storefront's content (plan Section 10.1). Sections with nothing to show are hidden. `page="farmstand"` is the
  * farmstand's own page while a drop is open (SITE-01); at any other time it sends visitors to the home page.
  */
-export function Storefront({ shopId, fallbackName, page = 'home' }: { shopId: string; fallbackName: string; page?: 'home' | 'farmstand' }) {
+export function Storefront({ shopId, fallbackName, page = 'home' }: { shopId: string; fallbackName: string; page?: 'home' | 'farmstand' | 'drop' }) {
+  const slug = useParams().slug ?? '';
   const { data, error, isPending, refetch, isFetching } = useStorefront(shopId);
   const { online } = useNetwork();
   const [cart, setCart] = useCart(shopId);
@@ -592,6 +614,9 @@ export function Storefront({ shopId, fallbackName, page = 'home' }: { shopId: st
   // While a drop is open, the home page shows only the drop; the farmstand has its own page (SITE-01, K4).
   const standPage = openDrop !== undefined && !openDrop.hideFarmstand && data.farmstand !== null;
   if (page === 'farmstand' && !standPage) return <Navigate to="/" replace />;
+  // A drop's own address shows the drop like the home page; an ended drop says so (SITE-02).
+  const pastDrop = page === 'drop' && drop?.slug !== slug ? data.pastDrops?.find((past) => past.slug === slug) : undefined;
+  if (page === 'drop' && drop?.slug !== slug && !pastDrop) return <Navigate to="/" replace />;
   const farmstand = page === 'farmstand' || !openDrop ? data.farmstand : null;
   const upcomingDrop = drop?.state === 'upcoming' && sections.upcomingDrop ? drop : undefined;
   const featured = !sections.featured
@@ -702,6 +727,19 @@ export function Storefront({ shopId, fallbackName, page = 'home' }: { shopId: st
   const requestBar = (
     <RequestBar data={data} cart={cart} onCartChange={setCart} dropCart={dropCart} onDropCartChange={setDropCart} />
   );
+
+  if (pastDrop) {
+    return (
+      <>
+        <FarmstandBanner open={farmstandOpen} notice={farmstandNotice} link={null} />
+        <StoreHeader name={shop.name} {...brandOf(shop)} links={[]} />
+        <Band separator>
+          <EndedDrop past={pastDrop} current={drop} />
+        </Band>
+        <StorefrontFooter name={shop.name} band raised contact={hasContact ? shop : undefined} details={shop.businessDetails} />
+      </>
+    );
+  }
 
   if (page === 'farmstand' && openDrop && farmstandSection) {
     return (

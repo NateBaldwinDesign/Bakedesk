@@ -98,8 +98,9 @@ export const SHEET_STATE = { sheet: true } as const;
  */
 export function useGoodLink() {
   const [params] = useSearchParams();
-  // The farmstand page keeps its own address, so closing a good stays there (SITE-01).
-  const pathname = useLocation().pathname === '/farmstand' ? '/farmstand' : '/';
+  // The farmstand page and drop pages keep their own address, so closing a good stays there (SITE-01, SITE-02).
+  const here = useLocation().pathname;
+  const pathname = here === '/farmstand' || here.startsWith('/drops/') ? here : '/';
   return (goodId: string, dropId?: string, inPersonOnly = false): To => {
     const next = new URLSearchParams(params);
     next.set('good', goodId);

@@ -241,6 +241,7 @@ const RULES: Record<string, Rule> = {
   cta_on: yesNo,
   reviews_on: yesNo,
   section_upcoming_drop_on: yesNo,
+  ended_drop_pages_on: yesNo,
   section_featured_on: yesNo,
   section_menu_on: yesNo,
   section_farmstand_on: yesNo,

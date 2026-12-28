@@ -18,13 +18,16 @@ export const SECTION_SWITCHES = [
   { key: 'cta_on', name: 'Special request panel', help: '' },
 ] as const;
 
-export type SectionKey = (typeof SECTION_SWITCHES)[number]['key'];
+/** Storefront switches that aren't sections: the name is what the saved message calls it. */
+const OTHER_SWITCHES = [{ key: 'ended_drop_pages_on', name: 'ended drop pages' }] as const;
+
+export type SectionKey = (typeof SECTION_SWITCHES)[number]['key'] | (typeof OTHER_SWITCHES)[number]['key'];
 
 /** Blank or missing counts as on, so existing shops look the same. */
 export const sectionShown = (settings: Record<string, string>, key: SectionKey): boolean =>
   (settings[key] ?? '').trim().toUpperCase() !== 'FALSE';
 
-const nameOf = (key: SectionKey): string => SECTION_SWITCHES.find((section) => section.key === key)?.name ?? key;
+const nameOf = (key: SectionKey): string => [...SECTION_SWITCHES, ...OTHER_SWITCHES].find((section) => section.key === key)?.name ?? key;
 
 /** One section's Show on storefront switch. It saves at once, like the other instant switches (D-158). */
 export function SectionSwitch({

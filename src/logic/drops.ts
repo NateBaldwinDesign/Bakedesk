@@ -75,3 +75,39 @@ export function testDrop<D extends Drop>(drops: readonly D[], today: string): D 
   const usable = drops.filter((drop) => drop.test === true && !drop.ended && drop.pickupDate >= today);
   return usable.sort((a, b) => b.pickupDate.localeCompare(a.pickupDate))[0] ?? null;
 }
+
+const SLUG_MAX = 80;
+
+/** A drop's short name for its own page, from its name and pickup year, like `holiday-pies-2026` (SITE-02). */
+export function dropSlugBase(name: string, pickupDate: string): string {
+  const year = pickupDate.slice(0, 4);
+  const words = name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, SLUG_MAX - 10)
+    .replace(/-+$/g, '');
+  const base = words === '' ? 'drop' : words;
+  return base.split('-').includes(year) ? base : `${base}-${year}`;
+}
+
+/** True for a short name a drop page address can hold: lowercase letters, numbers and dashes. */
+export const isDropSlug = (text: string): boolean => text.length <= SLUG_MAX && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(text);
+
+/**
+ * Every drop with a short name: saved ones are kept so shared links never break, and drops without one (older drops)
+ * get one made from their name, with `-2`, `-3` added when it's taken.
+ */
+export function withSlugs<D extends { name: string; pickupDate: string; slug?: string }>(drops: readonly D[]): (D & { slug: string })[] {
+  const taken = new Set(drops.map((drop) => drop.slug ?? '').filter((slug) => slug !== ''));
+  return drops.map((drop) => {
+    if (drop.slug !== undefined && drop.slug !== '') return { ...drop, slug: drop.slug };
+    const base = dropSlugBase(drop.name, drop.pickupDate);
+    let slug = base;
+    for (let n = 2; taken.has(slug); n += 1) slug = `${base}-${n}`;
+    taken.add(slug);
+    return { ...drop, slug };
+  });
+}

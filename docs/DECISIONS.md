@@ -1928,3 +1928,17 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
   - While it runs, the banner says "Farmstand closed today: too windy" (or "closed through Thu") with the icon on a soft warning tint (the theme’s warning background, not red), and the Farmstand section shows the reason and message in a box with the same tint. This changes BAKER_MUST_KEEP K4, with the owner's OK. When it ends, the usual closed words come back.
 - **How:** four managed Settings keys (`farmstand_notice_until`, `_reason`, `_icon`, `_message`), written only by the new admin action `farmstand.setNotice` (and cleared by `farmstand.setOpen`). The script works out the end time and checks the reason, icon, message length and day; the browser never sends a time. The message gets the formula apostrophe and is shown as plain text. The public storefront reply adds `farmstand.notice` (or null) only while it's running. Shop script 0.101.0, now the minimum. No setup run, package or service.
 - **Date:** 2026-12-22
+
+## D-224 Each drop has its own page at `/drops/{short name}` (SITE-02, Phase 3)
+- **Status:** approved by the owner on 2026-12-27 (Phase 3 questions on drop addresses).
+- **Context:** drops shared the home page address, so a link posted for one drop pointed somewhere else once it ended. Phase 3 gives each drop its own address.
+- **Decision:**
+  - Each drop gets a short name (slug) made from its name and pickup year, like `holiday-pies-2026`, saved in a new Drops column `slug`. A second drop with the same name gets `-2`, `-3`. Drops saved before this update get one made the same way when read.
+  - **The owner can edit it** (owner's answer, 2026-12-27): the drop editor has a **Page address** field. Blank makes one from the name; a saved one stays the same when the drop is renamed. Only lowercase letters, numbers and dashes; the shop script refuses one another drop uses (CONFLICT). `setup` saves a short name for every older drop without one (so the Holiday Drop gets one to test).
+  - `/drops/{slug}` shows the open or upcoming drop exactly like the home page. Once the drop is over, by default the page stays up with **This drop has ended**, the drop's name, photo and pickup date, and links to the current drop and the shop. No ordering, and its goods aren't listed. An unknown address goes to the home page. Test drops never get an ended page.
+  - A new storefront setting on the Drops screen, **Keep ended drop pages up** (`ended_drop_pages_on`, on by default; owner's choice), sends ended drops' links to the home page when off. The script then leaves `pastDrops` empty.
+  - The storefront reply lists up to 24 ended drops (`pastDrops`: short name, name, pickup date, photo).
+  - The drop editor shows the drop page link with **Copy link** (not for test drops).
+  - The route has a `:slug` part, which only works on Cloudflare Pages (it serves the app for any address). The GitHub Pages fallback has no copy for it (D-136).
+- **Unchanged:** the home page, the farmstand page, orders and the order form. `MIN_SCRIPT_VERSION` stays 0.102.0 because every new field is optional. No package or service.
+- **Date:** 2026-12-27

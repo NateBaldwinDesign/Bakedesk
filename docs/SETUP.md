@@ -97,6 +97,15 @@ The shop script grows over the coming phases; today it answers `ping`, handles b
 
 **Updating the script later:**
 
+**A page for each drop (script 0.108.0)**
+
+Each drop gets its own link, like `shop.annathanfarms.com/drops/holiday-pies-2026`, that keeps working after the drop ends. Drop pages work only on the Cloudflare site, not the old GitHub Pages copy. BakeDesk still opens with 0.102.0 or later.
+
+1. Follow the same steps as **One-off orders** below, using version 0.108.0 (paste, save, redeploy as a **New version**). No new permission.
+2. In the function menu, choose `setup` and click **Run**. It adds a `slug` column to Drops, fills in a page address for each drop that has none (like the Holiday Drop), and adds the **Keep ended drop pages up** setting (on). Nothing else changes.
+3. Refresh BakeDesk, open a drop and find **Page address** and **Drop page**. Tap **Copy link** to share it. To change the address, edit **Page address** and save; links you already shared stop working.
+4. To test an ended drop, open the Holiday Drop's link: it should say **This drop has ended**.
+
 **Recipes kept in BakeDesk (script 0.107.1)**
 
 Each good's method and notes move into BakeDesk, and Google Docs are made only when you print or ask for one. BakeDesk still opens with 0.102.0 or later.

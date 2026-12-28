@@ -1,5 +1,11 @@
 # Changelog
 
+## Shop script 0.108.0 (each drop gets its own page)
+
+- **Every drop now has its own address, like `shop.annathanfarms.com/drops/holiday-pies-2026` (SITE-02, D-224).** The short name is made from the drop's name and pickup year, and stays the same if you rename the drop. You can change it in the drop's new **Page address** box (changing it stops old links working). Open a drop to see its **Drop page** link and tap **Copy link** to share it. Test drops don't show one.
+- While the drop is open (or coming soon), its page looks just like the home page. **Once it's over, the page stays up** and says the drop has ended, with its photo and pickup date and buttons to the current drop and the shop. It doesn't list the ended drop's goods. Older drops, like the Holiday Drop, get a page too. To send ended drops' links to your home page instead, turn off **Keep ended drop pages up** on the Drops screen.
+- Paste, save and redeploy as a **New version**, then run `setup` once. It adds the Drops column `slug`, saves a page address for each older drop, and adds the setting `ended_drop_pages_on`. No new permission, package or service. BakeDesk still opens with 0.102.0 or later.
+
 ## Site update: the farmstand gets its own page while a drop is open (SITE-01)
 
 - **While a drop is open, the home page shows only the drop (D-223).** The farmstand moves to its own page, `/farmstand`. The strip at the top ("Farmstand is currently open!") now opens that page instead of scrolling down. The farmstand page has a short "Now taking orders" box with a **See the drop** button back to the drop.

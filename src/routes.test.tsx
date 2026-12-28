@@ -70,7 +70,9 @@ const addresses = (list: readonly RouteObject[], parent = ''): string[] =>
   });
 
 describe('ROUTE_PATHS (D-136)', () => {
-  const found = [...new Set(addresses(routes))].filter((path) => path !== '' && path !== '*');
+  // Drop pages are served by Cloudflare Pages only, which answers any address with the app (SITE-02, D-224).
+  const CLOUDFLARE_ONLY = ['drops/:slug'];
+  const found = [...new Set(addresses(routes))].filter((path) => path !== '' && path !== '*' && !CLOUDFLARE_ONLY.includes(path));
 
   it('lists every address, so a reload never hits the web host’s “not found” page', () => {
     expect([...ROUTE_PATHS].sort()).toEqual(found.sort());

@@ -15,7 +15,7 @@ import {
   type DropsListData,
 } from '../../src/logic/dropContracts';
 import type { ShopTheme } from '../../src/logic/contracts';
-import { dropDatesProblem, dropsOverlap, dropState } from '../../src/logic/drops';
+import { dropDatesProblem, dropsOverlap, dropState, isDropSlug, withSlugs } from '../../src/logic/drops';
 import { photoUrlFor } from '../../src/logic/drive';
 import { heroIconsCell, heroIconsOf } from '../../src/logic/heroIcons';
 import { boolCell, dateCell, textCell } from '../../src/logic/sheetCells';
@@ -59,6 +59,7 @@ const dropRow = z.object({
   hero_icons: z.string().optional(),
   is_test: z.string().optional().transform((text) => boolCell.safeParse(text ?? '').data ?? false),
   hide_farmstand: z.string().optional().transform((text) => boolCell.safeParse(text ?? '').data ?? false),
+  slug: z.string().optional().transform((text) => { const slug = (text ?? '').trim(); return isDropSlug(slug) ? slug : ''; }),
 });
 
 /** The drop's own colors from its row (DR-02). A blank or unreadable accent means the shop's colors. */
@@ -80,7 +81,7 @@ export function dropTheme(env: ShopEnv, drop: Drop, settings: Record<string, str
 export function readDrops(env: ShopEnv, action: string): Drop[] {
   const read = readTable(env, 'Drops', dropRow);
   logSkipped(env, action, read);
-  return read.rows
+  const drops = read.rows
     .map((row) => ({
       dropId: row.drop_id,
       name: row.name,
@@ -95,8 +96,10 @@ export function readDrops(env: ShopEnv, action: string): Drop[] {
       heroIcons: heroIconsOf(row.hero_icons),
       test: row.is_test,
       hideFarmstand: row.hide_farmstand,
+      slug: row.slug,
     }))
     .sort((a, b) => b.pickupDate.localeCompare(a.pickupDate));
+  return withSlugs(drops);
 }
 
 /** The drops marked Test, whose test orders count toward their limits (TEST-01). */
@@ -195,6 +198,7 @@ export function saveDrop(payload: unknown, env: ShopEnv): DropsListData {
         throw new ShopError('CONFLICT', `These dates overlap “${clash.name}”. Run one drop at a time: open this one after that drop’s pickup day.`);
       }
     }
+    const slug = dropSlugFor(input, existing, drops);
     const now = env.now().toISOString();
     const values = {
       name: input.name,
@@ -212,6 +216,7 @@ export function saveDrop(payload: unknown, env: ShopEnv): DropsListData {
       hero_icons: heroIconsCell(input.heroIcons),
       is_test: input.test === true,
       hide_farmstand: input.hideFarmstand === true,
+      slug,
       updated_at: now,
     };
     if (existing) updateRow(env, 'Drops', 'drop_id', existing.dropId, values);
@@ -219,6 +224,22 @@ export function saveDrop(payload: unknown, env: ShopEnv): DropsListData {
     clearStorefrontCache(env);
   });
   return listDrops(env);
+}
+
+/**
+ * The drop page's short name (SITE-02): the one the baker typed, else the saved one, so a rename keeps shared links
+ * working, else one made from the name. Two drops never share one.
+ */
+function dropSlugFor(input: { dropId: string; name: string; pickupDate: string; slug?: string | undefined }, existing: Drop | undefined, drops: readonly Drop[]): string {
+  const others = drops.filter((drop) => drop.dropId !== input.dropId);
+  const typed = input.slug ?? '';
+  if (typed !== '') {
+    const owner = others.find((drop) => drop.slug === typed);
+    if (owner) throw new ShopError('CONFLICT', `The drop “${owner.name}” already uses that page address. Choose a different one.`);
+    return typed;
+  }
+  if (existing?.slug) return existing.slug;
+  return withSlugs([...others, { name: input.name, pickupDate: input.pickupDate, slug: '' }]).at(-1)?.slug ?? '';
 }
 
 function sheetDrop(env: ShopEnv, dropId: string): { name: string; photoFileId: string } {

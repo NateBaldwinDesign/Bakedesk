@@ -448,6 +448,48 @@ describe('Drop page and Drops list (NAV-DROPS-01, ADMIN-ORDERS-02)', () => {
     expect(screen.queryByRole('radio', { name: 'Bake & print' })).not.toBeInTheDocument();
   });
 
+  it.each(['light', 'dark'] as const)('shows the drop page address to copy, but not for a test drop (SITE-02, %s mode)', async (colorScheme) => {
+    stubShop({ 'drops.list': ok(list([{ ...drop, slug: 'holiday-pies-2026', sales: 0 }])), 'goods.list': ok(goods), 'settings.get': ok(shopSettings({})) });
+    renderAt('/admin/drop?id=d1', { colorScheme });
+    const page = await screen.findByRole('group', { name: 'Drop page' });
+    expect(within(page).getByText(`${window.location.origin}/drops/holiday-pies-2026`)).toBeInTheDocument();
+    expect(within(page).getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+  });
+
+  it('saves a page address the baker types, and stops one another drop already uses (SITE-02)', async () => {
+    const other = { ...drop, dropId: 'd2', name: 'Fall pies', pickupDate: '2026-10-01', slug: 'fall-pies', sales: 0 };
+    const shop = stubShop({ 'drops.list': ok(list([{ ...drop, slug: 'holiday-pies-2026', sales: 0 }, other])), 'goods.list': ok(goods), 'settings.get': ok(shopSettings({})), 'drops.save': ok(list()) });
+    renderAt('/admin/drop?id=d1');
+    const address = await screen.findByRole('textbox', { name: /^Page address/ });
+    expect(address).toHaveValue('holiday-pies-2026');
+    await userEvent.clear(address);
+    await userEvent.type(address, 'fall-pies');
+    await userEvent.click(screen.getByRole('button', { name: 'Save drop' }));
+    expect(await screen.findByText('Another drop already uses that page address. Choose a different one.')).toBeInTheDocument();
+    await userEvent.clear(address);
+    await userEvent.type(address, 'Holiday-2026');
+    await userEvent.click(screen.getByRole('button', { name: 'Save drop' }));
+    await waitFor(() => expect(sentRequests(shop).find((r) => r.action === 'drops.save')?.payload).toMatchObject({ slug: 'holiday-2026' }));
+  });
+
+  it('turns ended drop pages off from the Drops page, sending their links home (SITE-02)', async () => {
+    const shop = stubShop({ 'drops.list': ok(list([drop])), 'settings.get': ok(shopSettings({})), 'settings.save': ok(shopSettings({})) });
+    renderAt('/admin/drops');
+    const toggle = await screen.findByRole('switch', { name: /Keep ended drop pages up/ });
+    expect(toggle).toBeChecked();
+    await userEvent.click(toggle);
+    await waitFor(() =>
+      expect(sentRequests(shop).find((r) => r.action === 'settings.save')?.payload).toEqual({ values: { ended_drop_pages_on: 'FALSE' } }),
+    );
+  });
+
+  it('leaves the drop page address off a test drop (SITE-02)', async () => {
+    stubShop({ 'drops.list': ok(list([{ ...drop, slug: 'holiday-pies-2026', test: true, sales: 0 }])), 'goods.list': ok(goods), 'settings.get': ok(shopSettings({})) });
+    renderAt('/admin/drop?id=d1');
+    expect(await screen.findByRole('textbox', { name: /^Name/ })).toHaveValue('Holiday pies');
+    expect(screen.queryByRole('group', { name: 'Drop page' })).toBeNull();
+  });
+
   it('says so when the drop is gone, with a way back', async () => {
     stubShop({ 'drops.list': ok(list()) });
     renderAt('/admin/drop?id=gone');

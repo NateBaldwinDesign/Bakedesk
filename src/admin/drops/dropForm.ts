@@ -1,7 +1,7 @@
 /** The drop editor's form values and what they become when saved (BK-02). */
 import { addDays } from '../../logic/availability';
 import type { Drop, DropColors, DropsSaveInput } from '../../logic/dropContracts';
-import { dropDatesProblem } from '../../logic/drops';
+import { dropDatesProblem, isDropSlug } from '../../logic/drops';
 import { DEFAULT_HERO_ICONS, type HeroIcons } from '../../logic/heroIcons';
 
 export interface DropItemValues {
@@ -35,6 +35,8 @@ export interface DropFormValues {
   /** A test drop shows only through the test link (TEST-01). */
   test: boolean;
   hideFarmstand: boolean;
+  /** The drop page's short name (SITE-02); blank means the shop script makes one from the name. */
+  slug: string;
 }
 
 const NO_COLORS = { colorsOn: false, accent: '', tint: '', exactLight: false, exactDark: false, secondary: '' };
@@ -64,7 +66,7 @@ function dropColors(values: DropFormValues): DropColors | null {
 }
 
 export function newDropValues(today: string): DropFormValues {
-  return { name: '', message: '', opensOn: today, closesOn: addDays(today, 6), pickupDate: addDays(today, 7), items: [], test: false, hideFarmstand: false, ...NO_COLORS, ...NO_HERO_ICONS };
+  return { name: '', message: '', opensOn: today, closesOn: addDays(today, 6), pickupDate: addDays(today, 7), items: [], test: false, hideFarmstand: false, slug: '', ...NO_COLORS, ...NO_HERO_ICONS };
 }
 
 export function dropFormValues(drop: Drop): DropFormValues {
@@ -81,6 +83,7 @@ export function dropFormValues(drop: Drop): DropFormValues {
     ...(drop.heroIcons ? { heroIconsOn: true, heroIcons: drop.heroIcons } : NO_HERO_ICONS),
     test: drop.test === true,
     hideFarmstand: drop.hideFarmstand === true,
+    slug: drop.slug ?? '',
   };
 }
 
@@ -98,6 +101,7 @@ export function dropPayload(dropId: string, values: DropFormValues, ended: boole
     heroIcons: values.heroIconsOn ? values.heroIcons : null,
     test: values.test,
     hideFarmstand: values.hideFarmstand,
+    slug: values.slug.trim().toLowerCase(),
   };
 }
 
@@ -109,9 +113,12 @@ export function staysEnded(saved: Drop | undefined, values: DropFormValues): boo
   return saved !== undefined && saved.ended && values.opensOn === saved.opensOn && values.closesOn === saved.closesOn;
 }
 
-/** The first thing to fix, in plain words, or null when the drop can be saved. */
-export function dropFormProblem(values: DropFormValues): string | null {
+/** The first thing to fix, in plain words, or null when the drop can be saved. `takenSlugs` are other drops' page addresses. */
+export function dropFormProblem(values: DropFormValues, takenSlugs: readonly string[] = []): string | null {
   if (values.name.trim() === '') return 'Give the drop a name.';
+  const slug = values.slug.trim().toLowerCase();
+  if (slug !== '' && !isDropSlug(slug)) return 'Use only letters, numbers and dashes in the page address, like holiday-pies-2026.';
+  if (slug !== '' && takenSlugs.includes(slug)) return 'Another drop already uses that page address. Choose a different one.';
   if (values.items.length === 0) return 'Add at least one good.';
   if ([values.opensOn, values.closesOn, values.pickupDate].some((date) => date === '')) return 'Fill in all three dates.';
   for (const item of values.items) {

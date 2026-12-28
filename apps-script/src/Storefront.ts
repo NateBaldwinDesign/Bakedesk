@@ -15,16 +15,18 @@ import { stockLeft } from '../../src/logic/availability';
 import { paymentPolicyDays } from '../../src/logic/paymentDeadline';
 import type { Drop } from '../../src/logic/dropContracts';
 import { boxAllergens, boxContentsOf, boxIngredientNames, startsLater } from '../../src/logic/boxes';
-import { dropGood, lockedGoodIds, showingDrop, testDrop, type ShowingDrop } from '../../src/logic/drops';
+import { dropGood, dropState, lockedGoodIds, showingDrop, testDrop, type ShowingDrop } from '../../src/logic/drops';
 import type { Order } from '../../src/logic/model';
 import { offeredAddOns } from '../../src/logic/addOns';
 import { photosOf, photoUrlSchema } from '../../src/logic/goodPhotos';
 import { boolCell } from '../../src/logic/sheetCells';
 import {
   heroLogoShapeOf,
+  PAST_DROPS_MAX,
   socialLinkSchema,
   storefrontDataSchema,
   type BoxItem,
+  type PastDrop,
   type Ordering,
   type PublicAddOn,
   type PublicDrop,
@@ -251,8 +253,17 @@ function publicDrops(
       theme: dropTheme(env, drop, settings),
       heroIcons: drop.heroIcons,
       hideFarmstand: drop.hideFarmstand === true,
+      slug: drop.slug ?? '',
     },
   ];
+}
+
+/** Real drops that have ended, newest pickup first (SITE-02). Test drops never show. */
+export function pastDrops(drops: readonly Drop[], today: string): PastDrop[] {
+  return drops
+    .filter((drop) => drop.test !== true && dropState(drop, today) === 'closed')
+    .slice(0, PAST_DROPS_MAX)
+    .map((drop) => ({ slug: drop.slug ?? '', name: drop.name, pickupDate: drop.pickupDate, photoUrl: drop.photoUrl }));
 }
 
 /** A closed notice still running at `now` (FS-NOTICE-01); null when there is none. */
@@ -407,6 +418,7 @@ function buildStorefront(env: ShopEnv, test: boolean): StorefrontData {
     ordering: ordering(env, settings, test),
     drops: shownDrops,
     farmstand,
+    pastDrops: notOff(settings.ended_drop_pages_on) ? pastDrops(drops, today) : [],
     testMode: test,
   };
 }

@@ -132,8 +132,17 @@ export const publicDropSchema = z.object({
   heroIcons: heroIconsSchema.nullish().catch(null),
   /** True when the baker hides the farmstand while this drop is open; missing for older shop scripts (SF-DROP-FARMSTAND-01). */
   hideFarmstand: z.boolean().optional(),
+  /** The short name in the drop page's address, `/drops/{slug}`; missing from older shop scripts (SITE-02). */
+  slug: z.string().optional(),
 });
 export type PublicDrop = z.infer<typeof publicDropSchema>;
+
+/** An ended drop: just enough for its page to say so (SITE-02). */
+export const pastDropSchema = z.object({ slug: z.string(), name: z.string(), pickupDate: z.string(), photoUrl: z.string() });
+export type PastDrop = z.infer<typeof pastDropSchema>;
+
+/** How many ended drops the storefront data lists. */
+export const PAST_DROPS_MAX = 24;
 
 /** Longest shop location the baker can save, like “Prescott Valley, AZ”. */
 export const HERO_LOCATION_MAX = 60;
@@ -258,6 +267,8 @@ export const storefrontDataSchema = z.object({
   drops: z.array(publicDropSchema).optional(),
   /** The farmstand (FS-01, D-155); null when the baker has it off or it has no goods, and for older shop scripts. */
   farmstand: publicFarmstandSchema.nullable().default(null),
+  /** Drops that have ended, newest first, so an old drop page can say it has ended (SITE-02). Missing from older shop scripts. */
+  pastDrops: z.array(pastDropSchema).optional(),
   /** True only when the shop script accepted the test link's code (TEST-01). Older scripts and the published copy say false. */
   testMode: z.boolean().optional(),
 });

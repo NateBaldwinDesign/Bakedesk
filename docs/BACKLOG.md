@@ -41,7 +41,7 @@ Owner-approved plan: Firestore becomes the fast main database; Google Sheets, Do
 Customer-facing changes launch only between drops. The nameservers move only after the landing page is built (owner, 2026-12-27).
 
 - **SITE-01** ✅ Done (D-223): while a drop is open, the home page shows only the drop and the farmstand gets its own `/farmstand` page; the strip opens it. Replaces SF-LAYOUT-01. Human check: on iPhone in light and dark mode, with a test drop open, tap the strip, open a farmstand good, and use **See the drop**.
-- **SITE-02** Drop addresses: each drop gets a short name (slug) and its own `/drops/{slug}` page, which stays up after the drop ends with an "ended" note. Schema change (Sheet and Firestore).
+- **SITE-02** ✅ Done (D-224, script 0.108.0): each drop gets an editable short name (slug) and its own `/drops/{slug}` page, which stays up after the drop ends with "This drop has ended" (or goes home, with **Keep ended drop pages up** off). The drop editor shows the link to copy. Human check: after pasting the script and running `setup`, open a drop in the admin, copy its **Drop page** link and open it on iPhone in light and dark mode; open the Holiday Drop's link and check the "This drop has ended" page; change a page address and save; turn off **Keep ended drop pages up** and check the Holiday Drop's link goes home.
 - **SITE-03** Share previews: a free Cloudflare Pages Function fills in each drop page's title, picture and description for link previews.
 - **SITE-04** Landing page for `annathanfarms.com`, pointing to the open drop and the farmstand, with a small site settings file.
 - **SITE-05** SETUP steps to move the nameservers to Cloudflare and serve `annathanfarms.com` (only once SITE-04 is ready).

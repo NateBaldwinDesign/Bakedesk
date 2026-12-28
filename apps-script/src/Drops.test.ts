@@ -184,6 +184,57 @@ describe('drops.save and drops.list (BK-02)', () => {
   });
 });
 
+describe('drop page short names (SITE-02)', () => {
+  it('saves a short name once, keeps it after a rename, and makes one for older drops without one', async () => {
+    const { env, saved } = await shop();
+    const first = saved().drops[0]!;
+    expect(first.slug).toBe('holiday-drop-2026');
+    expect(env.tabs.readRows('Drops')[0]?.slug).toBe('holiday-drop-2026');
+    const renamed = saved({ dropId: first.dropId, name: 'Winter pies' }).drops[0]!;
+    expect(renamed.slug).toBe('holiday-drop-2026');
+    env.tabs.appendRows('Drops', [
+      { drop_id: 'drop_old', name: 'Holiday drop', pickup_date: '2026-10-01', opens_on: '2026-09-01', closes_on: '2026-09-30', goods_json: '[]', ended: 'TRUE', slug: '' },
+    ]);
+    const next = saved({ name: 'Holiday drop', pickupDate: '2026-12-20', opensOn: '2026-12-10', closesOn: '2026-12-12', goods: [{ goodId: 'g4', minQty: null, maxQty: null, qty: null }] });
+    expect(next.drops.map((drop) => drop.slug)).toEqual(['holiday-drop-2026-3', 'holiday-drop-2026', 'holiday-drop-2026-2']);
+  });
+
+  it('ignores a short name typed badly into the Sheet and makes a new one', async () => {
+    const { env, saved } = await shop();
+    saved();
+    env.tabs.updateCells('Drops', 0, { slug: '../Admin' });
+    const reply = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);
+    expect(reply.ok && storefrontDataSchema.parse(reply.data).drops?.[0]?.slug).toBe('holiday-drop-2026');
+  });
+
+  it('lists ended real drops for their pages, never test drops or customer details', async () => {
+    const { env, saved } = await shop();
+    saved();
+    saved({ name: 'Fall pies', pickupDate: '2026-10-01', opensOn: '2026-09-01', closesOn: '2026-09-30', goods: [{ goodId: 'g4', minQty: null, maxQty: null, qty: null }] });
+    saved({ name: 'Trial', pickupDate: '2026-09-01', opensOn: '2026-08-01', closesOn: '2026-08-30', test: true, goods: [{ goodId: 'g4', minQty: null, maxQty: null, qty: null }] });
+    const reply = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);
+    const data = reply.ok ? storefrontDataSchema.parse(reply.data) : null;
+    expect(data?.drops?.[0]?.slug).toBe('holiday-drop-2026');
+    expect(data?.pastDrops).toEqual([{ slug: 'fall-pies-2026', name: 'Fall pies', pickupDate: '2026-10-01', photoUrl: '' }]);
+    setSetting(env, 'ended_drop_pages_on', 'FALSE');
+    env.cache.remove(STOREFRONT_CACHE_KEY);
+    const off = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);
+    expect(off.ok && storefrontDataSchema.parse(off.data).pastDrops).toEqual([]);
+  });
+
+  it('saves a page address the baker types, and refuses a badly formed one or one another drop uses', async () => {
+    const { save, saved } = await shop();
+    const first = saved({ slug: 'Holiday-2026' }).drops[0]!;
+    expect(first.slug).toBe('holiday-2026');
+    expect(saved({ dropId: first.dropId, slug: 'holiday-pies' }).drops[0]?.slug).toBe('holiday-pies');
+    expect(saved({ dropId: first.dropId, slug: '' }).drops[0]?.slug).toBe('holiday-pies');
+    const bad = save({ dropId: first.dropId, slug: 'holiday pies!' });
+    expect(!bad.ok && bad.error.code).toBe('BAD_REQUEST');
+    const taken = save({ name: 'Fall pies', pickupDate: '2026-10-01', opensOn: '2026-09-01', closesOn: '2026-09-30', slug: 'holiday-pies', goods: [{ goodId: 'g4', minQty: null, maxQty: null, qty: null }] });
+    expect(!taken.ok && taken.error).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('already uses that page address') });
+  });
+});
+
 describe('drops.uploadPhoto and drops.removePhoto (DR-01)', () => {
   const JPEG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDA==';
 

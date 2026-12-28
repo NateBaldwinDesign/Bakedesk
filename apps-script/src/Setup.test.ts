@@ -53,6 +53,17 @@ describe('runSetup', () => {
     expect(env.setupComplete()).toBe(true);
   });
 
+  it('saves a page address for older drops without one, keeping saved ones (SITE-02)', () => {
+    const env = makeTestEnv();
+    runSetup(env, '0.107.1');
+    env.tabs.appendRows('Drops', [
+      { drop_id: 'drop_a', name: 'Holiday Drop', pickup_date: '2026-12-19', opens_on: '2026-12-01', closes_on: '2026-12-15', goods_json: '[]', slug: '' },
+      { drop_id: 'drop_b', name: 'Fall pies', pickup_date: '2026-10-01', opens_on: '2026-09-01', closes_on: '2026-09-30', goods_json: '[]', slug: 'pies' },
+    ]);
+    runSetup(env, '0.108.0');
+    expect(env.tabs.readRows('Drops').map((row) => row.slug)).toEqual(['holiday-drop-2026', 'pies']);
+  });
+
   it('changes nothing the second time', () => {
     const env = makeTestEnv();
     runSetup(env, '0.3.0');

@@ -3,7 +3,7 @@
  * A saved drop's form is its page's Details tab (NAV-DROPS-01).
  */
 import { lazy, Suspense, useState, type ReactNode } from 'react';
-import { ActionIcon, Alert, Box, Button, Card, Group, SimpleGrid, Skeleton, Stack, Switch, Text, TextInput, Textarea, Title } from '@mantine/core';
+import { ActionIcon, Alert, Box, Button, Card, CopyButton, Group, SimpleGrid, Skeleton, Stack, Switch, Text, TextInput, Textarea, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { modals } from '@mantine/modals';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -13,7 +13,7 @@ import { AFTER_SAVE, EditPage } from '../../components/EditPage';
 import { useOnline } from '../../components/OfflineBanner';
 import { DROP_LIMITS, type DropsListData, type DropsSaveInput } from '../../logic/dropContracts';
 import { dropState } from '../../logic/drops';
-import { adminPaths } from '../../logic/siteLinks';
+import { adminPaths, siteLink } from '../../logic/siteLinks';
 import type { GoodRecord, GoodsData } from '../../logic/goodsContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useGoods } from '../goods/goodsApi';
@@ -25,7 +25,7 @@ import { dropFormProblem, dropFormValues, dropPayload, newDropValues, staysEnded
 import { deleteDrop, dropsKey, useDrops } from './dropsApi';
 import { makeId } from '../../logic/newIds';
 import { heroIconsSchema } from '../../logic/heroIcons';
-import { ordersKey } from '../orders/ordersApi';
+import { ordersKey, siteUrl } from '../orders/ordersApi';
 import { DropPhoto } from './DropPhoto';
 import { BackToDrops, dropsErrorText } from './dropParts';
 import { showInstantSaved, showSaved } from '../../components/savedToast';
@@ -59,6 +59,7 @@ export function withSavedDrop(old: DropsListData, drop: DropsSaveInput): DropsLi
     heroIcons: heroIconsSchema.nullable().catch(null).parse(drop.heroIcons ?? null),
     test: drop.test,
     hideFarmstand: drop.hideFarmstand,
+    ...(drop.slug ? { slug: drop.slug } : {}),
   };
   const known = old.drops.some((current) => current.dropId === drop.dropId);
   const drops = known
@@ -68,6 +69,31 @@ export function withSavedDrop(old: DropsListData, drop: DropsSaveInput): DropsLi
         { dropId: drop.dropId, ...fields, photoUrl: '', ordered: {}, sales: 0 },
       ];
   return { ...old, drops: drops.sort((a, b) => b.pickupDate.localeCompare(a.pickupDate)) };
+}
+
+/** The drop's own page for customers (SITE-02). Its address never changes, even if the drop is renamed. */
+function DropPageLink({ slug }: { slug: string }) {
+  const link = siteLink(siteUrl(), `/drops/${slug}`);
+  return (
+    <Stack gap={4} role="group" aria-label="Drop page">
+      <Text size="sm" fw={500}>
+        Drop page
+      </Text>
+      <Text size="sm" c="dimmed">
+        Share this link. It stays the same if you rename the drop, and says the drop has ended once it’s over.
+      </Text>
+      <Text size="sm" ff="monospace" style={wrap}>
+        {link}
+      </Text>
+      <CopyButton value={link}>
+        {({ copied, copy }) => (
+          <Button variant="light" size="compact-sm" w="fit-content" onClick={copy}>
+            {copied ? 'Copied' : 'Copy link'}
+          </Button>
+        )}
+      </CopyButton>
+    </Stack>
+  );
 }
 
 /** Goods a drop can sell: not archived, with a set price. */
@@ -136,7 +162,10 @@ function DropForm({
     void navigate(adminPaths.drop(id), saved ? AFTER_SAVE : { replace: true, ...AFTER_SAVE });
   };
   const submit = (ended: boolean) => {
-    const found = dropFormProblem(form.values);
+    const found = dropFormProblem(
+      form.values,
+      data.drops.filter((drop) => drop.dropId !== dropId).flatMap((drop) => (drop.slug ? [drop.slug] : [])),
+    );
     setProblem(found);
     if (!found) save(ended);
   };
@@ -199,6 +228,17 @@ function DropForm({
             {...form.getInputProps('message')}
           />
           <DropPhoto shopId={shopId} dropId={saved?.dropId ?? ''} name={form.values.name} photoUrl={saved?.photoUrl ?? ''} />
+          <TextInput
+            label="Page address"
+            description={`The end of the drop’s link: …/drops/${form.values.slug.trim() || 'holiday-pies-2026'}. Leave it blank to make one from the name. Changing it stops old links working.`}
+            placeholder={saved ? undefined : 'Made from the name when you save'}
+            maxLength={80}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            {...form.getInputProps('slug')}
+          />
+          {saved?.slug && saved.test !== true && <DropPageLink slug={saved.slug} />}
         </Stack>
         <Switch
           label="Test drop"

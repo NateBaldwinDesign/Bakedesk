@@ -3,8 +3,8 @@ import { NotSetUp } from '../components/NotSetUp';
 import { StandalonePage } from '../components/StandalonePage';
 import { Band, Storefront, StorefrontFooter } from './Storefront';
 
-/** The customer storefront, the site's home page (plan Section 10.1), or the farmstand's own page (SITE-01). */
-export function StorefrontScreen({ page = 'home' }: { page?: 'home' | 'farmstand' }) {
+/** The customer storefront, the site's home page (plan Section 10.1), the farmstand's own page (SITE-01) or a drop's page (SITE-02). */
+export function StorefrontScreen({ page = 'home' }: { page?: 'home' | 'farmstand' | 'drop' }) {
   return (
     <StandalonePage wide>
       {SHOP_ID ? (
