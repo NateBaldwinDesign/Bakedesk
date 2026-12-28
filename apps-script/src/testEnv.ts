@@ -175,6 +175,10 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
         const item = env.files.get(fileId);
         return item !== undefined && !item.folder && !item.trashed;
       },
+      fileInFolder: (fileId, folderId) => {
+        const item = env.files.get(fileId);
+        return item !== undefined && !item.folder && !item.trashed && item.parentId === folderId;
+      },
       createDoc: (folderId, name, html) =>
         addDriveItem(env, { name, parentId: folderId, folder: false, trashed: false, linkShared: false, content: html }),
       replaceDoc: (fileId, html) => {

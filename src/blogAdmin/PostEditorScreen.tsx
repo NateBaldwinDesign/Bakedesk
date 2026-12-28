@@ -1,6 +1,9 @@
-/** Write or change a blog post (BLOG-05). Published posts appear on the blog after the next site update. */
-import { lazy, Suspense } from 'react';
-import { Alert, Button, SegmentedControl, Select, Skeleton, Stack, Text, TextInput, Textarea, Input } from '@mantine/core';
+/**
+ * Write or change a blog post (BLOG-05). Laid out like WordPress: title and web address, cover, writing, then the
+ * summary and category, with Save draft and Publish at the top (BLOG-07).
+ */
+import { lazy, Suspense, useState } from 'react';
+import { Alert, Button, Group, Select, Skeleton, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconChevronLeft, IconExternalLink } from '@tabler/icons-react';
@@ -13,7 +16,7 @@ import { BLOG_LIMITS, blogSlugFrom, type BlogListData, type PostRecord } from '.
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { useBlogAdminContext } from './BlogAdminShell';
 import { blogAdminPaths, blogErrorText, postPagePath, savePost, uploadPostPhoto, useBlog } from './blogAdminApi';
-import { justSaved, newPostValues, postDraft, postFormValues, saveLabel, savedMessage, withSiteUpdate, type PostFormValues, type PostStatus } from './postForm';
+import { justSaved, newPostValues, postActions, postDraft, postFormValues, savedMessage, withSiteUpdate, type PostFormValues, type PostStatus } from './postForm';
 import { PostCover } from './PostCover';
 
 const PostBodyEditor = lazy(() => import('./PostBodyEditor'));
@@ -64,85 +67,95 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const online = useOnline();
+  const [coverMissed, setCoverMissed] = useState(false);
   const form = useForm<PostFormValues>({
     initialValues: saved ? postFormValues(saved) : newPostValues(),
     validate: { title: (title) => (title.trim() ? null : 'Add a title.') },
   });
+  const actions = postActions(saved?.status);
   const save = useMutation({
     mutationFn: (values: PostFormValues) => savePost(queryClient, shopId, postDraft(saved?.postId, values)),
     onSuccess: (list, values) => {
       const post = justSaved(list.posts, saved?.postId);
+      // A shop script older than 0.114.0 saves the post but not a cover chosen in the form.
+      setCoverMissed(post !== undefined && post.coverFileId !== values.coverFileId);
       showSaved(withSiteUpdate(savedMessage(saved?.status, values.status), list.siteUpdate));
       form.setInitialValues(post ? postFormValues(post) : values);
       form.reset();
       if (!saved && post) void navigate(blogAdminPaths.post(post.postId), { replace: true, ...AFTER_SAVE });
     },
   });
+  const saveAs = (status: PostStatus) => form.onSubmit((values) => save.mutate({ ...values, status }));
   const categories = data.categories.map((category) => ({ value: category.blogCategoryId, label: category.name }));
   const slugPreview = form.values.slug.trim() || blogSlugFrom(form.values.title) || 'pie-crust-tips';
+  const published = saved?.status === 'published';
 
   return (
     <EditPage
       back={<BackToPosts />}
       title={saved ? saved.title : 'New post'}
-      description={saved?.status === 'published' ? 'Published. Changes show on the blog after the next site update, in a few minutes.' : 'A draft. Only you can see it until you publish it.'}
+      description={
+        <Group gap="xs" justify="space-between" wrap="wrap">
+          <Text c="dimmed">{published ? 'Published. Changes show on the blog a few minutes after you update.' : 'A draft. Only you can see it until you publish it.'}</Text>
+          {published && (
+            <Button component="a" href={postPagePath(saved.slug)} target="_blank" rel="noopener" variant="light" size="compact-sm" rightSection={<IconExternalLink aria-hidden size={16} />}>
+              View post
+            </Button>
+          )}
+        </Group>
+      }
       save={{
-        label: saveLabel(saved?.status, form.values.status),
-        onSubmit: form.onSubmit((values) => save.mutate(values)),
+        label: actions.primary.label,
+        onSubmit: saveAs(actions.primary.status),
         dirty: form.isDirty(),
+        ready: !published,
         saving: save.isPending,
         disabled: !online,
+        secondary: {
+          label: actions.secondary.label,
+          onClick: saveAs(actions.secondary.status),
+          disabled: saved !== undefined && !published && !form.isDirty(),
+          loading: save.isPending && save.variables.status === actions.secondary.status,
+        },
       }}
       feedback={
-        save.isError && (
-          <Alert color={STATUS_COLOR.error} title="Couldn’t save the post">
+        (save.isError || coverMissed) && (
+          <Alert color={STATUS_COLOR.error} title={save.isError ? 'Couldn’t save the post' : 'The cover photo wasn’t saved'}>
             <Text size="sm" style={wrap}>
-              {blogErrorText(save.error)}
+              {save.isError ? blogErrorText(save.error) : 'Your shop script needs an update before it can save cover photos this way. Update it, then add the photo again.'}
             </Text>
           </Alert>
-        )
-      }
-      after={
-        saved?.status === 'published' && (
-          <Button component="a" href={postPagePath(saved.slug)} target="_blank" rel="noopener" variant="subtle" size="compact-sm" rightSection={<IconExternalLink aria-hidden size={16} />}>
-            View on the blog
-          </Button>
         )
       }
     >
       <Stack gap="section">
         <Stack gap="lg">
-          <Input.Wrapper label="Show on the blog" description="Drafts stay private. Published posts are on the blog after the next site update.">
-            <SegmentedControl
-              fullWidth
-              mt={4}
-              value={form.values.status}
-              onChange={(value) => form.setFieldValue('status', value as PostStatus)}
-              data={[
-                { value: 'draft', label: 'Draft' },
-                { value: 'published', label: 'Published' },
-              ]}
-            />
-          </Input.Wrapper>
           <TextInput label="Title" maxLength={BLOG_LIMITS.title} {...form.getInputProps('title')} />
-          <Select
-            label="Category"
-            description={categories.length ? 'Readers can see every post in a category together.' : 'Add categories, like Recipes, from the Posts page.'}
-            data={categories}
-            clearable
-            placeholder="No category"
-            {...form.getInputProps('blogCategoryId')}
-            value={form.values.blogCategoryId || null}
-            onChange={(value) => form.setFieldValue('blogCategoryId', value ?? '')}
+          <TextInput
+            label="Web address"
+            description={`The end of the post’s link: …/blog/${slugPreview}/. Leave it blank to make one from the title. Changing it stops old links working.`}
+            maxLength={BLOG_LIMITS.slug}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            {...form.getInputProps('slug')}
           />
-          <Textarea
-            label="Summary"
-            description="One or two sentences for the blog’s list, search results and shared links."
-            autosize
-            minRows={2}
-            maxLength={BLOG_LIMITS.excerpt}
-            {...form.getInputProps('excerpt')}
+        </Stack>
+        <Stack gap="lg">
+          <PostCover
+            shopId={shopId}
+            value={{ fileId: form.values.coverFileId, url: form.values.coverUrl }}
+            alt={form.values.coverAlt}
+            onChange={({ fileId, url }) => form.setValues({ coverFileId: fileId, coverUrl: url })}
           />
+          {form.values.coverFileId !== '' && (
+            <TextInput
+              label="Cover photo description"
+              description="What the photo shows, for people who can’t see it, like “A lattice cherry pie on a wood table”."
+              maxLength={BLOG_LIMITS.coverAlt}
+              {...form.getInputProps('coverAlt')}
+            />
+          )}
         </Stack>
         <Suspense fallback={<Skeleton height={320} radius="md" />}>
           <PostBodyEditor
@@ -153,21 +166,23 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
           />
         </Suspense>
         <Stack gap="lg">
-          <PostCover shopId={shopId} postId={saved?.postId ?? ''} coverUrl={saved?.coverUrl ?? ''} alt={form.values.coverAlt} />
-          <TextInput
-            label="Cover photo description"
-            description="What the photo shows, for people who can’t see it, like “A lattice cherry pie on a wood table”."
-            maxLength={BLOG_LIMITS.coverAlt}
-            {...form.getInputProps('coverAlt')}
+          <Textarea
+            label="Summary"
+            description="One or two sentences for the blog’s list, search results and shared links."
+            autosize
+            minRows={2}
+            maxLength={BLOG_LIMITS.excerpt}
+            {...form.getInputProps('excerpt')}
           />
-          <TextInput
-            label="Web address"
-            description={`The end of the post’s link: …/blog/${slugPreview}/. Leave it blank to make one from the title. Changing it stops old links working.`}
-            maxLength={BLOG_LIMITS.slug}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            {...form.getInputProps('slug')}
+          <Select
+            label="Category"
+            description={categories.length ? 'Readers can see every post in a category together.' : 'Add categories, like Recipes, from the Posts page.'}
+            data={categories}
+            clearable
+            placeholder="No category"
+            {...form.getInputProps('blogCategoryId')}
+            value={form.values.blogCategoryId || null}
+            onChange={(value) => form.setFieldValue('blogCategoryId', value ?? '')}
           />
         </Stack>
       </Stack>

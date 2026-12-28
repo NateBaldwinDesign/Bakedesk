@@ -13,9 +13,23 @@ export interface PostFormValues {
   status: PostStatus;
   body: string;
   coverAlt: string;
+  /** The cover photo, saved with the post (BLOG-07). Blank for none. */
+  coverFileId: string;
+  /** Only for showing the cover in the form. */
+  coverUrl: string;
 }
 
-export const newPostValues = (): PostFormValues => ({ title: '', blogCategoryId: '', excerpt: '', slug: '', status: 'draft', body: '', coverAlt: '' });
+export const newPostValues = (): PostFormValues => ({
+  title: '',
+  blogCategoryId: '',
+  excerpt: '',
+  slug: '',
+  status: 'draft',
+  body: '',
+  coverAlt: '',
+  coverFileId: '',
+  coverUrl: '',
+});
 
 export const postFormValues = (post: PostRecord): PostFormValues => ({
   title: post.title,
@@ -25,6 +39,8 @@ export const postFormValues = (post: PostRecord): PostFormValues => ({
   status: post.status,
   body: post.body,
   coverAlt: post.coverAlt,
+  coverFileId: post.coverFileId,
+  coverUrl: post.coverUrl,
 });
 
 export const postDraft = (postId: string | undefined, values: PostFormValues): PostDraft => ({
@@ -36,15 +52,25 @@ export const postDraft = (postId: string | undefined, values: PostFormValues): P
   status: values.status,
   body: emptyBody(values.body) ? '' : values.body,
   coverAlt: values.coverAlt.trim(),
+  coverFileId: values.coverFileId,
 });
 
 /** The editor leaves an empty paragraph behind when everything is deleted. */
 export const emptyBody = (html: string) => html.replace(/<p>\s*<\/p>/g, '').trim() === '';
 
-/** The Save button says what will happen: saving a draft, publishing, taking a post down or saving its changes. */
-export function saveLabel(was: PostStatus | undefined, now: PostStatus): string {
-  if (now === 'published') return was === 'published' ? 'Save changes' : 'Publish';
-  return was === 'published' ? 'Unpublish' : 'Save draft';
+export interface PostAction {
+  label: string;
+  status: PostStatus;
+}
+
+/**
+ * The editor's two buttons, like WordPress (BLOG-07). A draft gets Save draft and Publish; a published post gets
+ * Switch to draft and Update. The second one is the main button.
+ */
+export function postActions(was: PostStatus | undefined): { secondary: PostAction; primary: PostAction } {
+  return was === 'published'
+    ? { secondary: { label: 'Switch to draft', status: 'draft' }, primary: { label: 'Update', status: 'published' } }
+    : { secondary: { label: 'Save draft', status: 'draft' }, primary: { label: 'Publish', status: 'published' } };
 }
 
 /** The toast after a save. */

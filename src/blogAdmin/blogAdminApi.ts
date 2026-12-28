@@ -31,17 +31,13 @@ export interface PostDraft {
   status: 'draft' | 'published';
   body: string;
   coverAlt: string;
+  coverFileId: string;
 }
 
 export const savePost = (client: QueryClient, shopId: string, post: PostDraft) => change(client, shopId, 'blog.savePost', { post });
 
 export const saveCategory = (client: QueryClient, shopId: string, category: { blogCategoryId?: string; name: string; description: string }) =>
   change(client, shopId, 'blog.saveCategory', { category });
-
-export const uploadCover = (client: QueryClient, shopId: string, postId: string, image: string) =>
-  change(client, shopId, 'blog.uploadCover', { postId, image });
-
-export const removeCover = (client: QueryClient, shopId: string, postId: string) => change(client, shopId, 'blog.removeCover', { postId });
 
 /** Saves a photo for inside a post and gives back its web address. */
 export const uploadPostPhoto = async (shopId: string, image: string) =>

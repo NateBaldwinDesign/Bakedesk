@@ -1,4 +1,4 @@
-import { useContext, useEffect, type FormEventHandler, type KeyboardEvent, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, type FormEventHandler, type KeyboardEvent, type ReactNode } from 'react';
 import { Button, Text, Title } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { UNSAFE_DataRouterContext, useBlocker } from 'react-router';
@@ -14,6 +14,10 @@ export interface EditPageSave {
   saving: boolean;
   /** Extra reason Save can't run, like being offline. */
   disabled?: boolean;
+  /** Save can run with nothing changed, like Publish on a saved draft (BLOG-07). */
+  ready?: boolean;
+  /** A quieter second action beside Save that also saves the form, like "Save draft" (BLOG-07). */
+  secondary?: { label: string; onClick: () => void; disabled?: boolean; loading?: boolean };
 }
 
 interface EditPageProps {
@@ -35,20 +39,33 @@ interface EditPageProps {
  */
 export function EditPage({ back, title, description, save, feedback, children, after }: EditPageProps) {
   const inDataRouter = useContext(UNSAFE_DataRouterContext) !== null;
+  const header = useHeaderHeight();
   const content = (
     <>
       {back}
-      <div className={classes.header}>
+      <div className={classes.header} ref={header}>
         <Title order={1} className={classes.title}>
           {title}
         </Title>
         {save && (
           <div className={classes.save}>
+            {save.secondary && (
+              <Button
+                type="button"
+                variant="default"
+                className={classes.saveButton}
+                onClick={save.secondary.onClick}
+                loading={save.secondary.loading}
+                disabled={save.saving || save.disabled || save.secondary.disabled}
+              >
+                {save.secondary.label}
+              </Button>
+            )}
             <Button
               type="submit"
               className={classes.saveButton}
-              loading={save.saving}
-              disabled={!save.dirty || save.saving || save.disabled}
+              loading={save.saving && !save.secondary?.loading}
+              disabled={!(save.dirty || save.ready) || save.saving || save.disabled}
             >
               {save.label}
             </Button>
@@ -88,6 +105,25 @@ export function EditPage({ back, title, description, save, feedback, children, a
       {after}
     </>
   );
+}
+
+/**
+ * On wide screens the title and Save stick under the app header. Things below that also stick, like the post
+ * editor's toolbar, sit under them using `--bd-edit-header-height` (0 on phones, where the header doesn't stick).
+ */
+function useHeaderHeight() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const header = ref.current;
+    const page = header?.parentElement;
+    if (!header || !page || typeof ResizeObserver === 'undefined') return;
+    const update = () => page.style.setProperty('--bd-edit-header-height', `${header.getBoundingClientRect().height}px`);
+    const observer = new ResizeObserver(update);
+    observer.observe(header);
+    update();
+    return () => observer.disconnect();
+  }, []);
+  return ref;
 }
 
 /**

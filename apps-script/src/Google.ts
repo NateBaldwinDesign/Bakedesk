@@ -299,6 +299,14 @@ const driveFiles: ShopEnv['drive'] = {
       return false;
     }
   },
+  fileInFolder: (fileId, folderId) => {
+    try {
+      const file = Drive.Files.get(fileId, { fields: 'mimeType,trashed,parents' });
+      return file.mimeType !== FOLDER_TYPE && !file.trashed && (file.parents ?? []).includes(folderId);
+    } catch {
+      return false;
+    }
+  },
   createDoc: (folderId, name, html) => {
     // Drive turns the uploaded HTML into a Google Doc. No sharing: the recipe stays private.
     const blob = Utilities.newBlob(html, 'text/html', name);

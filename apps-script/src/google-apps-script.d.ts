@@ -184,7 +184,7 @@ declare const CacheService: {
 /** The advanced Drive service (Drive API v3), turned on in appsscript.json. Used with the `drive.file` permission. */
 declare const Drive: {
   Files: {
-    get(fileId: string, options: { fields: string }): { id: string; mimeType: string; trashed: boolean; name?: string; ownedByMe?: boolean };
+    get(fileId: string, options: { fields: string }): { id: string; mimeType: string; trashed: boolean; name?: string; ownedByMe?: boolean; parents?: string[] };
     copy(resource: { name: string; parents: string[] }, fileId: string, options: { fields: string }): { id: string };
     create(resource: Record<string, unknown>, media: unknown, options: { fields: string }): { id: string };
     update(resource: Record<string, unknown>, fileId: string, media?: unknown, options?: Record<string, string>): unknown;

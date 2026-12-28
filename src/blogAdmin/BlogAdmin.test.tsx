@@ -18,6 +18,12 @@ vi.mock('./PostBodyEditor', () => ({
   ),
 }));
 
+const JPEG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDA==';
+vi.mock('../components/photo', async (original) => ({
+  ...(await original<typeof import('../components/photo')>()),
+  shrinkPhoto: vi.fn(async () => JPEG),
+}));
+
 const SHOP = `AKfycb${'b'.repeat(60)}`;
 
 const post = (changes: Partial<PostRecord> = {}): PostRecord => ({
@@ -76,12 +82,11 @@ describe('Blog admin (BLOG-05)', () => {
     renderAt('/admin/post');
     await userEvent.type(await screen.findByRole('textbox', { name: 'Title' }), 'Flaky pie crust');
     await userEvent.type(screen.getByRole('textbox', { name: 'Writing' }), 'Keep it cold.');
-    await userEvent.click(screen.getByRole('radio', { name: 'Published' }));
     expect(screen.getByText(/…\/blog\/flaky-pie-crust\//)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
     await waitFor(() =>
       expect(sentRequests(shop).find((request) => request.action === 'blog.savePost')?.payload).toEqual({
-        post: { title: 'Flaky pie crust', slug: '', excerpt: '', blogCategoryId: '', status: 'published', body: 'Keep it cold.', coverAlt: '' },
+        post: { title: 'Flaky pie crust', slug: '', excerpt: '', blogCategoryId: '', status: 'published', body: 'Keep it cold.', coverAlt: '', coverFileId: '' },
       }),
     );
     expect(await screen.findByText('Post published. The blog updates in about 10 minutes.')).toBeInTheDocument();
@@ -101,10 +106,46 @@ describe('Blog admin (BLOG-05)', () => {
     expect(sentRequests(shop).find((request) => request.action === 'blog.savePost')?.payload).toMatchObject({ post: { postId: 'p1', title: 'Pie' } });
   });
 
-  it('adds a cover photo only once the post is saved', async () => {
-    stubShop({ 'blog.list': ok(blog([])) });
+  it('adds a cover photo to a new post and saves it with the draft (BLOG-07)', async () => {
+    const shop = stubShop({
+      'blog.list': ok(blog([])),
+      'blog.uploadPhoto': ok({ fileId: 'f1', url: 'https://lh3.googleusercontent.com/d/f1' }),
+      'blog.savePost': ok(blog([post({ coverFileId: 'f1', coverUrl: 'https://lh3.googleusercontent.com/d/f1' })])),
+    });
     renderAt('/admin/post');
-    expect(await screen.findByText('Save the post first, then you can add a cover photo.')).toBeInTheDocument();
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Title' }), 'Pie');
+    await userEvent.upload(document.querySelector('input[type="file"]') as HTMLInputElement, new File(['jpeg'], 'pie.jpg', { type: 'image/jpeg' }));
+    expect(await screen.findByRole('button', { name: 'Replace photo' })).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Cover photo description' }), 'A pie');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).find((request) => request.action === 'blog.savePost')?.payload).toMatchObject({
+        post: { title: 'Pie', status: 'draft', coverFileId: 'f1', coverAlt: 'A pie' },
+      }),
+    );
+    expect(await screen.findByText('Draft saved')).toBeInTheDocument();
+  });
+
+  it('shows View post at the top of a published post, with Switch to draft and Update', async () => {
+    stubShop({ 'blog.list': ok(blog([post({ status: 'published' })])) });
+    renderAt('/admin/post?id=p1');
+    expect(await screen.findByRole('link', { name: 'View post' })).toHaveAttribute('href', '/blog/pie-crust/');
+    expect(screen.getByRole('button', { name: 'Update' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Switch to draft' })).toBeEnabled();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it('says so when an older shop script didn’t keep the cover', async () => {
+    stubShop({
+      'blog.list': ok(blog()),
+      'blog.uploadPhoto': ok({ fileId: 'f1', url: 'https://lh3.googleusercontent.com/d/f1' }),
+      'blog.savePost': ok(blog()),
+    });
+    renderAt('/admin/post?id=p1');
+    await screen.findByRole('textbox', { name: 'Title' });
+    await userEvent.upload(document.querySelector('input[type="file"]') as HTMLInputElement, new File(['jpeg'], 'pie.jpg', { type: 'image/jpeg' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('The cover photo wasn’t saved')).toBeInTheDocument();
   });
 
   it('adds a category', async () => {

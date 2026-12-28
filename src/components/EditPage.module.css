@@ -31,13 +31,16 @@
 
 .save {
   order: 3;
+  display: flex;
+  gap: var(--mantine-spacing-xs);
   position: sticky;
   bottom: calc(var(--app-shell-footer-offset, 0rem) + var(--mantine-spacing-xs));
   z-index: 3;
 }
 
 .saveButton {
-  width: 100%;
+  flex: 1 1 0;
+  min-width: 0;
   box-shadow: var(--mantine-shadow-lg);
 }
 
@@ -68,7 +71,7 @@
   }
 
   .saveButton {
-    width: auto;
+    flex: 0 0 auto;
     box-shadow: none;
   }
 }

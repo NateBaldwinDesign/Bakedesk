@@ -319,3 +319,9 @@ it('shows a not-found page that leads back to the shop', async () => {
   expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Go to the shop' })).toHaveAttribute('href', '/');
 });
+
+it('says a blog post isn’t built yet, and leads back to the blog (BLOG-07)', async () => {
+  renderAt('/blog/new-pie/');
+  expect(await screen.findByRole('heading', { name: 'Post not found' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Go to the blog' })).toHaveAttribute('href', '/blog/');
+});

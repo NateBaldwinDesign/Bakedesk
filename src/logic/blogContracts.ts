@@ -79,6 +79,8 @@ export const postSavePayload = z.object({
     status: z.enum(POST_STATUSES).default('draft'),
     body: z.string().max(BLOG_LIMITS.body, 'This post is too long to save. Split it into two posts.').default(''),
     coverAlt: z.string().trim().max(BLOG_LIMITS.coverAlt, `Keep the photo description under ${BLOG_LIMITS.coverAlt} characters.`).default(''),
+    /** A photo from `blog.uploadPhoto` to use as the cover, or blank for none. Left out keeps the cover as it is (BLOG-07). */
+    coverFileId: z.string().trim().max(200).optional(),
   }),
 });
 

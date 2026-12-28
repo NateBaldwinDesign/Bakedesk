@@ -30,6 +30,9 @@ describe('landing addresses (SITE-04)', () => {
     expect(landingRedirect(at('example.com', '/admin'), site)).toBeNull();
     expect(landingRedirect(at('example.com', '/admin/post', '?id=p1'), site)).toBeNull();
     expect(landingRedirect(at('example.com', '/administer'), site)).toBe('https://shop.example.com/administer');
+    // A blog post that isn't built yet says so on the blog, not the shop (BLOG-07).
+    expect(landingRedirect(at('example.com', '/blog/new-pie/'), site)).toBeNull();
+    expect(landingRedirect(at('example.com', '/blogroll'), site)).toBe('https://shop.example.com/blogroll');
     expect(landingRedirect(at('example.com', '/', '', '#/i/abc'), site)).toBe('https://shop.example.com/#/i/abc');
     expect(landingRedirect(at('shop.example.com', '/drops/holiday'), site)).toBeNull();
   });

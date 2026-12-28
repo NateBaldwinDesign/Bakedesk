@@ -198,6 +198,33 @@ describe('blog photos (BLOG-05)', () => {
     expect(index()!.posts[0]!.coverUrl).toBe('');
   });
 
+  it('takes a cover with the save, even for a new post, and trashes the one it replaces (BLOG-07)', async () => {
+    const { env, call, save } = await blog();
+    const photo = (reply: ApiResponse) => {
+      if (!reply.ok) throw new Error(reply.error.message);
+      return (reply.data as { fileId: string }).fileId;
+    };
+    const first = photo(call('blog.uploadPhoto', { image: JPEG }));
+    const [post] = save({ title: 'Pie crust', coverFileId: first }).posts;
+    expect(post).toMatchObject({ coverFileId: first, coverUrl: expect.stringContaining(first) });
+
+    const kept = save({ postId: post!.postId, title: 'Pie crust tips' }).posts[0]!;
+    expect(kept.coverFileId).toBe(first);
+
+    const second = photo(call('blog.uploadPhoto', { image: JPEG }));
+    expect(save({ postId: post!.postId, title: 'Pie crust', coverFileId: second }).posts[0]!.coverFileId).toBe(second);
+    expect(env.files.get(first)?.trashed).toBe(true);
+
+    expect(save({ postId: post!.postId, title: 'Pie crust', coverFileId: '' }).posts[0]!.coverFileId).toBe('');
+    expect(env.files.get(second)?.trashed).toBe(true);
+  });
+
+  it('refuses a cover that isn’t a photo in the Blog folder', async () => {
+    const { env, call } = await blog();
+    const elsewhere = env.drive.saveImage(env.drive.createFolder('Private', null), 'secret.jpg', JPEG);
+    expect(errorOf(call('blog.savePost', { post: { title: 'Pie', coverFileId: elsewhere } }))).toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
   it('saves a photo for inside a post and gives back its address', async () => {
     const { env, call } = await blog();
     const reply = call('blog.uploadPhoto', { image: JPEG });

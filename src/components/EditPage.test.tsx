@@ -170,4 +170,19 @@ describe('EditPage', () => {
     );
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
+
+  it('can offer a second action, and a main one that runs with nothing changed (BLOG-07)', () => {
+    const publish = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
+    const draft = vi.fn();
+    renderWithProviders(
+      <EditPage back={null} title="Post" save={{ label: 'Publish', onSubmit: publish, dirty: false, ready: true, saving: false, secondary: { label: 'Save draft', onClick: draft } }}>
+        <p>Writing</p>
+      </EditPage>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(draft).toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    expect(publish).toHaveBeenCalled();
+  });
 });

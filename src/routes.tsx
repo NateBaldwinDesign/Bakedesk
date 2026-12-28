@@ -9,7 +9,7 @@ import { StandalonePage } from './components/StandalonePage';
 import { BakeryLoader, StorefrontLoader } from './components/BakeryLoader';
 import { pageTitle } from './siteBrand';
 import { loadGoogleTag } from './analytics';
-import { isLandingHost, landingRedirect } from './landing';
+import { isBlogPath, isLandingHost, landingRedirect } from './landing';
 import { leaveFor } from './leave';
 import { SITE } from './siteConfig';
 
@@ -63,6 +63,19 @@ function MovedTo({ to, add = {} }: { to: string; add?: Record<string, string> })
 }
 
 function NotFound() {
+  const { pathname } = useLocation();
+  if (isBlogPath(pathname)) {
+    return (
+      <StandalonePage>
+        <ScreenPlaceholder title="Post not found" order={1}>
+          This post isn’t on the blog. If it was just published, it shows up a few minutes after the blog updates.
+        </ScreenPlaceholder>
+        <Button mt="md" component="a" href="/blog/" variant="light">
+          Go to the blog
+        </Button>
+      </StandalonePage>
+    );
+  }
   return (
     <StandalonePage>
       <ScreenPlaceholder title="Page not found" order={1}>That link does not match any page.</ScreenPlaceholder>

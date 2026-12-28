@@ -56,7 +56,7 @@ export default function PostBodyEditor({ value, onChange, uploadPhoto, error }: 
       error={error}
     >
       <RichTextEditor editor={editor} onImageUpload={onImageUpload} onImageUploadError={onImageUploadError} className={classes.editor}>
-        <RichTextEditor.Toolbar sticky stickyOffset="var(--app-shell-header-offset, 0rem)">
+        <RichTextEditor.Toolbar sticky stickyOffset="calc(var(--app-shell-header-offset, 0rem) + var(--bd-edit-header-height, 0rem))">
           <RichTextEditor.ControlsGroup>
             <RichTextEditor.Bold />
             <RichTextEditor.Italic />

@@ -140,6 +140,7 @@ function freeSlug(base: string, taken: ReadonlySet<string>): string {
 export function savePost(payload: unknown, env: ShopEnv): BlogListData {
   const { post } = parsePayload(postSavePayload, payload);
   if (post.status === 'published' && post.body.trim() === '') throw new ShopError('BAD_REQUEST', 'Add some writing before you publish this post.');
+  if (post.coverFileId) checkBlogPhoto(env, post.coverFileId);
   let before: PostRecord | undefined;
   let after: PostRecord | undefined;
   env.withLock(() => {
@@ -161,18 +162,28 @@ export function savePost(payload: unknown, env: ShopEnv): BlogListData {
       status: post.status,
       body: post.body,
       cover_alt: post.coverAlt,
+      ...(post.coverFileId === undefined ? {} : { cover_file_id: post.coverFileId }),
       published_at: publishedAt,
       updated_at: stamp(env),
     };
     const postId = before?.postId ?? newId(env, 'post');
     if (before) updateRow(env, 'Posts', 'post_id', postId, values);
-    else appendRow(env, 'Posts', { ...values, post_id: postId, cover_file_id: '', created_at: stamp(env) });
+    else appendRow(env, 'Posts', { cover_file_id: '', ...values, post_id: postId, created_at: stamp(env) });
     after = readPosts(env).find((p) => p.postId === postId);
   });
+  if (before && after && before.coverFileId !== after.coverFileId) trashOldPhoto(env, 'blog.savePost', before.coverFileId);
   // The landing page shows the newest posts, so its menu is rebuilt (BLOG-03).
   clearStorefrontCache(env);
   const published = after ? publishBlogCopies(env, before, after) : false;
   return withSiteUpdate(env, listBlog(env), published && readersSee(before, after));
+}
+
+/** A cover must be a photo the shop saved in the Blog folder, so a post can't show some other Drive file (BLOG-07). */
+function checkBlogPhoto(env: ShopEnv, fileId: string): void {
+  const folderId = env.withLock(() => shopFolder(env, 'blog'));
+  if (!env.drive.fileInFolder(fileId, folderId)) {
+    throw new ShopError('BAD_REQUEST', 'That cover photo isn’t in the Blog folder anymore. Add it again.');
+  }
 }
 
 function readPost(env: ShopEnv, postId: string): PostRecord {

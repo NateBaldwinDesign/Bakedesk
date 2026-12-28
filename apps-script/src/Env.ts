@@ -80,6 +80,8 @@ export interface ShopEnv {
     saveImage(folderId: string, name: string, base64: string, mimeType?: 'image/jpeg' | 'image/png'): string;
     /** True when the file exists, isn't in the trash and BakeDesk may use it. */
     fileUsable(fileId: string): boolean;
+    /** True when the file is a usable file directly inside the folder (BLOG-07). */
+    fileInFolder(fileId: string, folderId: string): boolean;
     /** Makes a private Google Doc in the folder from HTML (Drive converts it). Returns the Doc ID. */
     createDoc(folderId: string, name: string, html: string): string;
     /** Replaces everything in a Google Doc with this HTML (Drive converts it); the Doc keeps its ID and link. */

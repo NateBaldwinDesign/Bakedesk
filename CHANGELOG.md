@@ -1,5 +1,15 @@
 # Changelog
 
+## Shop script update (0.114.0): an easier post editor (BLOG-07)
+
+- **Save draft and Publish buttons** replace the Draft/Published switch. A published post has **Switch to draft** and **Update**.
+- **View post** is now at the top of a published post.
+- **The editor reads top to bottom like WordPress:** title, web address, cover photo, writing, then summary and category.
+- **Add a cover photo before the first save.** It goes on the post when you save or publish.
+- **The writing toolbar stays in view** while you scroll a long post.
+- **A blog post that isn't built yet** now says so on the blog, instead of sending you to the shop.
+- Update the shop script as usual (paste the new script, then **Deploy > Manage deployments > Edit > New version**). Until you do, cover photos chosen in the editor aren't saved, and the editor tells you.
+
 ## Shop script update (0.113.0): the blog adds its own tabs
 
 - **Fixes "Couldn't load your posts".** A shop set up before the blog arrived had no **Posts** or **BlogCategories** tabs, so every blog request failed. The blog now adds those two tabs (with Homesteading and Recipes) the first time it's used. Nothing else is changed.
