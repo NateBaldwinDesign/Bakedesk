@@ -4,12 +4,14 @@
  * site serves the latest version (plan Section 3). Run with `npm run build:script`.
  */
 import { build } from 'esbuild';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
 import { SCRIPT_VERSION } from '../apps-script/src/Main';
 import { parseGoogleClientId } from '../src/api/shop';
+import { githubRepoName } from '../src/logic/siteDeploy';
 import { buildShopTheme, DEFAULT_ACCENT } from '../src/logic/theme';
 
 const root = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -28,8 +30,28 @@ export function readClientId(): string {
   return parseGoogleClientId(env.VITE_GOOGLE_CLIENT_ID ?? '') ?? '';
 }
 
+/** `owner/name` from a GitHub remote address (https or ssh), or '' when it isn't one. */
+export function repoFromRemote(url: string): string {
+  const match = /github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(url.trim());
+  return (match && githubRepoName(match[1]!)) ?? '';
+}
+
+/**
+ * The site's GitHub repository, so Publish can start a deploy (BLOG-06). CI sets GITHUB_REPOSITORY; on the owner's
+ * computer, where the pasted copy is built, it comes from the `origin` remote.
+ */
+export function readGithubRepo(): string {
+  const fromCi = githubRepoName(process.env.GITHUB_REPOSITORY ?? '');
+  if (fromCi) return fromCi;
+  try {
+    return repoFromRemote(execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: root(''), encoding: 'utf8' }));
+  } catch {
+    return '';
+  }
+}
+
 /** Sign-in checks that each Google ID token was made for this client ID, so it is built into the script. */
-export async function bundleShopScript(clientId = ''): Promise<string> {
+export async function bundleShopScript(clientId = '', githubRepo = ''): Promise<string> {
   const result = await build({
     entryPoints: [root('apps-script/src/Google.ts')],
     bundle: true,
@@ -44,8 +66,7 @@ export async function bundleShopScript(clientId = ''): Promise<string> {
     define: {
       __GOOGLE_CLIENT_ID__: JSON.stringify(clientId),
       __THEME_CHECK_HASH__: JSON.stringify(themeCheckHash()),
-      // The site's repository, so Publish can start a deploy (BLOG-06). CI sets GITHUB_REPOSITORY.
-      __GITHUB_REPO__: JSON.stringify(process.env.GITHUB_REPOSITORY ?? ''),
+      __GITHUB_REPO__: JSON.stringify(githubRepo),
     },
   });
   const code = result.outputFiles[0]?.text ?? '';
@@ -63,7 +84,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (!clientId) {
     console.warn('No valid VITE_GOOGLE_CLIENT_ID found, so Google sign-in will not work with this script (docs/SETUP.md).');
   }
-  const script = await bundleShopScript(clientId);
+  const githubRepo = readGithubRepo();
+  if (!githubRepo) console.warn('No GitHub repository found: Publish in this script copy won\'t start a blog update.');
+  const script = await bundleShopScript(clientId, githubRepo);
   mkdirSync(root('dist-script'), { recursive: true });
   mkdirSync(root('public/script'), { recursive: true });
   writeFileSync(root('dist-script/shop.gs'), script);

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { SCRIPT_VERSION } from '../apps-script/src/Main';
-import { bundleShopScript } from './build-script';
+import { bundleShopScript, readGithubRepo, repoFromRemote } from './build-script';
 import { recipeBatchFixture } from '../tests/fixtures/recipeImport';
 import { TABS } from '../src/logic/schema';
 
@@ -111,6 +111,15 @@ describe('build:script', () => {
         ],
       }] },
     });
+  });
+
+  it('knows the site repository from the git remote, so a copy built on a computer can start blog updates', async () => {
+    expect(repoFromRemote('https://github.com/NateBaldwinDesign/Bakedesk.git\n')).toBe('NateBaldwinDesign/Bakedesk');
+    expect(repoFromRemote('git@github.com:NateBaldwinDesign/Bakedesk.git')).toBe('NateBaldwinDesign/Bakedesk');
+    expect(repoFromRemote('https://github.com/owner/repo')).toBe('owner/repo');
+    expect(repoFromRemote('https://gitlab.com/owner/repo.git')).toBe('');
+    expect(readGithubRepo()).toMatch(/^[^/]+\/[^/]+$/);
+    expect(await bundleShopScript('', 'owner/repo')).toContain('githubRepoName("owner/repo")');
   });
 
   it('exports the editor importer without making it an HTTP action', async () => {

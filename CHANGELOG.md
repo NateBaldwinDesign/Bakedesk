@@ -1,5 +1,10 @@
 # Changelog
 
+## Shop script update (0.115.1): Publish updates the blog again
+
+- **Publishing now starts the blog update.** The script copied from your computer didn't know which GitHub repository the site lives in, so it couldn't use your `GITHUB_DEPLOY_KEY`. It does now.
+- Update the shop script as usual (paste the new script, then **Deploy > Manage deployments > Edit > New version**).
+
 ## Shop script update (0.115.0): photo rows, videos and the affiliate disclosure (BLOG-08 to BLOG-10)
 
 - **Post pages look like the big recipe blogs:** a colored header with breadcrumbs, the title, your byline and photo, and Pin, Share and Email buttons; a table of contents on long posts; an author box; and related posts. The column is wider on computers.
