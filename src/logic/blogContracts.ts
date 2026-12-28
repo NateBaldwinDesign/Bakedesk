@@ -1,0 +1,124 @@
+/**
+ * Blog posts and categories (BLOG-02, D-229): the admin's requests and replies, and the public copies the blog build
+ * reads. Posts and categories are shop tabs (main copy in Firestore, backed up to the Sheet). Published posts are also
+ * written to `blog/current` (the list) and `blogPosts/{slug}` (one post), which anyone may read.
+ */
+import { z } from 'zod';
+import { slugWords } from './drops';
+import { isFirebaseProjectId } from './publishedMenu';
+
+export const POST_STATUSES = ['draft', 'published'] as const;
+export type PostStatus = (typeof POST_STATUSES)[number];
+
+/** Limits that keep every post inside one Sheet cell (50,000 characters) for the backup. */
+export const BLOG_LIMITS = { title: 150, excerpt: 300, body: 45_000, slug: 80, categoryName: 60, description: 300, coverAlt: 200 } as const;
+
+/** Lowercase letters, numbers and single dashes: the part of the address after `/blog/`. */
+export const BLOG_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const isBlogSlug = (text: string): boolean => text.length <= BLOG_LIMITS.slug && BLOG_SLUG.test(text);
+
+/** A short address name made from a title: `Sourdough Starter, Day 1!` → `sourdough-starter-day-1`. */
+export const blogSlugFrom = (title: string): string => slugWords(title, BLOG_LIMITS.slug);
+
+const slugField = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(BLOG_LIMITS.slug, `Keep the web address under ${BLOG_LIMITS.slug} characters.`)
+  .refine((slug) => slug === '' || BLOG_SLUG.test(slug), 'Use only letters, numbers and dashes in the web address.');
+
+/* ---------- Admin ---------- */
+
+export const blogCategorySchema = z.object({
+  blogCategoryId: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  description: z.string(),
+  sort: z.number().int(),
+  updatedAt: z.string(),
+});
+export type BlogCategoryRecord = z.infer<typeof blogCategorySchema>;
+
+export const postSchema = z.object({
+  postId: z.string(),
+  slug: z.string(),
+  title: z.string(),
+  excerpt: z.string(),
+  blogCategoryId: z.string(),
+  status: z.enum(POST_STATUSES),
+  body: z.string(),
+  coverFileId: z.string(),
+  coverAlt: z.string(),
+  publishedAt: z.string(),
+  updatedAt: z.string(),
+});
+export type PostRecord = z.infer<typeof postSchema>;
+
+export const blogListDataSchema = z.object({ posts: z.array(postSchema), categories: z.array(blogCategorySchema) });
+export type BlogListData = z.infer<typeof blogListDataSchema>;
+
+/** Leave out `postId` to start a post; include it to change one. A blank web address is made from the title. */
+export const postSavePayload = z.object({
+  post: z.object({
+    postId: z.string().trim().min(1).optional(),
+    title: z.string().trim().min(1, 'Add a title.').max(BLOG_LIMITS.title, `Keep the title under ${BLOG_LIMITS.title} characters.`),
+    slug: slugField.default(''),
+    excerpt: z.string().trim().max(BLOG_LIMITS.excerpt, `Keep the summary under ${BLOG_LIMITS.excerpt} characters.`).default(''),
+    blogCategoryId: z.string().trim().default(''),
+    status: z.enum(POST_STATUSES).default('draft'),
+    body: z.string().max(BLOG_LIMITS.body, 'This post is too long to save. Split it into two posts.').default(''),
+    coverAlt: z.string().trim().max(BLOG_LIMITS.coverAlt, `Keep the photo description under ${BLOG_LIMITS.coverAlt} characters.`).default(''),
+  }),
+});
+
+/** Leave out `blogCategoryId` to add a category. New categories go to the end. */
+export const blogCategorySavePayload = z.object({
+  category: z.object({
+    blogCategoryId: z.string().trim().min(1).optional(),
+    name: z.string().trim().min(1, 'Add a name.').max(BLOG_LIMITS.categoryName, `Keep the name under ${BLOG_LIMITS.categoryName} characters.`),
+    slug: slugField.default(''),
+    description: z.string().trim().max(BLOG_LIMITS.description, `Keep the description under ${BLOG_LIMITS.description} characters.`).default(''),
+  }),
+});
+
+/* ---------- Public copies ---------- */
+
+export const publicBlogCategorySchema = z.object({ slug: z.string(), name: z.string(), description: z.string() });
+export const postSummarySchema = z.object({
+  slug: z.string(),
+  title: z.string(),
+  excerpt: z.string(),
+  categorySlug: z.string(),
+  coverUrl: z.string(),
+  coverAlt: z.string(),
+  publishedAt: z.string(),
+  updatedAt: z.string(),
+});
+export type PostSummary = z.infer<typeof postSummarySchema>;
+
+/** `blog/current`: every published post, newest first, and the categories in the baker's order. */
+export const blogIndexSchema = z.object({ categories: z.array(publicBlogCategorySchema), posts: z.array(postSummarySchema) });
+export type BlogIndex = z.infer<typeof blogIndexSchema>;
+
+/**
+ * `blogPosts/{slug}`: one published post's body (HTML, cleaned again when the blog is built). Its title, category and
+ * dates come from `blog/current`, so renaming a category never leaves an old copy out of date.
+ */
+export const publicPostSchema = z.object({ slug: z.string(), body: z.string(), updatedAt: z.string() });
+export type PublicPost = z.infer<typeof publicPostSchema>;
+
+export const BLOG_INDEX_PATH = 'blog/current';
+export const BLOG_POST_COPIES = 'blogPosts';
+
+/** The path of one post's public copy. Throws on anything that isn't a post address name. */
+export function blogPostPath(slug: string): string {
+  if (!isBlogSlug(slug)) throw new Error('Not a post address name.');
+  return `${BLOG_POST_COPIES}/${slug}`;
+}
+
+/** The Firestore REST address of a public blog copy. Throws on an invalid project ID or path. */
+export function blogCopyUrl(projectId: string, path: string): string {
+  if (!isFirebaseProjectId(projectId)) throw new Error('Not a Firebase project ID.');
+  if (path !== BLOG_INDEX_PATH && blogPostPath(path.slice(BLOG_POST_COPIES.length + 1)) !== path) throw new Error('Not a blog copy.');
+  return `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${path}`;
+}

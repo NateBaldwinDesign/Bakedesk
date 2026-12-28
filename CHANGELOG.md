@@ -1,5 +1,10 @@
 # Changelog
 
+## Shop script update (not needed yet): blog posts and categories (BLOG-02, D-229)
+
+- **The shop can now store blog posts and categories.** Setup adds two tabs, **BlogCategories** (starting with Homesteading and Recipes) and **Posts**, backed up to your Sheet like everything else. Published posts are copied where the blog can read them.
+- There's no screen for writing posts yet (that's BLOG-05). You don't need to update the shop script until then; we'll do it once for the whole blog.
+
 ## Site update: blog header switches (BLOG-01, D-228)
 
 - **The blog now uses your shop's own header, with the Dark mode and High contrast buttons.** Each reader's saved choice is honored, and the logo takes them to the blog's front page. A **Shop** link sits beside the buttons.

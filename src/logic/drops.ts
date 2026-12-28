@@ -78,17 +78,22 @@ export function testDrop<D extends Drop>(drops: readonly D[], today: string): D 
 
 const SLUG_MAX = 80;
 
-/** A drop's short name for its own page, from its name and pickup year, like `holiday-pies-2026` (SITE-02). */
-export function dropSlugBase(name: string, pickupDate: string): string {
-  const year = pickupDate.slice(0, 4);
-  const words = name
+/** Text as lowercase words joined by dashes, accents dropped, at most `max` characters: `Crème Brûlée!` → `creme-brulee`. */
+export function slugWords(text: string, max: number): string {
+  return text
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, SLUG_MAX - 10)
+    .slice(0, max)
     .replace(/-+$/g, '');
+}
+
+/** A drop's short name for its own page, from its name and pickup year, like `holiday-pies-2026` (SITE-02). */
+export function dropSlugBase(name: string, pickupDate: string): string {
+  const year = pickupDate.slice(0, 4);
+  const words = slugWords(name, SLUG_MAX - 10);
   const base = words === '' ? 'drop' : words;
   return base.split('-').includes(year) ? base : `${base}-${year}`;
 }

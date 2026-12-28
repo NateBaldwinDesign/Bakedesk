@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest';
+import type { ApiResponse } from '../../src/logic/contracts';
+import { blogIndexSchema, blogListDataSchema, publicPostSchema } from '../../src/logic/blogContracts';
+import { memoryDocStore, signedInShop } from './testEnv';
+
+const errorOf = (reply: ApiResponse) => (reply.ok ? null : reply.error);
+
+async function blog() {
+  const { env, call } = await signedInShop();
+  const store = memoryDocStore();
+  env.firestore = () => store;
+  const list = (reply: ApiResponse = call('blog.list')) => {
+    if (!reply.ok) throw new Error(reply.error.message);
+    return blogListDataSchema.parse(reply.data);
+  };
+  const save = (post: Record<string, unknown>) => list(call('blog.savePost', { post }));
+  const index = () => {
+    const doc = store.docs.get('blog/current');
+    return doc ? blogIndexSchema.parse(JSON.parse(String(doc.data.data))) : null;
+  };
+  const copy = (slug: string) => {
+    const doc = store.docs.get(`blogPosts/${slug}`);
+    return doc ? publicPostSchema.parse(JSON.parse(String(doc.data.data))) : null;
+  };
+  return { env, call, store, list, save, index, copy };
+}
+
+describe('blog.* (BLOG-02)', () => {
+  it('starts with the Homesteading and Recipes categories and no posts', async () => {
+    const { list } = await blog();
+    const data = list();
+    expect(data.posts).toEqual([]);
+    expect(data.categories.map((c) => [c.name, c.slug])).toEqual([
+      ['Homesteading', 'homesteading'],
+      ['Recipes', 'recipes'],
+    ]);
+  });
+
+  it('saves a draft with an address made from its title, and keeps it private', async () => {
+    const { save, index, copy } = await blog();
+    const { posts } = save({ title: 'Sourdough Starter, Day 1!', body: '<p>Flour and water.</p>' });
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({ slug: 'sourdough-starter-day-1', status: 'draft', publishedAt: '' });
+    expect(index()).toEqual({ categories: expect.any(Array), posts: [] });
+    expect(copy('sourdough-starter-day-1')).toBeNull();
+  });
+
+  it('publishes a post to the public copies and keeps its first published date', async () => {
+    const { env, save, index, copy, list } = await blog();
+    const recipes = list().categories.find((c) => c.slug === 'recipes')!;
+    const [draft] = save({ title: 'Pie crust', body: '<p>Cold butter.</p>', blogCategoryId: recipes.blogCategoryId }).posts;
+    save({ postId: draft!.postId, title: 'Pie crust', body: '<p>Cold butter.</p>', blogCategoryId: recipes.blogCategoryId, status: 'published', excerpt: 'Flaky.' });
+    const first = list().posts[0]!.publishedAt;
+    expect(first).not.toBe('');
+    expect(index()!.posts).toEqual([expect.objectContaining({ slug: 'pie-crust', title: 'Pie crust', excerpt: 'Flaky.', categorySlug: 'recipes', publishedAt: first })]);
+    expect(copy('pie-crust')).toMatchObject({ slug: 'pie-crust', body: '<p>Cold butter.</p>' });
+
+    env.clock.now = new Date('2026-11-30T13:00:00Z');
+    save({ postId: draft!.postId, title: 'Pie crust', body: '<p>Very cold butter.</p>', status: 'published' });
+    expect(list().posts[0]!.publishedAt).toBe(first);
+    expect(copy('pie-crust')!.body).toBe('<p>Very cold butter.</p>');
+  });
+
+  it('removes the old public copy when a post is unpublished or its address changes', async () => {
+    const { save, index, copy } = await blog();
+    const [post] = save({ title: 'Eggs', body: '<p>Fresh.</p>', status: 'published' }).posts;
+    save({ postId: post!.postId, title: 'Eggs', slug: 'farm-eggs', body: '<p>Fresh.</p>', status: 'published' });
+    expect(copy('eggs')).toBeNull();
+    expect(copy('farm-eggs')).not.toBeNull();
+    save({ postId: post!.postId, title: 'Eggs', slug: 'farm-eggs', body: '<p>Fresh.</p>', status: 'draft' });
+    expect(copy('farm-eggs')).toBeNull();
+    expect(index()!.posts).toEqual([]);
+  });
+
+  it('gives a new post a free address, but refuses an address another post already uses', async () => {
+    const { call, save } = await blog();
+    save({ title: 'Bread', body: '' });
+    const { posts } = save({ title: 'Bread', body: '' });
+    expect(posts.map((p) => p.slug).sort()).toEqual(['bread', 'bread-2']);
+    const taken = call('blog.savePost', { post: { title: 'Rolls', slug: 'bread' } });
+    expect(errorOf(taken)).toMatchObject({ code: 'BAD_REQUEST', message: expect.stringContaining('already uses') });
+  });
+
+  it('checks posts before writing anything', async () => {
+    const { env, call } = await blog();
+    for (const post of [
+      { title: '' },
+      { title: 'x'.repeat(151) },
+      { title: 'Ok', slug: 'Not ok!' },
+      { title: 'Ok', body: 'x'.repeat(45_001) },
+      { title: 'Ok', blogCategoryId: 'bcat_missing' },
+      { title: 'Ok', status: 'published', body: '   ' },
+      { postId: 'post_missing', title: 'Ok' },
+    ]) {
+      expect(errorOf(call('blog.savePost', { post }))?.code).toMatch(/BAD_REQUEST|NOT_FOUND/);
+    }
+    expect(env.tabs.readRows('Posts')).toEqual([]);
+  });
+
+  it('keeps titles from becoming Sheet formulas', async () => {
+    const { env, save } = await blog();
+    save({ title: '=IMPORTXML("x")', slug: 'safe' });
+    expect(env.tabs.readRows('Posts')[0]!.title).toBe('\'=IMPORTXML("x")');
+  });
+
+  it('adds and renames categories, and updates the public list', async () => {
+    const { call, list, save, index } = await blog();
+    const added = list(call('blog.saveCategory', { category: { name: 'Garden Notes', description: 'What grows.' } }));
+    const garden = added.categories.find((c) => c.name === 'Garden Notes')!;
+    expect(garden).toMatchObject({ slug: 'garden-notes', sort: 3 });
+    save({ title: 'Tomatoes', body: '<p>Red.</p>', blogCategoryId: garden.blogCategoryId, status: 'published' });
+
+    list(call('blog.saveCategory', { category: { blogCategoryId: garden.blogCategoryId, name: 'Garden', slug: 'garden' } }));
+    expect(index()!.categories.map((c) => c.slug)).toEqual(['homesteading', 'recipes', 'garden']);
+    expect(index()!.posts[0]!.categorySlug).toBe('garden');
+
+    const clash = call('blog.saveCategory', { category: { name: 'Recipes' } });
+    expect(errorOf(clash)).toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  it('needs the baker to be signed in', async () => {
+    const { env } = await blog();
+    const { handleRequest } = await import('./Main');
+    for (const action of ['blog.list', 'blog.savePost', 'blog.saveCategory']) {
+      expect(errorOf(handleRequest(JSON.stringify({ action, payload: {} }), env))?.code).toBe('UNAUTHORIZED');
+    }
+  });
+
+  it('still saves when Firestore is not connected', async () => {
+    const { env, save } = await blog();
+    env.firestore = () => null;
+    expect(save({ title: 'Offline', body: '<p>Hi.</p>', status: 'published' }).posts).toHaveLength(1);
+  });
+});

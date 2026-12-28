@@ -6,7 +6,7 @@ import { DEFAULT_ACCENT, DEFAULT_TINT } from './colorInput';
 import { DEFAULT_EMAIL_SIGNOFF, EMAIL_LOGO_HEIGHT } from './email';
 
 /** Bump when a tab or column is added, so `setup` can record which layout the Sheet has. */
-export const SCHEMA_VERSION = 22;
+export const SCHEMA_VERSION = 23;
 
 /** Settings rows an older version made and setup now removes: ntfy (D-069), then Telegram phone alerts (D-113). */
 export const RETIRED_SETTINGS = [
@@ -36,6 +36,11 @@ export const TABS = {
     'recipe_method', 'recipe_notes', ...STAMPS,
   ],
   Faq: ['faq_id', 'question', 'answer', 'sort', 'active', ...STAMPS],
+  BlogCategories: ['blog_category_id', 'name', 'slug', 'description', 'sort', ...STAMPS],
+  Posts: [
+    'post_id', 'slug', 'title', 'excerpt', 'blog_category_id', 'status', 'body', 'cover_file_id', 'cover_alt',
+    'published_at', ...STAMPS,
+  ],
   RecipeIngredients: ['good_id', 'line_no', 'ingredient', 'qty', 'unit', 'note'],
   BoxContents: ['box_id', 'line_no', 'good_id', 'qty'],
   FormQuestions: [

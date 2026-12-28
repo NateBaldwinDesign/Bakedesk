@@ -4,8 +4,8 @@
  */
 
 /**
- * Anyone may read the published menu, and anyone holding an order link may read that one order page copy (FB-07);
- * nobody may list the copies. Only devices listed in `devices/main` (by the shop script, after an owner
+ * Anyone may read the published menu and the blog's published posts (BLOG-02), and anyone holding an order link may
+ * read that one order page copy (FB-07); nobody may list the copies. Only devices listed in `devices/main` (by the shop script, after an owner
  * sign-in) may read the shop's data. Nothing in a browser may write; the shop script's own access isn't limited by rules.
  */
 export const FIRESTORE_RULES = `rules_version = '2';
@@ -15,6 +15,12 @@ service cloud.firestore {
       allow get: if true;
     }
     match /invoices/{token} {
+      allow get: if true;
+    }
+    match /blog/current {
+      allow get: if true;
+    }
+    match /blogPosts/{slug} {
       allow get: if true;
     }
     match /shops/main/{document=**} {

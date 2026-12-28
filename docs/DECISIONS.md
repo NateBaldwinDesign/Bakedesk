@@ -1991,3 +1991,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - The script is built on its own by `tools/build-blog.ts`, not with the shop, because adding it to the shop build reshuffled the shop's shared files and pushed the order page over its limit (232.2 of 230 KB). Its own limit is **150 KB** compressed (about 129 KB now: React, Mantine and the data checks), enforced by `npm run check:budget` when the blog is built.
 - **Cost:** $0. No new package.
 - **Date:** 2026-12-28
+
+## D-229: Blog posts and categories are shop tabs with public copies (BLOG-02)
+- **Context:** The blog needs posts and categories the baker writes, a backup like everything else, and a way for the blog build to read published posts without signing in.
+- **Decision:** Two new tabs, `BlogCategories` and `Posts` (Sheet layout 23), stored like every other shop tab: main copy in Firestore, backed up to the Sheet. Setup adds **Homesteading** and **Recipes** the first time it makes the categories tab; categories work like WordPress categories and their pages will be made from this list (no hand-built pages). Admin actions `blog.list`, `blog.savePost` and `blog.saveCategory` (signed-in only, with the usual "changed somewhere else" check). There is no delete: unpublishing sets a post back to draft.
+- Each save rewrites two public copies anyone may read (new Firestore rules): `blog/current` (every published post's title, summary, category, cover and dates, plus the categories) and `blogPosts/{slug}` (one post's body). An unpublished post's copy, or one left at an old address, is removed. The post copy holds only the body, so renaming a category never leaves old copies out of date.
+- Limits: title 150 characters, summary 300, body 45,000 (fits one Sheet cell of 50,000 for the backup), address 80 (lowercase letters, numbers and dashes, unique; made from the title when blank). A post needs some writing before it can be published. The body is HTML and is cleaned again when the blog is built (BLOG-03).
+- **Cost:** $0. No new package. The shop script update can wait and go out with BLOG-05 or BLOG-06.
+- **Date:** 2026-12-28

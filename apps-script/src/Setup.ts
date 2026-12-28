@@ -10,6 +10,7 @@ import type { ShopEnv } from './Env';
 import { mergeAllergens } from '../../src/logic/allergens';
 import { updateRow } from './Table';
 import { readDrops } from './Drops';
+import { seedBlogCategories } from './Blog';
 
 /** The Sheet layout that first had auto allergens (ALLERGEN-01); older Sheets get them filled in once. */
 const AUTO_ALLERGENS_VERSION = 11;
@@ -51,6 +52,7 @@ export function runSetup(env: ShopEnv, scriptVersion: string): SetupReport {
     if (!(version >= AUTO_ALLERGENS_VERSION)) fillAllergens(env);
     report.removedSettings = migrateSettings(env);
     fillDropSlugs(env);
+    if (report.createdTabs.includes('BlogCategories')) seedBlogCategories(env);
 
     env.markSetupComplete();
     return report;
