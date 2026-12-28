@@ -227,8 +227,9 @@ function ShareRow({ url, post }: { url: string; post: PostSummary }) {
             component="a"
             href={link.href}
             variant="default"
+            size="compact-sm"
             aria-label={SHARE_WORDS[link.name].label}
-            leftSection={<Icon size={18} aria-hidden />}
+            leftSection={<Icon size={16} aria-hidden />}
             {...(link.name === 'Email' ? {} : { target: '_blank', rel: 'noopener' })}
           >
             {SHARE_WORDS[link.name].text}
@@ -275,8 +276,8 @@ export function BlogPostPage({ site, index, post, url, headings }: BlogPostPageP
   return (
     <BlogPage site={site}>
       <article>
-        {/* The post's header: a raised band, like the shop's sections, so it stands apart from the writing (BLOG-08). */}
-        <Band raised>
+        {/* The post's heading band, tinted with the shop's accent so it stands apart from the writing (BLOG-08). */}
+        <Band pageHeading>
           <Stack gap="md" className={blog.article} mx="auto">
             <PostBreadcrumbs category={category} />
             <Title order={1} className={classes.wrap}>

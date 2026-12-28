@@ -324,6 +324,11 @@
   background-color: var(--bd-color-surface-raised);
 }
 
+.band[data-page-heading] {
+  padding-block: clamp(3.5rem, 3vw, 7rem);
+  background-color: var(--mantine-color-accent-1);
+}
+
 .inner {
   max-width: 72rem;
   margin-inline: auto;

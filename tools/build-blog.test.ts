@@ -255,7 +255,9 @@ describe('renderBlogPages: posts, categories and the about page', () => {
     expect(html).toMatch(/Written by (<!-- -->)?Crumb &amp; Co/);
     expect(html).toMatch(/More from the blog[\s\S]*href="\/blog\/rye\/"[\s\S]*href="\/blog\/hens\/"/);
     // The header band holds the breadcrumbs, title, byline and share buttons, ahead of the writing.
-    expect(html).toMatch(/data-raised[^>]*>[\s\S]*Breadcrumb[\s\S]*<h1[\s\S]*By <a[\s\S]*aria-label="Pin on Pinterest"[\s\S]*data-post-body/);
+    expect(html).toMatch(/data-page-heading[^>]*>[\s\S]*Breadcrumb[\s\S]*<h1[\s\S]*By <a[\s\S]*aria-label="Pin on Pinterest"[\s\S]*data-post-body/);
+    // The share buttons are the small size.
+    expect(html).toMatch(/<a[^>]*data-size="compact-sm"[^>]*aria-label="Pin on Pinterest"|<a[^>]*aria-label="Pin on Pinterest"[^>]*data-size="compact-sm"/);
     expect(html).toContain('This post may contain affiliate links.');
     // A short post has no table of contents.
     expect(pages.find((file) => file.path === 'blog/rye/index.html')!.text).not.toContain('In this post');
