@@ -57,6 +57,49 @@
   border-radius: var(--mantine-radius-lg);
 }
 
+/* Photos blocks (BLOG-09): one photo full width, or two or three side by side, with an optional caption. */
+.postBody figure[data-photos] {
+  display: grid;
+  grid-template-columns: repeat(var(--photo-columns, 1), minmax(0, 1fr));
+  gap: var(--mantine-spacing-sm);
+  margin: var(--mantine-spacing-xl) 0;
+}
+
+.postBody figure[data-count='2'] {
+  --photo-columns: 2;
+}
+
+.postBody figure[data-count='3'] {
+  --photo-columns: 3;
+}
+
+.postBody figure[data-photos] img {
+  width: 100%;
+  height: auto;
+  margin: 0;
+  object-fit: cover;
+  border-radius: var(--mantine-radius-lg);
+}
+
+.postBody figure[data-shape='square'] img {
+  aspect-ratio: 1;
+}
+
+.postBody figure[data-shape='wide'] img {
+  aspect-ratio: 3 / 2;
+}
+
+.postBody figure[data-shape='tall'] img {
+  aspect-ratio: 4 / 5;
+}
+
+.postBody figcaption {
+  grid-column: 1 / -1;
+  color: var(--bd-color-text-subtle);
+  font-size: var(--mantine-font-size-sm);
+  text-align: center;
+}
+
 /* Ad spaces (D-227): a fixed size so nothing jumps once ads are on in Phase 5. Hidden until then. */
 .postBody [data-ad-slot] {
   min-height: 280px;

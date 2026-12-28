@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitWithin, LOGO_MAX_SIDE, logoMaskSize, logoOutputType, logoSize } from './photo';
+import { clampArea, fitWithin, LOGO_MAX_SIDE, logoMaskSize, logoOutputType, logoSize } from './photo';
 
 describe('fitWithin', () => {
   it('shrinks the longer side to the limit and keeps the shape', () => {
@@ -33,5 +33,13 @@ describe('logoMaskSize (SF-HEADER-03)', () => {
     expect(logoMaskSize(2000, 100)).toEqual({ width: 384, height: 19 });
     expect(logoMaskSize(40, 40)).toEqual({ width: 40, height: 40 });
     expect(logoMaskSize(0, 0, 48)).toEqual({ width: 48, height: 48 });
+  });
+});
+
+describe('clampArea (BLOG-09)', () => {
+  it('keeps a crop inside the photo in whole pixels', () => {
+    expect(clampArea({ x: 10.4, y: 20.6, width: 99.5, height: 50.2 }, 1000, 800)).toEqual({ x: 10, y: 21, width: 100, height: 50 });
+    expect(clampArea({ x: -5, y: 790, width: 2000, height: 50 }, 1000, 800)).toEqual({ x: 0, y: 790, width: 1000, height: 10 });
+    expect(clampArea({ x: 0, y: 0, width: 0, height: 0 }, 10, 10)).toEqual({ x: 0, y: 0, width: 1, height: 1 });
   });
 });

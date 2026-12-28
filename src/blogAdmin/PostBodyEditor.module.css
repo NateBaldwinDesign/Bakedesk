@@ -8,3 +8,71 @@
   max-width: 100%;
   height: auto;
 }
+
+/* Photos blocks (BLOG-09): one photo full width, or two or three side by side, with an optional caption. */
+.editor :global(.ProseMirror) figure[data-photos] {
+  display: grid;
+  grid-template-columns: repeat(var(--photo-columns, 1), minmax(0, 1fr));
+  gap: var(--mantine-spacing-sm);
+  margin: var(--mantine-spacing-xl) 0;
+}
+
+.editor :global(.ProseMirror) figure[data-count='2'] {
+  --photo-columns: 2;
+}
+
+.editor :global(.ProseMirror) figure[data-count='3'] {
+  --photo-columns: 3;
+}
+
+.editor :global(.ProseMirror) figure[data-photos] img {
+  width: 100%;
+  height: auto;
+  margin: 0;
+  object-fit: cover;
+  border-radius: var(--mantine-radius-lg);
+}
+
+.editor :global(.ProseMirror) figure[data-shape='square'] img {
+  aspect-ratio: 1;
+}
+
+.editor :global(.ProseMirror) figure[data-shape='wide'] img {
+  aspect-ratio: 3 / 2;
+}
+
+.editor :global(.ProseMirror) figure[data-shape='tall'] img {
+  aspect-ratio: 4 / 5;
+}
+
+.editor :global(.ProseMirror) figcaption {
+  grid-column: 1 / -1;
+  color: var(--bd-color-text-subtle);
+  font-size: var(--mantine-font-size-sm);
+  text-align: center;
+}
+
+/* A selected photo block shows it's selected, so the photos button changes it. */
+.editor :global(.ProseMirror figure.ProseMirror-selectednode) {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 4px;
+  border-radius: var(--mantine-radius-lg);
+}
+
+/* The crop tool needs a fixed-height box to fill. */
+.cropArea {
+  position: relative;
+  height: min(60vh, 24rem);
+  overflow: hidden;
+  border-radius: var(--mantine-radius-md);
+  background: var(--bd-color-text-heading);
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.selfStart {
+  align-self: flex-start;
+}

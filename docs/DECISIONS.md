@@ -2048,3 +2048,13 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Security:** the key can only start or read workflow runs in this repository; it can't change code or settings. The repository is public, so a run costs nothing. If the key leaks, delete it on GitHub and make a new one.
 - **Cost:** $0. GitHub Actions is free for public repositories; the key is free. No new package.
 - **Date:** 2026-12-29
+
+## D-234: Blog post header, photo rows and cropping (BLOG-08, BLOG-09)
+- **Context:** The owner's research on top recipe and homesteading blogs asked for a clear post header, photos with captions, rows of 2 or 3 process photos, and cropping (owner chose option A, a real crop tool, 2026-12-28).
+- **Decision:**
+  - **Post header band.** Breadcrumbs, title, byline (with the About photo when there is one) and share buttons sit in a full-width raised `Band`, the same section look as the storefront, so its color follows the shop's Tint color from Appearance. The cover photo and writing follow in the 48rem column. Share buttons use short words (Pin, Share, Email) with full names for screen readers.
+  - **Photos block.** A Tiptap node saved as `<figure data-photos data-count data-shape>` with 1 to 3 `img`s and an optional `figcaption`. Shapes: original, square, wide (3:2), tall (4:5). The build's DOMPurify pass keeps it (figure, figcaption and data attributes are allowed; event handlers are not). Older inline photos keep working.
+  - **Cropping only when adding a photo.** The browser can't redraw a photo already stored in Drive, so a photo is cropped (and shrunk) before upload with `cropPhoto` in `src/components/photo.ts`. To re-crop, remove the photo and add it again.
+  - **Package:** `react-easy-crop` (6.3.0, MIT, $0), loaded only when the Photos dialog opens, so the blog admin's first load stays under budget. Never on customer pages.
+- **Date:** 2026-12-29
+

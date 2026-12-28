@@ -146,6 +146,12 @@ export function BlogCategoryPage({ site, index, slug }: { site: BlogSiteProps; i
 }
 
 const SHARE_ICONS = { Pinterest: IconBrandPinterest, Facebook: IconBrandFacebook, Email: IconMail } as const;
+/** Short button words, as recipe blogs use, with a full name for screen readers. */
+const SHARE_WORDS = {
+  Pinterest: { text: 'Pin', label: 'Pin on Pinterest' },
+  Facebook: { text: 'Share', label: 'Share on Facebook' },
+  Email: { text: 'Email', label: 'Share by email' },
+} as const;
 
 /** Where the post sits: Blog, then its category. Google gets the same trail as structured data. */
 function PostBreadcrumbs({ category }: { category?: BlogIndex['categories'][number] }) {
@@ -171,7 +177,7 @@ function Byline({ site, post }: { site: BlogSiteProps; post: PostSummary }) {
   const updated = updatedDay(post, day);
   const name = site.data.shop.name;
   return (
-    <Text size="sm" c="dimmed" className={classes.wrap}>
+    <Text size="sm" className={classes.wrap}>
       By {site.hasAbout ? <Anchor href={BLOG_ABOUT_PATH} inherit>{name}</Anchor> : name}
       {day && (
         <>
@@ -212,8 +218,7 @@ function Contents({ headings }: { headings: readonly PostHeading[] }) {
 
 function ShareRow({ url, post }: { url: string; post: PostSummary }) {
   return (
-    <Group gap="sm" wrap="wrap">
-      <Text fw={600}>Share</Text>
+    <Group gap="sm" wrap="wrap" aria-label="Share this post" role="group">
       {shareLinks(url, post.title, post.coverUrl).map((link) => {
         const Icon = SHARE_ICONS[link.name];
         return (
@@ -222,10 +227,11 @@ function ShareRow({ url, post }: { url: string; post: PostSummary }) {
             component="a"
             href={link.href}
             variant="default"
+            aria-label={SHARE_WORDS[link.name].label}
             leftSection={<Icon size={18} aria-hidden />}
             {...(link.name === 'Email' ? {} : { target: '_blank', rel: 'noopener' })}
           >
-            {link.name}
+            {SHARE_WORDS[link.name].text}
           </Button>
         );
       })}
@@ -265,33 +271,42 @@ export interface BlogPostPageProps {
 export function BlogPostPage({ site, index, post, url, headings }: BlogPostPageProps) {
   const category = index.categories.find((item) => item.slug === post.categorySlug);
   const related = relatedPosts(index, post);
+  const { aboutImageUrl } = site.data.shop;
   return (
     <BlogPage site={site}>
-      <Band>
-        <Stack component="article" gap="lg" className={blog.article} mx="auto">
-          <Stack gap="xs">
+      <article>
+        {/* The post's header: a raised band, like the shop's sections, so it stands apart from the writing (BLOG-08). */}
+        <Band raised>
+          <Stack gap="md" className={blog.article} mx="auto">
             <PostBreadcrumbs category={category} />
             <Title order={1} className={classes.wrap}>
               {post.title}
             </Title>
-            <Byline site={site} post={post} />
+            <Group gap="sm" wrap="nowrap">
+              {site.hasAbout && aboutImageUrl && <Avatar src={aboutImageUrl} alt="" size="md" />}
+              <Byline site={site} post={post} />
+            </Group>
+            <ShareRow url={url} post={post} />
           </Stack>
-          {post.coverUrl && (
-            <AspectRatio ratio={3 / 2}>
-              <Image src={post.coverUrl} alt={post.coverAlt} radius="lg" />
-            </AspectRatio>
-          )}
-          <Contents headings={headings} />
-          <Typography>
-            <div className={blog.postBody} data-post-body="">
-              {POST_BODY_MARKER}
-            </div>
-          </Typography>
-          <ShareRow url={url} post={post} />
-          <AuthorBox site={site} />
-        </Stack>
-      </Band>
-      <Band separator>
+        </Band>
+        <Band>
+          <Stack gap="lg" className={blog.article} mx="auto">
+            {post.coverUrl && (
+              <AspectRatio ratio={3 / 2}>
+                <Image src={post.coverUrl} alt={post.coverAlt} radius="lg" />
+              </AspectRatio>
+            )}
+            <Contents headings={headings} />
+            <Typography>
+              <div className={blog.postBody} data-post-body="">
+                {POST_BODY_MARKER}
+              </div>
+            </Typography>
+            <AuthorBox site={site} />
+          </Stack>
+        </Band>
+      </article>
+      <Band raised separator>
         <Stack gap="lg">
           {related.length > 0 && (
             <>

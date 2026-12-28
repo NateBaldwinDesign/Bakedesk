@@ -7,11 +7,16 @@ import { RichTextEditor, Link, getUploadImageExtension } from '@mantine/tiptap';
 import { useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
+import { lazy, Suspense, useState } from 'react';
 import { Input } from '@mantine/core';
+import { IconPhotoPlus } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import { PhotoError, shrinkPhoto } from '../components/photo';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import classes from './PostBodyEditor.module.css';
+import { PHOTO_BLOCK, PhotoBlock, type PhotoBlockAttrs } from './photoBlock';
+
+const PhotoBlockDialog = lazy(() => import('./PhotoBlockDialog'));
 
 interface PostBodyEditorProps {
   value: string;
@@ -39,6 +44,7 @@ export default function PostBodyEditor({ value, onChange, uploadPhoto, error }: 
       StarterKit.configure({ link: false, heading: { levels: [2, 3] } }),
       Link.configure({ openOnClick: false }),
       getUploadImageExtension(Image, { onImageUpload, onImageUploadError }),
+      PhotoBlock,
     ],
     content: value,
     immediatelyRender: false,
@@ -47,12 +53,27 @@ export default function PostBodyEditor({ value, onChange, uploadPhoto, error }: 
     onUpdate: ({ editor: changed }) => onChange(changed.getHTML()),
   });
 
+  // The Photos dialog: open with no block to add one, or with the selected block to change it (BLOG-09).
+  const [photos, setPhotos] = useState<{ initial?: PhotoBlockAttrs } | null>(null);
+  const openPhotos = () => {
+    if (!editor) return;
+    setPhotos(editor.isActive(PHOTO_BLOCK) ? { initial: editor.getAttributes(PHOTO_BLOCK) as PhotoBlockAttrs } : {});
+  };
+  const savePhotos = (block: PhotoBlockAttrs) => {
+    if (editor) {
+      const chain = editor.chain().focus();
+      if (photos?.initial) chain.updateAttributes(PHOTO_BLOCK, { ...block }).run();
+      else chain.insertContent({ type: PHOTO_BLOCK, attrs: { ...block } }).run();
+    }
+    setPhotos(null);
+  };
+
   return (
     <Input.Wrapper
       label="Writing"
       labelElement="div"
       id={BODY_ID}
-      description="Headings, lists, links and photos. Photos are saved in the Blog folder in your Drive."
+      description="Headings, lists, links and photos. To change a photo block, tap it, then the photos button. Photos are saved in the Blog folder in your Drive."
       error={error}
     >
       <RichTextEditor editor={editor} onImageUpload={onImageUpload} onImageUploadError={onImageUploadError} className={classes.editor}>
@@ -73,7 +94,9 @@ export default function PostBodyEditor({ value, onChange, uploadPhoto, error }: 
           <RichTextEditor.ControlsGroup>
             <RichTextEditor.Link />
             <RichTextEditor.Unlink />
-            <RichTextEditor.ImageUpload accept="image/*" />
+            <RichTextEditor.Control onClick={openPhotos} aria-label="Photos" title="Add or change photos">
+              <IconPhotoPlus size={16} stroke={1.5} aria-hidden />
+            </RichTextEditor.Control>
           </RichTextEditor.ControlsGroup>
           <RichTextEditor.ControlsGroup>
             <RichTextEditor.Undo />
@@ -82,6 +105,11 @@ export default function PostBodyEditor({ value, onChange, uploadPhoto, error }: 
         </RichTextEditor.Toolbar>
         <RichTextEditor.Content />
       </RichTextEditor>
+      {photos && (
+        <Suspense fallback={null}>
+          <PhotoBlockDialog initial={photos.initial} uploadPhoto={uploadPhoto} onSave={savePhotos} onClose={() => setPhotos(null)} />
+        </Suspense>
+      )}
     </Input.Wrapper>
   );
 }

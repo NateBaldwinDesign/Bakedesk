@@ -27,13 +27,27 @@ function loadImage(file: Blob): Promise<HTMLImageElement> {
   }).finally(() => URL.revokeObjectURL(url));
 }
 
-function drawAsBase64(image: HTMLImageElement, size: { width: number; height: number }, type: 'image/jpeg' | 'image/png'): string {
+/** A part of a photo, in the photo's own pixels. */
+export interface PhotoArea {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function drawAsBase64(
+  image: HTMLImageElement,
+  size: { width: number; height: number },
+  type: 'image/jpeg' | 'image/png',
+  area?: PhotoArea,
+): string {
   const canvas = document.createElement('canvas');
   canvas.width = size.width;
   canvas.height = size.height;
   const context = canvas.getContext('2d');
   if (!context) throw new PhotoError('This phone couldn’t prepare the photo. Try again.');
-  context.drawImage(image, 0, 0, size.width, size.height);
+  if (area) context.drawImage(image, area.x, area.y, area.width, area.height, 0, 0, size.width, size.height);
+  else context.drawImage(image, 0, 0, size.width, size.height);
   return canvas.toDataURL(type, JPEG_QUALITY).replace(/^data:image\/(jpeg|png);base64,/, '');
 }
 
@@ -41,6 +55,20 @@ function drawAsBase64(image: HTMLImageElement, size: { width: number; height: nu
 export async function shrinkPhoto(file: Blob, maxSide = PHOTO_MAX_SIDE): Promise<string> {
   const image = await loadImage(file);
   return drawAsBase64(image, fitWithin(image.naturalWidth, image.naturalHeight, maxSide), 'image/jpeg');
+}
+
+/** Keeps a crop inside the photo, in whole pixels, at least 1 px each way. */
+export function clampArea(area: PhotoArea, width: number, height: number): PhotoArea {
+  const x = Math.min(Math.max(0, Math.round(area.x)), width - 1);
+  const y = Math.min(Math.max(0, Math.round(area.y)), height - 1);
+  return { x, y, width: Math.max(1, Math.min(Math.round(area.width), width - x)), height: Math.max(1, Math.min(Math.round(area.height), height - y)) };
+}
+
+/** Just the chosen part of the photo (BLOG-09), shrunk like `shrinkPhoto`, as JPEG base64. */
+export async function cropPhoto(file: Blob, area: PhotoArea, maxSide = PHOTO_MAX_SIDE): Promise<string> {
+  const image = await loadImage(file);
+  const part = clampArea(area, image.naturalWidth, image.naturalHeight);
+  return drawAsBase64(image, fitWithin(part.width, part.height, maxSide), 'image/jpeg', part);
 }
 
 /** Big enough for the storefront header and an iPhone Home Screen icon. */

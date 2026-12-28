@@ -19,6 +19,15 @@ describe('preparePostBody', () => {
     expect(html).toContain('<h2 id="bake">Bake</h2>');
   });
 
+  it('keeps a row of photos with its shape and caption (BLOG-09)', () => {
+    const html = preparePostBody(
+      '<figure data-photos="" data-count="2" data-shape="square" onclick="x()"><img src="https://x.test/a.jpg" alt="A"><img src="https://x.test/b.jpg" alt="B"><figcaption>Mix, then bake.</figcaption></figure>',
+    );
+    expect(html).toMatch(/<figure data-photos="" data-count="2" data-shape="square">/);
+    expect(html).toContain('<figcaption>Mix, then bake.</figcaption>');
+    expect(html).not.toContain('onclick');
+  });
+
   it('loads pictures lazily and keeps new-tab links from reaching back', () => {
     const html = preparePostBody('<p><img src="https://x.test/a.jpg" alt="Loaf"><a href="https://x.test" target="_blank">x</a></p>');
     expect(html).toContain('loading="lazy"');
