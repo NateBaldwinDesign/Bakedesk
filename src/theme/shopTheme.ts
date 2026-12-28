@@ -135,6 +135,12 @@ function modeVariables(r: ModeRoles): Vars {
   return vars;
 }
 
+/**
+ * One color mode's variables, for a part of the page that keeps that mode whatever the reader picked, such as a blog
+ * category heading on the dark accent (BLOG-17). Set them on the part's own element.
+ */
+export const schemeVariables = (shop: ShopTheme, scheme: ColorSchemeName): Vars => modeVariables(shop.roles[scheme]);
+
 /** Text color on each filled color, as a variable so it follows light and dark mode. */
 const ON_FILLED: Record<string, string> = {
   accent: 'var(--bd-color-text-on-accent)',

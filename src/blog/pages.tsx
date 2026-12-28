@@ -12,7 +12,9 @@ import { dayLabel, PostCard, postDay } from '../storefront/PostCard';
 import { Band } from '../storefront/Band';
 import { StoreHero } from '../storefront/StoreHero';
 import classes from '../storefront/Storefront.module.css';
+import { DEFAULT_SHOP_THEME } from '../theme/generated/defaultTheme';
 import blog from './Blog.module.css';
+import { CategoryCard, CategoryHeading, categoryHref } from './categoryParts';
 import { CONTENTS_MIN_HEADINGS, DISCLOSURE_TEXT, postAuthor, relatedPosts, shareLinks, updatedDay, type PostHeading } from './postParts';
 
 /** What every blog page knows about the site. */
@@ -27,7 +29,10 @@ export interface BlogSiteProps {
 }
 
 export const BLOG_ABOUT_PATH = '/blog/about/';
-export const categoryHref = (slug: string) => `/blog/category/${slug}/`;
+export { categoryHref };
+
+/** How many of the newest posts the blog's front page shows; older ones are on their category's page (BLOG-17). */
+export const LATEST_POST_COUNT = 6;
 
 /** Stands in for the post's cleaned HTML until the build puts it in (no `dangerouslySetInnerHTML`, D-230). */
 export const POST_BODY_MARKER = 'BAKEDESK-POST-BODY-GOES-HERE';
@@ -67,10 +72,10 @@ function BlogPage({ site, children }: { site: BlogSiteProps; children: ReactNode
 }
 
 /** Links to each category that has posts; the current one is marked. */
-function CategoryLinks({ categories, current }: { categories: BlogIndex['categories']; current?: string }) {
+function CategoryLinks({ categories, current, label = 'Categories' }: { categories: BlogIndex['categories']; current?: string; label?: string }) {
   if (categories.length === 0) return null;
   return (
-    <nav aria-label="Categories" className={blog.categories}>
+    <nav aria-label={label} className={blog.categories}>
       <a href="/blog/" className={blog.categoryLink} aria-current={current === undefined ? 'page' : undefined}>
         All posts
       </a>
@@ -102,43 +107,75 @@ function PostGrid({ posts }: { posts: readonly PostSummary[] }) {
 export const usedCategories = (index: BlogIndex) =>
   index.categories.filter((category) => index.posts.some((post) => post.categorySlug === category.slug));
 
+const postCount = (index: BlogIndex, slug: string) => index.posts.filter((post) => post.categorySlug === slug).length;
+
+/** A section's heading in the shop's display type, with an optional script label above it. */
+function SectionHead({ id, eyebrow, title }: { id: string; eyebrow?: string; title: string }) {
+  return (
+    <div className={classes.sectionHead}>
+      {eyebrow && <Text className={classes.eyebrow}>{eyebrow}</Text>}
+      <Title order={2} id={id} className={`${classes.display} ${classes.sectionTitle} ${classes.wrap}`}>
+        {title}
+      </Title>
+    </div>
+  );
+}
+
+/** The blog's front page: the shop's hero, a card for each category with posts, then the newest posts (BLOG-17). */
 export function BlogHome({ site, index }: { site: BlogSiteProps; index: BlogIndex }) {
   const { data } = site;
+  const categories = usedCategories(index);
   return (
     <BlogPage site={site}>
       <StoreHero shop={data.shop} ordering={data.ordering} facts={false} />
       <Band separator>
-        <Stack gap="lg">
-          <Title order={2}>From the farm</Title>
-          {index.posts.length === 0 ? (
+        {index.posts.length === 0 ? (
+          <Stack gap="lg">
+            <Title order={2}>From the farm</Title>
             <Text className={classes.readable}>Stories, recipes and homesteading notes are on their way. Check back soon.</Text>
-          ) : (
-            <>
-              <CategoryLinks categories={usedCategories(index)} />
-              <PostGrid posts={index.posts} />
-            </>
-          )}
-        </Stack>
+          </Stack>
+        ) : (
+          <Stack gap="section">
+            {categories.length > 0 && (
+              <Stack component="section" gap="md" aria-labelledby="blog-categories">
+                <SectionHead id="blog-categories" eyebrow="From the farm" title="Browse by category" />
+                <Box className={classes.goodGrid}>
+                  {categories.map((category) => (
+                    <CategoryCard key={category.slug} category={category} count={postCount(index, category.slug)} />
+                  ))}
+                </Box>
+              </Stack>
+            )}
+            <Stack component="section" gap="md" aria-labelledby="blog-latest">
+              <SectionHead id="blog-latest" eyebrow={categories.length > 0 ? undefined : 'From the farm'} title="Latest posts" />
+              <PostGrid posts={index.posts.slice(0, LATEST_POST_COUNT)} />
+            </Stack>
+          </Stack>
+        )}
       </Band>
     </BlogPage>
   );
 }
 
+/** One category's page: its heading, then every post in it as a card, then links to the other categories (BLOG-17). */
 export function BlogCategoryPage({ site, index, slug }: { site: BlogSiteProps; index: BlogIndex; slug: string }) {
-  const category = index.categories.find((item) => item.slug === slug);
+  const category = index.categories.find((item) => item.slug === slug) ?? { slug, name: 'Posts', description: '', coverUrl: '', icons: [], headingStyle: 'page' as const };
   const posts = index.posts.filter((post) => post.categorySlug === slug);
+  const others = usedCategories(index);
   return (
     <BlogPage site={site}>
-      <Band>
-        <Stack gap="lg">
-          <Stack gap="xs" className={classes.readable}>
-            <Title order={1} className={classes.wrap}>
-              {category?.name ?? 'Posts'}
-            </Title>
-            {category?.description && <Text size="lg">{category.description}</Text>}
-          </Stack>
-          <CategoryLinks categories={usedCategories(index)} current={slug} />
+      <CategoryHeading category={category} count={posts.length} theme={site.data.theme ?? DEFAULT_SHOP_THEME} />
+      <Band separator>
+        <Stack gap="section">
           <PostGrid posts={posts} />
+          {others.length > 1 && (
+            <Stack component="section" gap="md" aria-labelledby="blog-other-categories">
+              <Title order={2} size="h4" id="blog-other-categories">
+                More from the blog
+              </Title>
+              <CategoryLinks categories={others} current={slug} label="Other categories" />
+            </Stack>
+          )}
         </Stack>
       </Band>
     </BlogPage>

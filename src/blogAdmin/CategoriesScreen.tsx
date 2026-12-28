@@ -1,6 +1,9 @@
-/** The blog's categories, like Recipes and Homesteading (BLOG-05). Each has its own page on the blog. */
+/**
+ * The blog's categories, like Recipes and Homesteading (BLOG-05). Each has its own page on the blog, with a cover
+ * photo for its card on the blog's front page, optional icons and a choice of heading background (BLOG-17).
+ */
 import { useState } from 'react';
-import { Alert, Button, Card, Drawer, Group, Stack, Text, TextInput, Textarea, Title } from '@mantine/core';
+import { Alert, Button, Card, Drawer, Group, Radio, Stack, Switch, Text, TextInput, Textarea, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconPlus } from '@tabler/icons-react';
@@ -8,10 +11,13 @@ import { BakeryLoader } from '../components/BakeryLoader';
 import { useOnline } from '../components/OfflineBanner';
 import { SheetSave } from '../components/SheetSave';
 import { showSaved } from '../components/savedToast';
-import { BLOG_LIMITS, type BlogCategoryRecord } from '../logic/blogContracts';
+import { HeroIconsPicker } from '../components/HeroIconsPicker';
+import { BLOG_LIMITS, type BlogCategoryRecord, type BlogHeadingStyle } from '../logic/blogContracts';
+import { DEFAULT_HERO_ICONS, type HeroIcons } from '../logic/heroIcons';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { useBlogAdminContext } from './BlogAdminShell';
-import { blogErrorText, saveCategory, useBlog } from './blogAdminApi';
+import { blogErrorText, saveCategory, useBlog, type CategoryDraft } from './blogAdminApi';
+import { PostCover, type CoverValue } from './PostCover';
 import { withSiteUpdate } from './postForm';
 
 const wrap = { overflowWrap: 'anywhere' } as const;
@@ -74,16 +80,49 @@ export function CategoriesScreen() {
   );
 }
 
+interface CategoryValues {
+  name: string;
+  description: string;
+  cover: CoverValue;
+  iconsOn: boolean;
+  icons: HeroIcons;
+  headingStyle: BlogHeadingStyle;
+}
+
+/** The saved icons as the picker's three; a category saved with fewer (by hand in the Sheet) fills in the defaults. */
+const pickerIcons = (icons: readonly HeroIcons[number][]): HeroIcons => [
+  icons[0] ?? DEFAULT_HERO_ICONS[0],
+  icons[1] ?? DEFAULT_HERO_ICONS[1],
+  icons[2] ?? DEFAULT_HERO_ICONS[2],
+];
+
+function categoryDraft(category: BlogCategoryRecord | null, values: CategoryValues): CategoryDraft {
+  return {
+    ...(category ? { blogCategoryId: category.blogCategoryId } : {}),
+    name: values.name.trim(),
+    description: values.description.trim(),
+    coverFileId: values.cover.fileId,
+    icons: values.iconsOn ? [...values.icons] : [],
+    headingStyle: values.headingStyle,
+  };
+}
+
 function CategoryForm({ shopId, category, onDone }: { shopId: string; category: BlogCategoryRecord | null; onDone: () => void }) {
   const online = useOnline();
   const queryClient = useQueryClient();
-  const form = useForm({
-    initialValues: { name: category?.name ?? '', description: category?.description ?? '' },
+  const form = useForm<CategoryValues>({
+    initialValues: {
+      name: category?.name ?? '',
+      description: category?.description ?? '',
+      cover: { fileId: category?.coverFileId ?? '', url: category?.coverUrl ?? '' },
+      iconsOn: (category?.icons.length ?? 0) > 0,
+      icons: pickerIcons(category?.icons ?? []),
+      headingStyle: category?.headingStyle ?? 'page',
+    },
     validate: { name: (name) => (name.trim() ? null : 'Add a name.') },
   });
   const save = useMutation({
-    mutationFn: (values: { name: string; description: string }) =>
-      saveCategory(queryClient, shopId, { ...(category ? { blogCategoryId: category.blogCategoryId } : {}), name: values.name.trim(), description: values.description.trim() }),
+    mutationFn: (values: CategoryValues) => saveCategory(queryClient, shopId, categoryDraft(category, values)),
     onSuccess: (list) => {
       showSaved(withSiteUpdate(category ? 'Category saved' : 'Category added', list.siteUpdate));
       onDone();
@@ -101,6 +140,34 @@ function CategoryForm({ shopId, category, onDone }: { shopId: string; category: 
           maxLength={BLOG_LIMITS.description}
           {...form.getInputProps('description')}
         />
+        <PostCover
+          shopId={shopId}
+          value={form.values.cover}
+          alt={form.values.name}
+          onChange={(cover) => form.setFieldValue('cover', cover)}
+          description="Shown on the category’s card on the blog’s front page."
+        />
+        <Stack gap="lg">
+          <Switch
+            label="Show icons"
+            description="Three faint icons in the category page’s heading, like the arc behind your shop’s top. Also shown on its card when there’s no cover photo."
+            {...form.getInputProps('iconsOn', { type: 'checkbox' })}
+          />
+          {form.values.iconsOn && (
+            <HeroIconsPicker label="Category icons" value={form.values.icons} onChange={(icons) => form.setFieldValue('icons', icons)} />
+          )}
+        </Stack>
+        <Radio.Group
+          label="Heading background"
+          description="Behind the category’s name at the top of its page."
+          value={form.values.headingStyle}
+          onChange={(value) => form.setFieldValue('headingStyle', value === 'darkAccent' ? 'darkAccent' : 'page')}
+        >
+          <Stack gap="sm" mt="xs">
+            <Radio value="page" label="Page background" description="The same as the rest of the page." />
+            <Radio value="darkAccent" label="Dark accent" description="A deep shade of your accent color with light words, in light and dark mode." />
+          </Stack>
+        </Radio.Group>
         {save.isError && (
           <Alert color={STATUS_COLOR.error} title="Couldn’t save the category">
             <Text size="sm" style={wrap}>

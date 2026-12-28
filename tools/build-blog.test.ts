@@ -156,6 +156,7 @@ const post = (slug: string, categorySlug: string) => ({
   slug,
   title: `Post ${slug}`,
   excerpt: `About ${slug}`,
+  summary: '',
   categorySlug,
   coverUrl: '',
   coverAlt: '',
@@ -169,8 +170,8 @@ describe('renderBlogPages: posts, categories and the about page', () => {
   const index: BlogIndex = {
     author: { text: '', imageUrl: '' },
     categories: [
-      { slug: 'recipes', name: 'Recipes', description: '' },
-      { slug: 'homesteading', name: 'Homesteading', description: '' },
+      { slug: 'recipes', name: 'Recipes', description: '', coverUrl: '', icons: [], headingStyle: 'page' },
+      { slug: 'homesteading', name: 'Homesteading', description: '', coverUrl: '', icons: [], headingStyle: 'page' },
     ],
     posts: [post('sourdough', 'recipes'), post('missing-body', 'homesteading')],
   };
@@ -286,14 +287,71 @@ describe('renderBlogPages: posts, categories and the about page', () => {
   });
 });
 
+describe('renderBlogPages: category cards, latest posts and category pages (BLOG-17)', () => {
+  const pages = (index: BlogIndex) =>
+    new Map(
+      renderBlogPages({ data, index, bodies: new Map(index.posts.map((item) => [item.slug, '<p>Words.</p>'])), siteOrigin: 'https://example.com', shopUrl: 'https://shop.example.com/', year: 2026, styles: [] }).map(
+        (file) => [file.path, file.text],
+      ),
+    );
+  type Category = BlogIndex['categories'][number];
+  const recipes: Category = { slug: 'recipes', name: 'Recipes', description: 'From our oven.', coverUrl: '/blog-photos/shelf.jpg', icons: [], headingStyle: 'darkAccent' };
+  const garden: Category = { slug: 'garden', name: 'Garden', description: '', coverUrl: '', icons: ['wheat', 'egg', 'cookie'], headingStyle: 'page' };
+  const empty: Category = { slug: 'empty', name: 'Empty', description: '', coverUrl: '', icons: [], headingStyle: 'page' };
+  const posts = Array.from({ length: 8 }, (_, n) => post(`p${n}`, n < 5 ? 'recipes' : n === 5 ? 'garden' : ''));
+
+  it('shows a card for each category with posts, with its count, then only the six newest posts', () => {
+    const html = pages({ author: { text: '', imageUrl: '' }, categories: [recipes, garden, { ...empty, icons: [...garden.icons] }], posts }).get('blog/index.html') ?? '';
+    expect(html).toMatch(/<h2[^>]*>Browse by category<\/h2>/);
+    expect(html).toMatch(/<h2[^>]*>Latest posts<\/h2>/);
+    expect(html).toContain('href="/blog/category/recipes/"');
+    expect(html).toContain('5 posts');
+    expect(html).toContain('href="/blog/category/garden/"');
+    expect(html).toContain('1 post<');
+    expect(html).not.toContain('/blog/category/empty/');
+    expect(html).toContain('src="/blog-photos/shelf.jpg"');
+    for (const n of [0, 5]) expect(html).toContain(`href="/blog/p${n}/"`);
+    for (const n of [6, 7]) expect(html).not.toContain(`href="/blog/p${n}/"`);
+    expect(html.match(/>Read more</g)).toHaveLength(6);
+  });
+
+  it('shows just the latest posts when no category has posts, and the waiting message with no posts', () => {
+    const latest = pages({ author: { text: '', imageUrl: '' }, categories: [empty], posts: [post('only', '')] }).get('blog/index.html') ?? '';
+    expect(latest).not.toContain('Browse by category');
+    expect(latest).toContain('Latest posts');
+    const none = pages(NO_POSTS).get('blog/index.html') ?? '';
+    expect(none).toContain('Check back soon.');
+    expect(none).not.toContain('Latest posts');
+  });
+
+  it('gives a category page its large heading, its own posts as cards and links to the other categories', () => {
+    const byPath = pages({ author: { text: '', imageUrl: '' }, categories: [recipes, garden], posts });
+    const html = byPath.get('blog/category/recipes/index.html') ?? '';
+    expect(html).toMatch(/<header[^>]*data-category-heading[^>]*>/);
+    expect(html).toMatch(/<header[^>]*data-mantine-color-scheme="dark"/);
+    expect(html).toMatch(/<h1[^>]*>Recipes<\/h1>/);
+    expect(html).toContain('From our oven.');
+    for (const n of [0, 4]) expect(html).toContain(`href="/blog/p${n}/"`);
+    expect(html).not.toContain('href="/blog/p5/"');
+    expect(html).toContain('aria-label="Other categories"');
+    const gardenPage = byPath.get('blog/category/garden/index.html') ?? '';
+    expect(gardenPage).not.toMatch(/<header[^>]*data-dark-accent/);
+    expect(gardenPage.match(/<svg/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe('preparePosts (BLOG-06)', () => {
   const cover = `https://drive.google.com/thumbnail?id=${'c'.repeat(33)}&sz=w1000`;
   const inside = `https://drive.google.com/thumbnail?id=${'d'.repeat(33)}&sz=w1000`;
   const author = `https://drive.google.com/thumbnail?id=${'e'.repeat(33)}&sz=w1000`;
+  const shelf = `https://drive.google.com/thumbnail?id=${'f'.repeat(33)}&sz=w1000`;
   const listed = (coverUrl: string): BlogIndex => ({
     author: { text: 'We bake.', imageUrl: author },
-    categories: [],
-    posts: [{ slug: 'pie', title: 'Pie', excerpt: '', categorySlug: '', coverUrl, coverAlt: '', disclosure: false, publishedAt: '2026-12-01T10:00:00.000Z', publishedOn: '2026-12-01', updatedAt: '2026-12-01T10:00:00.000Z' }],
+    categories: [
+      { slug: 'recipes', name: 'Recipes', description: '', coverUrl: shelf, icons: [], headingStyle: 'page' },
+      { slug: 'garden', name: 'Garden', description: '', coverUrl: '', icons: ['carrot'], headingStyle: 'page' },
+    ],
+    posts: [{ slug: 'pie', title: 'Pie', excerpt: '', summary: '', categorySlug: '', coverUrl, coverAlt: '', disclosure: false, publishedAt: '2026-12-01T10:00:00.000Z', publishedOn: '2026-12-01', updatedAt: '2026-12-01T10:00:00.000Z' }],
   });
 
   it('copies Drive photos into the site, with a full address for the cover and a path in the writing', async () => {
@@ -309,6 +367,7 @@ describe('preparePosts (BLOG-06)', () => {
       expect(index.posts[0]!.coverUrl).toBe(`https://example.com/blog/photos/${'c'.repeat(33)}.jpg`);
       expect(bodies.get('pie')).toContain(`src="/blog/photos/${'d'.repeat(33)}.jpg"`);
       expect(index.author.imageUrl).toBe(`https://example.com/blog/photos/${'e'.repeat(33)}.jpg`);
+      expect(index.categories.map((category) => category.coverUrl)).toEqual([`https://example.com/blog/photos/${'f'.repeat(33)}.jpg`, '']);
       expect([...(await readFile(join(siteDir, `blog/photos/${'c'.repeat(33)}.jpg`)))]).toEqual([255, 216]);
     } finally {
       await rm(siteDir, { recursive: true, force: true });

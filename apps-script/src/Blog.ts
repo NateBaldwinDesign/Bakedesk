@@ -9,10 +9,14 @@ import {
   blogUploadCoverPayload,
   blogUploadPhotoPayload,
   blogSlugFrom,
+  BLOG_HEADING_STYLES,
+  CATEGORY_ICONS_MAX,
   POST_STATUSES,
   postSavePayload,
   type BlogAuthor,
   type BlogCategoryRecord,
+  type BlogHeadingStyle,
+  type CategoryIcons,
   type BlogIndex,
   type BlogListData,
   type BlogPhotoData,
@@ -22,6 +26,8 @@ import {
 import { dateInTimezone } from '../../src/logic/availability';
 import type { LatestPost } from '../../src/logic/storefrontContracts';
 import { photoUrlFor } from '../../src/logic/drive';
+import { HERO_ICON_NAMES } from '../../src/logic/heroIcons';
+import { postSummary } from '../../src/logic/postText';
 import type { SiteUpdate } from '../../src/logic/siteDeploy';
 import { boolCell, intCell, textCell } from '../../src/logic/sheetCells';
 import { missingColumns, TABS } from '../../src/logic/schema';
@@ -42,7 +48,25 @@ function localDay(at: string, timezone: string): string {
 /** The categories setup adds the first time it makes the tab (owner's choice, 2026-12-28). */
 export const STARTER_BLOG_CATEGORIES = ['Homesteading', 'Recipes'] as const;
 
-const categoryRow = z.object({ blog_category_id: textCell, name: textCell, slug: textCell, description: textCell, sort: intCell, updated_at: textCell });
+/** A category's icons cell: known icon names, separated by commas; anything else is left out (BLOG-17). */
+function categoryIconsOf(cell: string): CategoryIcons {
+  const names = cell.split(',').map((name) => name.trim().toLowerCase());
+  return names.filter((name): name is CategoryIcons[number] => (HERO_ICON_NAMES as readonly string[]).includes(name)).slice(0, CATEGORY_ICONS_MAX);
+}
+
+const headingStyleOf = (cell: string): BlogHeadingStyle => (BLOG_HEADING_STYLES as readonly string[]).includes(cell) ? (cell as BlogHeadingStyle) : 'page';
+
+const categoryRow = z.object({
+  blog_category_id: textCell,
+  name: textCell,
+  slug: textCell,
+  description: textCell,
+  sort: intCell,
+  cover_file_id: textCell,
+  icons: textCell.transform(categoryIconsOf),
+  heading_style: textCell.transform(headingStyleOf),
+  updated_at: textCell,
+});
 const postRow = z.object({
   post_id: textCell,
   slug: textCell,
@@ -64,7 +88,18 @@ function readCategories(env: ShopEnv): BlogCategoryRecord[] {
   logSkipped(env, 'blog.list', read);
   return read.rows
     .filter((row) => row.blog_category_id !== '')
-    .map((row) => ({ blogCategoryId: row.blog_category_id, name: row.name, slug: row.slug, description: row.description, sort: row.sort ?? 0, updatedAt: row.updated_at }))
+    .map((row) => ({
+      blogCategoryId: row.blog_category_id,
+      name: row.name,
+      slug: row.slug,
+      description: row.description,
+      sort: row.sort ?? 0,
+      updatedAt: row.updated_at,
+      coverFileId: row.cover_file_id,
+      coverUrl: photoUrlFor(row.cover_file_id),
+      icons: row.icons,
+      headingStyle: row.heading_style,
+    }))
     .sort((a, b) => a.sort - b.sort);
 }
 
@@ -269,6 +304,8 @@ export function uploadPostPhoto(payload: unknown, env: ShopEnv): BlogPhotoData {
 
 export function saveBlogCategory(payload: unknown, env: ShopEnv): BlogListData {
   const { category } = parsePayload(blogCategorySavePayload, payload);
+  if (category.coverFileId) checkBlogPhoto(env, category.coverFileId);
+  let replacedCover = '';
   env.withLock(() => {
     const categories = readCategories(env);
     const existing = category.blogCategoryId ? categories.find((c) => c.blogCategoryId === category.blogCategoryId) : undefined;
@@ -279,13 +316,23 @@ export function saveBlogCategory(payload: unknown, env: ShopEnv): BlogListData {
     if (others.some((c) => c.slug === slug || c.name.toLowerCase() === category.name.toLowerCase())) {
       throw new ShopError('BAD_REQUEST', 'Another category already has this name or web address.');
     }
-    const values = { name: category.name, slug, description: category.description, updated_at: stamp(env) };
+    const values = {
+      name: category.name,
+      slug,
+      description: category.description,
+      cover_file_id: category.coverFileId,
+      icons: category.icons?.join(','),
+      heading_style: category.headingStyle,
+      updated_at: stamp(env),
+    };
+    if (existing && category.coverFileId !== undefined && existing.coverFileId !== category.coverFileId) replacedCover = existing.coverFileId;
     if (existing) updateRow(env, 'BlogCategories', 'blog_category_id', existing.blogCategoryId, values);
     else {
       const sort = categories.reduce((max, c) => Math.max(max, c.sort + 1), 1);
       appendRow(env, 'BlogCategories', { ...values, blog_category_id: newId(env, 'bcat'), sort, created_at: stamp(env) });
     }
   });
+  trashOldPhoto(env, 'blog.saveCategory', replacedCover);
   clearStorefrontCache(env);
   const published = publishBlogCopies(env);
   return withSiteUpdate(env, listBlog(env), published && readPosts(env).some((p) => p.status === 'published'));
@@ -352,7 +399,14 @@ export function blogIndex(
   const slugOf = new Map(categories.map((c) => [c.blogCategoryId, c.slug]));
   return {
     author: { text: author.text, imageUrl: author.imageUrl },
-    categories: categories.map((c) => ({ slug: c.slug, name: c.name, description: c.description })),
+    categories: categories.map((c) => ({
+      slug: c.slug,
+      name: c.name,
+      description: c.description,
+      coverUrl: photoUrlFor(c.coverFileId),
+      icons: [...c.icons],
+      headingStyle: c.headingStyle,
+    })),
     posts: posts
       .filter((p) => p.status === 'published')
       .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
@@ -360,6 +414,7 @@ export function blogIndex(
         slug: p.slug,
         title: p.title,
         excerpt: p.excerpt,
+        summary: postSummary(p.body),
         categorySlug: slugOf.get(p.blogCategoryId) ?? '',
         coverUrl: photoUrlFor(p.coverFileId),
         coverAlt: p.coverAlt,
@@ -386,7 +441,7 @@ export function latestPosts(env: ShopEnv): LatestPost[] {
   }
   return index.posts
     .slice(0, LATEST_POSTS)
-    .map(({ slug, title, excerpt, coverUrl, coverAlt, publishedOn }) => ({ slug, title, excerpt, coverUrl, coverAlt, publishedOn }));
+    .map(({ slug, title, excerpt, summary, coverUrl, coverAlt, publishedOn }) => ({ slug, title, excerpt: excerpt || summary, coverUrl, coverAlt, publishedOn }));
 }
 
 /**

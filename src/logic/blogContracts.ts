@@ -9,6 +9,7 @@ import { slugWords } from './drops';
 import { base64Length, JPEG_BASE64 } from './drive';
 import { MAX_PHOTO_BYTES } from './goodsContracts';
 import { isFirebaseProjectId } from './publishedMenu';
+import { heroIconNameSchema } from './heroIcons';
 
 export const POST_STATUSES = ['draft', 'published'] as const;
 export type PostStatus = (typeof POST_STATUSES)[number];
@@ -32,6 +33,18 @@ const slugField = z
 
 /* ---------- Admin ---------- */
 
+/**
+ * How a category page's heading looks (BLOG-17): on the page's own background, or on a dark version of the accent
+ * color with dark-mode text, whatever the reader's color mode.
+ */
+export const BLOG_HEADING_STYLES = ['page', 'darkAccent'] as const;
+export type BlogHeadingStyle = (typeof BLOG_HEADING_STYLES)[number];
+
+/** A category's icons (BLOG-17): up to three from the hero icon list, shown in an arc in its page's heading. */
+export const CATEGORY_ICONS_MAX = 3;
+const categoryIconsSchema = z.array(heroIconNameSchema).max(CATEGORY_ICONS_MAX, `Pick up to ${CATEGORY_ICONS_MAX} icons.`);
+export type CategoryIcons = z.infer<typeof categoryIconsSchema>;
+
 export const blogCategorySchema = z.object({
   blogCategoryId: z.string(),
   name: z.string(),
@@ -39,6 +52,11 @@ export const blogCategorySchema = z.object({
   description: z.string(),
   sort: z.number().int(),
   updatedAt: z.string(),
+  /** The cover photo for the category's card on the blog's front page, or blank (BLOG-17). Older scripts send none. */
+  coverFileId: z.string().default(''),
+  coverUrl: z.string().default(''),
+  icons: categoryIconsSchema.default([]),
+  headingStyle: z.enum(BLOG_HEADING_STYLES).default('page'),
 });
 export type BlogCategoryRecord = z.infer<typeof blogCategorySchema>;
 
@@ -104,6 +122,10 @@ export const blogCategorySavePayload = z.object({
     name: z.string().trim().min(1, 'Add a name.').max(BLOG_LIMITS.categoryName, `Keep the name under ${BLOG_LIMITS.categoryName} characters.`),
     slug: slugField.default(''),
     description: z.string().trim().max(BLOG_LIMITS.description, `Keep the description under ${BLOG_LIMITS.description} characters.`).default(''),
+    /** BLOG-17. Each one left out keeps what is saved, so an older admin never clears them. */
+    coverFileId: z.string().trim().max(200).optional(),
+    icons: categoryIconsSchema.optional(),
+    headingStyle: z.enum(BLOG_HEADING_STYLES).optional(),
   }),
 });
 
@@ -132,11 +154,22 @@ export const blogUpdateSiteDataSchema = z.object({ siteUpdate: siteUpdateSchema 
 
 /* ---------- Public copies ---------- */
 
-export const publicBlogCategorySchema = z.object({ slug: z.string(), name: z.string(), description: z.string() });
+export const publicBlogCategorySchema = z.object({
+  slug: z.string(),
+  name: z.string(),
+  description: z.string(),
+  /** BLOG-17; copies made before have none. */
+  coverUrl: z.string().default(''),
+  icons: categoryIconsSchema.default([]),
+  headingStyle: z.enum(BLOG_HEADING_STYLES).default('page'),
+});
+export type PublicBlogCategory = z.infer<typeof publicBlogCategorySchema>;
 export const postSummarySchema = z.object({
   slug: z.string(),
   title: z.string(),
   excerpt: z.string(),
+  /** The first few lines of the writing as plain text, for cards when there's no excerpt (BLOG-17); blank in older copies. */
+  summary: z.string().default(''),
   categorySlug: z.string(),
   coverUrl: z.string(),
   coverAlt: z.string(),

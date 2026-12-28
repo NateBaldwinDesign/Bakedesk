@@ -1,14 +1,17 @@
 /**
  * A blog post as a card: cover photo, date, title and summary, all one link to the post (BLOG-03). Used by the blog's
- * pages and by the landing page's "From the blog" section, so both look the same.
+ * pages and by the landing page's "From the blog" section, so both look the same. With no summary from the baker it
+ * shows the first lines of the post, and it ends with a "Read more" that looks like a button (BLOG-17).
  */
-import { AspectRatio, Card, Image, Stack, Text, Title } from '@mantine/core';
+import { AspectRatio, Button, Card, Image, Stack, Text, Title } from '@mantine/core';
 import classes from './Storefront.module.css';
 
 export interface PostCardPost {
   slug: string;
   title: string;
   excerpt: string;
+  /** The first lines of the post, when the blog's copy has them (BLOG-17). */
+  summary?: string;
   coverUrl: string;
   coverAlt: string;
   publishedOn: string;
@@ -39,6 +42,7 @@ export function PostDate({ day }: { day: string }) {
 }
 
 export function PostCard({ post, headingOrder = 3 }: { post: PostCardPost; headingOrder?: 2 | 3 }) {
+  const words = post.excerpt || post.summary || '';
   return (
     <Card component="a" href={postHref(post.slug)} withBorder radius="lg" className={`${classes.goodButton} ${classes.goodCard}`}>
       {post.coverUrl && (
@@ -48,17 +52,21 @@ export function PostCard({ post, headingOrder = 3 }: { post: PostCardPost; headi
           </AspectRatio>
         </Card.Section>
       )}
-      <Stack gap="xs" mt={post.coverUrl ? 'md' : 0}>
+      <Stack gap="xs" mt={post.coverUrl ? 'md' : 0} flex={1}>
         <PostDate day={postDay(post)} />
         <Title order={headingOrder} size="h3" className={classes.wrap}>
           {post.title}
         </Title>
-        {post.excerpt && (
+        {words && (
           <Text lineClamp={3} className={classes.wrap}>
-            {post.excerpt}
+            {words}
           </Text>
         )}
       </Stack>
+      {/* The whole card is the link, so this only looks like a button; screen readers already hear the title. */}
+      <Button component="span" variant="light" size="compact-sm" mt="md" className={classes.readMore} aria-hidden>
+        Read more
+      </Button>
     </Card>
   );
 }

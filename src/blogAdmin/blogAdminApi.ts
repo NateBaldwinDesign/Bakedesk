@@ -1,7 +1,8 @@
 /** The blog admin's reads and saves, through the shop script (BLOG-05). */
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError } from '../api/client';
-import { blogListDataSchema, blogPhotoDataSchema, blogUpdateSiteDataSchema, type BlogListData } from '../logic/blogContracts';
+import { blogListDataSchema, blogPhotoDataSchema, blogUpdateSiteDataSchema, type BlogHeadingStyle, type BlogListData } from '../logic/blogContracts';
+import type { HeroIconName } from '../logic/heroIcons';
 import { adminCall } from '../admin/auth/authApi';
 
 export const blogKey = (shopId: string) => ['blog', shopId] as const;
@@ -37,7 +38,17 @@ export interface PostDraft {
 
 export const savePost = (client: QueryClient, shopId: string, post: PostDraft) => change(client, shopId, 'blog.savePost', { post });
 
-export const saveCategory = (client: QueryClient, shopId: string, category: { blogCategoryId?: string; name: string; description: string }) =>
+/** What the admin sends to save a category; scripts older than 0.118.0 ignore the cover, icons and heading (BLOG-17). */
+export interface CategoryDraft {
+  blogCategoryId?: string;
+  name: string;
+  description: string;
+  coverFileId: string;
+  icons: HeroIconName[];
+  headingStyle: BlogHeadingStyle;
+}
+
+export const saveCategory = (client: QueryClient, shopId: string, category: CategoryDraft) =>
   change(client, shopId, 'blog.saveCategory', { category });
 
 /** The About the author words and photo under every post (BLOG-14). */

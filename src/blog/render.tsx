@@ -130,7 +130,7 @@ export function renderBlogPages(build: BlogBuild & { index: BlogIndex; bodies: R
   for (const post of index.posts) {
     const url = `${siteOrigin}${postHref(post.slug)}`;
     files.push(
-      page(postHref(post.slug), `${post.title} · ${name}`, post.excerpt || `${post.title}, from the ${name} blog.`, <BlogPostPage site={site} index={index} post={post} url={url} headings={postHeadings(bodies.get(post.slug) ?? '')} />, {
+      page(postHref(post.slug), `${post.title} · ${name}`, post.excerpt || post.summary || `${post.title}, from the ${name} blog.`, <BlogPostPage site={site} index={index} post={post} url={url} headings={postHeadings(bodies.get(post.slug) ?? '')} />, {
         body: bodies.get(post.slug),
         share: {
           type: 'article',

@@ -1,5 +1,13 @@
 # Changelog
 
+## Shop script update (0.118.0): category pages, category cards and Read more (BLOG-17)
+
+- **Each blog category can have a cover photo, three icons and a heading background.** Open **Categories**, tap a category and add a **Cover photo**, turn on **Show icons** and pick three, and choose **Heading background**: **Page background** (the usual) or **Dark accent** (a deep shade of your accent color with light words, in light and dark mode).
+- **Category pages have a bigger heading.** The category's name sits large at the top with its description and how many posts it has, with your icons in a faint arc on the right (behind the words on phones). Its posts follow as cards, then links to your other categories.
+- **The blog's front page** now shows a **Browse by category** card for each category with posts (its cover photo, or its icons when there's no photo), then your 6 **Latest posts**. Every post is still reachable from its category's page.
+- **Post cards end with Read more.** When a post has no summary, the card shows the first few lines of the post instead.
+- Update the shop script as usual (paste the new script, then **Deploy > Manage deployments > Edit > New version**), then use **Update the blog** on Posts. Until you do, the new category settings aren't saved and the cards without a summary stay short.
+
 ## Shop script update (0.117.0): blog admin navigation and Settings (BLOG-16)
 
 - **The blog admin now looks and moves like the shop admin.** Its main pages are **Posts**, **Categories** and **Settings**: in a side menu on computers and tablets, and in the floating tab bar at the bottom on phones. The header shows your uploaded logo, and the browser tab uses it too.

@@ -5,7 +5,8 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { notifications } from '@mantine/notifications';
 import { renderWithProviders } from '../../tests/renderWithProviders';
 import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../tests/fakeShop';
-import type { BlogListData, PostRecord } from '../logic/blogContracts';
+import type { BlogCategoryRecord, BlogListData, PostRecord } from '../logic/blogContracts';
+import { DEFAULT_HERO_ICONS } from '../logic/heroIcons';
 import { saveSessionToken } from '../admin/auth/session';
 import { AuthorScreen } from './AuthorScreen';
 import { CategoriesScreen } from './CategoriesScreen';
@@ -31,7 +32,10 @@ const post = (changes: Partial<PostRecord> = {}): PostRecord => ({
   postId: 'p1', slug: 'pie-crust', title: 'Flaky pie crust', excerpt: 'Cold butter.', blogCategoryId: 'c1', status: 'draft',
   body: '<p>Keep it cold.</p>', coverFileId: '', coverAlt: '', disclosure: false, publishedAt: '', updatedAt: '2026-12-01T10:00:00.000Z', coverUrl: '', ...changes,
 });
-const category = { blogCategoryId: 'c1', name: 'Recipes', slug: 'recipes', description: '', sort: 1, updatedAt: '2026-12-01T10:00:00.000Z' };
+const category: BlogCategoryRecord = {
+  blogCategoryId: 'c1', name: 'Recipes', slug: 'recipes', description: '', sort: 1, updatedAt: '2026-12-01T10:00:00.000Z',
+  coverFileId: '', coverUrl: '', icons: [], headingStyle: 'page',
+};
 const blog = (posts: PostRecord[] = [post()], categories = [category]): BlogListData => ({ posts, categories, author: { text: '', imageFileId: '', imageUrl: '' } });
 
 const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[1] = {}) =>
@@ -166,9 +170,28 @@ describe('Blog admin (BLOG-05)', () => {
     await userEvent.type(await screen.findByRole('textbox', { name: 'Name' }), 'Homesteading');
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'New category' })).getByRole('button', { name: 'Add category' }));
     await waitFor(() =>
-      expect(sentRequests(shop).find((request) => request.action === 'blog.saveCategory')?.payload).toEqual({ category: { name: 'Homesteading', description: '' } }),
+      expect(sentRequests(shop).find((request) => request.action === 'blog.saveCategory')?.payload).toEqual({ category: { name: 'Homesteading', description: '', coverFileId: '', icons: [], headingStyle: 'page' } }),
     );
     expect(await screen.findByRole('button', { name: 'Change Homesteading' })).toBeInTheDocument();
+  });
+
+  it.each(['light', 'dark'] as const)('saves a category’s icons and heading background, keeping its cover photo (BLOG-17, %s mode)', async (colorScheme) => {
+    const saved = { ...category, coverFileId: 'f9', coverUrl: 'https://lh3.googleusercontent.com/d/f9' };
+    const shop = stubShop({ 'blog.list': ok(blog([], [saved])), 'blog.saveCategory': ok(blog([], [saved])) });
+    renderAt('/admin/categories', { colorScheme, accent: '#2A6FA4' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Change Recipes' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Change category' });
+    expect(within(sheet).getByRole('radio', { name: /Page background/ })).toBeChecked();
+    expect(within(sheet).queryByText('Category icons')).toBeNull();
+    await userEvent.click(within(sheet).getByRole('switch', { name: /^Show icons/ }));
+    expect(await within(sheet).findByText('Category icons')).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole('radio', { name: /Dark accent/ }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Save category' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).find((request) => request.action === 'blog.saveCategory')?.payload).toEqual({
+        category: { blogCategoryId: 'c1', name: 'Recipes', description: '', coverFileId: 'f9', icons: [...DEFAULT_HERO_ICONS], headingStyle: 'darkAccent' },
+      }),
+    );
   });
 
   it.each(['light', 'dark'] as const)('saves the About the author words and photo, and rebuilds the blog (BLOG-14, %s mode)', async (colorScheme) => {

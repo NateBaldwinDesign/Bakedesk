@@ -61,6 +61,21 @@ describe('gallery caption contrast', () => {
   });
 });
 
+describe('dark accent category heading (BLOG-17)', () => {
+  const css = readFileSync('src/storefront/Storefront.module.css', 'utf8');
+  const shade = /\.band\[data-dark-accent\]\s*\{[^}]*var\(--mantine-color-accent-dark-(\d)\)/.exec(css);
+
+  it.each(MATRIX)('keeps dark-mode text, links and quiet text readable on the dark accent for %s', (accent) => {
+    expect(shade).not.toBeNull();
+    const { palettes, roles } = theme(accent);
+    const background = palettes.accentDark[Number(shade?.[1])] ?? '';
+    atLeast(roles.dark.text, background, 7);
+    atLeast(roles.dark.textHeading ?? roles.dark.text, background, 7);
+    atLeast(roles.dark.accentText, background, 4.5);
+    atLeast(roles.dark.textSubtle, background, 4.5);
+  });
+});
+
 describe('normalizeAccent', () => {
   it('accepts 3- and 6-digit hex with or without # and returns upper-case #RRGGBB', () => {
     expect(normalizeAccent('#abc')).toBe('#AABBCC');

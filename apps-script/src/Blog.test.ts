@@ -155,6 +155,96 @@ describe('blog.* (BLOG-02)', () => {
   });
 });
 
+describe('category pictures and headings (BLOG-17)', () => {
+  const JPEG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDA==';
+  const fileOf = (reply: ApiResponse) => {
+    if (!reply.ok) throw new Error(reply.error.message);
+    return (reply.data as { fileId: string }).fileId;
+  };
+
+  it('saves a cover photo, icons and heading style, puts them in the public copy and trashes a replaced cover', async () => {
+    const { env, call, list, index } = await blog();
+    const recipes = list().categories.find((c) => c.slug === 'recipes')!;
+    expect(recipes).toMatchObject({ coverFileId: '', coverUrl: '', icons: [], headingStyle: 'page' });
+
+    const first = fileOf(call('blog.uploadPhoto', { image: JPEG }));
+    const category = { blogCategoryId: recipes.blogCategoryId, name: 'Recipes' };
+    const saved = list(call('blog.saveCategory', { category: { ...category, coverFileId: first, icons: ['wheat', 'egg', 'cookie'], headingStyle: 'darkAccent' } }));
+    const after = saved.categories.find((c) => c.slug === 'recipes')!;
+    expect(after).toMatchObject({ coverFileId: first, coverUrl: expect.stringContaining(first), icons: ['wheat', 'egg', 'cookie'], headingStyle: 'darkAccent' });
+    expect(index()!.categories.find((c) => c.slug === 'recipes')).toEqual({
+      slug: 'recipes',
+      name: 'Recipes',
+      description: '',
+      coverUrl: after.coverUrl,
+      icons: ['wheat', 'egg', 'cookie'],
+      headingStyle: 'darkAccent',
+    });
+
+    // An older admin sends only the name and description: the picture and heading stay as they were.
+    const kept = list(call('blog.saveCategory', { category: { ...category, description: 'What we bake.' } })).categories.find((c) => c.slug === 'recipes')!;
+    expect(kept).toMatchObject({ description: 'What we bake.', coverFileId: first, icons: ['wheat', 'egg', 'cookie'], headingStyle: 'darkAccent' });
+
+    const second = fileOf(call('blog.uploadPhoto', { image: JPEG }));
+    list(call('blog.saveCategory', { category: { ...category, coverFileId: second, icons: [] } }));
+    expect(env.files.get(first)?.trashed).toBe(true);
+    expect(index()!.categories.find((c) => c.slug === 'recipes')).toMatchObject({ icons: [], coverUrl: expect.stringContaining(second) });
+
+    list(call('blog.saveCategory', { category: { ...category, coverFileId: '' } }));
+    expect(env.files.get(second)?.trashed).toBe(true);
+    expect(index()!.categories.find((c) => c.slug === 'recipes')!.coverUrl).toBe('');
+  });
+
+  it('refuses unknown icons, more than three icons, an unknown heading style and a cover outside the Blog folder', async () => {
+    const { env, call } = await blog();
+    const elsewhere = env.drive.saveImage(env.drive.createFolder('Private', null), 'secret.jpg', JPEG);
+    for (const extra of [{ icons: ['dragon'] }, { icons: ['wheat', 'egg', 'cookie', 'bread'] }, { headingStyle: 'neon' }, { coverFileId: elsewhere }]) {
+      expect(errorOf(call('blog.saveCategory', { category: { name: 'Garden', ...extra } }))).toMatchObject({ code: 'BAD_REQUEST' });
+    }
+    expect(env.tabs.readRows('BlogCategories').map((row) => row.name)).not.toContain('Garden');
+  });
+
+  it('adds the new columns to an older categories tab and reads its rows with no picture and the page background', async () => {
+    const { env, list } = await blog();
+    const old = env.sheet.get('BlogCategories')!;
+    const keep = old.headers.map((name, at) => [name, at] as const).filter(([name]) => !['cover_file_id', 'icons', 'heading_style'].includes(name));
+    env.sheet.set('BlogCategories', { headers: keep.map(([name]) => name), rows: old.rows.map((row) => keep.map(([, at]) => row[at] ?? '')) });
+    const categories = list().categories;
+    expect(categories.map((c) => [c.name, c.coverFileId, c.icons, c.headingStyle])).toEqual([
+      ['Homesteading', '', [], 'page'],
+      ['Recipes', '', [], 'page'],
+    ]);
+    expect(env.sheet.get('BlogCategories')!.headers).toEqual(expect.arrayContaining(['cover_file_id', 'icons', 'heading_style']));
+  });
+
+  it('reads a mistyped icon or heading cell as no icon and the page background', async () => {
+    const { env, list } = await blog();
+    const tab = env.sheet.get('BlogCategories')!;
+    const col = (name: string) => tab.headers.indexOf(name);
+    tab.rows[0]![col('icons')] = 'wheat, dragon, egg';
+    tab.rows[0]![col('heading_style')] = 'purple';
+    expect(list().categories[0]).toMatchObject({ icons: ['wheat', 'egg'], headingStyle: 'page' });
+  });
+
+  it('gives each public post the first lines of its writing, and uses them on the storefront when there is no excerpt', async () => {
+    const { env, call, save, index } = await blog();
+    const words = 'Cold butter and a light hand make a flaky crust that shatters when you cut it. '.repeat(4);
+    save({ title: 'Pie crust', body: `<h2>Start cold</h2><p>${words}</p>`, status: 'published' });
+    env.clock.now = new Date(env.clock.now.getTime() + 60_000);
+    save({ title: 'Eggs', body: '<p>Fresh &amp; brown.</p>', excerpt: 'Our hens.', status: 'published' });
+    const [eggs, pie] = index()!.posts;
+    expect(eggs).toMatchObject({ excerpt: 'Our hens.', summary: 'Fresh & brown.' });
+    expect(pie!.excerpt).toBe('');
+    expect(pie!.summary).toMatch(/^Start cold Cold butter and a light hand .*…$/);
+    expect(pie!.summary.length).toBeLessThanOrEqual(201);
+
+    const reply = call('storefront.get');
+    if (!reply.ok) throw new Error(reply.error.message);
+    const latest = (reply.data as { blogLatest: { slug: string; excerpt: string }[] }).blogLatest;
+    expect(latest.map((p) => [p.slug, p.excerpt])).toEqual([['eggs', 'Our hens.'], ['pie-crust', pie!.summary]]);
+  });
+});
+
 describe('about the author (BLOG-14)', () => {
   const JPEG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDA==';
   const fileOf = (reply: ApiResponse) => {

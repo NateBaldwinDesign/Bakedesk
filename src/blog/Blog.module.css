@@ -125,3 +125,71 @@
 .postBody [data-ad-slot][hidden] {
   display: none;
 }
+
+/*
+ * A category's heading (BLOG-17). Its icons sit in an arc: faint and centered behind the words on phones, on the
+ * right of the words on wider screens. The words keep to a reading width so they never run under the arc.
+ */
+.categoryHead {
+  position: relative;
+}
+
+.categoryWords {
+  position: relative;
+  max-width: 42rem;
+}
+
+.categoryHead .categoryArc {
+  top: 50%;
+  left: 50%;
+  width: min(100%, 22rem);
+  height: 9rem;
+  translate: -50% -50%;
+}
+
+:global([data-dark-accent]) .categoryHead .categoryArc {
+  color: var(--mantine-color-text);
+  opacity: 0.1;
+}
+
+@media (min-width: $mantine-breakpoint-sm) {
+  .categoryWords {
+    max-width: min(42rem, 60%);
+  }
+
+  .categoryHead .categoryArc {
+    left: auto;
+    right: 0;
+    width: min(36%, 24rem);
+    height: 11rem;
+    translate: 0 -50%;
+  }
+}
+
+/* A category card's picture when it has icons but no photo: the icons on a soft accent tint. */
+.categoryIcons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4%;
+  background-color: var(--mantine-color-accent-light);
+  color: var(--mantine-color-accent-light-color);
+}
+
+.categoryIcons > svg {
+  width: 24%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.categoryIcons > :nth-child(1) {
+  transform: translateY(10%) rotate(-12deg);
+}
+
+.categoryIcons > :nth-child(2) {
+  transform: translateY(-10%);
+}
+
+.categoryIcons > :nth-child(3) {
+  transform: translateY(10%) rotate(12deg);
+}

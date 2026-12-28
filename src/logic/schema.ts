@@ -36,7 +36,7 @@ export const TABS = {
     'recipe_method', 'recipe_notes', ...STAMPS,
   ],
   Faq: ['faq_id', 'question', 'answer', 'sort', 'active', ...STAMPS],
-  BlogCategories: ['blog_category_id', 'name', 'slug', 'description', 'sort', ...STAMPS],
+  BlogCategories: ['blog_category_id', 'name', 'slug', 'description', 'sort', 'cover_file_id', 'icons', 'heading_style', ...STAMPS],
   Posts: [
     'post_id', 'slug', 'title', 'excerpt', 'blog_category_id', 'status', 'body', 'cover_file_id', 'cover_alt',
     'published_at', 'disclosure', ...STAMPS,

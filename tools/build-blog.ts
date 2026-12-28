@@ -153,7 +153,7 @@ async function fetchBlog(projectId: string): Promise<{ index: BlogIndex; bodies:
 }
 
 /**
- * Copies the posts' Drive photos into the site (BLOG-06) and cleans each post's writing. Covers get full addresses,
+ * Copies the posts' and categories' Drive photos into the site (BLOG-06, BLOG-17) and cleans each post's writing. Covers get full addresses,
  * since share previews need them; photos in the writing get site paths.
  */
 export async function preparePosts({
@@ -169,7 +169,11 @@ export async function preparePosts({
   siteOrigin: string;
   download?: DownloadPhoto;
 }): Promise<{ index: BlogIndex; bodies: Map<string, string> }> {
-  const urls = [...index.posts.map((post) => post.coverUrl), index.author.imageUrl, ...[...bodies.values()].flatMap(imageSources)].filter(Boolean);
+  const urls = [
+    ...index.posts.map((post) => post.coverUrl),
+    ...index.categories.map((category) => category.coverUrl),
+    index.author.imageUrl,
+    ...[...bodies.values()].flatMap(imageSources)].filter(Boolean);
   const paths = await copyBlogPhotos(urls, download, async (path, bytes) => {
     await mkdir(dirname(join(siteDir, path)), { recursive: true });
     await writeFile(join(siteDir, path), bytes);
@@ -182,6 +186,7 @@ export async function preparePosts({
     index: {
       ...index,
       posts: index.posts.map((post) => ({ ...post, coverUrl: cover(post.coverUrl) })),
+      categories: index.categories.map((category) => ({ ...category, coverUrl: category.coverUrl && cover(category.coverUrl) })),
       author: { ...index.author, imageUrl: index.author.imageUrl && cover(index.author.imageUrl) },
     },
     bodies: new Map([...bodies].map(([slug, body]) => [slug, preparePostBody(body, (src) => paths.get(src) ?? '')])),

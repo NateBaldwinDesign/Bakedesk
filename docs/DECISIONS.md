@@ -2101,3 +2101,16 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Risk:** several Brand or Appearance changes in a row start several blog updates; the deploy workflow cancels the older run (`cancel-in-progress`), so the last one wins and the extra runs cost only a few free minutes.
 - **Cost:** $0.
 - **Date:** 2026-12-29
+
+## D-240: Category pictures, category headings and the blog front page (BLOG-17)
+- **Context:** The owner asked for category pages with their own title section (larger than a post's, on the page background or a dark accent, with an icon arc like the shop hero's), a grid of category cards on the blog's front page, pictures or icons for categories, and post cards with a cover, title, first lines and Read more. The owner was away, so these defaults were chosen; each can be changed.
+- **Decision:**
+  - **Category picture:** each category has an optional cover photo (uploaded like a post cover, checked by the shop script the same way) and 0 or 3 icons from the hero icon list (the admin's picker always has three; the script accepts up to 3 known names and drops the rest). The cover shows on the category's card; the icons show in its heading's arc and on its card when there is no cover. New columns `cover_file_id`, `icons`, `heading_style` on BlogCategories, added by `ensureBlogTabs`; old records and old public copies read as no picture and Page background.
+  - **Heading background:** per category, **Page background** (default) or **Dark accent**. Dark accent paints the heading with accent-dark shade 9 and sets the shop's dark-mode role colors on that section only (`data-mantine-color-scheme="dark"` plus the dark role variables inline), whatever mode the reader picked. Shade 9 is the lightest that keeps text at 7:1 and dimmed words and links at 4.5:1 for every accent in the test matrix (shade 8 missed by a hair for an olive accent). High contrast mode isn't applied inside that section.
+  - **Category heading:** a `categoryHeading` Band with the post heading's padding, breadcrumbs, the name at the shop hero's title size, the description and the post count. The icon arc sits on the right on wide screens and faintly behind the words on phones; it is decoration only (hidden from screen readers) and absent with no icons. Below it, the category's posts as cards, then "Other categories" links when there are two or more.
+  - **Front page:** after the hero, **Browse by category** cards (cover or icons, name, description cut to 2 lines, post count; only categories with posts), then **Latest posts** (the 6 newest). Posts with no category are only reachable from Latest posts, related posts, the sitemap and the feed.
+  - **Read more:** post cards end with a Read more that looks like a small light button but is part of the card's one link (hidden from screen readers so the link isn't read twice). The public copy gains a `summary` per post: the post's plain text (photos, embeds and code removed) cut at about 200 characters on a word boundary with "…", used when the baker wrote no summary of their own.
+  - SCRIPT_VERSION 0.118.0; MIN_SCRIPT_VERSION stays, because older scripts ignore the new fields.
+- **Risk:** a blog built from an older public copy has no first-lines summaries until the script is updated and the blog rebuilt.
+- **Cost:** $0.
+- **Date:** 2026-12-29

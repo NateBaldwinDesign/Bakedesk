@@ -181,6 +181,11 @@
   height: 100%;
 }
 
+/* A post card's "Read more" (BLOG-17): at the card's foot, never stretched to the card's width. */
+.readMore {
+  align-self: flex-start;
+}
+
 /* The card's content arrives as one fragment, so Mantine can't mark the photo as the first section; pull it up to the card's top edge. */
 .goodPhoto {
   position: relative;
@@ -327,6 +332,21 @@
 .band[data-page-heading] {
   padding-block: clamp(3.5rem, 3vw, 7rem);
   background-color: var(--mantine-color-accent-1);
+}
+
+/* A blog category's heading (BLOG-17): as tight as a post's, on the page's own background unless dark accent. */
+.band[data-category-heading] {
+  padding-block: clamp(3.5rem, 3vw, 7rem);
+}
+
+/*
+ * The dark accent heading keeps dark-mode words in both color modes; its element carries the dark variables.
+ * Shade 9 keeps dark-mode quiet text at 4.5:1 or more for every accent (theme.test.ts).
+ */
+.band[data-dark-accent] {
+  background-color: var(--mantine-color-accent-dark-9);
+  color: var(--mantine-color-text);
+  color-scheme: dark;
 }
 
 .inner {

@@ -7,6 +7,7 @@ const post = (slug: string, extra: Partial<PostSummary> = {}): PostSummary => ({
   slug,
   title: `Post ${slug}`,
   excerpt: `About ${slug}`,
+  summary: '',
   categorySlug: 'recipes',
   coverUrl: '',
   coverAlt: '',
@@ -73,7 +74,7 @@ describe('rssXml', () => {
     const xml = rssXml({
       shop,
       description: 'Notes',
-      index: { author: { text: '', imageUrl: '' }, categories: [{ slug: 'recipes', name: 'Recipes & more', description: '' }], posts: [post('a'), post('b')] },
+      index: { author: { text: '', imageUrl: '' }, categories: [{ slug: 'recipes', name: 'Recipes & more', description: '', coverUrl: '', icons: [], headingStyle: 'page' }], posts: [post('a'), post('b')] },
     });
     expect(xml).toContain('<title>Annathan &amp; Co blog</title>');
     expect(xml).toContain('<guid isPermaLink="true">https://example.com/blog/a/</guid>');
