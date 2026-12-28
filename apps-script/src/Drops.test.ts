@@ -215,7 +215,10 @@ describe('drop page short names (SITE-02)', () => {
     const reply = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);
     const data = reply.ok ? storefrontDataSchema.parse(reply.data) : null;
     expect(data?.drops?.[0]?.slug).toBe('holiday-drop-2026');
-    expect(data?.pastDrops).toEqual([{ slug: 'fall-pies-2026', name: 'Fall pies', pickupDate: '2026-10-01', photoUrl: '' }]);
+    expect(data?.pastDrops?.map(({ slug, name, state, pickupDate }) => ({ slug, name, state, pickupDate }))).toEqual([
+      { slug: 'fall-pies-2026', name: 'Fall pies', state: 'closed', pickupDate: '2026-10-01' },
+    ]);
+    expect(data?.pastDrops?.[0]?.goods.map((good) => good.goodId)).toEqual(['g4']);
     setSetting(env, 'ended_drop_pages_on', 'FALSE');
     env.cache.remove(STOREFRONT_CACHE_KEY);
     const off = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);

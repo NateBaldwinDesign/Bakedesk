@@ -236,34 +236,49 @@ function publicDrops(
   const { drop, state } = showing;
   const ordered = droppedQty(env, testDropIds(drops)).get(drop.dropId) ?? {};
   const selling = dropGoods(drop, goods, bookedOrders(env, ''), ordered, extras);
-  const sold = withBoxes(selling, extras, () => state === 'upcoming');
-  const onSale = new Set(selling.map((good) => good.goodId));
-  return [
-    {
-      dropId: drop.dropId,
-      name: drop.name,
-      message: drop.message,
-      state,
-      opensOn: drop.opensOn,
-      closesOn: drop.closesOn,
-      pickupDate: drop.pickupDate,
-      goods: sold,
-      photoUrl: drop.photoUrl,
-      featured: drop.goods.filter((item) => item.featured && onSale.has(item.goodId)).map((item) => item.goodId),
-      theme: dropTheme(env, drop, settings),
-      heroIcons: drop.heroIcons,
-      hideFarmstand: drop.hideFarmstand === true,
-      slug: drop.slug ?? '',
-    },
-  ];
+  return [{ ...dropDetails(env, drop, selling, extras, settings, () => state === 'upcoming'), state }];
 }
 
-/** Real drops that have ended, newest pickup first (SITE-02). Test drops never show. */
-export function pastDrops(drops: readonly Drop[], today: string): PastDrop[] {
+/** What the drop page shows about a drop, on sale or ended. */
+function dropDetails(
+  env: ShopEnv,
+  drop: Drop,
+  selling: readonly PublicGood[],
+  extras: GoodExtras,
+  settings: Record<string, string>,
+  isSoon: (good: PublicGood) => boolean,
+): Omit<PublicDrop, 'state'> {
+  const onSale = new Set(selling.map((good) => good.goodId));
+  return {
+    dropId: drop.dropId,
+    name: drop.name,
+    message: drop.message,
+    opensOn: drop.opensOn,
+    closesOn: drop.closesOn,
+    pickupDate: drop.pickupDate,
+    goods: withBoxes(selling, extras, isSoon),
+    photoUrl: drop.photoUrl,
+    featured: drop.goods.filter((item) => item.featured && onSale.has(item.goodId)).map((item) => item.goodId),
+    theme: dropTheme(env, drop, settings),
+    heroIcons: drop.heroIcons,
+    hideFarmstand: drop.hideFarmstand === true,
+    slug: drop.slug ?? '',
+  };
+}
+
+/** Real drops that have ended, newest pickup first, with the goods they sold (SITE-02). Test drops never show. */
+export function pastDrops(
+  env: ShopEnv,
+  drops: readonly Drop[],
+  goods: ReadonlyMap<string, GoodRecord>,
+  today: string,
+  extras: GoodExtras,
+  settings: Record<string, string>,
+): PastDrop[] {
   return drops
     .filter((drop) => drop.test !== true && dropState(drop, today) === 'closed')
     .slice(0, PAST_DROPS_MAX)
-    .map((drop) => ({ slug: drop.slug ?? '', name: drop.name, pickupDate: drop.pickupDate, photoUrl: drop.photoUrl }));
+    .map((drop) => ({ ...dropDetails(env, drop, dropGoods(drop, goods, [], {}, extras), extras, settings, () => false), state: 'closed' as const, slug: drop.slug ?? '' }));
 }
 
 /** A closed notice still running at `now` (FS-NOTICE-01); null when there is none. */
@@ -364,8 +379,9 @@ function buildStorefront(env: ShopEnv, test: boolean): StorefrontData {
   const inDrops = new Map(rows.filter((good) => good.status !== 'Archived').map((good) => [good.goodId, good]));
   const shownDrops = publicDrops(env, drops, inDrops, today, extras, settings, test);
   const farmstand = publicFarmstand(settings, rows, extras, env.now());
+  const ended = notOff(settings.ended_drop_pages_on) ? pastDrops(env, drops, inDrops, today, extras, settings) : [];
   const used = new Set(
-    [...goods, ...shownDrops.flatMap((drop) => drop.goods), ...(farmstand?.items.map((item) => item.good) ?? [])].flatMap((good) => [
+    [...goods, ...[...shownDrops, ...ended].flatMap((drop) => drop.goods), ...(farmstand?.items.map((item) => item.good) ?? [])].flatMap((good) => [
       ...good.tagIds,
       ...good.boxContents.flatMap((item) => item.tagIds),
       ...good.addOns.flatMap((addOn) => addOn.tagIds),
@@ -418,7 +434,7 @@ function buildStorefront(env: ShopEnv, test: boolean): StorefrontData {
     ordering: ordering(env, settings, test),
     drops: shownDrops,
     farmstand,
-    pastDrops: notOff(settings.ended_drop_pages_on) ? pastDrops(drops, today) : [],
+    pastDrops: ended,
     testMode: test,
   };
 }

@@ -137,12 +137,23 @@ export const publicDropSchema = z.object({
 });
 export type PublicDrop = z.infer<typeof publicDropSchema>;
 
-/** An ended drop: just enough for its page to say so (SITE-02). */
-export const pastDropSchema = z.object({ slug: z.string(), name: z.string(), pickupDate: z.string(), photoUrl: z.string() });
+/**
+ * An ended drop: the same details as a drop on sale, so its page reuses the drop page with ordering off (SITE-02).
+ * Copies from shop script 0.108.0 held only the slug, name, pickup date and photo, so the rest have defaults.
+ */
+export const pastDropSchema = publicDropSchema.extend({
+  state: z.literal('closed').default('closed'),
+  dropId: z.string().default(''),
+  message: z.string().default(''),
+  opensOn: z.string().default(''),
+  closesOn: z.string().default(''),
+  goods: z.array(publicGoodSchema).default([]),
+  slug: z.string(),
+});
 export type PastDrop = z.infer<typeof pastDropSchema>;
 
-/** How many ended drops the storefront data lists. */
-export const PAST_DROPS_MAX = 24;
+/** How many ended drops the storefront data lists, newest first. Each carries its goods, so the menu stays small. */
+export const PAST_DROPS_MAX = 6;
 
 /** Longest shop location the baker can save, like “Prescott Valley, AZ”. */
 export const HERO_LOCATION_MAX = 60;

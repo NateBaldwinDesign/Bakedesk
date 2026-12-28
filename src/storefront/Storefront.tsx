@@ -41,7 +41,6 @@ import { GoodsSearchFilters } from '../components/GoodsSearchFilters';
 import { useStorefront } from './storefrontApi';
 import { useTestMode } from './testMode';
 import { TestModeNotice } from './TestModeNotice';
-import { longDate } from '../components/dates/formatDate';
 import { jumpTo, NAV_TARGET, StoreHeader } from './StoreHeader';
 import { brandOf } from '../components/ShopBrand';
 import { StoreHero } from './StoreHero';
@@ -250,26 +249,6 @@ function DropCallout({ drop }: { drop: PublicDrop }) {
   );
 }
 
-/** An ended drop's page: old links say it has ended and point to what's on now (SITE-02). */
-function EndedDrop({ past, current }: { past: PastDrop; current: PublicDrop | undefined }) {
-  return (
-    <Section title="This drop has ended" eyebrow={past.name}>
-      {past.photoUrl !== '' && <Image src={past.photoUrl} alt={past.name} radius="md" mah={320} fit="cover" />}
-      <Text className={classes.wrap}>Pickup was {longDate(past.pickupDate)}. Thank you to everyone who ordered!</Text>
-      <Group>
-        {current?.slug && (
-          <Button component={Link} to={`/drops/${current.slug}`}>
-            See {current.name}
-          </Button>
-        )}
-        <Button component={Link} to="/" variant={current?.slug ? 'default' : 'filled'}>
-          Go to the shop
-        </Button>
-      </Group>
-    </Section>
-  );
-}
-
 let savedScroll = 0;
 
 /** Coming back to the storefront (from the request form, say) puts the customer where they were on the menu (BK-08). */
@@ -296,9 +275,10 @@ function Menu({
 }: {
   data: StorefrontData;
   actions: ReadonlyMap<string, GoodAction>;
-  /** An open drop's menu lists only its goods, each opening the drop's own order (DR-01). */
-  drop?: PublicDrop;
+  /** An open drop's menu lists only its goods, each opening the drop's own order (DR-01). An ended drop's goods can't be opened (SITE-02). */
+  drop?: PublicDrop | PastDrop;
 }) {
+  const ended = drop?.state === 'closed';
   const sections = menuSections(data.categories, drop ? drop.goods : data.goods);
   const [filter, setFilter] = useGoodsFilter('menu');
   const goodLink = useGoodLink();
@@ -320,7 +300,8 @@ function Menu({
                 good={good}
                 iconKind={iconKindOf(good, data.categories)}
                 action={drop ? undefined : actions.get(good.goodId)}
-                to={goodLink(good.goodId, drop?.dropId)}
+                to={ended ? undefined : goodLink(good.goodId, drop?.dropId)}
+                {...(ended ? { note: null, soldOut: false } : {})}
               />
             ))}
           </Box>
@@ -567,7 +548,7 @@ function useTrackViewItem(data: StorefrontData | undefined, shown: { goodId: str
  */
 export function Storefront({ shopId, fallbackName, page = 'home' }: { shopId: string; fallbackName: string; page?: 'home' | 'farmstand' | 'drop' }) {
   const slug = useParams().slug ?? '';
-  const { data, error, isPending, refetch, isFetching, liveChecked } = useStorefront(shopId);
+  const { data, error, isPending, refetch, isFetching, liveChecked } = useStorefront(shopId, undefined, page === 'drop' ? slug : null);
   const { online } = useNetwork();
   const [cart, setCart] = useCart(shopId);
   const [dropCart, setDropCart] = useCart(shopId, 'drop');
@@ -737,10 +718,22 @@ export function Storefront({ shopId, fallbackName, page = 'home' }: { shopId: st
       <>
         <FarmstandBanner open={farmstandOpen} notice={farmstandNotice} link={null} />
         <StoreHeader name={shop.name} {...brandOf(shop)} links={[]} />
-        <Band separator>
-          <EndedDrop past={pastDrop} current={drop} />
-        </Band>
-        <StorefrontFooter name={shop.name} band raised contact={hasContact ? shop : undefined} details={shop.businessDetails} />
+        <DropHero
+          drop={pastDrop}
+          current={drop?.slug ? drop : undefined}
+          coverUrl={shop.coverUrl}
+          menuId={SECTION_IDS.menu}
+          location={shop.location}
+          shopHeroIcons={shop.heroIcons}
+          logoUrl={shop.logoUrl}
+          heroLogoShape={shop.heroLogoShape}
+        />
+        {pastDrop.goods.length > 0 && (
+          <Band raised separator>
+            <Menu data={data} actions={actions} drop={pastDrop} />
+          </Band>
+        )}
+        <StorefrontFooter name={shop.name} band raised={pastDrop.goods.length === 0} contact={hasContact ? shop : undefined} details={shop.businessDetails} />
       </>
     );
   }

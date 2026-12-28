@@ -1,12 +1,14 @@
 /**
  * An open drop leads the storefront (DR-01, K14) in the same layout as the shop's own hero (SF-R08): the drop's name
  * as the page's H1, its message, its dates as quick facts, a button down to its goods, and the drop photo (or the
- * shop's cover) beside the words. The dates come from the drop itself, so they are always right (K10).
+ * shop's cover) beside the words. The dates come from the drop itself, so they are always right (K10). An ended drop's
+ * page (SITE-02) keeps the same hero: it says the drop has ended and points to the shop instead of the drop's goods.
  */
 import { Badge, Button, Group, Text, Title } from '@mantine/core';
+import { Link } from 'react-router';
 import { IconClock, IconMapPin, IconShoppingBag } from '@tabler/icons-react';
 import { longDate } from '../components/dates/formatDate';
-import type { HeroLogoShape, PublicDrop } from '../logic/storefrontContracts';
+import type { HeroLogoShape, PastDrop, PublicDrop } from '../logic/storefrontContracts';
 import { jumpTo } from './StoreHeader';
 import classes from './Storefront.module.css';
 import { HeroArc } from './decor';
@@ -28,8 +30,11 @@ export function DropHero({
   shopHeroIcons,
   logoUrl = '',
   heroLogoShape = null,
+  current,
 }: {
-  drop: PublicDrop;
+  drop: PublicDrop | PastDrop;
+  /** On an ended drop's page, the drop on now, if any, so the hero can link to it. */
+  current?: PublicDrop;
   /** The shop's town, blank when the baker doesn't show it. */
   location?: string;
   /** The shop's cover, shown when the drop has no photo of its own. */
@@ -46,9 +51,10 @@ export function DropHero({
   const heroIcons = shownHeroIcons(drop.heroIcons, shopHeroIcons);
   const photo = drop.photoUrl || coverUrl;
   const logoShape = photo && logoUrl ? heroLogoShape : null;
+  const ended = drop.state === 'closed';
   const facts = [
-    { key: 'order', icon: IconClock, text: `Order by ${longDate(drop.closesOn)}` },
-    { key: 'pickup', icon: IconShoppingBag, text: `Pickup ${longDate(drop.pickupDate)}` },
+    ...(ended ? [] : [{ key: 'order', icon: IconClock, text: `Order by ${longDate(drop.closesOn)}` }]),
+    { key: 'pickup', icon: IconShoppingBag, text: `${ended ? 'Pickup was' : 'Pickup'} ${longDate(drop.pickupDate)}` },
     ...(location ? [{ key: 'location', icon: IconMapPin, text: location }] : []),
   ];
   return (
@@ -58,17 +64,34 @@ export function DropHero({
           <div className={classes.heroWords}>
             <HeroArc size="narrow" icons={heroIcons} />
             <Badge size="lg" variant="light" className={classes.heroBadge}>
-              Now taking orders
+              {ended ? 'This drop has ended' : 'Now taking orders'}
             </Badge>
             <Title order={1} id="drop-hero-title" className={`${classes.display} ${classes.heroTitle}`}>
               {drop.name}
             </Title>
-            {drop.message && <Text className={`${classes.lead} ${classes.heroText}`}>{drop.message}</Text>}
+            {ended ? (
+              <Text className={`${classes.lead} ${classes.heroText}`}>Thank you to everyone who ordered! Here’s what was in this drop.</Text>
+            ) : (
+              drop.message && <Text className={`${classes.lead} ${classes.heroText}`}>{drop.message}</Text>
+            )}
             <Group gap="sm" mt="xs">
-              <Button size="lg" onClick={() => jumpTo(menuId)}>
-                Shop the drop
-              </Button>
-              {aboutId && (
+              {ended ? (
+                <>
+                  {current?.slug && (
+                    <Button size="lg" component={Link} to={`/drops/${current.slug}`}>
+                      See {current.name}
+                    </Button>
+                  )}
+                  <Button size="lg" component={Link} to="/" variant={current?.slug ? 'outline' : 'filled'}>
+                    Go to the shop
+                  </Button>
+                </>
+              ) : (
+                <Button size="lg" onClick={() => jumpTo(menuId)}>
+                  Shop the drop
+                </Button>
+              )}
+              {!ended && aboutId && (
                 <Button size="lg" variant="outline" onClick={() => jumpTo(aboutId)}>
                   Our story
                 </Button>

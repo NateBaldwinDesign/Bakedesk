@@ -49,7 +49,10 @@ export function saveStorefrontCopy(shopId: string, data: StorefrontData, now: nu
 }
 
 /** The open drop's own colors, or null when no drop with its own colors is open (DR-02). */
-export function openDropTheme(data: StorefrontData): DropTheme | null {
+export function openDropTheme(data: StorefrontData, dropSlug: string | null = null): DropTheme | null {
+  // An ended drop's own page wears the drop's colors too (SITE-02).
+  const ended = dropSlug && data.drops?.[0]?.slug !== dropSlug ? data.pastDrops?.find((past) => past.slug === dropSlug) : undefined;
+  if (ended) return ended.theme ? { theme: ended.theme, closesOn: ended.closesOn } : null;
   const drop = data.drops?.[0];
   return drop?.state === 'open' && drop.theme ? { theme: drop.theme, closesOn: drop.closesOn } : null;
 }
@@ -96,7 +99,7 @@ function usePublishedMenu(shopId: string, projectId: string | null): PublishedMe
 }
 
 /** `projectId` is the baker's Firebase project with the published menu copy (STORE-FAST-01); null skips it. */
-export function useStorefront(shopId: string, publishedProjectId: string | null = FIREBASE_PROJECT_ID) {
+export function useStorefront(shopId: string, publishedProjectId: string | null = FIREBASE_PROJECT_ID, dropSlug: string | null = null) {
   // In test mode, only the shop's own answer is used: the saved and published copies are the customers' menu (TEST-01).
   const testCode = useTestMode().code;
   const projectId = testCode === null ? publishedProjectId : null;
@@ -136,7 +139,7 @@ export function useStorefront(shopId: string, publishedProjectId: string | null 
   useEffect(() => {
     if (theme) saveShopTheme(shopId, theme);
   }, [shopId, theme]);
-  useDropTheme(shopId, data ? openDropTheme(data) : undefined);
+  useDropTheme(shopId, data ? openDropTheme(data, dropSlug) : undefined);
   return {
     ...query,
     data,

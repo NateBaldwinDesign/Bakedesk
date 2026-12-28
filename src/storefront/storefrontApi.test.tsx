@@ -5,9 +5,10 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { createQueryClient } from '../AppProviders';
 import { buildShopTheme, DEFAULT_ACCENT } from '../logic/theme';
 import { ok } from '../../tests/fakeShop';
-import { storefrontDataSchema } from '../logic/storefrontContracts';
+import { pastDropSchema, storefrontDataSchema } from '../logic/storefrontContracts';
 import { publishedMenuBody } from '../logic/publishedMenu';
 import {
+  openDropTheme,
   PUBLISHED_CHECK_MS,
   readStorefrontCopy,
   saveStorefrontCopy,
@@ -300,5 +301,17 @@ describe('test mode (TEST-01)', () => {
     vi.stubGlobal('fetch', answer(false));
     renderHook(() => useStorefront(SHOP, null), { wrapper });
     await waitFor(() => expect(readTestCode()).toBeNull());
+  });
+});
+
+describe('openDropTheme (SITE-02)', () => {
+  it('uses an ended drop’s colors on its own page, and never on other pages', () => {
+    const theme = buildShopTheme(DEFAULT_ACCENT);
+    const data = storefrontDataSchema.parse({
+      ...olderSavedCopy,
+      pastDrops: [pastDropSchema.parse({ slug: 'fall-pies-2026', name: 'Fall pies', pickupDate: '2026-10-01', closesOn: '2026-09-30', photoUrl: '', theme })],
+    });
+    expect(openDropTheme(data, 'fall-pies-2026')).toEqual({ theme, closesOn: '2026-09-30' });
+    expect(openDropTheme(data)).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ import { notifications } from '@mantine/notifications';
 import { renderWithProviders } from '../../tests/renderWithProviders';
 import { fail, ok, sentRequests, stubShop } from '../../tests/fakeShop';
 import { buildShopTheme, DEFAULT_ACCENT } from '../logic/theme';
-import type { BoxItem, PublicDrop, PublicGood, StorefrontData } from '../logic/storefrontContracts';
+import { pastDropSchema, type BoxItem, type PublicDrop, type PublicGood, type StorefrontData } from '../logic/storefrontContracts';
 import { Storefront } from './Storefront';
 import { heroFacts } from './StoreHero';
 import { CartSheet } from './RequestSheets';
@@ -1958,27 +1958,45 @@ describe('Farmstand on the storefront (FS-03)', () => {
   it.each([
     ['light', undefined],
     ['dark', '#2255AA'],
-  ] as const)('says an ended drop has ended, with links to the open drop and the shop (SITE-02, %s mode)', async (colorScheme, accent) => {
+  ] as const)('shows an ended drop on the drop page, with its goods to look at but not order (SITE-02, %s mode)', async (colorScheme, accent) => {
     const data = standShop();
     data.drops = [{ ...openDrop(false), slug: 'holiday-pies-2026' }];
-    data.pastDrops = [{ slug: 'fall-pies-2026', name: 'Fall pies', pickupDate: '2026-10-01', photoUrl: 'https://example.com/fall.jpg' }];
-    show(data, { colorScheme, accent }, {}, '/drops/fall-pies-2026');
-    const ended = await screen.findByRole('region', { name: 'This drop has ended' });
-    expect(within(ended).getByText('Fall pies')).toBeInTheDocument();
-    expect(within(ended).getByText(/October 1/)).toBeInTheDocument();
-    expect(within(ended).getByRole('img', { name: 'Fall pies' })).toBeInTheDocument();
-    expect(within(ended).getByRole('link', { name: 'See Holiday pies' })).toHaveAttribute('href', '/drops/holiday-pies-2026');
-    expect(within(ended).getByRole('link', { name: 'Go to the shop' })).toHaveAttribute('href', '/');
+    data.pastDrops = [
+      pastDropSchema.parse({
+        slug: 'fall-pies-2026', name: 'Fall pies', pickupDate: '2026-10-01', photoUrl: 'https://example.com/fall.jpg',
+        goods: [good({ goodId: 'a1', name: 'Apple crumble pie', price: 2400 })],
+      }),
+    ];
+    const { container } = show(data, { colorScheme, accent }, {}, '/drops/fall-pies-2026');
+    const hero = await screen.findByRole('region', { name: 'Fall pies' });
+    expect(within(hero).getByRole('heading', { level: 1, name: 'Fall pies' })).toBeInTheDocument();
+    expect(within(hero).getByText('This drop has ended')).toBeInTheDocument();
+    expect(within(hero).getByText(/Pickup was .*October 1/)).toBeInTheDocument();
+    expect(container.querySelector('img[src="https://example.com/fall.jpg"]')).not.toBeNull();
+    expect(within(hero).getByRole('link', { name: 'See Holiday pies' })).toHaveAttribute('href', '/drops/holiday-pies-2026');
+    expect(within(hero).getByRole('link', { name: 'Go to the shop' })).toHaveAttribute('href', '/');
+    const menu = screen.getByRole('region', { name: 'Menu' });
+    expect(within(menu).getByText('Apple crumble pie')).toBeInTheDocument();
+    expect(within(menu).queryByRole('link')).toBeNull();
     expect(screen.queryByText('Pecan pie')).toBeNull();
     expect(screen.queryByRole('button', { name: /Add to order/ })).toBeNull();
+  });
+
+  it('still shows the drop page for an ended drop from an older menu copy without its goods (SITE-02)', async () => {
+    const data = standShop();
+    data.pastDrops = [pastDropSchema.parse({ slug: 'fall-pies-2026', name: 'Fall pies', pickupDate: '2026-10-01', photoUrl: '' })];
+    show(data, {}, {}, '/drops/fall-pies-2026');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Fall pies' })).toBeInTheDocument();
+    expect(screen.getByText('This drop has ended')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Menu' })).toBeNull();
   });
 
   it('waits for the fresh menu before deciding a drop address is unknown, when this device has an older copy (SITE-02)', async () => {
     saveStorefrontCopy(SHOP, standShop(), Date.now() - 60_000);
     const data = standShop();
-    data.pastDrops = [{ slug: 'holiday-drop-2026', name: 'Holiday Drop', pickupDate: '2026-12-23', photoUrl: '' }];
+    data.pastDrops = [pastDropSchema.parse({ slug: 'holiday-drop-2026', name: 'Holiday Drop', pickupDate: '2026-12-23', photoUrl: '' })];
     show(data, {}, {}, '/drops/holiday-drop-2026');
-    expect(await screen.findByRole('region', { name: 'This drop has ended' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Holiday Drop' })).toBeInTheDocument();
   });
 
   it('sends an unknown drop address to the home page (SITE-02)', async () => {
