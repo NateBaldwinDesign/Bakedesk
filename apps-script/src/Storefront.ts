@@ -45,6 +45,7 @@ import { readSettings, shopDisplayName, shopTheme, STOREFRONT_CACHE_KEY } from '
 import { listCategories, listFaq, listTags } from './SetupData';
 import { storefrontGallery } from './Gallery';
 import { storefrontReviews } from './Reviews';
+import { latestPosts } from './Blog';
 import { testModeFor } from './TestMode';
 
 /** The owner chose one minute, so edits typed straight into the Sheet show up soon (P5-T01). */
@@ -435,6 +436,7 @@ function buildStorefront(env: ShopEnv, test: boolean): StorefrontData {
     drops: shownDrops,
     farmstand,
     pastDrops: ended,
+    blogLatest: latestPosts(env),
     testMode: test,
   };
 }

@@ -1,0 +1,35 @@
+/**
+ * Readies a post's body for its page at build time (BLOG-03, D-230): cleans the HTML with DOMPurify, as the recipe
+ * preview does, and places the hidden ad spaces between top-level blocks (D-227). Runs in Node, with jsdom as the page.
+ */
+import createDOMPurify from 'dompurify';
+import { JSDOM } from 'jsdom';
+import { adSlotPositions } from '../src/blog/adSlots.ts';
+
+const PURIFY = {
+  FORBID_TAGS: ['style', 'font', 'script', 'form', 'input', 'button', 'iframe', 'object', 'embed'],
+  ADD_ATTR: ['target'],
+  FORBID_ATTR: ['style', 'class', 'id', 'color', 'face', 'bgcolor', 'background'],
+};
+
+/** An ad space: reserved at a fixed size, hidden until ads are switched on in Phase 5. */
+export const adSlotHtml = (number: number) => `<aside data-ad-slot="${number}" hidden aria-hidden="true"></aside>`;
+
+export function preparePostBody(html: string): string {
+  const { window } = new JSDOM('<!doctype html><body></body>');
+  const clean = createDOMPurify(window).sanitize(html, PURIFY);
+  const { document } = window;
+  document.body.innerHTML = clean;
+  // The post's title is the page's one h1, so any h1 in the body becomes an h2.
+  for (const heading of [...document.body.querySelectorAll('h1')]) {
+    const replacement = document.createElement('h2');
+    replacement.append(...heading.childNodes);
+    heading.replaceWith(replacement);
+  }
+  for (const image of document.body.querySelectorAll('img')) image.setAttribute('loading', 'lazy');
+  for (const link of document.body.querySelectorAll('a[target]')) link.setAttribute('rel', 'noopener');
+  const blocks = [...document.body.children];
+  const positions = adSlotPositions(blocks.map((block) => ({ tag: block.tagName.toLowerCase(), text: (block.textContent ?? '').trim().length })));
+  positions.forEach((index, number) => blocks[index]!.insertAdjacentHTML('afterend', adSlotHtml(number + 1)));
+  return document.body.innerHTML;
+}

@@ -1,5 +1,11 @@
 # Changelog
 
+## Shop script update (not needed yet): blog pages and newest posts (BLOG-03, D-230)
+
+- **The blog now has a page for every post, a page for each category, and an About page.** Each post's writing is cleaned of pasted formatting, and empty, hidden spaces are saved for ads later (no ads show).
+- **The landing page shows your 3 newest posts** under "From the blog", once you have posts.
+- Nothing to do yet: pages appear once you can write posts (BLOG-05) and we update the shop script then.
+
 ## Shop script update (not needed yet): blog posts and categories (BLOG-02, D-229)
 
 - **The shop can now store blog posts and categories.** Setup adds two tabs, **BlogCategories** (starting with Homesteading and Recipes) and **Posts**, backed up to your Sheet like everything else. Published posts are copied where the blog can read them.

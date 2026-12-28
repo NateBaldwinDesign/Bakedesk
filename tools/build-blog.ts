@@ -1,19 +1,22 @@
 /**
- * Builds the blog's front page into `dist/blog/index.html` after the site build (BLOG-01, D-227).
- * It reads the shop's published menu for the name, colors and hero, renders the page with the shop's own parts,
- * and copies the stylesheets and fonts beside it. Readers get plain HTML and CSS, plus the header's small script
- * from the site build so its display switches work (D-228). No Firestore.
+ * Builds the blog's pages into `dist/blog/` after the site build (BLOG-01, BLOG-03, D-227, D-230).
+ * It reads the shop's published menu for the name, colors and hero, and the blog's public copies (`blog/current` and
+ * one `blogPosts/{slug}` per post), cleans each post's writing, renders the pages with the shop's own parts,
+ * and copies the stylesheets and fonts beside them. Readers get plain HTML and CSS, plus the header's small script
+ * from the site build so its display switches work (D-228). Readers never call Firestore.
  * Run with `tsx tools/build-blog.ts` (part of `npm run build`).
  */
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { build } from 'vite';
 import { isFirebaseProjectId, publishedMenuUrl, readPublishedMenu } from '../src/logic/publishedMenu.ts';
 import { storefrontDataSchema, type StorefrontData } from '../src/logic/storefrontContracts.ts';
-import type { BlogBuild } from '../src/blog/render.tsx';
+import { BLOG_INDEX_PATH, blogCopyUrl, blogIndexSchema, blogPostPath, publicPostSchema, type BlogIndex } from '../src/logic/blogContracts.ts';
+import type { BlogBuild, BlogFile } from '../src/blog/render.tsx';
+import { preparePostBody } from './blogContent.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const ENTRY = 'src/blog/render.tsx';
@@ -34,6 +37,32 @@ export function parsePublishedMenu(raw: unknown): StorefrontData | null {
   if (!menu) return null;
   const parsed = storefrontDataSchema.safeParse(JSON.parse(menu.dataJson));
   return parsed.success ? parsed.data : null;
+}
+
+const NO_POSTS: BlogIndex = { categories: [], posts: [] };
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/** The blog's list from its public copy; none when there isn't a usable one yet (no posts published). */
+export function parseBlogIndex(raw: unknown): BlogIndex {
+  const copy = readPublishedMenu(raw);
+  if (!copy) return NO_POSTS;
+  const parsed = blogIndexSchema.safeParse(parseJson(copy.dataJson));
+  return parsed.success ? parsed.data : NO_POSTS;
+}
+
+/** One post's writing from its public copy, or null when it isn't a usable copy of that post. */
+export function parsePostBody(raw: unknown, slug: string): string | null {
+  const copy = readPublishedMenu(raw);
+  if (!copy) return null;
+  const parsed = publicPostSchema.safeParse(parseJson(copy.dataJson));
+  return parsed.success && parsed.data.slug === slug ? parsed.data.body : null;
 }
 
 /** Bundles the render module for Node; its CSS and fonts come out under `assets/`. */
@@ -101,7 +130,40 @@ async function fetchMenu(projectId: string): Promise<StorefrontData | null> {
   return parsePublishedMenu(await response.json());
 }
 
-export async function buildBlog({ siteDir, data, year }: { siteDir: string; data: StorefrontData; year: number }) {
+async function readCopy(projectId: string, path: string): Promise<unknown> {
+  const response = await fetch(blogCopyUrl(projectId, path));
+  return response.ok ? response.json() : null;
+}
+
+/**
+ * The blog's list and each post's cleaned writing. Nothing here may stop the deploy: a missing list means no posts
+ * yet, and a post whose writing can't be read is left out until the next deploy.
+ */
+async function fetchBlog(projectId: string): Promise<{ index: BlogIndex; bodies: Map<string, string> }> {
+  const index = parseBlogIndex(await readCopy(projectId, BLOG_INDEX_PATH).catch(() => null));
+  const bodies = new Map<string, string>();
+  for (const post of index.posts) {
+    const raw = await readCopy(projectId, blogPostPath(post.slug)).catch(() => null);
+    const body = parsePostBody(raw, post.slug);
+    if (body === null) console.warn(`Blog post skipped: the writing for "${post.slug}" could not be read.`);
+    else bodies.set(post.slug, preparePostBody(body));
+  }
+  return { index, bodies };
+}
+
+export async function buildBlog({
+  siteDir,
+  data,
+  year,
+  index = NO_POSTS,
+  bodies = new Map(),
+}: {
+  siteDir: string;
+  data: StorefrontData;
+  year: number;
+  index?: BlogIndex;
+  bodies?: ReadonlyMap<string, string>;
+}): Promise<BlogFile[]> {
   const config = JSON.parse(await readFile(join(root, 'site.config.json'), 'utf8')) as {
     shopOrigin: string;
     landingHosts: string[];
@@ -109,20 +171,22 @@ export async function buildBlog({ siteDir, data, year }: { siteDir: string; data
   const work = await mkdtemp(join(tmpdir(), 'bakedesk-blog-'));
   try {
     const { entry, styles } = await bundleRenderer(work);
-    const { renderBlogHome } = (await import(pathToFileURL(entry).href)) as {
-      renderBlogHome: (build: BlogBuild) => string;
+    const { renderBlogPages } = (await import(pathToFileURL(entry).href)) as {
+      renderBlogPages: (build: BlogBuild & { index: BlogIndex; bodies: ReadonlyMap<string, string> }) => BlogFile[];
     };
     const script = await bundleHeaderScript(siteDir);
-    const html = renderBlogHome({ data, year, styles, script, ...blogOrigins(config) });
-    await mkdir(join(siteDir, 'blog'), { recursive: true });
-    await writeFile(join(siteDir, 'blog/index.html'), html);
+    const files = renderBlogPages({ data, year, styles, script, index, bodies, ...blogOrigins(config) });
+    for (const file of files) {
+      await mkdir(dirname(join(siteDir, file.path)), { recursive: true });
+      await writeFile(join(siteDir, file.path), file.html);
+    }
     // Only stylesheets and fonts go to the site; the Node bundle stays behind.
     const assets = await readdir(join(work, 'assets')).catch(() => []);
     await mkdir(join(siteDir, 'assets'), { recursive: true });
     for (const file of assets.filter((name) => !name.endsWith('.js'))) {
       await cp(join(work, 'assets', file), join(siteDir, 'assets', file));
     }
-    return html;
+    return files;
   } finally {
     await rm(work, { recursive: true, force: true });
   }
@@ -131,17 +195,18 @@ export async function buildBlog({ siteDir, data, year }: { siteDir: string; data
 async function main() {
   const projectId = process.env.VITE_FIREBASE_PROJECT_ID?.trim() ?? '';
   if (!isFirebaseProjectId(projectId)) {
-    console.log('Blog page skipped: no Firebase project is set (FIREBASE_PROJECT_ID).');
+    console.log('Blog skipped: no Firebase project is set (FIREBASE_PROJECT_ID).');
     return;
   }
   const data = await fetchMenu(projectId).catch(() => null);
   // A missing menu must never stop the shop from deploying; the blog page just waits for the next deploy.
   if (!data) {
-    console.warn('Blog page skipped: the published menu could not be read.');
+    console.warn('Blog skipped: the published menu could not be read.');
     return;
   }
-  await buildBlog({ siteDir: join(root, 'dist'), data, year: new Date().getFullYear() });
-  console.log('Blog page built: dist/blog/index.html');
+  const { index, bodies } = await fetchBlog(projectId);
+  const files = await buildBlog({ siteDir: join(root, 'dist'), data, year: new Date().getFullYear(), index, bodies });
+  console.log(`Blog built: ${files.length} pages in dist/blog/`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main();

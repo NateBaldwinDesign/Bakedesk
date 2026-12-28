@@ -13,13 +13,22 @@ import {
   type PostRecord,
   type PublicPost,
 } from '../../src/logic/blogContracts';
+import { dateInTimezone } from '../../src/logic/availability';
+import type { LatestPost } from '../../src/logic/storefrontContracts';
 import { photoUrlFor } from '../../src/logic/drive';
 import { intCell, textCell } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
+import { clearStorefrontCache } from './Settings';
 import type { DocWrite } from './FirestoreTabs';
 import { appendRow, logSkipped, newId, parsePayload, readTable, updateRow } from './Table';
 
 const stamp = (env: ShopEnv) => env.now().toISOString();
+
+/** The shop-time day of a saved time, or blank when there isn't a usable one. */
+function localDay(at: string, timezone: string): string {
+  const time = new Date(at);
+  return at && !Number.isNaN(time.getTime()) ? dateInTimezone(time, timezone) : '';
+}
 
 /** The categories setup adds the first time it makes the tab (owner's choice, 2026-12-28). */
 export const STARTER_BLOG_CATEGORIES = ['Homesteading', 'Recipes'] as const;
@@ -125,6 +134,8 @@ export function savePost(payload: unknown, env: ShopEnv): BlogListData {
     else appendRow(env, 'Posts', { ...values, post_id: postId, cover_file_id: '', created_at: stamp(env) });
     after = readPosts(env).find((p) => p.postId === postId);
   });
+  // The landing page shows the newest posts, so its menu is rebuilt (BLOG-03).
+  clearStorefrontCache(env);
   if (after) publishBlogCopies(env, before, after);
   return listBlog(env);
 }
@@ -148,12 +159,13 @@ export function saveBlogCategory(payload: unknown, env: ShopEnv): BlogListData {
       appendRow(env, 'BlogCategories', { ...values, blog_category_id: newId(env, 'bcat'), sort, created_at: stamp(env) });
     }
   });
+  clearStorefrontCache(env);
   publishBlogCopies(env);
   return listBlog(env);
 }
 
 /** The public list: published posts newest first, with only what readers see. */
-export function blogIndex(posts: readonly PostRecord[], categories: readonly BlogCategoryRecord[]): BlogIndex {
+export function blogIndex(posts: readonly PostRecord[], categories: readonly BlogCategoryRecord[], timezone: string): BlogIndex {
   const slugOf = new Map(categories.map((c) => [c.blogCategoryId, c.slug]));
   return {
     categories: categories.map((c) => ({ slug: c.slug, name: c.name, description: c.description })),
@@ -168,9 +180,28 @@ export function blogIndex(posts: readonly PostRecord[], categories: readonly Blo
         coverUrl: photoUrlFor(p.coverFileId),
         coverAlt: p.coverAlt,
         publishedAt: p.publishedAt,
+        publishedOn: localDay(p.publishedAt, timezone),
         updatedAt: p.updatedAt,
       })),
   };
+}
+
+/** How many of the newest posts the landing page shows (BLOG-03). */
+export const LATEST_POSTS = 3;
+
+/** The newest published posts for the landing page; none until the blog's tabs exist (BLOG-03). */
+export function latestPosts(env: ShopEnv): LatestPost[] {
+  let index: BlogIndex;
+  try {
+    index = blogIndex(readPosts(env), readCategories(env), env.timezone());
+  } catch (error) {
+    // A shop that hasn't run setup since the blog arrived has no blog tabs yet; its menu still works.
+    if (error instanceof ShopError) return [];
+    throw error;
+  }
+  return index.posts
+    .slice(0, LATEST_POSTS)
+    .map(({ slug, title, excerpt, coverUrl, coverAlt, publishedOn }) => ({ slug, title, excerpt, coverUrl, coverAlt, publishedOn }));
 }
 
 /**
@@ -182,7 +213,7 @@ function publishBlogCopies(env: ShopEnv, before?: PostRecord, after?: PostRecord
     const store = env.firestore();
     if (!store) return;
     const at = stamp(env);
-    const writes: DocWrite[] = [{ kind: 'set', path: BLOG_INDEX_PATH, data: { data: JSON.stringify(blogIndex(readPosts(env), readCategories(env))), publishedAt: at } }];
+    const writes: DocWrite[] = [{ kind: 'set', path: BLOG_INDEX_PATH, data: { data: JSON.stringify(blogIndex(readPosts(env), readCategories(env), env.timezone())), publishedAt: at } }];
     if (after?.status === 'published') {
       const copy: PublicPost = { slug: after.slug, body: after.body, updatedAt: after.updatedAt };
       writes.push({ kind: 'set', path: blogPostPath(after.slug), data: { data: JSON.stringify(copy), publishedAt: at } });

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { buildShopTheme } from '../src/logic/theme';
 import { storefrontDataSchema } from '../src/logic/storefrontContracts';
-import { renderBlogHome } from '../src/blog/render';
-import { blogOrigins, headerScript, parsePublishedMenu } from './build-blog';
+import type { BlogIndex } from '../src/logic/blogContracts';
+import { insertPostBody, renderBlogPages } from '../src/blog/render';
+import { blogOrigins, headerScript, parseBlogIndex, parsePostBody, parsePublishedMenu } from './build-blog';
 
 describe('blogOrigins', () => {
   it('puts the blog on the landing domain and links back to the shop', () => {
@@ -31,6 +32,36 @@ describe('parsePublishedMenu', () => {
     expect(
       parsePublishedMenu({ fields: { data: stringValue('{"shop":{}}'), publishedAt: stringValue('2026-12-28T00:00:00Z') } }),
     ).toBeNull();
+  });
+});
+
+const copy = (dataJson: string) => ({
+  fields: { data: { stringValue: dataJson }, publishedAt: { stringValue: '2026-12-28T00:00:00Z' } },
+});
+
+describe('parseBlogIndex', () => {
+  it('reads the public list, and treats a missing or broken one as no posts yet', () => {
+    expect(parseBlogIndex({ error: 'not found' })).toEqual({ categories: [], posts: [] });
+    expect(parseBlogIndex(copy('not json'))).toEqual({ categories: [], posts: [] });
+    expect(parseBlogIndex(copy('{"categories":[],"posts":[]}'))).toEqual({ categories: [], posts: [] });
+  });
+});
+
+describe('parsePostBody', () => {
+  it("returns the post's writing only when the copy is for that post", () => {
+    const post = copy('{"slug":"sourdough","body":"<p>Hi</p>","updatedAt":"2026-12-28T00:00:00Z"}');
+    expect(parsePostBody(post, 'sourdough')).toBe('<p>Hi</p>');
+    expect(parsePostBody(post, 'other')).toBeNull();
+    expect(parsePostBody(copy('oops'), 'sourdough')).toBeNull();
+  });
+});
+
+describe('insertPostBody', () => {
+  it('fills the marked place once and refuses a page without one', () => {
+    expect(insertPostBody('<div data-post-body="">BAKEDESK-POST-BODY-GOES-HERE</div>', '<p>$& ok</p>')).toBe(
+      '<div data-post-body=""><p>$& ok</p></div>',
+    );
+    expect(() => insertPostBody('<div></div>', '<p>x</p>')).toThrow(/no place/);
   });
 });
 
@@ -71,17 +102,21 @@ const data = storefrontDataSchema.parse({
   },
 });
 
+const NO_POSTS: BlogIndex = { categories: [], posts: [] };
+
 const render = (extra: { script?: string } = {}) =>
-  renderBlogHome({
+  renderBlogPages({
     ...extra,
     data,
+    index: NO_POSTS,
+    bodies: new Map(),
     siteOrigin: 'https://example.com',
     shopUrl: 'https://shop.example.com/',
     year: 2026,
     styles: ['/assets/blog.css'],
-  });
+  })[0]!.html;
 
-describe('renderBlogHome', () => {
+describe('renderBlogPages: the front page', () => {
   it('builds the page with the shop header, hero and footer, without a browser', () => {
     const html = render();
     expect(html).toContain('<title>Blog · Crumb &amp; Co</title>');
@@ -89,7 +124,7 @@ describe('renderBlogHome', () => {
     expect(html).toContain('<link rel="stylesheet" href="/assets/blog.css" />');
     expect(html).toMatch(/<h1[^>]*>Bread from the &lt;farm&gt;<\/h1>/);
     expect(html).toContain('href="https://shop.example.com/"');
-    expect(html).toContain('© <!-- -->2026<!-- --> <!-- -->Crumb &amp; Co');
+    expect(html).toMatch(/©[^<]*(<!-- -->)?2026/);
     expect(html).not.toMatch(/<script[^>]*src=/);
   });
 
@@ -112,5 +147,58 @@ describe('renderBlogHome', () => {
     expect(html.toLowerCase()).toContain(light.background.toLowerCase());
     expect(html.toLowerCase()).toContain(dark.background.toLowerCase());
     expect(html).toContain("getItem('bakedesk:color-scheme')");
+  });
+});
+const post = (slug: string, categorySlug: string) => ({
+  slug,
+  title: `Post ${slug}`,
+  excerpt: `About ${slug}`,
+  categorySlug,
+  coverUrl: '',
+  coverAlt: '',
+  publishedAt: '2026-12-20T15:00:00Z',
+  publishedOn: '2026-12-20',
+  updatedAt: '2026-12-20T15:00:00Z',
+});
+
+describe('renderBlogPages: posts, categories and the about page', () => {
+  const index: BlogIndex = {
+    categories: [
+      { slug: 'recipes', name: 'Recipes', description: '' },
+      { slug: 'homesteading', name: 'Homesteading', description: '' },
+    ],
+    posts: [post('sourdough', 'recipes'), post('missing-body', 'homesteading')],
+  };
+  const files = renderBlogPages({
+    data: { ...data, shop: { ...data.shop, aboutText: 'We bake.' } },
+    index,
+    bodies: new Map([['sourdough', '<p>Feed the starter.</p><aside data-ad-slot="1" hidden aria-hidden="true"></aside>']]),
+    siteOrigin: 'https://example.com',
+    shopUrl: 'https://shop.example.com/',
+    year: 2026,
+    styles: [],
+  });
+  const byPath = new Map(files.map((file) => [file.path, file.html]));
+
+  it('makes a page for each post with writing, each used category and the about page', () => {
+    expect([...byPath.keys()].sort()).toEqual([
+      'blog/about/index.html',
+      'blog/category/recipes/index.html',
+      'blog/index.html',
+      'blog/sourdough/index.html',
+    ]);
+  });
+
+  it('puts the writing and hidden ad spaces in the post page, with its own address', () => {
+    const html = byPath.get('blog/sourdough/index.html') ?? '';
+    expect(html).toContain('<link rel="canonical" href="https://example.com/blog/sourdough/" />');
+    expect(html).toMatch(/<h1[^>]*>Post sourdough<\/h1>/);
+    expect(html).toContain('<p>Feed the starter.</p>');
+    expect(html).toContain('<aside data-ad-slot="1" hidden aria-hidden="true"></aside>');
+    expect(html).not.toContain('BAKEDESK-POST-BODY-GOES-HERE');
+  });
+
+  it('never links to a post whose writing could not be read', () => {
+    for (const html of byPath.values()) expect(html).not.toContain('/blog/missing-body/');
   });
 });

@@ -92,6 +92,8 @@ export const postSummarySchema = z.object({
   coverUrl: z.string(),
   coverAlt: z.string(),
   publishedAt: z.string(),
+  /** The day it was first published in the shop's timezone, YYYY-MM-DD (BLOG-03); blank in copies made before. */
+  publishedOn: z.string().default(''),
   updatedAt: z.string(),
 });
 export type PostSummary = z.infer<typeof postSummarySchema>;

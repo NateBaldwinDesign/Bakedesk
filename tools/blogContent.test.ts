@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { preparePostBody } from './blogContent';
+
+const paragraph = (words: number) => `<p>${'Flour water salt. '.repeat(words)}</p>`;
+
+describe('preparePostBody', () => {
+  it('removes scripts, styles and pasted formatting, and keeps one h1 per page', () => {
+    const html = preparePostBody(
+      '<h1 style="color:red" class="x">Bread</h1><script>alert(1)</script><p onclick="x()">Hi <font color="red">there</font></p><iframe src="https://x.test"></iframe>',
+    );
+    expect(html).not.toMatch(/<h1|script|style=|class=|onclick|<font|iframe/);
+    expect(html).toContain('<h2>Bread</h2>');
+  });
+
+  it('loads pictures lazily and keeps new-tab links from reaching back', () => {
+    const html = preparePostBody('<p><img src="https://x.test/a.jpg" alt="Loaf"><a href="https://x.test" target="_blank">x</a></p>');
+    expect(html).toContain('loading="lazy"');
+    expect(html).toContain('rel="noopener"');
+  });
+
+  it('adds hidden ad spaces to a long post, with one at the end', () => {
+    const html = preparePostBody(Array.from({ length: 12 }, () => paragraph(40)).join(''));
+    const slots = html.match(/<aside data-ad-slot="\d" hidden="" aria-hidden="true"><\/aside>|<aside data-ad-slot="\d" hidden aria-hidden="true"><\/aside>/g) ?? [];
+    expect(slots.length).toBeGreaterThan(1);
+    expect(slots.length).toBeLessThanOrEqual(4);
+    expect(html.trimEnd().endsWith('</aside>')).toBe(true);
+  });
+
+  it('adds no ad spaces to a short post', () => {
+    expect(preparePostBody(paragraph(10))).not.toContain('data-ad-slot');
+  });
+});

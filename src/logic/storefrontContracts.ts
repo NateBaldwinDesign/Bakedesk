@@ -221,6 +221,20 @@ export const publicFarmstandSchema = z.object({
 });
 export type PublicFarmstand = z.infer<typeof publicFarmstandSchema>;
 
+/**
+ * One of the newest blog posts on the landing page (BLOG-03). Kept here, not in `blogContracts`, so the storefront
+ * and invoice pages don't carry the blog's other rules.
+ */
+export const latestPostSchema = z.object({
+  slug: z.string(),
+  title: z.string(),
+  excerpt: z.string(),
+  coverUrl: z.string(),
+  coverAlt: z.string(),
+  publishedOn: z.string(),
+});
+export type LatestPost = z.infer<typeof latestPostSchema>;
+
 export const storefrontDataSchema = z.object({
   shop: z.object({
     name: z.string(),
@@ -280,6 +294,8 @@ export const storefrontDataSchema = z.object({
   farmstand: publicFarmstandSchema.nullable().default(null),
   /** Drops that have ended, newest first, so an old drop page can say it has ended (SITE-02). Missing from older shop scripts. */
   pastDrops: z.array(pastDropSchema).optional(),
+  /** The newest blog posts, for the landing page (BLOG-03). Missing from older shop scripts. */
+  blogLatest: z.array(latestPostSchema).optional(),
   /** True only when the shop script accepted the test link's code (TEST-01). Older scripts and the published copy say false. */
   testMode: z.boolean().optional(),
 });

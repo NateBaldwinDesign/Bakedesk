@@ -132,3 +132,32 @@ describe('blog.* (BLOG-02)', () => {
     expect(save({ title: 'Offline', body: '<p>Hi.</p>', status: 'published' }).posts).toHaveLength(1);
   });
 });
+
+describe('newest posts and post days (BLOG-03)', () => {
+  const publish = (save: (post: Record<string, unknown>) => unknown, title: string) =>
+    save({ title, body: '<p>Words.</p>', status: 'published', excerpt: `${title} excerpt` });
+
+  it("dates each post by the shop's own day, not the UTC day", async () => {
+    const { env, save, index } = await blog();
+    // 03:00 UTC on Dec 29 is still Dec 28 in Denver.
+    env.clock.now = new Date('2026-12-29T03:00:00Z');
+    publish(save, 'Late night loaf');
+    expect(index()!.posts[0]).toMatchObject({ slug: 'late-night-loaf', publishedOn: '2026-12-28' });
+  });
+
+  it('shows the three newest published posts in the storefront data, and refreshes it on save', async () => {
+    const { env, call, save } = await blog();
+    const storefront = () => {
+      const reply = call('storefront.get');
+      if (!reply.ok) throw new Error(reply.error.message);
+      return (reply.data as { blogLatest?: { slug: string }[] }).blogLatest ?? [];
+    };
+    expect(storefront()).toEqual([]);
+    for (const [day, title] of [['01', 'One'], ['02', 'Two'], ['03', 'Three'], ['04', 'Four']] as const) {
+      env.clock.now = new Date(`2026-12-${day}T18:00:00Z`);
+      publish(save, title);
+    }
+    save({ title: 'Secret draft', body: '<p>Shh.</p>' });
+    expect(storefront().map((post) => post.slug)).toEqual(['four', 'three', 'two']);
+  });
+});

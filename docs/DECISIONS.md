@@ -1999,3 +1999,15 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - Limits: title 150 characters, summary 300, body 45,000 (fits one Sheet cell of 50,000 for the backup), address 80 (lowercase letters, numbers and dashes, unique; made from the title when blank). A post needs some writing before it can be published. The body is HTML and is cleaned again when the blog is built (BLOG-03).
 - **Cost:** $0. No new package. The shop script update can wait and go out with BLOG-05 or BLOG-06.
 - **Date:** 2026-12-28
+
+## D-230: Blog pages, ad spaces and newest posts (BLOG-03)
+- **Context:** D-227 asked for post, category and author pages built at deploy time, hidden ad spaces placed to balance earnings and reading, and the newest posts on the landing page, without new packages or a new address for the browser to call.
+- **Decision:**
+  - **Pages:** `/blog/`, `/blog/{post}/`, `/blog/category/{slug}/` (only categories that have posts) and `/blog/about/` (only when the shop has About words). A post whose writing can't be read at build time is left out everywhere, so no link points to a missing page. A missing or broken `blog/current` means "no posts yet"; it never stops the deploy.
+  - **Post writing** is cleaned at build time with DOMPurify (already installed) on a jsdom window: no scripts, styles, forms, frames or pasted fonts, classes or colors; an `h1` becomes `h2` (one h1 per page); pictures load lazily; new-tab links get `rel="noopener"`. Because lint allows `dangerouslySetInnerHTML` only in `RecipePreview`, the page is rendered with a marker in the post's place and the cleaned writing replaces the marker in the finished HTML, once, inside the post's own element.
+  - **Ad spaces** (`src/blog/adSlots.ts`): at most 4 per post; the first after about 400 characters of intro; then at least about 3,000 characters (about 3 phone screens) apart; none in the last 1,000 characters except the end space; never right after a heading or right before a list (ingredients and steps stay whole). Posts under 1,000 characters get none; under 2,000, only the end space. Each space is an empty `<aside data-ad-slot hidden aria-hidden="true">` with a fixed reserved height for when ads are switched on (Phase 5), so nothing jumps.
+  - **Post days:** the shop script adds `publishedOn`, the day in the shop's time zone, to each post in `blog/current`, because the blog build doesn't know the shop's time zone.
+  - **Newest posts:** the 3 newest published posts ride in the published menu data (`blogLatest`), so the landing page needs no new fetch address. Saving a post or category clears the menu cache so the landing page updates. The small `latestPostSchema` lives in `storefrontContracts.ts` so the invoice page stays under its 230 KB limit.
+  - `Band` moved to `src/storefront/Band.tsx` so blog pages don't load the whole storefront file. `tools/jsdom.d.ts` is a tiny local type file for jsdom (no `@types/jsdom` package added).
+- **Cost:** $0. No new package.
+- **Date:** 2026-12-28

@@ -47,13 +47,17 @@ import { TestModeNotice } from './TestModeNotice';
 import { jumpTo, NAV_TARGET, StoreHeader } from './StoreHeader';
 import { brandOf } from '../components/ShopBrand';
 import { StoreHero } from './StoreHero';
+import { PostCard } from './PostCard';
 import { useShopIcon } from '../components/useShopIcon';
 import classes from './Storefront.module.css';
 import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
 import { usePreloadStorefrontCode } from './usePreloadStorefrontCode';
 import { BakeryLoader, StorefrontLoader } from '../components/BakeryLoader';
 import { useFarmstandOpen } from './useFarmstandOpen';
-import { DecorSides, decorSides, SectionIcon, Separator, useDecorParallax, type DecorKey } from './decor';
+import { Band } from './Band';
+import { DecorSides, decorSides, SectionIcon, useDecorParallax, type DecorKey } from './decor';
+
+export { Band };
 
 const GoodSheet = lazy(() => import('./GoodSheet').then((module) => ({ default: module.GoodSheet })));
 const FarmstandBody = lazy(() => import('./Farmstand'));
@@ -70,6 +74,7 @@ const SECTION_IDS = {
   gallery: 'gallery',
   faq: 'faq',
   contact: 'contact',
+  blog: 'blog',
 } as const;
 
 /**
@@ -111,33 +116,6 @@ function Section({
       )}
       {children}
     </Stack>
-  );
-}
-
-/**
- * A full-width stripe of the page (D-076). Its background can fill the screen; its content stays within the
- * storefront's inner width. `raised` gives it the slightly different surface tone used to set it apart. `separator`
- * opens it with the wheat separator, spaced evenly above and below (SF-C2-01).
- */
-export function Band({
-  children,
-  raised = false,
-  separator = false,
-  component = 'div',
-}: {
-  children: ReactNode;
-  raised?: boolean;
-  separator?: boolean;
-  component?: 'div' | 'footer';
-}) {
-  const Tag = component;
-  return (
-    <Tag className={classes.band} data-raised={raised || undefined} data-separator={separator || undefined}>
-      <div className={classes.inner}>
-        {separator && <Separator />}
-        {children}
-      </div>
-    </Tag>
   );
 }
 
@@ -368,6 +346,24 @@ function MenuPreview({
       <Group>
         <Button component={Link} to={menuTo} variant="light">
           See everything
+        </Button>
+      </Group>
+    </Section>
+  );
+}
+
+/** The newest blog posts on the landing page (BLOG-03); the blog lives on this same domain, so links stay relative. */
+function LatestPosts({ posts }: { posts: NonNullable<StorefrontData['blogLatest']> }) {
+  return (
+    <Section id={SECTION_IDS.blog} title="From the blog" eyebrow="Stories and recipes">
+      <Box className={classes.goodGrid}>
+        {posts.map((post) => (
+          <PostCard key={post.slug} post={post} />
+        ))}
+      </Box>
+      <Group>
+        <Button component="a" href="/blog/" variant="light">
+          Read the blog
         </Button>
       </Group>
     </Section>
@@ -828,9 +824,11 @@ export function Storefront({
     if (upcomingDrop) landingDecor.add('drop');
     if (hasAbout) landingDecor.add('about');
     if (hasGallery) landingDecor.add('gallery');
+    const latest = data.blogLatest ?? [];
     const landingJumps = [
       { id: SECTION_IDS.drop, label: 'Coming soon', show: upcomingDrop !== undefined },
       { id: SECTION_IDS.menu, label: 'Menu', show: preview.length > 0 },
+      { id: SECTION_IDS.blog, label: 'Blog', show: latest.length > 0 },
       { id: SECTION_IDS.about, label: 'About', show: hasAbout },
     ].filter((jump) => jump.show);
     const landingBands = [
@@ -844,6 +842,7 @@ export function Storefront({
       preview.length > 0 && (
         <MenuPreview key="menu" goods={preview} categories={data.categories} actions={actions} menuTo={`${shopOrigin}/`} />
       ),
+      latest.length > 0 && <LatestPosts key="blog" posts={latest} />,
       hasAbout && <AboutSection key="about" shop={shop} />,
       hasGallery && <Gallery key="gallery" photos={data.gallery} />,
     ].filter((section) => section !== false);

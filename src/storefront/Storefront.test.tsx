@@ -2184,6 +2184,30 @@ describe('Landing page (SITE-04)', () => {
     expect(leaveFor).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('shows the newest blog posts with links to them, and hides the section without posts (%s mode)', async (colorScheme, accent) => {
+    const data = landingShop();
+    data.blogLatest = [
+      { slug: 'pie-crust', title: 'Pie crust', excerpt: LONG, coverUrl: 'https://example.com/pie.jpg', coverAlt: 'A pie', publishedOn: '2026-12-20' },
+      { slug: 'goat-notes', title: 'Goat notes', excerpt: '', coverUrl: '', coverAlt: '', publishedOn: '' },
+    ];
+    show(data, { colorScheme, accent }, {}, '/landing');
+    const blog = await screen.findByRole('region', { name: 'From the blog' });
+    expect(within(blog).getByRole('link', { name: /Pie crust/ })).toHaveAttribute('href', '/blog/pie-crust/');
+    expect(within(blog).getByText('December 20, 2026')).toBeInTheDocument();
+    expect(within(blog).getByRole('img', { name: 'A pie' })).toBeInTheDocument();
+    expect(within(blog).getByRole('link', { name: /Goat notes/ })).toHaveAttribute('href', '/blog/goat-notes/');
+    expect(within(blog).getByRole('link', { name: 'Read the blog' })).toHaveAttribute('href', '/blog/');
+  });
+
+  it('leaves out the blog section until there are posts', async () => {
+    show(landingShop(), {}, {}, '/landing');
+    expect(await screen.findByRole('region', { name: 'Menu' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'From the blog' })).toBeNull();
+  });
+
   it('leaves out the menu when the shop has no goods', async () => {
     show(emptyShop(), {}, {}, '/landing');
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
