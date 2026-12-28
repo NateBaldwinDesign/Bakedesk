@@ -3,15 +3,17 @@
  * No JavaScript runs here, so nothing may depend on clicks or effects: links are plain links. The hero, bands, cards
  * and footer are the shop's own, so the blog looks like the same site. The header is separate (`BlogHeader`, D-228).
  */
-import { Anchor, AspectRatio, Box, Group, Image, Stack, Text, Title, Typography } from '@mantine/core';
+import { Anchor, AspectRatio, Avatar, Box, Breadcrumbs, Button, Group, Image, List, Paper, Stack, Text, Title, Typography } from '@mantine/core';
+import { IconBrandFacebook, IconBrandPinterest, IconMail } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import type { BlogIndex, PostSummary } from '../logic/blogContracts';
 import type { StorefrontData } from '../logic/storefrontContracts';
-import { PostCard, PostDate, postDay } from '../storefront/PostCard';
+import { dayLabel, PostCard, postDay } from '../storefront/PostCard';
 import { Band } from '../storefront/Band';
 import { StoreHero } from '../storefront/StoreHero';
 import classes from '../storefront/Storefront.module.css';
 import blog from './Blog.module.css';
+import { CONTENTS_MIN_HEADINGS, relatedPosts, shareLinks, shortBio, updatedDay, type PostHeading } from './postParts';
 
 /** What every blog page knows about the site. */
 export interface BlogSiteProps {
@@ -143,39 +145,161 @@ export function BlogCategoryPage({ site, index, slug }: { site: BlogSiteProps; i
   );
 }
 
-export function BlogPostPage({ site, index, post }: { site: BlogSiteProps; index: BlogIndex; post: PostSummary }) {
+const SHARE_ICONS = { Pinterest: IconBrandPinterest, Facebook: IconBrandFacebook, Email: IconMail } as const;
+
+/** Where the post sits: Blog, then its category. Google gets the same trail as structured data. */
+function PostBreadcrumbs({ category }: { category?: BlogIndex['categories'][number] }) {
+  return (
+    <nav aria-label="Breadcrumb">
+      <Breadcrumbs separator="›" separatorMargin={6}>
+        <Anchor href="/blog/" size="sm">
+          Blog
+        </Anchor>
+        {category && (
+          <Anchor href={categoryHref(category.slug)} size="sm">
+            {category.name}
+          </Anchor>
+        )}
+      </Breadcrumbs>
+    </nav>
+  );
+}
+
+/** "By Annathan Farms · December 1, 2026 · Updated December 20, 2026". */
+function Byline({ site, post }: { site: BlogSiteProps; post: PostSummary }) {
+  const day = postDay(post);
+  const updated = updatedDay(post, day);
+  const name = site.data.shop.name;
+  return (
+    <Text size="sm" c="dimmed" className={classes.wrap}>
+      By {site.hasAbout ? <Anchor href={BLOG_ABOUT_PATH} inherit>{name}</Anchor> : name}
+      {day && (
+        <>
+          {' · '}
+          <time dateTime={day}>{dayLabel(day)}</time>
+        </>
+      )}
+      {updated && (
+        <>
+          {' · Updated '}
+          <time dateTime={updated}>{dayLabel(updated)}</time>
+        </>
+      )}
+    </Text>
+  );
+}
+
+/** Links to the post's main headings, for long guides; shown only when there are enough of them. */
+function Contents({ headings }: { headings: readonly PostHeading[] }) {
+  if (headings.length < CONTENTS_MIN_HEADINGS) return null;
+  return (
+    <Box component="nav" aria-labelledby="post-contents" className={blog.contents}>
+      <Title order={2} size="h4" id="post-contents">
+        In this post
+      </Title>
+      <List type="ordered" spacing="xs" mt="sm">
+        {headings.map((heading) => (
+          <List.Item key={heading.id}>
+            <Anchor href={`#${heading.id}`} className={classes.wrap}>
+              {heading.text}
+            </Anchor>
+          </List.Item>
+        ))}
+      </List>
+    </Box>
+  );
+}
+
+function ShareRow({ url, post }: { url: string; post: PostSummary }) {
+  return (
+    <Group gap="sm" wrap="wrap">
+      <Text fw={600}>Share</Text>
+      {shareLinks(url, post.title, post.coverUrl).map((link) => {
+        const Icon = SHARE_ICONS[link.name];
+        return (
+          <Button
+            key={link.name}
+            component="a"
+            href={link.href}
+            variant="default"
+            leftSection={<Icon size={18} aria-hidden />}
+            {...(link.name === 'Email' ? {} : { target: '_blank', rel: 'noopener' })}
+          >
+            {link.name}
+          </Button>
+        );
+      })}
+    </Group>
+  );
+}
+
+function AuthorBox({ site }: { site: BlogSiteProps }) {
+  if (!site.hasAbout) return null;
+  const { shop } = site.data;
+  return (
+    <Paper withBorder radius="lg" p="lg">
+      <Group align="flex-start" wrap="nowrap" gap="md">
+        {shop.aboutImageUrl && <Avatar src={shop.aboutImageUrl} alt="" size="lg" />}
+        <Stack gap="xs">
+          <Text fw={600} className={classes.wrap}>
+            Written by {shop.name}
+          </Text>
+          <Text className={classes.wrap}>{shortBio(shop.aboutText)}</Text>
+          <Anchor href={BLOG_ABOUT_PATH}>More about us</Anchor>
+        </Stack>
+      </Group>
+    </Paper>
+  );
+}
+
+export interface BlogPostPageProps {
+  site: BlogSiteProps;
+  index: BlogIndex;
+  post: PostSummary;
+  /** The post's full address, for the share links. */
+  url: string;
+  /** The post's main headings, for the table of contents (BLOG-08). */
+  headings: readonly PostHeading[];
+}
+
+export function BlogPostPage({ site, index, post, url, headings }: BlogPostPageProps) {
   const category = index.categories.find((item) => item.slug === post.categorySlug);
+  const related = relatedPosts(index, post);
   return (
     <BlogPage site={site}>
       <Band>
-        <Stack component="article" gap="lg" className={classes.readable} mx="auto">
+        <Stack component="article" gap="lg" className={blog.article} mx="auto">
           <Stack gap="xs">
-            {category && (
-              <Anchor href={categoryHref(category.slug)} fw={600}>
-                {category.name}
-              </Anchor>
-            )}
+            <PostBreadcrumbs category={category} />
             <Title order={1} className={classes.wrap}>
               {post.title}
             </Title>
-            <PostDate day={postDay(post)} />
+            <Byline site={site} post={post} />
           </Stack>
           {post.coverUrl && (
             <AspectRatio ratio={3 / 2}>
               <Image src={post.coverUrl} alt={post.coverAlt} radius="lg" />
             </AspectRatio>
           )}
+          <Contents headings={headings} />
           <Typography>
             <div className={blog.postBody} data-post-body="">
               {POST_BODY_MARKER}
             </div>
           </Typography>
-          {site.hasAbout && (
-            <Text>
-              Written by {site.data.shop.name}. <Anchor href={BLOG_ABOUT_PATH}>About us</Anchor>
-            </Text>
+          <ShareRow url={url} post={post} />
+          <AuthorBox site={site} />
+        </Stack>
+      </Band>
+      <Band separator>
+        <Stack gap="lg">
+          {related.length > 0 && (
+            <>
+              <Title order={2}>More from the blog</Title>
+              <PostGrid posts={related} />
+            </>
           )}
-          <Anchor href="/blog/">More from the blog</Anchor>
+          <Anchor href="/blog/">See all posts</Anchor>
         </Stack>
       </Band>
     </BlogPage>

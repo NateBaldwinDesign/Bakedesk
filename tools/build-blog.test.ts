@@ -233,6 +233,30 @@ describe('renderBlogPages: posts, categories and the about page', () => {
     expect(html).not.toContain('BAKEDESK-POST-BODY-GOES-HERE');
   });
 
+  it('fills in breadcrumbs, byline, share links, the author box and related posts by itself (BLOG-08)', () => {
+    const many: BlogIndex = { ...index, posts: [post('sourdough', 'recipes'), post('rye', 'recipes'), post('hens', 'homesteading')] };
+    const body = '<h2 id="feed">Feed</h2><p>a</p><h2 id="mix">Mix</h2><p>b</p><h2 id="bake">Bake</h2>';
+    const pages = renderBlogPages({
+      data: { ...data, shop: { ...data.shop, aboutText: 'We bake.' } },
+      index: many,
+      bodies: new Map(many.posts.map((item) => [item.slug, item.slug === 'sourdough' ? body : '<p>x</p>'])),
+      siteOrigin: 'https://example.com',
+      shopUrl: 'https://shop.example.com/',
+      year: 2026,
+      styles: [],
+    });
+    const html = pages.find((file) => file.path === 'blog/sourdough/index.html')!.text;
+    expect(html).toMatch(/<nav aria-label="Breadcrumb">[\s\S]*href="\/blog\/"[\s\S]*href="\/blog\/category\/recipes\/"/);
+    expect(html).toMatch(/By <a[^>]*href="\/blog\/about\/"[^>]*>Crumb &amp; Co<\/a>/);
+    expect(html).toContain('<time dateTime="2026-12-20">December 20, 2026</time>');
+    expect(html).toMatch(/In this post[\s\S]*href="#feed"[\s\S]*href="#mix"[\s\S]*href="#bake"/);
+    expect(html).toContain('https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fexample.com%2Fblog%2Fsourdough%2F');
+    expect(html).toMatch(/Written by (<!-- -->)?Crumb &amp; Co/);
+    expect(html).toMatch(/More from the blog[\s\S]*href="\/blog\/rye\/"[\s\S]*href="\/blog\/hens\/"/);
+    // A short post has no table of contents.
+    expect(pages.find((file) => file.path === 'blog/rye/index.html')!.text).not.toContain('In this post');
+  });
+
   it('never links to a post whose writing could not be read', () => {
     for (const html of byPath.values()) expect(html).not.toContain('/blog/missing-body/');
   });
@@ -274,6 +298,6 @@ describe('preparePosts (BLOG-06)', () => {
     });
     expect(index.posts[0]!.coverUrl).toBe(cover);
     expect(bodies.get('pie')).toContain(`src="${inside.replace('&', '&amp;')}"`);
-    expect(bodies.get('pie')).toContain('<h2>Crust</h2>');
+    expect(bodies.get('pie')).toContain('<h2 id="crust">Crust</h2>');
   });
 });

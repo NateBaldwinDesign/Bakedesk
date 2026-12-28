@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import type { BlogIndex, PostSummary } from '../logic/blogContracts';
+import { headingId, postHeadings, relatedPosts, shareLinks, shortBio, updatedDay } from './postParts';
+
+const post = (slug: string, categorySlug: string) => ({ slug, categorySlug }) as PostSummary;
+
+describe('post page parts (BLOG-08)', () => {
+  it('makes short, unique heading link names, even from accents or symbols only', () => {
+    const used = new Set<string>();
+    expect(headingId('Crème Brûlée, step 1!', used)).toBe('creme-brulee-step-1');
+    expect(headingId('Crème brûlée step 1', used)).toBe('creme-brulee-step-1-2');
+    expect(headingId('🍞', used)).toBe('section');
+  });
+
+  it('reads the main headings as plain text', () => {
+    const html = '<h2 id="mix">Mix <em>&amp;</em> rest</h2><h3 id="x">Not this</h3><h2 id="empty"> </h2><h2 id="bake">Bake</h2>';
+    expect(postHeadings(html)).toEqual([
+      { id: 'mix', text: 'Mix & rest' },
+      { id: 'bake', text: 'Bake' },
+    ]);
+  });
+
+  it('picks related posts from the same category first, never the post itself', () => {
+    const index = { categories: [], posts: [post('a', 'r'), post('b', 'h'), post('c', 'r'), post('d', 'h'), post('e', 'r')] } as BlogIndex;
+    expect(relatedPosts(index, index.posts[0]!).map((item) => item.slug)).toEqual(['c', 'e', 'b']);
+    expect(relatedPosts({ categories: [], posts: [index.posts[0]!] }, index.posts[0]!)).toEqual([]);
+  });
+
+  it('builds share links with the address and title safely encoded', () => {
+    const [pin, facebook, email] = shareLinks('https://x.test/blog/a/', 'Bread & butter', 'https://x.test/p.jpg');
+    expect(pin!.href).toContain('url=https%3A%2F%2Fx.test%2Fblog%2Fa%2F');
+    expect(pin!.href).toContain('description=Bread%20%26%20butter');
+    expect(pin!.href).toContain('media=https%3A%2F%2Fx.test%2Fp.jpg');
+    expect(facebook!.href).toBe('https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fx.test%2Fblog%2Fa%2F');
+    expect(email!.href).toBe('mailto:?subject=Bread%20%26%20butter&body=https%3A%2F%2Fx.test%2Fblog%2Fa%2F');
+    expect(shareLinks('https://x.test/', 'T', '')[0]!.href).not.toContain('media=');
+  });
+
+  it('shows an updated date only for a later day', () => {
+    expect(updatedDay({ updatedAt: '2026-12-20T10:00:00Z' }, '2026-12-01')).toBe('2026-12-20');
+    expect(updatedDay({ updatedAt: '2026-12-01T22:00:00Z' }, '2026-12-01')).toBe('');
+    expect(updatedDay({ updatedAt: '' }, '2026-12-01')).toBe('');
+  });
+
+  it('shortens the About words to whole sentences', () => {
+    expect(shortBio('We bake.')).toBe('We bake.');
+    expect(shortBio(`We bake bread. ${'More words here. '.repeat(20)}`, 40)).toBe('We bake bread. More words here.');
+    expect(shortBio('x'.repeat(50), 20)).toBe(`${'x'.repeat(19)}…`);
+  });
+});

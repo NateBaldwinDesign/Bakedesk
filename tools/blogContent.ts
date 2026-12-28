@@ -5,6 +5,7 @@
 import createDOMPurify from 'dompurify';
 import { JSDOM } from 'jsdom';
 import { adSlotPositions } from '../src/blog/adSlots.ts';
+import { headingId } from '../src/blog/postParts.ts';
 
 const PURIFY = {
   FORBID_TAGS: ['style', 'font', 'script', 'form', 'input', 'button', 'iframe', 'object', 'embed'],
@@ -34,6 +35,9 @@ export function preparePostBody(html: string, photoPath: (src: string) => string
     replacement.append(...heading.childNodes);
     heading.replaceWith(replacement);
   }
+  // Main headings get link names, for the table of contents (BLOG-08).
+  const used = new Set<string>();
+  for (const heading of document.body.querySelectorAll('h2')) heading.id = headingId(heading.textContent ?? '', used);
   for (const image of document.body.querySelectorAll('img')) {
     image.setAttribute('loading', 'lazy');
     const copy = photoPath(image.getAttribute('src') ?? '');

@@ -9,7 +9,14 @@ describe('preparePostBody', () => {
       '<h1 style="color:red" class="x">Bread</h1><script>alert(1)</script><p onclick="x()">Hi <font color="red">there</font></p><iframe src="https://x.test"></iframe>',
     );
     expect(html).not.toMatch(/<h1|script|style=|class=|onclick|<font|iframe/);
-    expect(html).toContain('<h2>Bread</h2>');
+    expect(html).toContain('<h2 id="bread">Bread</h2>');
+  });
+
+  it('gives each main heading its own link name for the table of contents (BLOG-08)', () => {
+    const html = preparePostBody('<h2>Mix &amp; rest</h2><p>x</p><h2>Mix &amp; rest</h2><h2 id="evil">Bake</h2>');
+    expect(html).toContain('<h2 id="mix-rest">Mix &amp; rest</h2>');
+    expect(html).toContain('<h2 id="mix-rest-2">');
+    expect(html).toContain('<h2 id="bake">Bake</h2>');
   });
 
   it('loads pictures lazily and keeps new-tab links from reaching back', () => {

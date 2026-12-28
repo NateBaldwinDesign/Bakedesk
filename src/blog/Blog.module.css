@@ -27,6 +27,23 @@
   font-weight: 600;
 }
 
+/* A post's column: wider than the shop's 42rem text so a long read and its photos feel roomy on a computer. */
+.article {
+  max-width: 48rem;
+}
+
+/* The table of contents: a quiet box, so it reads as a guide and not part of the writing. */
+.contents {
+  padding: var(--mantine-spacing-lg);
+  border: 1px solid var(--bd-color-border);
+  border-radius: var(--mantine-radius-lg);
+}
+
+/* Heading links land below the sticky header, not under it. */
+.postBody h2[id] {
+  scroll-margin-top: calc(var(--app-shell-header-offset, 4rem) + var(--mantine-spacing-md));
+}
+
 /* Post text: readable at phone size and at larger iOS text sizes; photos never overflow. */
 .postBody {
   font-size: var(--mantine-font-size-lg);

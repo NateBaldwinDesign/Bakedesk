@@ -14,6 +14,7 @@ import { BLOG_HEADER_DATA_ID, BLOG_HEADER_ID, BlogHeader } from './BlogHeader';
 import { BLOG_ABOUT_PATH, BlogAboutPage, BlogCategoryPage, BlogHome, BlogPostPage, categoryHref, POST_BODY_MARKER, usedCategories, type BlogSiteProps } from './pages';
 import { postHref } from '../storefront/PostCard';
 import { blogPageHtml } from './page';
+import { postHeadings } from './postParts';
 import {
   blogData,
   categoryData,
@@ -129,7 +130,7 @@ export function renderBlogPages(build: BlogBuild & { index: BlogIndex; bodies: R
   for (const post of index.posts) {
     const url = `${siteOrigin}${postHref(post.slug)}`;
     files.push(
-      page(postHref(post.slug), `${post.title} · ${name}`, post.excerpt || `${post.title}, from the ${name} blog.`, <BlogPostPage site={site} index={index} post={post} />, {
+      page(postHref(post.slug), `${post.title} · ${name}`, post.excerpt || `${post.title}, from the ${name} blog.`, <BlogPostPage site={site} index={index} post={post} url={url} headings={postHeadings(bodies.get(post.slug) ?? '')} />, {
         body: bodies.get(post.slug),
         share: {
           type: 'article',
