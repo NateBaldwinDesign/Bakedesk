@@ -22,6 +22,7 @@ import type { LatestPost } from '../../src/logic/storefrontContracts';
 import { photoUrlFor } from '../../src/logic/drive';
 import type { SiteUpdate } from '../../src/logic/siteDeploy';
 import { intCell, textCell } from '../../src/logic/sheetCells';
+import { missingColumns, TABS } from '../../src/logic/schema';
 import { ShopError, type ShopEnv } from './Env';
 import { clearStorefrontCache } from './Settings';
 import type { DocWrite } from './FirestoreTabs';
@@ -86,6 +87,33 @@ function readPosts(env: ShopEnv): PostRecord[] {
 }
 
 export const listBlog = (env: ShopEnv): BlogListData => ({ posts: readPosts(env), categories: readCategories(env) });
+
+const BLOG_TABS = ['BlogCategories', 'Posts'] as const;
+const blogTabsReady = (env: ShopEnv) =>
+  BLOG_TABS.every((tab) => {
+    const headers = env.tabs.headers(tab);
+    return headers !== null && missingColumns(headers, TABS[tab]).length === 0;
+  });
+
+/**
+ * Adds the blog's tabs and columns when they're missing, so a shop that set up before the blog arrived works without
+ * running setup by hand. Only adds; never changes what's there. A new BlogCategories tab gets the starter categories.
+ */
+export function ensureBlogTabs(env: ShopEnv): void {
+  if (blogTabsReady(env)) return;
+  env.withLock(() => {
+    BLOG_TABS.forEach((tab) => {
+      const headers = env.tabs.headers(tab);
+      if (headers === null) {
+        env.tabs.create(tab, TABS[tab]);
+        if (tab === 'BlogCategories') seedBlogCategories(env);
+        return;
+      }
+      const missing = missingColumns(headers, TABS[tab]);
+      if (missing.length > 0) env.tabs.addColumns(tab, missing);
+    });
+  });
+}
 
 /** Adds the starter categories to a brand-new BlogCategories tab. */
 export function seedBlogCategories(env: ShopEnv): void {

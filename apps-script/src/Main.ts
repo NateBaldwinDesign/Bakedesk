@@ -26,7 +26,7 @@ import { addGalleryPhoto, listGallery, removeGalleryPhoto, reorderGallery } from
 import { archiveReview, deleteReview, listReviews, showReview, submitReview } from './Reviews';
 import { testEmail } from './Notify';
 import { runSetup } from './Setup';
-import { listBlog, removePostCover, saveBlogCategory, savePost, updateBlogSite, uploadPostCover, uploadPostPhoto } from './Blog';
+import { ensureBlogTabs, listBlog, removePostCover, saveBlogCategory, savePost, updateBlogSite, uploadPostCover, uploadPostPhoto } from './Blog';
 import { setFarmstandNotice, setFarmstandOpen } from './Farmstand';
 import { getSettings, pingShopName, saveSettings } from './Settings';
 import {
@@ -73,10 +73,16 @@ import { checkConflict } from './Conflicts';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.112.0';
+export const SCRIPT_VERSION = '0.113.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
+
+/** Blog actions first add the blog's tabs if the shop set up before the blog arrived. */
+const withBlogTabs = (handler: Handler): Handler => (payload, env) => {
+  ensureBlogTabs(env);
+  return handler(payload, env);
+};
 
 /**
  * Actions anyone may call without signing in (plan Section 6). The two sign-in actions are here because
@@ -143,13 +149,13 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'tags.reorder': (payload, env) => reorderTags(payload, env),
   'faq.list': (_payload, env) => listFaq(env),
   'faq.save': (payload, env) => saveFaq(payload, env),
-  'blog.list': (_payload, env) => listBlog(env),
-  'blog.savePost': (payload, env) => savePost(payload, env),
-  'blog.saveCategory': (payload, env) => saveBlogCategory(payload, env),
-  'blog.uploadCover': (payload, env) => uploadPostCover(payload, env),
-  'blog.removeCover': (payload, env) => removePostCover(payload, env),
-  'blog.uploadPhoto': (payload, env) => uploadPostPhoto(payload, env),
-  'blog.updateSite': (_payload, env) => updateBlogSite(env),
+  'blog.list': withBlogTabs((_payload, env) => listBlog(env)),
+  'blog.savePost': withBlogTabs((payload, env) => savePost(payload, env)),
+  'blog.saveCategory': withBlogTabs((payload, env) => saveBlogCategory(payload, env)),
+  'blog.uploadCover': withBlogTabs((payload, env) => uploadPostCover(payload, env)),
+  'blog.removeCover': withBlogTabs((payload, env) => removePostCover(payload, env)),
+  'blog.uploadPhoto': withBlogTabs((payload, env) => uploadPostPhoto(payload, env)),
+  'blog.updateSite': withBlogTabs((_payload, env) => updateBlogSite(env)),
   'drops.list': (_payload, env) => listDrops(env),
   'drops.save': (payload, env) => saveDrop(payload, env),
   'drops.uploadPhoto': (payload, env) => uploadDropPhoto(payload, env),

@@ -27,6 +27,17 @@ async function blog() {
 }
 
 describe('blog.* (BLOG-02)', () => {
+  it('adds its own tabs, with the starter categories, to a shop that set up before the blog arrived', async () => {
+    const { env, list } = await blog();
+    env.sheet.delete('Posts');
+    env.sheet.delete('BlogCategories');
+    const data = list();
+    expect(data.posts).toEqual([]);
+    expect(data.categories.map((c) => c.name)).toEqual(['Homesteading', 'Recipes']);
+    expect(env.sheet.has('Posts')).toBe(true);
+    expect(list().categories).toHaveLength(2);
+  });
+
   it('starts with the Homesteading and Recipes categories and no posts', async () => {
     const { list } = await blog();
     const data = list();

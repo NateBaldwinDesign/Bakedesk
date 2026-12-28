@@ -1,5 +1,11 @@
 # Changelog
 
+## Shop script update (0.113.0): the blog adds its own tabs
+
+- **Fixes "Couldn't load your posts".** A shop set up before the blog arrived had no **Posts** or **BlogCategories** tabs, so every blog request failed. The blog now adds those two tabs (with Homesteading and Recipes) the first time it's used. Nothing else is changed.
+- **The blog admin's sign-in now says "Blog sign-in"** and links back to the blog.
+- Update the shop script as usual (paste the new script, then **Deploy > Manage deployments > Edit > New version**). Or, without updating, run **setup** once in the Apps Script editor.
+
 ## Shop script update (needed now): publishing updates the blog (BLOG-06, D-233)
 
 - **Publishing now updates the blog by itself.** Save a published post (or its cover, or a category) and the blog's pages rebuild in about 10 minutes. Drafts never change the blog. The message after saving says when it will show.
@@ -17,7 +23,7 @@
 - **Drafts stay private.** Set a post to Published and save; its page shows on the blog after the next site update.
 - **To start, once:**
   1. In Google Cloud, open **Google Auth Platform > Clients**, open the BakeDesk web client, add `https://annathanfarms.com` under **Authorized JavaScript origins**, and save.
-  2. Update the shop script to 0.111.0: paste the new script from `shop.annathanfarms.com/script/shop.gs`, then **Deploy > Manage deployments > Edit > New version**. No `setup` run is needed; a **Blog** folder appears in your shop's Drive folder with the first photo.
+  2. Update the shop script to 0.111.0: paste the new script from `shop.annathanfarms.com/script/shop.gs`, then **Deploy > Manage deployments > Edit > New version**. If the blog admin says it couldn't load your posts, run **setup** once (fixed for good in 0.113.0). A **Blog** folder appears in your shop's Drive folder with the first photo.
   3. Open `annathanfarms.com/admin` and sign in with Google. It keeps its own sign-in, separate from the shop admin.
 
 ## Site update: the blog is ready for search and sharing (BLOG-04, D-231)
