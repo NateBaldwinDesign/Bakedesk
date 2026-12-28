@@ -8,6 +8,7 @@ import { pointAtBlogAdminManifest } from './blogAdminApp';
 import PostBodyEditor from './PostBodyEditor';
 import PhotoBlockDialog from './PhotoBlockDialog';
 import { PhotoBlock } from './photoBlock';
+import { VideoBlock } from './videoBlock';
 
 describe('post writing (BLOG-05)', () => {
   it.each(['light', 'dark'] as const)('shows the writing with its toolbar in %s mode', async (colorScheme) => {
@@ -79,5 +80,27 @@ describe('Photos block (BLOG-09)', () => {
     expect(screen.getByText('Drag the photo to choose what shows.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('button', { name: 'Choose a photo' })).toBeInTheDocument();
+  });
+});
+
+describe('Video block (BLOG-10)', () => {
+  it('adds a YouTube video from a pasted link, and refuses other links', async () => {
+    const onChange = vi.fn();
+    renderWithProviders(<PostBodyEditor value="<p>Hi</p>" onChange={onChange} uploadPhoto={async () => ''} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Video' }));
+    const link = await screen.findByLabelText('YouTube link');
+    await userEvent.type(link, 'https://vimeo.com/1');
+    await userEvent.click(screen.getByRole('button', { name: 'Add video' }));
+    expect(screen.getByText(/Paste a YouTube video link/)).toBeInTheDocument();
+    await userEvent.clear(link);
+    await userEvent.type(link, 'https://youtu.be/dQw4w9WgXcQ');
+    await userEvent.click(screen.getByRole('button', { name: 'Add video' }));
+    expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('<div data-video="dQw4w9WgXcQ"></div>'));
+  });
+
+  it('keeps a saved video and drops one with a bad ID', () => {
+    const editor = new Editor({ extensions: [StarterKit, VideoBlock], content: '<div data-video="dQw4w9WgXcQ"></div><div data-video="bad"></div>' });
+    expect(editor.getHTML()).toBe('<div data-video="dQw4w9WgXcQ"></div>');
+    editor.destroy();
   });
 });

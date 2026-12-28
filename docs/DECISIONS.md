@@ -2058,3 +2058,12 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
   - **Package:** `react-easy-crop` (6.3.0, MIT, $0), loaded only when the Photos dialog opens, so the blog admin's first load stays under budget. Never on customer pages.
 - **Date:** 2026-12-29
 
+## D-235: YouTube videos and the affiliate disclosure (BLOG-10)
+- **Context:** The owner's research asked for optional videos and a per-post disclosure toggle (approved 2026-12-28, with the default wording below).
+- **Decision:**
+  - **Videos are a placeholder, never a frame.** The editor saves `<div data-video="ID">` with an 11-character YouTube ID read from a pasted link (`youtubeId` in `src/blog/video.ts`: watch, youtu.be, Shorts, live and embed links on YouTube's own hosts only). The build keeps the cleaner's ban on `iframe`, then swaps each valid placeholder for `https://www.youtube-nocookie.com/embed/ID` with `loading="lazy"`, a title and a limited `allow` list. Anything else marked as a video is dropped, so a post can't carry any other frame. The admin shows a labeled box, not a player.
+  - **Disclosure** is a `disclosure` column on the Posts tab (`TRUE`/`FALSE`, added on its own like the other blog columns; a mistyped cell reads as no). When ticked, the post shows: "This post may contain affiliate links. If you buy through them, we may earn a small commission at no extra cost to you." (`DISCLOSURE_TEXT`).
+- **Security:** YouTube's privacy-enhanced player sets no cookies until a reader presses play. No new package, no new address the app itself calls.
+- **Cost:** $0.
+- **Date:** 2026-12-29
+

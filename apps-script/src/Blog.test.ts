@@ -109,6 +109,16 @@ describe('blog.* (BLOG-02)', () => {
     expect(env.tabs.readRows('Posts')).toEqual([]);
   });
 
+  it('saves the affiliate disclosure choice, and reads a mistyped cell as no disclosure (BLOG-10)', async () => {
+    const { env, save, list, index } = await blog();
+    const [saved] = save({ title: 'Jam', body: '<p>Sweet.</p>', disclosure: true, status: 'published' }).posts;
+    expect(saved!.disclosure).toBe(true);
+    expect(env.tabs.readRows('Posts')[0]!.disclosure).toBe('TRUE');
+    expect(index()!.posts[0]!.disclosure).toBe(true);
+    env.tabs.updateCells('Posts', 0, { disclosure: 'maybe' });
+    expect(list().posts).toEqual([expect.objectContaining({ title: 'Jam', disclosure: false })]);
+  });
+
   it('keeps titles from becoming Sheet formulas', async () => {
     const { env, save } = await blog();
     save({ title: '=IMPORTXML("x")', slug: 'safe' });

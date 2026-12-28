@@ -31,6 +31,7 @@ export interface PostDraft {
   status: 'draft' | 'published';
   body: string;
   coverAlt: string;
+  disclosure: boolean;
   coverFileId: string;
 }
 

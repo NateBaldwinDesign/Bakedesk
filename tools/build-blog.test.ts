@@ -159,6 +159,7 @@ const post = (slug: string, categorySlug: string) => ({
   categorySlug,
   coverUrl: '',
   coverAlt: '',
+  disclosure: false,
   publishedAt: '2026-12-20T15:00:00Z',
   publishedOn: '2026-12-20',
   updatedAt: '2026-12-20T15:00:00Z',
@@ -234,7 +235,7 @@ describe('renderBlogPages: posts, categories and the about page', () => {
   });
 
   it('fills in breadcrumbs, byline, share links, the author box and related posts by itself (BLOG-08)', () => {
-    const many: BlogIndex = { ...index, posts: [post('sourdough', 'recipes'), post('rye', 'recipes'), post('hens', 'homesteading')] };
+    const many: BlogIndex = { ...index, posts: [{ ...post('sourdough', 'recipes'), disclosure: true }, post('rye', 'recipes'), post('hens', 'homesteading')] };
     const body = '<h2 id="feed">Feed</h2><p>a</p><h2 id="mix">Mix</h2><p>b</p><h2 id="bake">Bake</h2>';
     const pages = renderBlogPages({
       data: { ...data, shop: { ...data.shop, aboutText: 'We bake.' } },
@@ -253,8 +254,12 @@ describe('renderBlogPages: posts, categories and the about page', () => {
     expect(html).toContain('https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fexample.com%2Fblog%2Fsourdough%2F');
     expect(html).toMatch(/Written by (<!-- -->)?Crumb &amp; Co/);
     expect(html).toMatch(/More from the blog[\s\S]*href="\/blog\/rye\/"[\s\S]*href="\/blog\/hens\/"/);
+    // The header band holds the breadcrumbs, title, byline and share buttons, ahead of the writing.
+    expect(html).toMatch(/data-raised[^>]*>[\s\S]*Breadcrumb[\s\S]*<h1[\s\S]*By <a[\s\S]*aria-label="Pin on Pinterest"[\s\S]*data-post-body/);
+    expect(html).toContain('This post may contain affiliate links.');
     // A short post has no table of contents.
     expect(pages.find((file) => file.path === 'blog/rye/index.html')!.text).not.toContain('In this post');
+    expect(pages.find((file) => file.path === 'blog/rye/index.html')!.text).not.toContain('affiliate links');
   });
 
   it('never links to a post whose writing could not be read', () => {
@@ -267,7 +272,7 @@ describe('preparePosts (BLOG-06)', () => {
   const inside = `https://drive.google.com/thumbnail?id=${'d'.repeat(33)}&sz=w1000`;
   const listed = (coverUrl: string): BlogIndex => ({
     categories: [],
-    posts: [{ slug: 'pie', title: 'Pie', excerpt: '', categorySlug: '', coverUrl, coverAlt: '', publishedAt: '2026-12-01T10:00:00.000Z', publishedOn: '2026-12-01', updatedAt: '2026-12-01T10:00:00.000Z' }],
+    posts: [{ slug: 'pie', title: 'Pie', excerpt: '', categorySlug: '', coverUrl, coverAlt: '', disclosure: false, publishedAt: '2026-12-01T10:00:00.000Z', publishedOn: '2026-12-01', updatedAt: '2026-12-01T10:00:00.000Z' }],
   });
 
   it('copies Drive photos into the site, with a full address for the cover and a path in the writing', async () => {

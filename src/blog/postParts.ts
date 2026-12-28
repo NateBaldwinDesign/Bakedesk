@@ -42,6 +42,10 @@ export function postHeadings(html: string): PostHeading[] {
 }
 
 /** A table of contents shows only when a post has this many main headings. */
+/** The affiliate disclosure shown at the top of a post when its box is ticked (BLOG-10, owner's wording 2026-12-28). */
+export const DISCLOSURE_TEXT =
+  'This post may contain affiliate links. If you buy through them, we may earn a small commission at no extra cost to you.';
+
 export const CONTENTS_MIN_HEADINGS = 3;
 
 /** Up to `count` other posts: the same category first, then the newest of the rest (the index is newest first). */

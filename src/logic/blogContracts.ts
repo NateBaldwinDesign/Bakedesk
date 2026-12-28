@@ -52,6 +52,8 @@ export const postSchema = z.object({
   body: z.string(),
   coverFileId: z.string(),
   coverAlt: z.string(),
+  /** Shows the affiliate disclosure at the top of the post (BLOG-10). */
+  disclosure: z.boolean().default(false),
   publishedAt: z.string(),
   updatedAt: z.string(),
   /** The cover's web address, or blank (BLOG-05). */
@@ -79,6 +81,7 @@ export const postSavePayload = z.object({
     status: z.enum(POST_STATUSES).default('draft'),
     body: z.string().max(BLOG_LIMITS.body, 'This post is too long to save. Split it into two posts.').default(''),
     coverAlt: z.string().trim().max(BLOG_LIMITS.coverAlt, `Keep the photo description under ${BLOG_LIMITS.coverAlt} characters.`).default(''),
+    disclosure: z.boolean().default(false),
     /** A photo from `blog.uploadPhoto` to use as the cover, or blank for none. Left out keeps the cover as it is (BLOG-07). */
     coverFileId: z.string().trim().max(200).optional(),
   }),
@@ -121,6 +124,8 @@ export const postSummarySchema = z.object({
   categorySlug: z.string(),
   coverUrl: z.string(),
   coverAlt: z.string(),
+  /** Copies made before BLOG-10 have none. */
+  disclosure: z.boolean().default(false),
   publishedAt: z.string(),
   /** The day it was first published in the shop's timezone, YYYY-MM-DD (BLOG-03); blank in copies made before. */
   publishedOn: z.string().default(''),

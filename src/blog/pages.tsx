@@ -13,7 +13,7 @@ import { Band } from '../storefront/Band';
 import { StoreHero } from '../storefront/StoreHero';
 import classes from '../storefront/Storefront.module.css';
 import blog from './Blog.module.css';
-import { CONTENTS_MIN_HEADINGS, relatedPosts, shareLinks, shortBio, updatedDay, type PostHeading } from './postParts';
+import { CONTENTS_MIN_HEADINGS, DISCLOSURE_TEXT, relatedPosts, shareLinks, shortBio, updatedDay, type PostHeading } from './postParts';
 
 /** What every blog page knows about the site. */
 export interface BlogSiteProps {
@@ -291,6 +291,11 @@ export function BlogPostPage({ site, index, post, url, headings }: BlogPostPageP
         </Band>
         <Band>
           <Stack gap="lg" className={blog.article} mx="auto">
+            {post.disclosure && (
+              <Text size="sm" c="dimmed" fs="italic">
+                {DISCLOSURE_TEXT}
+              </Text>
+            )}
             {post.coverUrl && (
               <AspectRatio ratio={3 / 2}>
                 <Image src={post.coverUrl} alt={post.coverAlt} radius="lg" />

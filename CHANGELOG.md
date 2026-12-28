@@ -1,5 +1,13 @@
 # Changelog
 
+## Shop script update (0.115.0): photo rows, videos and the affiliate disclosure (BLOG-08 to BLOG-10)
+
+- **Post pages look like the big recipe blogs:** a colored header with breadcrumbs, the title, your byline and photo, and Pin, Share and Email buttons; a table of contents on long posts; an author box; and related posts. The column is wider on computers.
+- **Photos button** in the writing toolbar: one photo with a caption, or 2 or 3 side by side for steps. Pick a shape (original, square, wide, tall) and crop each new photo. To change a block, tap it, then the Photos button.
+- **Video button:** paste a YouTube link. The blog shows it with YouTube's privacy-enhanced player.
+- **Show the affiliate disclosure** checkbox under Category puts a short note at the top of the post. The Posts tab gets a `disclosure` column on its own.
+- Update the shop script as usual (paste the new script, then **Deploy > Manage deployments > Edit > New version**). Until you do, the disclosure box doesn't stay ticked.
+
 ## Shop script update (0.114.0): an easier post editor (BLOG-07)
 
 - **Save draft and Publish buttons** replace the Draft/Published switch. A published post has **Switch to draft** and **Update**.

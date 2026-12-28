@@ -28,6 +28,16 @@ describe('preparePostBody', () => {
     expect(html).not.toContain('onclick');
   });
 
+  it('turns a video placeholder into the privacy-enhanced YouTube player and drops anything else (BLOG-10)', () => {
+    const html = preparePostBody(
+      '<div data-video="dQw4w9WgXcQ"></div><div data-video="bad id!"></div><p data-video="dQw4w9WgXcQ">x</p><iframe src="https://evil.test"></iframe>',
+    );
+    expect(html).toContain('<div data-video-frame=""><iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ" title="Video" loading="lazy"');
+    expect(html.match(/<iframe/g)).toHaveLength(1);
+    expect(html).not.toContain('evil');
+    expect(html).not.toContain('bad id');
+  });
+
   it('loads pictures lazily and keeps new-tab links from reaching back', () => {
     const html = preparePostBody('<p><img src="https://x.test/a.jpg" alt="Loaf"><a href="https://x.test" target="_blank">x</a></p>');
     expect(html).toContain('loading="lazy"');

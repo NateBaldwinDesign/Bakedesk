@@ -3,7 +3,7 @@
  * summary and category, with Save draft and Publish at the top (BLOG-07).
  */
 import { lazy, Suspense, useState } from 'react';
-import { Alert, Button, Group, Select, Skeleton, Stack, Text, TextInput, Textarea } from '@mantine/core';
+import { Alert, Button, Checkbox, Group, Select, Skeleton, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconChevronLeft, IconExternalLink } from '@tabler/icons-react';
@@ -17,6 +17,7 @@ import { STATUS_COLOR } from '../theme/shopTheme';
 import { useBlogAdminContext } from './BlogAdminShell';
 import { blogAdminPaths, blogErrorText, postPagePath, savePost, uploadPostPhoto, useBlog } from './blogAdminApi';
 import { justSaved, newPostValues, postActions, postDraft, postFormValues, savedMessage, withSiteUpdate, type PostFormValues, type PostStatus } from './postForm';
+import { DISCLOSURE_TEXT } from '../blog/postParts';
 import { PostCover } from './PostCover';
 
 const PostBodyEditor = lazy(() => import('./PostBodyEditor'));
@@ -183,6 +184,11 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
             {...form.getInputProps('blogCategoryId')}
             value={form.values.blogCategoryId || null}
             onChange={(value) => form.setFieldValue('blogCategoryId', value ?? '')}
+          />
+          <Checkbox
+            label="Show the affiliate disclosure"
+            description={`Tick this when the post has links that may earn a commission. Readers see: “${DISCLOSURE_TEXT}”`}
+            {...form.getInputProps('disclosure', { type: 'checkbox' })}
           />
         </Stack>
       </Stack>

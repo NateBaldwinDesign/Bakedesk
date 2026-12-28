@@ -18,7 +18,7 @@ describe('post form (BLOG-05)', () => {
 
   it('sends a tidy post, and no writing when only an empty line is left', () => {
     const values = { ...newPostValues(), title: '  Pie crust ', slug: ' Pie-Crust ', body: '<p></p>' };
-    expect(postDraft(undefined, values)).toEqual({ title: 'Pie crust', slug: 'pie-crust', excerpt: '', blogCategoryId: '', status: 'draft', body: '', coverAlt: '', coverFileId: '' });
+    expect(postDraft(undefined, values)).toEqual({ title: 'Pie crust', slug: 'pie-crust', excerpt: '', blogCategoryId: '', status: 'draft', body: '', coverAlt: '', disclosure: false, coverFileId: '' });
     expect(postDraft('p1', { ...values, body: '<p>Cold butter.</p>' })).toMatchObject({ postId: 'p1', body: '<p>Cold butter.</p>' });
     expect(emptyBody('<p> </p><p></p>')).toBe(true);
   });

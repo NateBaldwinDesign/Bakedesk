@@ -21,7 +21,7 @@ import { dateInTimezone } from '../../src/logic/availability';
 import type { LatestPost } from '../../src/logic/storefrontContracts';
 import { photoUrlFor } from '../../src/logic/drive';
 import type { SiteUpdate } from '../../src/logic/siteDeploy';
-import { intCell, textCell } from '../../src/logic/sheetCells';
+import { boolCell, intCell, textCell } from '../../src/logic/sheetCells';
 import { missingColumns, TABS } from '../../src/logic/schema';
 import { ShopError, type ShopEnv } from './Env';
 import { clearStorefrontCache } from './Settings';
@@ -51,6 +51,8 @@ const postRow = z.object({
   body: z.string(),
   cover_file_id: textCell,
   cover_alt: textCell,
+  // A mistyped cell reads as no disclosure rather than hiding the whole post.
+  disclosure: textCell.transform((text) => boolCell.safeParse(text).data ?? false),
   published_at: textCell,
   updated_at: textCell,
 });
@@ -80,6 +82,7 @@ function readPosts(env: ShopEnv): PostRecord[] {
       coverFileId: row.cover_file_id,
       coverUrl: photoUrlFor(row.cover_file_id),
       coverAlt: row.cover_alt,
+      disclosure: row.disclosure,
       publishedAt: row.published_at,
       updatedAt: row.updated_at,
     }))
@@ -162,6 +165,7 @@ export function savePost(payload: unknown, env: ShopEnv): BlogListData {
       status: post.status,
       body: post.body,
       cover_alt: post.coverAlt,
+      disclosure: post.disclosure ? 'TRUE' : 'FALSE',
       ...(post.coverFileId === undefined ? {} : { cover_file_id: post.coverFileId }),
       published_at: publishedAt,
       updated_at: stamp(env),
@@ -304,6 +308,7 @@ export function blogIndex(posts: readonly PostRecord[], categories: readonly Blo
         categorySlug: slugOf.get(p.blogCategoryId) ?? '',
         coverUrl: photoUrlFor(p.coverFileId),
         coverAlt: p.coverAlt,
+        disclosure: p.disclosure,
         publishedAt: p.publishedAt,
         publishedOn: localDay(p.publishedAt, timezone),
         updatedAt: p.updatedAt,

@@ -76,3 +76,25 @@
 .selfStart {
   align-self: flex-start;
 }
+
+/* A video block in the writing: a labeled box; the real player appears only on the blog (BLOG-10). */
+.editor :global(.ProseMirror [data-video]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 9;
+  margin-block: var(--mantine-spacing-md);
+  border: 1px dashed var(--bd-color-border);
+  border-radius: var(--mantine-radius-md);
+  background-color: var(--bd-color-surface-raised);
+  color: var(--bd-color-text-subtle);
+}
+
+.editor :global(.ProseMirror [data-video])::before {
+  content: 'YouTube video';
+}
+
+.editor :global(.ProseMirror [data-video].ProseMirror-selectednode) {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 4px;
+}

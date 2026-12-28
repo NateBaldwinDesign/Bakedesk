@@ -10,6 +10,7 @@ const post = (slug: string, extra: Partial<PostSummary> = {}): PostSummary => ({
   categorySlug: 'recipes',
   coverUrl: '',
   coverAlt: '',
+  disclosure: false,
   publishedAt: '2026-12-20T15:00:00Z',
   publishedOn: '2026-12-20',
   updatedAt: '2026-12-21T15:00:00Z',

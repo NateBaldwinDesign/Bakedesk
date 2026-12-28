@@ -28,7 +28,7 @@ const SHOP = `AKfycb${'b'.repeat(60)}`;
 
 const post = (changes: Partial<PostRecord> = {}): PostRecord => ({
   postId: 'p1', slug: 'pie-crust', title: 'Flaky pie crust', excerpt: 'Cold butter.', blogCategoryId: 'c1', status: 'draft',
-  body: '<p>Keep it cold.</p>', coverFileId: '', coverAlt: '', publishedAt: '', updatedAt: '2026-12-01T10:00:00.000Z', coverUrl: '', ...changes,
+  body: '<p>Keep it cold.</p>', coverFileId: '', coverAlt: '', disclosure: false, publishedAt: '', updatedAt: '2026-12-01T10:00:00.000Z', coverUrl: '', ...changes,
 });
 const category = { blogCategoryId: 'c1', name: 'Recipes', slug: 'recipes', description: '', sort: 1, updatedAt: '2026-12-01T10:00:00.000Z' };
 const blog = (posts: PostRecord[] = [post()], categories = [category]): BlogListData => ({ posts, categories });
@@ -83,10 +83,11 @@ describe('Blog admin (BLOG-05)', () => {
     await userEvent.type(await screen.findByRole('textbox', { name: 'Title' }), 'Flaky pie crust');
     await userEvent.type(screen.getByRole('textbox', { name: 'Writing' }), 'Keep it cold.');
     expect(screen.getByText(/…\/blog\/flaky-pie-crust\//)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Show the affiliate disclosure' }));
     await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
     await waitFor(() =>
       expect(sentRequests(shop).find((request) => request.action === 'blog.savePost')?.payload).toEqual({
-        post: { title: 'Flaky pie crust', slug: '', excerpt: '', blogCategoryId: '', status: 'published', body: 'Keep it cold.', coverAlt: '', coverFileId: '' },
+        post: { title: 'Flaky pie crust', slug: '', excerpt: '', blogCategoryId: '', status: 'published', body: 'Keep it cold.', coverAlt: '', disclosure: true, coverFileId: '' },
       }),
     );
     expect(await screen.findByText('Post published. The blog updates in about 10 minutes.')).toBeInTheDocument();

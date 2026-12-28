@@ -6,6 +6,7 @@ import createDOMPurify from 'dompurify';
 import { JSDOM } from 'jsdom';
 import { adSlotPositions } from '../src/blog/adSlots.ts';
 import { headingId } from '../src/blog/postParts.ts';
+import { isVideoId, videoEmbedUrl } from '../src/blog/video.ts';
 
 const PURIFY = {
   FORBID_TAGS: ['style', 'font', 'script', 'form', 'input', 'button', 'iframe', 'object', 'embed'],
@@ -42,6 +43,25 @@ export function preparePostBody(html: string, photoPath: (src: string) => string
     image.setAttribute('loading', 'lazy');
     const copy = photoPath(image.getAttribute('src') ?? '');
     if (copy) image.setAttribute('src', copy);
+  }
+  // Videos: only a valid YouTube ID becomes a player, always the privacy-enhanced one (BLOG-10, D-235).
+  for (const placeholder of [...document.body.querySelectorAll('[data-video]')]) {
+    const id = placeholder.getAttribute('data-video') ?? '';
+    if (placeholder.tagName !== 'DIV' || !isVideoId(id)) {
+      placeholder.remove();
+      continue;
+    }
+    const frame = document.createElement('iframe');
+    frame.setAttribute('src', videoEmbedUrl(id));
+    frame.setAttribute('title', 'Video');
+    frame.setAttribute('loading', 'lazy');
+    frame.setAttribute('allow', 'encrypted-media; picture-in-picture; fullscreen');
+    frame.setAttribute('allowfullscreen', '');
+    frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    const box = document.createElement('div');
+    box.setAttribute('data-video-frame', '');
+    box.append(frame);
+    placeholder.replaceWith(box);
   }
   for (const link of document.body.querySelectorAll('a[target]')) link.setAttribute('rel', 'noopener');
   const blocks = [...document.body.children];

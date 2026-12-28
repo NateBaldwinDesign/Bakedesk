@@ -13,6 +13,8 @@ export interface PostFormValues {
   status: PostStatus;
   body: string;
   coverAlt: string;
+  /** Shows the affiliate disclosure on the post (BLOG-10). */
+  disclosure: boolean;
   /** The cover photo, saved with the post (BLOG-07). Blank for none. */
   coverFileId: string;
   /** Only for showing the cover in the form. */
@@ -27,6 +29,7 @@ export const newPostValues = (): PostFormValues => ({
   status: 'draft',
   body: '',
   coverAlt: '',
+  disclosure: false,
   coverFileId: '',
   coverUrl: '',
 });
@@ -39,6 +42,7 @@ export const postFormValues = (post: PostRecord): PostFormValues => ({
   status: post.status,
   body: post.body,
   coverAlt: post.coverAlt,
+  disclosure: post.disclosure,
   coverFileId: post.coverFileId,
   coverUrl: post.coverUrl,
 });
@@ -52,6 +56,7 @@ export const postDraft = (postId: string | undefined, values: PostFormValues): P
   status: values.status,
   body: emptyBody(values.body) ? '' : values.body,
   coverAlt: values.coverAlt.trim(),
+  disclosure: values.disclosure,
   coverFileId: values.coverFileId,
 });
 

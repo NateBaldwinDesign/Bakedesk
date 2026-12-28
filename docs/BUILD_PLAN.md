@@ -273,7 +273,7 @@ Apps Script needs `doGet`, `doPost`, `setup` and trigger handlers as top-level f
 
 **BlogCategories** (BLOG-02, D-229): `blog_category_id, name, slug, description, sort, created_at, updated_at`. `setup` adds Homesteading and Recipes the first time it makes the tab.
 
-**Posts** (BLOG-02, D-229): `post_id, slug, title, excerpt, blog_category_id, status, body, cover_file_id, cover_alt, published_at, created_at, updated_at`. `status` is `draft` or `published`; `body` is HTML of at most 45,000 characters so it fits one Sheet cell. Publishing also writes the public copies `blog/current` (every published post's summary and the categories) and `blogPosts/{slug}` (one post's body), which anyone may read.
+**Posts** (BLOG-02, D-229): `post_id, slug, title, excerpt, blog_category_id, status, body, cover_file_id, cover_alt, published_at, disclosure, created_at, updated_at`. `disclosure` is `TRUE` to show the affiliate disclosure at the top of the post (BLOG-10). `status` is `draft` or `published`; `body` is HTML of at most 45,000 characters so it fits one Sheet cell. Publishing also writes the public copies `blog/current` (every published post's summary and the categories) and `blogPosts/{slug}` (one post's body), which anyone may read.
 
 **RecipeIngredients:** `good_id, line_no, ingredient, qty, unit, note`
 
