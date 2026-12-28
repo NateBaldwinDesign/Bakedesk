@@ -1,0 +1,10 @@
+/* Room to write on a phone, and 16 px text so iPhone Safari doesn't zoom in while typing. */
+.editor :global(.ProseMirror) {
+  min-height: 16rem;
+  font-size: max(1rem, var(--mantine-font-size-md));
+}
+
+.editor :global(.ProseMirror img) {
+  max-width: 100%;
+  height: auto;
+}

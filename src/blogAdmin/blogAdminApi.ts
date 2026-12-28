@@ -1,0 +1,66 @@
+/** The blog admin's reads and saves, through the shop script (BLOG-05). */
+import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
+import { ApiError, friendlyError } from '../api/client';
+import { blogListDataSchema, blogPhotoDataSchema, type BlogListData } from '../logic/blogContracts';
+import { adminCall } from '../admin/auth/authApi';
+
+export const blogKey = (shopId: string) => ['blog', shopId] as const;
+
+export const blogQuery = (shopId: string) =>
+  queryOptions({
+    queryKey: blogKey(shopId),
+    queryFn: async ({ signal }) => (await adminCall(shopId, 'blog.list', { schema: blogListDataSchema, signal })).data,
+    retry: (failures, error) => !(error instanceof ApiError && (error.code === 'NOT_FOUND' || error.code === 'UNAUTHORIZED')) && failures < 1,
+  });
+
+export const useBlog = (shopId: string) => useQuery(blogQuery(shopId));
+
+/** Every save replies with the whole list, which replaces the saved copy. */
+async function change(client: QueryClient, shopId: string, action: string, payload: unknown): Promise<BlogListData> {
+  const data = (await adminCall(shopId, action, { schema: blogListDataSchema, payload })).data;
+  client.setQueryData(blogKey(shopId), data);
+  return data;
+}
+
+export interface PostDraft {
+  postId?: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  blogCategoryId: string;
+  status: 'draft' | 'published';
+  body: string;
+  coverAlt: string;
+}
+
+export const savePost = (client: QueryClient, shopId: string, post: PostDraft) => change(client, shopId, 'blog.savePost', { post });
+
+export const saveCategory = (client: QueryClient, shopId: string, category: { blogCategoryId?: string; name: string; description: string }) =>
+  change(client, shopId, 'blog.saveCategory', { category });
+
+export const uploadCover = (client: QueryClient, shopId: string, postId: string, image: string) =>
+  change(client, shopId, 'blog.uploadCover', { postId, image });
+
+export const removeCover = (client: QueryClient, shopId: string, postId: string) => change(client, shopId, 'blog.removeCover', { postId });
+
+/** Saves a photo for inside a post and gives back its web address. */
+export const uploadPostPhoto = async (shopId: string, image: string) =>
+  (await adminCall(shopId, 'blog.uploadPhoto', { schema: blogPhotoDataSchema, payload: { image } })).data;
+
+/** Plain words for a failed read or save. An older shop script doesn't know the blog photo actions yet. */
+export function blogErrorText(error: unknown): string {
+  if (error instanceof ApiError && error.code === 'NOT_FOUND' && /action/i.test(error.message)) {
+    return 'Update your shop script to the newest version to use this. The setup guide shows how.';
+  }
+  // The script names what is wrong, like a web address another post already uses.
+  if (error instanceof ApiError && (error.code === 'CONFLICT' || error.code === 'BAD_REQUEST' || error.code === 'NOT_FOUND')) return error.message;
+  return friendlyError(error);
+}
+
+export const postPagePath = (slug: string) => `/blog/${slug}/`;
+export const blogAdminPaths = {
+  posts: '/admin',
+  newPost: '/admin/post',
+  post: (postId: string) => `/admin/post?id=${encodeURIComponent(postId)}`,
+  categories: '/admin/categories',
+} as const;

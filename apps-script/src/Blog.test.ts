@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ApiResponse } from '../../src/logic/contracts';
 import { blogIndexSchema, blogListDataSchema, publicPostSchema } from '../../src/logic/blogContracts';
 import { memoryDocStore, signedInShop } from './testEnv';
+import { handleRequest } from './Main';
 
 const errorOf = (reply: ApiResponse) => (reply.ok ? null : reply.error);
 
@@ -159,5 +160,47 @@ describe('newest posts and post days (BLOG-03)', () => {
     }
     save({ title: 'Secret draft', body: '<p>Shh.</p>' });
     expect(storefront().map((post) => post.slug)).toEqual(['four', 'three', 'two']);
+  });
+});
+
+describe('blog photos (BLOG-05)', () => {
+  const JPEG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDA==';
+
+  it('sets, replaces and removes a cover in the Blog folder, and updates the public copy', async () => {
+    const { env, call, save, list, index } = await blog();
+    const [post] = save({ title: 'Pie crust', body: '<p>Cold butter.</p>', status: 'published' }).posts;
+    const postId = post!.postId;
+
+    const first = list(call('blog.uploadCover', { postId, image: JPEG })).posts[0]!;
+    expect(first.coverUrl).toContain(first.coverFileId);
+    const file = env.files.get(first.coverFileId)!;
+    expect(file).toMatchObject({ linkShared: true, name: expect.stringMatching(/^pie-crust-cover-\d+\.jpg$/) });
+    expect(env.files.get(file.parentId ?? '')?.name).toBe('Blog');
+    expect(index()!.posts[0]!.coverUrl).toBe(first.coverUrl);
+
+    const second = list(call('blog.uploadCover', { postId, image: JPEG })).posts[0]!;
+    expect(env.files.get(first.coverFileId)?.trashed).toBe(true);
+
+    const removed = list(call('blog.removeCover', { postId })).posts[0]!;
+    expect(removed).toMatchObject({ coverFileId: '', coverUrl: '' });
+    expect(env.files.get(second.coverFileId)?.trashed).toBe(true);
+    expect(index()!.posts[0]!.coverUrl).toBe('');
+  });
+
+  it('saves a photo for inside a post and gives back its address', async () => {
+    const { env, call } = await blog();
+    const reply = call('blog.uploadPhoto', { image: JPEG });
+    if (!reply.ok) throw new Error(reply.error.message);
+    const { fileId, url } = reply.data as { fileId: string; url: string };
+    expect(url).toContain(fileId);
+    expect(env.files.get(fileId)).toMatchObject({ linkShared: true, trashed: false });
+  });
+
+  it('refuses a missing post, a non-JPEG and anyone signed out', async () => {
+    const { env, call } = await blog();
+    expect(errorOf(call('blog.uploadCover', { postId: 'nope', image: JPEG }))).toMatchObject({ code: 'NOT_FOUND' });
+    expect(errorOf(call('blog.uploadPhoto', { image: 'iVBORw0KGgo' }))).toMatchObject({ code: 'BAD_REQUEST' });
+    const reply = handleRequest(JSON.stringify({ action: 'blog.uploadPhoto', payload: { image: JPEG } }), env);
+    expect(errorOf(reply)).toMatchObject({ code: 'UNAUTHORIZED' });
   });
 });

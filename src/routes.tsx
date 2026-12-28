@@ -19,9 +19,12 @@ function Loading() {
   return <BakeryLoader fullScreen name="Loading" />;
 }
 
+const onLandingHost = () => isLandingHost(window.location.hostname, SITE);
+
 /** Somewhere to go other than the broken screen, since Reload reopens the same one. */
 function wayOut(pathname: string): { to: string; label: string } {
   if (!pathname.startsWith('/admin')) return { to: '/', label: 'Go to the shop' };
+  if (onLandingHost()) return { to: '/admin', label: 'Go to Posts' };
   if (pathname.startsWith('/admin/more')) return { to: '/admin/drops', label: 'Go to Drops' };
   return { to: '/admin/more', label: 'Go to More' };
 }
@@ -87,7 +90,7 @@ export function HomeScreen() {
 export function RootLayout() {
   const { pathname } = useLocation();
   useEffect(() => {
-    document.title = pageTitle(pathname);
+    document.title = pageTitle(pathname, onLandingHost());
     if (!pathname.startsWith('/admin')) loadGoogleTag();
   }, [pathname]);
   return (
@@ -230,6 +233,29 @@ export const routes: RouteObject[] = [
   },
 ];
 
+/** On the landing address (annathanfarms.com): the landing page, and the blog admin at `/admin` (BLOG-05, D-232). */
+export const landingRoutes: RouteObject[] = [
+  {
+    Component: RootLayout,
+    HydrateFallback: Loading,
+    ErrorBoundary: RouteError,
+    children: [
+      { index: true, Component: HomeScreen },
+      {
+        path: 'admin',
+        lazy: async () => ({ Component: (await import('./blogAdmin/BlogAdminShell')).BlogAdminShell }),
+        children: [
+          { index: true, lazy: async () => ({ Component: (await import('./blogAdmin/PostsScreen')).PostsScreen }) },
+          { path: 'post', lazy: async () => ({ Component: (await import('./blogAdmin/PostEditorScreen')).PostEditorScreen }) },
+          { path: 'categories', lazy: async () => ({ Component: (await import('./blogAdmin/CategoriesScreen')).CategoriesScreen }) },
+          { path: '*', Component: NotFound },
+        ],
+      },
+      { path: '*', Component: NotFound },
+    ],
+  },
+];
+
 /**
  * Clean addresses (D-136). The build writes a page for each address in `routePaths.ts`, since GitHub Pages can't send
  * unknown addresses to the app. Old `#/` links are swapped for their clean form first, without a reload. On the
@@ -241,5 +267,5 @@ export function createAppRouter() {
   captureTestLink();
   const next = upgradeHashAddress(window.location.hash);
   if (next !== null) window.history.replaceState(null, '', `${import.meta.env.BASE_URL.replace(/\/$/, '')}${next}`);
-  return createBrowserRouter(routes, { basename: import.meta.env.BASE_URL });
+  return createBrowserRouter(onLandingHost() ? landingRoutes : routes, { basename: import.meta.env.BASE_URL });
 }

@@ -26,7 +26,10 @@ describe('landing addresses (SITE-04)', () => {
     expect(landingRedirect(at('example.com'), site)).toBeNull();
     expect(landingRedirect(at('example.com', '/', '?utm_source=ig'), site)).toBeNull();
     expect(landingRedirect(at('www.example.com', '/drops/holiday', '?v=2'), site)).toBe('https://shop.example.com/drops/holiday?v=2');
-    expect(landingRedirect(at('example.com', '/admin/orders'), site)).toBe('https://shop.example.com/admin/orders');
+    // The blog admin lives at /admin on the landing address (BLOG-05).
+    expect(landingRedirect(at('example.com', '/admin'), site)).toBeNull();
+    expect(landingRedirect(at('example.com', '/admin/post', '?id=p1'), site)).toBeNull();
+    expect(landingRedirect(at('example.com', '/administer'), site)).toBe('https://shop.example.com/administer');
     expect(landingRedirect(at('example.com', '/', '', '#/i/abc'), site)).toBe('https://shop.example.com/#/i/abc');
     expect(landingRedirect(at('shop.example.com', '/drops/holiday'), site)).toBeNull();
   });

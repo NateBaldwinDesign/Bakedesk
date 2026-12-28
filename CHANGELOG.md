@@ -1,5 +1,14 @@
 # Changelog
 
+## Shop script update (needed now): write blog posts (BLOG-05, D-232)
+
+- **You can now write blog posts at `annathanfarms.com/admin`.** It's a separate, simple admin just for the blog: a list of posts, a writing page with headings, lists, links and photos, a cover photo for each post, and your categories (Recipes, Homesteading, or add your own). Add it to your Home Screen from Safari and it becomes its own "Blog" app. The shop admin hasn't changed.
+- **Drafts stay private.** Set a post to Published and save; its page shows on the blog after the next site update.
+- **To start, once:**
+  1. In Google Cloud, open **Google Auth Platform > Clients**, open the BakeDesk web client, add `https://annathanfarms.com` under **Authorized JavaScript origins**, and save.
+  2. Update the shop script to 0.111.0: paste the new script from `shop.annathanfarms.com/script/shop.gs`, then **Deploy > Manage deployments > Edit > New version**. No `setup` run is needed; a **Blog** folder appears in your shop's Drive folder with the first photo.
+  3. Open `annathanfarms.com/admin` and sign in with Google. It keeps its own sign-in, separate from the shop admin.
+
 ## Site update: the blog is ready for search and sharing (BLOG-04, D-231)
 
 - **Blog links now show a picture, title and summary** when pasted into Messages, Facebook, Pinterest and similar apps.

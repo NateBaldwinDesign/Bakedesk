@@ -8,6 +8,7 @@
  *     Customer inspiration/{order number}/
  *     Storefront/              logo, hero and Our story pictures
  *       Drops/  Gallery/
+ *     Blog/                  blog post covers and photos
  *     Backups/
  */
 import type { ShopEnv } from './Env';
@@ -21,7 +22,7 @@ export function writeSetting(env: ShopEnv, key: string, value: string): void {
   if (!updateRow(env, 'Settings', 'key', key, { value })) appendRow(env, 'Settings', { key, value, public: 'FALSE' });
 }
 
-export type ShopFolder = 'root' | 'goods' | 'customerPhotos' | 'storefront' | 'drops' | 'gallery' | 'backups';
+export type ShopFolder = 'root' | 'goods' | 'customerPhotos' | 'storefront' | 'drops' | 'gallery' | 'blog' | 'backups';
 
 const FOLDERS: Record<Exclude<ShopFolder, 'root'>, { key: string; name: string; parent: ShopFolder }> = {
   goods: { key: 'drive_goods_id', name: 'Goods', parent: 'root' },
@@ -29,6 +30,7 @@ const FOLDERS: Record<Exclude<ShopFolder, 'root'>, { key: string; name: string; 
   storefront: { key: 'drive_storefront_id', name: 'Storefront', parent: 'root' },
   drops: { key: 'drive_storefront_drops_id', name: 'Drops', parent: 'storefront' },
   gallery: { key: 'drive_storefront_gallery_id', name: 'Gallery', parent: 'storefront' },
+  blog: { key: 'drive_blog_id', name: 'Blog', parent: 'root' },
   backups: { key: 'drive_backups_id', name: 'Backups', parent: 'root' },
 };
 

@@ -1,12 +1,16 @@
 import type { PublicGood } from './logic/storefrontContracts';
 import type { SiteConfig } from './siteConfig';
 
+/** True for `/admin` and every page under it. */
+export const isAdminPath = (pathname: string) => /^\/admin(\/|$)/.test(pathname);
+
 /** True on the landing page's own address (annathanfarms.com), where `/` is the landing page (SITE-04). */
 export const isLandingHost = (hostname: string, site: SiteConfig) => site.landingHosts.includes(hostname.toLowerCase());
 
 /**
  * On the landing host, every address other than the landing page itself (drop pages, the farmstand, admin, order
  * links) moves to the same address on the shop, so carts, sign-in and saved menus stay on one site (SITE-04).
+ * `/admin` there is the blog admin, so it stays (BLOG-05, D-232).
  */
 export function landingRedirect(
   where: { hostname: string; pathname: string; search: string; hash: string },
@@ -14,6 +18,7 @@ export function landingRedirect(
 ): string | null {
   if (!isLandingHost(where.hostname, site)) return null;
   if (where.pathname === '/' && !where.hash.startsWith('#/')) return null;
+  if (isAdminPath(where.pathname)) return null;
   return `${site.shopOrigin}${where.pathname}${where.search}${where.hash}`;
 }
 

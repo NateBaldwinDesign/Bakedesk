@@ -211,6 +211,8 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('drive_storefront_drops_id'),
     own('drive_storefront_gallery_id'),
     own('drive_receipts_id'),
+    /** Blog post covers and photos (BLOG-05). */
+    own('drive_blog_id'),
     own('drive_backups_id'),
     own('backup_last_at'),
     /** Google Calendar sync (CAL-01): on or off, `bakedesk` (its own calendar) or `main`, the calendar's ID and the last sync. */

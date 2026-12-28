@@ -50,6 +50,39 @@ const deviceReadsTheme = (): Plugin => ({
   },
 });
 
+const appIcons = [
+  { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+  { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+  { src: 'icons/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+];
+
+/**
+ * The blog admin's own Home Screen app on annathanfarms.com/admin (BLOG-05, D-232). The blog admin points the page at
+ * this file, so the Home Screen app gets its own name and opens straight to Posts.
+ */
+const blogAdminManifest = (): Plugin => ({
+  name: 'bakedesk-blog-admin-manifest',
+  apply: 'build',
+  generateBundle() {
+    const name = `${pkg.displayName} Blog`;
+    this.emitFile({
+      type: 'asset',
+      fileName: 'blog-admin.webmanifest',
+      source: JSON.stringify({
+        id: '/admin/',
+        name,
+        short_name: name,
+        start_url: '/admin/',
+        scope: '/admin/',
+        display: 'standalone',
+        background_color: light.background,
+        theme_color: light.background,
+        icons: appIcons.map((icon) => ({ ...icon, src: `/${icon.src}` })),
+      }),
+    });
+  },
+});
+
 export default defineConfig({
   base: process.env.VITE_BASE ?? '/',
   define: {
@@ -69,7 +102,12 @@ export default defineConfig({
         codeSplitting: {
           // Every page loads zod and the shared contracts together, so keep them in one file. The color input
           // checks ride along so admin device reads (FB-05) don't pull in the Chromagentic theme chunk.
-          groups: [{ name: 'schemas', test: /[\\/](zod[\\/]|src[\\/]logic[\\/](contracts|colorInput)\.ts)/ }],
+          // `app` keeps everything the first page loads in one file: without it, adding the blog admin's pages split
+          // it into dozens of small files and every first load grew by about 8 KB (D-232).
+          groups: [
+            { name: 'schemas', test: /[\\/](zod[\\/]|src[\\/]logic[\\/](contracts|colorInput)\.ts)/ },
+            { name: 'app', tags: ['$initial'] },
+          ],
         },
       },
     },
@@ -78,6 +116,7 @@ export default defineConfig({
     react(),
     htmlValues(),
     deviceReadsTheme(),
+    blogAdminManifest(),
     routePages(ROUTE_PATHS, pageTitle),
     VitePWA({
       registerType: 'prompt',
@@ -93,11 +132,7 @@ export default defineConfig({
         display: 'standalone',
         background_color: light.background,
         theme_color: light.background,
-        icons: [
-          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icons/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-        ],
+        icons: appIcons,
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],

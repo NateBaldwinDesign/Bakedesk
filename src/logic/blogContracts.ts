@@ -5,6 +5,8 @@
  */
 import { z } from 'zod';
 import { slugWords } from './drops';
+import { base64Length, JPEG_BASE64 } from './drive';
+import { MAX_PHOTO_BYTES } from './goodsContracts';
 import { isFirebaseProjectId } from './publishedMenu';
 
 export const POST_STATUSES = ['draft', 'published'] as const;
@@ -51,6 +53,8 @@ export const postSchema = z.object({
   coverAlt: z.string(),
   publishedAt: z.string(),
   updatedAt: z.string(),
+  /** The cover's web address, or blank (BLOG-05). */
+  coverUrl: z.string().default(''),
 });
 export type PostRecord = z.infer<typeof postSchema>;
 
@@ -80,6 +84,20 @@ export const blogCategorySavePayload = z.object({
     description: z.string().trim().max(BLOG_LIMITS.description, `Keep the description under ${BLOG_LIMITS.description} characters.`).default(''),
   }),
 });
+
+const jpegField = z
+  .string()
+  .max(base64Length(MAX_PHOTO_BYTES), 'That photo is too big. Try a smaller one.')
+  .regex(JPEG_BASE64, 'The photo must be a JPEG image.');
+
+/** `blog.uploadCover`: a JPEG for the post's cover, as base64 without the `data:` prefix (BLOG-05). */
+export const blogUploadCoverPayload = z.object({ postId: z.string().trim().min(1), image: jpegField });
+export const blogRemoveCoverPayload = z.object({ postId: z.string().trim().min(1) });
+
+/** `blog.uploadPhoto`: a JPEG to show inside a post's writing (BLOG-05). */
+export const blogUploadPhotoPayload = z.object({ image: jpegField });
+export const blogPhotoDataSchema = z.object({ fileId: z.string(), url: z.string() });
+export type BlogPhotoData = z.infer<typeof blogPhotoDataSchema>;
 
 /* ---------- Public copies ---------- */
 

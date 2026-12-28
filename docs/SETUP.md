@@ -553,6 +553,15 @@ Do not run the original batch again or delete its records. Give the agent the ex
 2. The Home Screen app on an iPhone keeps its own storage, separate from Safari. To sign it in, open admin on a signed-in device, go to **Settings > Pair a device**, and type the 8-character code in the app's sign-in screen within 5 minutes. Each code works once.
 3. Sign-in lasts 30 days from the last time you use it. Up to 6 devices stay signed in; signing in on a seventh signs out the one used least recently. **Settings > Sign out of this device** ends it right away. Sessions are listed (as hashes, never the real key) in the **Sessions** tab of your Sheet; deleting a row there signs that device out.
 
+### 🔧 Write blog posts at annathanfarms.com/admin (script 0.111.0, BLOG-05)
+
+The blog has its own simple admin, separate from the shop admin, at `https://annathanfarms.com/admin`.
+1. In Google Cloud, open **Google Auth Platform > Clients**, open the BakeDesk web client and add `https://annathanfarms.com` under **Authorized JavaScript origins**. Save. (Only the origin: no `/admin` on the end.)
+2. Update the shop script to 0.111.0 or later. Photos go into a new **Blog** folder in your shop's Drive folder, made with the first photo.
+3. Open `https://annathanfarms.com/admin` in Safari and sign in with Google. This address keeps its own sign-in. To pair the Home Screen app, use **Settings > Pair a device** in the shop admin and type the code on the blog admin's sign-in screen.
+4. Tap **Share > Add to Home Screen**. It's named "Annathan Farms Blog" and opens straight to your posts.
+5. A published post's page appears on the blog after the next site deploy. To deploy now, open the repository's **Actions > Verify and deploy > Run workflow** on GitHub.
+
 ### 🔧 Let a second person sign in
 
 The shop's own Google account can always sign in. To let one more person in too (for example the owner and the baker, D-124):

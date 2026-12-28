@@ -2022,3 +2022,18 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
   - Real files win over the app's fallback on Cloudflare Pages, and the service worker's fallback skips these three addresses, so they never show the app or redirect to the shop.
 - **Cost:** $0. No new package.
 - **Date:** 2026-12-29
+
+## D-232: The blog admin and its writing editor (BLOG-05)
+- **Context:** D-227 planned a separate blog admin at `annathanfarms.com/admin`, as its own Home Screen app, with no change to the shop admin. Posts need headings, lists, links and photos, which a plain text box can't do. The owner approved Tiptap on 2026-12-29 ("Yes use Tiptap").
+- **Decision:**
+  - **Same build, its own routes.** D-227 said "its own build"; instead the one site build serves it. On the landing address (`annathanfarms.com`), `createAppRouter` uses `landingRoutes`: the landing page at `/`, the blog admin at `/admin` (Posts), `/admin/post` and `/admin/categories`. `landingRedirect` no longer sends `/admin` to the shop there. The shop admin on `shop.annathanfarms.com` is unchanged. One build means one deploy and shared sign-in, theme and save parts, with no second app to keep in step.
+  - **Its own Home Screen app.** The build writes `blog-admin.webmanifest` (name "Annathan Farms Blog", start and scope `/admin/`). The blog admin points the page at it and changes the Apple Home Screen name, so adding it to the Home Screen gives a separate "Blog" app.
+  - **Sign-in** is the shop admin's Google sign-in and sessions; each address keeps its own sign-in, so the owner signs in once on `annathanfarms.com`. The address must be added to the Google sign-in client's authorized JavaScript origins. Firebase device sign-in isn't used here.
+  - **Writing editor:** Mantine's `RichTextEditor` on Tiptap. It loads only with a post (its own chunk), so the posts list stays small (budget "Blog admin first load", 240 KB). Headings are limited to H2 and H3 (the title is the page's H1). Photos inside a post are shrunk on the device and saved through `blog.uploadPhoto`; the cover through `blog.uploadCover` / `blog.removeCover` (shop script 0.111.0), all in a new **Blog** Drive folder (`drive_blog_id`). The blog build still cleans every post with DOMPurify, so the editor's HTML is never trusted as-is.
+  - **One first-load file.** Adding the blog admin's pages made the bundler split the shared start-up code into dozens of small files, which compress worse: every first load grew about 8 KB and three budgets failed. A `codeSplitting` group (`app`, tag `$initial`) in `vite.config.ts` keeps that code in one file. First loads are now smaller than before: admin 229 KB, storefront 252 KB, order page 226 KB, blog admin 224 KB.
+  - **No separate preview.** The editor already shows headings, lists and photos as they'll look; the published page is one tap away ("View on the blog").
+  - **Publishing** marks the post Published; its page appears after the next site deploy until BLOG-06 adds the Publish-to-site step.
+- **Packages (all free, MIT):** `@mantine/tiptap` (9.8.2, matching Mantine), `@tiptap/react`, `@tiptap/pm`, `@tiptap/core`, `@tiptap/starter-kit`, `@tiptap/extension-link`, `@tiptap/extension-image` (3.35.3). Pinned exactly.
+- **Cost:** $0.
+- **Date:** 2026-12-29
+

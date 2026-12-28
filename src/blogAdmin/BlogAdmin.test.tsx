@@ -1,0 +1,122 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
+import { notifications } from '@mantine/notifications';
+import { renderWithProviders } from '../../tests/renderWithProviders';
+import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../tests/fakeShop';
+import type { BlogListData, PostRecord } from '../logic/blogContracts';
+import { saveSessionToken } from '../admin/auth/session';
+import { CategoriesScreen } from './CategoriesScreen';
+import { PostEditorScreen } from './PostEditorScreen';
+import { PostsScreen } from './PostsScreen';
+
+// The real writing editor is tested on its own below; here a plain box stands in so the form is quick to fill.
+vi.mock('./PostBodyEditor', () => ({
+  default: ({ value, onChange }: { value: string; onChange: (html: string) => void }) => (
+    <textarea aria-label="Writing" value={value} onChange={(event) => onChange(event.target.value)} />
+  ),
+}));
+
+const SHOP = `AKfycb${'b'.repeat(60)}`;
+
+const post = (changes: Partial<PostRecord> = {}): PostRecord => ({
+  postId: 'p1', slug: 'pie-crust', title: 'Flaky pie crust', excerpt: 'Cold butter.', blogCategoryId: 'c1', status: 'draft',
+  body: '<p>Keep it cold.</p>', coverFileId: '', coverAlt: '', publishedAt: '', updatedAt: '2026-12-01T10:00:00.000Z', coverUrl: '', ...changes,
+});
+const category = { blogCategoryId: 'c1', name: 'Recipes', slug: 'recipes', description: '', sort: 1, updatedAt: '2026-12-01T10:00:00.000Z' };
+const blog = (posts: PostRecord[] = [post()], categories = [category]): BlogListData => ({ posts, categories });
+
+const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[1] = {}) =>
+  renderWithProviders(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route element={<Outlet context={{ shopId: SHOP }} />}>
+          <Route path="/admin" element={<PostsScreen />} />
+          <Route path="/admin/post" element={<PostEditorScreen />} />
+          <Route path="/admin/categories" element={<CategoriesScreen />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+    options,
+  );
+
+beforeEach(() => {
+  notifications.clean();
+  saveSessionToken(SHOP, SESSION_TOKEN);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('Blog admin (BLOG-05)', () => {
+  it.each(['light', 'dark'] as const)('lists posts with their state and category in %s mode', async (colorScheme) => {
+    stubShop({ 'blog.list': ok(blog([post({ title: `A ${'very '.repeat(40)}long title`, status: 'published', publishedAt: '2026-12-02T10:00:00.000Z' }), post({ postId: 'p2', title: 'Sourdough notes', blogCategoryId: '' })])) });
+    renderAt('/admin', { colorScheme, accent: '#2255aa' });
+    expect(await screen.findByRole('link', { name: /very long title/ })).toHaveTextContent('Published');
+    expect(screen.getByRole('link', { name: /very long title/ })).toHaveTextContent('Recipes');
+    expect(screen.getByRole('link', { name: 'Sourdough notes' })).toHaveTextContent('Draft');
+    expect(screen.getByRole('link', { name: 'Write a post' })).toHaveAttribute('href', '/admin/post');
+  });
+
+  it('says what to do when there are no posts, and when the list can’t load', async () => {
+    stubShop({ 'blog.list': ok(blog([])) });
+    const view = renderAt('/admin');
+    expect(await screen.findByText(/No posts yet/)).toBeInTheDocument();
+    view.unmount();
+    stubShop({ 'blog.list': fail('INTERNAL', 'Boom') });
+    renderAt('/admin');
+    expect(await screen.findByText('Couldn’t load your posts', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('writes and publishes a new post', async () => {
+    const shop = stubShop({ 'blog.list': ok(blog([])), 'blog.savePost': ok(blog([post({ postId: 'p9', status: 'published' })])) });
+    renderAt('/admin/post');
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Title' }), 'Flaky pie crust');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Writing' }), 'Keep it cold.');
+    await userEvent.click(screen.getByRole('radio', { name: 'Published' }));
+    expect(screen.getByText(/…\/blog\/flaky-pie-crust\//)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).find((request) => request.action === 'blog.savePost')?.payload).toEqual({
+        post: { title: 'Flaky pie crust', slug: '', excerpt: '', blogCategoryId: '', status: 'published', body: 'Keep it cold.', coverAlt: '' },
+      }),
+    );
+    expect(await screen.findByText('Post published')).toBeInTheDocument();
+  });
+
+  it('asks for a title, and shows the script’s reason when a save is refused', async () => {
+    const shop = stubShop({ 'blog.list': ok(blog()), 'blog.savePost': fail('CONFLICT', 'Another post already uses that web address.') });
+    renderAt('/admin/post?id=p1');
+    const title = await screen.findByRole('textbox', { name: 'Title' });
+    await userEvent.clear(title);
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('Add a title.')).toBeInTheDocument();
+    expect(sentRequests(shop).some((request) => request.action === 'blog.savePost')).toBe(false);
+    await userEvent.type(title, 'Pie');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('Another post already uses that web address.')).toBeInTheDocument();
+    expect(sentRequests(shop).find((request) => request.action === 'blog.savePost')?.payload).toMatchObject({ post: { postId: 'p1', title: 'Pie' } });
+  });
+
+  it('adds a cover photo only once the post is saved', async () => {
+    stubShop({ 'blog.list': ok(blog([])) });
+    renderAt('/admin/post');
+    expect(await screen.findByText('Save the post first, then you can add a cover photo.')).toBeInTheDocument();
+  });
+
+  it('adds a category', async () => {
+    const shop = stubShop({ 'blog.list': ok(blog([], [])), 'blog.saveCategory': ok(blog([], [{ ...category, name: 'Homesteading' }])) });
+    renderAt('/admin/categories');
+    expect(await screen.findByText(/No categories yet/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add category' }));
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Name' }), 'Homesteading');
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'New category' })).getByRole('button', { name: 'Add category' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).find((request) => request.action === 'blog.saveCategory')?.payload).toEqual({ category: { name: 'Homesteading', description: '' } }),
+    );
+    expect(await screen.findByRole('button', { name: 'Change Homesteading' })).toBeInTheDocument();
+  });
+});

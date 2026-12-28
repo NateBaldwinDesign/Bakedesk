@@ -45,6 +45,13 @@ export const BUDGETS: Budget[] = [
     enforced: true,
   },
   {
+    name: 'Blog admin first load',
+    // D-232: the blog admin on annathanfarms.com/admin opens on Posts. The writing editor loads only with a post.
+    routes: ['src/blogAdmin/BlogAdminShell.tsx', 'src/blogAdmin/PostsScreen.tsx'],
+    maxKb: 240,
+    enforced: true,
+  },
+  {
     name: 'Blog header',
     // D-228: the blog's only script, so the shop header's Dark mode and High contrast switches work there too.
     routes: ['src/blog/client.tsx'],

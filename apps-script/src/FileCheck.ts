@@ -26,6 +26,7 @@ const SHOP_FOLDERS: Record<string, string> = {
   drive_storefront_id: 'Storefront',
   drive_storefront_drops_id: 'Drops',
   drive_storefront_gallery_id: 'Gallery',
+  drive_blog_id: 'Blog',
   drive_backups_id: 'Backups',
 };
 

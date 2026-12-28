@@ -4,12 +4,16 @@ import {
   BLOG_INDEX_PATH,
   blogCategorySavePayload,
   blogPostPath,
+  blogRemoveCoverPayload,
+  blogUploadCoverPayload,
+  blogUploadPhotoPayload,
   blogSlugFrom,
   POST_STATUSES,
   postSavePayload,
   type BlogCategoryRecord,
   type BlogIndex,
   type BlogListData,
+  type BlogPhotoData,
   type PostRecord,
   type PublicPost,
 } from '../../src/logic/blogContracts';
@@ -20,7 +24,8 @@ import { intCell, textCell } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
 import { clearStorefrontCache } from './Settings';
 import type { DocWrite } from './FirestoreTabs';
-import { appendRow, logSkipped, newId, parsePayload, readTable, updateRow } from './Table';
+import { appendRow, logLine, logSkipped, newId, parsePayload, readTable, updateRow } from './Table';
+import { shopFolder } from './DriveFolders';
 
 const stamp = (env: ShopEnv) => env.now().toISOString();
 
@@ -71,6 +76,7 @@ function readPosts(env: ShopEnv): PostRecord[] {
       status: row.status,
       body: row.body,
       coverFileId: row.cover_file_id,
+      coverUrl: photoUrlFor(row.cover_file_id),
       coverAlt: row.cover_alt,
       publishedAt: row.published_at,
       updatedAt: row.updated_at,
@@ -138,6 +144,63 @@ export function savePost(payload: unknown, env: ShopEnv): BlogListData {
   clearStorefrontCache(env);
   if (after) publishBlogCopies(env, before, after);
   return listBlog(env);
+}
+
+function readPost(env: ShopEnv, postId: string): PostRecord {
+  const post = readPosts(env).find((p) => p.postId === postId);
+  if (!post) throw new ShopError('NOT_FOUND', 'That post is no longer saved. Refresh and try again.');
+  return post;
+}
+
+/** Moves a replaced photo to the Drive trash. Never throws: the new photo is already saved. */
+function trashOldPhoto(env: ShopEnv, action: string, fileId: string): void {
+  if (!fileId) return;
+  try {
+    env.drive.trash(fileId);
+  } catch {
+    logLine(env, 'warn', action, `The old blog photo (${fileId}) couldn't be moved to the trash. Remove it in Drive if you don't need it.`);
+  }
+}
+
+const photoName = (env: ShopEnv, label: string) => `${label}-${env.now().toISOString().replace(/[^0-9]/g, '').slice(0, 14)}.jpg`;
+
+/** Sets a post's cover photo, saved in the Blog folder in Drive, and trashes the one it replaces (BLOG-05). */
+function setCover(env: ShopEnv, action: string, postId: string, fileId: string): BlogListData {
+  let before: PostRecord | undefined;
+  let after: PostRecord | undefined;
+  try {
+    env.withLock(() => {
+      before = readPost(env, postId);
+      updateRow(env, 'Posts', 'post_id', postId, { cover_file_id: fileId, updated_at: stamp(env) });
+      after = readPost(env, postId);
+    });
+  } catch (error) {
+    if (fileId) env.drive.trash(fileId);
+    throw error;
+  }
+  if (before && before.coverFileId !== fileId) trashOldPhoto(env, action, before.coverFileId);
+  clearStorefrontCache(env);
+  if (after) publishBlogCopies(env, before, after);
+  return listBlog(env);
+}
+
+export function uploadPostCover(payload: unknown, env: ShopEnv): BlogListData {
+  const { postId, image } = parsePayload(blogUploadCoverPayload, payload);
+  const { folderId, slug } = env.withLock(() => ({ slug: readPost(env, postId).slug, folderId: shopFolder(env, 'blog') }));
+  return setCover(env, 'blog.uploadCover', postId, env.drive.saveImage(folderId, photoName(env, `${slug}-cover`), image));
+}
+
+export function removePostCover(payload: unknown, env: ShopEnv): BlogListData {
+  const { postId } = parsePayload(blogRemoveCoverPayload, payload);
+  return setCover(env, 'blog.removeCover', postId, '');
+}
+
+/** Saves a photo for inside a post's writing and gives back its web address (BLOG-05). */
+export function uploadPostPhoto(payload: unknown, env: ShopEnv): BlogPhotoData {
+  const { image } = parsePayload(blogUploadPhotoPayload, payload);
+  const folderId = env.withLock(() => shopFolder(env, 'blog'));
+  const fileId = env.drive.saveImage(folderId, photoName(env, 'post-photo'), image);
+  return { fileId, url: photoUrlFor(fileId) };
 }
 
 export function saveBlogCategory(payload: unknown, env: ShopEnv): BlogListData {
