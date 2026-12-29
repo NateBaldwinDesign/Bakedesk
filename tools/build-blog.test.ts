@@ -374,8 +374,14 @@ describe('renderBlogPages: category cards, latest posts and category pages (BLOG
 
   it('shows a card for each category with posts, with its count, then only the six newest posts', () => {
     const html = pages({ author: { text: '', imageUrl: '' }, categories: [recipes, garden, { ...empty, icons: [...garden.icons] }], posts }).get('blog/index.html') ?? '';
-    expect(html).toMatch(/<h2[^>]*>Browse by category<\/h2>/);
-    expect(html).toMatch(/<h2[^>]*>Latest posts<\/h2>/);
+    expect(html).toMatch(/<h2[^>]*>Browse by topic<\/h2>/);
+    expect(html).toMatch(/<h2[^>]*>See what’s new<\/h2>/);
+    // Two sections: the topics sit in a raised band, then the latest posts start a plain band of their own.
+    const bands = (part: string) => part.match(/<div[^>]*class="[^"]*band[^"]*"[^>]*>/g) ?? [];
+    expect(bands(html.slice(0, html.indexOf('Browse by topic'))).at(-1)).toContain('data-raised');
+    const latestBand = bands(html.slice(html.indexOf('Browse by topic'), html.indexOf('See what’s new'))).at(-1);
+    expect(latestBand).toBeDefined();
+    expect(latestBand).not.toContain('data-raised');
     expect(html).toContain('href="/blog/category/recipes/"');
     expect(html).toContain('5 posts');
     expect(html).toContain('href="/blog/category/garden/"');
@@ -389,11 +395,11 @@ describe('renderBlogPages: category cards, latest posts and category pages (BLOG
 
   it('shows just the latest posts when no category has posts, and the waiting message with no posts', () => {
     const latest = pages({ author: { text: '', imageUrl: '' }, categories: [empty], posts: [post('only', '')] }).get('blog/index.html') ?? '';
-    expect(latest).not.toContain('Browse by category');
-    expect(latest).toContain('Latest posts');
+    expect(latest).not.toContain('Browse by topic');
+    expect(latest).toContain('See what’s new');
     const none = pages(NO_POSTS).get('blog/index.html') ?? '';
     expect(none).toContain('Check back soon.');
-    expect(none).not.toContain('Latest posts');
+    expect(none).not.toContain('See what’s new');
   });
 
   it('gives a category page its large heading, its own posts as cards and links to the other categories', () => {

@@ -128,31 +128,35 @@ export function BlogHome({ site, index }: { site: BlogSiteProps; index: BlogInde
   return (
     <BlogPage site={site}>
       <StoreHero shop={data.shop} ordering={data.ordering} facts={false} />
-      <Band separator>
-        {index.posts.length === 0 ? (
+      {index.posts.length === 0 ? (
+        <Band separator>
           <Stack gap="lg">
             <Title order={2}>From the farm</Title>
             <Text className={classes.readable}>Stories, recipes and homesteading notes are on their way. Check back soon.</Text>
           </Stack>
-        ) : (
-          <Stack gap="section">
-            {categories.length > 0 && (
+        </Band>
+      ) : (
+        <>
+          {categories.length > 0 && (
+            <Band raised separator>
               <Stack component="section" gap="md" aria-labelledby="blog-categories">
-                <SectionHead id="blog-categories" eyebrow="From the farm" title="Browse by category" />
+                <SectionHead id="blog-categories" eyebrow="From the farm" title="Browse by topic" />
                 <Box className={classes.goodGrid}>
                   {categories.map((category) => (
                     <CategoryCard key={category.slug} category={category} count={postCount(index, category.slug)} />
                   ))}
                 </Box>
               </Stack>
-            )}
+            </Band>
+          )}
+          <Band separator>
             <Stack component="section" gap="md" aria-labelledby="blog-latest">
-              <SectionHead id="blog-latest" eyebrow={categories.length > 0 ? undefined : 'From the farm'} title="Latest posts" />
+              <SectionHead id="blog-latest" eyebrow={categories.length > 0 ? undefined : 'From the farm'} title="See what’s new" />
               <PostGrid posts={index.posts.slice(0, LATEST_POST_COUNT)} />
             </Stack>
-          </Stack>
-        )}
-      </Band>
+          </Band>
+        </>
+      )}
     </BlogPage>
   );
 }

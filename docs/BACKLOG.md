@@ -75,6 +75,7 @@ No new packages. The blog uses the shop's own parts. Ads stay off until Phase 5.
   - **Landing page:** Shop and Blog, plus its own jumps; it still forwards to the drop while one is open.
   - Drop pages get the same menu (they have none today).
   *Done 2026-12-29:* one header and menu (`StoreHeader` with Pages from `src/siteMenu.ts`) on the shop, the farmstand page, drop pages (open and ended), the landing page and the blog. Phones: menu button with Pages, then On this page (the blog: Categories, then Pages). Tablet up: Pages in the bar; On this page in the bar from large screens up, in the menu below that. The blog decides Farmstand when it is built. No shop script change. D-241.
+- **BLOG-19** Blog front page split into two sections. *Done 2026-12-29:* the owner asked for separate sections, "Browse by topic" (categories) and "See what's new" (latest posts). Each is now its own `Band`: topics on a raised band with the "From the farm" eyebrow, latest posts on a plain band below, matching the storefront's alternating sections. Only "See what's new" shows when no category has posts. No shop script change.
 
 ## Done
 

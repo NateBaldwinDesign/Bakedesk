@@ -1,5 +1,11 @@
 # Changelog
 
+## Blog front page: two sections (BLOG-19)
+
+- **The blog's front page now has two separate sections** under the hero: **Browse by topic** (your category cards, on a raised band with the "From the farm" heading above it) and **See what's new** (your 6 newest posts, on its own band below).
+- When no category has posts yet, only **See what's new** shows.
+- No shop script update needed.
+
 ## One site menu on every customer page (NAV-01)
 
 - **The same menu everywhere:** the shop, the farmstand page, drop pages, the landing page and the blog now share one header with **Shop**, **Blog** and, while a drop is open, **Farmstand**. The page you're on is marked with a line in your accent color.
