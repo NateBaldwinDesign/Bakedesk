@@ -1253,21 +1253,16 @@ No new packages. The blog uses the shop's own parts. Ads stay off until Phase 5.
 
 ## Next
 
-### NAV-03 Separate menus for the shop and the blog, by audience (not started, needs discussion)
+### NAV-03 Separate menus for the shop and the blog, by audience (ready to build)
 - **Goal:** the shop and the blog each get their own menu, so a change to one never has to fit the other (D-259). This replaces NAV-01's one shared site menu (D-241).
-- **Why (audience):** the bakery drops and the farmstand are for **local** customers, who may also read the blog. The blog is for a **national or global** audience who can't visit the farmstand or order from a drop. Things those readers can buy later (a few shipped items, the Amazon storefront) suit the blog better than the local shop.
-- **Shop, drop and farmstand pages:** one-page menu. Every item jumps to a section on the page: About to the about section, Contact to the bottom, Menu or Farmstand to the goods for sale. The last item is a single **Blog** link with an "opens another site" icon after the word.
-- **Blog:** page-to-page menu. **Home** (the blog's front page), one link per category (for example Homesteading, Recipes) and **Our story** (the full page). No jumps to sections on the page.
-- **Farmstand and drops on the blog:** probably in the blog footer only, not the menu.
-- **To discuss before building:**
-  - Does the blog get a Shop link at all? If so, to what: a future shipping shop, the Amazon storefront, or nothing for now?
-  - Farmstand and drops only in the blog footer, or not on the blog at all?
-  - Should the shop's Blog link open in a new tab, or the same tab with the icon only as a hint?
-  - Do blog pages with Show in menu (PAGES-01) stay in the shop's menu, or only in the blog's?
-  - Footers: keep FOOTER-01's one shared set of links (D-255), or split them too?
-- **Where:** `src/siteMenu.ts` (today's shared menu), `src/blog/blogMenu.ts`, the storefront header, the blog header.
-- **Acceptance:** each site's menu is built from its own list; changing one leaves the other untouched; tests cover both menus on phone and wide screens, light and dark.
-- **Depends on:** the owner's answers above.
+- **Why (audience):** the bakery drops and the farmstand are for **local** customers, who may also read the blog. The blog is for a **national or global** audience who can't visit the farmstand or order from a drop.
+- **The one rule that ties it together:** a link that stays on the same site opens in the same tab. A link that crosses between the shop and the blog **opens a new tab and shows the "opens another site" icon** after its words, everywhere: menus, footers and buttons. The owner chose new tabs for the shop's Blog link and the blog footer's Farmstand link; the same rule covers the rest so no cross-site link behaves differently.
+- **Shop, drop and farmstand pages (menu):** one-page menu. Every item jumps to a section on the page: About to the about section, Contact to the bottom, Menu or Farmstand to the goods for sale. The last item is a single **Blog** link (new tab, icon). Blog pages with Show in menu (Our story) are **not** in the shop menu; the about section's Read our full story button still goes there (new tab, icon).
+- **Blog (menu):** page-to-page menu: **Home** (the blog's front page), one link per category (for example Homesteading, Recipes), then pages with Show in menu (Our story). No jumps to sections, and **no Shop link** (see the Amazon spike below).
+- **Footer (one shared set, as today, D-255):** Farmstand, Blog, Our story, Privacy, plus Baker sign-in. Today's "Shop" footer link is renamed **Farmstand** and still goes to the shop's home page. On the blog, Farmstand opens a new tab with the icon; on the shop, Blog, Our story and Privacy do. The farmstand and drops appear on the blog **only** in this footer.
+- **Amazon spike (2026-12-29), why there's no blog Shop link yet:** Amazon has no way to read an Amazon storefront's list, and copying it from Amazon's pages ("scraping") is against Amazon's rules and breaks without warning. The only allowed way to get product details is Amazon's Creators API (it replaced the Product Advertising API). It is free, but Amazon only gives access after **10 qualifying sales in the past 30 days**, and its rules require prices to be refreshed at least daily. Building it now would mean workarounds, so it waits. A simple allowed option for later: a hand-made "Our favorites" page of affiliate links with our own photos and no prices. Sources: Amazon Creators API documentation (affiliate-program.amazon.com/creatorsapi/docs).
+- **Where:** `src/siteMenu.ts` (today's shared menu and `footerLinks`), `src/blog/blogMenu.ts`, the storefront header, the blog header and both footers.
+- **Acceptance:** each site's menu is built from its own list; changing one leaves the other untouched; every cross-site link opens a new tab with the icon and an accessible "(opens in a new tab)" label; tests cover both menus and footers on phone and wide screens, light and dark.
 
 ### T0-03 Cold-start test (owner)
 - **Goal:** prove a fresh agent can work from `AGENTS.md` and the skills alone.
