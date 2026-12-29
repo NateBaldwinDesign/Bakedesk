@@ -34,6 +34,11 @@ export interface BlogSiteProps {
 }
 
 export const BLOG_ABOUT_PATH = '/blog/about/';
+/** The site's privacy page (BLOG-23), linked in every blog page's footer. */
+export const BLOG_PRIVACY_PATH = '/blog/privacy/';
+/** Google's own pages readers are sent to about its ads (BLOG-23, D-251). */
+export const GOOGLE_PARTNER_SITES_URL = 'https://policies.google.com/technologies/partner-sites';
+export const GOOGLE_AD_SETTINGS_URL = 'https://myadcenter.google.com/';
 export { categoryHref };
 
 /** How many of the newest posts the blog's front page shows; older ones are on their category's page (BLOG-17). */
@@ -58,6 +63,9 @@ function BlogFooter({ data, shopUrl, year, hasAbout }: BlogSiteProps) {
               About
             </Anchor>
           )}
+          <Anchor href={BLOG_PRIVACY_PATH} size="sm">
+            Privacy
+          </Anchor>
           <Anchor href={shopUrl} size="sm">
             Visit the shop
           </Anchor>
@@ -447,6 +455,73 @@ export function BlogAboutPage({ site }: { site: BlogSiteProps }) {
               </Button>
             </Group>
           )}
+          <Group gap="lg">
+            <Anchor href="/blog/">Read the blog</Anchor>
+            <Anchor href={site.shopUrl}>Visit the shop</Anchor>
+          </Group>
+        </Stack>
+      </Band>
+    </BlogPage>
+  );
+}
+
+function PrivacySection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Stack gap="xs">
+      <Title order={2}>{title}</Title>
+      {children}
+    </Stack>
+  );
+}
+
+/**
+ * The site's privacy page (BLOG-23), in plain words. The part about Google's ads shows once the baker has saved an
+ * AdSense publisher ID, as Google asks for it while it reviews the site, before any ad shows.
+ */
+export function BlogPrivacyPage({ site, ads }: { site: BlogSiteProps; ads: boolean }) {
+  const name = site.data.shop.name;
+  const prose = `${classes.prose} ${classes.wrap}`;
+  return (
+    <BlogPage site={site}>
+      <Band>
+        <Stack gap="lg" className={classes.readable} mx="auto">
+          <Title order={1} className={classes.wrap}>
+            Privacy
+          </Title>
+          <Text size="lg" className={prose}>
+            What {name} collects when you visit this site, and what happens to it.
+          </Text>
+          <PrivacySection title="Your orders">
+            <Text className={prose}>
+              When you order, your name, contact details and order are kept in {name}’s own Google account. They’re used only for your order and are
+              never sold.
+            </Text>
+          </PrivacySection>
+          <PrivacySection title="Visits to the shop">
+            <Text className={prose}>
+              The shop’s pages use Google Analytics, through Google Tag Manager, to count visits and see which goods people look at. It never gets your
+              name, contact details or address.
+            </Text>
+          </PrivacySection>
+          {ads && (
+            <PrivacySection title="Ads on the blog">
+              <Text className={prose}>
+                Some blog posts show ads from Google. Google and its partners may use cookies to show you ads based on your visits to this and other
+                websites. Visitors in Europe, the UK and Switzerland are asked first.
+              </Text>
+              <List spacing="xs">
+                <List.Item>
+                  <Anchor href={GOOGLE_PARTNER_SITES_URL}>How Google uses information from sites that use its services</Anchor>
+                </List.Item>
+                <List.Item>
+                  <Anchor href={GOOGLE_AD_SETTINGS_URL}>Change or turn off personalized ads</Anchor>
+                </List.Item>
+              </List>
+            </PrivacySection>
+          )}
+          <PrivacySection title="Videos">
+            <Text className={prose}>Videos in posts play from YouTube’s privacy-enhanced mode, which doesn’t keep track of you until you play one.</Text>
+          </PrivacySection>
           <Group gap="lg">
             <Anchor href="/blog/">Read the blog</Anchor>
             <Anchor href={site.shopUrl}>Visit the shop</Anchor>

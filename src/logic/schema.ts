@@ -39,7 +39,7 @@ export const TABS = {
   BlogCategories: ['blog_category_id', 'name', 'slug', 'description', 'sort', 'cover_file_id', 'icons', 'heading_style', 'invitation', ...STAMPS],
   Posts: [
     'post_id', 'slug', 'title', 'excerpt', 'blog_category_id', 'status', 'body', 'cover_file_id', 'cover_alt',
-    'published_at', 'disclosure', 'publish_at', 'recipe_json', ...STAMPS,
+    'published_at', 'disclosure', 'publish_at', 'recipe_json', 'no_ads', ...STAMPS,
   ],
   RecipeIngredients: ['good_id', 'line_no', 'ingredient', 'qty', 'unit', 'note'],
   BoxContents: ['box_id', 'line_no', 'good_id', 'qty'],
@@ -233,6 +233,13 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('blog_featured_eyebrow', 'Start here'),
     own('blog_featured_heading', 'A good place to begin'),
     own('blog_featured_text'),
+    /**
+     * Google AdSense on blog posts (BLOG-23, D-251): the publisher ID (`ca-pub-` and 16 digits), the in-article ad
+     * unit's ID (digits) and the Ads switch, off until Google approves the site.
+     */
+    own('blog_ads_publisher_id'),
+    own('blog_ads_slot_id'),
+    own('blog_ads_on', 'FALSE'),
     own('drive_backups_id'),
     own('backup_last_at'),
     /** Google Calendar sync (CAL-01): on or off, `bakedesk` (its own calendar) or `main`, the calendar's ID and the last sync. */

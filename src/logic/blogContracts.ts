@@ -12,6 +12,7 @@ import { isFirebaseProjectId } from './publishedMenu';
 import { heroIconNameSchema } from './heroIcons';
 import { isHttpsUrl } from './webAddress';
 import { postRecipePayload, postRecipeSchema } from './postRecipe';
+import { blogAdsSchema, NO_BLOG_ADS } from './blogAds';
 
 export const POST_STATUSES = ['draft', 'published'] as const;
 export type PostStatus = (typeof POST_STATUSES)[number];
@@ -88,6 +89,8 @@ export const postSchema = z.object({
   publishAt: z.string().default(''),
   /** The post's recipe card, or null for none (BLOG-24, D-250). Older scripts send none. */
   recipe: postRecipeSchema.nullable().default(null),
+  /** Shows no ads on this post, even when the blog's ads are on (BLOG-23). */
+  noAds: z.boolean().default(false),
 });
 export type PostRecord = z.infer<typeof postSchema>;
 
@@ -154,6 +157,8 @@ export const blogListDataSchema = z.object({
   timezone: z.string().default(''),
   /** True when the shop script can save recipe cards (BLOG-24). Scripts older than 0.122.0 send none, so the card hides. */
   recipeCards: z.boolean().default(false),
+  /** The Settings > Ads page (BLOG-23, D-251). Scripts older than 0.123.0 send none, so Ads and No ads hide. */
+  ads: blogAdsSchema.nullable().default(null),
 });
 export type BlogListData = z.infer<typeof blogListDataSchema>;
 
@@ -190,6 +195,8 @@ export const postSavePayload = z.object({
     publishAt: postScheduleSchema.nullable().optional(),
     /** The recipe card (BLOG-24). `null` removes it; left out keeps it as it is, so an older admin never clears it. */
     recipe: postRecipePayload.nullable().optional(),
+    /** No ads on this post (BLOG-23). Left out keeps it as it is. */
+    noAds: z.boolean().optional(),
   }),
 });
 
@@ -303,6 +310,8 @@ export const postSummarySchema = z.object({
   coverAlt: z.string(),
   /** Copies made before BLOG-10 have none. */
   disclosure: z.boolean().default(false),
+  /** No ads on this post (BLOG-23); copies made before have none. */
+  noAds: z.boolean().default(false),
   publishedAt: z.string(),
   /** The day it was first published in the shop's timezone, YYYY-MM-DD (BLOG-03); blank in copies made before. */
   publishedOn: z.string().default(''),
@@ -342,6 +351,11 @@ export const blogIndexSchema = z.object({
   author: z.object({ text: z.string(), imageUrl: z.string() }).default({ text: '', imageUrl: '' }),
   /** The front page's hero (BLOG-20); copies made before have none, so it shows the default heading. */
   home: publicBlogHomeSchema.default(NO_PUBLIC_BLOG_HOME),
+  /**
+   * The AdSense settings (BLOG-23, D-251). Public anyway: the publisher ID is in ads.txt and every page with ads.
+   * Copies made before have none, so no ads show.
+   */
+  ads: blogAdsSchema.default(NO_BLOG_ADS),
 });
 export type BlogIndex = z.infer<typeof blogIndexSchema>;
 

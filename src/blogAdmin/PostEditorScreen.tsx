@@ -95,6 +95,8 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
   const timezone = shopTimezone(data.timezone);
   // Scripts older than 0.122.0 can't keep a recipe card (BLOG-24).
   const canAddRecipe = data.recipeCards;
+  // Scripts older than 0.123.0 have no ads settings, so no No ads switch (BLOG-23).
+  const canStopAds = data.ads !== null;
   const form = useForm<PostFormValues>({
     initialValues: saved ? postFormValues(saved, timezone) : newPostValues(),
     validate: { title: (title) => (title.trim() ? null : 'Add a title.'), ...recipeValidation },
@@ -104,7 +106,7 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
   const scheduling = canSchedule && !published && form.values.scheduled;
   const actions = postActions(was, scheduling);
   const save = useMutation({
-    mutationFn: (values: PostFormValues) => savePost(queryClient, shopId, postDraft(saved?.postId, values, canSchedule, canAddRecipe)),
+    mutationFn: (values: PostFormValues) => savePost(queryClient, shopId, postDraft(saved?.postId, values, canSchedule, canAddRecipe, canStopAds)),
     onSuccess: (list, values) => {
       const post = justSaved(list.posts, saved?.postId);
       // A shop script older than 0.114.0 saves the post but not a cover chosen in the form.
@@ -269,6 +271,13 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
             description={`Tick this when the post has links that may earn a commission. Readers see: “${DISCLOSURE_TEXT}”`}
             {...form.getInputProps('disclosure', { type: 'checkbox' })}
           />
+          {canStopAds && (
+            <Checkbox
+              label="No ads on this post"
+              description="Keeps Google ads off this post, even when ads are on in Settings > Ads."
+              {...form.getInputProps('noAds', { type: 'checkbox' })}
+            />
+          )}
         </Stack>
         {canSchedule && !published && (
           <Stack gap="md">

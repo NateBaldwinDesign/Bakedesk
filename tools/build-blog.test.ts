@@ -7,6 +7,8 @@ import { storefrontDataSchema } from '../src/logic/storefrontContracts';
 import { NO_PUBLIC_BLOG_HOME, type BlogIndex } from '../src/logic/blogContracts';
 import { insertPostBody, renderBlogPages } from '../src/blog/render';
 import { blogOrigins, headerScript, parseBlogIndex, parsePostBody, parsePostRecipe, parsePublishedMenu, preparePosts } from './build-blog';
+import { NO_BLOG_ADS } from '../src/logic/blogAds';
+import { adSlotHtml } from '../src/blog/adSlots';
 
 describe('blogOrigins', () => {
   it('puts the blog on the landing domain and links back to the shop', () => {
@@ -115,7 +117,7 @@ const data = storefrontDataSchema.parse({
   },
 });
 
-const NO_POSTS: BlogIndex = { author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, categories: [], posts: [] };
+const NO_POSTS: BlogIndex = { author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, ads: NO_BLOG_ADS, categories: [], posts: [] };
 
 const render = (extra: { script?: string } = {}) =>
   renderBlogPages({
@@ -182,11 +184,12 @@ const post = (slug: string, categorySlug: string) => ({
   publishedAt: '2026-12-20T15:00:00Z',
   publishedOn: '2026-12-20',
   updatedAt: '2026-12-20T15:00:00Z',
+  noAds: false,
 });
 
 describe('renderBlogPages: posts, categories and the about page', () => {
   const index: BlogIndex = {
-    author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME,
+    author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, ads: NO_BLOG_ADS,
     categories: [
       { slug: 'recipes', name: 'Recipes', description: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '' },
       { slug: 'homesteading', name: 'Homesteading', description: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '' },
@@ -209,6 +212,7 @@ describe('renderBlogPages: posts, categories and the about page', () => {
       'blog/about/index.html',
       'blog/category/recipes/index.html',
       'blog/index.html',
+      'blog/privacy/index.html',
       'blog/sourdough/index.html',
       'robots.txt',
       'rss.xml',
@@ -237,6 +241,7 @@ describe('renderBlogPages: posts, categories and the about page', () => {
       'https://example.com/blog/sourdough/',
       'https://example.com/blog/category/recipes/',
       'https://example.com/blog/about/',
+      'https://example.com/blog/privacy/',
     ]);
     expect(sitemap).toContain('<url><loc>https://example.com/blog/sourdough/</loc><lastmod>2026-12-20T15:00:00Z</lastmod></url>');
   });
@@ -245,12 +250,13 @@ describe('renderBlogPages: posts, categories and the about page', () => {
     expect(byPath.get('robots.txt')).toContain('Sitemap: https://example.com/sitemap.xml');
   });
 
-  it('puts the writing and hidden ad spaces in the post page, with its own address', () => {
+  it('puts the writing in the post page, with its own address, and no ad spaces while ads are off (BLOG-23)', () => {
     const html = byPath.get('blog/sourdough/index.html') ?? '';
     expect(html).toContain('<link rel="canonical" href="https://example.com/blog/sourdough/" />');
     expect(html).toMatch(/<h1[^>]*>Post sourdough<\/h1>/);
     expect(html).toContain('<p>Feed the starter.</p>');
-    expect(html).toContain('<aside data-ad-slot="1" hidden aria-hidden="true"></aside>');
+    expect(html).not.toContain('data-ad-');
+    expect(html).not.toContain('adsbygoogle');
     expect(html).not.toContain('BAKEDESK-POST-BODY-GOES-HERE');
   });
 
@@ -317,7 +323,7 @@ describe('renderBlogPages: posts, categories and the about page', () => {
 
 describe('renderBlogPages: the site menu (NAV-01)', () => {
   const index: BlogIndex = {
-    author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME,
+    author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, ads: NO_BLOG_ADS,
     categories: [
       { slug: 'recipes', name: 'Recipes', description: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '' },
       { slug: 'homesteading', name: 'Homesteading', description: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '' },
@@ -393,7 +399,7 @@ describe('renderBlogPages: category cards, latest posts and category pages (BLOG
   const posts = Array.from({ length: 8 }, (_, n) => post(`p${n}`, n < 5 ? 'recipes' : n === 5 ? 'garden' : ''));
 
   it('shows a card for each category with posts, with its count, then only the six newest posts', () => {
-    const html = pages({ author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, categories: [recipes, garden, { ...empty, icons: [...garden.icons] }], posts }).get('blog/index.html') ?? '';
+    const html = pages({ author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, ads: NO_BLOG_ADS, categories: [recipes, garden, { ...empty, icons: [...garden.icons] }], posts }).get('blog/index.html') ?? '';
     expect(html).toMatch(/<h2[^>]*>Categories<\/h2>/);
     expect(html).toContain('Browse by interest');
     expect(html).toMatch(/<h2[^>]*>Latest posts<\/h2>/);
@@ -424,14 +430,14 @@ describe('renderBlogPages: category cards, latest posts and category pages (BLOG
     const css = await readFile(join(process.cwd(), 'src/theme/design.css'), 'utf8');
     const selector = css.match(/(\.mantine-Card-root[^{]*:first-child)\s*\{/)?.[1] ?? '';
     expect(selector).not.toBe('');
-    const html = pages({ author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, categories: [recipes, garden], posts }).get('blog/index.html') ?? '';
+    const html = pages({ author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, ads: NO_BLOG_ADS, categories: [recipes, garden], posts }).get('blog/index.html') ?? '';
     const document = new JSDOM(html).window.document;
     const pictures = [...document.querySelectorAll(selector)].map((section) => section.closest('a')?.getAttribute('href'));
     expect(pictures).toEqual(expect.arrayContaining(['/blog/category/recipes/', '/blog/category/garden/']));
   });
 
   it('shows just the latest posts when no category has posts, and the waiting message with no posts', () => {
-    const latest = pages({ author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, categories: [empty], posts: [post('only', '')] }).get('blog/index.html') ?? '';
+    const latest = pages({ author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, ads: NO_BLOG_ADS, categories: [empty], posts: [post('only', '')] }).get('blog/index.html') ?? '';
     expect(latest).not.toContain('Browse by interest');
     expect(latest).toMatch(/<h2[^>]*>Latest posts<\/h2>/);
     const none = pages(NO_POSTS).get('blog/index.html') ?? '';
@@ -440,7 +446,7 @@ describe('renderBlogPages: category cards, latest posts and category pages (BLOG
   });
 
   it('gives a category page its large heading, its own posts as cards and links to the other categories', () => {
-    const byPath = pages({ author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, categories: [recipes, garden], posts });
+    const byPath = pages({ author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, ads: NO_BLOG_ADS, categories: [recipes, garden], posts });
     const html = byPath.get('blog/category/recipes/index.html') ?? '';
     expect(html).toMatch(/<header[^>]*data-category-heading[^>]*>/);
     expect(html).toMatch(/<header[^>]*data-mantine-color-scheme="dark"/);
@@ -658,7 +664,8 @@ describe('preparePosts (BLOG-06)', () => {
       { slug: 'recipes', name: 'Recipes', description: '', coverUrl: shelf, icons: [], headingStyle: 'page', invitation: '' },
       { slug: 'garden', name: 'Garden', description: '', coverUrl: '', icons: ['carrot'], headingStyle: 'page', invitation: '' },
     ],
-    posts: [{ slug: 'pie', title: 'Pie', excerpt: '', summary: '', categorySlug: '', coverUrl, coverAlt: '', disclosure: false, publishedAt: '2026-12-01T10:00:00.000Z', publishedOn: '2026-12-01', updatedAt: '2026-12-01T10:00:00.000Z' }],
+    posts: [{ slug: 'pie', title: 'Pie', excerpt: '', summary: '', categorySlug: '', coverUrl, coverAlt: '', disclosure: false, publishedAt: '2026-12-01T10:00:00.000Z', publishedOn: '2026-12-01', updatedAt: '2026-12-01T10:00:00.000Z', noAds: false }],
+    ads: NO_BLOG_ADS,
   });
 
   it('copies Drive photos into the site, with a full address for the cover and a path in the writing', async () => {
@@ -711,7 +718,7 @@ describe('renderBlogPages: recipe cards (BLOG-24)', () => {
     notes: ['Keeps 3 days.'],
   };
   const index: BlogIndex = {
-    author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME,
+    author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, ads: { on: true, publisherId: 'ca-pub-1234567890123456', slotId: '9876543210' },
     categories: [{ slug: 'recipes', name: 'Recipes', description: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '' }],
     posts: [post('pie', 'recipes'), post('story', 'recipes')],
   };
@@ -731,12 +738,14 @@ describe('renderBlogPages: recipe cards (BLOG-24)', () => {
   const page = (slug: string) => files.find((file) => file.path === `blog/${slug}/index.html`)?.text ?? '';
   const structured = (html: string) => [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((match) => JSON.parse(match[1]!));
 
-  it('links Jump to recipe to the card, which comes after the writing and its last ad spot', () => {
+  it('links Jump to recipe to the card, which comes after the writing and its last ad, never an ad inside or after it (BLOG-23)', () => {
     const html = page('pie');
     expect(html).toMatch(/<a[^>]*href="#recipe"[^>]*>[\s\S]*?Jump to recipe/);
     expect(html.match(/ id="recipe"/g)).toHaveLength(1);
     expect(html).toContain('data-recipe-card');
-    expect(html.indexOf('data-ad-slot')).toBeLessThan(html.indexOf('data-recipe-card'));
+    expect(html.match(/data-ad-space=/g)).toHaveLength(1);
+    expect(html.indexOf('data-ad-space')).toBeLessThan(html.indexOf('data-recipe-card'));
+    expect(html.indexOf('data-ad-space')).toBeGreaterThan(html.indexOf('Jump to recipe'));
     expect(html.indexOf('Jump to recipe')).toBeLessThan(html.indexOf('Grandma’s pie'));
   });
 
@@ -772,5 +781,80 @@ describe('renderBlogPages: recipe cards (BLOG-24)', () => {
     expect(html).not.toContain('Jump to recipe');
     expect(html).not.toContain('data-recipe-card');
     expect(structured(html).some((item) => item['@type'] === 'Recipe')).toBe(false);
+  });
+});
+
+describe('renderBlogPages: blog ads (BLOG-23)', () => {
+  const ID = 'ca-pub-1234567890123456';
+  const ON = { on: true, publisherId: ID, slotId: '9876543210' };
+  const markers = [1, 2, 3].map((n) => `<p>Part ${n}.</p>${adSlotHtml(n)}`).join('');
+  const build = (ads: BlogIndex['ads'], posts = [post('long', 'recipes'), { ...post('quiet', 'recipes'), noAds: true }]) => {
+    const files = renderBlogPages({
+      data: { ...data, shop: { ...data.shop, aboutText: 'We bake.' } },
+      index: {
+        author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, ads,
+        categories: [{ slug: 'recipes', name: 'Recipes', description: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '' }],
+        posts,
+      },
+      bodies: new Map([['long', markers], ['quiet', markers]]),
+      siteOrigin: 'https://example.com',
+      shopUrl: 'https://shop.example.com/',
+      year: 2026,
+      styles: [],
+    });
+    return new Map(files.map((file) => [file.path, file.text]));
+  };
+  const scriptTags = (html: string) => html.match(/pagead2\.googlesyndication\.com/g)?.length ?? 0;
+
+  it('fills each reserved space on a post page and loads Google’s ad script once, only there', () => {
+    const pages = build(ON);
+    const html = pages.get('blog/long/index.html') ?? '';
+    expect(html.match(/data-ad-space=/g)).toHaveLength(3);
+    expect(html.match(/>Advertisement</g)).toHaveLength(3);
+    expect(html).toContain(`data-ad-client="${ID}"`);
+    expect(html).toContain('data-ad-slot="9876543210"');
+    expect(scriptTags(html)).toBe(1);
+    expect(html).toContain(`<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ID}" crossorigin="anonymous"></script>`);
+    for (const path of ['blog/index.html', 'blog/category/recipes/index.html', 'blog/about/index.html', 'blog/privacy/index.html']) {
+      const other = pages.get(path) ?? '';
+      expect(other).not.toContain('adsbygoogle');
+      expect(other).not.toContain('data-ad-space');
+    }
+  });
+
+  it('shows no ads on a post marked No ads', () => {
+    const html = build(ON).get('blog/quiet/index.html') ?? '';
+    expect(html).not.toContain('adsbygoogle');
+    expect(html).not.toContain('data-ad-');
+    expect(html).toContain('<p>Part 3.</p>');
+  });
+
+  it('loads nothing and reserves no space while ads are off or an ID is blank', () => {
+    for (const ads of [{ ...ON, on: false }, { ...ON, slotId: '' }, NO_BLOG_ADS]) {
+      for (const [path, html] of build(ads)) {
+        if (!path.endsWith('.html')) continue;
+        expect(html).not.toContain('adsbygoogle');
+        expect(html).not.toContain('data-ad-');
+      }
+    }
+  });
+
+  it('publishes ads.txt and the account tag once a publisher ID is saved, even with ads off, so Google can check the site', () => {
+    const pages = build({ ...ON, on: false, slotId: '' });
+    expect(pages.get('ads.txt')).toBe('google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0\n');
+    expect(pages.get('blog/index.html')).toContain(`<meta name="google-adsense-account" content="${ID}" />`);
+    const none = build(NO_BLOG_ADS);
+    expect(none.has('ads.txt')).toBe(false);
+    expect(none.get('blog/index.html')).not.toContain('google-adsense-account');
+  });
+
+  it('links the privacy page from every footer and explains Google’s ads once there’s a publisher ID', () => {
+    const pages = build({ ...ON, on: false });
+    expect(pages.get('blog/long/index.html')).toMatch(/<a[^>]*href="\/blog\/privacy\/"[^>]*>Privacy<\/a>/);
+    const privacy = pages.get('blog/privacy/index.html') ?? '';
+    expect(privacy).toContain('Ads on the blog');
+    expect(privacy).toContain('href="https://policies.google.com/technologies/partner-sites"');
+    expect(privacy).toContain('href="https://myadcenter.google.com/"');
+    expect(build(NO_BLOG_ADS).get('blog/privacy/index.html')).not.toContain('Ads on the blog');
   });
 });

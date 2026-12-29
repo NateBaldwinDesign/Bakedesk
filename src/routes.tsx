@@ -284,6 +284,7 @@ export const landingRoutes: RouteObject[] = [
           { path: 'settings', lazy: async () => ({ Component: (await import('./blogAdmin/SettingsScreen')).SettingsScreen }) },
           { path: 'settings/author', lazy: async () => ({ Component: (await import('./blogAdmin/AuthorScreen')).AuthorScreen }) },
           { path: 'settings/home', lazy: async () => ({ Component: (await import('./blogAdmin/HomeScreen')).HomeScreen }) },
+          { path: 'settings/ads', lazy: async () => ({ Component: (await import('./blogAdmin/AdsScreen')).AdsScreen }) },
           // The shop's own Brand and Appearance screens: they change the same Settings (BLOG-16).
           { path: 'settings/brand', lazy: async () => ({ Component: (await import('./admin/settings/BrandScreen')).BrandScreen }) },
           {

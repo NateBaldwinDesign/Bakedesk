@@ -9,6 +9,7 @@ export const blogAdminPaths = {
   settings: '/admin/settings',
   author: '/admin/settings/author',
   home: '/admin/settings/home',
+  ads: '/admin/settings/ads',
   brand: '/admin/settings/brand',
   appearance: '/admin/settings/appearance',
 } as const;

@@ -1,5 +1,15 @@
 # Changelog
 
+## Google ads on blog posts, switched off until Google approves (BLOG-23)
+
+- **You can now earn from the blog with Google AdSense** (free to join). In the blog admin open **Settings > Ads**: paste your **Publisher ID** and **Ad unit ID** from AdSense. **Show ads on blog posts** is off to start, and nothing from Google loads while it's off. Switch it on once Google approves the site.
+- Ads only show on blog posts: never on the shop, the landing page, the blog's front page, category pages, About or Privacy. A post gets at most 4, fewer on short posts and none on very short ones: one after the intro, about one every 3 phone screens, and one at the end (before a recipe card). Never inside a recipe card or next to Jump to recipe or Print recipe. Each one is labeled "Advertisement" and its space is held so the words don't jump.
+- **No ads on this post** in the post editor keeps ads off one post.
+- As soon as you save a publisher ID, the site publishes its `ads.txt` (at `annathanfarms.com/ads.txt`), which Google checks while it reviews your site, even with ads still off.
+- **A new Privacy page** at `annathanfarms.com/blog/privacy/`, linked at the bottom of every blog page, says in plain words what the site collects. Once you've saved a publisher ID it also explains Google's ads.
+- Google's own consent message, for visitors in Europe, the UK and Switzerland, is set up in AdSense (**Privacy & messaging**), not in BakeDesk. The setup guide shows how.
+- **Update your shop script** to version 0.123.0 (paste the new shop script and redeploy, as in the setup guide). **Settings > Ads** and **No ads on this post** show only once the new script is in. Nothing else to run: the Posts tab gets its new column by itself.
+
 ## Recipe cards on blog posts: Start from a recipe, Jump to recipe, Print recipe (BLOG-24)
 
 - **A blog post can now carry one recipe card.** In the blog admin, open a post and tick **Add a recipe card** (under the writing). Fill in the **Recipe name**, a **Short description**, what it **Makes** ("1 loaf"), **Prep time** and **Cook time** in minutes, the **Ingredients** and **Steps** (one per line) and any **Notes**. To split a list into parts, put a line like "## For the crust" above them.

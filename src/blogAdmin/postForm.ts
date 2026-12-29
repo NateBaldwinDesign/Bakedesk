@@ -45,6 +45,8 @@ export interface PostFormValues {
   coverAlt: string;
   /** Shows the affiliate disclosure on the post (BLOG-10). */
   disclosure: boolean;
+  /** Keeps ads off this post (BLOG-23). */
+  noAds: boolean;
   /** The cover photo, saved with the post (BLOG-07). Blank for none. */
   coverFileId: string;
   /** Only for showing the cover in the form. */
@@ -118,6 +120,7 @@ export const newPostValues = (): PostFormValues => ({
   body: '',
   coverAlt: '',
   disclosure: false,
+  noAds: false,
   coverFileId: '',
   coverUrl: '',
   scheduled: false,
@@ -135,6 +138,7 @@ export const postFormValues = (post: PostRecord, timezone: string): PostFormValu
   body: post.body,
   coverAlt: post.coverAlt,
   disclosure: post.disclosure,
+  noAds: post.noAds,
   coverFileId: post.coverFileId,
   coverUrl: post.coverUrl,
   ...(isScheduled(post)
@@ -145,9 +149,10 @@ export const postFormValues = (post: PostRecord, timezone: string): PostFormValu
 
 /**
  * `schedules` is false for a shop script older than 0.121.0, which can't schedule posts (BLOG-22); `recipes` is false
- * for one older than 0.122.0, which can't keep a recipe card (BLOG-24).
+ * for one older than 0.122.0, which can't keep a recipe card (BLOG-24); `ads` is false for one older than 0.123.0,
+ * which has no No ads switch (BLOG-23).
  */
-export const postDraft = (postId: string | undefined, values: PostFormValues, schedules = true, recipes = false): PostDraft => ({
+export const postDraft = (postId: string | undefined, values: PostFormValues, schedules = true, recipes = false, ads = false): PostDraft => ({
   ...(postId ? { postId } : {}),
   title: values.title.trim(),
   slug: values.slug.trim().toLowerCase(),
@@ -161,6 +166,7 @@ export const postDraft = (postId: string | undefined, values: PostFormValues, sc
   // Publishing clears a schedule by itself; a draft sends its schedule, or null to cancel one.
   ...(schedules && values.status === 'draft' ? { publishAt: values.scheduled ? { date: values.publishDate, time: values.publishTime } : null } : {}),
   ...(recipes ? { recipe: recipeDraft(values) } : {}),
+  ...(ads ? { noAds: values.noAds } : {}),
 });
 
 /**

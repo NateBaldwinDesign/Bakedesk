@@ -26,7 +26,7 @@ import { addGalleryPhoto, listGallery, removeGalleryPhoto, reorderGallery } from
 import { archiveReview, deleteReview, listReviews, showReview, submitReview } from './Reviews';
 import { testEmail } from './Notify';
 import { runSetup } from './Setup';
-import { ensureBlogTabs, listBlog, removePostCover, saveBlogAuthor, saveBlogHome,
+import { ensureBlogTabs, listBlog, removePostCover, saveBlogAds, saveBlogAuthor, saveBlogHome,
   saveBlogCategory, savePost, updateBlogSite, uploadPostCover, uploadPostPhoto, withShopSiteUpdate } from './Blog';
 import { recipeFromGoodAction, recipeSources } from './BlogRecipes';
 import { setFarmstandNotice, setFarmstandOpen } from './Farmstand';
@@ -75,7 +75,7 @@ import { checkConflict } from './Conflicts';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.122.0';
+export const SCRIPT_VERSION = '0.123.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -156,6 +156,7 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'blog.saveCategory': withBlogTabs((payload, env) => saveBlogCategory(payload, env)),
   'blog.saveAuthor': withBlogTabs((payload, env) => saveBlogAuthor(payload, env)),
   'blog.saveHome': withBlogTabs((payload, env) => saveBlogHome(payload, env)),
+  'blog.saveAds': withBlogTabs((payload, env) => saveBlogAds(payload, env)),
   'blog.uploadCover': withBlogTabs((payload, env) => uploadPostCover(payload, env)),
   'blog.removeCover': withBlogTabs((payload, env) => removePostCover(payload, env)),
   'blog.uploadPhoto': withBlogTabs((payload, env) => uploadPostPhoto(payload, env)),

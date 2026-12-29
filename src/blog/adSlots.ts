@@ -1,7 +1,14 @@
 /**
- * Where a post's ad spaces go (BLOG-03, D-227, D-230). Pure, so it is tested without a page: the build describes the
- * post's top-level blocks and this picks the gaps between them. A phone screen holds about 1,000 characters of text.
+ * Where a post's ad spaces go (BLOG-03, D-227, D-230) and what fills them (BLOG-23, D-251). Pure, so it is tested
+ * without a page: the build describes the post's top-level blocks and this picks the gaps between them. A phone
+ * screen holds about 1,000 characters of text.
+ *
+ * How many a post gets, by its length: under 1,000 characters none; under 2,000 only the one at the end; then one
+ * after the intro, one every ~3 phone screens, and the end one, at most 4. The end one sits after the last block, so
+ * on a recipe post it's the one before the recipe card; nothing goes inside or after the card.
  */
+import { adsActive, type BlogAds } from '../logic/blogAds';
+
 
 /** One top-level block of a post: its tag (`p`, `h2`, `ul`, ...) and how many characters of text it holds. */
 export interface PostBlock {
@@ -56,4 +63,30 @@ export function adSlotPositions(blocks: readonly PostBlock[]): number[] {
   }
   positions.push(last);
   return positions;
+}
+
+/** A reserved space between blocks, put in when the post's writing is cleaned; `placeAds` fills or removes it. */
+export const adSlotHtml = (number: number) => `<aside data-ad-slot="${number}" hidden aria-hidden="true"></aside>`;
+
+const AD_SLOT_MARKER = /<aside data-ad-slot="(\d+)" hidden(?:="")? aria-hidden="true"><\/aside>/g;
+
+/** One filled space: a quiet label, then Google's in-article ad unit, asked for once (BLOG-23). IDs are checked first. */
+const adSpaceHtml = (number: string, ads: BlogAds) =>
+  `<aside data-ad-space="${number}" aria-label="Advertisement"><p data-ad-label="">Advertisement</p>` +
+  `<ins class="adsbygoogle" data-ad-layout="in-article" data-ad-format="fluid" data-ad-client="${ads.publisherId}" data-ad-slot="${ads.slotId}"></ins>` +
+  '<script>(window.adsbygoogle = window.adsbygoogle || []).push({});</script></aside>';
+
+/**
+ * Fills a post's reserved spaces with ads when the blog's ads are on with both IDs, or removes them, so a post
+ * without ads has no empty spaces and loads nothing (BLOG-23). Pass null for a post with No ads.
+ */
+export function placeAds(body: string, ads: BlogAds | null): { html: string; count: number } {
+  const active = ads !== null && adsActive(ads);
+  let count = 0;
+  const html = body.replace(AD_SLOT_MARKER, (_marker, number: string) => {
+    if (!active) return '';
+    count += 1;
+    return adSpaceHtml(number, ads);
+  });
+  return { html, count };
 }

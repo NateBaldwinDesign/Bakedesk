@@ -116,14 +116,25 @@
   text-align: center;
 }
 
-/* Ad spaces (D-227): a fixed size so nothing jumps once ads are on in Phase 5. Hidden until then. */
-.postBody [data-ad-slot] {
-  min-height: 280px;
+/*
+ * Ad spaces (D-227, BLOG-23): the space is held at a fixed size so the story doesn't jump when the ad arrives. Plain,
+ * with a quiet "Advertisement" label, so an ad never looks like a post card.
+ */
+.postBody [data-ad-space] {
   margin-block: var(--mantine-spacing-xl);
 }
 
-.postBody [data-ad-slot][hidden] {
-  display: none;
+.postBody [data-ad-label] {
+  margin: 0 0 var(--mantine-spacing-xs);
+  font-size: var(--mantine-font-size-xs);
+  color: var(--bd-color-text-subtle);
+  text-align: center;
+}
+
+.postBody [data-ad-space] ins {
+  display: block;
+  min-height: 280px;
+  text-align: center;
 }
 
 /*

@@ -6,8 +6,10 @@ import { notifications } from '@mantine/notifications';
 import { renderWithProviders } from '../../tests/renderWithProviders';
 import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../tests/fakeShop';
 import { NO_BLOG_HOME, type BlogCategoryRecord, type BlogListData, type PostRecord } from '../logic/blogContracts';
+import type { BlogAds } from '../logic/blogAds';
 import { DEFAULT_HERO_ICONS } from '../logic/heroIcons';
 import { saveSessionToken } from '../admin/auth/session';
+import { AdsScreen } from './AdsScreen';
 import { AuthorScreen } from './AuthorScreen';
 import { CategoriesScreen } from './CategoriesScreen';
 import { HomeScreen } from './HomeScreen';
@@ -31,7 +33,7 @@ const SHOP = `AKfycb${'b'.repeat(60)}`;
 
 const post = (changes: Partial<PostRecord> = {}): PostRecord => ({
   postId: 'p1', slug: 'pie-crust', title: 'Flaky pie crust', excerpt: 'Cold butter.', blogCategoryId: 'c1', status: 'draft',
-  body: '<p>Keep it cold.</p>', coverFileId: '', coverAlt: '', disclosure: false, publishedAt: '', updatedAt: '2026-12-01T10:00:00.000Z', coverUrl: '', publishAt: '', recipe: null, ...changes,
+  body: '<p>Keep it cold.</p>', coverFileId: '', coverAlt: '', disclosure: false, publishedAt: '', updatedAt: '2026-12-01T10:00:00.000Z', coverUrl: '', publishAt: '', recipe: null, noAds: false, ...changes,
 });
 const category: BlogCategoryRecord = {
   blogCategoryId: 'c1', name: 'Recipes', slug: 'recipes', description: '', sort: 1, updatedAt: '2026-12-01T10:00:00.000Z',
@@ -39,8 +41,8 @@ const category: BlogCategoryRecord = {
 };
 // No time zone, like a shop script older than 0.121.0; scheduling tests add one (BLOG-22).
 // recipeCards is false like a shop script older than 0.122.0; the recipe card tests switch it on (BLOG-24).
-const blog = (posts: PostRecord[] = [post()], categories = [category], timezone = '', recipeCards = false): BlogListData => ({
-  posts, categories, author: { text: '', imageFileId: '', imageUrl: '' }, home: NO_BLOG_HOME, timezone, recipeCards,
+const blog = (posts: PostRecord[] = [post()], categories = [category], timezone = '', recipeCards = false, ads: BlogAds | null = null): BlogListData => ({
+  posts, categories, author: { text: '', imageFileId: '', imageUrl: '' }, home: NO_BLOG_HOME, timezone, recipeCards, ads,
 });
 
 const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[1] = {}) =>
@@ -53,6 +55,7 @@ const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[
           <Route path="/admin/categories" element={<CategoriesScreen />} />
           <Route path="/admin/settings/author" element={<AuthorScreen />} />
           <Route path="/admin/settings/home" element={<HomeScreen />} />
+          <Route path="/admin/settings/ads" element={<AdsScreen />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -572,5 +575,65 @@ describe('Home page settings (BLOG-20)', () => {
     renderAt('/admin/settings/home');
     await userEvent.type(await screen.findByRole('textbox', { name: 'Eyebrow' }), 'Hi');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+});
+
+describe('Blog ads (BLOG-23)', () => {
+  const OFF: BlogAds = { on: false, publisherId: '', slotId: '' };
+  const withAds = (ads: BlogAds | null, posts = [post()]) => blog(posts, [category], '', false, ads);
+
+  it.each(['light', 'dark'] as const)('saves the IDs with ads still off, tidying a pasted ID, and rebuilds the blog (%s mode)', async (colorScheme) => {
+    const saved: BlogAds = { on: false, publisherId: 'ca-pub-1234567890123456', slotId: '9876543210' };
+    const shop = stubShop({ 'blog.list': ok(withAds(OFF)), 'blog.saveAds': ok({ ...withAds(saved), siteUpdate: 'started' }) });
+    renderAt('/admin/settings/ads', { colorScheme, accent: '#2255aa' });
+    expect(await screen.findByRole('heading', { name: 'Ads' })).toBeInTheDocument();
+    expect(screen.getByText(/Ads stay off until Google approves your site/)).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: /^Show ads on blog posts/ })).not.toBeChecked();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Publisher ID' }), ' pub-1234567890123456 ');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Ad unit ID' }), '9876543210');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).find((request) => request.action === 'blog.saveAds')?.payload).toEqual({ on: false, publisherId: ' pub-1234567890123456 ', slotId: '9876543210' }),
+    );
+    expect(await screen.findByText(/^Ads saved\./)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Publisher ID' })).toHaveValue('ca-pub-1234567890123456');
+  });
+
+  it('won’t save a mistyped ID, or ads switched on without IDs', async () => {
+    const shop = stubShop({ 'blog.list': ok(withAds(OFF)) });
+    renderAt('/admin/settings/ads');
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Publisher ID' }), 'ca-pub-123');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Ad unit ID' }), '12ab');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/looks like ca-pub- and 16 numbers/)).toBeInTheDocument();
+    expect(screen.getByText(/^Use only numbers\./)).toBeInTheDocument();
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Publisher ID' }));
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Ad unit ID' }));
+    await userEvent.click(screen.getByRole('switch', { name: /^Show ads on blog posts/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Add your publisher ID before turning ads on.')).toBeInTheDocument();
+    expect(sentRequests(shop).some((request) => request.action === 'blog.saveAds')).toBe(false);
+  });
+
+  it('asks for a newer shop script when the script has no ads settings, and hides No ads', async () => {
+    stubShop({ 'blog.list': ok(withAds(null)) });
+    const view = renderAt('/admin/settings/ads');
+    expect(await screen.findByText(/Update your shop script to the newest version to set up ads/)).toBeInTheDocument();
+    view.unmount();
+    renderAt('/admin/post?id=p1');
+    await screen.findByRole('checkbox', { name: 'Show the affiliate disclosure' });
+    expect(screen.queryByRole('checkbox', { name: 'No ads on this post' })).not.toBeInTheDocument();
+  });
+
+  it.each(['light', 'dark'] as const)('keeps ads off one post with No ads (%s mode)', async (colorScheme) => {
+    const shop = stubShop({ 'blog.list': ok(withAds(OFF)), 'blog.savePost': ok(withAds(OFF, [post({ noAds: true })])) });
+    renderAt('/admin/post?id=p1', { colorScheme, accent: '#2255aa' });
+    const noAds = await screen.findByRole('checkbox', { name: 'No ads on this post' });
+    expect(noAds).not.toBeChecked();
+    await userEvent.click(noAds);
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect((sentRequests(shop).find((request) => request.action === 'blog.savePost')?.payload as { post: { noAds?: boolean } }).post.noAds).toBe(true),
+    );
   });
 });

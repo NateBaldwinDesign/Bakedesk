@@ -16,6 +16,7 @@ import { isFirebaseProjectId, publishedMenuUrl, readPublishedMenu } from '../src
 import { storefrontDataSchema, type StorefrontData } from '../src/logic/storefrontContracts.ts';
 import { BLOG_INDEX_PATH, blogCopyUrl, blogIndexSchema, blogPostPath, NO_PUBLIC_BLOG_HOME, publicPostSchema, type BlogIndex } from '../src/logic/blogContracts.ts';
 import type { PostRecipe } from '../src/logic/postRecipe.ts';
+import { NO_BLOG_ADS } from '../src/logic/blogAds.ts';
 import type { BlogBuild, BlogFile } from '../src/blog/render.tsx';
 import { imageSources, preparePostBody } from './blogContent.ts';
 import { copyBlogPhotos, fetchPhoto, type DownloadPhoto } from './blogPhotos.ts';
@@ -41,7 +42,7 @@ export function parsePublishedMenu(raw: unknown): StorefrontData | null {
   return parsed.success ? parsed.data : null;
 }
 
-const NO_POSTS: BlogIndex = { categories: [], posts: [], author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME };
+const NO_POSTS: BlogIndex = { categories: [], posts: [], author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, ads: NO_BLOG_ADS };
 
 function parseJson(text: string): unknown {
   try {
@@ -269,7 +270,7 @@ async function main() {
   const saved = await fetchBlog(projectId);
   const { index, bodies } = await preparePosts({ ...saved, siteDir, siteOrigin: blogOrigins(await readSiteConfig()).siteOrigin });
   const files = await buildBlog({ siteDir, data, year: new Date().getFullYear(), index, bodies, recipes: saved.recipes });
-  console.log(`Blog built: ${files.length} files (pages, sitemap, feed and robots.txt).`);
+  console.log(`Blog built: ${files.length} files (pages, sitemap, feed, robots.txt and ads.txt when there's a publisher ID).`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NO_PUBLIC_BLOG_HOME, type PostSummary } from '../logic/blogContracts';
 import { postData, recipeData, robotsTxt, rssXml, shareTags, sitemapXml, structuredDataTags, type ShopFacts } from './seo';
+import { NO_BLOG_ADS } from '../logic/blogAds';
 
 const shop: ShopFacts = { name: 'Annathan & Co', siteOrigin: 'https://example.com', logoUrl: 'https://example.com/logo.png' };
 const post = (slug: string, extra: Partial<PostSummary> = {}): PostSummary => ({
@@ -15,6 +16,7 @@ const post = (slug: string, extra: Partial<PostSummary> = {}): PostSummary => ({
   publishedAt: '2026-12-20T15:00:00Z',
   publishedOn: '2026-12-20',
   updatedAt: '2026-12-21T15:00:00Z',
+  noAds: false,
   ...extra,
 });
 
@@ -139,7 +141,7 @@ describe('rssXml', () => {
     const xml = rssXml({
       shop,
       description: 'Notes',
-      index: { author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, categories: [{ slug: 'recipes', name: 'Recipes & more', description: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '' }], posts: [post('a'), post('b')] },
+      index: { author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, ads: NO_BLOG_ADS, categories: [{ slug: 'recipes', name: 'Recipes & more', description: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '' }], posts: [post('a'), post('b')] },
     });
     expect(xml).toContain('<title>Annathan &amp; Co blog</title>');
     expect(xml).toContain('<guid isPermaLink="true">https://example.com/blog/a/</guid>');
@@ -149,7 +151,7 @@ describe('rssXml', () => {
   });
 
   it('is still a valid, empty feed with no posts', () => {
-    const xml = rssXml({ shop, description: 'Notes', index: { author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, categories: [], posts: [] } });
+    const xml = rssXml({ shop, description: 'Notes', index: { author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, ads: NO_BLOG_ADS, categories: [], posts: [] } });
     expect(xml).not.toContain('<item>');
     expect(xml).not.toContain('lastBuildDate');
     expect(xml).toContain('</channel>');

@@ -35,6 +35,7 @@ import {
   type PublicBlogFeatured,
   type PublicPost,
 } from '../../src/logic/blogContracts';
+import { adsActive, blogAdsSavePayload, isAdSlotId, isPublisherId, NO_BLOG_ADS, type BlogAds } from '../../src/logic/blogAds';
 import { dateInTimezone } from '../../src/logic/availability';
 import { instantIn } from '../../src/logic/farmstand';
 import type { LatestPost } from '../../src/logic/storefrontContracts';
@@ -98,6 +99,8 @@ const postRow = z.object({
   publish_at: textCell,
   // A blank or broken cell reads as no recipe card rather than hiding the whole post (BLOG-24). Blank on older Sheets.
   recipe_json: z.string().optional().transform((cell) => readRecipeCell(cell ?? '')),
+  // Blank or mistyped reads as ads allowed (BLOG-23). Blank on older Sheets.
+  no_ads: z.unknown().optional().transform((cell) => boolCell.safeParse(cell ?? '').data ?? false),
   updated_at: textCell,
 });
 
@@ -143,6 +146,7 @@ function readPosts(env: ShopEnv): PostRecord[] {
       updatedAt: row.updated_at,
       publishAt: row.publish_at,
       recipe: row.recipe_json,
+      noAds: row.no_ads,
     }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
@@ -154,7 +158,40 @@ export const listBlog = (env: ShopEnv): BlogListData => ({
   home: readHome(env),
   timezone: env.timezone(),
   recipeCards: true,
+  ads: readAds(env),
 });
+
+/** The Settings > Ads page as saved (BLOG-23). */
+function readAds(env: ShopEnv): BlogAds {
+  const settings = readSettings(env);
+  return {
+    on: boolCell.safeParse(settings.blog_ads_on ?? '').data ?? false,
+    publisherId: (settings.blog_ads_publisher_id ?? '').trim(),
+    slotId: (settings.blog_ads_slot_id ?? '').trim(),
+  };
+}
+
+/** What a post page shows for ads: only valid IDs ever reach the public copy, so a hand edit in the Sheet can't break a page. */
+const publicAds = (ads: BlogAds): BlogAds => ({
+  on: ads.on,
+  publisherId: isPublisherId(ads.publisherId) ? ads.publisherId : '',
+  slotId: isAdSlotId(ads.slotId) ? ads.slotId : '',
+});
+
+/**
+ * `blog.saveAds` (BLOG-23, D-251). The site rebuilds when readers would see the change: ads turning on or off, a new
+ * ID while they're on (with a post published), or a new publisher ID at all, because the site's ads.txt carries it
+ * and Google checks that file before approving the site.
+ */
+export function saveBlogAds(payload: unknown, env: ShopEnv): BlogListData {
+  const ads = parsePayload(blogAdsSavePayload, payload);
+  const before = publicAds(readAds(env));
+  env.withLock(() => putSettings(env, { blog_ads_on: ads.on ? 'TRUE' : 'FALSE', blog_ads_publisher_id: ads.publisherId, blog_ads_slot_id: ads.slotId }));
+  const published = publishBlogCopies(env);
+  const newPublisher = before.publisherId !== ads.publisherId;
+  const pagesChange = adsActive(before) !== adsActive(ads) || (adsActive(ads) && (newPublisher || before.slotId !== ads.slotId));
+  return withSiteUpdate(env, listBlog(env), published && (newPublisher || (pagesChange && readPosts(env).some((p) => p.status === 'published'))));
+}
 
 /** The About the author words and photo the baker saved; blank means the shop's Our story is used (BLOG-14). */
 function readAuthor(env: ShopEnv): BlogAuthor {
@@ -336,11 +373,13 @@ export function savePost(payload: unknown, env: ShopEnv): BlogListData {
       publish_at: publishAt,
       // Left out keeps the recipe card as it is; null removes it (BLOG-24).
       ...(post.recipe === undefined ? {} : { recipe_json: post.recipe ? JSON.stringify(post.recipe) : '' }),
+      // Left out keeps it as it is (BLOG-23).
+      ...(post.noAds === undefined ? {} : { no_ads: post.noAds ? 'TRUE' : 'FALSE' }),
       updated_at: stamp(env),
     };
     const postId = before?.postId ?? newId(env, 'post');
     if (before) updateRow(env, 'Posts', 'post_id', postId, values);
-    else appendRow(env, 'Posts', { cover_file_id: '', recipe_json: '', ...values, post_id: postId, created_at: stamp(env) });
+    else appendRow(env, 'Posts', { cover_file_id: '', recipe_json: '', no_ads: 'FALSE', ...values, post_id: postId, created_at: stamp(env) });
     // The timer's note of the next scheduled time may be out of date now (BLOG-22).
     env.cache.remove(NEXT_SCHEDULED_KEY);
     after = readPosts(env).find((p) => p.postId === postId);
@@ -573,6 +612,7 @@ export function blogIndex(
   timezone: string,
   author: Pick<BlogAuthor, 'text' | 'imageUrl'> = { text: '', imageUrl: '' },
   home?: BlogHome,
+  ads?: BlogAds,
 ): BlogIndex {
   const slugOf = new Map(categories.map((c) => [c.blogCategoryId, c.slug]));
   return {
@@ -591,6 +631,7 @@ export function blogIndex(
       }),
       featured: publicFeatured(posts, home?.featured),
     },
+    ads: publicAds(ads ?? NO_BLOG_ADS),
     categories: categories.map((c) => ({
       slug: c.slug,
       name: c.name,
@@ -612,6 +653,7 @@ export function blogIndex(
         coverUrl: photoUrlFor(p.coverFileId),
         coverAlt: p.coverAlt,
         disclosure: p.disclosure,
+        noAds: p.noAds,
         publishedAt: p.publishedAt,
         publishedOn: localDay(p.publishedAt, timezone),
         updatedAt: p.updatedAt,
@@ -652,7 +694,7 @@ function publishBlogCopies(env: ShopEnv, changes: readonly PostChange[] = []): b
     const store = env.firestore();
     if (!store) return false;
     const at = stamp(env);
-    const writes: DocWrite[] = [{ kind: 'set', path: BLOG_INDEX_PATH, data: { data: JSON.stringify(blogIndex(readPosts(env), readCategories(env), env.timezone(), readAuthor(env), readHome(env))), publishedAt: at } }];
+    const writes: DocWrite[] = [{ kind: 'set', path: BLOG_INDEX_PATH, data: { data: JSON.stringify(blogIndex(readPosts(env), readCategories(env), env.timezone(), readAuthor(env), readHome(env), readAds(env))), publishedAt: at } }];
     changes.forEach(({ before, after }) => {
       if (after?.status === 'published') {
         const copy: PublicPost = { slug: after.slug, body: after.body, updatedAt: after.updatedAt, recipe: after.recipe };

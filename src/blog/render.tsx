@@ -14,7 +14,21 @@ import type { StorefrontData } from '../logic/storefrontContracts';
 import { ShopThemeProvider } from '../theme/ShopThemeProvider';
 import { BLOG_HEADER_DATA_ID, BLOG_HEADER_ID, BlogHeader, type BlogMenu } from './BlogHeader';
 import { farmstandHasPage, sitePages, type MenuLink } from '../siteMenu';
-import { BLOG_ABOUT_PATH, BlogAboutPage, BlogCategoryPage, BlogHome, BlogPostPage, categoryHref, POST_BODY_MARKER, usedCategories, type BlogSiteProps } from './pages';
+import {
+  BLOG_ABOUT_PATH,
+  BLOG_PRIVACY_PATH,
+  BlogAboutPage,
+  BlogCategoryPage,
+  BlogHome,
+  BlogPostPage,
+  BlogPrivacyPage,
+  categoryHref,
+  POST_BODY_MARKER,
+  usedCategories,
+  type BlogSiteProps,
+} from './pages';
+import { adsTxt, isPublisherId } from '../logic/blogAds';
+import { placeAds } from './adSlots';
 import { postHref } from '../storefront/PostCard';
 import { blogPageHtml } from './page';
 import { postHeadings } from './postParts';
@@ -88,7 +102,7 @@ export function blogMenu(data: StorefrontData, index: BlogIndex, shopUrl: string
 /** JSON that is safe inside a script tag: no `<` can close it early. */
 export const scriptJson = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
 
-/** One finished file: where it goes under `dist/` and its text (a page's HTML, the sitemap, the feed or robots.txt). */
+/** One finished file: where it goes under `dist/` and its text (a page's HTML, the sitemap, the feed, robots.txt or ads.txt). */
 export interface BlogFile {
   path: string;
   text: string;
@@ -129,7 +143,7 @@ export function renderBlogPages(
     title: string,
     description: string,
     content: ReactNode,
-    extra: { share?: PageShare; structuredData?: object[]; body?: string; lastModified?: string; place?: BlogPlace } = {},
+    extra: { share?: PageShare; structuredData?: object[]; body?: string; lastModified?: string; place?: BlogPlace; loadAds?: boolean } = {},
   ): BlogFile => {
     const header = renderHeader(data, blogMenu(data, index, shopUrl, extra.place ?? {}));
     let rendered = renderToString(<ShopThemeProvider shopTheme={data.theme}>{content}</ShopThemeProvider>);
@@ -147,6 +161,7 @@ export function renderBlogPages(
       share: extra.share ?? shopShare,
       structuredData: extra.structuredData ?? [],
       feedTitle: `${name} blog`,
+      adsense: { publisherId: index.ads.publisherId, loadAds: extra.loadAds === true },
     });
     return { path: `${path.slice(1)}index.html`, text };
   };
@@ -166,9 +181,12 @@ export function renderBlogPages(
     const url = `${siteOrigin}${postHref(post.slug)}`;
     const recipe = build.recipes?.get(post.slug) ?? null;
     const category = categoryFor(post.categorySlug);
+    // Ads only ever go on post pages, in the spaces the build reserved, and never on a post with No ads (BLOG-23).
+    const ads = placeAds(bodies.get(post.slug) ?? '', post.noAds ? null : index.ads);
     files.push(
       page(postHref(post.slug), `${post.title} · ${name}`, post.excerpt || post.summary || `${post.title}, from the ${name} blog.`, <BlogPostPage site={site} index={index} post={post} url={url} headings={postHeadings(bodies.get(post.slug) ?? '')} recipe={recipe} />, {
-        body: bodies.get(post.slug),
+        body: ads.html,
+        loadAds: ads.count > 0,
         share: {
           type: 'article',
           siteName: name,
@@ -193,6 +211,11 @@ export function renderBlogPages(
     );
   }
   if (site.hasAbout) files.push(page(BLOG_ABOUT_PATH, `About · ${name}`, `About ${name}.`, <BlogAboutPage site={site} />));
+  const hasPublisher = isPublisherId(index.ads.publisherId);
+  files.push(page(BLOG_PRIVACY_PATH, `Privacy · ${name}`, `What ${name} collects when you visit, and what happens to it.`, <BlogPrivacyPage site={site} ads={hasPublisher} />));
+  // Google checks ads.txt while it reviews the site, so it's there once the publisher ID is saved, even with ads off.
+  const ads = adsTxt(index.ads.publisherId);
+  if (ads) files.push({ path: 'ads.txt', text: ads });
   files.push(
     { path: SITEMAP_PATH.slice(1), text: sitemapXml(sitemap) },
     { path: FEED_PATH.slice(1), text: rssXml({ shop, description: blogDescription, index }) },

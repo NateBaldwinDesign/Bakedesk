@@ -54,7 +54,7 @@ describe('blog.* (BLOG-02)', () => {
     const { posts } = save({ title: 'Sourdough Starter, Day 1!', body: '<p>Flour and water.</p>' });
     expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({ slug: 'sourdough-starter-day-1', status: 'draft', publishedAt: '' });
-    expect(index()).toEqual({ author: { text: '', imageUrl: '' }, home: expect.objectContaining({ heading: 'From the farm' }), categories: expect.any(Array), posts: [] });
+    expect(index()).toEqual({ author: { text: '', imageUrl: '' }, home: expect.objectContaining({ heading: 'From the farm' }), categories: expect.any(Array), posts: [], ads: { on: false, publisherId: '', slotId: '' } });
     expect(copy('sourdough-starter-day-1')).toBeNull();
   });
 
@@ -963,5 +963,94 @@ describe('Start from a recipe (BLOG-24)', () => {
     for (const [action, payload] of [['blog.recipeSources', {}], ['blog.recipeFromGood', { goodId: sourdough }]] as const) {
       expect(errorOf(handleRequest(JSON.stringify({ action, payload }), env))?.code).toBe('UNAUTHORIZED');
     }
+  });
+});
+
+describe('blog ads (BLOG-23)', () => {
+  const PUB = 'ca-pub-1234567890123456';
+  const ADS = { on: true, publisherId: PUB, slotId: '9876543210' };
+
+  async function adShop() {
+    const shop = await blog();
+    let deploys = 0;
+    shop.env.startSiteDeploy = () => {
+      deploys += 1;
+      return 'started';
+    };
+    const saveAds = (ads: Record<string, unknown>) => shop.list(shop.call('blog.saveAds', ads));
+    return { ...shop, saveAds, deploys: () => deploys };
+  }
+
+  it('starts off with no IDs, saved as Settings keys', async () => {
+    const { env, list } = await adShop();
+    expect(list().ads).toEqual({ on: false, publisherId: '', slotId: '' });
+    expect(env.tabs.readRows('Settings').map((r) => r.key)).toEqual(expect.arrayContaining(['blog_ads_publisher_id', 'blog_ads_slot_id', 'blog_ads_on']));
+  });
+
+  it('saves the IDs and the switch, tidying a pasted pub- ID, and puts them in the public list', async () => {
+    const { saveAds, index } = await adShop();
+    expect(saveAds({ on: false, publisherId: ' pub-1234567890123456 ', slotId: '9876543210' }).ads).toEqual({ ...ADS, on: false });
+    expect(index()!.ads).toEqual({ ...ADS, on: false });
+    expect(saveAds(ADS).ads).toEqual(ADS);
+    expect(index()!.ads).toEqual(ADS);
+  });
+
+  it('refuses mistyped IDs, and ads on without both IDs', async () => {
+    const { call, list } = await adShop();
+    expect(errorOf(call('blog.saveAds', { ...ADS, publisherId: 'ca-pub-123' }))).toMatchObject({ code: 'BAD_REQUEST', message: expect.stringContaining('ca-pub-') });
+    expect(errorOf(call('blog.saveAds', { ...ADS, slotId: '12"><script>' }))).toMatchObject({ code: 'BAD_REQUEST' });
+    expect(errorOf(call('blog.saveAds', { on: true, publisherId: '', slotId: '' }))).toMatchObject({ code: 'BAD_REQUEST', message: expect.stringContaining('before turning ads on') });
+    expect(errorOf(call('blog.saveAds', 'nope'))).toMatchObject({ code: 'BAD_REQUEST' });
+    expect(list().ads).toEqual({ on: false, publisherId: '', slotId: '' });
+  });
+
+  it('never puts a hand-typed bad ID from the Sheet in the public list', async () => {
+    const { env, saveAds, save, index } = await adShop();
+    saveAds(ADS);
+    const at = env.tabs.readRows('Settings').findIndex((r) => r.key === 'blog_ads_slot_id');
+    env.tabs.updateCells('Settings', at, { value: '12"><script>' });
+    save({ title: 'Pie', body: '<p>.</p>', status: 'published' });
+    expect(index()!.ads).toEqual({ ...ADS, slotId: '' });
+  });
+
+  it('is only for the signed-in baker', async () => {
+    const { env } = await adShop();
+    expect(errorOf(handleRequest(JSON.stringify({ action: 'blog.saveAds', payload: ADS }), env))).toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+
+  it('rebuilds for a new publisher ID (ads.txt), and for other changes only when readers would see them', async () => {
+    const { saveAds, save, deploys } = await adShop();
+    expect(saveAds({ on: false, publisherId: PUB, slotId: '' }).siteUpdate).toBe('started');
+    expect(saveAds({ on: false, publisherId: PUB, slotId: '42' }).siteUpdate).toBeUndefined();
+    expect(saveAds({ ...ADS, slotId: '42' }).siteUpdate).toBeUndefined();
+    save({ title: 'Pie', body: '<p>.</p>', status: 'published' });
+    const before = deploys();
+    expect(saveAds({ ...ADS, slotId: '42' }).siteUpdate).toBeUndefined();
+    expect(saveAds(ADS).siteUpdate).toBe('started');
+    expect(saveAds({ ...ADS, on: false }).siteUpdate).toBe('started');
+    expect(saveAds({ ...ADS, on: false, slotId: '7' }).siteUpdate).toBeUndefined();
+    expect(deploys()).toBe(before + 2);
+  });
+
+  it('keeps a post\'s No ads switch, in the admin list and the public list', async () => {
+    const { save, index, list } = await adShop();
+    const [post] = save({ title: 'Pie', body: '<p>.</p>', status: 'published', noAds: true }).posts;
+    expect(post!.noAds).toBe(true);
+    expect(index()!.posts[0]!.noAds).toBe(true);
+    // An older admin leaves it out, which keeps it.
+    save({ postId: post!.postId, title: 'Pie', body: '<p>..</p>', status: 'published' });
+    expect(list().posts[0]!.noAds).toBe(true);
+    save({ postId: post!.postId, title: 'Pie', body: '<p>..</p>', status: 'published', noAds: false });
+    expect(index()!.posts[0]!.noAds).toBe(false);
+  });
+
+  it('adds the No ads column to a shop that set up before ads arrived, reading as ads allowed', async () => {
+    const { env, save, list } = await adShop();
+    save({ title: 'Pie', body: '<p>.</p>' });
+    const old = env.sheet.get('Posts')!;
+    const keep = old.headers.map((name, at) => [name, at] as const).filter(([name]) => name !== 'no_ads');
+    env.sheet.set('Posts', { headers: keep.map(([name]) => name), rows: old.rows.map((row) => keep.map(([, at]) => row[at] ?? '')) });
+    expect(list().posts).toEqual([expect.objectContaining({ title: 'Pie', noAds: false })]);
+    expect(env.sheet.get('Posts')!.headers).toContain('no_ads');
   });
 });

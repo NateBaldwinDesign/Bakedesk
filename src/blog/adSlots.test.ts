@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AD_RULES, adSlotPositions, type PostBlock } from './adSlots';
+import { AD_RULES, adSlotHtml, adSlotPositions, placeAds, type PostBlock } from './adSlots';
 
 const p = (text: number): PostBlock => ({ tag: 'p', text });
 
@@ -26,5 +26,29 @@ describe('adSlotPositions', () => {
 
   it('leaves the middle empty when the end space would crowd it', () => {
     expect(adSlotPositions([p(1500), p(800)])).toEqual([1]);
+  });
+});
+
+describe('placeAds (BLOG-23)', () => {
+  const ADS = { on: true, publisherId: 'ca-pub-1234567890123456', slotId: '9876543210' };
+  // jsdom writes `hidden=""`; both forms are markers.
+  const body = `<p>One.</p>${adSlotHtml(1)}<p>Two.</p><aside data-ad-slot="2" hidden="" aria-hidden="true"></aside>`;
+
+  it('removes every reserved space when ads are off, blank or turned off for the post', () => {
+    for (const ads of [null, { ...ADS, on: false }, { ...ADS, slotId: '' }, { ...ADS, publisherId: 'ca-pub-1' }]) {
+      expect(placeAds(body, ads)).toEqual({ html: '<p>One.</p><p>Two.</p>', count: 0 });
+    }
+  });
+
+  it('fills each space with a labelled in-article ad unit, pushed once', () => {
+    const { html, count } = placeAds(body, ADS);
+    expect(count).toBe(2);
+    expect(html.match(/<ins class="adsbygoogle"/g)).toHaveLength(2);
+    expect(html.match(/adsbygoogle \|\| \[\]\)\.push\(\{\}\)/g)).toHaveLength(2);
+    expect(html.match(/>Advertisement</g)).toHaveLength(2);
+    expect(html).toContain('data-ad-client="ca-pub-1234567890123456" data-ad-slot="9876543210"');
+    expect(html).toContain('data-ad-layout="in-article" data-ad-format="fluid"');
+    expect(html).toContain('<aside data-ad-space="1" aria-label="Advertisement">');
+    expect(html).not.toContain('hidden');
   });
 });

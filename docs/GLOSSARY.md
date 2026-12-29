@@ -101,3 +101,8 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Start from a recipe** | In the post editor, copies one of the shop's goods' recipes into the post's recipe card, to edit freely. The good's recipe doesn't change (BLOG-24). | `blog.recipeSources`, `blog.recipeFromGood`, `recipeFromGood` |
 | **Jump to recipe** | The button under a post's title that takes the reader straight to its recipe card (BLOG-24). | `JumpToRecipe`, `RECIPE_CARD_ID` |
 | **Print recipe** | The button on a recipe card that prints just the card, black on white (BLOG-24). | `wirePrintRecipe`, `data-print-recipe` |
+| **Ads** | Google AdSense ads on blog posts only, set up in the blog admin's **Settings > Ads**: the **Publisher ID**, the **Ad unit ID** and the **Show ads on blog posts** switch, off until Google approves the site. Each ad is labeled **Advertisement** (BLOG-23, D-251). | `BlogAds`, `blog.saveAds`, `blog_ads_on`, `placeAds`, `data-ad-space` |
+| **Ad space** | A place in a post the build keeps for an ad: after the intro, about every 3 phone screens, and at the end (before a recipe card). At most 4 per post, fewer on short posts. With ads off it is removed (D-227, BLOG-23). | `adSlotPositions`, `adSlotHtml`, `data-ad-slot` |
+| **No ads** | The post editor's **No ads on this post** switch: keeps ads off one post (BLOG-23). | `noAds`, `no_ads` |
+| **ads.txt** | The file at the site's root naming the baker's AdSense account, which Google checks. Published once a publisher ID is saved, even with ads off (BLOG-23). | `adsTxt` |
+| **Privacy page** | The blog's plain-words page at `/blog/privacy/` about what the site collects, linked in every blog footer (BLOG-23). | `BlogPrivacyPage`, `BLOG_PRIVACY_PATH` |

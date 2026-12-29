@@ -4,7 +4,7 @@
  */
 import createDOMPurify from 'dompurify';
 import { JSDOM } from 'jsdom';
-import { adSlotPositions } from '../src/blog/adSlots.ts';
+import { adSlotHtml, adSlotPositions } from '../src/blog/adSlots.ts';
 import { headingId, RECIPE_CARD_ID } from '../src/blog/postParts.ts';
 import { isVideoId, videoEmbedUrl } from '../src/blog/video.ts';
 
@@ -14,8 +14,8 @@ const PURIFY = {
   FORBID_ATTR: ['style', 'class', 'id', 'color', 'face', 'bgcolor', 'background'],
 };
 
-/** An ad space: reserved at a fixed size, hidden until ads are switched on in Phase 5. */
-export const adSlotHtml = (number: number) => `<aside data-ad-slot="${number}" hidden aria-hidden="true"></aside>`;
+/** An ad space, filled or removed when the page is built (BLOG-23). */
+export { adSlotHtml };
 
 /** Every photo address in a post's writing, before cleaning (BLOG-06 copies the Drive ones into the site). */
 export function imageSources(html: string): string[] {

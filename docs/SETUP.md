@@ -571,6 +571,19 @@ Publishing asks GitHub to rebuild the site, which takes about 3 minutes (a code 
 4. Update the shop script to 0.112.0 or later and deploy a new version.
 5. Publish a post: the message says "The blog updates in about 3 minutes." If it says the blog couldn't start updating, the key is wrong or expired: make a new one and replace the value. **Update the blog** on the Posts page tries again.
 
+#### Show Google ads on blog posts (free, optional; script 0.123.0, BLOG-23)
+
+Google AdSense is free to join and pays you for ads on your blog posts. Ads only ever show on blog posts (never the shop, the landing page, the blog's front page or category pages), at most 4 a post, each labeled "Advertisement". Ads stay off until you switch them on, and you should only do that after Google approves the site.
+1. Update the shop script to 0.123.0 or later and deploy a new version. **Settings > Ads** in the blog admin shows only after that.
+2. Apply: go to https://adsense.google.com, sign in with your Google account and tap **Get started**. Add the site as `annathanfarms.com`. Google sends you to **Sites** to connect it.
+3. Copy your publisher ID: in AdSense open **Account > Settings > Account information**. It looks like `ca-pub-1234567890123456` (16 numbers).
+4. In the blog admin open **Settings > Ads**, paste it in **Publisher ID**, leave **Show ads on blog posts** off, and tap **Save**. The blog rebuilds (about 3 minutes) and then has your `ads.txt`. Check it: open `https://annathanfarms.com/ads.txt`; it shows one line starting `google.com, pub-`.
+5. Back in AdSense **Sites**, choose **Ads.txt snippet** as the way to connect (or **Meta tag**: the blog pages already carry it), tick that it's done and tap **Verify**, then **Request review**. Review can take a few days to a few weeks. The site needs some published posts and the **Privacy** page (already in the blog's footer).
+6. Make the in-article ad unit: in AdSense open **Ads > By ad unit > In-article ads**, name it "Blog posts" and tap **Save and get code**. In the code, copy only the number after `data-ad-slot="` and paste it in **Ad unit ID** in **Settings > Ads**. Save. Leave **Auto ads** off in AdSense: BakeDesk places the ads itself, and Auto ads would add pop-ups and sticky ads.
+7. Set up Google's consent message. Visitors in Europe, the UK and Switzerland must be asked before ads use cookies, and Google shows that message for you, free. Nothing to build or paste. In AdSense open **Privacy & messaging**, find **European regulations** and tap **Create**. Pick `annathanfarms.com`, add the privacy page address `https://annathanfarms.com/blog/privacy/`, choose your languages and tap **Publish**. AdSense's own ad script then shows the message, only to visitors in those countries, and only on pages with ads. You can also make a **US state regulations** message the same way. Google's guides: https://support.google.com/adsense/answer/10960768 and https://support.google.com/adsense/answer/10961068.
+8. When AdSense **Sites** says the site is **Ready**, open **Settings > Ads**, switch on **Show ads on blog posts** and tap **Save**. The blog rebuilds and ads appear within about an hour as Google fills them.
+9. To keep ads off one post, open it and tick **No ads on this post**. To stop all ads, switch **Show ads on blog posts** off and save: nothing from Google loads after the rebuild.
+
 ### 🔧 Let a second person sign in
 
 The shop's own Google account can always sign in. To let one more person in too (for example the owner and the baker, D-124):

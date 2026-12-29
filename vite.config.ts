@@ -153,15 +153,15 @@ export default defineConfig({
         navigateFallback: 'index.html',
         navigateFallbackAllowlist: [/^\/admin(\/|$)/],
         // The shop script files are for the baker to open and copy, not app pages. The blog is its own plain
-        // pages (BLOG-01), so the app never stands in for them, nor for the sitemap, feed and robots.txt (BLOG-04).
-        navigateFallbackDenylist: [/\/script\//, /\/blog(\/|$)/, /^\/(sitemap\.xml|rss\.xml|robots\.txt)$/],
+        // pages (BLOG-01), so the app never stands in for them, nor for the sitemap, feed, robots.txt (BLOG-04) and ads.txt (BLOG-23).
+        navigateFallbackDenylist: [/\/script\//, /\/blog(\/|$)/, /^\/(sitemap\.xml|rss\.xml|robots\.txt|ads\.txt)$/],
         runtimeCaching: [
           {
             // Customer pages: the newest page from the network, and the kept page only offline (PERF-01, D-243). The test is copied into the service worker, so it can't use names from here.
             urlPattern: ({ request, url }) =>
               request.mode === 'navigate' &&
               !/^\/(admin|script|blog)(\/|$)/.test(url.pathname) &&
-              !/^\/(sitemap\.xml|rss\.xml|robots\.txt)$/.test(url.pathname),
+              !/^\/(sitemap\.xml|rss\.xml|robots\.txt|ads\.txt)$/.test(url.pathname),
             handler: 'NetworkOnly',
             options: { precacheFallback: { fallbackURL: 'index.html' } },
           },

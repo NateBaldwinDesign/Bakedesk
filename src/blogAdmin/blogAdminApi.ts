@@ -13,6 +13,7 @@ import {
   type PostSchedule,
 } from '../logic/blogContracts';
 import type { PostRecipe } from '../logic/postRecipe';
+import type { BlogAds } from '../logic/blogAds';
 import type { HeroIconName } from '../logic/heroIcons';
 import { adminCall } from '../admin/auth/authApi';
 
@@ -49,6 +50,8 @@ export interface PostDraft {
   publishAt?: PostSchedule | null;
   /** The post's recipe card, or null to remove it; only sent to scripts from 0.122.0 (BLOG-24). */
   recipe?: PostRecipe | null;
+  /** True keeps ads off this post; only sent to scripts from 0.123.0 (BLOG-23). */
+  noAds?: boolean;
 }
 
 /** The shop's goods that have a recipe, for Start from a recipe (BLOG-24). Read only when the baker opens the card. */
@@ -87,6 +90,8 @@ export const saveCategory = (client: QueryClient, shopId: string, category: Cate
 export const saveAuthor = (client: QueryClient, shopId: string, author: { text: string; imageFileId: string }) =>
   change(client, shopId, 'blog.saveAuthor', author);
 export const saveHome = (client: QueryClient, shopId: string, home: BlogHomeDraft) => change(client, shopId, 'blog.saveHome', home);
+/** Settings > Ads: the AdSense IDs and the Ads switch (BLOG-23). */
+export const saveAds = (client: QueryClient, shopId: string, ads: BlogAds) => change(client, shopId, 'blog.saveAds', ads);
 
 /** Saves a photo for inside a post and gives back its web address. */
 export const uploadPostPhoto = async (shopId: string, image: string) =>

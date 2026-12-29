@@ -40,7 +40,7 @@ describe('scheduled posts (BLOG-22)', () => {
   const now = new Date('2026-11-30T12:00:00Z');
   const post: PostRecord = {
     postId: 'p1', slug: 'pie', title: 'Pie', excerpt: '', blogCategoryId: '', status: 'draft', body: '<p>.</p>', coverFileId: '', coverAlt: '',
-    disclosure: false, publishedAt: '', updatedAt: '', coverUrl: '', publishAt: '2026-12-01T16:30:00.000Z', recipe: null,
+    disclosure: false, publishedAt: '', updatedAt: '', coverUrl: '', publishAt: '2026-12-01T16:30:00.000Z', recipe: null, noAds: false,
   };
 
   it('reads a scheduled draft’s day and time in the shop’s time zone, and says when in words', () => {
