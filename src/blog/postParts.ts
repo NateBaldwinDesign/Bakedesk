@@ -48,11 +48,10 @@ export const DISCLOSURE_TEXT =
 
 export const CONTENTS_MIN_HEADINGS = 3;
 
-/** Up to `count` other posts: the same category first, then the newest of the rest (the index is newest first). */
-export function relatedPosts(index: BlogIndex, post: PostSummary, count = 3): PostSummary[] {
-  const others = index.posts.filter((item) => item.slug !== post.slug);
-  const same = others.filter((item) => item.categorySlug === post.categorySlug);
-  return [...same, ...others.filter((item) => item.categorySlug !== post.categorySlug)].slice(0, count);
+/** Keep reading (BLOG-29): up to `count` other posts from the same category, newest first (the index is newest first). */
+export function keepReading(index: BlogIndex, post: PostSummary, count = 3): PostSummary[] {
+  if (!post.categorySlug) return [];
+  return index.posts.filter((item) => item.slug !== post.slug && item.categorySlug === post.categorySlug).slice(0, count);
 }
 
 export interface ShareLink {

@@ -208,8 +208,13 @@
   }
 }
 
-/* Quiet words: a post's category beside its date, not a button (BLOG-27, BLOG-29), and a category's invitation (BLOG-28). */
-.postCategory,
+/* A category's invitation in quiet words (BLOG-28). */
 .invitation {
   color: var(--bd-color-text-subtle);
+}
+
+/* The arrow after "More from <category>" at the end of a post (BLOG-29). */
+.moreArrow {
+  vertical-align: middle;
+  margin-inline-start: 4px;
 }

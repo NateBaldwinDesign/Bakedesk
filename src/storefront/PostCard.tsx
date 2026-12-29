@@ -2,9 +2,10 @@
  * A blog post as a card: cover photo, date, title and summary, all one link to the post (BLOG-03). Used by the blog's
  * pages and by the landing page's "From the blog" section, so both look the same. With no summary from the baker it
  * shows the first lines of the post, and it ends with a "Read more" (BLOG-17). The card is quiet (no fill, border or
- * shadow) and "Read more" is an accent link with an arrow, so a post never looks like a good to order (BLOG-25).
+ * shadow) and "Read more" is an accent link with an arrow, so a post never looks like a good to order (BLOG-25). Where
+ * posts from different categories sit together, the card names its category beside the date in quiet words (BLOG-29).
  */
-import { AspectRatio, Card, Image, Stack, Text, Title } from '@mantine/core';
+import { AspectRatio, Card, Group, Image, Stack, Text, Title } from '@mantine/core';
 import { IconArrowRight } from '@tabler/icons-react';
 import classes from './Storefront.module.css';
 
@@ -18,6 +19,8 @@ export interface PostCardPost {
   coverAlt: string;
   publishedOn: string;
   publishedAt?: string;
+  /** The post's category name, shown beside the date; left out where every card shares one category (BLOG-29). */
+  categoryName?: string;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -43,6 +46,20 @@ export function PostDate({ day }: { day: string }) {
   ) : null;
 }
 
+/** The category in quiet words, then the date. Plain text, not a link or pill: the whole card is already one link. */
+export function PostMeta({ post }: { post: Pick<PostCardPost, 'publishedOn' | 'publishedAt' | 'categoryName'> }) {
+  const day = postDay(post);
+  if (!post.categoryName) return <PostDate day={day} />;
+  return (
+    <Group gap="xs" wrap="wrap">
+      <Text size="sm" fw={600} className={`${classes.postCategory} ${classes.wrap}`}>
+        {post.categoryName}
+      </Text>
+      <PostDate day={day} />
+    </Group>
+  );
+}
+
 export function PostCard({ post, headingOrder = 3 }: { post: PostCardPost; headingOrder?: 2 | 3 }) {
   const words = post.excerpt || post.summary || '';
   return (
@@ -53,7 +70,7 @@ export function PostCard({ post, headingOrder = 3 }: { post: PostCardPost; headi
         </AspectRatio>
       )}
       <Stack gap="xs" mt={post.coverUrl ? 'md' : 0} flex={1}>
-        <PostDate day={postDay(post)} />
+        <PostMeta post={post} />
         <Title order={headingOrder} size="h3" className={classes.wrap}>
           {post.title}
         </Title>

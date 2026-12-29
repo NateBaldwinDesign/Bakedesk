@@ -4,7 +4,7 @@
  * and footer are the shop's own, so the blog looks like the same site. The header is separate (`BlogHeader`, D-228).
  */
 import { Anchor, AspectRatio, Avatar, Box, Breadcrumbs, Button, Group, Image, List, Stack, Text, Title, Typography } from '@mantine/core';
-import { IconBrandFacebook, IconBrandPinterest, IconMail } from '@tabler/icons-react';
+import { IconArrowRight, IconBrandFacebook, IconBrandPinterest, IconMail } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import type { BlogIndex, PostSummary } from '../logic/blogContracts';
 import type { StorefrontData } from '../logic/storefrontContracts';
@@ -18,7 +18,7 @@ import blog from './Blog.module.css';
 import { BLOG_LATEST_ID, BlogHero } from './BlogHero';
 import { CategoryCard, CategoryHeading, categoryHref } from './categoryParts';
 import { FeaturedPost } from './FeaturedStory';
-import { CONTENTS_MIN_HEADINGS, DISCLOSURE_TEXT, postAuthor, relatedPosts, shareLinks, updatedDay, type PostHeading } from './postParts';
+import { CONTENTS_MIN_HEADINGS, DISCLOSURE_TEXT, keepReading, postAuthor, shareLinks, updatedDay, type PostHeading } from './postParts';
 
 /** What every blog page knows about the site. */
 export interface BlogSiteProps {
@@ -96,11 +96,13 @@ function CategoryLinks({ categories, current, label = 'Categories' }: { categori
   );
 }
 
-function PostGrid({ posts }: { posts: readonly PostSummary[] }) {
+/** Post cards. Pass `categories` where posts from different categories sit together, so each card names its own (BLOG-29). */
+function PostGrid({ posts, categories }: { posts: readonly PostSummary[]; categories?: BlogIndex['categories'] }) {
+  const name = (slug: string) => categories?.find((category) => category.slug === slug)?.name;
   return (
     <Box className={classes.goodGrid}>
       {posts.map((post) => (
-        <PostCard key={post.slug} post={post} />
+        <PostCard key={post.slug} post={{ ...post, categoryName: name(post.categorySlug) }} />
       ))}
     </Box>
   );
@@ -181,7 +183,7 @@ export function BlogHome({ site, index }: { site: BlogSiteProps; index: BlogInde
             <Band raised={nextRaised()} separator>
               <Stack component="section" gap="md" aria-labelledby={BLOG_LATEST_ID}>
                 <SectionHead id={BLOG_LATEST_ID} eyebrow="See what’s new" title="Latest posts" />
-                <PostGrid posts={latest} />
+                <PostGrid posts={latest} categories={index.categories} />
               </Stack>
             </Band>
           )}
@@ -355,7 +357,7 @@ export interface BlogPostPageProps {
 
 export function BlogPostPage({ site, index, post, url, headings }: BlogPostPageProps) {
   const category = index.categories.find((item) => item.slug === post.categorySlug);
-  const related = relatedPosts(index, post);
+  const more = keepReading(index, post);
   const author = postAuthor(index.author, site.data.shop);
   return (
     <BlogPage site={site}>
@@ -396,15 +398,23 @@ export function BlogPostPage({ site, index, post, url, headings }: BlogPostPageP
         </Band>
       </article>
       <AuthorSection site={site} author={author} />
+      {/* Keep reading (BLOG-29): more from the same category, then the way to the whole category. */}
       <Band raised separator>
         <Stack gap="lg">
-          {related.length > 0 && (
+          {more.length > 0 && (
             <>
-              <Title order={2}>More from the blog</Title>
-              <PostGrid posts={related} />
+              <Title order={2}>Keep reading</Title>
+              <PostGrid posts={more} />
             </>
           )}
-          <Anchor href="/blog/">See all posts</Anchor>
+          {category ? (
+            <Anchor href={categoryHref(category.slug)} fw={700} className={classes.wrap}>
+              {`More from ${category.name}`}
+              <IconArrowRight size={18} stroke={2} aria-hidden className={blog.moreArrow} />
+            </Anchor>
+          ) : (
+            <Anchor href="/blog/">See all posts</Anchor>
+          )}
         </Stack>
       </Band>
     </BlogPage>

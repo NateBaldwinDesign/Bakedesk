@@ -259,7 +259,7 @@ describe('renderBlogPages: posts, categories and the about page', () => {
     expect(html.slice(html.indexOf('About the author'))).not.toContain('Shop story.');
   });
 
-  it('fills in breadcrumbs, byline, share links, the author box and related posts by itself (BLOG-08)', () => {
+  it('fills in breadcrumbs, byline, share links, the author box and Keep reading by itself (BLOG-08, BLOG-29)', () => {
     const many: BlogIndex = { ...index, posts: [{ ...post('sourdough', 'recipes'), disclosure: true }, post('rye', 'recipes'), post('hens', 'homesteading')] };
     const body = '<h2 id="feed">Feed</h2><p>a</p><h2 id="mix">Mix</h2><p>b</p><h2 id="bake">Bake</h2>';
     const pages = renderBlogPages({
@@ -278,8 +278,18 @@ describe('renderBlogPages: posts, categories and the about page', () => {
     expect(html).toMatch(/In this post[\s\S]*href="#feed"[\s\S]*href="#mix"[\s\S]*href="#bake"/);
     expect(html).toContain('https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fexample.com%2Fblog%2Fsourdough%2F');
     // About the author: a full-width section after the post, with the shop's Our story until the baker writes their own.
-    expect(html).toMatch(/data-post-body[\s\S]*<\/article>[\s\S]*About the author[\s\S]*Crumb &amp; Co[\s\S]*We bake\.[\s\S]*More about us[\s\S]*More from the blog/);
-    expect(html).toMatch(/More from the blog[\s\S]*href="\/blog\/rye\/"[\s\S]*href="\/blog\/hens\/"/);
+    expect(html).toMatch(/data-post-body[\s\S]*<\/article>[\s\S]*About the author[\s\S]*Crumb &amp; Co[\s\S]*We bake\.[\s\S]*More about us[\s\S]*Keep reading/);
+    // Keep reading: only the same category, then a link to the whole category, before the footer.
+    const keep = html.slice(html.indexOf('Keep reading<'), html.indexOf('<footer'));
+    expect(keep).toContain('href="/blog/rye/"');
+    expect(keep).not.toContain('href="/blog/hens/"');
+    expect(keep).not.toContain('href="/blog/sourdough/"');
+    expect(keep).toMatch(/<a[^>]*href="\/blog\/category\/recipes\/"[^>]*>[\s\S]*More from Recipes/);
+    // Every card there is the same category, so it doesn't repeat it.
+    expect(keep).not.toMatch(/postCategory/);
+    const hens = pages.find((file) => file.path === 'blog/hens/index.html')!.text;
+    expect(hens).not.toContain('Keep reading');
+    expect(hens).toMatch(/<a[^>]*href="\/blog\/category\/homesteading\/"[^>]*>[\s\S]*More from Homesteading/);
     // The header band holds the breadcrumbs, title, byline and share buttons, ahead of the writing.
     expect(html).toMatch(/data-page-heading[^>]*>[\s\S]*Breadcrumb[\s\S]*<h1[\s\S]*By <a[\s\S]*aria-label="Pin on Pinterest"[\s\S]*data-post-body/);
     // The share buttons are the small size.
@@ -393,6 +403,10 @@ describe('renderBlogPages: category cards, latest posts and category pages (BLOG
     for (const n of [0, 5]) expect(html).toContain(`href="/blog/p${n}/"`);
     for (const n of [6, 7]) expect(html).not.toContain(`href="/blog/p${n}/"`);
     expect(html.match(/>Read more</g)).toHaveLength(6);
+    // Latest posts mix categories, so each card names its own (BLOG-29).
+    const latest = html.slice(html.indexOf('Latest posts<'));
+    expect(latest).toMatch(/<a[^>]*href="\/blog\/p0\/"[^>]*>(?:(?!<\/a>)[\s\S])*Recipes/);
+    expect(latest).toMatch(/<a[^>]*href="\/blog\/p5\/"[^>]*>(?:(?!<\/a>)[\s\S])*Garden/);
   });
 
   it('lets the shared card rule pull a category card picture flush to the top edge', async () => {

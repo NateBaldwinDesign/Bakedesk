@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NO_PUBLIC_BLOG_HOME, type BlogIndex, type PostSummary } from '../logic/blogContracts';
-import { headingId, postAuthor, postHeadings, relatedPosts, shareLinks, shortBio, updatedDay } from './postParts';
+import { headingId, postAuthor, postHeadings, keepReading, shareLinks, shortBio, updatedDay } from './postParts';
 
 const post = (slug: string, categorySlug: string) => ({ slug, categorySlug }) as PostSummary;
 
@@ -20,10 +20,13 @@ describe('post page parts (BLOG-08)', () => {
     ]);
   });
 
-  it('picks related posts from the same category first, never the post itself', () => {
-    const index = { author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, categories: [], posts: [post('a', 'r'), post('b', 'h'), post('c', 'r'), post('d', 'h'), post('e', 'r')] } as BlogIndex;
-    expect(relatedPosts(index, index.posts[0]!).map((item) => item.slug)).toEqual(['c', 'e', 'b']);
-    expect(relatedPosts({ author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, categories: [], posts: [index.posts[0]!] }, index.posts[0]!)).toEqual([]);
+  it('keeps reading in the same category only, newest first, up to three, never the post itself (BLOG-29)', () => {
+    const slugs = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+    const index = { author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, categories: [], posts: slugs.map((slug) => post(slug, slug === 'b' || slug === 'd' ? 'h' : 'r')) } as BlogIndex;
+    expect(keepReading(index, index.posts[2]!).map((item) => item.slug)).toEqual(['a', 'e', 'f']);
+    expect(keepReading(index, index.posts[1]!).map((item) => item.slug)).toEqual(['d']);
+    expect(keepReading({ ...index, posts: [index.posts[0]!] }, index.posts[0]!)).toEqual([]);
+    expect(keepReading({ ...index, posts: [post('x', ''), post('y', '')] }, post('x', ''))).toEqual([]);
   });
 
   it('builds share links with the address and title safely encoded', () => {

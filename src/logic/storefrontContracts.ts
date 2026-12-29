@@ -232,6 +232,8 @@ export const latestPostSchema = z.object({
   coverUrl: z.string(),
   coverAlt: z.string(),
   publishedOn: z.string(),
+  /** The post's category name for its card (BLOG-29); older shop scripts leave it out. */
+  categoryName: z.string().optional(),
 });
 export type LatestPost = z.infer<typeof latestPostSchema>;
 

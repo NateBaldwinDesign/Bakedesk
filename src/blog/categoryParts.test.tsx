@@ -122,6 +122,19 @@ describe.each(['light', 'dark'] as const)('post card Read more (BLOG-17, %s mode
     expect(more.querySelector('svg')).not.toBeNull();
   });
 
+  it('shows the category as quiet words beside the date, inside the one link, only when given (BLOG-29)', () => {
+    const { unmount } = renderWithProviders(<PostCard post={{ ...post, categoryName: 'Recipes' }} />, { accent: ACCENT, colorScheme });
+    const link = screen.getByRole('link', { name: /Pie crust/ });
+    const label = within(link).getByText('Recipes');
+    expect(label.className).toMatch(/postCategory/);
+    expect(label.closest('.mantine-Badge-root, .mantine-Button-root')).toBeNull();
+    expect(within(link).getByText('December 20, 2026')).toBeInTheDocument();
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    unmount();
+    renderWithProviders(<PostCard post={post} />, { colorScheme });
+    expect(screen.queryByText('Recipes')).toBeNull();
+  });
+
   it('shows the baker’s summary, else the first lines of the post', () => {
     const { unmount } = renderWithProviders(<PostCard post={{ ...post, excerpt: 'Flaky.', summary: 'Cold butter…' }} />, { colorScheme });
     expect(screen.getByText('Flaky.')).toBeInTheDocument();

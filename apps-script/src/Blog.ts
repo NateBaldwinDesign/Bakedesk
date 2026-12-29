@@ -562,9 +562,12 @@ export function latestPosts(env: ShopEnv): LatestPost[] {
     if (error instanceof ShopError) return [];
     throw error;
   }
-  return index.posts
-    .slice(0, LATEST_POSTS)
-    .map(({ slug, title, excerpt, summary, coverUrl, coverAlt, publishedOn }) => ({ slug, title, excerpt: excerpt || summary, coverUrl, coverAlt, publishedOn }));
+  const names = new Map(index.categories.map((category) => [category.slug, category.name]));
+  return index.posts.slice(0, LATEST_POSTS).map(({ slug, title, excerpt, summary, coverUrl, coverAlt, publishedOn, categorySlug }) => {
+    const categoryName = names.get(categorySlug);
+    // The landing page's cards name their category (BLOG-29); a post without one simply leaves it out.
+    return { slug, title, excerpt: excerpt || summary, coverUrl, coverAlt, publishedOn, ...(categoryName ? { categoryName } : {}) };
+  });
 }
 
 /**

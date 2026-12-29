@@ -1,5 +1,12 @@
 # Changelog
 
+## Keep reading at the end of each post (BLOG-29)
+
+- **At the end of every blog post, after About the author, there's now a Keep reading section**: up to three other posts from the same category, newest first. It hides when the category has no other posts.
+- Under it, a **More from (category name) →** link opens that category's page. A post with no category shows See all posts instead.
+- **Post cards name their category** in quiet words beside the date, where posts from different categories sit together: Latest posts on the blog's front page and From the blog on the landing page. Category pages and Keep reading leave it out, since every card there shares one category. It's plain words, not a button: the whole card is still one link.
+- **Update your shop script** to version 0.120.0 for the category names on the landing page (paste the new shop script and redeploy, as in the setup guide). If you pasted it before this update, paste it once more. Everything on the blog itself works without it.
+
 ## An invitation for each blog category (BLOG-28)
 
 - **New Invitation** box when you add or change a blog category (blog admin > Categories). Write one short line that invites readers in, like "Pull up a chair and bake along." It counts your characters as you type, up to 140.

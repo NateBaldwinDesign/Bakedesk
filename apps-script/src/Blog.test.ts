@@ -458,6 +458,20 @@ describe('newest posts and post days (BLOG-03)', () => {
   });
 });
 
+describe('the storefront\'s newest posts name their category (BLOG-29)', () => {
+  it('adds the category name, and leaves it out for a post without one', async () => {
+    const { list, call, save } = await blog();
+    const recipes = list().categories.find((c) => c.slug === 'recipes')!;
+    save({ title: 'Pie', body: '<p>.</p>', status: 'published', blogCategoryId: recipes.blogCategoryId });
+    save({ title: 'Loose', body: '<p>.</p>', status: 'published' });
+    const reply = call('storefront.get');
+    if (!reply.ok) throw new Error(reply.error.message);
+    const latest = (reply.data as { blogLatest: { slug: string; categoryName?: string }[] }).blogLatest;
+    expect(latest.find((post) => post.slug === 'pie')?.categoryName).toBe('Recipes');
+    expect(latest.find((post) => post.slug === 'loose')).not.toHaveProperty('categoryName');
+  });
+});
+
 describe('blog photos (BLOG-05)', () => {
   const JPEG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDA==';
 

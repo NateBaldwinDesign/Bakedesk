@@ -237,6 +237,11 @@
   flex-shrink: 0;
 }
 
+/* A post's category beside its date: quiet words, not a button (BLOG-27, BLOG-29). */
+.postCategory {
+  color: var(--bd-color-text-subtle);
+}
+
 @media (hover: hover) {
   .postPhoto img,
   .postMore,

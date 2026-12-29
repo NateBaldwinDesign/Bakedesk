@@ -2188,3 +2188,12 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
   - `featured` in `blog.saveHome` is optional (left out keeps what's saved), and lists and copies without it read as none, so older scripts and copies keep working. SCRIPT_VERSION stays 0.120.0 (one bump for BLOG-26 to BLOG-29).
 - **Cost:** $0. No new packages.
 - **Date:** 2026-12-29
+
+## D-247: Keep reading stays in the post's category (BLOG-29)
+- **Context:** the owner: "Yes, 'Keep reading' sounds great" and "Sure" to a category label on post cards with a "More from <category>" link. BLOG-08's related posts filled up with other categories when a category had few posts.
+- **Decision:**
+  - **Same category only.** Keep reading shows up to 3 other published posts from the post's category, newest first, and hides when there are none; it never pads with other categories. "More from <Category> →" always follows when the post has a category, so readers still have a next step. A post with no category keeps See all posts.
+  - **Category labels only where categories mix.** Post cards name their category beside the date (plain subtle text, not a link or pill, because the whole card is one link) on Latest posts and the landing page's From the blog. Category pages and Keep reading leave it out, since every card shares one category.
+  - The landing page gets the name from the shop script (`blogLatest[].categoryName`, optional), so older scripts and cached pages simply show no label. SCRIPT_VERSION stays 0.120.0 (one bump for BLOG-26 to BLOG-29).
+- **Cost:** $0. No new packages.
+- **Date:** 2026-12-29
