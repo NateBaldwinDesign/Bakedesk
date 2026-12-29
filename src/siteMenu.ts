@@ -82,6 +82,20 @@ export function sitePages({
   return [...site, ...extra];
 }
 
+/**
+ * The footer's links, the same under the shop, drop pages, the landing page and the blog (FOOTER-01, D-255): Shop,
+ * Blog, Our story once it's published, and the site's Privacy page. Baker sign-in follows, added by each footer.
+ */
+export function footerLinks({ shopOrigin, blog, storyUrl }: { shopOrigin: string; blog: string | null; storyUrl: string }): MenuLink[] {
+  const inApp = shopOrigin === '' ? { internal: true } : {};
+  return [
+    { label: 'Shop', href: `${shopOrigin}/`, ...inApp },
+    ...(blog !== null ? [{ label: 'Blog', href: blog }] : []),
+    ...(storyUrl !== '' ? [{ label: 'Our story', href: storyUrl }] : []),
+    ...(blog !== null ? [{ label: 'Privacy', href: `${blog}privacy/` }] : []),
+  ];
+}
+
 /** Where the Read our full story button goes: the published Our story page, or nowhere (empty) without it (PAGES-01). */
 export function storyHref(blog: string | null, published: readonly Pick<MenuPage, 'slug'>[]): string {
   return blog !== null && published.some((page) => page.slug === OUR_STORY_SLUG) ? `${blog}${OUR_STORY_SLUG}/` : '';

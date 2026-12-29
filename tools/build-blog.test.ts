@@ -940,6 +940,8 @@ describe('renderBlogPages: blog ads (BLOG-23)', () => {
   it('links the privacy page from every footer and explains Google’s ads once there’s a publisher ID', () => {
     const pages = build({ ...ON, on: false });
     expect(pages.get('blog/long/index.html')).toMatch(/<a[^>]*href="\/blog\/privacy\/"[^>]*>Privacy<\/a>/);
+    // The same footer links as the shop, with the blog admin's sign-in (FOOTER-01).
+    expect(pages.get('blog/long/index.html')).toMatch(/<a[^>]*href="\/admin"[^>]*>Baker sign-in<\/a>/);
     const privacy = pages.get('blog/privacy/index.html') ?? '';
     expect(privacy).toContain('Ads on the blog');
     expect(privacy).toContain('href="https://policies.google.com/technologies/partner-sites"');

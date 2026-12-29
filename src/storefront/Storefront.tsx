@@ -35,7 +35,7 @@ import { GoodCard, ShopLinkOrigin, useGoodLink } from './GoodCard';
 import { landingPreview } from '../landing';
 import { leaveFor } from '../leave';
 import { SITE } from '../siteConfig';
-import { blogHref, sitePages, storyHref, type SitePageKey } from '../siteMenu';
+import { blogHref, footerLinks, sitePages, storyHref, type MenuLink, type SitePageKey } from '../siteMenu';
 import { iconKindOf } from './goodLabels';
 import type { GoodChoice } from './GoodSheet';
 import { bookedOrders, goodAction, type GoodAction } from './goodAction';
@@ -458,16 +458,29 @@ function Contact({ shop }: { shop: StorefrontData['shop'] }) {
   );
 }
 
-function FooterLine({ name, component }: { name: string; component?: 'footer' }) {
+function FooterLine({ name, component, links = [] }: { name: string; component?: 'footer'; links?: readonly MenuLink[] }) {
   return (
-    <Group component={component} justify="space-between" wrap="nowrap">
+    <Group component={component} justify="space-between" wrap="wrap" gap="sm">
       <Text size="sm" c="dimmed" className={classes.wrap}>
         © {new Date().getFullYear()} {name}
       </Text>
-      {/* A full page load, so the customer pages' Google tag never runs in the admin (D-206). */}
-      <Anchor component={Link} to="/admin" reloadDocument size="sm">
-        Baker sign-in
-      </Anchor>
+      <Group gap="lg" wrap="wrap">
+        {links.map((link) =>
+          link.internal ? (
+            <Anchor key={link.label} component={Link} to={link.href} size="sm">
+              {link.label}
+            </Anchor>
+          ) : (
+            <Anchor key={link.label} href={link.href} size="sm">
+              {link.label}
+            </Anchor>
+          ),
+        )}
+        {/* A full page load, so the customer pages' Google tag never runs in the admin (D-206). */}
+        <Anchor component={Link} to="/admin" reloadDocument size="sm">
+          Baker sign-in
+        </Anchor>
+      </Group>
     </Group>
   );
 }
@@ -491,8 +504,11 @@ export function StorefrontFooter({
   raised = true,
   contact,
   details = '',
+  links,
 }: {
   name: string;
+  /** The site's footer links (FOOTER-01); without them, only Baker sign-in shows. */
+  links?: readonly MenuLink[];
   band?: boolean;
   /** The footer band's shade, so it differs from the band above it. */
   raised?: boolean;
@@ -510,14 +526,14 @@ export function StorefrontFooter({
           </>
         )}
         {details.trim() !== '' && <BusinessDetails text={details.trim()} />}
-        <FooterLine name={name} />
+        <FooterLine name={name} links={links} />
       </Band>
     );
   }
   return (
     <>
       <Divider my="section" />
-      <FooterLine name={name} component="footer" />
+      <FooterLine name={name} component="footer" links={links} />
     </>
   );
 }
@@ -696,6 +712,7 @@ export function Storefront({
   const blog = blogHref(SITE, shopOrigin !== '');
   const menuPages = data.blogPages.filter((page) => page.inMenu);
   const storyUrl = storyHref(blog, data.blogPages);
+  const footer = footerLinks({ shopOrigin, blog, storyUrl });
   const menu = (key?: SitePageKey, exact = true) => ({
     pages: sitePages({ shopOrigin, blog, farmstand: standPage, menuPages, ...(key ? { current: { key, exact } } : {}) }),
     onFollow: (href: string) => void navigate(href),
@@ -838,7 +855,7 @@ export function Storefront({
             <Menu data={data} actions={actions} drop={pastDrop} />
           </Band>
         )}
-        <StorefrontFooter name={shop.name} band raised={pastDrop.goods.length === 0} contact={hasContact ? shop : undefined} details={shop.businessDetails} />
+        <StorefrontFooter name={shop.name} band raised={pastDrop.goods.length === 0} contact={hasContact ? shop : undefined} details={shop.businessDetails} links={footer} />
       </>
     );
   }
@@ -898,7 +915,7 @@ export function Storefront({
               {section}
             </Band>
           ))}
-          <StorefrontFooter name={shop.name} band raised={landingBands.length % 2 === 0} contact={hasContact ? shop : undefined} details={shop.businessDetails} />
+          <StorefrontFooter name={shop.name} band raised={landingBands.length % 2 === 0} contact={hasContact ? shop : undefined} details={shop.businessDetails} links={footer} />
         </DecorSides.Provider>
       </ShopLinkOrigin.Provider>
     );
@@ -927,7 +944,7 @@ export function Storefront({
         <Band separator>{farmstandSection}</Band>
         {requestBar}
         {goodSheet}
-        <StorefrontFooter name={shop.name} band raised contact={hasContact ? shop : undefined} details={shop.businessDetails} />
+        <StorefrontFooter name={shop.name} band raised contact={hasContact ? shop : undefined} details={shop.businessDetails} links={footer} />
       </DecorSides.Provider>
     );
   }
@@ -1025,7 +1042,7 @@ export function Storefront({
       ))}
       {requestBar}
       {goodSheet}
-      <StorefrontFooter name={shop.name} band raised={bands.length % 2 === 0} contact={hasContact ? shop : undefined} details={shop.businessDetails} />
+      <StorefrontFooter name={shop.name} band raised={bands.length % 2 === 0} contact={hasContact ? shop : undefined} details={shop.businessDetails} links={footer} />
     </DecorSides.Provider>
   );
 }

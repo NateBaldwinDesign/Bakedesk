@@ -1,5 +1,11 @@
 # Changelog
 
+## Matching footers on every site (FOOTER-01)
+
+- **The shop, drop, farmstand, landing and blog pages now share the same footer links:** Shop, Blog, Our story (once it's published), Privacy and Baker sign-in.
+- **The blog footer now has Baker sign-in**, which opens the blog admin. On the shop it still opens the shop admin.
+- **The blog footer's About link is gone**, so the footer is the same everywhere. The About page is still linked from each post's byline.
+
 ## Blog admin: This device (BLOG-ADMIN-DEVICE-01)
 
 - **Settings in the blog admin now has a This device section**, the same as the shop admin: **Pair a device** makes a one-time code to sign in on another device (like the Home Screen app), and **Sign out of this device** is there too.

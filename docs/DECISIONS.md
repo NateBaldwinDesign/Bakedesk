@@ -2260,3 +2260,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Full story link retired:** the Brand screen's Full story link (BLOG-26) is gone. Read our full story, and the blog byline's More about us, go to `/blog/our-story/` while Our story is published; otherwise the button is hidden and More about us goes to `/blog/about/` as before. The `about_link_url` Setting stays in the Sheet, unread.
 - **Words:** the short About sections keep the heading About, with the small eyebrow above it changed from "Our story" to "Who we are", so "Our story" now means the full page. The storefront hero buttons labelled "Our story" still scroll to the About section; left as is (conservative, not asked for).
 - **Older scripts:** before 0.126.0 `blog.list` sends no `pages`, so the blog admin's Pages screen asks for the update and hides New page.
+
+## D-255: One set of footer links on every site (FOOTER-01)
+- **Why:** the owner noticed the blog footer had page links but no Baker sign-in, while the shop footer had Baker sign-in and no page links.
+- **Decision:** every footer (shop, drop pages, farmstand, landing page and blog) shows the same links from `footerLinks` in `src/siteMenu.ts`: **Shop**, **Blog**, **Our story** (only once published), **Privacy**, then **Baker sign-in**. Blog and Privacy are left out when the site has no landing domain.
+- **Sign-in goes to the admin on the same domain:** on the shop it opens the shop admin (a full page load, D-206); on the blog and the landing page it opens the blog admin at `annathanfarms.com/admin`.
+- **About left out of the footer:** the blog's author page (`/blog/about/`) is still linked from each post's byline and More about us, but not the footer, so the footer matches everywhere and doesn't mix About with Our story.
+- **Request and invoice pages** keep just Baker sign-in, as before.
+

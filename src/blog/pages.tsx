@@ -12,6 +12,7 @@ import type { StorefrontData } from '../logic/storefrontContracts';
 import { dayLabel, PostCard, postDay } from '../storefront/PostCard';
 import { Band } from '../storefront/Band';
 import { FULL_STORY_LABEL, OurStory } from '../storefront/OurStory';
+import { footerLinks } from '../siteMenu';
 import classes from '../storefront/Storefront.module.css';
 import { DEFAULT_SHOP_THEME } from '../theme/generated/defaultTheme';
 import blog from './Blog.module.css';
@@ -48,27 +49,23 @@ export const LATEST_POST_COUNT = 6;
 /** Stands in for the post's cleaned HTML until the build puts it in (no `dangerouslySetInnerHTML`, D-230). */
 export const POST_BODY_MARKER = 'BAKEDESK-POST-BODY-GOES-HERE';
 
-function BlogFooter({ data, shopUrl, year, hasAbout }: BlogSiteProps) {
+function BlogFooter({ data, shopUrl, year, storyUrl }: BlogSiteProps) {
+  const links = footerLinks({ shopOrigin: shopUrl.replace(/\/$/, ''), blog: '/blog/', storyUrl });
   return (
     <Band component="footer" raised>
       <Group justify="space-between" wrap="wrap" gap="sm">
         <Text size="sm" c="dimmed" className={classes.wrap}>
           © {year} {data.shop.name}
         </Text>
-        <Group gap="lg">
-          <Anchor href="/blog/" size="sm">
-            Blog
-          </Anchor>
-          {hasAbout && (
-            <Anchor href={BLOG_ABOUT_PATH} size="sm">
-              About
+        <Group gap="lg" wrap="wrap">
+          {links.map((link) => (
+            <Anchor key={link.label} href={link.href} size="sm">
+              {link.label}
             </Anchor>
-          )}
-          <Anchor href={BLOG_PRIVACY_PATH} size="sm">
-            Privacy
-          </Anchor>
-          <Anchor href={shopUrl} size="sm">
-            Visit the shop
+          ))}
+          {/* The blog's own admin, on this domain (D-255). */}
+          <Anchor href="/admin" size="sm">
+            Baker sign-in
           </Anchor>
         </Group>
       </Group>
