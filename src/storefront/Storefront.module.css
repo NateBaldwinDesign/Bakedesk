@@ -406,6 +406,11 @@
   background-color: var(--mantine-color-accent-1);
 }
 
+/* The blog front page's hero on the same accent tint as a post's heading (HOME-BG-01). */
+.hero[data-accent] {
+  background-color: var(--mantine-color-accent-1);
+}
+
 /* A blog category's heading (BLOG-17): as tight as a post's, on the page's own background unless dark accent. */
 .band[data-category-heading] {
   padding-block: clamp(3.5rem, 3vw, 7rem);

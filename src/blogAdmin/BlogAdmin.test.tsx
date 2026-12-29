@@ -518,9 +518,21 @@ describe('Home page settings (BLOG-20)', () => {
         icons: [...DEFAULT_HERO_ICONS],
         buttons: savedHome.buttons,
         featured: NO_BLOG_HOME.featured,
+        background: 'plain',
       }),
     );
     expect(await screen.findByText(/^Home page saved\./)).toBeInTheDocument();
+  });
+
+  it('turns on the accent background for the top (HOME-BG-01)', async () => {
+    const shop = stubShop({ 'blog.list': ok(blog()), 'blog.saveHome': ok({ ...blog(), home: { ...NO_BLOG_HOME, background: 'accent' } }) });
+    renderAt('/admin/settings/home');
+    const accent = await screen.findByRole('switch', { name: /Accent background/ });
+    expect(accent).not.toBeChecked();
+    await userEvent.click(accent);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sentRequests(shop).find((request) => request.action === 'blog.saveHome')?.payload).toMatchObject({ background: 'accent' }));
+    await waitFor(() => expect(screen.getByRole('switch', { name: /Accent background/ })).toBeChecked());
   });
 
   it.each(['light', 'dark'] as const)('picks a Featured story from the published posts and words for its section (BLOG-27, %s mode)', async (colorScheme) => {

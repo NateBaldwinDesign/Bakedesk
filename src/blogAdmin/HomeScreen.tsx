@@ -17,6 +17,7 @@ import {
   type BlogCategoryRecord,
   type BlogFeatured,
   type BlogHome,
+  type BlogHomeBackground,
   type BlogHomeButton,
   type BlogHomeDestination,
   type BlogHomeDraft,
@@ -41,6 +42,7 @@ interface HomeValues {
   icons: HeroIcons;
   buttons: BlogHomeButton[];
   featured: BlogFeatured;
+  background: BlogHomeBackground;
 }
 
 const pickerIcons = (icons: readonly HeroIcons[number][]): HeroIcons => [
@@ -59,6 +61,7 @@ const valuesOf = (home: BlogHome): HomeValues => ({
   icons: pickerIcons(home.icons),
   buttons: home.buttons.map((button) => ({ ...button })),
   featured: { ...home.featured },
+  background: home.background,
 });
 
 const draftOf = (values: HomeValues): BlogHomeDraft => ({
@@ -74,6 +77,7 @@ const draftOf = (values: HomeValues): BlogHomeDraft => ({
     url: button.destination === 'web' ? button.url : '',
   })),
   featured: { ...values.featured },
+  background: values.background,
 });
 
 const NO_FEATURED = '';
@@ -207,6 +211,12 @@ function HomeForm({ shopId, home, categories, posts }: HomeFormProps) {
         alt="Hero photo"
         value={{ fileId: form.values.imageFileId, url: form.values.imageUrl }}
         onChange={({ fileId, url }) => form.setValues({ imageFileId: fileId, imageUrl: url })}
+      />
+      <Switch
+        label="Accent background"
+        description="Fills the top with the light accent color your post headings use. Nice when there’s no photo."
+        checked={form.values.background === 'accent'}
+        onChange={(event) => form.setFieldValue('background', event.currentTarget.checked ? 'accent' : 'plain')}
       />
       <Stack gap="sm">
         <Switch

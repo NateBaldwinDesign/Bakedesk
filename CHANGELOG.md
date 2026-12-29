@@ -1,5 +1,11 @@
 # Changelog
 
+## An accent background for the blog's front page top (HOME-BG-01)
+
+- **The blog admin's Home page has a new Accent background switch.** Turned on, the top of the blog's front page is filled with the same light accent color as the headings on posts and pages. It's a nice way to make the top stand out when it has no photo.
+- It's off unless you turn it on, so the blog looks the same until then.
+- **Update the shop script to 0.127.0.** No setup run is needed. With an older script the switch doesn't stay on after saving.
+
 ## The farmstand page during a drop starts with the farmstand (FS-PAGE-01)
 
 - **While a drop is open, the farmstand page no longer has the big welcome section at the top.** It starts straight with the farmstand and its full list of goods.

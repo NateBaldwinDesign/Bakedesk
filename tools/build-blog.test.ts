@@ -488,6 +488,12 @@ describe('renderBlogPages: the front page hero (BLOG-20)', () => {
     for (const shopWords of ['Shop tagline here', 'Shop hero words', 'Shop eyebrow']) expect(page).not.toContain(shopWords);
   });
 
+  it('puts the hero on the accent tint only when the baker picks it (HOME-BG-01)', () => {
+    const section = (html: string) => html.match(/<section[^>]*aria-labelledby="blog-hero-title"[^>]*>/)?.[0] ?? '';
+    expect(section(front(NO_POSTS))).not.toContain('data-accent');
+    expect(section(front({ ...NO_POSTS, home: { ...NO_PUBLIC_BLOG_HOME, background: 'accent' } }))).toContain('data-accent');
+  });
+
   it('shows the blog’s own eyebrow, heading, words, photo, icons and buttons as links', () => {
     const html = front({
       ...NO_POSTS,
@@ -504,6 +510,7 @@ describe('renderBlogPages: the front page hero (BLOG-20)', () => {
           { label: 'Visit the shop', destination: 'shop', categorySlug: '', url: '' },
         ],
         featured: null,
+        background: 'plain',
       },
     });
     const top = hero(html);

@@ -127,6 +127,9 @@ export const NO_BLOG_AUTHOR: BlogAuthor = { text: '', imageFileId: '', imageUrl:
 export const BLOG_HOME_DESTINATIONS = ['category', 'latest', 'shop', 'web'] as const;
 export type BlogHomeDestination = (typeof BLOG_HOME_DESTINATIONS)[number];
 export const BLOG_HOME_BUTTONS_MAX = 2;
+/** The hero's background (HOME-BG-01): the page's own, or the light accent tint the blog's post and page headings use. */
+export const BLOG_HOME_BACKGROUNDS = ['plain', 'accent'] as const;
+export type BlogHomeBackground = (typeof BLOG_HOME_BACKGROUNDS)[number];
 export const DEFAULT_BLOG_HOME_HEADING = 'From the farm';
 /** The Featured story section's words until the baker changes them (BLOG-27). */
 export const DEFAULT_FEATURED_EYEBROW = 'Start here';
@@ -157,9 +160,11 @@ export const blogHomeSchema = z.object({
   buttons: z.array(blogHomeButtonSchema).max(BLOG_HOME_BUTTONS_MAX),
   /** Scripts older than 0.120.0 don't send it. */
   featured: blogFeaturedSchema.default(NO_BLOG_FEATURED),
+  /** Scripts older than 0.127.0 don't send it. */
+  background: z.enum(BLOG_HOME_BACKGROUNDS).default('plain'),
 });
 export type BlogHome = z.infer<typeof blogHomeSchema>;
-export const NO_BLOG_HOME: BlogHome = { eyebrow: '', heading: DEFAULT_BLOG_HOME_HEADING, text: '', imageFileId: '', imageUrl: '', icons: [], buttons: [], featured: NO_BLOG_FEATURED };
+export const NO_BLOG_HOME: BlogHome = { eyebrow: '', heading: DEFAULT_BLOG_HOME_HEADING, text: '', imageFileId: '', imageUrl: '', icons: [], buttons: [], featured: NO_BLOG_FEATURED, background: 'plain' };
 
 export const siteUpdateSchema = z.enum(SITE_UPDATES);
 /** `siteUpdate` is there only when the save changed what readers see (BLOG-06). */
@@ -275,6 +280,8 @@ export const blogHomeSavePayload = z.object({
   imageFileId: z.string().trim().max(200),
   icons: categoryIconsSchema,
   buttons: z.array(homeButtonPayload).max(BLOG_HOME_BUTTONS_MAX, `Add up to ${BLOG_HOME_BUTTONS_MAX} buttons.`),
+  /** HOME-BG-01. Left out keeps what is saved. */
+  background: z.enum(BLOG_HOME_BACKGROUNDS).optional(),
   /** BLOG-27. Left out keeps what is saved. A blank heading reads as the default. */
   featured: z
     .object({
@@ -382,9 +389,11 @@ export const publicBlogHomeSchema = z.object({
   buttons: z.array(publicBlogHomeButtonSchema).max(BLOG_HOME_BUTTONS_MAX).default([]),
   /** BLOG-27; null when no post is picked. Copies made before have none. */
   featured: publicBlogFeaturedSchema.nullable().default(null),
+  /** HOME-BG-01; copies made before have none, so the hero sits on the page's background. */
+  background: z.enum(BLOG_HOME_BACKGROUNDS).default('plain'),
 });
 export type PublicBlogHome = z.infer<typeof publicBlogHomeSchema>;
-export const NO_PUBLIC_BLOG_HOME: PublicBlogHome = { eyebrow: '', heading: DEFAULT_BLOG_HOME_HEADING, text: '', imageUrl: '', icons: [], buttons: [], featured: null };
+export const NO_PUBLIC_BLOG_HOME: PublicBlogHome = { eyebrow: '', heading: DEFAULT_BLOG_HOME_HEADING, text: '', imageUrl: '', icons: [], buttons: [], featured: null, background: 'plain' };
 
 /** `blog/current`: every published post, newest first, and the categories in the baker's order. */
 export const blogIndexSchema = z.object({

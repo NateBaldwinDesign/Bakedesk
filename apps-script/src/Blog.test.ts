@@ -349,11 +349,25 @@ describe('the blog front page hero (BLOG-20)', () => {
         { label: 'Our hens', destination: 'web', categorySlug: '', url: 'https://example.com/hens' },
       ],
       featured: null,
+      background: 'plain',
     });
 
     const cleared = list(call('blog.saveHome', home));
     expect(cleared.home).toMatchObject({ imageUrl: '', icons: [], buttons: [] });
     expect(env.files.get(photo)?.trashed).toBe(true);
+  });
+
+  it('saves the accent background, keeps it when an older app leaves it out, and reads a hand-edited cell as plain (HOME-BG-01)', async () => {
+    const { env, call, list, save, index } = await blog();
+    save({ title: 'Pie', body: '<p>.</p>', status: 'published' });
+    expect(list().home.background).toBe('plain');
+    expect(list(call('blog.saveHome', { ...home, background: 'accent' })).home.background).toBe('accent');
+    expect(index()!.home.background).toBe('accent');
+    expect(list(call('blog.saveHome', home)).home.background).toBe('accent');
+    expect(errorOf(call('blog.saveHome', { ...home, background: 'red' }))).toMatchObject({ code: 'BAD_REQUEST' });
+    const at = env.tabs.readRows('Settings').findIndex((r) => r.key === 'blog_home_background');
+    env.tabs.updateCells('Settings', at, { value: 'purple' });
+    expect(list().home.background).toBe('plain');
   });
 
   it('keeps a formula-looking eyebrow as plain text', async () => {

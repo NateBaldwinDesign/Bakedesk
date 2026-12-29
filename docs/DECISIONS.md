@@ -2303,3 +2303,9 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:** while a drop is open, `/farmstand` starts with the Farmstand section (the page's only h1), then the open drop callout, then About and the footer. The menu reads Farmstand, Drop, About, Contact.
 - **Why:** the owner asked: "I'm not sure it needs the hero section… 1. Farmstand (full menu) 2. Open order for drop (Menu anchor link should say 'Drop'…) 3. About us section 4. Footer". Visitors reach this page on purpose from the banner or the drop page, so the welcome hero repeats what they just saw and pushes the goods down. The header still shows the shop's name and logo, and the drop page keeps its hero.
 - **Kept:** BAKER_MUST_KEEP K4, the banner opens the farmstand page.
+
+## D-263: The blog front page's hero can sit on the accent tint (HOME-BG-01)
+- **Decision:** the blog admin's Home page has an **Accent background** switch. On, the hero is filled with the same light accent shade as post and page headings (`--mantine-color-accent-1`); off (the default) it sits on the page's background as before. It works with or without a photo.
+- **Why:** the owner asked for "an option… to choose whether the Blog homepage hero section is given an accent color, which should be the accent color we use on blog page headings", so a hero without a photo stands out. Reusing the heading shade keeps one accent look across the blog and needs no new colors.
+- **Stored as:** Settings key `blog_home_background` (`plain` or `accent`; anything else reads as plain). `blog.saveHome` takes it as optional, so an older app that leaves it out keeps what's saved.
+- **Older scripts:** before 0.127.0 the script ignores it, so the switch doesn't stay on after saving.

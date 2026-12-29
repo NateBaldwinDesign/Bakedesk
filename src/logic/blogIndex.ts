@@ -69,6 +69,7 @@ export function blogIndex(
         return [{ label, destination, categorySlug, url: destination === 'web' ? url : '' }];
       }),
       featured: publicFeatured(posts, home?.featured),
+      background: home?.background ?? 'plain',
     },
     ads: publicAds(ads ?? NO_BLOG_ADS),
     categories: categories.map((c) => ({

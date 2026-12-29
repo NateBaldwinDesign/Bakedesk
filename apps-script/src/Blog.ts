@@ -272,6 +272,7 @@ function readHome(env: ShopEnv): BlogHome {
     imageUrl: imageFileId ? photoUrlFor(imageFileId) : '',
     icons: categoryIconsOf(settings.blog_home_icons ?? ''),
     buttons: homeButtonsOf(settings.blog_home_buttons_json),
+    background: (settings.blog_home_background ?? '').trim() === 'accent' ? 'accent' : 'plain',
     featured: {
       postId: (settings.blog_featured_post_id ?? '').trim(),
       // A shop that hasn't saved these yet has no rows: it gets the defaults. A blank eyebrow the baker saved stays blank.
@@ -318,6 +319,7 @@ export function saveBlogHome(payload: unknown, env: ShopEnv): BlogListData {
       blog_home_image_file_id: home.imageFileId,
       blog_home_icons: home.icons.join(','),
       blog_home_buttons_json: JSON.stringify(buttons),
+      ...(home.background ? { blog_home_background: home.background } : {}),
       ...(home.featured ? featuredSettings(env, home.featured) : {}),
     });
   });

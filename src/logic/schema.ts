@@ -228,6 +228,8 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('blog_home_image_file_id'),
     own('blog_home_icons'),
     own('blog_home_buttons_json', '[]'),
+    /** The blog front page hero's background (HOME-BG-01): `plain` or `accent`; anything else reads as plain. */
+    own('blog_home_background', 'plain'),
     /** The blog front page's Featured story (BLOG-27): a post ID (blank is none) and its section's words. */
     own('blog_featured_post_id'),
     own('blog_featured_eyebrow', 'Start here'),

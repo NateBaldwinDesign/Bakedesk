@@ -1,6 +1,6 @@
 /**
  * The blog front page's hero (BLOG-20, D-242): the blog's own eyebrow, heading, words, photo, icons and buttons, in the
- * storefront hero's look. It never borrows the shop's hero words, photo, logo or icons. Built into plain HTML, so the
+ * storefront hero's look, on the page's background or the post headings' accent tint (HOME-BG-01). It never borrows the shop's hero words, photo, logo or icons. Built into plain HTML, so the
  * icons are drawn here directly and the buttons are plain links.
  */
 import { Button, Group, Text, Title } from '@mantine/core';
@@ -62,7 +62,7 @@ export function BlogHero({ home, targets }: { home: PublicBlogHome; targets: Blo
       : [];
   });
   return (
-    <section className={classes.hero} aria-labelledby="blog-hero-title">
+    <section className={classes.hero} data-accent={home.background === 'accent' || undefined} aria-labelledby="blog-hero-title">
       <div className={classes.inner}>
         <div className={classes.heroGrid} data-photo={home.imageUrl ? '' : undefined}>
           <div className={classes.heroWords}>

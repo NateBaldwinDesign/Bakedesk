@@ -42,7 +42,7 @@ describe('the blog front page hero (BLOG-20)', () => {
   it('reads older lists and copies without a hero as the default: "From the farm", no photo, icons or buttons', () => {
     expect(blogListDataSchema.parse({ posts: [], categories: [] }).home).toEqual(NO_BLOG_HOME);
     expect(NO_BLOG_HOME).toMatchObject({ eyebrow: '', heading: 'From the farm', text: '', imageUrl: '', icons: [], buttons: [] });
-    expect(blogIndexSchema.parse({ categories: [], posts: [] }).home).toEqual({ eyebrow: '', heading: 'From the farm', text: '', imageUrl: '', icons: [], buttons: [], featured: null });
+    expect(blogIndexSchema.parse({ categories: [], posts: [] }).home).toEqual({ eyebrow: '', heading: 'From the farm', text: '', imageUrl: '', icons: [], buttons: [], featured: null, background: 'plain' });
   });
 
   it('reads older lists without a Featured story as none, with the default words (BLOG-27)', () => {
