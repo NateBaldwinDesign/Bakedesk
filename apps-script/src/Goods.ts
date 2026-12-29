@@ -27,12 +27,22 @@ import { renameFolder } from './DriveFolders';
 import { applyBulkChanges, dropHoldReason } from '../../src/logic/goodsBulk';
 import { goodPhotoCellSchema } from '../../src/logic/goodPhotos';
 import { goodOptionsCellSchema } from '../../src/logic/goodOptions';
+import { recipeMinutesSchema } from '../../src/logic/postRecipe';
 
 /** Method or notes text, without the apostrophe that blocks formulas (FB-11). Blank on Sheets without the column. */
 const recipeTextCell = z
   .string()
   .optional()
   .transform((text) => (text ?? '').trim().replace(/^'(?=[=+\-@])/, ''));
+
+/** A prep or bake time in whole minutes; blank, mistyped or missing reads as none (RECIPE-LINK-01). */
+const minutesCell = z
+  .string()
+  .optional()
+  .transform((text) => {
+    const cell = (text ?? '').trim();
+    return cell === '' ? null : (recipeMinutesSchema.safeParse(Number(cell)).data ?? null);
+  });
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const listOf = (text: string) => text.split(/[,|]/).map((part) => part.trim()).filter((part) => part !== '');
@@ -76,6 +86,8 @@ const goodRow = z
     recipe_notes: recipeTextCell,
     yield_qty: decimalCell,
     yield_unit: textCell,
+    prep_minutes: minutesCell,
+    bake_minutes: minutesCell,
     tag_ids: textCell,
     show_ingredients: textCell,
     kind: textCell,
@@ -148,6 +160,8 @@ const goodRow = z
       recipeNotes: row.recipe_notes,
       yieldQty: row.yield_qty,
       yieldUnit: row.yield_unit,
+      prepMinutes: row.prep_minutes,
+      bakeMinutes: row.bake_minutes,
       tagIds: [...new Set(listOf(row.tag_ids))],
       showIngredients: flags.show_ingredients ?? false,
       addOnIds: addOn ? [] : [...new Set(listOf(row.addon_ids))],

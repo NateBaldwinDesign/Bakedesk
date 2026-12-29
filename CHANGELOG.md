@@ -1,5 +1,14 @@
 # Changelog
 
+## Blog recipe cards now come from your goods (RECIPE-LINK-01)
+
+- **A post's recipe card now comes straight from one of your goods.** In the blog admin's post editor, under **Recipe card**, pick the good in **Recipe** (or None). Below it you see the card exactly as readers will, read-only, with **Edit in Goods** to change the recipe in the shop admin. Nothing to type twice.
+- **It stays up to date by itself.** Change the good's ingredients, steps, notes, name or description in Goods and every published post that uses it updates, and the blog rebuilds.
+- **Prep time and Bake time** are new, optional boxes next to the yield on a good's **Recipe** tab (Edit ingredients). They show on the blog card.
+- A good needs at least one ingredient and one step for its card to show. If its steps are only in its recipe Google Doc, the post editor says so: open the good's Recipe tab and bring the steps in from the Doc first.
+- The typed recipe card and **Start from a recipe** are gone. Any card typed before (like on the **test-recipe** post) no longer shows; open the post, pick its good in **Recipe** and press **Update**.
+- **Update your shop script** to version 0.124.0 (paste the new shop script and redeploy, as in the setup guide). The **Recipe** picker shows only once the new script is in. No setup to run.
+
 ## Google ads on blog posts, switched off until Google approves (BLOG-23)
 
 - **You can now earn from the blog with Google AdSense** (free to join). In the blog admin open **Settings > Ads**: paste your **Publisher ID** and **Ad unit ID** from AdSense. **Show ads on blog posts** is off to start, and nothing from Google loads while it's off. Switch it on once Google approves the site.

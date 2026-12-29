@@ -584,6 +584,14 @@ Google AdSense is free to join and pays you for ads on your blog posts. Ads only
 8. When AdSense **Sites** says the site is **Ready**, open **Settings > Ads**, switch on **Show ads on blog posts** and tap **Save**. The blog rebuilds and ads appear within about an hour as Google fills them.
 9. To keep ads off one post, open it and tick **No ads on this post**. To stop all ads, switch **Show ads on blog posts** off and save: nothing from Google loads after the rebuild.
 
+#### Add a recipe card to a post (script 0.124.0, RECIPE-LINK-01)
+
+A post's recipe card comes from one of your goods, so the recipe lives in one place.
+1. Update the shop script to 0.124.0 or later and deploy a new version. No setup run is needed. **Recipe** in the post editor shows only after that.
+2. In the shop admin, open the good's **Recipe** tab. It needs at least one ingredient and one step. Tap **Edit ingredients** to add **Prep time** and **Bake time** if you like.
+3. In the blog admin, open the post and pick the good in **Recipe**. Check the preview, then **Publish** or **Update**.
+4. Later changes to the good's recipe in Goods update the post by themselves; the blog rebuilds (about 3 minutes).
+
 ### 🔧 Let a second person sign in
 
 The shop's own Google account can always sign in. To let one more person in too (for example the owner and the baker, D-124):

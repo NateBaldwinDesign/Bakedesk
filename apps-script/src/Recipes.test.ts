@@ -80,6 +80,47 @@ describe('goods.saveIngredients (P3-T01 part 3)', () => {
   });
 });
 
+describe('prep and bake times (RECIPE-LINK-01)', () => {
+  it('saves the times with the ingredients, keeps them when left out and clears them with null', async () => {
+    const { call, goodId, goodRow } = await shopWithGood();
+    const reply = call('goods.saveIngredients', { goodId, prepMinutes: 30, bakeMinutes: 45, ingredients: [{ ingredient: 'Flour' }] });
+    expect(goodRow()).toMatchObject({ prep_minutes: '30', bake_minutes: '45' });
+    expect(goodsSaveDataSchema.parse(dataOf(reply)).goods[0]).toMatchObject({ prepMinutes: 30, bakeMinutes: 45 });
+
+    call('goods.saveIngredients', { goodId, ingredients: [{ ingredient: 'Flour' }] });
+    expect(goodRow()).toMatchObject({ prep_minutes: '30', bake_minutes: '45' });
+
+    call('goods.saveIngredients', { goodId, prepMinutes: null, bakeMinutes: 60, ingredients: [] });
+    expect(goodRow()).toMatchObject({ prep_minutes: '', bake_minutes: '60' });
+  });
+
+  it('refuses times that aren’t whole minutes up to a week', async () => {
+    const { call, goodId } = await shopWithGood();
+    expect(errorText(call('goods.saveIngredients', { goodId, prepMinutes: 2.5, ingredients: [] }))).toBe('BAD_REQUEST: prepMinutes: Use whole minutes.');
+    expect(errorText(call('goods.saveIngredients', { goodId, bakeMinutes: 99999, ingredients: [] }))).toBe('BAD_REQUEST: bakeMinutes: Keep each time under a week.');
+    expect(errorText(call('goods.saveIngredients', { goodId, bakeMinutes: '30', ingredients: [] }))).toMatch(/^BAD_REQUEST/);
+  });
+
+  it('works on a Sheet set up before the times arrived, adding their columns on the first save', async () => {
+    const { env, call, goodId, goodRow } = await shopWithGood();
+    const old = env.sheet.get('Goods')!;
+    const keep = old.headers.map((name, at) => [name, at] as const).filter(([name]) => name !== 'prep_minutes' && name !== 'bake_minutes');
+    env.sheet.set('Goods', { headers: keep.map(([name]) => name), rows: old.rows.map((row) => keep.map(([, at]) => row[at] ?? '')) });
+    expect(goodsDataSchema.parse(dataOf(call('goods.list'))).goods[0]).toMatchObject({ prepMinutes: null, bakeMinutes: null });
+    expect(dataOf(call('system.checkUpdate'))).toMatchObject({ sheetNeedsSetup: false });
+
+    call('goods.saveIngredients', { goodId, bakeMinutes: 40, ingredients: [] });
+    expect(env.sheet.get('Goods')!.headers).toEqual(expect.arrayContaining(['prep_minutes', 'bake_minutes']));
+    expect(goodRow()).toMatchObject({ bake_minutes: '40' });
+  });
+
+  it('reads a mistyped time as none', async () => {
+    const { env, call } = await shopWithGood();
+    env.tabs.updateCells('Goods', 0, { prep_minutes: 'about an hour', bake_minutes: '-5' });
+    expect(goodsDataSchema.parse(dataOf(call('goods.list'))).goods[0]).toMatchObject({ prepMinutes: null, bakeMinutes: null });
+  });
+});
+
 describe('goods.saveRecipeText (FB-11)', () => {
   it('saves the method and notes on the good, blocking formulas', async () => {
     const { call, goodId, goodRow } = await shopWithGood();

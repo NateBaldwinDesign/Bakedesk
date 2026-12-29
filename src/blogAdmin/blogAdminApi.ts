@@ -4,15 +4,13 @@ import { ApiError, friendlyError } from '../api/client';
 import {
   blogListDataSchema,
   blogPhotoDataSchema,
-  blogRecipeFromGoodDataSchema,
-  blogRecipeSourcesDataSchema,
+  blogRecipeGoodsDataSchema,
   blogUpdateSiteDataSchema,
   type BlogHeadingStyle,
   type BlogHomeDraft,
   type BlogListData,
   type PostSchedule,
 } from '../logic/blogContracts';
-import type { PostRecipe } from '../logic/postRecipe';
 import type { BlogAds } from '../logic/blogAds';
 import type { HeroIconName } from '../logic/heroIcons';
 import { adminCall } from '../admin/auth/authApi';
@@ -48,24 +46,19 @@ export interface PostDraft {
   coverFileId: string;
   /** A draft's day and time to publish by itself, or null to cancel; scripts older than 0.121.0 ignore it (BLOG-22). */
   publishAt?: PostSchedule | null;
-  /** The post's recipe card, or null to remove it; only sent to scripts from 0.122.0 (BLOG-24). */
-  recipe?: PostRecipe | null;
+  /** The good whose recipe is the post's card, or blank for none; only sent to scripts from 0.124.0 (RECIPE-LINK-01). */
+  recipeGoodId?: string;
   /** True keeps ads off this post; only sent to scripts from 0.123.0 (BLOG-23). */
   noAds?: boolean;
 }
 
-/** The shop's goods that have a recipe, for Start from a recipe (BLOG-24). Read only when the baker opens the card. */
-export const useRecipeSources = (shopId: string, enabled: boolean) =>
+/** The shop's goods that have a recipe, each with the card it would show, for the post editor's Recipe picker (RECIPE-LINK-01). */
+export const useRecipeGoods = (shopId: string) =>
   useQuery({
-    queryKey: ['blogRecipeSources', shopId] as const,
-    queryFn: async ({ signal }) => (await adminCall(shopId, 'blog.recipeSources', { schema: blogRecipeSourcesDataSchema, signal })).data,
-    enabled,
+    queryKey: ['blogRecipeGoods', shopId] as const,
+    queryFn: async ({ signal }) => (await adminCall(shopId, 'blog.recipeGoods', { schema: blogRecipeGoodsDataSchema, signal })).data,
     retry: 1,
   });
-
-/** A copy of one good's recipe as a recipe card; the shop's own recipe stays as it is (BLOG-24). */
-export const recipeFromGood = async (shopId: string, goodId: string) =>
-  (await adminCall(shopId, 'blog.recipeFromGood', { schema: blogRecipeFromGoodDataSchema, payload: { goodId } })).data.recipe;
 
 export const savePost = (client: QueryClient, shopId: string, post: PostDraft) => change(client, shopId, 'blog.savePost', { post });
 

@@ -1,108 +1,194 @@
 /**
- * The post editor's recipe card (BLOG-24, D-250): typed in, or started from one of the shop's recipes. Starting from
- * a recipe copies it into the card; the shop's own recipe stays private and unchanged.
+ * The post editor's recipe card (RECIPE-LINK-01, D-252): pick one of the shop's goods and the card shows its recipe.
+ * It's a live link, not a copy: the recipe is edited in Goods, and the blog keeps up by itself.
  */
-import { useState } from 'react';
-import { Alert, Button, Checkbox, Group, NumberInput, Select, Stack, Text, TextInput, Textarea, Title } from '@mantine/core';
+import { Alert, Button, Group, List, Paper, Select, Stack, Text, Title } from '@mantine/core';
 import type { UseFormReturnType } from '@mantine/form';
-import { useMutation } from '@tanstack/react-query';
-import { RECIPE_LIMITS, type PostRecipe } from '../logic/postRecipe';
+import { IconExternalLink } from '@tabler/icons-react';
+import type { BlogRecipeGood } from '../logic/blogContracts';
+import { readableMinutes, type PostRecipe, type RecipeGroup } from '../logic/postRecipe';
+import { SITE } from '../siteConfig';
 import { STATUS_COLOR } from '../theme/shopTheme';
-import { blogErrorText, recipeFromGood, useRecipeSources } from './blogAdminApi';
-import { recipeFormValues, type PostFormValues } from './postForm';
+import { blogErrorText, useRecipeGoods } from './blogAdminApi';
+import type { PostFormValues } from './postForm';
 
 const wrap = { overflowWrap: 'anywhere' } as const;
-const LIST_HELP = 'Start a line with ## to add a heading, like “## Crust”.';
+const NONE = '';
 
-function StartFromRecipe({ shopId, online, onFill }: { shopId: string; online: boolean; onFill: (recipe: PostRecipe) => void }) {
-  const sources = useRecipeSources(shopId, true);
-  const [goodId, setGoodId] = useState<string | null>(null);
-  const fill = useMutation({ mutationFn: (id: string) => recipeFromGood(shopId, id), onSuccess: onFill });
+/** The good's Recipe tab in the shop admin, where its recipe is edited. */
+export const goodRecipeHref = (goodId: string) => `${SITE.shopOrigin}/admin/good?id=${encodeURIComponent(goodId)}&tab=recipe`;
 
-  if (sources.isPending) {
-    return <Select label="Start from a recipe" data={[]} disabled placeholder="Loading your recipes…" />;
-  }
-  if (sources.isError) {
-    return (
-      <Alert color={STATUS_COLOR.error} title="Couldn’t load your recipes">
-        <Stack gap="sm" align="flex-start">
-          <Text size="sm" style={wrap}>
-            {blogErrorText(sources.error)} You can still type the recipe below.
-          </Text>
-          <Button variant="light" onClick={() => void sources.refetch()}>
-            Try again
-          </Button>
-        </Stack>
-      </Alert>
-    );
-  }
-  if (sources.data.goods.length === 0) {
-    return (
-      <Text size="sm" c="dimmed" style={wrap}>
-        None of your goods has a recipe yet. Type the recipe below, or add one to a good in the shop admin first.
-      </Text>
-    );
-  }
+function Groups({ groups, ordered }: { groups: readonly RecipeGroup[]; ordered: boolean }) {
   return (
     <Stack gap="xs">
-      <Group align="flex-end" wrap="wrap" gap="sm">
-        <Select
-          label="Start from a recipe"
-          description="Copies a good’s ingredients and steps into the card, replacing what’s there. Changes here stay on this post."
-          placeholder="Pick a good"
-          data={sources.data.goods.map((good) => ({ value: good.goodId, label: good.name }))}
-          value={goodId}
-          onChange={setGoodId}
-          searchable
-          style={{ flex: '1 1 16rem' }}
-        />
-        <Button variant="default" size="compact-sm" disabled={!goodId || !online} loading={fill.isPending} onClick={() => goodId && fill.mutate(goodId)}>
-          Fill the card
-        </Button>
-      </Group>
-      {fill.isError && (
-        <Text size="sm" c={STATUS_COLOR.error} role="alert" style={wrap}>
-          {blogErrorText(fill.error)}
-        </Text>
-      )}
+      {groups.map((group, at) => (
+        <Stack key={at} gap={4}>
+          {group.heading && (
+            <Text fw={600} size="sm" style={wrap}>
+              {group.heading}
+            </Text>
+          )}
+          <List type={ordered ? 'ordered' : 'unordered'} size="sm" spacing={4}>
+            {group.items.map((item, line) => (
+              <List.Item key={line} style={wrap}>
+                {item}
+              </List.Item>
+            ))}
+          </List>
+        </Stack>
+      ))}
     </Stack>
   );
 }
 
-export function PostRecipeFields({ form, shopId, online }: { form: UseFormReturnType<PostFormValues>; shopId: string; online: boolean }) {
-  const minutes = { min: 0, max: RECIPE_LIMITS.minutes, allowDecimal: false, allowNegative: false, suffix: ' min', miw: 140 } as const;
+/** What readers will see on the card, read-only. */
+function CardPreview({ card }: { card: PostRecipe }) {
+  const facts = [
+    card.yield ? `Makes ${card.yield}` : '',
+    card.prepMinutes ? `Prep ${readableMinutes(card.prepMinutes)}` : '',
+    card.cookMinutes ? `Bake ${readableMinutes(card.cookMinutes)}` : '',
+  ].filter(Boolean);
+  return (
+    <Paper withBorder p="md" radius="md" aria-label="Recipe card preview" component="section">
+      <Stack gap="md">
+        <Stack gap={4}>
+          <Title order={3} size="h4" style={wrap}>
+            {card.name}
+          </Title>
+          {card.description && (
+            <Text size="sm" style={wrap}>
+              {card.description}
+            </Text>
+          )}
+          {facts.length > 0 && (
+            <Text size="sm" c="dimmed">
+              {facts.join(' · ')}
+            </Text>
+          )}
+        </Stack>
+        <Stack gap="xs">
+          <Title order={4} size="h5">
+            Ingredients
+          </Title>
+          <Groups groups={card.ingredients} ordered={false} />
+        </Stack>
+        <Stack gap="xs">
+          <Title order={4} size="h5">
+            Steps
+          </Title>
+          <Groups groups={card.steps} ordered />
+        </Stack>
+        {card.notes.length > 0 && (
+          <Stack gap="xs">
+            <Title order={4} size="h5">
+              Notes
+            </Title>
+            <List size="sm" spacing={4}>
+              {card.notes.map((note, at) => (
+                <List.Item key={at} style={wrap}>
+                  {note}
+                </List.Item>
+              ))}
+            </List>
+          </Stack>
+        )}
+      </Stack>
+    </Paper>
+  );
+}
+
+/** Why a picked good shows no card yet, in plain words. */
+function noCardText(good: BlogRecipeGood): string {
+  return good.stepsInDoc
+    ? `${good.name}’s steps are only in its recipe Google Doc. Open its Recipe tab in Goods and bring the steps in from the Doc, then the card shows here.`
+    : `${good.name} needs at least one ingredient and one step in its Recipe tab in Goods before the card shows.`;
+}
+
+function PickedRecipe({ good }: { good: BlogRecipeGood }) {
+  return (
+    <Stack gap="sm">
+      {good.card ? (
+        <CardPreview card={good.card} />
+      ) : (
+        <Alert color={STATUS_COLOR.warning} title="No recipe card yet">
+          <Text size="sm" style={wrap}>
+            {noCardText(good)}
+          </Text>
+        </Alert>
+      )}
+      <Group>
+        <Button
+          component="a"
+          href={goodRecipeHref(good.goodId)}
+          target="_blank"
+          rel="noopener"
+          variant="light"
+          size="compact-sm"
+          rightSection={<IconExternalLink aria-hidden size={16} />}
+        >
+          Edit in Goods
+        </Button>
+      </Group>
+    </Stack>
+  );
+}
+
+export function PostRecipeFields({ form, shopId }: { form: UseFormReturnType<PostFormValues>; shopId: string }) {
+  const goods = useRecipeGoods(shopId);
+  const goodId = form.values.recipeGoodId;
+  const picked = goods.data?.goods.find((good) => good.goodId === goodId);
+
   return (
     <Stack gap="lg" component="section" aria-labelledby="post-recipe-title">
       <Stack gap={4}>
         <Title order={2} size="h3" id="post-recipe-title">
           Recipe card
         </Title>
-        <Checkbox
-          label="Add a recipe card"
-          description="Readers get a Jump to recipe link at the top of the post and a card they can print. Search engines can show it as a recipe."
-          {...form.getInputProps('recipeOn', { type: 'checkbox' })}
-        />
+        <Text size="sm" c="dimmed" style={wrap}>
+          Readers get a Jump to recipe link at the top of the post and a card they can print. The card comes from a good’s
+          recipe and keeps up when you change it in Goods.
+        </Text>
       </Stack>
-      {form.values.recipeOn && (
+      {goods.isPending && <Select label="Recipe" data={[]} disabled placeholder="Loading your recipes…" />}
+      {goods.isError && (
+        <Alert color={STATUS_COLOR.error} title="Couldn’t load your recipes">
+          <Stack gap="sm" align="flex-start">
+            <Text size="sm" style={wrap}>
+              {blogErrorText(goods.error)}
+            </Text>
+            <Button variant="light" onClick={() => void goods.refetch()}>
+              Try again
+            </Button>
+          </Stack>
+        </Alert>
+      )}
+      {goods.isSuccess && (
         <>
-          <StartFromRecipe shopId={shopId} online={online} onFill={(recipe) => form.setValues({ ...recipeFormValues(recipe) })} />
-          <TextInput label="Recipe name" maxLength={RECIPE_LIMITS.name} {...form.getInputProps('recipeName')} />
-          <Textarea
-            label="Short description"
-            description="Optional. A sentence about the recipe, for the card and search results."
-            autosize
-            minRows={2}
-            maxLength={RECIPE_LIMITS.description}
-            {...form.getInputProps('recipeDescription')}
+          <Select
+            label="Recipe"
+            description={
+              goods.data.goods.length === 0
+                ? 'None of your goods has a recipe yet. Add ingredients and steps to a good’s Recipe tab in Goods first.'
+                : 'Pick the good whose recipe this post shares.'
+            }
+            data={[
+              { value: NONE, label: 'None' },
+              ...goods.data.goods.map((good) => ({ value: good.goodId, label: good.card ? good.name : `${good.name} (no card yet)` })),
+            ]}
+            value={goodId}
+            onChange={(value) => form.setFieldValue('recipeGoodId', value ?? NONE)}
+            allowDeselect={false}
+            searchable
           />
-          <TextInput label="Makes" description="Optional. Like “1 pie” or “12 rolls”." maxLength={RECIPE_LIMITS.yield} {...form.getInputProps('recipeYield')} />
-          <Group grow align="flex-start" wrap="wrap">
-            <NumberInput label="Prep time" description="Optional, in minutes." {...minutes} {...form.getInputProps('recipePrep')} />
-            <NumberInput label="Cook time" description="Optional, in minutes." {...minutes} {...form.getInputProps('recipeCook')} />
-          </Group>
-          <Textarea label="Ingredients" description={`One per line, like “2 cups flour”. ${LIST_HELP}`} autosize minRows={5} {...form.getInputProps('recipeIngredients')} />
-          <Textarea label="Steps" description={`One step per line, in order. ${LIST_HELP}`} autosize minRows={5} {...form.getInputProps('recipeSteps')} />
-          <Textarea label="Notes" description="Optional. One note per line, like how to store it or swaps." autosize minRows={2} {...form.getInputProps('recipeNotes')} />
+          {picked && <PickedRecipe good={picked} />}
+          {goodId !== NONE && !picked && (
+            <Alert color={STATUS_COLOR.warning} title="This recipe isn’t there anymore">
+              <Text size="sm" style={wrap}>
+                The good this post linked was deleted or no longer has a recipe, so readers see no card. Pick another
+                recipe, or None.
+              </Text>
+            </Alert>
+          )}
         </>
       )}
     </Stack>

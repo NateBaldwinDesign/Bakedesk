@@ -33,13 +33,13 @@ export const TABS = {
     'unit_label', 'pieces_per_unit', 'min_qty', 'max_qty', 'qty_step', 'options_json', 'allow_inspiration_photos',
     'featured', 'available_dates', 'available_weekdays', 'stock_mode', 'stock', 'instant_invoice', 'sort',
     'tag_ids', 'show_ingredients', 'folder_id', 'photos_folder_id', 'kind', 'addon_ids', 'addon_included', 'allow_customer_notes', 'images_json',
-    'recipe_method', 'recipe_notes', ...STAMPS,
+    'recipe_method', 'recipe_notes', 'prep_minutes', 'bake_minutes', ...STAMPS,
   ],
   Faq: ['faq_id', 'question', 'answer', 'sort', 'active', ...STAMPS],
   BlogCategories: ['blog_category_id', 'name', 'slug', 'description', 'sort', 'cover_file_id', 'icons', 'heading_style', 'invitation', ...STAMPS],
   Posts: [
     'post_id', 'slug', 'title', 'excerpt', 'blog_category_id', 'status', 'body', 'cover_file_id', 'cover_alt',
-    'published_at', 'disclosure', 'publish_at', 'recipe_json', 'no_ads', ...STAMPS,
+    'published_at', 'disclosure', 'publish_at', 'recipe_json', 'no_ads', 'recipe_good_id', ...STAMPS,
   ],
   RecipeIngredients: ['good_id', 'line_no', 'ingredient', 'qty', 'unit', 'note'],
   BoxContents: ['box_id', 'line_no', 'good_id', 'qty'],
@@ -269,6 +269,14 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('schema_version', String(SCHEMA_VERSION)),
   ];
 }
+
+/**
+ * Columns the shop script adds by itself the first time a save needs them, so reads work on a Sheet without them and
+ * the baker doesn't have to run setup (RECIPE-LINK-01). Setup adds them too.
+ */
+export const SELF_ADDED_COLUMNS: Partial<Record<TabName, readonly string[]>> = {
+  Goods: ['prep_minutes', 'bake_minutes'],
+};
 
 /** Columns in `wanted` that the tab's header row lacks, in `wanted` order. Header case and spacing must match. */
 export const missingColumns = (existing: readonly string[], wanted: readonly string[]): string[] => {

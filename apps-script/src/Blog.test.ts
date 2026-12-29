@@ -821,71 +821,14 @@ describe('scheduled posts (BLOG-22)', () => {
   });
 });
 
-describe('recipe cards (BLOG-24)', () => {
-  const RECIPE = {
-    name: 'Cherry pie',
-    description: 'A lattice pie.',
-    yield: '1 pie',
-    prepMinutes: 30,
-    cookMinutes: 50,
-    ingredients: [{ heading: 'Crust', items: ['2 cups flour', '=1 cup butter'] }],
-    steps: [{ heading: '', items: ['Mix.', 'Bake.'] }],
-    notes: ['Keeps 3 days.'],
-  };
-
-  it('tells the admin it can save recipe cards', async () => {
-    const { list } = await blog();
-    expect(list().recipeCards).toBe(true);
-  });
-
-  it('saves a recipe card with the post, keeps it when left out, and removes it with null', async () => {
-    const { env, save, list, copy } = await blog();
-    const [post] = save({ title: 'Cherry pie', body: '<p>Summer.</p>', status: 'published', recipe: RECIPE }).posts;
-    expect(post!.recipe).toEqual(RECIPE);
-    expect(copy('cherry-pie')!.recipe).toEqual(RECIPE);
-    // The whole card is one cell, so nothing typed in it can start a formula.
-    expect(String(env.tabs.readRows('Posts')[0]!.recipe_json)).toMatch(/^\{/);
-
-    save({ postId: post!.postId, title: 'Cherry pie', body: '<p>Summer!</p>', status: 'published' });
-    expect(list().posts[0]!.recipe).toEqual(RECIPE);
-    expect(copy('cherry-pie')!.recipe).toEqual(RECIPE);
-
-    save({ postId: post!.postId, title: 'Cherry pie', body: '<p>Summer!</p>', status: 'published', recipe: null });
-    expect(list().posts[0]!.recipe).toBeNull();
-    expect(copy('cherry-pie')!.recipe).toBeNull();
-  });
-
-  it('refuses a recipe card it can’t trust, and saves nothing', async () => {
-    const { call, list } = await blog();
-    const refused = (recipe: unknown) => errorOf(call('blog.savePost', { post: { title: 'Pie', body: '<p>x</p>', recipe } }));
-    expect(refused({ ...RECIPE, name: '' })).toMatchObject({ code: 'BAD_REQUEST', message: expect.stringContaining('name') });
-    expect(refused({ ...RECIPE, steps: [] })).toMatchObject({ code: 'BAD_REQUEST', message: expect.stringContaining('step') });
-    expect(refused({ ...RECIPE, cookMinutes: 99999 })).toMatchObject({ code: 'BAD_REQUEST' });
-    expect(refused({ ...RECIPE, prepMinutes: '30' })).toMatchObject({ code: 'BAD_REQUEST' });
-    expect(refused('a pie')).toMatchObject({ code: 'BAD_REQUEST' });
-    expect(list().posts).toEqual([]);
-  });
-
-  it('reads a broken recipe cell as no recipe card, without hiding the post', async () => {
-    const { env, save, list } = await blog();
-    save({ title: 'Pie', body: '<p>x</p>', recipe: RECIPE });
-    env.tabs.updateCells('Posts', 0, { recipe_json: '{not json' });
-    expect(list().posts).toEqual([expect.objectContaining({ title: 'Pie', recipe: null })]);
-  });
-
-  it('adds the recipe column to a shop that set up before recipe cards arrived', async () => {
-    const { env, list } = await blog();
-    const old = env.sheet.get('Posts')!;
-    const keep = old.headers.map((name, at) => [name, at] as const).filter(([name]) => name !== 'recipe_json');
-    env.sheet.set('Posts', { headers: keep.map(([name]) => name), rows: old.rows.map((row) => keep.map(([, at]) => row[at] ?? '')) });
-    expect(list().posts).toEqual([]);
-    expect(env.sheet.get('Posts')!.headers).toContain('recipe_json');
-  });
-});
-
-describe('Start from a recipe (BLOG-24)', () => {
-  async function shopWithRecipes() {
+describe('recipe cards from goods (RECIPE-LINK-01)', () => {
+  async function recipeShop() {
     const shop = await blog();
+    let deploys = 0;
+    shop.env.startSiteDeploy = () => {
+      deploys += 1;
+      return 'started';
+    };
     const good = (name: string, extra: Record<string, unknown> = {}) => {
       const reply = shop.call('goods.save', { good: { name, priceType: 'variable', ...extra } });
       if (!reply.ok) throw new Error(reply.error.message);
@@ -897,6 +840,8 @@ describe('Start from a recipe (BLOG-24)', () => {
       goodId: sourdough,
       yieldQty: 2,
       yieldUnit: 'loaves',
+      prepMinutes: 30,
+      bakeMinutes: 45,
       ingredients: [
         { ingredient: 'Flour', qty: 1000, unit: 'g', note: 'bread flour' },
         { ingredient: '=Water', qty: 700, unit: 'g' },
@@ -904,65 +849,127 @@ describe('Start from a recipe (BLOG-24)', () => {
     });
     shop.env.tabs.updateCells('Goods', shop.env.tabs.readRows('Goods').findIndex((row) => row.good_id === sourdough), {
       description: 'Our country loaf.',
+      internal_notes: 'Secret supplier',
       recipe_method: 'Mix.\n## Bake\nBake 45 minutes.',
       recipe_notes: "'-Keeps 3 days",
     });
-    return { ...shop, sourdough, good };
+    return { ...shop, sourdough, good, deploys: () => deploys };
   }
 
-  it('lists only the goods that have a recipe, by name', async () => {
-    const { call, sourdough } = await shopWithRecipes();
-    const reply = call('blog.recipeSources');
-    expect(reply.ok && reply.data).toEqual({ goods: [{ goodId: sourdough, name: 'Sourdough' }] });
+  const CARD = {
+    name: 'Sourdough',
+    description: 'Our country loaf.',
+    yield: '2 loaves',
+    prepMinutes: 30,
+    cookMinutes: 45,
+    ingredients: [{ heading: '', items: ['1,000 g Flour, bread flour', '700 g =Water'] }],
+    steps: [
+      { heading: '', items: ['Mix.'] },
+      { heading: 'Bake', items: ['Bake 45 minutes.'] },
+    ],
+    notes: ['-Keeps 3 days'],
+  };
+
+  it('tells the admin it can link a good’s recipe', async () => {
+    const { list } = await blog();
+    expect(list().recipeLinks).toBe(true);
   });
 
-  it('copies a good’s recipe as words, without the formula apostrophe, and changes nothing', async () => {
-    const { env, call, sourdough } = await shopWithRecipes();
-    const before = JSON.stringify(env.tabs.readRows('Goods'));
-    const reply = call('blog.recipeFromGood', { goodId: sourdough });
-    expect(reply.ok && reply.data).toEqual({
-      recipe: {
-        name: 'Sourdough',
-        description: 'Our country loaf.',
-        yield: '2 loaves',
-        prepMinutes: null,
-        cookMinutes: null,
-        ingredients: [{ heading: '', items: ['1,000 g Flour, bread flour', '700 g =Water'] }],
-        steps: [
-          { heading: '', items: ['Mix.'] },
-          { heading: 'Bake', items: ['Bake 45 minutes.'] },
-        ],
-        notes: ['-Keeps 3 days'],
-      },
-    });
-    expect(JSON.stringify(env.tabs.readRows('Goods'))).toBe(before);
+  it('links a good, builds the public card from it, keeps the link when left out and removes it when blank', async () => {
+    const { env, save, list, copy, sourdough } = await recipeShop();
+    const [post] = save({ title: 'Our loaf', body: '<p>Bread.</p>', status: 'published', recipeGoodId: sourdough }).posts;
+    expect(post!.recipeGoodId).toBe(sourdough);
+    expect(env.tabs.readRows('Posts')[0]!.recipe_good_id).toBe(sourdough);
+    expect(copy('our-loaf')!.recipe).toEqual(CARD);
+    // Only what the card shows goes public: never the good's private notes, costs or Doc.
+    expect(JSON.stringify(copy('our-loaf'))).not.toMatch(/Secret supplier|recipeDocId|internal/);
+
+    save({ postId: post!.postId, title: 'Our loaf', body: '<p>Bread!</p>', status: 'published' });
+    expect(list().posts[0]!.recipeGoodId).toBe(sourdough);
+    expect(copy('our-loaf')!.recipe).toEqual(CARD);
+
+    save({ postId: post!.postId, title: 'Our loaf', body: '<p>Bread!</p>', status: 'published', recipeGoodId: '' });
+    expect(list().posts[0]!.recipeGoodId).toBe('');
+    expect(copy('our-loaf')!.recipe).toBeNull();
   });
 
-  it('reads the steps from an older good’s recipe Doc as words, or starts without them when the Doc is gone', async () => {
-    const { env, call, good } = await shopWithRecipes();
+  it('gives no card while the linked good has no steps yet', async () => {
+    const { save, copy, good } = await recipeShop();
     const roll = good('Dinner roll');
-    const at = env.tabs.readRows('Goods').findIndex((row) => row.good_id === roll);
-    const docId = env.drive.createDoc('x', 'Recipe', '<h2>Method</h2><ol><li>Shape <b>rolls</b></li></ol><h2>Notes</h2><p>Brush with butter</p>');
-    env.tabs.updateCells('Goods', at, { recipe_doc_id: docId });
-    const reply = call('blog.recipeFromGood', { goodId: roll });
-    expect(reply.ok && reply.data).toMatchObject({ recipe: { steps: [{ heading: '', items: ['Shape rolls'] }], notes: ['Brush with butter'] } });
-
-    env.drive.trash(docId);
-    const gone = call('blog.recipeFromGood', { goodId: roll });
-    expect(gone.ok && gone.data).toMatchObject({ recipe: { name: 'Dinner roll', steps: [], notes: [] } });
+    save({ title: 'Rolls', body: '<p>x</p>', status: 'published', recipeGoodId: roll });
+    expect(copy('rolls')!.recipe).toBeNull();
   });
 
-  it('refuses a missing good or a bad request', async () => {
-    const { call } = await shopWithRecipes();
-    expect(errorOf(call('blog.recipeFromGood', { goodId: 'nope' }))).toMatchObject({ code: 'NOT_FOUND' });
-    expect(errorOf(call('blog.recipeFromGood', {}))).toMatchObject({ code: 'BAD_REQUEST' });
-  });
-
-  it('needs the baker to be signed in', async () => {
-    const { env, sourdough } = await shopWithRecipes();
-    for (const [action, payload] of [['blog.recipeSources', {}], ['blog.recipeFromGood', { goodId: sourdough }]] as const) {
-      expect(errorOf(handleRequest(JSON.stringify({ action, payload }), env))?.code).toBe('UNAUTHORIZED');
+  it('refuses a good that isn’t there or isn’t a good, and saves nothing', async () => {
+    const { call, list, good } = await recipeShop();
+    const box = good('Bread box', { kind: 'box' });
+    for (const recipeGoodId of ['nope', box]) {
+      expect(errorOf(call('blog.savePost', { post: { title: 'Pie', body: '<p>x</p>', recipeGoodId } }))).toMatchObject({ code: 'BAD_REQUEST', message: expect.stringContaining('Pick another recipe') });
     }
+    expect(list().posts).toEqual([]);
+  });
+
+  it('ignores the old typed recipe card', async () => {
+    const { env, save, copy } = await recipeShop();
+    save({ title: 'Pie', body: '<p>x</p>', status: 'published' });
+    env.tabs.updateCells('Posts', 0, { recipe_json: JSON.stringify(CARD) });
+    save({ postId: env.tabs.readRows('Posts')[0]!.post_id, title: 'Pie', body: '<p>y</p>', status: 'published' });
+    expect(copy('pie')!.recipe).toBeNull();
+  });
+
+  it('rewrites the card and rebuilds the blog when the linked good’s recipe changes', async () => {
+    const { call, save, copy, deploys, sourdough } = await recipeShop();
+    save({ title: 'Our loaf', body: '<p>Bread.</p>', status: 'published', recipeGoodId: sourdough });
+    const before = deploys();
+
+    const reply = call('goods.saveRecipeText', { goodId: sourdough, method: 'Mix.\nShape.\nBake.', notes: '' });
+    expect(reply.ok && reply.data).toMatchObject({ siteUpdate: 'started' });
+    expect(copy('our-loaf')!.recipe).toMatchObject({ steps: [{ heading: '', items: ['Mix.', 'Shape.', 'Bake.'] }], notes: [] });
+    expect(deploys()).toBe(before + 1);
+
+    call('goods.saveIngredients', { goodId: sourdough, yieldQty: 1, yieldUnit: 'loaf', prepMinutes: 20, ingredients: [{ ingredient: 'Flour', qty: 500, unit: 'g' }] });
+    expect(copy('our-loaf')!.recipe).toMatchObject({ yield: '1 loaf', prepMinutes: 20, cookMinutes: 45, ingredients: [{ heading: '', items: ['500 g Flour'] }] });
+    expect(deploys()).toBe(before + 2);
+  });
+
+  it('leaves the blog alone when a save doesn’t change a published card', async () => {
+    const { call, save, deploys, sourdough, good } = await recipeShop();
+    const roll = good('Dinner roll');
+    save({ title: 'Our loaf', body: '<p>Bread.</p>', recipeGoodId: sourdough });
+    save({ title: 'Rolls', body: '<p>Rolls.</p>', status: 'published' });
+    const before = deploys();
+    // A draft's card isn't public, a good no post links isn't either, and the same recipe saved again changes nothing.
+    call('goods.saveRecipeText', { goodId: sourdough, method: 'Stir.', notes: '' });
+    call('goods.saveRecipeText', { goodId: roll, method: 'Shape.', notes: '' });
+    expect(deploys()).toBe(before);
+  });
+
+  it('lists the goods with a recipe for the picker, with the card each would show', async () => {
+    const { call, sourdough, good, env } = await recipeShop();
+    const roll = good('Dinner roll');
+    const docId = env.drive.createDoc('x', 'Recipe', '<p>Shape</p>');
+    env.tabs.updateCells('Goods', env.tabs.readRows('Goods').findIndex((row) => row.good_id === roll), { recipe_doc_id: docId });
+    const reply = call('blog.recipeGoods');
+    expect(reply.ok && reply.data).toEqual({
+      goods: [
+        { goodId: roll, name: 'Dinner roll', card: null, stepsInDoc: true },
+        { goodId: sourdough, name: 'Sourdough', card: CARD, stepsInDoc: false },
+      ],
+    });
+  });
+
+  it('needs the baker to be signed in to list recipes', async () => {
+    const { env } = await recipeShop();
+    expect(errorOf(handleRequest(JSON.stringify({ action: 'blog.recipeGoods', payload: {} }), env))?.code).toBe('UNAUTHORIZED');
+  });
+
+  it('adds the recipe link column to a shop that set up before recipe links arrived', async () => {
+    const { env, list } = await blog();
+    const old = env.sheet.get('Posts')!;
+    const keep = old.headers.map((name, at) => [name, at] as const).filter(([name]) => name !== 'recipe_good_id');
+    env.sheet.set('Posts', { headers: keep.map(([name]) => name), rows: old.rows.map((row) => keep.map(([, at]) => row[at] ?? '')) });
+    expect(list().posts).toEqual([]);
+    expect(env.sheet.get('Posts')!.headers).toContain('recipe_good_id');
   });
 });
 

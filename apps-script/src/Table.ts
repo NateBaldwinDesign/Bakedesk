@@ -5,7 +5,7 @@
  */
 import type { z } from 'zod';
 import { makeId } from '../../src/logic/newIds';
-import { missingColumns, TABS, type TabName } from '../../src/logic/schema';
+import { missingColumns, SELF_ADDED_COLUMNS, TABS, type TabName } from '../../src/logic/schema';
 import { describeIssues, toCell, type CellValue } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
 
@@ -22,10 +22,23 @@ export interface TableRead<R> {
 export function checkTab(env: ShopEnv, tab: TabName): void {
   const headers = env.tabs.headers(tab);
   if (headers === null) throw new ShopError('SERVER', `The ${tab} tab is missing from your Sheet. Run setup to add it back.`);
-  const missing = missingColumns(headers, TABS[tab]);
+  const missing = neededColumns(headers, tab);
   if (missing.length > 0) {
     throw new ShopError('SERVER', `The ${tab} tab is missing the column ${missing.join(', ')}. Run setup to add it back.`);
   }
+}
+
+/** The tab's missing columns, apart from the ones a save adds by itself (`SELF_ADDED_COLUMNS`). */
+export function neededColumns(headers: readonly string[], tab: TabName): string[] {
+  const later = SELF_ADDED_COLUMNS[tab] ?? [];
+  return missingColumns(headers, TABS[tab]).filter((name) => !later.includes(name));
+}
+
+/** Adds the tab's self-added columns it doesn't have yet, before a save writes them. Call inside `env.withLock`. */
+export function addSelfAddedColumns(env: ShopEnv, tab: TabName): void {
+  const headers = env.tabs.headers(tab);
+  const missing = headers === null ? [] : missingColumns(headers, SELF_ADDED_COLUMNS[tab] ?? []);
+  if (missing.length > 0) env.tabs.addColumns(tab, missing);
 }
 
 /** Every row of `tab` that matches `schema`. Blank rows are ignored; bad rows are skipped and described. */

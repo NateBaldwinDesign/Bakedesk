@@ -20,11 +20,11 @@ import {
   type TagRecord,
   type TagsData,
 } from '../../src/logic/setupContracts';
-import { defaultSettings, missingColumns, SCHEMA_VERSION, TAB_NAMES, TABS } from '../../src/logic/schema';
+import { defaultSettings, SCHEMA_VERSION, TAB_NAMES } from '../../src/logic/schema';
 import { boolCell, centsToDollars, dateCell, intCell, moneyCell, textCell, toCell } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
 import { clearStorefrontCache, readSettings } from './Settings';
-import { appendRow, logLine, logSkipped, newId, parsePayload, readTable, updateRow } from './Table';
+import { appendRow, logLine, logSkipped, neededColumns, newId, parsePayload, readTable, updateRow } from './Table';
 
 const stamp = (env: ShopEnv) => env.now().toISOString();
 const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -329,7 +329,7 @@ export function saveBlocked(payload: unknown, env: ShopEnv): BlockedData {
 export function checkUpdate(env: ShopEnv, scriptVersion: string): CheckUpdateData {
   const tabMissingSomething = TAB_NAMES.some((tab) => {
     const headers = env.tabs.headers(tab);
-    return headers === null || missingColumns(headers, TABS[tab]).length > 0;
+    return headers === null || neededColumns(headers, tab).length > 0;
   });
   const settings = tabMissingSomething ? {} : readSettings(env);
   const wantedKeys = defaultSettings({ businessName: '', timezone: '', scriptVersion }).map((row) => row.key);

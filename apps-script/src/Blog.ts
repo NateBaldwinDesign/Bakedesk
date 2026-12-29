@@ -42,7 +42,6 @@ import type { LatestPost } from '../../src/logic/storefrontContracts';
 import { photoUrlFor } from '../../src/logic/drive';
 import { HERO_ICON_NAMES } from '../../src/logic/heroIcons';
 import { postSummary } from '../../src/logic/postText';
-import { readRecipeCell } from '../../src/logic/postRecipe';
 import type { SiteUpdate } from '../../src/logic/siteDeploy';
 import { boolCell, intCell, textCell } from '../../src/logic/sheetCells';
 import { missingColumns, TABS } from '../../src/logic/schema';
@@ -51,6 +50,8 @@ import { clearStorefrontCache, putSettings, readSettings } from './Settings';
 import type { DocWrite } from './FirestoreTabs';
 import { appendRow, logLine, logSkipped, newId, parsePayload, readTable, updateRow } from './Table';
 import { shopFolder } from './DriveFolders';
+import { recipeCards } from './BlogRecipes';
+import { readGoods } from './Goods';
 
 const stamp = (env: ShopEnv) => env.now().toISOString();
 
@@ -97,8 +98,8 @@ const postRow = z.object({
   disclosure: textCell.transform((text) => boolCell.safeParse(text).data ?? false),
   published_at: textCell,
   publish_at: textCell,
-  // A blank or broken cell reads as no recipe card rather than hiding the whole post (BLOG-24). Blank on older Sheets.
-  recipe_json: z.string().optional().transform((cell) => readRecipeCell(cell ?? '')),
+  // The good whose recipe is the post's card (RECIPE-LINK-01). The old typed card in recipe_json is ignored (D-252).
+  recipe_good_id: z.string().optional().transform((cell) => (cell ?? '').trim()),
   // Blank or mistyped reads as ads allowed (BLOG-23). Blank on older Sheets.
   no_ads: z.unknown().optional().transform((cell) => boolCell.safeParse(cell ?? '').data ?? false),
   updated_at: textCell,
@@ -145,7 +146,7 @@ function readPosts(env: ShopEnv): PostRecord[] {
       publishedAt: row.published_at,
       updatedAt: row.updated_at,
       publishAt: row.publish_at,
-      recipe: row.recipe_json,
+      recipeGoodId: row.recipe_good_id,
       noAds: row.no_ads,
     }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -157,7 +158,7 @@ export const listBlog = (env: ShopEnv): BlogListData => ({
   author: readAuthor(env),
   home: readHome(env),
   timezone: env.timezone(),
-  recipeCards: true,
+  recipeLinks: true,
   ads: readAds(env),
 });
 
@@ -345,6 +346,9 @@ export function savePost(payload: unknown, env: ShopEnv): BlogListData {
   const { post } = parsePayload(postSavePayload, payload);
   if (post.status === 'published' && post.body.trim() === '') throw new ShopError('BAD_REQUEST', 'Add some writing before you publish this post.');
   if (post.coverFileId) checkBlogPhoto(env, post.coverFileId);
+  if (post.recipeGoodId && !readGoods(env, 'blog.savePost').rows.some((good) => good.goodId === post.recipeGoodId && good.kind === 'good')) {
+    throw new ShopError('BAD_REQUEST', 'That good isn’t in your shop anymore. Pick another recipe.');
+  }
   let before: PostRecord | undefined;
   let after: PostRecord | undefined;
   env.withLock(() => {
@@ -371,15 +375,15 @@ export function savePost(payload: unknown, env: ShopEnv): BlogListData {
       ...(post.coverFileId === undefined ? {} : { cover_file_id: post.coverFileId }),
       published_at: publishedAt,
       publish_at: publishAt,
-      // Left out keeps the recipe card as it is; null removes it (BLOG-24).
-      ...(post.recipe === undefined ? {} : { recipe_json: post.recipe ? JSON.stringify(post.recipe) : '' }),
+      // Left out keeps the linked recipe as it is; blank removes it (RECIPE-LINK-01).
+      ...(post.recipeGoodId === undefined ? {} : { recipe_good_id: post.recipeGoodId }),
       // Left out keeps it as it is (BLOG-23).
       ...(post.noAds === undefined ? {} : { no_ads: post.noAds ? 'TRUE' : 'FALSE' }),
       updated_at: stamp(env),
     };
     const postId = before?.postId ?? newId(env, 'post');
     if (before) updateRow(env, 'Posts', 'post_id', postId, values);
-    else appendRow(env, 'Posts', { cover_file_id: '', recipe_json: '', no_ads: 'FALSE', ...values, post_id: postId, created_at: stamp(env) });
+    else appendRow(env, 'Posts', { cover_file_id: '', recipe_good_id: '', no_ads: 'FALSE', ...values, post_id: postId, created_at: stamp(env) });
     // The timer's note of the next scheduled time may be out of date now (BLOG-22).
     env.cache.remove(NEXT_SCHEDULED_KEY);
     after = readPosts(env).find((p) => p.postId === postId);
@@ -588,6 +592,39 @@ export function withShopSiteUpdate<T extends object>(env: ShopEnv, save: () => T
   return { ...data, siteUpdate: startSiteDeploy(env) };
 }
 
+/** Each published post that links a good's recipe, with its card as JSON, so a goods save can tell what changed. */
+function linkedCards(env: ShopEnv): { post: PostRecord; card: string }[] {
+  if (!blogTabsReady(env)) return [];
+  const linked = readPosts(env).filter((post) => post.status === 'published' && post.recipeGoodId !== '');
+  if (linked.length === 0) return [];
+  const cardFor = recipeCards(env, 'blog.publish');
+  return linked.map((post) => ({ post, card: JSON.stringify(cardFor(post.recipeGoodId)) }));
+}
+
+/**
+ * Runs a goods save, then rewrites the public copy of each published post whose recipe card the save changed and
+ * rebuilds the blog (RECIPE-LINK-01, D-252), so a post's card always matches its good. Never fails the save.
+ */
+export function withRecipeSiteUpdate<T extends object>(env: ShopEnv, save: () => T): T & { siteUpdate?: SiteUpdate } {
+  let before: { post: PostRecord; card: string }[] = [];
+  try {
+    before = linkedCards(env);
+  } catch (error) {
+    env.logError(`Checking the blog's recipe cards failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const data = save();
+  if (before.length === 0) return data;
+  try {
+    const after = new Map(linkedCards(env).map(({ post, card }) => [post.postId, card]));
+    const changed = before.filter(({ post, card }) => after.has(post.postId) && after.get(post.postId) !== card).map(({ post }) => ({ before: post, after: post }));
+    if (changed.length === 0 || !publishBlogCopies(env, changed)) return data;
+  } catch (error) {
+    env.logError(`Updating the blog's recipe cards failed: ${error instanceof Error ? error.message : String(error)}`);
+    return data;
+  }
+  return { ...data, siteUpdate: startSiteDeploy(env) };
+}
+
 /** Never throws: the save already worked, and the baker can try again with Update the blog. */
 function startSiteDeploy(env: ShopEnv): SiteUpdate {
   try {
@@ -694,10 +731,11 @@ function publishBlogCopies(env: ShopEnv, changes: readonly PostChange[] = []): b
     const store = env.firestore();
     if (!store) return false;
     const at = stamp(env);
+    const cardFor = recipeCards(env, 'blog.publish');
     const writes: DocWrite[] = [{ kind: 'set', path: BLOG_INDEX_PATH, data: { data: JSON.stringify(blogIndex(readPosts(env), readCategories(env), env.timezone(), readAuthor(env), readHome(env), readAds(env))), publishedAt: at } }];
     changes.forEach(({ before, after }) => {
       if (after?.status === 'published') {
-        const copy: PublicPost = { slug: after.slug, body: after.body, updatedAt: after.updatedAt, recipe: after.recipe };
+        const copy: PublicPost = { slug: after.slug, body: after.body, updatedAt: after.updatedAt, recipe: after.recipeGoodId ? cardFor(after.recipeGoodId) : null };
         writes.push({ kind: 'set', path: blogPostPath(after.slug), data: { data: JSON.stringify(copy), publishedAt: at } });
       }
       if (before?.status === 'published' && (after?.status !== 'published' || after.slug !== before.slug)) {

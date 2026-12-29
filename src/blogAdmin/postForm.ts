@@ -1,7 +1,6 @@
 /** The post editor's values and wording, kept apart from the screen so they are easy to test (BLOG-05). */
 import { blogSlugFrom, isScheduled, type PostRecord } from '../logic/blogContracts';
 import { addDays, dateIn, instantIn, wallTimeIn } from '../logic/farmstand';
-import { recipeGroupsFrom, recipeGroupsText, recipeItems, type PostRecipe } from '../logic/postRecipe';
 import { siteUpdateText, type SiteUpdate } from '../logic/siteDeploy';
 import { clockTime, shortDate } from '../components/dates/formatDate';
 import type { PostDraft } from './blogAdminApi';
@@ -55,61 +54,9 @@ export interface PostFormValues {
   scheduled: boolean;
   publishDate: string;
   publishTime: string;
-  /** The post's recipe card (BLOG-24). The lists are one item per line; a line starting "## " starts a section. */
-  recipeOn: boolean;
-  recipeName: string;
-  recipeDescription: string;
-  recipeYield: string;
-  recipePrep: number | '';
-  recipeCook: number | '';
-  recipeIngredients: string;
-  recipeSteps: string;
-  recipeNotes: string;
+  /** The good whose recipe is the post's card, or blank for none (RECIPE-LINK-01). */
+  recipeGoodId: string;
 }
-
-export type RecipeFormValues = Pick<
-  PostFormValues,
-  'recipeOn' | 'recipeName' | 'recipeDescription' | 'recipeYield' | 'recipePrep' | 'recipeCook' | 'recipeIngredients' | 'recipeSteps' | 'recipeNotes'
->;
-
-/** A recipe card as form values: a saved one, one copied from a good, or none. */
-export const recipeFormValues = (recipe: PostRecipe | null): RecipeFormValues => ({
-  recipeOn: recipe !== null,
-  recipeName: recipe?.name ?? '',
-  recipeDescription: recipe?.description ?? '',
-  recipeYield: recipe?.yield ?? '',
-  recipePrep: recipe?.prepMinutes ?? '',
-  recipeCook: recipe?.cookMinutes ?? '',
-  recipeIngredients: recipe ? recipeGroupsText(recipe.ingredients) : '',
-  recipeSteps: recipe ? recipeGroupsText(recipe.steps) : '',
-  recipeNotes: recipe ? recipe.notes.join('\n') : '',
-});
-
-const minutes = (value: number | '') => (typeof value === 'number' && Number.isFinite(value) ? value : null);
-
-/** The recipe card to save, or null when it's switched off. The shop script checks it again. */
-export const recipeDraft = (values: RecipeFormValues): PostRecipe | null =>
-  values.recipeOn
-    ? {
-        name: values.recipeName.trim(),
-        description: values.recipeDescription.trim(),
-        yield: values.recipeYield.trim(),
-        prepMinutes: minutes(values.recipePrep),
-        cookMinutes: minutes(values.recipeCook),
-        ingredients: recipeGroupsFrom(values.recipeIngredients),
-        steps: recipeGroupsFrom(values.recipeSteps),
-        notes: values.recipeNotes.split('\n').map((note) => note.trim()).filter(Boolean),
-      }
-    : null;
-
-/** What's missing from a recipe card that's switched on, by field. */
-export const recipeValidation = {
-  recipeName: (value: string, values: RecipeFormValues) => (values.recipeOn && !value.trim() ? 'Give the recipe a name.' : null),
-  recipeIngredients: (value: string, values: RecipeFormValues) =>
-    values.recipeOn && recipeItems(recipeGroupsFrom(value)).length === 0 ? 'Add at least one ingredient.' : null,
-  recipeSteps: (value: string, values: RecipeFormValues) =>
-    values.recipeOn && recipeItems(recipeGroupsFrom(value)).length === 0 ? 'Add at least one step.' : null,
-};
 
 export const newPostValues = (): PostFormValues => ({
   title: '',
@@ -126,7 +73,7 @@ export const newPostValues = (): PostFormValues => ({
   scheduled: false,
   publishDate: '',
   publishTime: DEFAULT_PUBLISH_TIME,
-  ...recipeFormValues(null),
+  recipeGoodId: '',
 });
 
 export const postFormValues = (post: PostRecord, timezone: string): PostFormValues => ({
@@ -144,13 +91,13 @@ export const postFormValues = (post: PostRecord, timezone: string): PostFormValu
   ...(isScheduled(post)
     ? (({ date, time }) => ({ scheduled: true, publishDate: date, publishTime: time }))(wallTimeIn(new Date(post.publishAt), timezone))
     : { scheduled: false, publishDate: '', publishTime: DEFAULT_PUBLISH_TIME }),
-  ...recipeFormValues(post.recipe),
+  recipeGoodId: post.recipeGoodId,
 });
 
 /**
  * `schedules` is false for a shop script older than 0.121.0, which can't schedule posts (BLOG-22); `recipes` is false
- * for one older than 0.122.0, which can't keep a recipe card (BLOG-24); `ads` is false for one older than 0.123.0,
- * which has no No ads switch (BLOG-23).
+ * for one older than 0.124.0, which can't link a good's recipe (RECIPE-LINK-01); `ads` is false for one older than
+ * 0.123.0, which has no No ads switch (BLOG-23).
  */
 export const postDraft = (postId: string | undefined, values: PostFormValues, schedules = true, recipes = false, ads = false): PostDraft => ({
   ...(postId ? { postId } : {}),
@@ -165,7 +112,7 @@ export const postDraft = (postId: string | undefined, values: PostFormValues, sc
   coverFileId: values.coverFileId,
   // Publishing clears a schedule by itself; a draft sends its schedule, or null to cancel one.
   ...(schedules && values.status === 'draft' ? { publishAt: values.scheduled ? { date: values.publishDate, time: values.publishTime } : null } : {}),
-  ...(recipes ? { recipe: recipeDraft(values) } : {}),
+  ...(recipes ? { recipeGoodId: values.recipeGoodId } : {}),
   ...(ads ? { noAds: values.noAds } : {}),
 });
 

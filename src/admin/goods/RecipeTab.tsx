@@ -26,6 +26,7 @@ import { useOnline } from '../../components/OfflineBanner';
 import type { GoodRecord, Ingredient } from '../../logic/goodsContracts';
 import { MAX_INGREDIENTS } from '../../logic/goodsContracts';
 import { formatQty, recipePrintUrl, scaleQty } from '../../logic/recipe';
+import { readableMinutes, RECIPE_LIMITS } from '../../logic/postRecipe';
 import { ingredientLibrary, STARTER_INGREDIENTS, type LibraryEntry } from '../../logic/ingredientNames';
 import { IngredientNameInput } from './IngredientNameInput';
 import { STATUS_COLOR } from '../../theme/shopTheme';
@@ -53,11 +54,23 @@ function yieldText(good: GoodRecord, multiplier: number) {
   return `Makes ${formatQty(scaleQty(good.yieldQty, multiplier))} ${good.yieldUnit}`.trim();
 }
 
+const MINUTES = { min: 0, max: RECIPE_LIMITS.minutes, allowDecimal: false, allowNegative: false } as const;
+
+/** "Prep 30 min · Bake 1 hr", or null when neither time is set (RECIPE-LINK-01). */
+function recipeTimes(good: GoodRecord) {
+  const times = [
+    good.prepMinutes ? `Prep ${readableMinutes(good.prepMinutes)}` : '',
+    good.bakeMinutes ? `Bake ${readableMinutes(good.bakeMinutes)}` : '',
+  ].filter(Boolean);
+  return times.length > 0 ? times.join(' · ') : null;
+}
+
 function IngredientList({ good, lines, onEdit, writeBlocked }: { good: GoodRecord; lines: Ingredient[]; onEdit: () => void; writeBlocked: boolean }) {
   const [batch, setBatch] = useState('1');
   const [custom, setCustom] = useState<number | string>(3);
   const multiplier = batch === 'custom' ? (typeof custom === 'number' && custom > 0 ? custom : 1) : Number(batch);
   const makes = yieldText(good, multiplier);
+  const times = recipeTimes(good);
 
   if (lines.length === 0) {
     return (
@@ -79,6 +92,7 @@ function IngredientList({ good, lines, onEdit, writeBlocked }: { good: GoodRecor
         <NumberInput label="Times the recipe" min={0.1} max={100} decimalScale={2} allowNegative={false} value={custom} onChange={setCustom} />
       )}
       {makes && <Text fw={500}>{makes}</Text>}
+      {times && <Text size="sm" c="dimmed">{times}</Text>}
       <Table.ScrollContainer minWidth={0}>
         <Table verticalSpacing="xs" aria-label="Ingredients">
           <Table.Thead>
@@ -145,6 +159,10 @@ function IngredientEditor({
           <Group grow align="flex-start" gap="xs">
             <NumberInput label="One batch makes" min={0} decimalScale={2} allowNegative={false} {...form.getInputProps('yieldQty')} />
             <TextInput label="Yield unit" placeholder="loaves" maxLength={30} {...form.getInputProps('yieldUnit')} />
+          </Group>
+          <Group grow align="flex-start" gap="xs">
+            <NumberInput label="Prep time" description="Optional. Shows on blog recipe cards." suffix=" min" {...MINUTES} {...form.getInputProps('prepMinutes')} />
+            <NumberInput label="Bake time" description="Optional. Shows on blog recipe cards." suffix=" min" {...MINUTES} {...form.getInputProps('bakeMinutes')} />
           </Group>
           {form.values.ingredients.map((line, index) => (
             <Card key={line.key} withBorder p={{ base: 'md', sm: 'lg' }} component="fieldset" aria-label={line.ingredient || `Ingredient ${index + 1}`}>

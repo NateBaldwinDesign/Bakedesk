@@ -12,6 +12,9 @@ export interface IngredientValues {
 export interface RecipeFormValues {
   yieldQty: number | string;
   yieldUnit: string;
+  /** Shown on blog recipe cards that link this good (RECIPE-LINK-01). Blank for none. */
+  prepMinutes: number | string;
+  bakeMinutes: number | string;
   ingredients: IngredientValues[];
 }
 
@@ -22,6 +25,8 @@ export function recipeValues(good: GoodRecord, lines: Ingredient[]): RecipeFormV
   return {
     yieldQty: good.yieldQty ?? '',
     yieldUnit: good.yieldUnit,
+    prepMinutes: good.prepMinutes ?? '',
+    bakeMinutes: good.bakeMinutes ?? '',
     // A first blank line, so a new recipe opens ready to type.
     ingredients:
       lines.length === 0
@@ -42,6 +47,8 @@ export function toIngredientsPayload(values: RecipeFormValues, goodId: string): 
     goodId,
     yieldQty: numberOrNull(values.yieldQty),
     yieldUnit: values.yieldUnit.trim(),
+    prepMinutes: numberOrNull(values.prepMinutes),
+    bakeMinutes: numberOrNull(values.bakeMinutes),
     ingredients: values.ingredients.map((line) => ({
       ingredient: line.ingredient.trim(),
       qty: numberOrNull(line.qty),

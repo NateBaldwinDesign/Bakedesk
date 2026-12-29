@@ -8,6 +8,7 @@ import { base64Length, JPEG_BASE64 } from './drive';
 import { goodPhotoListSchema, photoUrlSchema, photoUrlsSchema } from './goodPhotos';
 import { goodOptionsSchema } from './goodOptions';
 import { MAX_RECIPE_TEXT } from './recipe';
+import { recipeMinutesSchema } from './postRecipe';
 import { MAX_PHOTO_BYTES } from './contracts';
 
 export const GOOD_STATUSES = ['Active', 'Hidden', 'Archived'] as const;
@@ -48,6 +49,9 @@ export const goodRecordSchema = goodSchema.extend({
   /** How much one batch of the recipe makes, for example 2 loaves. */
   yieldQty: z.number().nullable(),
   yieldUnit: z.string(),
+  /** How long the recipe takes to prepare and to bake, in minutes, for a blog post's recipe card (RECIPE-LINK-01). Missing on older scripts. */
+  prepMinutes: z.number().nullable().optional(),
+  bakeMinutes: z.number().nullable().optional(),
   /** The baker's tags on this good, like Gluten free. */
   tagIds: z.array(z.string()),
   /** Show the recipe's ingredient names (never amounts) on the storefront. */
@@ -283,6 +287,9 @@ export const goodsSaveIngredientsPayload = z.object({
   goodId: z.string().trim().min(1),
   yieldQty: z.number().positive('The yield must be more than 0.').max(100_000).nullable().default(null),
   yieldUnit: z.string().trim().max(30, 'Keep the yield unit under 30 characters.').default(''),
+  /** Left out keeps what's saved, so an older admin never clears them (RECIPE-LINK-01). */
+  prepMinutes: recipeMinutesSchema.optional(),
+  bakeMinutes: recipeMinutesSchema.optional(),
   ingredients: z
     .array(
       z.object({

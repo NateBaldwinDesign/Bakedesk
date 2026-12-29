@@ -27,8 +27,8 @@ import { archiveReview, deleteReview, listReviews, showReview, submitReview } fr
 import { testEmail } from './Notify';
 import { runSetup } from './Setup';
 import { ensureBlogTabs, listBlog, removePostCover, saveBlogAds, saveBlogAuthor, saveBlogHome,
-  saveBlogCategory, savePost, updateBlogSite, uploadPostCover, uploadPostPhoto, withShopSiteUpdate } from './Blog';
-import { recipeFromGoodAction, recipeSources } from './BlogRecipes';
+  saveBlogCategory, savePost, updateBlogSite, uploadPostCover, uploadPostPhoto, withRecipeSiteUpdate, withShopSiteUpdate } from './Blog';
+import { listRecipeGoods } from './BlogRecipes';
 import { setFarmstandNotice, setFarmstandOpen } from './Farmstand';
 import { getSettings, pingShopName, saveSettings } from './Settings';
 import {
@@ -75,7 +75,7 @@ import { checkConflict } from './Conflicts';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.123.0';
+export const SCRIPT_VERSION = '0.124.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -161,8 +161,7 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'blog.removeCover': withBlogTabs((payload, env) => removePostCover(payload, env)),
   'blog.uploadPhoto': withBlogTabs((payload, env) => uploadPostPhoto(payload, env)),
   'blog.updateSite': withBlogTabs((_payload, env) => updateBlogSite(env)),
-  'blog.recipeSources': withBlogTabs((_payload, env) => recipeSources(env)),
-  'blog.recipeFromGood': withBlogTabs((payload, env) => recipeFromGoodAction(payload, env)),
+  'blog.recipeGoods': withBlogTabs((_payload, env) => listRecipeGoods(env)),
   'drops.list': (_payload, env) => listDrops(env),
   'drops.save': (payload, env) => saveDrop(payload, env),
   'drops.uploadPhoto': (payload, env) => uploadDropPhoto(payload, env),
@@ -186,21 +185,21 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'blocked.list': (_payload, env) => listBlocked(env),
   'blocked.save': (payload, env) => saveBlocked(payload, env),
   'goods.list': (_payload, env) => listGoods(env),
-  'goods.save': (payload, env) => saveGood(payload, env),
+  'goods.save': (payload, env) => withRecipeSiteUpdate(env, () => saveGood(payload, env)),
   'goods.reorder': (payload, env) => reorderGoods(payload, env),
   'goods.setFeatured': (payload, env) => setGoodFeatured(payload, env),
-  'goods.bulkUpdate': (payload, env) => bulkUpdateGoods(payload, env),
+  'goods.bulkUpdate': (payload, env) => withRecipeSiteUpdate(env, () => bulkUpdateGoods(payload, env)),
   'goods.uploadImage': (payload, env) => uploadGoodImage(payload, env),
   'goods.addImage': (payload, env) => addGoodImage(payload, env),
   'goods.removeImage': (payload, env) => removeGoodImage(payload, env),
   'goods.reorderImages': (payload, env) => reorderGoodImages(payload, env),
-  'goods.saveIngredients': (payload, env) => saveIngredients(payload, env),
-  'goods.renameIngredient': (payload, env) => renameIngredient(payload, env),
+  'goods.saveIngredients': (payload, env) => withRecipeSiteUpdate(env, () => saveIngredients(payload, env)),
+  'goods.renameIngredient': (payload, env) => withRecipeSiteUpdate(env, () => renameIngredient(payload, env)),
   'goods.saveBox': (payload, env) => saveBox(payload, env),
-  'goods.delete': (payload, env) => deleteGood(payload, env),
+  'goods.delete': (payload, env) => withRecipeSiteUpdate(env, () => deleteGood(payload, env)),
   'goods.createRecipeDoc': (payload, env) => createRecipeDoc(payload, env),
   'goods.recipePreview': (payload, env) => recipePreview(payload, env),
-  'goods.saveRecipeText': (payload, env) => saveRecipeText(payload, env),
+  'goods.saveRecipeText': (payload, env) => withRecipeSiteUpdate(env, () => saveRecipeText(payload, env)),
   'schedule.get': (payload, env) => getSchedule(payload, env),
   'orders.list': (payload, env) => listOrders(payload, env),
   'orders.get': (payload, env) => getOrder(payload, env),

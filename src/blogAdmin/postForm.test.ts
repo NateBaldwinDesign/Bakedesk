@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyBody, firstPublishDay, newPostValues, postActions, postDraft, postFormValues, postState, recipeFormValues, recipeValidation, savedMessage, scheduledWhen, scheduleProblem, slugDiffers, slugFollowsTitle, withSiteUpdate } from './postForm';
+import { emptyBody, firstPublishDay, newPostValues, postActions, postDraft, postFormValues, postState, savedMessage, scheduledWhen, scheduleProblem, slugDiffers, slugFollowsTitle, withSiteUpdate } from './postForm';
 import type { PostRecord } from '../logic/blogContracts';
 
 describe('post form (BLOG-05)', () => {
@@ -40,7 +40,7 @@ describe('scheduled posts (BLOG-22)', () => {
   const now = new Date('2026-11-30T12:00:00Z');
   const post: PostRecord = {
     postId: 'p1', slug: 'pie', title: 'Pie', excerpt: '', blogCategoryId: '', status: 'draft', body: '<p>.</p>', coverFileId: '', coverAlt: '',
-    disclosure: false, publishedAt: '', updatedAt: '', coverUrl: '', publishAt: '2026-12-01T16:30:00.000Z', recipe: null, noAds: false,
+    disclosure: false, publishedAt: '', updatedAt: '', coverUrl: '', publishAt: '2026-12-01T16:30:00.000Z', recipeGoodId: '', noAds: false,
   };
 
   it('reads a scheduled draft’s day and time in the shop’s time zone, and says when in words', () => {
@@ -77,36 +77,12 @@ describe('scheduled posts (BLOG-22)', () => {
   });
 });
 
-describe('recipe cards (BLOG-24)', () => {
-  const recipe = {
-    name: 'Pie',
-    description: 'Flaky.',
-    yield: '1 pie',
-    prepMinutes: 30,
-    cookMinutes: null,
-    ingredients: [{ heading: 'Crust', items: ['Flour', 'Butter'] }],
-    steps: [{ heading: '', items: ['Mix.'] }, { heading: 'Bake', items: ['Bake.'] }],
-    notes: ['Keeps 3 days.', 'Freezes well.'],
-  };
-
-  it('turns a recipe card into form values and back again', () => {
-    const values = { ...newPostValues(), title: 'Pie', ...recipeFormValues(recipe) };
-    expect(values).toMatchObject({ recipeOn: true, recipePrep: 30, recipeCook: '', recipeIngredients: '## Crust\nFlour\nButter', recipeNotes: 'Keeps 3 days.\nFreezes well.' });
-    expect(postDraft('p1', values, true, true).recipe).toEqual(recipe);
-  });
-
-  it('removes the card when switched off, and sends nothing to a shop script that can’t keep one', () => {
-    const values = { ...newPostValues(), title: 'Pie', ...recipeFormValues(recipe) };
-    expect(postDraft('p1', { ...values, recipeOn: false }, true, true).recipe).toBeNull();
-    expect(postDraft('p1', values, true, false)).not.toHaveProperty('recipe');
-  });
-
-  it('asks for a name, an ingredient and a step only when the card is on', () => {
-    const on = { ...recipeFormValues(null), recipeOn: true };
-    expect(recipeValidation.recipeName(' ', on)).toBe('Give the recipe a name.');
-    expect(recipeValidation.recipeIngredients('## Crust', on)).toBe('Add at least one ingredient.');
-    expect(recipeValidation.recipeSteps('', on)).toBe('Add at least one step.');
-    expect(recipeValidation.recipeSteps('Mix.', on)).toBeNull();
-    expect(recipeValidation.recipeName('', recipeFormValues(null))).toBeNull();
+describe('recipe links (RECIPE-LINK-01)', () => {
+  it('sends the linked good, blank for none, and nothing to a shop script that can’t link one', () => {
+    const values = { ...newPostValues(), title: 'Pie', recipeGoodId: 'g1' };
+    expect(newPostValues().recipeGoodId).toBe('');
+    expect(postDraft('p1', values, true, true).recipeGoodId).toBe('g1');
+    expect(postDraft('p1', { ...values, recipeGoodId: '' }, true, true).recipeGoodId).toBe('');
+    expect(postDraft('p1', values, true, false)).not.toHaveProperty('recipeGoodId');
   });
 });

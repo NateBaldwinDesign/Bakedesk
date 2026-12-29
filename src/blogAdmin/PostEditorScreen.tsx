@@ -25,7 +25,6 @@ import {
   postDraft,
   postFormValues,
   postState,
-  recipeValidation,
   savedMessage,
   scheduledWhen,
   scheduleProblem,
@@ -93,13 +92,13 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
   // Scripts older than 0.121.0 don't send the shop's time zone, and can't schedule posts (BLOG-22).
   const canSchedule = data.timezone !== '';
   const timezone = shopTimezone(data.timezone);
-  // Scripts older than 0.122.0 can't keep a recipe card (BLOG-24).
-  const canAddRecipe = data.recipeCards;
+  // Scripts older than 0.124.0 can't link a good's recipe (RECIPE-LINK-01).
+  const canAddRecipe = data.recipeLinks;
   // Scripts older than 0.123.0 have no ads settings, so no No ads switch (BLOG-23).
   const canStopAds = data.ads !== null;
   const form = useForm<PostFormValues>({
     initialValues: saved ? postFormValues(saved, timezone) : newPostValues(),
-    validate: { title: (title) => (title.trim() ? null : 'Add a title.'), ...recipeValidation },
+    validate: { title: (title) => (title.trim() ? null : 'Add a title.') },
   });
   const was = saved ? postState(saved) : undefined;
   const published = saved?.status === 'published';
@@ -246,7 +245,7 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
             error={form.errors.body as string | undefined}
           />
         </Suspense>
-        {canAddRecipe && <PostRecipeFields form={form} shopId={shopId} online={online} />}
+        {canAddRecipe && <PostRecipeFields form={form} shopId={shopId} />}
         <Stack gap="lg">
           <Textarea
             label="Summary"

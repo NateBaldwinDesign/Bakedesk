@@ -20,7 +20,7 @@ import { goodFolder } from './DriveFolders';
 import { ShopError, type ShopEnv } from './Env';
 import { goodsData, readIngredients } from './Goods';
 import { clearStorefrontCache } from './Settings';
-import { appendRows, checkTab, logLine, parsePayload, updateRow } from './Table';
+import { addSelfAddedColumns, appendRows, checkTab, logLine, parsePayload, updateRow } from './Table';
 
 const goodRow = (env: ShopEnv, goodId: string) =>
   env.tabs.readRows('Goods').find((row) => (row.good_id ?? '').trim() === goodId);
@@ -30,11 +30,11 @@ function notFound(): never {
 }
 
 /**
- * Replaces the good's RecipeIngredients rows and its yield, and brings its Allergens up to date with the new list
+ * Replaces the good's RecipeIngredients rows, its yield and its prep and bake times, and brings its Allergens up to date with the new list
  * (ALLERGEN-01). Other goods' rows are left alone.
  */
 export function saveIngredients(payload: unknown, env: ShopEnv): GoodsSaveData {
-  const { goodId, yieldQty, yieldUnit, ingredients } = parsePayload(goodsSaveIngredientsPayload, payload);
+  const { goodId, yieldQty, yieldUnit, prepMinutes, bakeMinutes, ingredients } = parsePayload(goodsSaveIngredientsPayload, payload);
   env.withLock(() => {
     const good = goodRow(env, goodId) ?? notFound();
     if ((good.kind ?? '').trim().toLowerCase() === 'box') {
@@ -57,9 +57,13 @@ export function saveIngredients(payload: unknown, env: ShopEnv): GoodsSaveData {
         note: line.note,
       })),
     );
+    // Left out keeps the saved times, so an older admin never clears them (RECIPE-LINK-01).
+    if (prepMinutes !== undefined || bakeMinutes !== undefined) addSelfAddedColumns(env, 'Goods');
     updateRow(env, 'Goods', 'good_id', goodId, {
       yield_qty: yieldQty ?? '',
       yield_unit: yieldUnit,
+      ...(prepMinutes === undefined ? {} : { prep_minutes: prepMinutes ?? '' }),
+      ...(bakeMinutes === undefined ? {} : { bake_minutes: bakeMinutes ?? '' }),
       allergens: mergeAllergens(
         good.allergens ?? '',
         before,
@@ -180,7 +184,7 @@ export function createRecipeDoc(payload: unknown, env: ShopEnv): GoodsSaveData {
 }
 
 /** A good's recipe Doc as HTML. Throws NOT_FOUND when the good has no usable Doc. */
-export function docHtml(env: ShopEnv, goodId: string): string {
+function docHtml(env: ShopEnv, goodId: string): string {
   const docId = ((goodRow(env, goodId) ?? notFound()).recipe_doc_id ?? '').trim();
   if (!docId || !env.drive.fileUsable(docId)) {
     throw new ShopError('NOT_FOUND', 'This good has no recipe Doc yet, or it was moved to the trash.');

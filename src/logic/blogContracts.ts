@@ -11,7 +11,7 @@ import { MAX_PHOTO_BYTES } from './contracts';
 import { isFirebaseProjectId } from './publishedMenu';
 import { heroIconNameSchema } from './heroIcons';
 import { isHttpsUrl } from './webAddress';
-import { postRecipePayload, postRecipeSchema } from './postRecipe';
+import { postRecipeSchema } from './postRecipe';
 import { blogAdsSchema, NO_BLOG_ADS } from './blogAds';
 
 export const POST_STATUSES = ['draft', 'published'] as const;
@@ -87,8 +87,11 @@ export const postSchema = z.object({
    * post stays a draft, so it stays private until the shop script's timer publishes it. Older scripts send none.
    */
   publishAt: z.string().default(''),
-  /** The post's recipe card, or null for none (BLOG-24, D-250). Older scripts send none. */
-  recipe: postRecipeSchema.nullable().default(null),
+  /**
+   * The good whose recipe is the post's recipe card, or blank for none (RECIPE-LINK-01, D-252). The card is built from
+   * the good each time the public copy is written. Older scripts send none.
+   */
+  recipeGoodId: z.string().default(''),
   /** Shows no ads on this post, even when the blog's ads are on (BLOG-23). */
   noAds: z.boolean().default(false),
 });
@@ -155,8 +158,8 @@ export const blogListDataSchema = z.object({
   siteUpdate: siteUpdateSchema.optional(),
   /** The shop's time zone, for scheduling posts (BLOG-22). Scripts older than 0.121.0 send none, so Schedule hides. */
   timezone: z.string().default(''),
-  /** True when the shop script can save recipe cards (BLOG-24). Scripts older than 0.122.0 send none, so the card hides. */
-  recipeCards: z.boolean().default(false),
+  /** True when the shop script can link a post to a good's recipe (RECIPE-LINK-01). Scripts older than 0.124.0 send none, so the picker hides. */
+  recipeLinks: z.boolean().default(false),
   /** The Settings > Ads page (BLOG-23, D-251). Scripts older than 0.123.0 send none, so Ads and No ads hide. */
   ads: blogAdsSchema.nullable().default(null),
 });
@@ -193,8 +196,8 @@ export const postSavePayload = z.object({
      * it as it is, so an older admin never clears it. Publishing now always clears it.
      */
     publishAt: postScheduleSchema.nullable().optional(),
-    /** The recipe card (BLOG-24). `null` removes it; left out keeps it as it is, so an older admin never clears it. */
-    recipe: postRecipePayload.nullable().optional(),
+    /** The good whose recipe is the post's card (RECIPE-LINK-01). Blank removes it; left out keeps it, so an older admin never clears it. */
+    recipeGoodId: z.string().trim().max(200).optional(),
     /** No ads on this post (BLOG-23). Left out keeps it as it is. */
     noAds: z.boolean().optional(),
   }),
@@ -274,13 +277,16 @@ export const blogUploadPhotoPayload = z.object({ image: jpegField });
 export const blogPhotoDataSchema = z.object({ fileId: z.string(), url: z.string() });
 export type BlogPhotoData = z.infer<typeof blogPhotoDataSchema>;
 
-/** `blog.recipeSources` (BLOG-24): the goods with a recipe to start a recipe card from, by name. */
-export const blogRecipeSourcesDataSchema = z.object({ goods: z.array(z.object({ goodId: z.string(), name: z.string() })) });
-export type BlogRecipeSources = z.infer<typeof blogRecipeSourcesDataSchema>;
-
-/** `blog.recipeFromGood` (BLOG-24): a copy of one good's recipe as a recipe card, words only. */
-export const blogRecipeFromGoodPayload = z.object({ goodId: z.string().trim().min(1).max(200) });
-export const blogRecipeFromGoodDataSchema = z.object({ recipe: postRecipeSchema });
+/**
+ * `blog.recipeGoods` (RECIPE-LINK-01, D-252): the goods with a recipe, by name, each with the card a post linking it
+ * would show (null until it has ingredients and steps). `stepsInDoc` is true when its steps are still only in its
+ * old recipe Google Doc.
+ */
+export const blogRecipeGoodsDataSchema = z.object({
+  goods: z.array(z.object({ goodId: z.string(), name: z.string(), card: postRecipeSchema.nullable(), stepsInDoc: z.boolean() })),
+});
+export type BlogRecipeGoods = z.infer<typeof blogRecipeGoodsDataSchema>;
+export type BlogRecipeGood = BlogRecipeGoods['goods'][number];
 
 /** `blog.updateSite`: asks GitHub to rebuild the site now (BLOG-06). */
 export const blogUpdateSiteDataSchema = z.object({ siteUpdate: siteUpdateSchema });
@@ -367,7 +373,7 @@ export const publicPostSchema = z.object({
   slug: z.string(),
   body: z.string(),
   updatedAt: z.string(),
-  /** The recipe card (BLOG-24), or null; copies made before have none. */
+  /** The recipe card, built from the linked good (RECIPE-LINK-01), or null; copies made before have none. */
   recipe: postRecipeSchema.nullable().default(null),
 });
 export type PublicPost = z.infer<typeof publicPostSchema>;

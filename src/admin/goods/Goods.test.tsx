@@ -538,7 +538,7 @@ describe('GoodEditorScreen', () => {
 
 const line = (lineNo: number, ingredient: string, qty: number | null, unit: string, note = '') => ({ goodId: 'g1', lineNo, ingredient, qty, unit, note });
 const DOC_ID = 'd'.repeat(44);
-const withRecipe = data([good({ yieldQty: 2, yieldUnit: 'loaves' })], [line(1, 'Flour', 500, 'g'), line(2, 'Water', 375, 'g', 'Lukewarm'), line(1, 'Other', 1, 'g')]);
+const withRecipe = data([good({ yieldQty: 2, yieldUnit: 'loaves', prepMinutes: 30, bakeMinutes: 75 })], [line(1, 'Flour', 500, 'g'), line(2, 'Water', 375, 'g', 'Lukewarm'), line(1, 'Other', 1, 'g')]);
 
 describe('RecipeTab', () => {
   it('asks to save a new good before adding a recipe', async () => {
@@ -558,6 +558,7 @@ describe('RecipeTab', () => {
     expect(within(table).getByText('Lukewarm')).toBeInTheDocument();
     expect(within(table).queryByText('Other')).not.toBeInTheDocument();
     expect(screen.getByText('Makes 2 loaves')).toBeInTheDocument();
+    expect(screen.getByText('Prep 30 min · Bake 1 hr 15 min')).toBeInTheDocument();
 
     await user.click(screen.getByText('×½'));
     expect(within(table).getByText('250 g')).toBeInTheDocument();
@@ -577,6 +578,7 @@ describe('RecipeTab', () => {
     expect(screen.getByText('Save or cancel your ingredients first, then you can save the good.')).toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: 'One batch makes' }), '2');
     await user.type(screen.getByRole('textbox', { name: 'Yield unit' }), 'loaves');
+    await user.type(screen.getByRole('textbox', { name: 'Bake time' }), '45');
     await user.type(screen.getByRole('combobox', { name: 'Ingredient' }), 'Flour');
     await user.type(screen.getByRole('textbox', { name: 'Amount' }), '500');
     await user.type(screen.getByRole('textbox', { name: 'Unit' }), 'g');
@@ -596,6 +598,8 @@ describe('RecipeTab', () => {
       goodId: 'g1',
       yieldQty: 2,
       yieldUnit: 'loaves',
+      prepMinutes: null,
+      bakeMinutes: 45,
       ingredients: [{ ingredient: 'Flour', qty: 500, unit: 'g', note: '' }],
     });
   });
