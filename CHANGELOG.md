@@ -1,5 +1,14 @@
 # Changelog
 
+## Faster shop visits after an update (PERF-01)
+
+- **Customers no longer wait for updates.** Before, after each new version of the site, a customer who had visited before saw the loading screen for up to 15 seconds while the whole app downloaded, then the page reloaded. Now customer pages (the shop, the request page, the farmstand page, drop pages, the landing page and order pages) never cover the screen or reload for an update. Each time a customer opens the shop they get the newest version straight away.
+- **Customers' phones download less.** The part of the app kept on a customer's phone for offline use is now only what customer pages need: 126 files (about 0.8 MB) instead of 271 (about 1.3 MB).
+- **Your admin works as before.** In the admin, the "Getting the newest version…" cover and the reload rules are unchanged, and the admin still opens offline. The first time you open the admin after this update, your phone or computer quietly downloads the rest of the app for offline use.
+- **Publishing a blog post no longer counts as a new app version.** The app's version number now counts the site's code changes, so a blog Publish rebuilds the same version and nobody is sent an update. Version numbers jump forward once (from about 0.1.237 to about 0.1.270) and keep going up from there.
+- After this update reaches a phone, there's one last update in the old style (loader, then reload). From then on, customers update quietly.
+- No shop script update needed.
+
 ## Blog front page: its own top section (BLOG-20)
 
 - **New Home page screen** in the blog's **Settings**. It sets the top of your blog's front page: an **eyebrow** (a short script line), a **heading**, a few words of **content**, an optional **hero photo**, an optional arc of up to **3 icons** (like on category pages) and up to **two buttons**.

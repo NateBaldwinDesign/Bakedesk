@@ -7,6 +7,7 @@ import { DEFAULT_SHOP_THEME } from './src/theme/generated/defaultTheme.ts';
 import { ROUTE_PATHS } from './src/routePaths.ts';
 import { routePages } from './tools/route-pages.ts';
 import { deploymentVersion } from './tools/deployment-version.ts';
+import { APP_FILES_SCRIPT, appFilesSplit } from './tools/appFiles.ts';
 import { STOREFRONT_TITLE, pageTitle } from './src/siteBrand.ts';
 import { isFirebaseProjectId } from './src/logic/publishedMenu.ts';
 
@@ -83,6 +84,8 @@ const blogAdminManifest = (): Plugin => ({
   },
 });
 
+const appFiles = appFilesSplit();
+
 export default defineConfig({
   base: process.env.VITE_BASE ?? '/',
   define: {
@@ -118,6 +121,7 @@ export default defineConfig({
     deviceReadsTheme(),
     blogAdminManifest(),
     routePages(ROUTE_PATHS, pageTitle),
+    appFiles.plugin,
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
@@ -139,11 +143,28 @@ export default defineConfig({
         // Address pages are copies of index.html; the service worker serves index.html for them.
         // The large app icons are only read when the app is installed, so they aren't kept for offline use.
         globIgnores: ['script/**', '*/**/index.html', 'icons/icon-512*.png'],
+        // Customer phones keep only what customer pages need; the baker's files are kept by `sw-app-files.js` on
+        // devices that open the admin (PERF-01, D-243).
+        manifestTransforms: [appFiles.manifestTransform],
+        importScripts: [APP_FILES_SCRIPT],
+        // The app stands in for the admin's addresses, so the baker's Home Screen app opens offline (D-191).
+        // Customer pages come from the network instead (below), so a fresh visit always gets the newest version.
+        directoryIndex: null,
         navigateFallback: 'index.html',
+        navigateFallbackAllowlist: [/^\/admin(\/|$)/],
         // The shop script files are for the baker to open and copy, not app pages. The blog is its own plain
         // pages (BLOG-01), so the app never stands in for them, nor for the sitemap, feed and robots.txt (BLOG-04).
         navigateFallbackDenylist: [/\/script\//, /\/blog(\/|$)/, /^\/(sitemap\.xml|rss\.xml|robots\.txt)$/],
         runtimeCaching: [
+          {
+            // Customer pages: the newest page from the network, and the kept page only offline (PERF-01, D-243). The test is copied into the service worker, so it can't use names from here.
+            urlPattern: ({ request, url }) =>
+              request.mode === 'navigate' &&
+              !/^\/(admin|script|blog)(\/|$)/.test(url.pathname) &&
+              !/^\/(sitemap\.xml|rss\.xml|robots\.txt)$/.test(url.pathname),
+            handler: 'NetworkOnly',
+            options: { precacheFallback: { fallbackURL: 'index.html' } },
+          },
           {
             urlPattern: ({ url }) =>
               url.hostname === 'drive.google.com' || url.hostname.endsWith('googleusercontent.com'),

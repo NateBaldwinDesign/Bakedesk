@@ -26,7 +26,7 @@ describe('deploymentVersion', () => {
   );
 
   it.each(['', '0', '-1', '1.5', '01', ' 2', '2\n', 'NaN', '9007199254740992'])(
-    'fails the build instead of silently reusing a version for invalid run number %j',
+    'fails the build instead of silently reusing a version for invalid deployment number %j',
     (number) => {
       expect(() => deploymentVersion('0.1.0', number)).toThrow('BAKEDESK_DEPLOYMENT_NUMBER');
     },

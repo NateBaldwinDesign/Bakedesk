@@ -26,7 +26,9 @@ describe('custom-domain production build', () => {
     const workflow = await readFile(join(root, '.github/workflows/deploy.yml'), 'utf8');
     const base = /^[ \t]+VITE_BASE:[ \t]*([^\r\n]+)$/m.exec(workflow)?.[1]?.trim();
     if (!base) throw new Error('The deployment workflow must specify VITE_BASE.');
-    expect(workflow).toContain('BAKEDESK_DEPLOYMENT_NUMBER: ${{ github.run_number }}');
+    // Same code, same version: a blog Publish doesn't send customers an update (PERF-01).
+    expect(workflow).toContain('BAKEDESK_DEPLOYMENT_NUMBER=$(git rev-list --count HEAD)');
+    expect(workflow).toContain('fetch-depth: 0');
 
     const outDir = await mkdtemp(join(tmpdir(), 'bakedesk-site-build-'));
     try {
@@ -100,7 +102,16 @@ describe('custom-domain production build', () => {
       expect(await readFile(join(outDir, 'admin/order/edit/index.html'), 'utf8')).toContain('<title>Annathan Farms - Admin</title>');
       expect(new URL(manifest.scope, origin).href).toBe(origin);
       for (const icon of manifest.icons) await access(join(outDir, new URL(icon.src, origin).pathname));
-      await access(join(outDir, 'sw.js'));
+      // Customers' phones keep only customer pages' files; the baker's are listed for admin devices (PERF-01).
+      const worker = await readFile(join(outDir, 'sw.js'), 'utf8');
+      const precached = [...worker.matchAll(/url:"([^"]+)"/g)].map((match) => match[1]!);
+      const appFiles = await readFile(join(outDir, 'sw-app-files.js'), 'utf8');
+      const bakerFiles = [...appFiles.matchAll(/"(assets\/[^"]+)"/g)].map((match) => match[1]!);
+      expect(worker).toContain('importScripts("sw-app-files.js")');
+      expect(precached).toEqual(expect.arrayContaining(['index.html', 'sw-app-files.js', ...assets.map((asset) => asset.slice(1)).filter((asset) => asset.startsWith('assets/'))]));
+      expect(bakerFiles.some((file) => file.startsWith('assets/AdminShell-'))).toBe(true);
+      expect(precached.filter((file) => bakerFiles.includes(file))).toEqual([]);
+      for (const file of bakerFiles) await access(join(outDir, file));
     } finally {
       await rm(outDir, { recursive: true, force: true });
     }

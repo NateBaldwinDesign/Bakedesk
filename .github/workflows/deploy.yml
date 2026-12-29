@@ -22,6 +22,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+          # The whole history, so the app version can count commits (below).
+          fetch-depth: 0
+      # The app patch is the number of commits on main, so a rebuild of the same code (a blog Publish or a retry) is the
+      # same version and the same service worker, and customers aren't sent an update (PERF-01, D-243).
+      - run: echo "BAKEDESK_DEPLOYMENT_NUMBER=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -32,8 +37,6 @@ jobs:
       - run: ${{ github.event_name == 'workflow_dispatch' && 'npm run build:script && npm run build && npm run check:budget' || 'npm run verify' }}
         env:
           VITE_BASE: /
-          # Each new run advances the app patch; retries keep the same release version.
-          BAKEDESK_DEPLOYMENT_NUMBER: ${{ github.run_number }}
           # Repository variables (Settings > Secrets and variables > Actions > Variables); see docs/SETUP.md.
           VITE_SHOP_URL: ${{ vars.SHOP_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}

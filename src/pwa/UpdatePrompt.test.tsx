@@ -38,9 +38,9 @@ vi.mock('virtual:pwa-register/react', async () => {
 const hidden = vi.spyOn(document, 'visibilityState', 'get');
 
 /** The app with one text box, so tests can type before the update arrives. */
-function App() {
+function App({ start = '/admin/orders' }: { start?: string }) {
   const [, setTick] = useState(0);
-  const [page, setPage] = useState('/admin/orders');
+  const [page, setPage] = useState(start);
   return (
     <>
       <UpdatePrompt screen={page} />
@@ -48,8 +48,11 @@ function App() {
       <button type="button" onClick={() => setTick((tick) => tick + 1)}>
         Redraw
       </button>
-      <button type="button" onClick={() => setPage('/admin/goods')}>
+      <button type="button" onClick={() => setPage(page.startsWith('/admin') ? '/admin/goods' : '/request')}>
         Next screen
+      </button>
+      <button type="button" onClick={() => setPage('/admin/orders')}>
+        Open the admin
       </button>
     </>
   );
@@ -73,7 +76,9 @@ function downloadStarts() {
 const defaultController = {};
 const controller = vi.fn<() => object | null>(() => defaultController);
 const serviceWorkers = new EventTarget();
+const keepMessage = vi.fn();
 Object.defineProperty(serviceWorkers, 'controller', { get: controller });
+Object.defineProperty(serviceWorkers, 'ready', { value: Promise.resolve({ active: { postMessage: keepMessage } }) });
 Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: serviceWorkers });
 
 function controllerChanged() {
@@ -90,6 +95,7 @@ afterEach(() => {
   vi.mocked(reloadApp).mockClear();
   sw.onNeedReload = undefined;
   hidden.mockReturnValue('visible');
+  keepMessage.mockClear();
 });
 
 describe('UpdatePrompt (D-055)', () => {
@@ -234,30 +240,58 @@ describe('UpdatePrompt (D-055)', () => {
     expect(sw.registration.update).toHaveBeenCalledTimes(1);
   });
 
-  describe('while a new version downloads (D-172)', () => {
-    const cover = () => screen.queryByText('Getting the newest version…');
-
-    it.each(['light', 'dark'] as const)('uses rotating customer copy on the storefront (%s)', (colorScheme) => {
-      vi.useFakeTimers();
-      renderWithProviders(<UpdatePrompt screen="/" />, { colorScheme, accent: '#2255aa' });
+  describe('on customer pages (PERF-01)', () => {
+    it.each([
+      ['/', 'light'],
+      ['/request', 'dark'],
+      ['/farmstand', 'light'],
+      ['/drops/spring-pies', 'dark'],
+      ['/landing', 'light'],
+    ] as const)('never covers or reloads %s for a new version (%s)', (path, colorScheme) => {
+      controller.mockReturnValue({});
+      renderWithProviders(<App start={path} />, { colorScheme, accent: '#2255aa' });
       downloadStarts();
-      expect(screen.getByRole('status', { name: 'Loading the shop' })).toHaveTextContent('Feeding the chickens…');
-      expect(cover()).not.toBeInTheDocument();
-      act(() => vi.advanceTimersByTime(3000));
-      expect(screen.getByRole('status')).toHaveTextContent('Gathering herbs…');
-      act(() => vi.advanceTimersByTime(COVER_LIMIT_MS - 3000));
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      arrive();
+      act(() => sw.onNeedReload?.());
+      controller.mockReturnValue({});
+      controllerChanged();
+      fireEvent.click(screen.getByRole('button', { name: 'Next screen' }));
+      expect(sw.update).not.toHaveBeenCalled();
+      expect(reloadApp).not.toHaveBeenCalled();
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
 
-    it.each([
-      ['/', '#/i/private-order'],
-      ['/request', ''],
-      ['/admin/orders', ''],
-    ])('keeps the update message on %s%s', (path, hash) => {
-      renderWithProviders(<UpdatePrompt screen={path} hash={hash} />);
+    it('still checks for new versions, so the next visit is current', () => {
+      renderWithProviders(<App start="/" />);
+      expect(sw.registration.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('follows the admin rules once the person opens the admin', async () => {
+      renderWithProviders(<App start="/" />);
+      arrive();
+      expect(sw.update).not.toHaveBeenCalled();
+      expect(keepMessage).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Open the admin' }));
+      expect(sw.update).toHaveBeenCalledWith(true);
+      await act(async () => {});
+      expect(keepMessage).toHaveBeenCalledWith({ type: 'KEEP_APP_FILES' });
+    });
+  });
+
+  it('asks the service worker to keep every app file when the admin opens (D-191)', async () => {
+    renderWithProviders(<App />);
+    await act(async () => {});
+    expect(keepMessage).toHaveBeenCalledWith({ type: 'KEEP_APP_FILES' });
+  });
+
+  describe('while a new version downloads (D-172)', () => {
+    const cover = () => screen.queryByText('Getting the newest version…');
+
+    it.each(['light', 'dark'] as const)('covers the admin in %s mode', (colorScheme) => {
+      renderWithProviders(<UpdatePrompt screen="/admin/orders" />, { colorScheme, accent: '#2255aa' });
       downloadStarts();
       expect(cover()).toBeInTheDocument();
-      expect(screen.queryByText('Feeding the chickens…')).not.toBeInTheDocument();
     });
 
     it('covers the app until the reload, so no edit is started and lost', () => {

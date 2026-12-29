@@ -1,28 +1,34 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
-import { BakeryLoader, StorefrontLoader } from '../components/BakeryLoader';
-import { orderTokenFromHash } from '../legacyAddress';
+import { BakeryLoader } from '../components/BakeryLoader';
+import { keepWholeAppOffline } from './keepAppFiles';
 import { checkForUpdate, reloadApp, rememberRegistration, watchInstalls } from './updateCheck';
 
 const CHECK_INTERVAL_MS = 60_000;
 /** If a new version takes longer than this to download, the cover lifts and the old rules apply. */
 export const COVER_LIMIT_MS = 15_000;
 
+const isAdminScreen = (screen: string) => screen === '/admin' || screen.startsWith('/admin/');
+
 /**
- * Loads a new version by itself, when it can't lose anything (D-055): straight away if nothing has been
- * typed on this screen, otherwise when the app goes to the background or the person moves to another screen.
+ * In the admin, loads a new version by itself, when it can't lose anything (D-055): straight away if nothing has
+ * been typed on this screen, otherwise when the app goes to the background or the person moves to another screen.
  * It checks on startup, resume, reconnect and every minute while visible, because the Home Screen
  * app on iPhone often wakes up without reloading (D-057). While a new version downloads, a full-screen loader
  * covers the app, so nobody starts an edit that the reload would wipe (D-172).
+ * Customer pages never cover or reload for a new version: every fresh visit loads the newest one (PERF-01, D-243).
  */
-export function UpdatePrompt({ screen, hash = '' }: { screen: string; hash?: string }) {
+export function UpdatePrompt({ screen }: { screen: string }) {
+  const admin = isAdminScreen(screen);
+  const adminRef = useRef(admin);
   const typed = useRef(false);
   const reloading = useRef(false);
   const stopWatching = useRef<(() => void) | undefined>(undefined);
   const [readyToReload, setReadyToReload] = useState(false);
   const [downloading, setDownloading] = useState(false);
   // Only cover the app when nothing typed could be lost, and only while the page is open.
-  const setCovered = (next: boolean) => setDownloading(next && !typed.current && document.visibilityState === 'visible');
+  const setCovered = (next: boolean) =>
+    setDownloading(next && adminRef.current && !typed.current && document.visibilityState === 'visible');
   const {
     needRefresh: [needRefresh],
     updateServiceWorker,
@@ -94,13 +100,18 @@ export function UpdatePrompt({ screen, hash = '' }: { screen: string; hash?: str
     return () => document.removeEventListener('input', onInput, true);
   }, []);
 
+  useEffect(() => {
+    adminRef.current = admin;
+    if (admin) keepWholeAppOffline();
+  }, [admin]);
+
   // A new screen has nothing typed yet, so a waiting version loads when the person moves on.
   useEffect(() => {
     typed.current = false;
   }, [screen]);
 
   useEffect(() => {
-    if (!needRefresh && !readyToReload) return;
+    if (!admin || (!needRefresh && !readyToReload)) return;
     const reload = () => {
       if (readyToReload) {
         if (reloading.current) return;
@@ -119,10 +130,8 @@ export function UpdatePrompt({ screen, hash = '' }: { screen: string; hash?: str
     };
     document.addEventListener('visibilitychange', onHide);
     return () => document.removeEventListener('visibilitychange', onHide);
-  }, [needRefresh, readyToReload, updateServiceWorker, screen]);
+  }, [admin, needRefresh, readyToReload, updateServiceWorker, screen]);
 
-  if (!downloading) return null;
-  return screen === '/' && orderTokenFromHash(hash) === null
-    ? <StorefrontLoader />
-    : <BakeryLoader fullScreen label="Getting the newest version…" />;
+  if (!downloading || !admin) return null;
+  return <BakeryLoader fullScreen label="Getting the newest version…" />;
 }

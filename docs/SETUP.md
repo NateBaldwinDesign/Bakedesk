@@ -27,11 +27,11 @@ Already cloned without the submodule? Run `git submodule update --init`.
 
 ## App versions and deployments
 
-**Settings > Admin** shows the installed app's semantic version: **major.minor.patch**. Every new **Verify and deploy** run automatically advances the patch number. The major and minor numbers come from `package.json`; the patch is its patch number plus GitHub's workflow run number. For example, base `0.1.0` and run 42 produce app version `0.1.42`; the next run produces `0.1.43`. No version edit is needed for routine deployments.
+**Settings > Admin** shows the installed app's semantic version: **major.minor.patch**. Every deploy of new code automatically advances the patch number. The major and minor numbers come from `package.json`; the patch is its patch number plus the number of commits on `main`. For example, base `0.1.0` and 42 commits produce app version `0.1.42`. No version edit is needed for routine deployments.
 
-Numbers can skip because pull requests, failed checks and canceled runs also use workflow numbers without publishing a site. Retrying the same run keeps the same version; **Run workflow** starts a new run with a higher version, even when the code has not changed. The build ID remains available for troubleshooting.
+Numbers skip when several commits are pushed at once. Rebuilding the same code (a blog Publish, a retry or **Run workflow**) keeps the same version, so customers aren't sent an update (D-243). The build ID remains available for troubleshooting.
 
-For a deliberate feature release, run `npm version minor --no-git-tag-version` in the project folder; for a deliberate breaking release, run `npm version major --no-git-tag-version`. These commands update `package.json` and `package-lock.json` together without creating a commit or tag. Include both files in the release changes. The workflow counter continues: base `0.2.0` and run 43 produce `0.2.43`, which is newer than every `0.1.x` version.
+For a deliberate feature release, run `npm version minor --no-git-tag-version` in the project folder; for a deliberate breaking release, run `npm version major --no-git-tag-version`. These commands update `package.json` and `package-lock.json` together without creating a commit or tag. Include both files in the release changes. The commit count continues: base `0.2.0` and 43 commits produce `0.2.43`, which is newer than every `0.1.x` version.
 
 Local builds use the base package version unless `BAKEDESK_DEPLOYMENT_NUMBER` is set. GitHub supplies this build-only value automatically; do not add a repository variable for it. The shop script keeps its separate version and update process.
 
