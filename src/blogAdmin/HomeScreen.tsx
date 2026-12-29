@@ -4,7 +4,7 @@
  */
 import { Alert, Button, Card, Group, NativeSelect, Stack, Switch, Text, TextInput, Textarea, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { EditPage } from '../components/EditPage';
 import { BakeryLoader } from '../components/BakeryLoader';
 import { HeroIconsPicker } from '../components/HeroIconsPicker';
@@ -25,6 +25,7 @@ import {
 import { DEFAULT_HERO_ICONS, type HeroIcons } from '../logic/heroIcons';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { useBlogAdminContext } from './BlogAdminShell';
+import { useBlogSave } from './useBlogSave';
 import { blogErrorText, saveHome, useBlog } from './blogAdminApi';
 import { withSiteUpdate } from './postForm';
 import { BackToMore } from '../admin/settings/BackToMore';
@@ -150,10 +151,14 @@ function HomeForm({ shopId, home, categories, posts }: HomeFormProps) {
       },
     },
   });
-  const save = useMutation({
+  const save = useBlogSave({
+    shopId,
+    scope: ['home'],
+    what: () => 'the Home page',
     mutationFn: (values: HomeValues) => saveHome(queryClient, shopId, draftOf(values)),
-    onSuccess: (list) => {
+    onSuccess: (list, _values, here) => {
       showSaved(withSiteUpdate('Home page saved', list.siteUpdate));
+      if (!here) return;
       form.setInitialValues(valuesOf(list.home));
       form.reset();
     },
@@ -169,7 +174,7 @@ function HomeForm({ shopId, home, categories, posts }: HomeFormProps) {
       back={<BackToMore />}
       title="Home page"
       description={<Text c="dimmed">The top of your blog’s front page. Your shop’s own top stays as it is.</Text>}
-      save={{ label: 'Save', onSubmit: form.onSubmit((values) => save.mutate(values)), dirty: form.isDirty(), saving: save.isPending, disabled: !online }}
+      save={{ label: 'Save', onSubmit: form.onSubmit((values) => save.mutate(values)), dirty: form.isDirty(), saving: save.saving, disabled: !online }}
       feedback={
         save.isError && (
           <Alert color={STATUS_COLOR.error} title="Couldn’t save Home page">

@@ -4,13 +4,14 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { notifications } from '@mantine/notifications';
 import { renderWithProviders } from '../../tests/renderWithProviders';
-import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../tests/fakeShop';
+import { fail, ok, sentRequests, SESSION_TOKEN, stubShop, type FakeReply } from '../../tests/fakeShop';
 import { NO_BLOG_HOME, type BlogCategoryRecord, type BlogListData, type PostRecord } from '../logic/blogContracts';
 import type { BlogAds } from '../logic/blogAds';
 import { DEFAULT_HERO_ICONS } from '../logic/heroIcons';
 import { saveSessionToken } from '../admin/auth/session';
 import { AdsScreen } from './AdsScreen';
 import { AuthorScreen } from './AuthorScreen';
+import { SavingNow } from './BlogSaveStatus';
 import { CategoriesScreen } from './CategoriesScreen';
 import { HomeScreen } from './HomeScreen';
 import { PagesScreen } from './PagesScreen';
@@ -707,5 +708,75 @@ describe('This device (BLOG-ADMIN-DEVICE-01)', () => {
     expect(screen.getByText(/^App version /)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Pair a device' }));
     expect(await screen.findByText('ABCD-EFGH')).toBeInTheDocument();
+  });
+});
+
+describe('Saves that keep going (SAVE-APP-01)', () => {
+  /** A fake shop that answers each action only when the test says so, to leave a screen mid-save. */
+  function slowShop(handlers: Record<string, () => Promise<FakeReply>>) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        const { action } = JSON.parse(String(init?.body)) as { action: string };
+        const reply = await (handlers[action]?.() ?? Promise.resolve(fail('NOT_FOUND', 'Unknown action')));
+        return Response.json({ ...reply, version: '0.2.0', serverTime: '2026-11-30T12:00:00Z' });
+      }),
+    );
+  }
+  function later() {
+    let answer: (reply: FakeReply) => void = () => undefined;
+    const promise = new Promise<FakeReply>((resolve) => {
+      answer = resolve;
+    });
+    return { promise, answer };
+  }
+  const renderWithHeader = (path: string) =>
+    renderWithProviders(
+      <MemoryRouter initialEntries={[path]}>
+        <SavingNow shopId={SHOP} />
+        <Routes>
+          <Route element={<Outlet context={{ shopId: SHOP }} />}>
+            <Route path="/admin" element={<PostsScreen />} />
+            <Route path="/admin/post" element={<PostEditorScreen />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+  it('keeps switching a post to draft after leaving, and a list that loaded meanwhile doesn’t undo it', async () => {
+    const published = blog([post({ status: 'published', publishedAt: '2026-12-02T10:00:00.000Z' })]);
+    const save = later();
+    const staleList = later();
+    let lists = 0;
+    slowShop({
+      // The first list opens the post; the second, for the Posts screen, was read before the save landed.
+      'blog.list': () => (++lists === 1 ? Promise.resolve(ok(published)) : staleList.promise),
+      'blog.savePost': () => save.promise,
+    });
+    renderWithHeader('/admin/post?id=p1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Switch to draft' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Saving…');
+    await userEvent.click(screen.getByRole('link', { name: 'Back to Posts' }));
+    await waitFor(() => expect(lists).toBe(2));
+    expect(screen.getByRole('status')).toHaveTextContent('Saving…');
+    save.answer(ok(blog([post({ status: 'draft' })])));
+    expect(await screen.findByText('Post unpublished')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Saving…')).not.toBeInTheDocument());
+    staleList.answer(ok(published));
+    // Give the late list time to land before checking it changed nothing.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.getByRole('link', { name: 'Flaky pie crust' })).toHaveTextContent('Draft');
+  });
+
+  it('says what didn’t save when a save fails after leaving', async () => {
+    const save = later();
+    slowShop({ 'blog.list': () => Promise.resolve(ok(blog())), 'blog.savePost': () => save.promise });
+    renderWithHeader('/admin/post?id=p1');
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Title' }), ' notes');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Back to Posts' }));
+    save.answer(fail('CONFLICT', 'Another post already uses that web address.'));
+    expect(await screen.findByText('Couldn’t save “Flaky pie crust notes”')).toBeInTheDocument();
+    expect(screen.getByText('Another post already uses that web address.')).toBeInTheDocument();
   });
 });

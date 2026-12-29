@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react';
 import { Alert, Anchor, Button, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { EditPage } from '../components/EditPage';
 import { BakeryLoader } from '../components/BakeryLoader';
 import { useOnline } from '../components/OfflineBanner';
@@ -13,6 +13,7 @@ import { showSaved } from '../components/savedToast';
 import { blogAdsSavePayload, type BlogAds } from '../logic/blogAds';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { useBlogAdminContext } from './BlogAdminShell';
+import { useBlogSave } from './useBlogSave';
 import { blogErrorText, saveAds, useBlog } from './blogAdminApi';
 import { withSiteUpdate } from './postForm';
 import { BackToMore } from '../admin/settings/BackToMore';
@@ -73,10 +74,14 @@ function AdsForm({ shopId, ads }: { shopId: string; ads: BlogAds }) {
   const queryClient = useQueryClient();
   const online = useOnline();
   const form = useForm<BlogAds>({ initialValues: ads, validate: adsErrors });
-  const save = useMutation({
+  const save = useBlogSave({
+    shopId,
+    scope: ['ads'],
+    what: () => 'Ads',
     mutationFn: (values: BlogAds) => saveAds(queryClient, shopId, values),
-    onSuccess: (list) => {
+    onSuccess: (list, _values, here) => {
       showSaved(withSiteUpdate('Ads saved', list.siteUpdate));
+      if (!here) return;
       if (list.ads) form.setInitialValues(list.ads);
       form.reset();
     },
@@ -90,7 +95,7 @@ function AdsForm({ shopId, ads }: { shopId: string; ads: BlogAds }) {
           Google ads on your blog posts, to help pay for the farm. Ads stay off until Google approves your site. Then come back and switch them on.
         </Text>
       }
-      save={{ label: 'Save', onSubmit: form.onSubmit((values) => save.mutate(values)), dirty: form.isDirty(), saving: save.isPending, disabled: !online }}
+      save={{ label: 'Save', onSubmit: form.onSubmit((values) => save.mutate(values)), dirty: form.isDirty(), saving: save.saving, disabled: !online }}
       feedback={
         save.isError && (
           <Alert color={STATUS_COLOR.error} title="Couldn’t save Ads">

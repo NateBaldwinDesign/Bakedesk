@@ -4,7 +4,7 @@
  */
 import { Alert, Button, Stack, Text, Textarea } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { EditPage } from '../components/EditPage';
 import { BakeryLoader } from '../components/BakeryLoader';
 import { useOnline } from '../components/OfflineBanner';
@@ -12,6 +12,7 @@ import { showSaved } from '../components/savedToast';
 import { BLOG_LIMITS, type BlogAuthor } from '../logic/blogContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { useBlogAdminContext } from './BlogAdminShell';
+import { useBlogSave } from './useBlogSave';
 import { blogErrorText, saveAuthor, useBlog } from './blogAdminApi';
 import { withSiteUpdate } from './postForm';
 import { BackToMore } from '../admin/settings/BackToMore';
@@ -49,10 +50,14 @@ function AuthorForm({ shopId, author }: { shopId: string; author: BlogAuthor }) 
   const queryClient = useQueryClient();
   const online = useOnline();
   const form = useForm<AuthorValues>({ initialValues: author });
-  const save = useMutation({
+  const save = useBlogSave({
+    shopId,
+    scope: ['author'],
+    what: () => 'About the author',
     mutationFn: ({ text, imageFileId }: AuthorValues) => saveAuthor(queryClient, shopId, { text, imageFileId }),
-    onSuccess: (list) => {
+    onSuccess: (list, _values, here) => {
       showSaved(withSiteUpdate('About the author saved', list.siteUpdate));
+      if (!here) return;
       form.setInitialValues(list.author);
       form.reset();
     },
@@ -62,7 +67,7 @@ function AuthorForm({ shopId, author }: { shopId: string; author: BlogAuthor }) 
       back={<BackToMore />}
       title="About the author"
       description={<Text c="dimmed">Shown under every post. Leave it blank to use your shop’s Our story words and photo.</Text>}
-      save={{ label: 'Save', onSubmit: form.onSubmit((values) => save.mutate(values)), dirty: form.isDirty(), saving: save.isPending, disabled: !online }}
+      save={{ label: 'Save', onSubmit: form.onSubmit((values) => save.mutate(values)), dirty: form.isDirty(), saving: save.saving, disabled: !online }}
       feedback={
         save.isError && (
           <Alert color={STATUS_COLOR.error} title="Couldn’t save About the author">

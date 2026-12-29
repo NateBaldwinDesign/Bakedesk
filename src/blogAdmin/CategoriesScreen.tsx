@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { Alert, Button, Card, Drawer, Group, Radio, Stack, Switch, Text, TextInput, Textarea, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { IconPlus } from '@tabler/icons-react';
 import { BakeryLoader } from '../components/BakeryLoader';
 import { useOnline } from '../components/OfflineBanner';
@@ -16,6 +16,7 @@ import { BLOG_LIMITS, type BlogCategoryRecord, type BlogHeadingStyle } from '../
 import { DEFAULT_HERO_ICONS, type HeroIcons } from '../logic/heroIcons';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { useBlogAdminContext } from './BlogAdminShell';
+import { useBlogSave } from './useBlogSave';
 import { blogErrorText, saveCategory, useBlog, type CategoryDraft } from './blogAdminApi';
 import { PostCover, type CoverValue } from './PostCover';
 import { withSiteUpdate } from './postForm';
@@ -124,11 +125,14 @@ function CategoryForm({ shopId, category, onDone }: { shopId: string; category: 
     },
     validate: { name: (name) => (name.trim() ? null : 'Add a name.') },
   });
-  const save = useMutation({
+  const save = useBlogSave({
+    shopId,
+    scope: ['category', category?.blogCategoryId ?? 'new'],
+    what: (values: CategoryValues) => (values.name.trim() ? `the category “${values.name.trim()}”` : 'the category'),
     mutationFn: (values: CategoryValues) => saveCategory(queryClient, shopId, categoryDraft(category, values)),
-    onSuccess: (list) => {
+    onSuccess: (list, _values, here) => {
       showSaved(withSiteUpdate(category ? 'Category saved' : 'Category added', list.siteUpdate));
-      onDone();
+      if (here) onDone();
     },
   });
   return (
@@ -193,7 +197,7 @@ function CategoryForm({ shopId, category, onDone }: { shopId: string; category: 
             </Text>
           </Alert>
         )}
-        <SheetSave label={category ? 'Save category' : 'Add category'} saving={save.isPending} disabled={!online} />
+        <SheetSave label={category ? 'Save category' : 'Add category'} saving={save.saving} disabled={!online} />
       </Stack>
     </form>
   );

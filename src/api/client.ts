@@ -373,14 +373,24 @@ export function friendlyError(error: unknown): string {
   return error instanceof ApiError ? error.friendly : FRIENDLY.SERVER;
 }
 
+/** How long to wait between tries while a just-updated site finishes reaching every server (LOAD-02, D-258). */
+export const APP_FILE_WAITS_MS: readonly number[] = [1000, 2000, 4000, 8000];
+
 /**
  * Fetches one of the site's own files again past the browser's saved copy, and drops any copy the service worker kept,
- * so the next load gets the real file (FIX-LOAD-01, D-248). Never fails: the reload that follows tries anyway.
+ * so the next load gets the real file (FIX-LOAD-01, D-248). Right after a site update the new file can take a few
+ * seconds to reach every server, so it tries again after each wait until the real file arrives (LOAD-02). Never fails:
+ * says whether the file came, and the reload that follows tries anyway.
  */
 export async function refreshAppFile(
   url: string,
-  { fetchImpl = fetch, cacheStorage = globalThis.caches }: { fetchImpl?: typeof fetch; cacheStorage?: CacheStorage } = {},
-): Promise<void> {
+  {
+    fetchImpl = fetch,
+    cacheStorage = globalThis.caches,
+    waits = APP_FILE_WAITS_MS,
+    sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+  }: { fetchImpl?: typeof fetch; cacheStorage?: CacheStorage; waits?: readonly number[]; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<boolean> {
   try {
     if (cacheStorage) {
       const names = await cacheStorage.keys();
@@ -389,9 +399,16 @@ export async function refreshAppFile(
   } catch {
     // Saved copies are only a speed-up; the fetch below still replaces the browser's own copy.
   }
-  try {
-    await fetchImpl(url, { cache: 'reload', credentials: 'same-origin' });
-  } catch {
-    // Offline or blocked: nothing more to do here.
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const response = await fetchImpl(url, { cache: 'reload', credentials: 'same-origin' });
+      // A page in place of the file means it hasn't arrived yet.
+      if (response.ok && !(response.headers.get('content-type') ?? '').includes('text/html')) return true;
+    } catch {
+      // Offline or blocked: try again after the wait.
+    }
+    const wait = waits[attempt];
+    if (wait === undefined) return false;
+    await sleep(wait);
   }
 }

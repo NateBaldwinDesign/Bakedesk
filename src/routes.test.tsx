@@ -51,7 +51,10 @@ describe('RouteError', () => {
     window.sessionStorage.clear();
     const first = renderMissing();
     expect(await screen.findByRole('status', { name: 'Loading the latest version' })).toBeInTheDocument();
-    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    // This file isn't the site's own, so it waits a moment for an update to finish arriving instead (LOAD-02).
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    expect(reload).not.toHaveBeenCalled();
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1), { timeout: 4000 });
     first.unmount();
     renderMissing();
     expect(await screen.findByRole('heading', { name: 'Something went wrong' })).toBeInTheDocument();

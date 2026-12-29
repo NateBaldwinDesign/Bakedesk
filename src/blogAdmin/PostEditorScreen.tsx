@@ -3,16 +3,17 @@
  * summary and category, with Save draft and Publish at the top (BLOG-07). Pages, like Our story, use the same editor
  * without a category, recipe, schedule or disclosure, and with a Show in menu switch (PAGES-01).
  */
-import { lazy, Suspense, useState, type ChangeEvent } from 'react';
+import { lazy, Suspense, useEffect, useState, type ChangeEvent } from 'react';
 import { Alert, Button, Checkbox, Group, Select, Skeleton, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { IconAlertTriangle, IconChevronLeft, IconExternalLink } from '@tabler/icons-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { AFTER_SAVE, EditPage } from '../components/EditPage';
 import { BakeryLoader } from '../components/BakeryLoader';
 import { useOnline } from '../components/OfflineBanner';
 import { showSaved } from '../components/savedToast';
+import { useBlogSave } from './useBlogSave';
 import { BLOG_LIMITS, blogSlugFrom, OUR_STORY_SLUG, type BlogListData, type PostKind, type PostRecord } from '../logic/blogContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { useBlogAdminContext } from './BlogAdminShell';
@@ -132,20 +133,34 @@ function PostForm({ shopId, data, saved, kind }: { shopId: string; data: BlogLis
   const published = saved?.status === 'published';
   const scheduling = canSchedule && !published && form.values.scheduled;
   const actions = postActions(was, scheduling);
-  const save = useMutation({
+  const save = useBlogSave({
+    shopId,
+    scope: [kind, saved?.postId ?? 'new'],
+    what: (values: PostFormValues) => (values.title.trim() ? `“${values.title.trim()}”` : `the ${noun}`),
     mutationFn: (values: PostFormValues) => savePost(queryClient, shopId, postDraft(saved?.postId, values, canSchedule, canAddRecipe, canStopAds, kind)),
-    onSuccess: (list, values) => {
+    onSuccess: (list, values, here) => {
       const post = justSaved((isPage ? list.pages : list.posts) ?? [], saved?.postId);
-      // A shop script older than 0.114.0 saves the post but not a cover chosen in the form.
-      setCoverMissed(post !== undefined && post.coverFileId !== values.coverFileId);
       const now = post ? postState(post) : values.status;
       const message = savedMessage(was, now, kind);
       showSaved(withSiteUpdate(post && now === 'scheduled' ? `${message} for ${scheduledWhen(post.publishAt, timezone)}` : message, list.siteUpdate));
+      // Moved on to another screen: the save still lands, but this closed form has nothing to update.
+      if (!here) return;
+      // A shop script older than 0.114.0 saves the post but not a cover chosen in the form.
+      setCoverMissed(post !== undefined && post.coverFileId !== values.coverFileId);
       form.setInitialValues(post ? postFormValues(post, timezone) : values);
       form.reset();
       if (!saved && post) void navigate((isPage ? blogAdminPaths.page : blogAdminPaths.post)(post.postId), { replace: true, ...AFTER_SAVE });
     },
   });
+  // Opened while an earlier save of this post was still going: show the saved version once it lands.
+  const savedAt = saved?.updatedAt;
+  useEffect(() => {
+    if (!saved || form.isDirty()) return;
+    form.setInitialValues(postFormValues(saved, timezone));
+    form.reset();
+    // Only when the shop's copy changes, not on every keystroke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedAt]);
   const saveAs = (action: PostAction) =>
     form.onSubmit((values) => {
       const schedule = scheduling && action.status === 'draft';
@@ -202,7 +217,7 @@ function PostForm({ shopId, data, saved, kind }: { shopId: string; data: BlogLis
         dirty: form.isDirty(),
         // Scheduling again at the same time changes nothing.
         ready: !published && !(was === 'scheduled' && scheduling),
-        saving: save.isPending,
+        saving: save.saving,
         disabled: !online,
         secondary: {
           label: actions.secondary.label,

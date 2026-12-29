@@ -4,7 +4,9 @@
  * header says when a change is waiting or didn't save.
  */
 import { useEffect } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { Group, Loader, Text } from '@mantine/core';
+import { useIsMutating, useQueryClient } from '@tanstack/react-query';
+import { blogSaveKey } from './blogAdminApi';
 import { saveQueue } from '../admin/sync/saveQueue';
 import { UnsentChanges } from '../admin/sync/UnsentChanges';
 
@@ -23,5 +25,33 @@ export function BlogSaveStatus({ shopId }: { shopId: string }) {
       window.removeEventListener('online', resume);
     };
   }, [client, shopId]);
-  return <UnsentChanges shopId={shopId} />;
+  return (
+    <>
+      <SavingNow shopId={shopId} />
+      <UnsentChanges shopId={shopId} />
+    </>
+  );
+}
+
+/**
+ * "Saving…" while any post, page or setting is still saving, on every screen (SAVE-APP-01). Closing the app before
+ * it's done asks first, since the save may not reach the shop.
+ */
+export function SavingNow({ shopId }: { shopId: string }) {
+  const saving = useIsMutating({ mutationKey: blogSaveKey(shopId) }) > 0;
+  useEffect(() => {
+    if (!saving) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [saving]);
+  if (!saving) return null;
+  return (
+    <Group gap={6} wrap="nowrap" mih={44} role="status">
+      <Loader size="xs" color="neutral" aria-hidden />
+      <Text size="sm" c="dimmed">
+        Saving…
+      </Text>
+    </Group>
+  );
 }

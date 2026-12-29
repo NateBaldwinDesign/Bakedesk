@@ -13,7 +13,7 @@ import { loadGoogleTag } from './analytics';
 import { isBlogPath, isLandingHost, landingRedirect } from './landing';
 import { leaveFor } from './leave';
 import { SITE } from './siteConfig';
-import { missingPieceUrl, shouldReloadForMissingPiece } from './pwa/missingPiece';
+import { isMissingAppPiece, missingPieceUrl, shouldReloadForMissingPiece } from './pwa/missingPiece';
 import { refreshAppFile } from './api/client';
 import { readSessionJson, writeSessionJson } from './storage';
 
@@ -44,7 +44,9 @@ export function RouteError() {
   const [reloading] = useState(() => shouldReloadForMissingPiece(detail, readSessionJson(RELOAD_KEY, z.number()), Date.now()));
   const reload = async () => {
     const url = missingPieceUrl(detail, window.location.origin);
+    // Safari doesn't name the missing file; a short pause gives a just-updated site time to finish arriving (LOAD-02).
     if (url) await refreshAppFile(url);
+    else if (isMissingAppPiece(detail)) await new Promise((resolve) => setTimeout(resolve, 3000));
     window.location.reload();
   };
   useEffect(() => {

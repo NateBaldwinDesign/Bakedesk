@@ -1,5 +1,5 @@
 /** The blog admin's reads and saves, through the shop script (BLOG-05). */
-import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError } from '../api/client';
 import {
   blogListDataSchema,
@@ -18,18 +18,35 @@ import { adminCall } from '../admin/auth/authApi';
 
 export const blogKey = (shopId: string) => ['blog', shopId] as const;
 
-export const blogQuery = (shopId: string) =>
+/** The first part of every blog admin save's key, so the header can tell when any save is still going (SAVE-APP-01). */
+export const blogSaveKey = (shopId: string) => ['blogSave', shopId] as const;
+
+/** How many saves have finished per shop, so a list that started loading before one finished can't undo it (SAVE-APP-01). */
+const savesFinished = new Map<string, number>();
+const finishedCount = (shopId: string) => savesFinished.get(shopId) ?? 0;
+
+export const blogQuery = (shopId: string, client?: QueryClient) =>
   queryOptions({
     queryKey: blogKey(shopId),
-    queryFn: async ({ signal }) => (await adminCall(shopId, 'blog.list', { schema: blogListDataSchema, signal })).data,
+    queryFn: async ({ signal }) => {
+      const before = finishedCount(shopId);
+      const data = (await adminCall(shopId, 'blog.list', { schema: blogListDataSchema, signal })).data;
+      // A save finished while this list was loading: the shop may have read the list before the save, so keep the save's newer copy.
+      const kept = finishedCount(shopId) !== before ? client?.getQueryData<BlogListData>(blogKey(shopId)) : undefined;
+      return kept ?? data;
+    },
     retry: (failures, error) => !(error instanceof ApiError && (error.code === 'NOT_FOUND' || error.code === 'UNAUTHORIZED')) && failures < 1,
   });
 
-export const useBlog = (shopId: string) => useQuery(blogQuery(shopId));
+export function useBlog(shopId: string) {
+  const client = useQueryClient();
+  return useQuery(blogQuery(shopId, client));
+}
 
 /** Every save replies with the whole list, which replaces the saved copy. */
 async function change(client: QueryClient, shopId: string, action: string, payload: unknown): Promise<BlogListData> {
   const data = (await adminCall(shopId, action, { schema: blogListDataSchema, payload })).data;
+  savesFinished.set(shopId, finishedCount(shopId) + 1);
   client.setQueryData(blogKey(shopId), data);
   return data;
 }

@@ -261,8 +261,8 @@ describe('refreshAppFile (FIX-LOAD-01)', () => {
       keys: async () => ['workbox-precache', 'app-files'],
       open: async (name: string) => ({ delete: async (key: string) => (deleted.push(`${name} ${key}`), true) }),
     } as unknown as CacheStorage;
-    const fetchImpl = vi.fn(async () => new Response('ok'));
-    await refreshAppFile(url, { fetchImpl, cacheStorage });
+    const fetchImpl = vi.fn(async () => new Response('ok', { headers: { 'content-type': 'application/javascript' } }));
+    await expect(refreshAppFile(url, { fetchImpl, cacheStorage, waits: [] })).resolves.toBe(true);
     expect(deleted).toEqual([`workbox-precache ${url}`, `app-files ${url}`]);
     expect(fetchImpl).toHaveBeenCalledWith(url, { cache: 'reload', credentials: 'same-origin' });
   });
@@ -270,6 +270,26 @@ describe('refreshAppFile (FIX-LOAD-01)', () => {
   it('never fails, even offline', async () => {
     const cacheStorage = { keys: async () => { throw new Error('no'); } } as unknown as CacheStorage;
     const fetchImpl = vi.fn(async () => { throw new TypeError('offline'); });
-    await expect(refreshAppFile(url, { fetchImpl, cacheStorage })).resolves.toBeUndefined();
+    await expect(refreshAppFile(url, { fetchImpl, cacheStorage, waits: [] })).resolves.toBe(false);
+  });
+
+  it('waits and tries again while a just-updated site hasn’t got the file everywhere yet (LOAD-02)', async () => {
+    const replies = [
+      new Response('missing', { status: 404 }),
+      new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } }),
+      new Response('ok', { headers: { 'content-type': 'application/javascript' } }),
+    ];
+    const fetchImpl = vi.fn(async () => replies.shift()!);
+    const slept: number[] = [];
+    const sleep = async (ms: number) => void slept.push(ms);
+    await expect(refreshAppFile(url, { fetchImpl, cacheStorage: undefined, waits: [1, 2, 3], sleep })).resolves.toBe(true);
+    expect(slept).toEqual([1, 2]);
+  });
+
+  it('gives up after the last wait', async () => {
+    const fetchImpl = vi.fn(async () => new Response('missing', { status: 404 }));
+    const sleep = async () => undefined;
+    await expect(refreshAppFile(url, { fetchImpl, cacheStorage: undefined, waits: [1, 2], sleep })).resolves.toBe(false);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 });

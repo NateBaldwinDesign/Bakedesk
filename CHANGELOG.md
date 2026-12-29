@@ -1,5 +1,16 @@
 # Changelog
 
+## Blog saves keep going when you leave the page (SAVE-APP-01)
+
+- **Publishing, switching to draft and other saves in the blog admin now finish even if you move to another screen.** The header shows "Saving…" until they're done, and you still see the "saved" message.
+- **If a save fails after you've left the page,** a message says what didn't save and why, and stays until you close it.
+- **The Posts list no longer shows a post's old state** when it loaded while a save was still finishing.
+- **Closing the app or tab while something is still saving asks first.**
+
+## Fewer "Something went wrong" pages right after a site update (LOAD-02)
+
+- **Right after an update, a page could ask for a new file before it reached every server**, and show "Something went wrong". The page now waits up to about 15 seconds for the file before it reloads by itself.
+
 ## Google learns you're a bakery (LOCAL-01)
 
 - **The blog's front page, About page and Our story page now tell Google and AI search that Annathan Farms is a bakery**, with your name, logo, contact email, phone and social pages from Brand. Your street address is never included.

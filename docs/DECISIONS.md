@@ -2273,3 +2273,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Decision:** the blog's front page, About page and Our story page carry a schema.org `Bakery` description (`bakeryData` in `src/blog/seo.ts`) with one `@id` (`https://annathanfarms.com/#bakery`): name, web address, logo, and only the contact email, phone and social pages the shop already shows customers. No street address, opening hours or prices: it's a home bakery, and the Google Business Profile (an owner step in `docs/SETUP.md`) is the place to choose what to show.
 - **Not on the landing page or shop:** those are built in the browser, not into finished HTML, so the blog's static pages on the same domain carry it. No new package or service.
 
+## D-257: Blog admin saves belong to the app, not the screen (SAVE-APP-01)
+- **Why:** the owner: a save "should persist through navigating to other areas of the admin site … otherwise we need alert dialogs". The saves already kept running after leaving, but nothing said so, a failure went unseen, and a Posts list loaded during the save could show the old state.
+- **Decision:** every blog admin save goes through `useBlogSave`, keyed under `['blogSave', shopId]`. The header shows Saving… while any is running (`SavingNow`) and the browser asks before closing the tab. A failure after leaving shows a toast that stays. A screen only updates its own form, or moves to the new post, while it's still open. A `blog.list` read that started before a save finished keeps the save's copy.
+- **Not chosen:** a "Saving, leave anyway?" prompt. Letting the save finish is simpler for the baker. The shop admin already keeps its saves going with `saveQueue` (FB-08), so it isn't changed.
+
+## D-258: Wait for a just-updated file before reloading (LOAD-02)
+- **Why:** right after a deploy, a page could load before all of its new files reached every Cloudflare server. The one quick reload (D-248) could fail the same way, leaving "Something went wrong".
+- **Decision:** `refreshAppFile` tries the missing file again after 1, 2, 4 and 8 seconds until a real script or style file comes back (not a page), then reloads. When the browser doesn't name the file (Safari), it waits 3 seconds before reloading. No new package or service.
