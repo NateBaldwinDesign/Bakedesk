@@ -69,7 +69,36 @@ describe('Blog admin (BLOG-05)', () => {
     expect(await screen.findByRole('link', { name: /very long title/ })).toHaveTextContent('Published');
     expect(screen.getByRole('link', { name: /very long title/ })).toHaveTextContent('Recipes');
     expect(screen.getByRole('link', { name: 'Sourdough notes' })).toHaveTextContent('Draft');
-    expect(screen.getByRole('link', { name: 'Write a post' })).toHaveAttribute('href', '/admin/post');
+    expect(screen.getByRole('link', { name: 'New post' })).toHaveAttribute('href', '/admin/post');
+  });
+
+  it('shows each post’s cover, or a stand-in when it has none (BLOG-18)', async () => {
+    stubShop({ 'blog.list': ok(blog([post({ coverUrl: 'https://lh3.googleusercontent.com/d/abc=w1000', coverAlt: 'A pie' }), post({ postId: 'p2', title: 'Sourdough notes' })])) });
+    renderAt('/admin');
+    const withCover = await screen.findByRole('link', { name: 'Flaky pie crust' });
+    expect(within(withCover).getByRole('img', { name: 'A pie' })).toHaveAttribute('src', 'https://lh3.googleusercontent.com/d/abc=w200');
+    const without = screen.getByRole('link', { name: 'Sourdough notes' });
+    expect(within(without).queryByRole('img')).not.toBeInTheDocument();
+    expect(without.querySelector('[data-stand-in="post"]')).not.toBeNull();
+  });
+
+  it('filters posts by category, including posts with no category (BLOG-18)', async () => {
+    const tips: BlogCategoryRecord = { ...category, blogCategoryId: 'c2', name: 'Tips', slug: 'tips', sort: 2 };
+    stubShop({ 'blog.list': ok(blog([post(), post({ postId: 'p2', title: 'Sourdough notes', blogCategoryId: '' })], [category, tips])) });
+    renderAt('/admin');
+    const filter = await screen.findByRole('combobox', { name: 'Category' });
+    expect(within(filter).getAllByRole('option').map((option) => option.textContent)).toEqual(['All categories', 'Recipes', 'Tips', 'No category']);
+    await userEvent.selectOptions(filter, 'Recipes');
+    expect(screen.getByRole('link', { name: 'Flaky pie crust' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Sourdough notes' })).not.toBeInTheDocument();
+    await userEvent.selectOptions(filter, 'No category');
+    expect(screen.getByRole('link', { name: 'Sourdough notes' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Flaky pie crust' })).not.toBeInTheDocument();
+    await userEvent.selectOptions(filter, 'Tips');
+    expect(screen.getByText('No posts in this category yet.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show all posts' }));
+    expect(filter).toHaveValue('');
+    expect(screen.getByRole('link', { name: 'Sourdough notes' })).toBeInTheDocument();
   });
 
   it('says what to do when there are no posts, and when the list can’t load', async () => {

@@ -1,5 +1,12 @@
 # Changelog
 
+## Blog Posts list: cover photos, category filter and New post (BLOG-18)
+
+- **Each post on Posts shows its cover photo** on the left, like the goods in a drop's list. A post without a cover shows a soft colored square with an article icon.
+- **Filter posts by category.** Use **Category** at the top: **All categories**, one of your categories, or **No category** (shown when a post has none). When a category has no posts yet, **Show all posts** brings the full list back.
+- **New post** (it was Write a post) now sits on the right of the Posts title, like **New drop** on Drops.
+- No shop script update needed.
+
 ## Shop script update (0.118.0): category pages, category cards and Read more (BLOG-17)
 
 - **Each blog category can have a cover photo, three icons and a heading background.** Open **Categories**, tap a category and add a **Cover photo**, turn on **Show icons** and pick three, and choose **Heading background**: **Page background** (the usual) or **Dark accent** (a deep shade of your accent color with light words, in light and dark mode).

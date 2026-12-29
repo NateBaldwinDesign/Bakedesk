@@ -1,4 +1,5 @@
-.goodCard {
+/* A card with a photo on the left that fills the card's height and content on the right (drop goods, blog posts). */
+.card {
   display: grid;
   grid-template-columns: clamp(4rem, 20%, 8rem) minmax(0, 1fr);
 }
@@ -14,6 +15,6 @@
   height: 100%;
 }
 
-.goodSettings {
+.content {
   min-width: 0;
 }

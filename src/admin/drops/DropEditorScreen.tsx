@@ -36,7 +36,7 @@ import { DrivePhoto } from '../../components/DrivePhoto';
 import { GoodPhotoStandIn } from '../../components/GoodPhotoStandIn';
 import { PHOTO_WIDTH, photoAtWidth } from '../../logic/drive';
 import { goodIconKind } from '../../logic/goodIcon';
-import classes from './DropEditorScreen.module.css';
+import classes from '../../components/PhotoCard.module.css';
 
 const DropColorChoices = lazy(async () => ({ default: (await import('./DropColorChoices')).DropColorChoices }));
 
@@ -264,7 +264,7 @@ function DropForm({
           {form.values.items.map((item, index) => {
             const good = goodsById.get(item.goodId);
             return (
-              <Card key={item.goodId} p={0} className={classes.goodCard}>
+              <Card key={item.goodId} p={0} className={classes.card}>
                 <Box className={classes.photo}>
                   {good?.imageUrl ? (
                     <DrivePhoto
@@ -278,7 +278,7 @@ function DropForm({
                     <GoodPhotoStandIn kind={goodIconKind('', good?.name ?? '', good?.kind === 'box')} className={classes.photoFill} />
                   )}
                 </Box>
-                <Stack gap="xs" p="md" className={classes.goodSettings}>
+                <Stack gap="xs" p="md" className={classes.content}>
                   <Group justify="space-between" wrap="nowrap">
                     <Text fw={600} style={wrap}>
                       {good?.name ?? 'A good that was removed'}
