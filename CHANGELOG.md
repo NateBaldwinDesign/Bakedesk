@@ -1,5 +1,10 @@
 # Changelog
 
+## Card photos sit flush with the top edge (CARD-01)
+
+- Card photos now reach the card's top edge everywhere, with no strip of card color above them: blog category cards, post cards, goods cards on the shop, and goods cards in your admin.
+- No shop script update needed.
+
 ## Blog front page section headings (BLOG-19b)
 
 - The two sections under the blog's hero now read **Browse by interest / Categories** and **See what's new / Latest posts** (small script line, then the heading).

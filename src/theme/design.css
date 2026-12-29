@@ -47,3 +47,18 @@
     --mantine-h5-font-size: 1rem;
   }
 }
+
+/*
+ * Mantine pulls a card's first and last Card.Section flush to the card's edges only when the section is a direct
+ * child of the Card. A section returned by a helper component (category cards, admin goods cards) misses that, and
+ * left a strip of card above the photo. This applies the same flush edges to every card section.
+ */
+.mantine-Card-root[data-orientation='vertical'] > .mantine-Card-section:not([data-orientation]):first-child {
+  margin-top: calc(var(--card-padding) * -1);
+  border-top: none;
+}
+
+.mantine-Card-root[data-orientation='vertical'] > .mantine-Card-section:not([data-orientation]):last-child {
+  margin-bottom: calc(var(--card-padding) * -1);
+  border-bottom: none;
+}

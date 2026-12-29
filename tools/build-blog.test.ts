@@ -395,6 +395,17 @@ describe('renderBlogPages: category cards, latest posts and category pages (BLOG
     expect(html.match(/>Read more</g)).toHaveLength(6);
   });
 
+  it('lets the shared card rule pull a category card picture flush to the top edge', async () => {
+    const { JSDOM } = await import('jsdom');
+    const css = await readFile(join(process.cwd(), 'src/theme/design.css'), 'utf8');
+    const selector = css.match(/(\.mantine-Card-root[^{]*:first-child)\s*\{/)?.[1] ?? '';
+    expect(selector).not.toBe('');
+    const html = pages({ author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, categories: [recipes, garden], posts }).get('blog/index.html') ?? '';
+    const document = new JSDOM(html).window.document;
+    const pictures = [...document.querySelectorAll(selector)].map((section) => section.closest('a')?.getAttribute('href'));
+    expect(pictures).toEqual(expect.arrayContaining(['/blog/category/recipes/', '/blog/category/garden/']));
+  });
+
   it('shows just the latest posts when no category has posts, and the waiting message with no posts', () => {
     const latest = pages({ author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, categories: [empty], posts: [post('only', '')] }).get('blog/index.html') ?? '';
     expect(latest).not.toContain('Browse by interest');
