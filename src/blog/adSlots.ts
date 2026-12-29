@@ -90,3 +90,13 @@ export function placeAds(body: string, ads: BlogAds | null): { html: string; cou
   });
   return { html, count };
 }
+
+/**
+ * The blog admin's preview (PREVIEW-01): each reserved space becomes a labelled empty box where an ad would sit, so the
+ * baker sees the layout without loading Google. `show` false (a post with No ads) removes them, as the build does.
+ */
+export function previewAdSpaces(body: string, show: boolean): string {
+  return body.replace(AD_SLOT_MARKER, (_marker, number: string) =>
+    show ? `<aside data-ad-space="${number}" aria-label="Ad space"><p data-ad-label="">Ad space</p><div data-ad-box=""></div></aside>` : '',
+  );
+}

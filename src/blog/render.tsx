@@ -13,7 +13,10 @@ import type { PostRecipe } from '../logic/postRecipe';
 import type { StorefrontData } from '../logic/storefrontContracts';
 import { ShopThemeProvider } from '../theme/ShopThemeProvider';
 import { BLOG_HEADER_DATA_ID, BLOG_HEADER_ID, BlogHeader, type BlogMenu } from './BlogHeader';
-import { farmstandHasPage, sitePages, storyHref, type MenuLink } from '../siteMenu';
+import { storyHref } from '../siteMenu';
+import { blogMenu, type BlogPlace } from './blogMenu';
+
+export { blogMenu, type BlogPlace };
 import {
   BLOG_ABOUT_PATH,
   BLOG_PRIVACY_PATH,
@@ -73,35 +76,6 @@ function renderHeader(data: StorefrontData, menu: BlogMenu): string {
   );
   const json = scriptJson({ shop: data.shop, menu, theme: data.theme });
   return `<div id="${BLOG_HEADER_ID}" style="display: contents">${header}</div>\n<script type="application/json" id="${BLOG_HEADER_DATA_ID}">${json}</script>`;
-}
-
-/** Where a blog page is, for its menu: the front page, a category's page, a post in a category, or a Page. */
-export interface BlogPlace {
-  front?: boolean;
-  category?: string;
-  inCategory?: string;
-  page?: string;
-}
-
-/**
- * The blog's site menu (NAV-01): its categories with posts, then the site's Pages, ending with the blog's Pages that
- * show in the menu (PAGES-01); a Page you're reading is marked instead of Blog. Farmstand shows only when a drop was open
- * as the blog was built; the blog isn't rebuilt when a drop opens or ends, so a stale link at worst lands on the shop.
- */
-export function blogMenu(data: StorefrontData, index: BlogIndex, shopUrl: string, place: BlogPlace): BlogMenu {
-  const pages = sitePages({
-    shopOrigin: shopUrl.replace(/\/$/, ''),
-    blog: '/blog/',
-    farmstand: farmstandHasPage(data),
-    menuPages: index.pages.filter((page) => page.showInMenu),
-    ...(place.page === undefined ? { current: { key: 'blog' as const, exact: place.front === true } } : { currentPage: place.page }),
-  });
-  const categories = usedCategories(index).map((category): MenuLink => {
-    const link = { label: category.name, href: categoryHref(category.slug) };
-    if (category.slug === place.category) return { ...link, current: 'page' };
-    return category.slug === place.inCategory ? { ...link, current: 'true' } : link;
-  });
-  return { pages, categories };
 }
 
 /** JSON that is safe inside a script tag: no `<` can close it early. */

@@ -1,5 +1,11 @@
 # Changelog
 
+## Preview a post before you publish it (PREVIEW-01)
+
+- **New Preview button in the post editor.** It shows your post full screen, exactly as readers will see it, including changes you haven't saved yet.
+- **Ad spaces show as empty boxes labelled "Ad space"**, so you can see where ads will go once they're on. Posts with No ads show none.
+- **Nothing is published or saved by previewing,** and search engines never see it. Links in the preview are switched off; tap **Back to editing** to carry on.
+
 ## Blog saves keep going when you leave the page (SAVE-APP-01)
 
 - **Publishing, switching to draft and other saves in the blog admin now finish even if you move to another screen.** The header shows "Saving…" until they're done, and you still see the "saved" message.

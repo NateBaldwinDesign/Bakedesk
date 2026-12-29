@@ -845,7 +845,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 | `@mantine/core`, `@mantine/hooks`, `@mantine/form`, `@mantine/dates`, `@mantine/notifications`, `@mantine/modals`, `@mantine/store` | UI layer (D-003) |
 | `dayjs` | Required by `@mantine/dates`; used only in `src/components/dates/` |
 | `zod` | Request and response validation, shared with Apps Script |
-| `dompurify` | Cleans the recipe Doc HTML before `RecipePreview` shows it; loaded only when a preview opens (P3-T01 part 3, D-044) |
+| `dompurify` | Cleans the recipe Doc HTML before `RecipePreview` shows it, and a post's writing in the blog build and the blog admin's post preview; loaded only when a preview opens (P3-T01 part 3, D-044, D-260) |
 | `@fontsource/caladea` | Self-hosted Caladea heading font, OFL-1.1, bold Latin file only (UI-L01, D-071) |
 | `@fontsource-variable/source-sans-3` | Self-hosted Source Sans 3 body font, OFL-1.1, Latin variable file only (UI-L01, D-071) |
 | `@fontsource-variable/fraunces` | Self-hosted Fraunces storefront display font, OFL-1.1, soft Latin variable file only (SF-C2-01, D-150) |
@@ -2281,3 +2281,14 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 ## D-258: Wait for a just-updated file before reloading (LOAD-02)
 - **Why:** right after a deploy, a page could load before all of its new files reached every Cloudflare server. The one quick reload (D-248) could fail the same way, leaving "Something went wrong".
 - **Decision:** `refreshAppFile` tries the missing file again after 1, 2, 4 and 8 seconds until a real script or style file comes back (not a page), then reloads. When the browser doesn't name the file (Safari), it waits 3 seconds before reloading. No new package or service.
+
+## D-259: The shop and the blog get separate menus, by audience (NAV-03, planned)
+- **Why:** the owner: the shop and blog menus "need to be completely separate. There's too much potential inconsistency or requirements for UX changes that I do not want to unify between them." The bakery and farmstand serve **local** customers; the blog serves a **national or global** audience who can't order from a drop or visit the farmstand.
+- **Decision:** replaces the one shared site menu of NAV-01 (D-241) once NAV-03 is built. The shop, drop and farmstand pages keep a one-page menu of section jumps, ending with one Blog link marked as going to another site. The blog gets a page-to-page menu: Home, its categories and Our story. Links to the farmstand and drops move to the blog footer (to confirm). What the blog sells to far-away readers (a shipping shop, the Amazon storefront) is still open.
+- **Not built yet:** open questions are on the NAV-03 card in `docs/BACKLOG.md`.
+
+## D-260: Preview a post in the blog admin without a site build (PREVIEW-01)
+- **Why:** the owner wanted to see an unpublished post as it will look "without triggering a full site build … no static HTML, no indexing".
+- **Decision:** the post editor's Preview opens a full-screen view inside the blog admin, built from the form's unsaved values with the blog's own header and post page. The writing goes through DOMPurify and the same steps the build uses (`src/blog/postBody.ts`, now shared by `tools/blogContent.ts` and the preview), then is set as HTML. This is the second place allowed to set HTML (after `RecipePreview`; AGENTS.md, ESLint), and only the signed-in baker sees it, showing their own writing. The dompurify package is now used by the blog build and this preview as well. Ad spaces show as labelled empty boxes; no Google ad code loads. Links are switched off so the baker stays in the editor. Posts only; pages have no preview. The preview loads only when opened, so the blog admin's first load is unchanged.
+- **Not chosen:** a private web address that renders drafts (it would need the draft to leave the admin, and could be shared or found), or building a hidden static page (needs a site build, which is what the owner wanted to avoid).
+

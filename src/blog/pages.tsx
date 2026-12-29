@@ -364,9 +364,11 @@ export interface BlogPostPageProps {
   headings: readonly PostHeading[];
   /** The post's recipe card, when it has one (BLOG-24). */
   recipe?: PostRecipe | null;
+  /** The writing itself, for the blog admin's preview (PREVIEW-01). The build leaves it out and puts the HTML in after. */
+  body?: ReactNode;
 }
 
-export function BlogPostPage({ site, index, post, url, headings, recipe = null }: BlogPostPageProps) {
+export function BlogPostPage({ site, index, post, url, headings, recipe = null, body = POST_BODY_MARKER }: BlogPostPageProps) {
   const category = index.categories.find((item) => item.slug === post.categorySlug);
   const more = keepReading(index, post);
   const author = postAuthor(index.author, site.data.shop);
@@ -403,7 +405,7 @@ export function BlogPostPage({ site, index, post, url, headings, recipe = null }
             <Contents headings={headings} />
             <Typography>
               <div className={blog.postBody} data-post-body="">
-                {POST_BODY_MARKER}
+                {body}
               </div>
             </Typography>
             {recipe && <RecipeCard recipe={recipe} />}

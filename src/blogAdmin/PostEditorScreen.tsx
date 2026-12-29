@@ -7,7 +7,7 @@ import { lazy, Suspense, useEffect, useState, type ChangeEvent } from 'react';
 import { Alert, Button, Checkbox, Group, Select, Skeleton, Stack, Text, TextInput, Textarea } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useQueryClient } from '@tanstack/react-query';
-import { IconAlertTriangle, IconChevronLeft, IconExternalLink } from '@tabler/icons-react';
+import { IconAlertTriangle, IconChevronLeft, IconExternalLink, IconEye } from '@tabler/icons-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { AFTER_SAVE, EditPage } from '../components/EditPage';
 import { BakeryLoader } from '../components/BakeryLoader';
@@ -44,6 +44,7 @@ import { PostCover } from './PostCover';
 import { PostRecipeFields } from './PostRecipeFields';
 
 const PostBodyEditor = lazy(() => import('./PostBodyEditor'));
+const PostPreview = lazy(() => import('./PostPreview'));
 const wrap = { overflowWrap: 'anywhere' } as const;
 
 export function BackToPosts({ kind = 'post' }: { kind?: PostKind }) {
@@ -114,6 +115,7 @@ function PostForm({ shopId, data, saved, kind }: { shopId: string; data: BlogLis
   const queryClient = useQueryClient();
   const online = useOnline();
   const [coverMissed, setCoverMissed] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
   const isPage = kind === 'page';
   const noun = isPage ? 'page' : 'post';
   // Our story's web address never changes, so the Read our full story button and menu always find it (PAGES-01).
@@ -204,10 +206,23 @@ function PostForm({ shopId, data, saved, kind }: { shopId: string; data: BlogLis
                 ? `Scheduled for ${scheduledWhen(saved.publishAt, timezone)}. Only you can see it until then.`
                 : 'A draft. Only you can see it until you publish it.'}
           </Text>
-          {published && (
-            <Button component="a" href={postPagePath(saved.slug)} target="_blank" rel="noopener" variant="light" size="compact-sm" rightSection={<IconExternalLink aria-hidden size={16} />}>
-              {`View ${noun}`}
-            </Button>
+          <Group gap="xs">
+            {/* PREVIEW-01: posts only, from what's typed now, saved or not. */}
+            {!isPage && (
+              <Button variant="light" size="compact-sm" leftSection={<IconEye aria-hidden size={16} />} onClick={() => setPreviewing(true)}>
+                Preview
+              </Button>
+            )}
+            {published && (
+              <Button component="a" href={postPagePath(saved.slug)} target="_blank" rel="noopener" variant="light" size="compact-sm" rightSection={<IconExternalLink aria-hidden size={16} />}>
+                {`View ${noun}`}
+              </Button>
+            )}
+          </Group>
+          {previewing && (
+            <Suspense fallback={null}>
+              <PostPreview shopId={shopId} values={form.values} saved={saved} list={data} timezone={timezone} onClose={() => setPreviewing(false)} />
+            </Suspense>
           )}
         </Group>
       }

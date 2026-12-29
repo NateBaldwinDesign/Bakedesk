@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AD_RULES, adSlotHtml, adSlotPositions, placeAds, type PostBlock } from './adSlots';
+import { AD_RULES, adSlotHtml, adSlotPositions, placeAds, previewAdSpaces, type PostBlock } from './adSlots';
 
 const p = (text: number): PostBlock => ({ tag: 'p', text });
 
@@ -50,5 +50,20 @@ describe('placeAds (BLOG-23)', () => {
     expect(html).toContain('data-ad-layout="in-article" data-ad-format="fluid"');
     expect(html).toContain('<aside data-ad-space="1" aria-label="Advertisement">');
     expect(html).not.toContain('hidden');
+  });
+});
+
+describe('previewAdSpaces (PREVIEW-01)', () => {
+  const body = `<p>One.</p>${adSlotHtml(1)}<p>Two.</p><aside data-ad-slot="2" hidden="" aria-hidden="true"></aside>`;
+
+  it('turns each reserved space into a labelled empty box, with no Google code', () => {
+    const html = previewAdSpaces(body, true);
+    expect(html.match(/<p data-ad-label="">Ad space<\/p>/g)).toHaveLength(2);
+    expect(html).not.toMatch(/adsbygoogle|<script/);
+    expect(html).not.toMatch(/data-ad-slot/);
+  });
+
+  it('removes the spaces on a post with No ads', () => {
+    expect(previewAdSpaces(body, false)).toBe('<p>One.</p><p>Two.</p>');
   });
 });

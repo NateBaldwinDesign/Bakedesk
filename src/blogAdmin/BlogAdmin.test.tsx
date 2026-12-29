@@ -8,6 +8,8 @@ import { fail, ok, sentRequests, SESSION_TOKEN, stubShop, type FakeReply } from 
 import { NO_BLOG_HOME, type BlogCategoryRecord, type BlogListData, type PostRecord } from '../logic/blogContracts';
 import type { BlogAds } from '../logic/blogAds';
 import { DEFAULT_HERO_ICONS } from '../logic/heroIcons';
+import type { StorefrontData } from '../logic/storefrontContracts';
+import { DEFAULT_SHOP_THEME } from '../theme/generated/defaultTheme';
 import { saveSessionToken } from '../admin/auth/session';
 import { AdsScreen } from './AdsScreen';
 import { AuthorScreen } from './AuthorScreen';
@@ -778,5 +780,74 @@ describe('Saves that keep going (SAVE-APP-01)', () => {
     save.answer(fail('CONFLICT', 'Another post already uses that web address.'));
     expect(await screen.findByText('Couldn’t save “Flaky pie crust notes”')).toBeInTheDocument();
     expect(screen.getByText('Another post already uses that web address.')).toBeInTheDocument();
+  });
+});
+
+describe('Post preview (PREVIEW-01)', () => {
+  const shopData = (): StorefrontData => ({
+    shop: {
+      name: 'Crumb & Co', headerNameOn: true, tagline: '', heroEyebrow: '', heroText: '', showLeadTime: true, showHandoff: true, location: '', heroLogoShape: null,
+      ctaOn: true, reviewsOn: false, ctaTitle: '', ctaText: '', ctaButton: '', announcement: '', paused: false, currency: 'USD', logoUrl: '', coverUrl: '',
+      aboutText: '', aboutImageUrl: '', policiesText: '', contactEmail: '', contactPhone: '', socialLinks: [], businessDetails: '',
+      sections: { upcomingDrop: true, featured: true, menu: true, about: true, gallery: true, policies: true, faq: true },
+    },
+    theme: DEFAULT_SHOP_THEME, categories: [], goods: [], tags: [], faq: [], blogPages: [], gallery: [], reviews: [], farmstand: null,
+    ordering: {
+      today: '2026-11-30', rules: { paused: false, leadTimeDays: 0, maxOrdersPerDay: null, bookingHorizonMonths: 3, blockedDates: [] }, booked: [], questions: [],
+      pickupAddress: '', deliveryOn: false, termsText: '', termsRequired: false, requestsOn: true,
+    },
+  });
+  const long = `<p>${'Flour water salt. '.repeat(60)}</p>`;
+
+  it.each(['light', 'dark'] as const)('shows the unsaved post full screen with ad spaces, and keeps the edits on the way back (%s mode)', async (colorScheme) => {
+    stubShop({ 'blog.list': ok(blog([post({ body: long + long })])), 'storefront.get': ok(shopData()), 'blog.recipeGoods': ok({ goods: [] }) });
+    renderAt('/admin/post?id=p1', { colorScheme, accent: '#2255aa' });
+    const title = await screen.findByRole('textbox', { name: 'Title' });
+    await userEvent.clear(title);
+    await userEvent.type(title, 'Rye bread, unsaved');
+    await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Preview' });
+    expect(await within(dialog).findByRole('heading', { level: 1, name: 'Rye bread, unsaved' })).toBeInTheDocument();
+    expect(within(dialog).getAllByText('Ad space').length).toBeGreaterThan(0);
+    expect(within(dialog).getByText(/Only you can see this. Links are off, and ad spaces show/)).toBeInTheDocument();
+    expect(dialog.querySelector('script, ins')).toBeNull();
+    // Links go nowhere, so the baker stays in the editor.
+    const link = within(dialog).getAllByRole('link')[0]!;
+    expect(fireEvent.click(link)).toBe(false);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Back to editing' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Preview' })).not.toBeInTheDocument());
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Rye bread, unsaved');
+  });
+
+  it('cleans the writing, and leaves the ad spaces out of a post with No ads', async () => {
+    const ads: BlogAds = { on: true, publisherId: 'ca-pub-1234567890123456', slotId: '9876543210' };
+    stubShop({
+      'blog.list': ok(blog([post({ body: `${long}<script>alert(1)</script><img src="x" onerror="alert(1)">${long}`, noAds: true })], [category], '', false, ads)),
+      'storefront.get': ok(shopData()),
+      'blog.recipeGoods': ok({ goods: [] }),
+    });
+    renderAt('/admin/post?id=p1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Preview' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Preview' });
+    await within(dialog).findByRole('heading', { level: 1, name: 'Flaky pie crust' });
+    expect(within(dialog).queryByText('Ad space')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Only you can see this. Links are off.')).toBeInTheDocument();
+    expect(dialog.querySelector('script')).toBeNull();
+    expect(dialog.querySelector('[onerror]')).toBeNull();
+  });
+
+  it('says when the preview can’t load, with Try again', async () => {
+    stubShop({ 'blog.list': ok(blog()), 'storefront.get': fail('INTERNAL', 'Boom'), 'blog.recipeGoods': ok({ goods: [] }) });
+    renderAt('/admin/post?id=p1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Preview' }));
+    expect(await screen.findByText('Couldn’t load the preview', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('isn’t offered for pages', async () => {
+    stubShop({ 'blog.list': ok(blog([post()], [category], '', false, null, [post({ postId: 'g1', kind: 'page', slug: 'our-story', title: 'Our story' })])) });
+    renderAt('/admin/page?id=g1');
+    expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue('Our story');
+    expect(screen.queryByRole('button', { name: 'Preview' })).not.toBeInTheDocument();
   });
 });

@@ -26,7 +26,6 @@ import {
   postSavePayload,
   type BlogAuthor,
   type BlogCategoryRecord,
-  type BlogFeatured,
   type BlogHome,
   type BlogHomeButton,
   type BlogHeadingStyle,
@@ -34,18 +33,14 @@ import {
   type BlogIndex,
   type BlogListData,
   type BlogPhotoData,
-  type PageSummary,
   type PostRecord,
-  type PublicBlogFeatured,
   type PublicPost,
 } from '../../src/logic/blogContracts';
-import { adsActive, blogAdsSavePayload, isAdSlotId, isPublisherId, NO_BLOG_ADS, type BlogAds } from '../../src/logic/blogAds';
-import { dateInTimezone } from '../../src/logic/availability';
+import { adsActive, blogAdsSavePayload, type BlogAds } from '../../src/logic/blogAds';
 import { instantIn } from '../../src/logic/farmstand';
 import type { BlogPageLink, LatestPost } from '../../src/logic/storefrontContracts';
 import { photoUrlFor } from '../../src/logic/drive';
 import { HERO_ICON_NAMES } from '../../src/logic/heroIcons';
-import { postSummary } from '../../src/logic/postText';
 import type { SiteUpdate } from '../../src/logic/siteDeploy';
 import { boolCell, intCell, textCell } from '../../src/logic/sheetCells';
 import { missingColumns, TABS } from '../../src/logic/schema';
@@ -56,14 +51,11 @@ import { appendRow, logLine, logSkipped, newId, parsePayload, readTable, updateR
 import { shopFolder } from './DriveFolders';
 import { recipeCards } from './BlogRecipes';
 import { readGoods } from './Goods';
+import { blogIndex, publicAds } from '../../src/logic/blogIndex';
+
+export { blogIndex };
 
 const stamp = (env: ShopEnv) => env.now().toISOString();
-
-/** The shop-time day of a saved time, or blank when there isn't a usable one. */
-function localDay(at: string, timezone: string): string {
-  const time = new Date(at);
-  return at && !Number.isNaN(time.getTime()) ? dateInTimezone(time, timezone) : '';
-}
 
 /** The categories setup adds the first time it makes the tab (owner's choice, 2026-12-28). */
 export const STARTER_BLOG_CATEGORIES = ['Homesteading', 'Recipes'] as const;
@@ -219,13 +211,6 @@ function readAds(env: ShopEnv): BlogAds {
     slotId: (settings.blog_ads_slot_id ?? '').trim(),
   };
 }
-
-/** What a post page shows for ads: only valid IDs ever reach the public copy, so a hand edit in the Sheet can't break a page. */
-const publicAds = (ads: BlogAds): BlogAds => ({
-  on: ads.on,
-  publisherId: isPublisherId(ads.publisherId) ? ads.publisherId : '',
-  slotId: isAdSlotId(ads.slotId) ? ads.slotId : '',
-});
 
 /**
  * `blog.saveAds` (BLOG-23, D-251). The site rebuilds when readers would see the change: ads turning on or off, a new
@@ -703,88 +688,6 @@ function startSiteDeploy(env: ShopEnv): SiteUpdate {
     env.logError(`Starting the blog update failed: ${error instanceof Error ? error.message : String(error)}`);
     return 'failed';
   }
-}
-
-/** The Featured story for readers: only while its post is published, by the post's address name (BLOG-27). */
-function publicFeatured(posts: readonly PostRecord[], featured: BlogFeatured | undefined): PublicBlogFeatured | null {
-  const post = featured?.postId ? posts.find((p) => p.postId === featured.postId && p.status === 'published' && !isPage(p)) : undefined;
-  if (!featured || !post) return null;
-  return { slug: post.slug, eyebrow: featured.eyebrow, heading: featured.heading || DEFAULT_FEATURED_HEADING, text: featured.text };
-}
-
-/** The public list: published posts newest first, with only what readers see. */
-export function blogIndex(
-  posts: readonly PostRecord[],
-  categories: readonly BlogCategoryRecord[],
-  timezone: string,
-  author: Pick<BlogAuthor, 'text' | 'imageUrl'> = { text: '', imageUrl: '' },
-  home?: BlogHome,
-  ads?: BlogAds,
-): BlogIndex {
-  const slugOf = new Map(categories.map((c) => [c.blogCategoryId, c.slug]));
-  return {
-    author: { text: author.text, imageUrl: author.imageUrl },
-    home: {
-      eyebrow: home?.eyebrow ?? '',
-      heading: home?.heading || DEFAULT_BLOG_HOME_HEADING,
-      text: home?.text ?? '',
-      imageUrl: home?.imageUrl ?? '',
-      icons: [...(home?.icons ?? [])],
-      // Readers get a category's address name; a button whose category is gone, or that has no words, is left out.
-      buttons: (home?.buttons ?? []).flatMap(({ label, destination, blogCategoryId, url }) => {
-        const categorySlug = destination === 'category' ? slugOf.get(blogCategoryId) : '';
-        if (!label || categorySlug === undefined) return [];
-        return [{ label, destination, categorySlug, url: destination === 'web' ? url : '' }];
-      }),
-      featured: publicFeatured(posts, home?.featured),
-    },
-    ads: publicAds(ads ?? NO_BLOG_ADS),
-    categories: categories.map((c) => ({
-      slug: c.slug,
-      name: c.name,
-      description: c.description,
-      coverUrl: photoUrlFor(c.coverFileId),
-      icons: [...c.icons],
-      headingStyle: c.headingStyle,
-      invitation: c.invitation,
-    })),
-    pages: publicPages(posts),
-    posts: posts
-      .filter((p) => p.status === 'published' && !isPage(p))
-      .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
-      .map((p) => ({
-        slug: p.slug,
-        title: p.title,
-        excerpt: p.excerpt,
-        summary: postSummary(p.body),
-        categorySlug: slugOf.get(p.blogCategoryId) ?? '',
-        coverUrl: photoUrlFor(p.coverFileId),
-        coverAlt: p.coverAlt,
-        disclosure: p.disclosure,
-        noAds: p.noAds,
-        publishedAt: p.publishedAt,
-        publishedOn: localDay(p.publishedAt, timezone),
-        updatedAt: p.updatedAt,
-      })),
-  };
-}
-
-/** Published pages for readers, first published first, so the menu keeps its order (PAGES-01). */
-function publicPages(posts: readonly PostRecord[]): PageSummary[] {
-  return posts
-    .filter((p) => p.status === 'published' && isPage(p))
-    .sort((a, b) => a.publishedAt.localeCompare(b.publishedAt))
-    .map((p) => ({
-      slug: p.slug,
-      title: p.title,
-      excerpt: p.excerpt,
-      summary: postSummary(p.body),
-      coverUrl: photoUrlFor(p.coverFileId),
-      coverAlt: p.coverAlt,
-      noAds: p.noAds,
-      showInMenu: p.showInMenu,
-      updatedAt: p.updatedAt,
-    }));
 }
 
 /** How many of the newest posts the landing page shows (BLOG-03). */

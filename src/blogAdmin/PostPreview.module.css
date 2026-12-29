@@ -1,0 +1,36 @@
+/*
+ * The post preview (PREVIEW-01): the bar stays put and the post scrolls under it, so the blog's own sticky header sticks
+ * below the bar rather than behind it.
+ */
+.content {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.bar {
+  flex: none;
+  padding-top: calc(var(--mantine-spacing-sm) + env(safe-area-inset-top));
+  padding-inline: calc(var(--mantine-spacing-md) + env(safe-area-inset-left)) calc(var(--mantine-spacing-md) + env(safe-area-inset-right));
+  border-bottom: 1px solid var(--bd-color-border);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* The writing's own box takes no space, so the blog's styles fall on the writing as they do on the real page. */
+.writing {
+  display: contents;
+}
+
+/* Where an ad would go: an empty box the size the blog holds for one, with its label. */
+.writing [data-ad-box] {
+  min-height: 280px;
+  border: 1px dashed var(--bd-color-border);
+  border-radius: var(--mantine-radius-md);
+}

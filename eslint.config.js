@@ -50,7 +50,7 @@ function restrictedGlobals({ storage = false, network = false, google = false } 
 
 const HTML_RULE = {
   selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
-  message: 'Only RecipePreview may set HTML, after DOMPurify (Section 0, rule 9).',
+  message: 'Only RecipePreview and PostPreview may set HTML, after DOMPurify (Section 0, rule 9; D-260).',
 };
 const COLOR_SYNTAX_RULES = [
   {
@@ -111,7 +111,7 @@ export default tseslint.config(
   { files: ['src/api/publishedMenuLive.ts'], rules: { 'no-restricted-imports': restrictedImports({ api: true, firebase: true }) } },
   { files: ['src/storefront/**', 'src/invoice/**', 'src/blog/**'], rules: { 'no-restricted-imports': restrictedImports({ publicPage: true }) } },
   { files: ['src/admin/**/*.tsx', 'src/blogAdmin/**/*.tsx'], ignores: ['**/*.test.tsx'], rules: { 'no-restricted-syntax': restrictedSyntax({ saveButton: true }) } },
-  { files: ['src/admin/goods/RecipePreview.tsx'], rules: { 'no-restricted-syntax': restrictedSyntax({ html: true, saveButton: true }) } },
+  { files: ['src/admin/goods/RecipePreview.tsx', 'src/blogAdmin/PostPreview.tsx'], rules: { 'no-restricted-syntax': restrictedSyntax({ html: true, saveButton: true }) } },
   { files: ['src/theme/ShopThemeProvider.tsx'], rules: { 'no-restricted-imports': restrictedImports({ mantineProvider: true }) } },
   { files: ['src/components/dates/**'], rules: { 'no-restricted-imports': restrictedImports({ dayjs: true }) } },
   { files: ['src/storage.ts'], rules: restrictedGlobals({ storage: true }) },
