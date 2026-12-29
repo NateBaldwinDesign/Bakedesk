@@ -1,6 +1,6 @@
-import { Badge, Box, Button, Group, Stack, Text } from '@mantine/core';
+import { Badge, Box, Card, Group, Stack, Text } from '@mantine/core';
 import { Link } from 'react-router';
-import { IconBuildingStore, IconMapPin } from '@tabler/icons-react';
+import { IconArrowRight, IconBuildingStore, IconMapPin } from '@tabler/icons-react';
 import {
   clockLabel,
   farmstandItemNote,
@@ -17,6 +17,8 @@ import { filterMenu, goodsFilterOptions, menuSections, validGoodsFilter } from '
 import { useGoodsFilter } from './useGoodsFilter';
 import { GoodsSearchFilters } from '../components/GoodsSearchFilters';
 import classes from './Storefront.module.css';
+import small from './SmallGoodCard.module.css';
+import { SmallGoodCard } from './SmallGoodCard';
 
 const NOTE_TONE: Record<FarmstandNote['kind'], 'error' | 'warning' | 'info'> = {
   soldOut: 'error',
@@ -85,8 +87,8 @@ function FarmstandCard({ item, categories }: { item: FarmstandItem; categories: 
   );
 }
 
-/** How many farmstand goods the open drop's page shows before See the farmstand (FS-DROP-01). */
-export const FARMSTAND_PREVIEW_COUNT = 4;
+/** How many farmstand goods the open drop's page shows beside View all farmstand items (FS-DROP-01). */
+export const FARMSTAND_PREVIEW_COUNT = 3;
 
 /** The first few farmstand goods, ones still for sale first. */
 export function farmstandPreviewItems(items: readonly FarmstandItem[], count = FARMSTAND_PREVIEW_COUNT): FarmstandItem[] {
@@ -97,7 +99,8 @@ export function farmstandPreviewItems(items: readonly FarmstandItem[], count = F
 
 /**
  * While a drop is open the farmstand has its own page (SITE-01); the drop's page keeps a short farmstand section in
- * its place: whether it's open, a few of its goods and the way to the rest (FS-DROP-01).
+ * its place: whether it's open, three goods on small cards (so they don't compete with the drop's) and a filled
+ * View all farmstand items card in the fourth spot (FS-DROP-01).
  */
 export function FarmstandPreview({
   farmstand,
@@ -112,22 +115,32 @@ export function FarmstandPreview({
   categories: StorefrontData['categories'];
   to?: string;
 }) {
+  const goodLink = useGoodLink();
   const items = farmstandPreviewItems(farmstand.items);
   return (
     <>
       <FarmstandStatus farmstand={farmstand} open={open} notice={notice} />
-      {items.length > 0 && (
-        <Box className={classes.goodGrid} mt="xs">
-          {items.map((item) => (
-            <FarmstandCard key={item.good.goodId} item={item} categories={categories} />
-          ))}
-        </Box>
-      )}
-      <Group>
-        <Button component={Link} to={to} variant="light">
-          {farmstand.items.length > items.length ? `See all ${farmstand.items.length} at the farmstand` : 'See the farmstand'}
-        </Button>
-      </Group>
+      <Box className={small.grid} mt="xs">
+        {items.map((item) => {
+          const note = farmstandItemNote(item);
+          return (
+            <SmallGoodCard
+              key={item.good.goodId}
+              good={item.good}
+              iconKind={iconKindOf(item.good, categories)}
+              to={goodLink(item.good.goodId, undefined, true)}
+              note={note && { label: note.label, tone: NOTE_TONE[note.kind] }}
+              soldOut={note?.kind === 'soldOut'}
+            />
+          );
+        })}
+        <Card component={Link} to={to} radius="md" className={small.viewAll}>
+          <Text fw={600} className={classes.wrap}>
+            View all farmstand items
+          </Text>
+          <IconArrowRight size={22} aria-hidden="true" />
+        </Card>
+      </Box>
     </>
   );
 }

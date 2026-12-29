@@ -1,5 +1,17 @@
 # Changelog
 
+## The farmstand page during a drop starts with the farmstand (FS-PAGE-01)
+
+- **While a drop is open, the farmstand page no longer has the big welcome section at the top.** It starts straight with the farmstand and its full list of goods.
+- **Then comes the open drop, then About, then the footer.** The menu reads Farmstand, Drop, About, Contact, and Drop scrolls to the open drop section.
+- The top banner and the drop page itself are unchanged.
+
+## A smaller farmstand preview on the drop page (FS-DROP-02)
+
+- **The drop page's Farmstand section now shows 3 goods on small cards**, so they don't compete with the drop's own goods.
+- **The fourth spot is a filled View all farmstand items card** that opens the farmstand page. It's always there, even when the farmstand has only a few goods.
+- **On phones the four sit in a 2 by 2 grid; on wider screens they sit in one row.**
+
 ## The farmstand is back on the drop page (FS-DROP-01)
 
 - **While a drop is open, its page has a short Farmstand section again, where the farmstand used to be.** It says whether the farmstand is open and where it is, and shows up to 4 of its goods (ones still for sale first). A **See all … at the farmstand** button opens the farmstand page.

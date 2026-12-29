@@ -90,11 +90,14 @@ function Section({
   title,
   eyebrow,
   photo,
+  order = 2,
   children,
 }: {
   id?: string;
   title: string;
   eyebrow?: string;
+  /** 1 when the section is the page's main heading (the farmstand page has no hero, FS-PAGE-01). */
+  order?: 1 | 2;
   /** A small round photo beside the heading (the farmstand's). */
   photo?: ReactNode;
   children: ReactNode;
@@ -102,7 +105,7 @@ function Section({
   const head = (
     <div className={classes.sectionHead}>
       {eyebrow && <Text className={classes.eyebrow}>{eyebrow}</Text>}
-      <Title order={2} className={`${classes.display} ${classes.sectionTitle}`}>
+      <Title order={order} className={`${classes.display} ${classes.sectionTitle}`}>
         {title}
       </Title>
     </div>
@@ -236,10 +239,10 @@ function UpcomingDrop({ drop, categories, seeDrop }: { drop: PublicDrop; categor
 }
 
 /** On the farmstand page, the way back to the open drop (SITE-01). */
-function DropCallout({ drop, to = '/' }: { drop: PublicDrop; to?: string }) {
+function DropCallout({ drop, to = '/', id }: { drop: PublicDrop; to?: string; id?: string }) {
   const title = `${drop.name} is taking orders`;
   return (
-    <Section title={title} eyebrow="Now taking orders">
+    <Section id={id} title={title} eyebrow="Now taking orders">
       <Text fw={600} className={classes.wrap}>
         {dropDates(drop)}
       </Text>
@@ -813,6 +816,7 @@ export function Storefront({
     <Section
       key="farmstand"
       id={SECTION_IDS.farmstand}
+      order={page === 'farmstand' ? 1 : 2}
       title="Farmstand"
       eyebrow="First come, first served"
       photo={
@@ -929,29 +933,39 @@ export function Storefront({
   }
 
   if (page === 'farmstand' && openDrop && farmstandSection) {
+    // No hero: the farmstand comes first, then the way to the open drop and About (FS-PAGE-01).
+    const standDecor = new Set<DecorKey>(['farmstand']);
+    if (hasAbout) standDecor.add('about');
+    const standBands = [
+      <div key="stand" className={classes.sections}>
+        {notices}
+        {farmstandSection}
+      </div>,
+      <DropCallout key="drop" drop={openDrop} id={SECTION_IDS.drop} />,
+      hasAbout && <AboutSection key="about" shop={shop} storyUrl={storyUrl} />,
+    ].filter((section) => section !== false);
     return (
-      <DecorSides.Provider value={decorSides(new Set<DecorKey>(['farmstand']))}>
+      <DecorSides.Provider value={decorSides(standDecor)}>
         <FarmstandBanner open={farmstandOpen} notice={farmstandNotice} link="here" />
         <StoreHeader
           name={shop.name}
           {...brandOf(shop)}
           {...menu}
           links={[
-            { id: SECTION_IDS.farmstand, label: 'Farmstand' },
-            ...(hasContact ? [{ id: SECTION_IDS.contact, label: 'Contact' }] : []),
-          ]}
+            { id: SECTION_IDS.farmstand, label: 'Farmstand', show: true },
+            { id: SECTION_IDS.drop, label: 'Drop', show: true },
+            { id: SECTION_IDS.about, label: 'About', show: hasAbout },
+            { id: SECTION_IDS.contact, label: 'Contact', show: hasContact },
+          ].filter((jump) => jump.show)}
         />
-        <StoreHero shop={shop} ordering={data.ordering} facts={false} />
-        <Band raised separator>
-          <div className={classes.sections}>
-            {notices}
-            <DropCallout drop={openDrop} />
-          </div>
-        </Band>
-        <Band separator>{farmstandSection}</Band>
+        {standBands.map((section, index) => (
+          <Band key={section.key} raised={index % 2 === 0} separator>
+            {section}
+          </Band>
+        ))}
         {requestBar}
         {goodSheet}
-        <StorefrontFooter name={shop.name} band raised contact={hasContact ? shop : undefined} details={shop.businessDetails} links={footer} />
+        <StorefrontFooter name={shop.name} band raised={standBands.length % 2 === 0} contact={hasContact ? shop : undefined} details={shop.businessDetails} links={footer} />
       </DecorSides.Provider>
     );
   }

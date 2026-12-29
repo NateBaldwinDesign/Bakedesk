@@ -1907,11 +1907,11 @@ describe('Farmstand on the storefront (FS-03)', () => {
     const stand = await screen.findByRole('region', { name: 'Farmstand' });
     expect(await within(stand).findByText('Open now', { exact: false })).toBeInTheDocument();
     expect(within(stand).getByText('End of the driveway, 12 Mill Rd')).toBeInTheDocument();
-    // Four goods, ones still for sale first; no search or filters.
-    const names = within(stand).getAllByRole('link', { name: /Buy in person only/ }).map((link) => link.textContent ?? '');
-    expect(names).toHaveLength(4);
-    expect(names[0]).toContain('Sourdough');
-    expect(names[3]).toContain('Honey');
+    // Three small cards, ones still for sale first, then View all in the fourth spot; no search or filters.
+    const cards = await within(stand).findAllByRole('link', { name: /Sourdough|Eggs|Honey|Jam/ });
+    expect(cards.map((card) => card.textContent)).toEqual([expect.stringContaining('Sourdough'), expect.stringContaining('Eggs'), expect.stringContaining('Jam')]);
+    expect(within(stand).queryByText('Buy in person only')).toBeNull();
+    expect(within(stand).queryByText('View item')).toBeNull();
     expect(within(stand).queryByRole('searchbox')).toBeNull();
     expect(within(stand).getByRole('link', { name: /Sourdough/ })).toHaveAttribute('href', '/?good=f1&farmstand=1');
     expect(container.querySelector('[data-decor="farmstand"]')).not.toBeNull();
@@ -1920,18 +1920,22 @@ describe('Farmstand on the storefront (FS-03)', () => {
     expect(scrollIntoView.mock.contexts.at(-1)).toBe(stand);
     const banner = screen.getByRole('status', { name: 'Farmstand' });
     expect(within(banner).getByRole('link', { name: 'Farmstand is currently open!' })).toHaveAttribute('href', '/farmstand');
-    await userEvent.click(within(stand).getByRole('link', { name: 'See all 5 at the farmstand' }));
+    const links = within(stand).getAllByRole('link');
+    expect(links).toHaveLength(4);
+    expect(links[3]).toHaveAccessibleName('View all farmstand items');
+    await userEvent.click(links[3]!);
     expect(await screen.findByRole('region', { name: 'Holiday pies is taking orders' })).toBeInTheDocument();
     expect(screen.queryByText('Pecan pie')).toBeNull();
   });
 
-  it('says See the farmstand when the drop shows every farmstand good (FS-DROP-01)', async () => {
+  it('keeps View all farmstand items when the drop shows every farmstand good (FS-DROP-01)', async () => {
     const data = standShop();
     data.farmstand!.items = data.farmstand!.items.slice(0, 2);
     data.drops = [openDrop(false)];
     show(data);
     const stand = await screen.findByRole('region', { name: 'Farmstand' });
-    expect(await within(stand).findByRole('link', { name: 'See the farmstand' })).toHaveAttribute('href', '/farmstand');
+    expect(await within(stand).findByRole('link', { name: 'View all farmstand items' })).toHaveAttribute('href', '/farmstand');
+    expect(within(stand).getAllByRole('link')).toHaveLength(3);
   });
 
   it.each([
@@ -1944,7 +1948,14 @@ describe('Farmstand on the storefront (FS-03)', () => {
     show(data, { colorScheme, accent }, {}, '/farmstand');
     const stand = await screen.findByRole('region', { name: 'Farmstand' });
     expect(within(stand).getByText('Sourdough')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+    // No hero: the farmstand is the page's heading, then the drop, then About (FS-PAGE-01).
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Farmstand']);
+    const order = screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'));
+    expect(order.indexOf('Farmstand')).toBeLessThan(order.indexOf('Holiday pies is taking orders'));
+    expect(order.indexOf('Holiday pies is taking orders')).toBeLessThan(order.indexOf('About'));
+    const nav = screen.getByRole('navigation', { name: 'Site' });
+    await userEvent.click(within(nav).getByRole('button', { name: 'Drop' }));
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(screen.getByRole('region', { name: 'Holiday pies is taking orders' }));
     expect(screen.queryByRole('region', { name: 'Menu' })).toBeNull();
     expect(screen.queryByText('Pecan pie')).toBeNull();
     expect(screen.queryByText(/Order \d+ days? ahead/)).toBeNull();
@@ -1987,7 +1998,7 @@ describe('Farmstand on the storefront (FS-03)', () => {
     const pie = await screen.findByRole('link', { name: /Pecan pie/ });
     expect(pie.getAttribute('href')).toMatch(/^\/drops\/holiday-pies-2026\?good=p1/);
     const stand = await screen.findByRole('region', { name: 'Farmstand' });
-    expect(await within(stand).findByRole('link', { name: 'See all 5 at the farmstand' })).toHaveAttribute('href', '/farmstand');
+    expect(await within(stand).findByRole('link', { name: 'View all farmstand items' })).toHaveAttribute('href', '/farmstand');
   });
 
   it.each([
@@ -2304,10 +2315,10 @@ describe('Site menu (NAV-01)', () => {
     expect(within(screen.getByRole('navigation', { name: 'Site' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Menu', 'Contact']);
   });
 
-  it('gives the farmstand page its own jumps and Blog', async () => {
+  it('gives the farmstand page its own jumps and Blog (FS-PAGE-01)', async () => {
     show(menuShop('open'), {}, {}, '/farmstand');
     expect(await pageLinks()).toEqual([BLOG_LINK]);
-    expect(within(screen.getByRole('navigation', { name: 'Site' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Farmstand', 'Contact']);
+    expect(within(screen.getByRole('navigation', { name: 'Site' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Farmstand', 'Drop', 'About', 'Contact']);
   });
 
   it.each(['light', 'dark'] as const)('shows the landing page jumps, then Blog in a new tab (%s mode)', async (colorScheme) => {
