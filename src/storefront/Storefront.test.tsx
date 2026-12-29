@@ -2297,6 +2297,19 @@ describe('Site menu (NAV-01)', () => {
     expect(screen.queryByRole('region', { name: 'Farmstand' })).toBeNull();
   });
 
+  it('starts another page at the top (SCROLL-01)', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    show(menuShop('open'));
+    expect(await screen.findByRole('link', { name: /Pecan pie/ })).toBeInTheDocument();
+    Object.defineProperty(window, 'scrollY', { value: 900, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+    scrollTo.mockClear();
+    await userEvent.click(within(await siteNav()).getByRole('link', { name: 'Farmstand' }));
+    expect(await screen.findByRole('region', { name: 'Farmstand' })).toBeInTheDocument();
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+  });
+
   it.each(['light', 'dark'] as const)('shows the landing page jumps, then Shop and Blog (%s mode)', async (colorScheme) => {
     const data = menuShop();
     data.blogLatest = [{ slug: 'pie-crust', title: 'Pie crust', excerpt: '', coverUrl: '', coverAlt: '', publishedOn: '' }];

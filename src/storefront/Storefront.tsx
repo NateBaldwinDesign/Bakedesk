@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useState, type ReactNode } from 'react';
 import {
   Accordion,
   Divider,
@@ -250,22 +250,36 @@ function DropCallout({ drop, to = '/' }: { drop: PublicDrop; to?: string }) {
   );
 }
 
-let savedScroll = 0;
+/** Where the customer was on each page (shop, Farmstand, a drop, the landing page), for coming back to it. */
+const savedScroll = new Map<string, number>();
 
-/** Coming back to the storefront (from the request form, say) puts the customer where they were on the menu (BK-08). */
+/** The request form's Back to the menu link: it returns to the menu where the customer left it (BK-08). */
+export const BACK_TO_MENU = { backToMenu: true } as const;
+
+/**
+ * Opening another page starts at the top (SCROLL-01); Back, or Back to the menu from the request form, puts the
+ * customer where they were on that page (BK-08). A link to a section (#about) is left to the section jump.
+ */
 function useMenuScroll(ready: boolean) {
   const navigationType = useNavigationType();
-  useEffect(() => {
+  const { pathname, hash, state } = useLocation();
+  const returning = navigationType === 'POP' || (state as { backToMenu?: boolean } | null)?.backToMenu === true;
+  useLayoutEffect(() => {
     if (!ready) return undefined;
-    if (navigationType === 'POP' && savedScroll > 0) window.scrollTo(0, savedScroll);
+    const saved = savedScroll.get(pathname) ?? 0;
+    if (returning) {
+      if (saved > 0) window.scrollTo(0, saved);
+    } else if (!hash) {
+      window.scrollTo(0, 0);
+    }
     const save = () => {
-      savedScroll = window.scrollY;
+      savedScroll.set(pathname, window.scrollY);
     };
     window.addEventListener('scroll', save, { passive: true });
     return () => window.removeEventListener('scroll', save);
-    // Only once the menu is on screen; a later navigation type change must not jump the page.
+    // Only once the menu is on screen, and again for each new page; a later navigation type change must not jump it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready]);
+  }, [ready, pathname]);
 }
 
 /** The menu keeps the baker's category order while customers narrow its goods. */

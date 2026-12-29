@@ -44,7 +44,7 @@ import {
   type RequestValues,
 } from './requestForm';
 import { RequestPhotos } from './RequestPhotos';
-import { StorefrontFooter } from './Storefront';
+import { BACK_TO_MENU, StorefrontFooter } from './Storefront';
 import { storefrontKey, useStorefront } from './storefrontApi';
 import { readTestCode } from './testMode';
 import { TestModeNotice } from './TestModeNotice';
@@ -71,7 +71,7 @@ function customerMessage(failure: unknown): string {
 
 function BackToMenu() {
   return (
-    <Anchor component={Link} to="/" w="fit-content">
+    <Anchor component={Link} to="/" state={BACK_TO_MENU} w="fit-content">
       ← Back to the menu
     </Anchor>
   );

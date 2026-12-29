@@ -10,6 +10,10 @@
 - Google's own consent message, for visitors in Europe, the UK and Switzerland, is set up in AdSense (**Privacy & messaging**), not in BakeDesk. The setup guide shows how.
 - **Update your shop script** to version 0.123.0 (paste the new shop script and redeploy, as in the setup guide). **Settings > Ads** and **No ads on this post** show only once the new script is in. Nothing else to run: the Posts tab gets its new column by itself.
 
+## Pages start at the top (SCROLL-01)
+
+- **Moving to another page of the shop now starts it at the top.** Before, tapping Farmstand, Shop or a drop from partway down a page opened the new page at the same scroll spot. Going back (the browser's Back, or **Back to the menu** from the request form) still returns you to where you were. No shop script change.
+
 ## Recipe cards on blog posts: Start from a recipe, Jump to recipe, Print recipe (BLOG-24)
 
 - **A blog post can now carry one recipe card.** In the blog admin, open a post and tick **Add a recipe card** (under the writing). Fill in the **Recipe name**, a **Short description**, what it **Makes** ("1 loaf"), **Prep time** and **Cook time** in minutes, the **Ingredients** and **Steps** (one per line) and any **Notes**. To split a list into parts, put a line like "## For the crust" above them.
