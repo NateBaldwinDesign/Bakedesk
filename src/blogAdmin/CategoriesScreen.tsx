@@ -64,13 +64,13 @@ export function CategoriesScreen() {
   return (
     <Stack gap="section">
       <Stack gap="md">
-        <Title order={1}>Categories</Title>
-        <Text c="dimmed">Each category gets its own page on the blog, listing its posts.</Text>
-        <Group>
+        <Group justify="space-between" wrap="nowrap">
+          <Title order={1}>Categories</Title>
           <Button onClick={() => setEditing(null)} leftSection={<IconPlus aria-hidden size={18} />}>
             Add category
           </Button>
         </Group>
+        <Text c="dimmed">Each category gets its own page on the blog, listing its posts.</Text>
       </Stack>
       {body}
       <Drawer opened={editing !== undefined} onClose={() => setEditing(undefined)} position="bottom" title={editing ? 'Change category' : 'New category'}>

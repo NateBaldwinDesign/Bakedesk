@@ -1,5 +1,9 @@
 # Changelog
 
+## Add category sits beside the Categories title (CAT-HEADER-01)
+
+- In the blog admin, **Add category** now sits at the right of the Categories title, the same as **New post** on Posts. The short description moved under them. No shop script change.
+
 ## Schedule a blog post for later (BLOG-22)
 
 - **Write a post now and have it go live by itself later.** In the blog admin, open a draft, tick **Publish later**, pick a **Day** and **Time**, then tap **Schedule**. Times are in your shop's time zone (the same as your Google Sheet's).

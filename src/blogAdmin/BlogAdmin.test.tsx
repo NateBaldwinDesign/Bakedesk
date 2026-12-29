@@ -198,6 +198,8 @@ describe('Blog admin (BLOG-05)', () => {
     const shop = stubShop({ 'blog.list': ok(blog([], [])), 'blog.saveCategory': ok(blog([], [{ ...category, name: 'Homesteading' }])) });
     renderAt('/admin/categories');
     expect(await screen.findByText(/No categories yet/)).toBeInTheDocument();
+    // Same header as Posts: the button shares the title's row (CAT-HEADER-01).
+    expect(screen.getByRole('heading', { name: 'Categories', level: 1 }).parentElement).toContainElement(screen.getByRole('button', { name: 'Add category' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add category' }));
     await userEvent.type(await screen.findByRole('textbox', { name: 'Name' }), 'Homesteading');
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'New category' })).getByRole('button', { name: 'Add category' }));
