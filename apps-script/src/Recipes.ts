@@ -179,7 +179,8 @@ export function createRecipeDoc(payload: unknown, env: ShopEnv): GoodsSaveData {
   return { ...goodsData(env, 'goods.createRecipeDoc'), goodId };
 }
 
-function docHtml(env: ShopEnv, goodId: string): string {
+/** A good's recipe Doc as HTML. Throws NOT_FOUND when the good has no usable Doc. */
+export function docHtml(env: ShopEnv, goodId: string): string {
   const docId = ((goodRow(env, goodId) ?? notFound()).recipe_doc_id ?? '').trim();
   if (!docId || !env.drive.fileUsable(docId)) {
     throw new ShopError('NOT_FOUND', 'This good has no recipe Doc yet, or it was moved to the trash.');

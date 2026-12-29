@@ -15,6 +15,7 @@ import { build } from 'vite';
 import { isFirebaseProjectId, publishedMenuUrl, readPublishedMenu } from '../src/logic/publishedMenu.ts';
 import { storefrontDataSchema, type StorefrontData } from '../src/logic/storefrontContracts.ts';
 import { BLOG_INDEX_PATH, blogCopyUrl, blogIndexSchema, blogPostPath, NO_PUBLIC_BLOG_HOME, publicPostSchema, type BlogIndex } from '../src/logic/blogContracts.ts';
+import type { PostRecipe } from '../src/logic/postRecipe.ts';
 import type { BlogBuild, BlogFile } from '../src/blog/render.tsx';
 import { imageSources, preparePostBody } from './blogContent.ts';
 import { copyBlogPhotos, fetchPhoto, type DownloadPhoto } from './blogPhotos.ts';
@@ -60,10 +61,19 @@ export function parseBlogIndex(raw: unknown): BlogIndex {
 
 /** One post's writing from its public copy, or null when it isn't a usable copy of that post. */
 export function parsePostBody(raw: unknown, slug: string): string | null {
+  return parsePublicPost(raw, slug)?.body ?? null;
+}
+
+/** One post's recipe card from its public copy (BLOG-24), or null when it has none. */
+export function parsePostRecipe(raw: unknown, slug: string): PostRecipe | null {
+  return parsePublicPost(raw, slug)?.recipe ?? null;
+}
+
+function parsePublicPost(raw: unknown, slug: string) {
   const copy = readPublishedMenu(raw);
   if (!copy) return null;
   const parsed = publicPostSchema.safeParse(parseJson(copy.dataJson));
-  return parsed.success && parsed.data.slug === slug ? parsed.data.body : null;
+  return parsed.success && parsed.data.slug === slug ? parsed.data : null;
 }
 
 /** Bundles the render module for Node; its CSS and fonts come out under `assets/`. */
@@ -140,16 +150,19 @@ async function readCopy(projectId: string, path: string): Promise<unknown> {
  * The blog's list and each post's writing as saved. Nothing here may stop the deploy: a missing list means no posts
  * yet, and a post whose writing can't be read is left out until the next deploy.
  */
-async function fetchBlog(projectId: string): Promise<{ index: BlogIndex; bodies: Map<string, string> }> {
+async function fetchBlog(projectId: string): Promise<{ index: BlogIndex; bodies: Map<string, string>; recipes: Map<string, PostRecipe> }> {
   const index = parseBlogIndex(await readCopy(projectId, BLOG_INDEX_PATH).catch(() => null));
   const bodies = new Map<string, string>();
+  const recipes = new Map<string, PostRecipe>();
   for (const post of index.posts) {
     const raw = await readCopy(projectId, blogPostPath(post.slug)).catch(() => null);
     const body = parsePostBody(raw, post.slug);
     if (body === null) console.warn(`Blog post skipped: the writing for "${post.slug}" could not be read.`);
     else bodies.set(post.slug, body);
+    const recipe = parsePostRecipe(raw, post.slug);
+    if (recipe) recipes.set(post.slug, recipe);
   }
-  return { index, bodies };
+  return { index, bodies, recipes };
 }
 
 /**
@@ -204,22 +217,26 @@ export async function buildBlog({
   year,
   index = NO_POSTS,
   bodies = new Map(),
+  recipes = new Map(),
 }: {
   siteDir: string;
   data: StorefrontData;
   year: number;
   index?: BlogIndex;
   bodies?: ReadonlyMap<string, string>;
+  recipes?: ReadonlyMap<string, PostRecipe>;
 }): Promise<BlogFile[]> {
   const config = await readSiteConfig();
   const work = await mkdtemp(join(tmpdir(), 'bakedesk-blog-'));
   try {
     const { entry, styles } = await bundleRenderer(work);
     const { renderBlogPages } = (await import(pathToFileURL(entry).href)) as {
-      renderBlogPages: (build: BlogBuild & { index: BlogIndex; bodies: ReadonlyMap<string, string> }) => BlogFile[];
+      renderBlogPages: (
+        build: BlogBuild & { index: BlogIndex; bodies: ReadonlyMap<string, string>; recipes?: ReadonlyMap<string, PostRecipe> },
+      ) => BlogFile[];
     };
     const script = await bundleHeaderScript(siteDir);
-    const files = renderBlogPages({ data, year, styles, script, index, bodies, ...blogOrigins(config) });
+    const files = renderBlogPages({ data, year, styles, script, index, bodies, recipes, ...blogOrigins(config) });
     for (const file of files) {
       await mkdir(dirname(join(siteDir, file.path)), { recursive: true });
       await writeFile(join(siteDir, file.path), file.text);
@@ -251,7 +268,7 @@ async function main() {
   const siteDir = join(root, 'dist');
   const saved = await fetchBlog(projectId);
   const { index, bodies } = await preparePosts({ ...saved, siteDir, siteOrigin: blogOrigins(await readSiteConfig()).siteOrigin });
-  const files = await buildBlog({ siteDir, data, year: new Date().getFullYear(), index, bodies });
+  const files = await buildBlog({ siteDir, data, year: new Date().getFullYear(), index, bodies, recipes: saved.recipes });
   console.log(`Blog built: ${files.length} files (pages, sitemap, feed and robots.txt).`);
 }
 

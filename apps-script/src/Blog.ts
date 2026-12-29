@@ -41,6 +41,7 @@ import type { LatestPost } from '../../src/logic/storefrontContracts';
 import { photoUrlFor } from '../../src/logic/drive';
 import { HERO_ICON_NAMES } from '../../src/logic/heroIcons';
 import { postSummary } from '../../src/logic/postText';
+import { readRecipeCell } from '../../src/logic/postRecipe';
 import type { SiteUpdate } from '../../src/logic/siteDeploy';
 import { boolCell, intCell, textCell } from '../../src/logic/sheetCells';
 import { missingColumns, TABS } from '../../src/logic/schema';
@@ -95,6 +96,8 @@ const postRow = z.object({
   disclosure: textCell.transform((text) => boolCell.safeParse(text).data ?? false),
   published_at: textCell,
   publish_at: textCell,
+  // A blank or broken cell reads as no recipe card rather than hiding the whole post (BLOG-24). Blank on older Sheets.
+  recipe_json: z.string().optional().transform((cell) => readRecipeCell(cell ?? '')),
   updated_at: textCell,
 });
 
@@ -139,6 +142,7 @@ function readPosts(env: ShopEnv): PostRecord[] {
       publishedAt: row.published_at,
       updatedAt: row.updated_at,
       publishAt: row.publish_at,
+      recipe: row.recipe_json,
     }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
@@ -149,6 +153,7 @@ export const listBlog = (env: ShopEnv): BlogListData => ({
   author: readAuthor(env),
   home: readHome(env),
   timezone: env.timezone(),
+  recipeCards: true,
 });
 
 /** The About the author words and photo the baker saved; blank means the shop's Our story is used (BLOG-14). */
@@ -329,11 +334,13 @@ export function savePost(payload: unknown, env: ShopEnv): BlogListData {
       ...(post.coverFileId === undefined ? {} : { cover_file_id: post.coverFileId }),
       published_at: publishedAt,
       publish_at: publishAt,
+      // Left out keeps the recipe card as it is; null removes it (BLOG-24).
+      ...(post.recipe === undefined ? {} : { recipe_json: post.recipe ? JSON.stringify(post.recipe) : '' }),
       updated_at: stamp(env),
     };
     const postId = before?.postId ?? newId(env, 'post');
     if (before) updateRow(env, 'Posts', 'post_id', postId, values);
-    else appendRow(env, 'Posts', { cover_file_id: '', ...values, post_id: postId, created_at: stamp(env) });
+    else appendRow(env, 'Posts', { cover_file_id: '', recipe_json: '', ...values, post_id: postId, created_at: stamp(env) });
     // The timer's note of the next scheduled time may be out of date now (BLOG-22).
     env.cache.remove(NEXT_SCHEDULED_KEY);
     after = readPosts(env).find((p) => p.postId === postId);
@@ -648,7 +655,7 @@ function publishBlogCopies(env: ShopEnv, changes: readonly PostChange[] = []): b
     const writes: DocWrite[] = [{ kind: 'set', path: BLOG_INDEX_PATH, data: { data: JSON.stringify(blogIndex(readPosts(env), readCategories(env), env.timezone(), readAuthor(env), readHome(env))), publishedAt: at } }];
     changes.forEach(({ before, after }) => {
       if (after?.status === 'published') {
-        const copy: PublicPost = { slug: after.slug, body: after.body, updatedAt: after.updatedAt };
+        const copy: PublicPost = { slug: after.slug, body: after.body, updatedAt: after.updatedAt, recipe: after.recipe };
         writes.push({ kind: 'set', path: blogPostPath(after.slug), data: { data: JSON.stringify(copy), publishedAt: at } });
       }
       if (before?.status === 'published' && (after?.status !== 'published' || after.slug !== before.slug)) {

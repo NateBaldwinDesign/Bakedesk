@@ -3,6 +3,7 @@
  * and `robots.txt`. Pure text building with no clock, so a build gives the same files for the same posts.
  */
 import type { BlogIndex, PostSummary } from '../logic/blogContracts';
+import { isoDuration, recipeItems, totalMinutes, type PostRecipe } from '../logic/postRecipe';
 
 export const SITEMAP_PATH = '/sitemap.xml';
 export const FEED_PATH = '/rss.xml';
@@ -95,7 +96,7 @@ export function categoryData(shop: ShopFacts, category: { name: string; url: str
   return [breadcrumbs([{ name: 'Blog', url: `${shop.siteOrigin}/blog/` }, category])];
 }
 
-/** A post: the article itself and where it sits. Recipe data waits for the recipe card (Phase 5, D-231). */
+/** A post: the article itself and where it sits. A post with a recipe card adds `recipeData` (BLOG-24). */
 export function postData(shop: ShopFacts, post: PostSummary, url: string, category?: { name: string; url: string }) {
   const headline = post.title.length <= HEADLINE_MAX ? post.title : `${post.title.slice(0, HEADLINE_MAX - 1).trimEnd()}…`;
   const article = {
@@ -113,6 +114,35 @@ export function postData(shop: ShopFacts, post: PostSummary, url: string, catego
   };
   const trail = [{ name: 'Blog', url: `${shop.siteOrigin}/blog/` }, ...(category ? [category] : []), { name: post.title, url }];
   return [article, breadcrumbs(trail)];
+}
+
+/**
+ * A post's recipe card as a schema.org Recipe (BLOG-24, D-250), so search engines can show it as a recipe. The
+ * picture is the post's cover; the steps are HowToSteps, in HowToSections when the baker gave them headings.
+ */
+export function recipeData(shop: ShopFacts, post: PostSummary, recipe: PostRecipe, url: string, category?: { name: string }) {
+  const total = totalMinutes(recipe);
+  const step = (text: string) => ({ '@type': 'HowToStep', text });
+  const sections = recipe.steps.some((group) => group.heading !== '');
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Recipe',
+    name: recipe.name,
+    url: `${url}#recipe`,
+    ...(isWebAddress(post.coverUrl) ? { image: [post.coverUrl] } : {}),
+    ...(recipe.description || post.excerpt ? { description: recipe.description || post.excerpt } : {}),
+    author: organization(shop.name, shop.aboutUrl ?? shop.siteOrigin, ''),
+    ...(validTime(post.publishedAt) ? { datePublished: post.publishedAt } : {}),
+    ...(recipe.prepMinutes !== null ? { prepTime: isoDuration(recipe.prepMinutes) } : {}),
+    ...(recipe.cookMinutes !== null ? { cookTime: isoDuration(recipe.cookMinutes) } : {}),
+    ...(total !== null ? { totalTime: isoDuration(total) } : {}),
+    ...(recipe.yield ? { recipeYield: recipe.yield } : {}),
+    ...(category ? { recipeCategory: category.name } : {}),
+    recipeIngredient: recipeItems(recipe.ingredients),
+    recipeInstructions: sections
+      ? recipe.steps.map((group) => ({ '@type': 'HowToSection', name: group.heading || recipe.name, itemListElement: group.items.map(step) }))
+      : recipeItems(recipe.steps).map(step),
+  };
 }
 
 /** Structured data as head lines; `<` is escaped so a title can't end the script early. */

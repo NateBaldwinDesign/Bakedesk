@@ -57,6 +57,8 @@ export const ADMIN_ACTION_KINDS: Readonly<Record<string, ActionKind>> = {
   'blog.removeCover': 'change',
   'blog.uploadPhoto': 'change',
   'blog.updateSite': 'change',
+  'blog.recipeSources': 'read',
+  'blog.recipeFromGood': 'read',
   'drops.list': 'read',
   'drops.save': 'storefront',
   'drops.uploadPhoto': 'storefront',

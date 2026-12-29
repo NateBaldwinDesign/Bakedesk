@@ -11,6 +11,7 @@ import { MAX_PHOTO_BYTES } from './contracts';
 import { isFirebaseProjectId } from './publishedMenu';
 import { heroIconNameSchema } from './heroIcons';
 import { isHttpsUrl } from './webAddress';
+import { postRecipePayload, postRecipeSchema } from './postRecipe';
 
 export const POST_STATUSES = ['draft', 'published'] as const;
 export type PostStatus = (typeof POST_STATUSES)[number];
@@ -85,6 +86,8 @@ export const postSchema = z.object({
    * post stays a draft, so it stays private until the shop script's timer publishes it. Older scripts send none.
    */
   publishAt: z.string().default(''),
+  /** The post's recipe card, or null for none (BLOG-24, D-250). Older scripts send none. */
+  recipe: postRecipeSchema.nullable().default(null),
 });
 export type PostRecord = z.infer<typeof postSchema>;
 
@@ -149,6 +152,8 @@ export const blogListDataSchema = z.object({
   siteUpdate: siteUpdateSchema.optional(),
   /** The shop's time zone, for scheduling posts (BLOG-22). Scripts older than 0.121.0 send none, so Schedule hides. */
   timezone: z.string().default(''),
+  /** True when the shop script can save recipe cards (BLOG-24). Scripts older than 0.122.0 send none, so the card hides. */
+  recipeCards: z.boolean().default(false),
 });
 export type BlogListData = z.infer<typeof blogListDataSchema>;
 
@@ -183,6 +188,8 @@ export const postSavePayload = z.object({
      * it as it is, so an older admin never clears it. Publishing now always clears it.
      */
     publishAt: postScheduleSchema.nullable().optional(),
+    /** The recipe card (BLOG-24). `null` removes it; left out keeps it as it is, so an older admin never clears it. */
+    recipe: postRecipePayload.nullable().optional(),
   }),
 });
 
@@ -260,6 +267,14 @@ export const blogUploadPhotoPayload = z.object({ image: jpegField });
 export const blogPhotoDataSchema = z.object({ fileId: z.string(), url: z.string() });
 export type BlogPhotoData = z.infer<typeof blogPhotoDataSchema>;
 
+/** `blog.recipeSources` (BLOG-24): the goods with a recipe to start a recipe card from, by name. */
+export const blogRecipeSourcesDataSchema = z.object({ goods: z.array(z.object({ goodId: z.string(), name: z.string() })) });
+export type BlogRecipeSources = z.infer<typeof blogRecipeSourcesDataSchema>;
+
+/** `blog.recipeFromGood` (BLOG-24): a copy of one good's recipe as a recipe card, words only. */
+export const blogRecipeFromGoodPayload = z.object({ goodId: z.string().trim().min(1).max(200) });
+export const blogRecipeFromGoodDataSchema = z.object({ recipe: postRecipeSchema });
+
 /** `blog.updateSite`: asks GitHub to rebuild the site now (BLOG-06). */
 export const blogUpdateSiteDataSchema = z.object({ siteUpdate: siteUpdateSchema });
 
@@ -334,7 +349,13 @@ export type BlogIndex = z.infer<typeof blogIndexSchema>;
  * `blogPosts/{slug}`: one published post's body (HTML, cleaned again when the blog is built). Its title, category and
  * dates come from `blog/current`, so renaming a category never leaves an old copy out of date.
  */
-export const publicPostSchema = z.object({ slug: z.string(), body: z.string(), updatedAt: z.string() });
+export const publicPostSchema = z.object({
+  slug: z.string(),
+  body: z.string(),
+  updatedAt: z.string(),
+  /** The recipe card (BLOG-24), or null; copies made before have none. */
+  recipe: postRecipeSchema.nullable().default(null),
+});
 export type PublicPost = z.infer<typeof publicPostSchema>;
 
 export const BLOG_INDEX_PATH = 'blog/current';

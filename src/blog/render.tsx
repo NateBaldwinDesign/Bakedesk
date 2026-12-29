@@ -5,9 +5,11 @@
 import '@mantine/core/styles.layer.css';
 import '../theme/fonts.css';
 import '../theme/design.css';
+import '../styles/print.css';
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 import type { BlogIndex } from '../logic/blogContracts';
+import type { PostRecipe } from '../logic/postRecipe';
 import type { StorefrontData } from '../logic/storefrontContracts';
 import { ShopThemeProvider } from '../theme/ShopThemeProvider';
 import { BLOG_HEADER_DATA_ID, BLOG_HEADER_ID, BlogHeader, type BlogMenu } from './BlogHeader';
@@ -22,6 +24,7 @@ import {
   FEED_PATH,
   newestChange,
   postData,
+  recipeData,
   robotsTxt,
   rssXml,
   SITEMAP_PATH,
@@ -101,9 +104,12 @@ export function insertPostBody(html: string, body: string): string {
 
 /**
  * Every blog page: the front page, one per post that has its writing, one per category with posts, and the author
- * page when the shop has About words. `bodies` holds each post's cleaned HTML by address name.
+ * page when the shop has About words. `bodies` holds each post's cleaned HTML by address name; `recipes` holds the
+ * recipe card of each post that has one (BLOG-24).
  */
-export function renderBlogPages(build: BlogBuild & { index: BlogIndex; bodies: ReadonlyMap<string, string> }): BlogFile[] {
+export function renderBlogPages(
+  build: BlogBuild & { index: BlogIndex; bodies: ReadonlyMap<string, string>; recipes?: ReadonlyMap<string, PostRecipe> },
+): BlogFile[] {
   const { data, siteOrigin, shopUrl, year, styles, script, bodies } = build;
   // A post whose writing couldn't be read is left out everywhere, so no link points to a missing page.
   const index: BlogIndex = { ...build.index, posts: build.index.posts.filter((post) => bodies.has(post.slug)) };
@@ -158,8 +164,10 @@ export function renderBlogPages(build: BlogBuild & { index: BlogIndex; bodies: R
   ];
   for (const post of index.posts) {
     const url = `${siteOrigin}${postHref(post.slug)}`;
+    const recipe = build.recipes?.get(post.slug) ?? null;
+    const category = categoryFor(post.categorySlug);
     files.push(
-      page(postHref(post.slug), `${post.title} · ${name}`, post.excerpt || post.summary || `${post.title}, from the ${name} blog.`, <BlogPostPage site={site} index={index} post={post} url={url} headings={postHeadings(bodies.get(post.slug) ?? '')} />, {
+      page(postHref(post.slug), `${post.title} · ${name}`, post.excerpt || post.summary || `${post.title}, from the ${name} blog.`, <BlogPostPage site={site} index={index} post={post} url={url} headings={postHeadings(bodies.get(post.slug) ?? '')} recipe={recipe} />, {
         body: bodies.get(post.slug),
         share: {
           type: 'article',
@@ -169,7 +177,7 @@ export function renderBlogPages(build: BlogBuild & { index: BlogIndex; bodies: R
           publishedAt: post.publishedAt,
           modifiedAt: post.updatedAt,
         },
-        structuredData: postData(shop, post, url, categoryFor(post.categorySlug)),
+        structuredData: [...postData(shop, post, url, category), ...(recipe ? [recipeData(shop, post, recipe, url, category)] : [])],
         lastModified: post.updatedAt,
         place: { inCategory: post.categorySlug },
       }),

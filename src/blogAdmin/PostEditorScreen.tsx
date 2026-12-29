@@ -25,6 +25,7 @@ import {
   postDraft,
   postFormValues,
   postState,
+  recipeValidation,
   savedMessage,
   scheduledWhen,
   scheduleProblem,
@@ -38,6 +39,7 @@ import {
 import { dateIn } from '../logic/farmstand';
 import { DISCLOSURE_TEXT } from '../blog/postParts';
 import { PostCover } from './PostCover';
+import { PostRecipeFields } from './PostRecipeFields';
 
 const PostBodyEditor = lazy(() => import('./PostBodyEditor'));
 const wrap = { overflowWrap: 'anywhere' } as const;
@@ -91,16 +93,18 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
   // Scripts older than 0.121.0 don't send the shop's time zone, and can't schedule posts (BLOG-22).
   const canSchedule = data.timezone !== '';
   const timezone = shopTimezone(data.timezone);
+  // Scripts older than 0.122.0 can't keep a recipe card (BLOG-24).
+  const canAddRecipe = data.recipeCards;
   const form = useForm<PostFormValues>({
     initialValues: saved ? postFormValues(saved, timezone) : newPostValues(),
-    validate: { title: (title) => (title.trim() ? null : 'Add a title.') },
+    validate: { title: (title) => (title.trim() ? null : 'Add a title.'), ...recipeValidation },
   });
   const was = saved ? postState(saved) : undefined;
   const published = saved?.status === 'published';
   const scheduling = canSchedule && !published && form.values.scheduled;
   const actions = postActions(was, scheduling);
   const save = useMutation({
-    mutationFn: (values: PostFormValues) => savePost(queryClient, shopId, postDraft(saved?.postId, values, canSchedule)),
+    mutationFn: (values: PostFormValues) => savePost(queryClient, shopId, postDraft(saved?.postId, values, canSchedule, canAddRecipe)),
     onSuccess: (list, values) => {
       const post = justSaved(list.posts, saved?.postId);
       // A shop script older than 0.114.0 saves the post but not a cover chosen in the form.
@@ -240,6 +244,7 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
             error={form.errors.body as string | undefined}
           />
         </Suspense>
+        {canAddRecipe && <PostRecipeFields form={form} shopId={shopId} online={online} />}
         <Stack gap="lg">
           <Textarea
             label="Summary"

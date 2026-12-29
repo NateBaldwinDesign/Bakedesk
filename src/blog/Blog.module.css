@@ -218,3 +218,42 @@
   vertical-align: middle;
   margin-inline-start: 4px;
 }
+
+/* The recipe card (BLOG-24): set apart from the story with a raised surface and an accent edge. */
+.recipeCard {
+  scroll-margin-top: calc(var(--app-shell-header-offset, 4rem) + var(--mantine-spacing-md));
+  padding: var(--mantine-spacing-lg);
+  border: 1px solid var(--bd-color-border);
+  border-top: 4px solid var(--bd-color-accent);
+  border-radius: var(--mantine-radius-lg);
+  background-color: var(--bd-color-surface-raised);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 48em) {
+  .recipeCard {
+    padding: var(--mantine-spacing-xl);
+  }
+}
+
+.recipeFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-md) var(--mantine-spacing-xl);
+  margin: 0;
+}
+
+.recipeFacts dt {
+  color: var(--bd-color-text-subtle);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.recipeFacts dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.recipeList {
+  font-size: var(--mantine-font-size-lg);
+  line-height: 1.6;
+}

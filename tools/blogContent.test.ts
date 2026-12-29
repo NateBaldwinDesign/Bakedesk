@@ -19,6 +19,10 @@ describe('preparePostBody', () => {
     expect(html).toContain('<h2 id="bake">Bake</h2>');
   });
 
+  it('keeps the recipe card’s link name free, so Jump to recipe always lands on the card (BLOG-24)', () => {
+    expect(preparePostBody('<h2>Recipe</h2>')).toContain('<h2 id="recipe-2">Recipe</h2>');
+  });
+
   it('keeps a row of photos with its shape and caption (BLOG-09)', () => {
     const html = preparePostBody(
       '<figure data-photos="" data-count="2" data-shape="square" onclick="x()"><img src="https://x.test/a.jpg" alt="A"><img src="https://x.test/b.jpg" alt="B"><figcaption>Mix, then bake.</figcaption></figure>',

@@ -6,7 +6,7 @@ import { buildShopTheme } from '../src/logic/theme';
 import { storefrontDataSchema } from '../src/logic/storefrontContracts';
 import { NO_PUBLIC_BLOG_HOME, type BlogIndex } from '../src/logic/blogContracts';
 import { insertPostBody, renderBlogPages } from '../src/blog/render';
-import { blogOrigins, headerScript, parseBlogIndex, parsePostBody, parsePublishedMenu, preparePosts } from './build-blog';
+import { blogOrigins, headerScript, parseBlogIndex, parsePostBody, parsePostRecipe, parsePublishedMenu, preparePosts } from './build-blog';
 
 describe('blogOrigins', () => {
   it('puts the blog on the landing domain and links back to the shop', () => {
@@ -56,6 +56,16 @@ describe('parsePostBody', () => {
     expect(parsePostBody(post, 'sourdough')).toBe('<p>Hi</p>');
     expect(parsePostBody(post, 'other')).toBeNull();
     expect(parsePostBody(copy('oops'), 'sourdough')).toBeNull();
+  });
+});
+
+describe('parsePostRecipe (BLOG-24)', () => {
+  it("returns the post's recipe card, or null for an older post without one", () => {
+    const recipe = { name: 'Pie', description: '', yield: '', prepMinutes: null, cookMinutes: null, ingredients: [{ heading: '', items: ['Flour'] }], steps: [{ heading: '', items: ['Bake.'] }], notes: [] };
+    const withRecipe = copy(JSON.stringify({ slug: 'pie', body: '<p>Hi</p>', updatedAt: '2026-12-28T00:00:00Z', recipe }));
+    expect(parsePostRecipe(withRecipe, 'pie')).toEqual(recipe);
+    expect(parsePostRecipe(withRecipe, 'other')).toBeNull();
+    expect(parsePostRecipe(copy('{"slug":"pie","body":"<p>Hi</p>","updatedAt":"2026-12-28T00:00:00Z"}'), 'pie')).toBeNull();
   });
 });
 
@@ -683,5 +693,84 @@ describe('preparePosts (BLOG-06)', () => {
     expect(index.posts[0]!.coverUrl).toBe(cover);
     expect(bodies.get('pie')).toContain(`src="${inside.replace('&', '&amp;')}"`);
     expect(bodies.get('pie')).toContain('<h2 id="crust">Crust</h2>');
+  });
+});
+
+describe('renderBlogPages: recipe cards (BLOG-24)', () => {
+  const recipe = {
+    name: 'Cherry pie </script><script>alert(1)</script>',
+    description: 'A lattice pie.',
+    yield: '1 pie',
+    prepMinutes: 30,
+    cookMinutes: 50,
+    ingredients: [{ heading: 'Crust', items: ['2 cups flour'] }],
+    steps: [
+      { heading: '', items: ['Mix.', 'Chill.'] },
+      { heading: 'Bake', items: ['Bake 50 minutes.'] },
+    ],
+    notes: ['Keeps 3 days.'],
+  };
+  const index: BlogIndex = {
+    author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME,
+    categories: [{ slug: 'recipes', name: 'Recipes', description: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '' }],
+    posts: [post('pie', 'recipes'), post('story', 'recipes')],
+  };
+  const files = renderBlogPages({
+    data,
+    index,
+    bodies: new Map([
+      ['pie', '<h2 id="recipe-2">Recipe</h2><p>Grandma’s pie.</p><aside data-ad-slot="1" hidden aria-hidden="true"></aside>'],
+      ['story', '<p>Just a story.</p>'],
+    ]),
+    recipes: new Map([['pie', recipe]]),
+    siteOrigin: 'https://example.com',
+    shopUrl: 'https://shop.example.com/',
+    year: 2026,
+    styles: [],
+  });
+  const page = (slug: string) => files.find((file) => file.path === `blog/${slug}/index.html`)?.text ?? '';
+  const structured = (html: string) => [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((match) => JSON.parse(match[1]!));
+
+  it('links Jump to recipe to the card, which comes after the writing and its last ad spot', () => {
+    const html = page('pie');
+    expect(html).toMatch(/<a[^>]*href="#recipe"[^>]*>[\s\S]*?Jump to recipe/);
+    expect(html.match(/ id="recipe"/g)).toHaveLength(1);
+    expect(html).toContain('data-recipe-card');
+    expect(html.indexOf('data-ad-slot')).toBeLessThan(html.indexOf('data-recipe-card'));
+    expect(html.indexOf('Jump to recipe')).toBeLessThan(html.indexOf('Grandma’s pie'));
+  });
+
+  it('shows the card’s times, ingredients, numbered steps and notes, with Print recipe hidden until the script shows it', () => {
+    const html = page('pie');
+    for (const words of ['Prep time', '30 min', 'Cook time', '50 min', 'Total time', '1 hr 20 min', 'Makes', '1 pie', '2 cups flour', 'Keeps 3 days.']) {
+      expect(html).toContain(words);
+    }
+    expect(html).toMatch(/<ol[^>]*start="3"/);
+    expect(html).toMatch(/<div hidden=""[^>]*data-print-recipe=""/);
+    expect(html).toContain('Print recipe');
+    expect(html).not.toContain('<script>alert(1)</script>');
+  });
+
+  it('describes the recipe for search engines, safely', () => {
+    const html = page('pie');
+    expect(html).not.toContain('</script><script>alert(1)');
+    const recipeData = structured(html).find((item) => item['@type'] === 'Recipe');
+    expect(recipeData).toMatchObject({
+      name: recipe.name,
+      url: 'https://example.com/blog/pie/#recipe',
+      prepTime: 'PT30M',
+      cookTime: 'PT50M',
+      totalTime: 'PT1H20M',
+      recipeYield: '1 pie',
+      recipeCategory: 'Recipes',
+      recipeIngredient: ['2 cups flour'],
+    });
+  });
+
+  it('leaves a post without a recipe as it was', () => {
+    const html = page('story');
+    expect(html).not.toContain('Jump to recipe');
+    expect(html).not.toContain('data-recipe-card');
+    expect(structured(html).some((item) => item['@type'] === 'Recipe')).toBe(false);
   });
 });

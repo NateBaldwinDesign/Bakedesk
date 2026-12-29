@@ -159,3 +159,29 @@
 .bd-paper-landscape {
   page: landscape-sheet;
 }
+
+/*
+ * A blog post's Print recipe button (BLOG-24) marks the page while it prints, so only the recipe card goes on
+ * paper, black on white, without its button.
+ */
+@media print {
+  html[data-print='recipe'] body :not(:has([data-recipe-card])):not([data-recipe-card]):not([data-recipe-card] *) {
+    display: none !important;
+  }
+
+  html[data-print='recipe'] [data-recipe-card] {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: #fff;
+  }
+
+  [data-recipe-card],
+  [data-recipe-card] * {
+    color: #000 !important;
+  }
+
+  [data-print-recipe] {
+    display: none !important;
+  }
+}

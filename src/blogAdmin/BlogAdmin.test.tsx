@@ -31,14 +31,17 @@ const SHOP = `AKfycb${'b'.repeat(60)}`;
 
 const post = (changes: Partial<PostRecord> = {}): PostRecord => ({
   postId: 'p1', slug: 'pie-crust', title: 'Flaky pie crust', excerpt: 'Cold butter.', blogCategoryId: 'c1', status: 'draft',
-  body: '<p>Keep it cold.</p>', coverFileId: '', coverAlt: '', disclosure: false, publishedAt: '', updatedAt: '2026-12-01T10:00:00.000Z', coverUrl: '', publishAt: '', ...changes,
+  body: '<p>Keep it cold.</p>', coverFileId: '', coverAlt: '', disclosure: false, publishedAt: '', updatedAt: '2026-12-01T10:00:00.000Z', coverUrl: '', publishAt: '', recipe: null, ...changes,
 });
 const category: BlogCategoryRecord = {
   blogCategoryId: 'c1', name: 'Recipes', slug: 'recipes', description: '', sort: 1, updatedAt: '2026-12-01T10:00:00.000Z',
   coverFileId: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '',
 };
 // No time zone, like a shop script older than 0.121.0; scheduling tests add one (BLOG-22).
-const blog = (posts: PostRecord[] = [post()], categories = [category], timezone = ''): BlogListData => ({ posts, categories, author: { text: '', imageFileId: '', imageUrl: '' }, home: NO_BLOG_HOME, timezone });
+// recipeCards is false like a shop script older than 0.122.0; the recipe card tests switch it on (BLOG-24).
+const blog = (posts: PostRecord[] = [post()], categories = [category], timezone = '', recipeCards = false): BlogListData => ({
+  posts, categories, author: { text: '', imageFileId: '', imageUrl: '' }, home: NO_BLOG_HOME, timezone, recipeCards,
+});
 
 const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[1] = {}) =>
   renderWithProviders(
@@ -364,6 +367,88 @@ describe('Scheduled posts (BLOG-22)', () => {
     renderAt('/admin/post?id=p1');
     await screen.findByRole('button', { name: 'Publish' });
     expect(screen.queryByRole('checkbox', { name: 'Publish later' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Recipe cards (BLOG-24)', () => {
+  const recipe = {
+    name: 'Sourdough', description: '', yield: '2 loaves', prepMinutes: null, cookMinutes: 45,
+    ingredients: [{ heading: '', items: ['1,000 g Flour'] }], steps: [{ heading: '', items: ['Mix.', 'Bake.'] }], notes: [],
+  };
+  const savedPayload = (shop: ReturnType<typeof stubShop>) => sentRequests(shop).find((request) => request.action === 'blog.savePost')?.payload as { post: Record<string, unknown> } | undefined;
+
+  it.each(['light', 'dark'] as const)('starts a recipe card from one of the shop’s recipes, then saves the edited copy, in %s mode', async (colorScheme) => {
+    const shop = stubShop({
+      'blog.list': ok(blog([post()], [category], '', true)),
+      'blog.recipeSources': ok({ goods: [{ goodId: 'g1', name: 'Sourdough' }] }),
+      'blog.recipeFromGood': ok({ recipe }),
+      'blog.savePost': ok(blog([post({ recipe: { ...recipe, name: 'Our sourdough' } })], [category], '', true)),
+    });
+    renderAt('/admin/post?id=p1', { colorScheme, accent: '#2255aa' });
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Add a recipe card' }));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Start from a recipe' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('combobox', { name: 'Start from a recipe' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Sourdough', hidden: true }));
+    await userEvent.click(screen.getByRole('button', { name: 'Fill the card' }));
+    const name = screen.getByRole('textbox', { name: 'Recipe name' });
+    await waitFor(() => expect(name).toHaveValue('Sourdough'));
+    expect(screen.getByRole('textbox', { name: 'Steps' })).toHaveValue('Mix.\nBake.');
+    expect(sentRequests(shop).find((request) => request.action === 'blog.recipeFromGood')?.payload).toEqual({ goodId: 'g1' });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Our sourdough');
+    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    await waitFor(() => expect(savedPayload(shop)?.post.recipe).toEqual({ ...recipe, name: 'Our sourdough' }));
+  });
+
+  it('builds a card from scratch, asks for what’s missing, and says when the shop has no recipes', async () => {
+    const shop = stubShop({
+      'blog.list': ok(blog([post()], [category], '', true)),
+      'blog.recipeSources': ok({ goods: [] }),
+      'blog.savePost': ok(blog([post()], [category], '', true)),
+    });
+    renderAt('/admin/post?id=p1');
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Add a recipe card' }));
+    expect(await screen.findByText(/None of your goods has a recipe yet/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('Give the recipe a name.')).toBeInTheDocument();
+    expect(screen.getByText('Add at least one ingredient.')).toBeInTheDocument();
+    expect(savedPayload(shop)).toBeUndefined();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Recipe name' }), 'Pie');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Ingredients' }), '## Crust{enter}Flour');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Steps' }), 'Mix.');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Prep time' }), '20');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(savedPayload(shop)?.post.recipe).toEqual({
+        name: 'Pie', description: '', yield: '', prepMinutes: 20, cookMinutes: null,
+        ingredients: [{ heading: 'Crust', items: ['Flour'] }], steps: [{ heading: '', items: ['Mix.'] }], notes: [],
+      }),
+    );
+  });
+
+  it('removes a saved card when it’s switched off', async () => {
+    const shop = stubShop({ 'blog.list': ok(blog([post({ recipe })], [category], '', true)), 'blog.recipeSources': ok({ goods: [] }), 'blog.savePost': ok(blog([post()], [category], '', true)) });
+    renderAt('/admin/post?id=p1');
+    expect(await screen.findByRole('textbox', { name: 'Recipe name' })).toHaveValue('Sourdough');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Add a recipe card' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(savedPayload(shop)?.post.recipe).toBeNull());
+  });
+
+  it('says when the shop’s recipes can’t load, and still lets the baker type one', async () => {
+    stubShop({ 'blog.list': ok(blog([post()], [category], '', true)), 'blog.recipeSources': fail('INTERNAL', 'Boom') });
+    renderAt('/admin/post?id=p1');
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Add a recipe card' }));
+    expect(await screen.findByText('Couldn’t load your recipes', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Recipe name' })).toBeInTheDocument();
+  });
+
+  it('hides the recipe card for a shop script older than 0.122.0', async () => {
+    stubShop({ 'blog.list': ok(blog()) });
+    renderAt('/admin/post?id=p1');
+    await screen.findByRole('button', { name: 'Publish' });
+    expect(screen.queryByRole('checkbox', { name: 'Add a recipe card' })).not.toBeInTheDocument();
   });
 });
 

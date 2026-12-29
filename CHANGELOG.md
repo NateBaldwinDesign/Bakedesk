@@ -1,5 +1,15 @@
 # Changelog
 
+## Recipe cards on blog posts: Start from a recipe, Jump to recipe, Print recipe (BLOG-24)
+
+- **A blog post can now carry one recipe card.** In the blog admin, open a post and tick **Add a recipe card** (under the writing). Fill in the **Recipe name**, a **Short description**, what it **Makes** ("1 loaf"), **Prep time** and **Cook time** in minutes, the **Ingredients** and **Steps** (one per line) and any **Notes**. To split a list into parts, put a line like "## For the crust" above them.
+- **Start from a recipe:** pick one of your goods that has a recipe and tap **Fill the card**. It copies that good's ingredients and steps into the card, then you can change anything. It's a copy: your shop's recipe never changes, and only what's on the card is ever shown on the blog. An older good whose steps are only in its recipe Google Doc gets the words from the Doc.
+- **On the blog,** a post with a recipe card shows a **Jump to recipe** button under the title, so a returning reader can skip the story and go straight to the card at the end of the post. The card shows the times, what it makes, the ingredients, numbered steps and notes.
+- **Print recipe** on the card prints just the card, black on white, without the story, photos or the rest of the page.
+- **Search engines** now get the recipe's details (times, ingredients, steps, the cover photo), so Google can show the post as a recipe in its results.
+- To remove a card, untick **Add a recipe card** and save.
+- **Update your shop script** to version 0.122.0 (paste the new shop script and redeploy, as in the setup guide). **Add a recipe card** shows only once the new script is in. Nothing else to run: the Posts tab gets its new column by itself.
+
 ## Add category sits beside the Categories title (CAT-HEADER-01)
 
 - In the blog admin, **Add category** now sits at the right of the Categories title, the same as **New post** on Posts. The short description moved under them. No shop script change.

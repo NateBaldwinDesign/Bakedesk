@@ -820,3 +820,148 @@ describe('scheduled posts (BLOG-22)', () => {
     expect(env.sheet.get('Posts')!.headers).toContain('publish_at');
   });
 });
+
+describe('recipe cards (BLOG-24)', () => {
+  const RECIPE = {
+    name: 'Cherry pie',
+    description: 'A lattice pie.',
+    yield: '1 pie',
+    prepMinutes: 30,
+    cookMinutes: 50,
+    ingredients: [{ heading: 'Crust', items: ['2 cups flour', '=1 cup butter'] }],
+    steps: [{ heading: '', items: ['Mix.', 'Bake.'] }],
+    notes: ['Keeps 3 days.'],
+  };
+
+  it('tells the admin it can save recipe cards', async () => {
+    const { list } = await blog();
+    expect(list().recipeCards).toBe(true);
+  });
+
+  it('saves a recipe card with the post, keeps it when left out, and removes it with null', async () => {
+    const { env, save, list, copy } = await blog();
+    const [post] = save({ title: 'Cherry pie', body: '<p>Summer.</p>', status: 'published', recipe: RECIPE }).posts;
+    expect(post!.recipe).toEqual(RECIPE);
+    expect(copy('cherry-pie')!.recipe).toEqual(RECIPE);
+    // The whole card is one cell, so nothing typed in it can start a formula.
+    expect(String(env.tabs.readRows('Posts')[0]!.recipe_json)).toMatch(/^\{/);
+
+    save({ postId: post!.postId, title: 'Cherry pie', body: '<p>Summer!</p>', status: 'published' });
+    expect(list().posts[0]!.recipe).toEqual(RECIPE);
+    expect(copy('cherry-pie')!.recipe).toEqual(RECIPE);
+
+    save({ postId: post!.postId, title: 'Cherry pie', body: '<p>Summer!</p>', status: 'published', recipe: null });
+    expect(list().posts[0]!.recipe).toBeNull();
+    expect(copy('cherry-pie')!.recipe).toBeNull();
+  });
+
+  it('refuses a recipe card it can’t trust, and saves nothing', async () => {
+    const { call, list } = await blog();
+    const refused = (recipe: unknown) => errorOf(call('blog.savePost', { post: { title: 'Pie', body: '<p>x</p>', recipe } }));
+    expect(refused({ ...RECIPE, name: '' })).toMatchObject({ code: 'BAD_REQUEST', message: expect.stringContaining('name') });
+    expect(refused({ ...RECIPE, steps: [] })).toMatchObject({ code: 'BAD_REQUEST', message: expect.stringContaining('step') });
+    expect(refused({ ...RECIPE, cookMinutes: 99999 })).toMatchObject({ code: 'BAD_REQUEST' });
+    expect(refused({ ...RECIPE, prepMinutes: '30' })).toMatchObject({ code: 'BAD_REQUEST' });
+    expect(refused('a pie')).toMatchObject({ code: 'BAD_REQUEST' });
+    expect(list().posts).toEqual([]);
+  });
+
+  it('reads a broken recipe cell as no recipe card, without hiding the post', async () => {
+    const { env, save, list } = await blog();
+    save({ title: 'Pie', body: '<p>x</p>', recipe: RECIPE });
+    env.tabs.updateCells('Posts', 0, { recipe_json: '{not json' });
+    expect(list().posts).toEqual([expect.objectContaining({ title: 'Pie', recipe: null })]);
+  });
+
+  it('adds the recipe column to a shop that set up before recipe cards arrived', async () => {
+    const { env, list } = await blog();
+    const old = env.sheet.get('Posts')!;
+    const keep = old.headers.map((name, at) => [name, at] as const).filter(([name]) => name !== 'recipe_json');
+    env.sheet.set('Posts', { headers: keep.map(([name]) => name), rows: old.rows.map((row) => keep.map(([, at]) => row[at] ?? '')) });
+    expect(list().posts).toEqual([]);
+    expect(env.sheet.get('Posts')!.headers).toContain('recipe_json');
+  });
+});
+
+describe('Start from a recipe (BLOG-24)', () => {
+  async function shopWithRecipes() {
+    const shop = await blog();
+    const good = (name: string, extra: Record<string, unknown> = {}) => {
+      const reply = shop.call('goods.save', { good: { name, priceType: 'variable', ...extra } });
+      if (!reply.ok) throw new Error(reply.error.message);
+      return (reply.data as { goodId: string }).goodId;
+    };
+    const sourdough = good('Sourdough');
+    good('Plain roll');
+    shop.call('goods.saveIngredients', {
+      goodId: sourdough,
+      yieldQty: 2,
+      yieldUnit: 'loaves',
+      ingredients: [
+        { ingredient: 'Flour', qty: 1000, unit: 'g', note: 'bread flour' },
+        { ingredient: '=Water', qty: 700, unit: 'g' },
+      ],
+    });
+    shop.env.tabs.updateCells('Goods', shop.env.tabs.readRows('Goods').findIndex((row) => row.good_id === sourdough), {
+      description: 'Our country loaf.',
+      recipe_method: 'Mix.\n## Bake\nBake 45 minutes.',
+      recipe_notes: "'-Keeps 3 days",
+    });
+    return { ...shop, sourdough, good };
+  }
+
+  it('lists only the goods that have a recipe, by name', async () => {
+    const { call, sourdough } = await shopWithRecipes();
+    const reply = call('blog.recipeSources');
+    expect(reply.ok && reply.data).toEqual({ goods: [{ goodId: sourdough, name: 'Sourdough' }] });
+  });
+
+  it('copies a good’s recipe as words, without the formula apostrophe, and changes nothing', async () => {
+    const { env, call, sourdough } = await shopWithRecipes();
+    const before = JSON.stringify(env.tabs.readRows('Goods'));
+    const reply = call('blog.recipeFromGood', { goodId: sourdough });
+    expect(reply.ok && reply.data).toEqual({
+      recipe: {
+        name: 'Sourdough',
+        description: 'Our country loaf.',
+        yield: '2 loaves',
+        prepMinutes: null,
+        cookMinutes: null,
+        ingredients: [{ heading: '', items: ['1,000 g Flour, bread flour', '700 g =Water'] }],
+        steps: [
+          { heading: '', items: ['Mix.'] },
+          { heading: 'Bake', items: ['Bake 45 minutes.'] },
+        ],
+        notes: ['-Keeps 3 days'],
+      },
+    });
+    expect(JSON.stringify(env.tabs.readRows('Goods'))).toBe(before);
+  });
+
+  it('reads the steps from an older good’s recipe Doc as words, or starts without them when the Doc is gone', async () => {
+    const { env, call, good } = await shopWithRecipes();
+    const roll = good('Dinner roll');
+    const at = env.tabs.readRows('Goods').findIndex((row) => row.good_id === roll);
+    const docId = env.drive.createDoc('x', 'Recipe', '<h2>Method</h2><ol><li>Shape <b>rolls</b></li></ol><h2>Notes</h2><p>Brush with butter</p>');
+    env.tabs.updateCells('Goods', at, { recipe_doc_id: docId });
+    const reply = call('blog.recipeFromGood', { goodId: roll });
+    expect(reply.ok && reply.data).toMatchObject({ recipe: { steps: [{ heading: '', items: ['Shape rolls'] }], notes: ['Brush with butter'] } });
+
+    env.drive.trash(docId);
+    const gone = call('blog.recipeFromGood', { goodId: roll });
+    expect(gone.ok && gone.data).toMatchObject({ recipe: { name: 'Dinner roll', steps: [], notes: [] } });
+  });
+
+  it('refuses a missing good or a bad request', async () => {
+    const { call } = await shopWithRecipes();
+    expect(errorOf(call('blog.recipeFromGood', { goodId: 'nope' }))).toMatchObject({ code: 'NOT_FOUND' });
+    expect(errorOf(call('blog.recipeFromGood', {}))).toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  it('needs the baker to be signed in', async () => {
+    const { env, sourdough } = await shopWithRecipes();
+    for (const [action, payload] of [['blog.recipeSources', {}], ['blog.recipeFromGood', { goodId: sourdough }]] as const) {
+      expect(errorOf(handleRequest(JSON.stringify({ action, payload }), env))?.code).toBe('UNAUTHORIZED');
+    }
+  });
+});

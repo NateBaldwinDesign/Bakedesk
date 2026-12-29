@@ -7,6 +7,7 @@ import { Anchor, AspectRatio, Avatar, Box, Breadcrumbs, Button, Group, Image, Li
 import { IconArrowRight, IconBrandFacebook, IconBrandPinterest, IconMail } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import type { BlogIndex, PostSummary } from '../logic/blogContracts';
+import type { PostRecipe } from '../logic/postRecipe';
 import type { StorefrontData } from '../logic/storefrontContracts';
 import { dayLabel, PostCard, postDay } from '../storefront/PostCard';
 import { Band } from '../storefront/Band';
@@ -18,6 +19,7 @@ import blog from './Blog.module.css';
 import { BLOG_LATEST_ID, BlogHero } from './BlogHero';
 import { CategoryCard, CategoryHeading, categoryHref } from './categoryParts';
 import { FeaturedPost } from './FeaturedStory';
+import { JumpToRecipe, RecipeCard } from './RecipeCard';
 import { CONTENTS_MIN_HEADINGS, DISCLOSURE_TEXT, keepReading, postAuthor, shareLinks, updatedDay, type PostHeading } from './postParts';
 
 /** What every blog page knows about the site. */
@@ -353,9 +355,11 @@ export interface BlogPostPageProps {
   url: string;
   /** The post's main headings, for the table of contents (BLOG-08). */
   headings: readonly PostHeading[];
+  /** The post's recipe card, when it has one (BLOG-24). */
+  recipe?: PostRecipe | null;
 }
 
-export function BlogPostPage({ site, index, post, url, headings }: BlogPostPageProps) {
+export function BlogPostPage({ site, index, post, url, headings, recipe = null }: BlogPostPageProps) {
   const category = index.categories.find((item) => item.slug === post.categorySlug);
   const more = keepReading(index, post);
   const author = postAuthor(index.author, site.data.shop);
@@ -373,6 +377,7 @@ export function BlogPostPage({ site, index, post, url, headings }: BlogPostPageP
               {author.imageUrl && <Avatar src={author.imageUrl} alt="" size="md" />}
               <Byline site={site} post={post} />
             </Group>
+            {recipe && <JumpToRecipe />}
             <ShareRow url={url} post={post} />
           </Stack>
         </Band>
@@ -394,6 +399,7 @@ export function BlogPostPage({ site, index, post, url, headings }: BlogPostPageP
                 {POST_BODY_MARKER}
               </div>
             </Typography>
+            {recipe && <RecipeCard recipe={recipe} />}
           </Stack>
         </Band>
       </article>

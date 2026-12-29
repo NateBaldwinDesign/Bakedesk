@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NO_PUBLIC_BLOG_HOME, type PostSummary } from '../logic/blogContracts';
-import { postData, robotsTxt, rssXml, shareTags, sitemapXml, structuredDataTags, type ShopFacts } from './seo';
+import { postData, recipeData, robotsTxt, rssXml, shareTags, sitemapXml, structuredDataTags, type ShopFacts } from './seo';
 
 const shop: ShopFacts = { name: 'Annathan & Co', siteOrigin: 'https://example.com', logoUrl: 'https://example.com/logo.png' };
 const post = (slug: string, extra: Partial<PostSummary> = {}): PostSummary => ({
@@ -58,6 +58,71 @@ describe('postData', () => {
     expect(article).not.toHaveProperty('dateModified');
     expect(article).not.toHaveProperty('image');
     expect((article as { headline: string }).headline).toHaveLength(110);
+  });
+});
+
+describe('recipeData (BLOG-24)', () => {
+  const recipe = {
+    name: 'Cherry pie',
+    description: '',
+    yield: '1 pie',
+    prepMinutes: 30,
+    cookMinutes: 90,
+    ingredients: [
+      { heading: 'Crust', items: ['2 cups flour'] },
+      { heading: 'Filling', items: ['4 cups cherries'] },
+    ],
+    steps: [{ heading: '', items: ['Mix.', 'Bake.'] }],
+    notes: ['Keeps 3 days.'],
+  };
+  const url = 'https://example.com/blog/pie/';
+
+  it('describes the recipe card for search engines', () => {
+    const data = recipeData(shop, post('pie', { coverUrl: 'https://example.com/pie.jpg' }), recipe, url, { name: 'Recipes' });
+    expect(data).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'Recipe',
+      name: 'Cherry pie',
+      url: `${url}#recipe`,
+      image: ['https://example.com/pie.jpg'],
+      description: 'About pie',
+      author: { '@type': 'Organization', name: 'Annathan & Co', url: 'https://example.com' },
+      datePublished: '2026-12-20T15:00:00Z',
+      prepTime: 'PT30M',
+      cookTime: 'PT1H30M',
+      totalTime: 'PT2H',
+      recipeYield: '1 pie',
+      recipeCategory: 'Recipes',
+      recipeIngredient: ['2 cups flour', '4 cups cherries'],
+      recipeInstructions: [
+        { '@type': 'HowToStep', text: 'Mix.' },
+        { '@type': 'HowToStep', text: 'Bake.' },
+      ],
+    });
+  });
+
+  it('groups headed steps into sections and leaves out times and pictures it doesn’t have', () => {
+    const data = recipeData(shop, post('pie', { coverUrl: 'javascript:x' }), {
+      ...recipe,
+      prepMinutes: null,
+      cookMinutes: null,
+      steps: [
+        { heading: '', items: ['Chill.'] },
+        { heading: 'Bake', items: ['Bake.'] },
+      ],
+    }, url);
+    expect(data).not.toHaveProperty('image');
+    expect(data).not.toHaveProperty('totalTime');
+    expect(data).not.toHaveProperty('recipeCategory');
+    expect(data.recipeInstructions).toEqual([
+      { '@type': 'HowToSection', name: 'Cherry pie', itemListElement: [{ '@type': 'HowToStep', text: 'Chill.' }] },
+      { '@type': 'HowToSection', name: 'Bake', itemListElement: [{ '@type': 'HowToStep', text: 'Bake.' }] },
+    ]);
+  });
+
+  it('cannot be closed early by a recipe’s words', () => {
+    const [tag] = structuredDataTags([recipeData(shop, post('pie'), { ...recipe, name: '</script><script>alert(1)</script>' }, url)]);
+    expect(tag).not.toContain('</script><script>');
   });
 });
 

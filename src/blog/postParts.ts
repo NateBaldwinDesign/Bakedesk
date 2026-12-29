@@ -5,6 +5,12 @@
  */
 import type { BlogIndex, PostSummary } from '../logic/blogContracts';
 
+/** The recipe card's link name, for Jump to recipe (BLOG-24); no heading in the post's writing takes it. */
+export const RECIPE_CARD_ID = 'recipe';
+
+/** The Print recipe button's wrapper; the blog's script shows it (`printRecipe.ts`). */
+export const PRINT_RECIPE_ATTRIBUTE = 'data-print-recipe';
+
 /** A heading's link name, such as "mix-the-dough", unique within the post. */
 export function headingId(text: string, used: Set<string>): string {
   const base =
