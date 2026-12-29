@@ -35,7 +35,7 @@ import { GoodCard, ShopLinkOrigin, useGoodLink } from './GoodCard';
 import { landingPreview } from '../landing';
 import { leaveFor } from '../leave';
 import { SITE } from '../siteConfig';
-import { blogHref, footerLinks, sitePages, storyHref, type MenuLink, type SitePageKey } from '../siteMenu';
+import { blogHref, footerLinks, shopMenuPages, storyHref, type MenuLink } from '../siteMenu';
 import { iconKindOf } from './goodLabels';
 import type { GoodChoice } from './GoodSheet';
 import { bookedOrders, goodAction, type GoodAction } from './goodAction';
@@ -46,6 +46,7 @@ import { useStorefront } from './storefrontApi';
 import { useTestMode } from './testMode';
 import { TestModeNotice } from './TestModeNotice';
 import { jumpTo, NAV_TARGET, StoreHeader } from './StoreHeader';
+import { NEW_TAB, NewTabMark } from '../components/NewTabMark';
 import { brandOf } from '../components/ShopBrand';
 import { StoreHero } from './StoreHero';
 import { PostCard } from './PostCard';
@@ -329,7 +330,7 @@ function Menu({
 function AboutSection({ shop, storyUrl }: { shop: StorefrontData['shop']; storyUrl: string }) {
   return (
     <Section id={SECTION_IDS.about} title="About" eyebrow="Who we are">
-      <OurStory aboutText={shop.aboutText} aboutImageUrl={shop.aboutImageUrl} storyUrl={storyUrl} />
+      <OurStory aboutText={shop.aboutText} aboutImageUrl={shop.aboutImageUrl} storyUrl={storyUrl} newTab />
     </Section>
   );
 }
@@ -369,12 +370,13 @@ function LatestPosts({ posts }: { posts: NonNullable<StorefrontData['blogLatest'
     <Section id={SECTION_IDS.blog} title="From the blog" eyebrow="Stories and recipes">
       <Box className={classes.goodGrid}>
         {posts.map((post) => (
-          <PostCard key={post.slug} post={post} />
+          <PostCard key={post.slug} post={post} newTab />
         ))}
       </Box>
       <Group>
-        <Button component="a" href="/blog/" variant="light">
+        <Button component="a" href="/blog/" variant="light" {...NEW_TAB}>
           Read the blog
+          <NewTabMark />
         </Button>
       </Group>
     </Section>
@@ -471,8 +473,9 @@ function FooterLine({ name, component, links = [] }: { name: string; component?:
               {link.label}
             </Anchor>
           ) : (
-            <Anchor key={link.label} href={link.href} size="sm">
+            <Anchor key={link.label} href={link.href} size="sm" {...(link.newTab ? NEW_TAB : {})}>
               {link.label}
+              {link.newTab && <NewTabMark />}
             </Anchor>
           ),
         )}
@@ -708,15 +711,11 @@ export function Storefront({
     return <Navigate to="/" replace />;
   }
   const farmstand = page === 'farmstand' || !openDrop ? data.farmstand : null;
-  // The site menu's Pages (NAV-01): the same on every page, with the one you're on marked.
+  // The shop's menu jumps to sections on the page and ends with Blog, in a new tab (NAV-03, D-259).
   const blog = blogHref(SITE, shopOrigin !== '');
-  const menuPages = data.blogPages.filter((page) => page.inMenu);
   const storyUrl = storyHref(blog, data.blogPages);
-  const footer = footerLinks({ shopOrigin, blog, storyUrl });
-  const menu = (key?: SitePageKey, exact = true) => ({
-    pages: sitePages({ shopOrigin, blog, farmstand: standPage, menuPages, ...(key ? { current: { key, exact } } : {}) }),
-    onFollow: (href: string) => void navigate(href),
-  });
+  const footer = footerLinks({ site: 'shop', shopOrigin, blog, storyUrl });
+  const menu = { pages: shopMenuPages(blog), onFollow: (href: string) => void navigate(href) };
   const upcomingDrop = drop?.state === 'upcoming' && sections.upcomingDrop ? drop : undefined;
   const featured = !sections.featured
     ? []
@@ -834,7 +833,7 @@ export function Storefront({
         <StoreHeader
           name={shop.name}
           {...brandOf(shop)}
-          {...menu()}
+          {...menu}
           links={[
             { id: SECTION_IDS.menu, label: 'Menu', show: pastDrop.goods.length > 0 },
             { id: SECTION_IDS.contact, label: 'Contact', show: hasContact },
@@ -903,7 +902,7 @@ export function Storefront({
               pageTo={`${shopOrigin}${standPage ? '/farmstand' : '/'}`}
             />
           )}
-          <StoreHeader name={shop.name} {...brandOf(shop)} {...menu()} links={landingJumps} />
+          <StoreHeader name={shop.name} {...brandOf(shop)} {...menu} links={landingJumps} />
           <StoreHero
             shop={shop}
             ordering={data.ordering}
@@ -928,7 +927,7 @@ export function Storefront({
         <StoreHeader
           name={shop.name}
           {...brandOf(shop)}
-          {...menu('farmstand')}
+          {...menu}
           links={[
             { id: SECTION_IDS.farmstand, label: 'Farmstand' },
             ...(hasContact ? [{ id: SECTION_IDS.contact, label: 'Contact' }] : []),
@@ -1014,7 +1013,7 @@ export function Storefront({
       {data.farmstand !== null && (
         <FarmstandBanner open={farmstandOpen} notice={farmstandNotice} link={farmstand !== null ? 'here' : standPage ? 'page' : null} />
       )}
-      <StoreHeader name={shop.name} {...brandOf(shop)} {...menu('shop', page === 'home')} links={jumps} />
+      <StoreHeader name={shop.name} {...brandOf(shop)} {...menu} links={jumps} />
       {openDrop ? (
         <DropHero
           drop={openDrop}

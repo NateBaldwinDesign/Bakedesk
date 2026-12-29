@@ -138,7 +138,8 @@ describe('renderBlogPages: the front page', () => {
     expect(html).toContain('<link rel="canonical" href="https://example.com/blog/" />');
     expect(html).toContain('<link rel="stylesheet" href="/assets/blog.css" />');
     expect(html).toMatch(/<h1[^>]*>From the farm<\/h1>/);
-    expect(html).toContain('href="https://shop.example.com/"');
+    // The farmstand is only in the footer, and opens the shop in a new tab (NAV-03).
+    expect(html).toMatch(/<a [^>]*href="https:\/\/shop.example.com\/farmstand"[^>]*target="_blank"[^>]*>Farmstand/);
     expect(html).toMatch(/©[^<]*(<!-- -->)?2026/);
     expect(html).not.toMatch(/<script[^>]*src=/);
   });
@@ -152,14 +153,14 @@ describe('renderBlogPages: the front page', () => {
     const json = html.match(/<script type="application\/json" id="blog-header-data">(.*?)<\/script>/)?.[1] ?? '';
     // The tagline's "<farm>" must not be able to close the script tag early.
     expect(json).not.toContain('<');
-    expect(JSON.parse(json)).toMatchObject({ shop: { name: 'Crumb & Co' }, menu: { pages: [{ label: 'Shop' }, { label: 'Blog' }] } });
+    expect(JSON.parse(json)).toMatchObject({ shop: { name: 'Crumb & Co' }, menu: { pages: [{ label: 'Home' }] } });
   });
 
-  it('puts the site menu in the header: Shop and Blog, the blog marked as this page, and no Farmstand without an open drop (NAV-01)', () => {
+  it('puts the blog menu in the header, Home marked as this page, with no shop links (NAV-03)', () => {
     const html = render();
     const pages = html.match(/<nav aria-label="Pages"[^>]*>(.*?)<\/nav>/)?.[1] ?? '';
-    expect([...pages.matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map((match) => match[1])).toEqual(['Shop', 'Blog']);
-    expect(pages).toContain('href="https://shop.example.com/"');
+    expect([...pages.matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map((match) => match[1])).toEqual(['Home']);
+    expect(pages).not.toContain('shop.example.com');
     expect(pages).toMatch(/<a href="\/blog\/"[^>]*aria-current="page"/);
   });
 
@@ -356,37 +357,27 @@ describe('renderBlogPages: the site menu (NAV-01)', () => {
   const menuOf = (html: string) =>
     JSON.parse(html.match(/<script type="application\/json" id="blog-header-data">(.*?)<\/script>/)?.[1] ?? 'null').menu as {
       pages: { label: string; href: string; current?: string }[];
-      categories: { label: string; href: string; current?: string }[];
     };
 
-  it('lists the categories with posts, then Shop and Blog', () => {
-    const menu = menuOf(build().get('blog/index.html') ?? '');
-    expect(menu.categories.map((link) => [link.label, link.href])).toEqual([
-      ['Recipes', '/blog/category/recipes/'],
-      ['Homesteading', '/blog/category/homesteading/'],
-    ]);
-    expect(menu.pages).toEqual([
-      { label: 'Shop', href: 'https://shop.example.com/' },
-      { label: 'Blog', href: '/blog/', current: 'page' },
+  it('goes page to page: Home, then the categories with posts (NAV-03)', () => {
+    expect(menuOf(build().get('blog/index.html') ?? '').pages).toEqual([
+      { label: 'Home', href: '/blog/', current: 'page' },
+      { label: 'Recipes', href: '/blog/category/recipes/' },
+      { label: 'Homesteading', href: '/blog/category/homesteading/' },
     ]);
   });
 
   it("marks a category's own page, and a post's category, in the menu", () => {
     const pages = build();
     const category = menuOf(pages.get('blog/category/homesteading/index.html') ?? '');
-    expect(category.categories.find((link) => link.current)).toEqual({ label: 'Homesteading', href: '/blog/category/homesteading/', current: 'page' });
-    expect(category.pages.find((link) => link.label === 'Blog')?.current).toBe('true');
+    expect(category.pages.filter((link) => link.current)).toEqual([{ label: 'Homesteading', href: '/blog/category/homesteading/', current: 'page' }]);
     const postMenu = menuOf(pages.get('blog/sourdough/index.html') ?? '');
-    expect(postMenu.categories.find((link) => link.current)).toEqual({ label: 'Recipes', href: '/blog/category/recipes/', current: 'true' });
+    expect(postMenu.pages.filter((link) => link.current)).toEqual([{ label: 'Recipes', href: '/blog/category/recipes/', current: 'true' }]);
   });
 
-  it('adds Farmstand when a drop was open as the blog was built', () => {
+  it('keeps the shop out of the menu even while a drop is open', () => {
     const menu = menuOf(build(storefrontDataSchema.parse({ ...data, drops: [openDrop], farmstand })).get('blog/index.html') ?? '');
-    expect(menu.pages.map((link) => [link.label, link.href])).toEqual([
-      ['Shop', 'https://shop.example.com/'],
-      ['Farmstand', 'https://shop.example.com/farmstand'],
-      ['Blog', '/blog/'],
-    ]);
+    expect(menu.pages.map((link) => link.label)).toEqual(['Home', 'Recipes', 'Homesteading']);
   });
 });
 
@@ -525,6 +516,10 @@ describe('renderBlogPages: the front page hero (BLOG-20)', () => {
     expect(links.map((match) => match[1])).toEqual(['/blog/category/recipes/', 'https://shop.example.com/']);
     expect(links[0]![0]).toContain('data-variant="filled"');
     expect(links[1]![0]).toContain('data-variant="outline"');
+    // The shop is the other site: a new tab, said out loud (NAV-03).
+    expect(links[0]![0]).not.toContain('target=');
+    expect(links[1]![0]).toContain('target="_blank"');
+    expect(links[1]![0]).toContain('(opens in a new tab)');
     expect(html).toContain('<meta property="og:image" content="https://example.com/blog/photos/hero.jpg"');
   });
 
@@ -641,19 +636,15 @@ describe('renderBlogPages: Pages (PAGES-01)', () => {
     expect(byPath.get('blog/wholesale/index.html')).toContain('adsbygoogle');
   });
 
-  it('adds menu Pages after Blog in every page’s menu, marking the one being read', () => {
+  it('adds menu Pages after the categories in every page’s menu, marking the one being read', () => {
     const links = (path: string) => {
       const json = byPath.get(path)?.match(/<script type="application\/json"[^>]*>([\s\S]*?)<\/script>/)?.[1] ?? '{}';
       return (JSON.parse(json) as { menu: { pages: { label: string; href: string; current?: string }[] } }).menu.pages;
     };
-    expect(links('blog/index.html').slice(-2)).toEqual([
-      { label: 'Blog', href: '/blog/', current: 'page' },
-      { label: 'Our story', href: '/blog/our-story/' },
-    ]);
-    expect(links('blog/our-story/index.html').slice(-2)).toEqual([
-      { label: 'Blog', href: '/blog/' },
-      { label: 'Our story', href: '/blog/our-story/', current: 'page' },
-    ]);
+    expect(links('blog/index.html').at(0)).toEqual({ label: 'Home', href: '/blog/', current: 'page' });
+    expect(links('blog/index.html').at(-1)).toEqual({ label: 'Our story', href: '/blog/our-story/' });
+    expect(links('blog/our-story/index.html').filter((link) => link.current)).toEqual([{ label: 'Our story', href: '/blog/our-story/', current: 'page' }]);
+    expect(links('blog/index.html').map((link) => link.label)).not.toContain('Wholesale');
   });
 
   it('lists Pages in the sitemap but never in the feed or the latest posts', () => {
@@ -676,7 +667,8 @@ describe('renderBlogPages: category invitations (BLOG-28)', () => {
 
   it('shows the invitation under the name on the card and the category page, and nothing when it’s blank', () => {
     const site = pages({ ...NO_POSTS, categories: [category('recipes', 'Bake along with <us>.'), category('garden', '')], posts: [post('pie', 'recipes'), post('kale', 'garden')] });
-    const card = (html: string, slug: string) => html.match(new RegExp(`<a[^>]*href="/blog/category/${slug}/"[^>]*>([\\s\\S]*?)</a>`))?.[1] ?? '';
+    // Past the header, whose menu also links each category (NAV-03).
+    const card = (html: string, slug: string) => html.slice(html.indexOf('<main')).match(new RegExp(`<a[^>]*href="/blog/category/${slug}/"[^>]*>([\\s\\S]*?)</a>`))?.[1] ?? '';
     const home = site.get('blog/index.html') ?? '';
     const recipesCard = card(home, 'recipes');
     expect(recipesCard).toContain('Bake along with &lt;us&gt;.');

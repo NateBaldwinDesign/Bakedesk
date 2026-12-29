@@ -8,6 +8,7 @@ import { DEFAULT_BLOG_HOME_HEADING, isHttpsUrl, type PublicBlogHome, type Public
 import HeroArcIcons from '../storefront/HeroArcIcons';
 import classes from '../storefront/Storefront.module.css';
 import { categoryHref } from './categoryParts';
+import { NEW_TAB, NewTabMark } from '../components/NewTabMark';
 
 export const BLOG_LATEST_ID = 'blog-latest';
 
@@ -49,7 +50,16 @@ export function BlogHero({ home, targets }: { home: PublicBlogHome; targets: Blo
   const text = home.text.trim();
   const buttons = home.buttons.flatMap((button) => {
     const href = blogHeroHref(button, targets);
-    return href ? [{ label: button.label.trim(), href }] : [];
+    // The shop is the other site, so its button opens a new tab (NAV-03).
+    return href
+      ? [
+          {
+            label: button.label.trim(),
+            href,
+            newTab: button.destination === 'shop',
+          },
+        ]
+      : [];
   });
   return (
     <section className={classes.hero} aria-labelledby="blog-hero-title">
@@ -65,8 +75,9 @@ export function BlogHero({ home, targets }: { home: PublicBlogHome; targets: Blo
             {buttons.length > 0 && (
               <Group gap="sm" mt="xs">
                 {buttons.map((button, at) => (
-                  <Button key={at} component="a" href={button.href} size="lg" variant={at === 0 ? 'filled' : 'outline'}>
+                  <Button key={at} component="a" href={button.href} size="lg" variant={at === 0 ? 'filled' : 'outline'} {...(button.newTab ? NEW_TAB : {})}>
                     {button.label}
+                    {button.newTab && <NewTabMark />}
                   </Button>
                 ))}
               </Group>

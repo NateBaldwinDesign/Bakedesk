@@ -2203,7 +2203,10 @@ describe('Landing page (SITE-04)', () => {
     expect(within(within(blog).getByRole('link', { name: /Goat notes/ })).queryByText('Recipes')).toBeNull();
     expect(within(blog).getByRole('img', { name: 'A pie' })).toBeInTheDocument();
     expect(within(blog).getByRole('link', { name: /Goat notes/ })).toHaveAttribute('href', '/blog/goat-notes/');
-    expect(within(blog).getByRole('link', { name: 'Read the blog' })).toHaveAttribute('href', '/blog/');
+    const readBlog = within(blog).getByRole('link', { name: 'Read the blog (opens in a new tab)' });
+    expect(readBlog).toHaveAttribute('href', '/blog/');
+    expect(readBlog).toHaveAttribute('target', '_blank');
+    expect(within(blog).getByRole('link', { name: /Pie crust/ })).toHaveAttribute('target', '_blank');
   });
 
   it('leaves out the blog section until there are posts', async () => {
@@ -2235,41 +2238,34 @@ describe('Site menu (NAV-01)', () => {
   const siteNav = () => screen.findByRole('navigation', { name: 'Site' });
   const pageLinks = async () => {
     const links = within(await siteNav()).getAllByRole('link');
-    return links.map((link) => [link.textContent, link.getAttribute('href'), link.getAttribute('aria-current')]);
+    return links.map((link) => [link.textContent, link.getAttribute('href'), link.getAttribute('target')]);
   };
   const navOrder = async () =>
     within(await siteNav())
       .getAllByRole('listitem')
       .map((item) => item.textContent);
+  const BLOG_LINK = ['Blog (opens in a new tab)', BLOG, '_blank'];
 
   it.each([
     ['light', undefined],
     ['dark', '#2255AA'],
-  ] as const)('lists the shop sections, then Blog, without Shop or Farmstand, while no drop is open (%s mode)', async (colorScheme, accent) => {
+  ] as const)('jumps to the shop sections, then ends with Blog in a new tab (NAV-03, %s mode)', async (colorScheme, accent) => {
     show(menuShop('upcoming'), { colorScheme, accent });
-    expect(await pageLinks()).toEqual([['Blog', BLOG, null]]);
-    expect((await navOrder()).at(-1)).toBe('Blog');
+    expect(await pageLinks()).toEqual([BLOG_LINK]);
+    expect((await navOrder()).at(-1)).toBe('Blog (opens in a new tab)');
+    expect(within(await siteNav()).getByRole('link', { name: 'Blog (opens in a new tab)' })).toHaveAttribute('rel', 'noopener');
     expect(screen.queryByRole('navigation', { name: 'Pages' })).toBeNull();
   });
 
-  it.each(['light', 'dark'] as const)('adds Farmstand after the shop sections while a drop is open (%s mode)', async (colorScheme) => {
+  it.each(['light', 'dark'] as const)('leaves Shop and Farmstand out of the menu while a drop is open (%s mode)', async (colorScheme) => {
     show(menuShop('open'), { colorScheme });
-    expect(await pageLinks()).toEqual([
-      ['Farmstand', '/farmstand', null],
-      ['Blog', BLOG, null],
-    ]);
-    const order = await navOrder();
-    expect(order.slice(-2)).toEqual(['Farmstand', 'Blog']);
-    expect(order[0]).not.toBe('Farmstand');
+    expect(await pageLinks()).toEqual([BLOG_LINK]);
+    expect(await navOrder()).not.toContain('Farmstand');
   });
 
   it('underlines only the section in view, never a page (NAV-02)', async () => {
     show(menuShop('open'), {}, {}, '/drops/holiday-pies-2026');
-    expect(await pageLinks()).toEqual([
-      ['Shop', '/', null],
-      ['Farmstand', '/farmstand', null],
-      ['Blog', BLOG, null],
-    ]);
+    expect(await pageLinks()).toEqual([BLOG_LINK]);
     const marked = within(await siteNav()).queryAllByRole('link').filter((link) => link.hasAttribute('aria-current'));
     expect(marked).toEqual([]);
   });
@@ -2278,69 +2274,61 @@ describe('Site menu (NAV-01)', () => {
     const data = menuShop();
     data.pastDrops = [pastDropSchema.parse({ slug: 'fall-pies-2026', name: 'Fall pies', pickupDate: '2026-10-01', photoUrl: '', goods: [good({ goodId: 'a1', name: 'Apple crumble pie' })] })];
     show(data, {}, {}, '/drops/fall-pies-2026');
-    expect(await pageLinks()).toEqual([
-      ['Shop', '/', null],
-      ['Blog', BLOG, null],
-    ]);
+    expect(await pageLinks()).toEqual([BLOG_LINK]);
     expect(within(screen.getByRole('navigation', { name: 'Site' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Menu', 'Contact']);
   });
 
-  it('leaves Farmstand out on the farmstand page, and opens Shop from there without leaving the app', async () => {
+  it('gives the farmstand page its own jumps and Blog', async () => {
     show(menuShop('open'), {}, {}, '/farmstand');
-    expect(await pageLinks()).toEqual([
-      ['Shop', '/', null],
-      ['Blog', BLOG, null],
-    ]);
+    expect(await pageLinks()).toEqual([BLOG_LINK]);
     expect(within(screen.getByRole('navigation', { name: 'Site' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Farmstand', 'Contact']);
-    await userEvent.click(within(screen.getByRole('navigation', { name: 'Site' })).getByRole('link', { name: 'Shop' }));
-    expect(await screen.findByRole('link', { name: /Pecan pie/ })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Farmstand' })).toBeNull();
   });
 
-  it('starts another page at the top (SCROLL-01)', async () => {
-    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-    show(menuShop('open'));
-    expect(await screen.findByRole('link', { name: /Pecan pie/ })).toBeInTheDocument();
-    Object.defineProperty(window, 'scrollY', { value: 900, configurable: true });
-    window.dispatchEvent(new Event('scroll'));
-    scrollTo.mockClear();
-    await userEvent.click(within(await siteNav()).getByRole('link', { name: 'Farmstand' }));
-    expect(await screen.findByRole('region', { name: 'Farmstand' })).toBeInTheDocument();
-    expect(scrollTo).toHaveBeenCalledWith(0, 0);
-    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
-  });
-
-  it.each(['light', 'dark'] as const)('shows the landing page jumps, then Shop and Blog (%s mode)', async (colorScheme) => {
+  it.each(['light', 'dark'] as const)('shows the landing page jumps, then Blog in a new tab (%s mode)', async (colorScheme) => {
     const data = menuShop();
     data.blogLatest = [{ slug: 'pie-crust', title: 'Pie crust', excerpt: '', coverUrl: '', coverAlt: '', publishedOn: '' }];
     show(data, { colorScheme }, {}, '/on-landing-host');
-    expect(await pageLinks()).toEqual([
-      ['Shop', 'https://shop.example.com/', null],
-      ['Blog', '/blog/', null],
-    ]);
-    expect(await navOrder()).toEqual(['Menu', 'From the blog', 'About', 'Contact', 'Shop', 'Blog']);
+    expect(await pageLinks()).toEqual([['Blog (opens in a new tab)', '/blog/', '_blank']]);
+    expect(await navOrder()).toEqual(['Menu', 'From the blog', 'About', 'Contact', 'Blog (opens in a new tab)']);
   });
 
-  it.each(['light', 'dark'] as const)('adds the blog’s menu pages after Blog and points Read our full story at Our story (%s mode, PAGES-01)', async (colorScheme) => {
+  it.each(['light', 'dark'] as const)('keeps the blog’s pages out of the shop menu and opens Read our full story in a new tab (%s mode, PAGES-01)', async (colorScheme) => {
     const data = menuShop('upcoming');
     data.blogPages = [
       { slug: 'our-story', title: 'Our story', inMenu: true },
       { slug: 'wholesale', title: 'Wholesale', inMenu: false },
     ];
     show(data, { colorScheme });
-    expect(await pageLinks()).toEqual([
-      ['Blog', BLOG, null],
-      ['Our story', `${BLOG}our-story/`, null],
-    ]);
+    expect(await pageLinks()).toEqual([BLOG_LINK]);
     const about = screen.getByRole('region', { name: 'About' });
     expect(within(about).getByText('Who we are')).toBeInTheDocument();
-    expect(within(about).getByRole('link', { name: 'Read our full story' })).toHaveAttribute('href', `${BLOG}our-story/`);
+    const story = within(about).getByRole('link', { name: 'Read our full story (opens in a new tab)' });
+    expect(story).toHaveAttribute('href', `${BLOG}our-story/`);
+    expect(story).toHaveAttribute('target', '_blank');
+  });
+
+  it('opens the footer’s blog links in a new tab and keeps Farmstand in this one (NAV-03)', async () => {
+    const data = menuShop('upcoming');
+    data.blogPages = [{ slug: 'our-story', title: 'Our story', inMenu: true }];
+    show(data);
+    const footer = await screen.findByRole('contentinfo');
+    const links = within(footer)
+      .getAllByRole('link')
+      .map((link) => [link.textContent, link.getAttribute('target')]);
+    expect(links).toEqual(
+      expect.arrayContaining([
+        ['Farmstand', null],
+        ['Blog (opens in a new tab)', '_blank'],
+        ['Our story (opens in a new tab)', '_blank'],
+      ]),
+    );
+    expect(links.map(([label]) => label)).not.toContain('Shop');
   });
 
   it('hides Read our full story while Our story is not published', async () => {
     show(menuShop('upcoming'));
     const about = await screen.findByRole('region', { name: 'About' });
-    expect(within(about).queryByRole('link', { name: 'Read our full story' })).toBeNull();
+    expect(within(about).queryByRole('link', { name: /Read our full story/ })).toBeNull();
   });
 
   it.each(['light', 'dark'] as const)('opens the menu as one list, with no On this page heading, and closes with Escape (%s mode)', async (colorScheme) => {
@@ -2354,18 +2342,9 @@ describe('Site menu (NAV-01)', () => {
     expect(within(drawer).queryByText('On this page')).toBeNull();
     const items = within(navs[0]!).getAllByRole('listitem').map((item) => item.textContent);
     expect(items[0]).toBe('Menu');
-    expect(items.slice(-2)).toEqual(['Farmstand', 'Blog']);
+    expect(items.at(-1)).toBe('Blog (opens in a new tab)');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'Open menu' })).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('closes the menu and opens the farmstand page from it', async () => {
-    show(menuShop('open'));
-    await userEvent.click(await screen.findByRole('button', { name: 'Open menu' }));
-    const drawer = await screen.findByRole('dialog', { name: 'Crumb & Co' });
-    await userEvent.click(within(drawer).getByRole('link', { name: 'Farmstand' }));
-    expect(await screen.findByRole('region', { name: 'Farmstand' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });

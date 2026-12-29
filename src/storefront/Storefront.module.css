@@ -68,17 +68,6 @@
   display: none;
 }
 
-/* In the menu: a small label over each group of links. */
-.menuHeading {
-  padding-inline: var(--mantine-spacing-md);
-  margin-bottom: var(--mantine-spacing-xs);
-  color: var(--bd-color-text-subtle);
-  font-size: var(--mantine-font-size-sm);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
 .navList,
 .navListVertical {
   display: flex;
@@ -802,9 +791,8 @@
     display: block;
   }
 
-  /* Pages are in the bar now, so the menu only opens for section jumps or the blog's categories. */
-  .menuPages,
-  .menuButton:not([data-jumps], [data-groups]) {
+  /* Pages are in the bar now, so the menu only opens for section jumps. */
+  .menuButton:not([data-jumps]) {
     display: none;
   }
 
@@ -822,7 +810,7 @@
     gap: var(--mantine-spacing-md);
   }
 
-  .menuButton:not([data-groups]) {
+  .menuButton {
     display: none;
   }
 }

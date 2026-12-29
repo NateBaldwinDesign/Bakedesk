@@ -3,7 +3,8 @@ import { Anchor, Burger, Group, UnstyledButton } from '@mantine/core';
 import { ShopBrand, type BrandLook } from '../components/ShopBrand';
 import { useScrollSpy, useWindowScroll } from '@mantine/hooks';
 import { DisplayToggles } from './DisplayToggles';
-import type { MenuGroup, MenuLink } from '../siteMenu';
+import { NEW_TAB, NewTabMark } from '../components/NewTabMark';
+import type { MenuLink } from '../siteMenu';
 import classes from './Storefront.module.css';
 
 export interface NavLink {
@@ -35,7 +36,7 @@ export function NavLinks({ links, current, onPick, vertical = false }: { links: 
   );
 }
 
-/** Real links to other pages (Shop, Farmstand, Blog, the blog's categories), shared by the bar and the menu (NAV-01). */
+/** Real links to other pages (the shop's Blog, the blog's pages and categories), shared by the bar and the menu (NAV-01, NAV-03). */
 export function PageLinks({
   links,
   onFollow,
@@ -54,6 +55,7 @@ export function PageLinks({
             href={link.href}
             className={classes.navLink}
             aria-current={link.current}
+            {...(link.newTab ? NEW_TAB : {})}
             onClick={(event) => {
               if (!link.internal || !onFollow || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
               event.preventDefault();
@@ -61,6 +63,7 @@ export function PageLinks({
             }}
           >
             {link.label}
+            {link.newTab && <NewTabMark />}
           </a>
         </li>
       ))}
@@ -69,21 +72,18 @@ export function PageLinks({
 }
 
 /**
- * The site's sticky top bar: logo, shop name, the site menu (NAV-01) and the display switches (SF-04). The same header
- * is on the shop, drop pages, the landing page and the blog. Its shadow fades in once the page scrolls.
+ * The site's sticky top bar: logo, shop name, the site's menu and the display switches (SF-04), on the shop, drop
+ * pages, the landing page and the blog; each site passes its own menu (NAV-03). Its shadow fades in once the page scrolls.
  * - On a page with sections (the shop, drop pages, the farmstand, the landing page), the menu is one list (NAV-02): the
- *   page's own sections first (Menu, About, Reviews, Contact), then the other pages (Farmstand, Blog). The page you're on
- *   is left out, and only the section on screen is marked. In the bar on large screens, in the menu below that.
- * - On a page without sections (the blog), the Pages (Shop, Farmstand, Blog) sit in the bar from tablet size up, and
- *   `groups` (the blog's categories) are always in the menu.
+ *   page's own sections (Menu, About, Reviews, Contact), then Blog. Only the section on screen is marked. In the bar
+ *   on large screens, in the menu below that.
+ * - On a page without sections (the blog), its pages (Home, categories, Our story) sit in the bar from tablet size up.
  * The baker can hide the shop name when the logo already spells it out (SF-HEADER-01); the logo then carries the name.
  */
 export function StoreHeader({
   name,
   links,
   pages = [],
-  groups = [],
-  pagesFirst = true,
   onFollow,
   homeHref,
   actions,
@@ -93,9 +93,6 @@ export function StoreHeader({
   /** The page's own sections, only those with something to show. */
   links: NavLink[];
   pages?: MenuLink[];
-  groups?: MenuGroup[];
-  /** The blog lists its categories first, then the pages (NAV-01). */
-  pagesFirst?: boolean;
   /** Opens an address inside the shop app without reloading the page. */
   onFollow?: (href: string) => void;
   /** Makes the logo and name a link, as on the blog (BLOG-01). */
@@ -104,17 +101,25 @@ export function StoreHeader({
   actions?: ReactNode;
 } & BrandLook) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const spy = useScrollSpy({ selector: `[${NAV_TARGET}]`, offset: SPY_OFFSET, getValue: (element) => element.id });
+  const spy = useScrollSpy({
+    selector: `[${NAV_TARGET}]`,
+    offset: SPY_OFFSET,
+    getValue: (element) => element.id,
+  });
   const current = spy.initialized ? spy.data[spy.active]?.id : undefined;
-  const shownGroups = groups.filter((group) => group.links.length > 0);
   const hasJumps = links.length > 0;
   // With sections, the sections show where you are: drop the page you're on and any second "you are here" mark.
   const otherPages = hasJumps
     ? pages
         .filter((page) => page.current !== 'page' && !links.some((link) => link.label === page.label))
-        .map((page): MenuLink => ({ label: page.label, href: page.href, internal: page.internal }))
+        .map((page): MenuLink => ({
+          label: page.label,
+          href: page.href,
+          internal: page.internal,
+          newTab: page.newTab,
+        }))
     : pages;
-  const hasMenu = hasJumps || shownGroups.length > 0 || pages.length > 0;
+  const hasMenu = hasJumps || pages.length > 0;
   const [scroll] = useWindowScroll();
   const follow = onFollow
     ? (href: string) => {
@@ -153,7 +158,6 @@ export function StoreHeader({
             <Burger
               className={classes.menuButton}
               data-jumps={hasJumps || undefined}
-              data-groups={shownGroups.length > 0 || undefined}
               opened={menuOpen}
               onClick={() => setMenuOpen((open) => !open)}
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
@@ -168,8 +172,6 @@ export function StoreHeader({
             name={name}
             links={links}
             pages={otherPages}
-            groups={shownGroups}
-            pagesFirst={pagesFirst}
             current={current}
             onFollow={follow}
             onClose={() => setMenuOpen(false)}

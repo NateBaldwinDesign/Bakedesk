@@ -53,7 +53,13 @@ function keepLinksStill(event: MouseEvent<HTMLElement>) {
 export default function PostPreview({ shopId, values, saved, list, timezone, onClose }: PostPreviewProps) {
   const shop = useQuery({
     queryKey: ['previewShop', shopId],
-    queryFn: async ({ signal }) => (await callShop(shopId, 'storefront.get', { schema: storefrontDataSchema, signal })).data,
+    queryFn: async ({ signal }) =>
+      (
+        await callShop(shopId, 'storefront.get', {
+          schema: storefrontDataSchema,
+          signal,
+        })
+      ).data,
     staleTime: 5 * 60_000,
     retry: 1,
   });
@@ -71,7 +77,7 @@ export default function PostPreview({ shopId, values, saved, list, timezone, onC
     const site: BlogSiteProps = { data, shopUrl: SITE.shopOrigin, year: now.getFullYear(), hasAbout: data.shop.aboutText.trim() !== '', storyUrl: storyHref('/blog/', index.pages) };
     page = (
       <div onClickCapture={keepLinksStill}>
-        <BlogHeader shop={data.shop} menu={blogMenu(data, index, SITE.shopOrigin, { inCategory: post.categorySlug })} />
+        <BlogHeader shop={data.shop} menu={blogMenu(index, { inCategory: post.categorySlug })} />
         <BlogPostPage
           site={site}
           index={index}

@@ -1,5 +1,13 @@
 # Changelog
 
+## Separate menus for the shop and the blog (NAV-03)
+
+- **The shop's menu only jumps around the page you're on** (Menu or Farmstand, About, Contact), then ends with **Blog**.
+- **The blog's menu goes page to page:** Home, each category, then Our story. It no longer links to the shop.
+- **The farmstand and drops show on the blog only in the footer.** The footer's "Shop" link is now **Farmstand**.
+- **Every link between the shop and the blog opens in a new tab** and shows a small "opens another site" icon, so customers never lose their place. Links within one site stay in the same tab.
+- **The blog's About, Our story and Privacy pages no longer have a "Visit the shop" link.**
+
 ## Preview a post before you publish it (PREVIEW-01)
 
 - **New Preview button in the post editor.** It shows your post full screen, exactly as readers will see it, including changes you haven't saved yet.

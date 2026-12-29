@@ -9,10 +9,9 @@ const menuLinkSchema = z.object({
   current: z.enum(['page', 'true']).optional(),
 });
 
-/** The blog's site menu (NAV-01), worked out when the blog is built: its categories, then the site's Pages. */
+/** The blog's menu (NAV-03), worked out when the blog is built: Home, its categories, then its menu Pages. */
 export const blogMenuSchema = z.object({
   pages: z.array(menuLinkSchema),
-  categories: z.array(menuLinkSchema),
 });
 
 export type BlogMenu = z.infer<typeof blogMenuSchema>;
@@ -26,17 +25,7 @@ export interface BlogHeaderProps {
 export const BLOG_HEADER_ID = 'blog-header';
 export const BLOG_HEADER_DATA_ID = 'blog-header-data';
 
-/** The shop's own header, with its Dark mode and High contrast switches and the site menu: categories, then Shop. */
+/** The shop's own header, with its Dark mode and High contrast switches and the blog's page-to-page menu (NAV-03). */
 export function BlogHeader({ shop, menu }: BlogHeaderProps) {
-  return (
-    <StoreHeader
-      name={shop.name}
-      links={[]}
-      pages={menu.pages}
-      groups={[{ title: 'Categories', links: menu.categories }]}
-      pagesFirst={false}
-      homeHref="/blog/"
-      {...brandOf(shop)}
-    />
-  );
+  return <StoreHeader name={shop.name} links={[]} pages={menu.pages} homeHref="/blog/" {...brandOf(shop)} />;
 }

@@ -23,12 +23,10 @@ const shop = {
 
 const menu = {
   pages: [
-    { label: 'Shop', href: 'https://shop.example.com/' },
-    { label: 'Blog', href: '/blog/', current: 'true' },
-  ],
-  categories: [
+    { label: 'Home', href: '/blog/' },
     { label: 'Recipes', href: '/blog/category/recipes/', current: 'page' },
     { label: 'Homesteading', href: '/blog/category/homesteading/' },
+    { label: 'Our story', href: '/blog/our-story/' },
   ],
 };
 
@@ -47,22 +45,22 @@ describe('blog header script (D-228)', () => {
     pageWith({ shop, menu, theme: DEFAULT_SHOP_THEME });
     await act(() => import('./client'));
     const dark = await screen.findByRole('button', { name: 'Dark mode' });
-    expect(within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('link', { name: 'Shop' })).toHaveAttribute('href', 'https://shop.example.com/');
+    expect(within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('link', { name: 'Our story' })).toHaveAttribute('href', '/blog/our-story/');
     await userEvent.click(dark);
     await waitFor(() => expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'dark'));
     expect(screen.getByRole('button', { name: 'Dark mode' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'High contrast' })).toBeInTheDocument();
   });
 
-  it('opens the site menu: categories first, then the pages, and closes with Escape (NAV-01)', async () => {
+  it('opens the site menu page by page: Home, the categories, then Our story, and closes with Escape (NAV-03)', async () => {
     pageWith({ shop, menu, theme: DEFAULT_SHOP_THEME });
     await act(() => import('./client'));
     const button = await screen.findByRole('button', { name: 'Open menu' });
     await userEvent.click(button);
     const drawer = await screen.findByRole('dialog', { name: 'Crumb & Co' });
-    expect(within(drawer).getAllByRole('link').map((link) => link.textContent)).toEqual(['Recipes', 'Homesteading', 'Shop', 'Blog']);
-    expect(within(within(drawer).getByRole('navigation', { name: 'Categories' })).getByRole('link', { name: 'Recipes' })).toHaveAttribute('aria-current', 'page');
-    expect(within(drawer).getByRole('link', { name: 'Blog' })).toHaveAttribute('aria-current', 'true');
+    expect(within(drawer).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Recipes', 'Homesteading', 'Our story']);
+    expect(within(drawer).getByRole('link', { name: 'Recipes' })).toHaveAttribute('aria-current', 'page');
+    expect(within(drawer).queryByRole('link', { name: /Shop|Farmstand/ })).toBeNull();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'Open menu' })).toHaveAttribute('aria-expanded', 'false');

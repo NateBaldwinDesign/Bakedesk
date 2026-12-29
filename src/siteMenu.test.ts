@@ -1,34 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { footerLinks, sitePages } from './siteMenu';
+import { footerLinks, shopMenuPages } from './siteMenu';
 
-describe('sitePages', () => {
-  const story = { slug: 'our-story', title: 'Our story' };
-
-  it('puts menu pages after Blog, inside the blog, and marks the one being read (PAGES-01)', () => {
-    const links = sitePages({ shopOrigin: '', blog: '/blog/', farmstand: false, menuPages: [story], currentPage: 'our-story' });
-    expect(links.map((link) => [link.label, link.href, link.current])).toEqual([
-      ['Shop', '/', undefined],
-      ['Blog', '/blog/', undefined],
-      ['Our story', '/blog/our-story/', 'page'],
-    ]);
-  });
-
-  it('leaves menu pages out when there is no blog', () => {
-    expect(sitePages({ shopOrigin: '', blog: null, farmstand: false, menuPages: [story] }).map((link) => link.label)).toEqual(['Shop']);
+describe('shopMenuPages (NAV-03)', () => {
+  it('ends the shop menu with Blog only, in a new tab, and nothing without a blog', () => {
+    expect(shopMenuPages('/blog/')).toEqual([{ label: 'Blog', href: '/blog/', newTab: true }]);
+    expect(shopMenuPages(null)).toEqual([]);
   });
 });
 
-describe('footerLinks (FOOTER-01)', () => {
-  it('gives the same links everywhere: Shop, Blog, Our story once published, then Privacy', () => {
-    expect(footerLinks({ shopOrigin: 'https://shop.example.com', blog: '/blog/', storyUrl: '/blog/our-story/' })).toEqual([
-      { label: 'Shop', href: 'https://shop.example.com/' },
+describe('footerLinks (FOOTER-01, NAV-03)', () => {
+  it('on the blog: Farmstand opens the shop in a new tab, the blog pages stay in this tab', () => {
+    expect(footerLinks({ site: 'blog', shopOrigin: 'https://shop.example.com', blog: '/blog/', storyUrl: '/blog/our-story/' })).toEqual([
+      { label: 'Farmstand', href: 'https://shop.example.com/farmstand', newTab: true },
       { label: 'Blog', href: '/blog/' },
       { label: 'Our story', href: '/blog/our-story/' },
       { label: 'Privacy', href: '/blog/privacy/' },
     ]);
   });
 
-  it('keeps the shop link inside the app on the shop, and leaves out the blog pages without a blog', () => {
-    expect(footerLinks({ shopOrigin: '', blog: null, storyUrl: '' })).toEqual([{ label: 'Shop', href: '/', internal: true }]);
+  it('on the shop: Farmstand stays inside the app, the blog pages open in a new tab', () => {
+    expect(footerLinks({ site: 'shop', shopOrigin: '', blog: 'https://example.com/blog/', storyUrl: '' })).toEqual([
+      { label: 'Farmstand', href: '/farmstand', internal: true },
+      { label: 'Blog', href: 'https://example.com/blog/', newTab: true },
+      { label: 'Privacy', href: 'https://example.com/blog/privacy/', newTab: true },
+    ]);
+    expect(footerLinks({ site: 'shop', shopOrigin: '', blog: null, storyUrl: '' })).toEqual([{ label: 'Farmstand', href: '/farmstand', internal: true }]);
   });
 });

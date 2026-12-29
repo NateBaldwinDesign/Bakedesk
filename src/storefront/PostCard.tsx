@@ -5,8 +5,9 @@
  * shadow) and "Read more" is an accent link with an arrow, so a post never looks like a good to order (BLOG-25). Where
  * posts from different categories sit together, the card names its category beside the date in quiet words (BLOG-29).
  */
-import { AspectRatio, Card, Group, Image, Stack, Text, Title } from '@mantine/core';
+import { AspectRatio, Card, Group, Image, Stack, Text, Title, VisuallyHidden } from '@mantine/core';
 import { IconArrowRight } from '@tabler/icons-react';
+import { NEW_TAB } from '../components/NewTabMark';
 import classes from './Storefront.module.css';
 
 export interface PostCardPost {
@@ -24,7 +25,10 @@ export interface PostCardPost {
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const DAY_FORMAT = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' });
+const DAY_FORMAT = new Intl.DateTimeFormat('en-US', {
+  dateStyle: 'long',
+  timeZone: 'UTC',
+});
 
 /** The post's day, YYYY-MM-DD: the shop-time day, else the day in its saved time; blank when neither is usable. */
 export function postDay(post: Pick<PostCardPost, 'publishedOn' | 'publishedAt'>): string {
@@ -60,10 +64,10 @@ export function PostMeta({ post }: { post: Pick<PostCardPost, 'publishedOn' | 'p
   );
 }
 
-export function PostCard({ post, headingOrder = 3 }: { post: PostCardPost; headingOrder?: 2 | 3 }) {
+export function PostCard({ post, headingOrder = 3, newTab = false }: { post: PostCardPost; headingOrder?: 2 | 3; newTab?: boolean }) {
   const words = post.excerpt || post.summary || '';
   return (
-    <Card component="a" href={postHref(post.slug)} padding={0} className={classes.postCard}>
+    <Card component="a" href={postHref(post.slug)} padding={0} className={classes.postCard} {...(newTab ? NEW_TAB : {})}>
       {post.coverUrl && (
         <AspectRatio ratio={3 / 2} className={classes.postPhoto}>
           <Image src={post.coverUrl} alt={post.coverAlt} loading="lazy" />
@@ -85,6 +89,7 @@ export function PostCard({ post, headingOrder = 3 }: { post: PostCardPost; headi
         Read more
         <IconArrowRight size={18} stroke={2} className={classes.postMoreArrow} />
       </Text>
+      {newTab && <VisuallyHidden>(opens in a new tab)</VisuallyHidden>}
     </Card>
   );
 }

@@ -132,7 +132,7 @@ export function renderBlogPages(
     content: ReactNode,
     extra: { share?: PageShare; structuredData?: object[]; body?: string; lastModified?: string; place?: BlogPlace; loadAds?: boolean } = {},
   ): BlogFile => {
-    const header = renderHeader(data, blogMenu(data, index, shopUrl, extra.place ?? {}));
+    const header = renderHeader(data, blogMenu(index, extra.place ?? {}));
     let rendered = renderToString(<ShopThemeProvider shopTheme={data.theme}>{content}</ShopThemeProvider>);
     if (extra.body !== undefined) rendered = insertPostBody(rendered, extra.body);
     const canonicalUrl = `${siteOrigin}${path}`;

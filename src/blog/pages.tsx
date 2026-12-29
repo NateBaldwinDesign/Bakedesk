@@ -12,6 +12,7 @@ import type { StorefrontData } from '../logic/storefrontContracts';
 import { dayLabel, PostCard, postDay } from '../storefront/PostCard';
 import { Band } from '../storefront/Band';
 import { FULL_STORY_LABEL, OurStory } from '../storefront/OurStory';
+import { NEW_TAB, NewTabMark } from '../components/NewTabMark';
 import { footerLinks } from '../siteMenu';
 import classes from '../storefront/Storefront.module.css';
 import { DEFAULT_SHOP_THEME } from '../theme/generated/defaultTheme';
@@ -50,7 +51,12 @@ export const LATEST_POST_COUNT = 6;
 export const POST_BODY_MARKER = 'BAKEDESK-POST-BODY-GOES-HERE';
 
 function BlogFooter({ data, shopUrl, year, storyUrl }: BlogSiteProps) {
-  const links = footerLinks({ shopOrigin: shopUrl.replace(/\/$/, ''), blog: '/blog/', storyUrl });
+  const links = footerLinks({
+    site: 'blog',
+    shopOrigin: shopUrl.replace(/\/$/, ''),
+    blog: '/blog/',
+    storyUrl,
+  });
   return (
     <Band component="footer" raised>
       <Group justify="space-between" wrap="wrap" gap="sm">
@@ -59,8 +65,9 @@ function BlogFooter({ data, shopUrl, year, storyUrl }: BlogSiteProps) {
         </Text>
         <Group gap="lg" wrap="wrap">
           {links.map((link) => (
-            <Anchor key={link.label} href={link.href} size="sm">
+            <Anchor key={link.label} href={link.href} size="sm" {...(link.newTab ? NEW_TAB : {})}>
               {link.label}
+              {link.newTab && <NewTabMark />}
             </Anchor>
           ))}
           {/* The blog's own admin, on this domain (D-255). */}
@@ -149,7 +156,11 @@ export function BlogHome({ site, index }: { site: BlogSiteProps; index: BlogInde
   const featured = index.home.featured;
   const picked = featuredPost(index);
   const latest = index.posts.filter((post) => post !== picked).slice(0, LATEST_POST_COUNT);
-  const targets = { shopUrl: site.shopUrl, categorySlugs: categories.map((category) => category.slug), hasLatest: latest.length > 0 };
+  const targets = {
+    shopUrl: site.shopUrl,
+    categorySlugs: categories.map((category) => category.slug),
+    hasLatest: latest.length > 0,
+  };
   let sections = 0;
   const nextRaised = () => sections++ % 2 === 0;
   return (
@@ -234,7 +245,11 @@ export function BlogCategoryPage({ site, index, slug }: { site: BlogSiteProps; i
   );
 }
 
-const SHARE_ICONS = { Pinterest: IconBrandPinterest, Facebook: IconBrandFacebook, Email: IconMail } as const;
+const SHARE_ICONS = {
+  Pinterest: IconBrandPinterest,
+  Facebook: IconBrandFacebook,
+  Email: IconMail,
+} as const;
 /** Short button words, as recipe blogs use, with a full name for screen readers. */
 const SHARE_WORDS = {
   Pinterest: { text: 'Pin', label: 'Pin on Pinterest' },
@@ -458,7 +473,6 @@ export function BlogAboutPage({ site }: { site: BlogSiteProps }) {
           )}
           <Group gap="lg">
             <Anchor href="/blog/">Read the blog</Anchor>
-            <Anchor href={site.shopUrl}>Visit the shop</Anchor>
           </Group>
         </Stack>
       </Band>
@@ -495,7 +509,6 @@ export function BlogStaticPage({ site, page }: { site: BlogSiteProps; page: Page
             </Typography>
             <Group gap="lg">
               <Anchor href="/blog/">Read the blog</Anchor>
-              <Anchor href={site.shopUrl}>Visit the shop</Anchor>
             </Group>
           </Stack>
         </Band>
@@ -563,7 +576,6 @@ export function BlogPrivacyPage({ site, ads }: { site: BlogSiteProps; ads: boole
           </PrivacySection>
           <Group gap="lg">
             <Anchor href="/blog/">Read the blog</Anchor>
-            <Anchor href={site.shopUrl}>Visit the shop</Anchor>
           </Group>
         </Stack>
       </Band>

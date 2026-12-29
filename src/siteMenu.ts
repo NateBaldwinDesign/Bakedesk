@@ -1,13 +1,10 @@
 /**
- * The site menu's Pages, the same on the shop, drop pages, the landing page and the blog (NAV-01, D-241): Shop (the
- * shop's home: the open drop, or the farmstand and menu when no drop is open), Farmstand (only while a drop is open,
- * when the farmstand has its own page), Blog, then the blog's Pages that show in the menu, such as Our story (PAGES-01).
+ * The menus of the two sites, kept apart by audience (NAV-03, D-259): the shop (drops, farmstand and landing page) is
+ * for local customers and its menu jumps to sections on the page, ending with Blog. The blog is for readers anywhere and
+ * its menu goes page to page (`src/blog/blogMenu.ts`). A link that crosses from one site to the other opens a new tab.
  */
 import { OUR_STORY_SLUG } from './logic/blogContracts';
-import type { StorefrontData } from './logic/storefrontContracts';
 import type { SiteConfig } from './siteConfig';
-
-export type SitePageKey = 'shop' | 'farmstand' | 'blog';
 
 /** A link in the site menu. `current` marks the page you're on (`page`) or the part of the site you're in (`true`). */
 export interface MenuLink {
@@ -16,22 +13,8 @@ export interface MenuLink {
   current?: 'page' | 'true';
   /** An address inside the shop app, which can open without reloading the page. */
   internal?: boolean;
-}
-
-/** A titled list of links in the menu, such as the blog's categories. */
-export interface MenuGroup {
-  title: string;
-  links: MenuLink[];
-}
-
-/**
- * True while a drop is open and the farmstand has its own page (SITE-01): the drop takes over the shop's home, so the
- * farmstand moves to `/farmstand`. Uses the same rule as the storefront, so the menu never links to a page that sends
- * visitors home.
- */
-export function farmstandHasPage(data: Pick<StorefrontData, 'drops' | 'farmstand'>): boolean {
-  const drop = data.drops?.[0];
-  return drop?.state === 'open' && !drop.hideFarmstand && data.farmstand !== null;
+  /** Goes to the other site (shop to blog, or blog to shop), so it opens a new tab and says so (NAV-03). */
+  newTab?: boolean;
 }
 
 /** Where the blog is: `/blog/` on the landing domain it lives on, or the full address from the shop. Null without a landing domain. */
@@ -47,52 +30,35 @@ export interface MenuPage {
   title: string;
 }
 
-/**
- * The site's Pages in menu order. `shopOrigin` is empty on the shop itself (its links stay inside the app) and the
- * shop's address elsewhere. `current` names the page you're on, or the blog while reading any of its pages.
- * `menuPages` follow Blog and need the blog's address; `currentPage` marks the one you're reading.
- */
-export function sitePages({
-  shopOrigin,
-  blog,
-  farmstand,
-  current,
-  menuPages = [],
-  currentPage,
-}: {
-  shopOrigin: string;
-  blog: string | null;
-  farmstand: boolean;
-  current?: { key: SitePageKey; exact: boolean };
-  menuPages?: readonly MenuPage[];
-  currentPage?: string;
-}): MenuLink[] {
-  const inApp = shopOrigin === '' ? { internal: true } : {};
-  const pages: [SitePageKey, MenuLink][] = [
-    ['shop', { label: 'Shop', href: `${shopOrigin}/`, ...inApp }],
-    ...(farmstand ? [['farmstand', { label: 'Farmstand', href: `${shopOrigin}/farmstand`, ...inApp }] as [SitePageKey, MenuLink]] : []),
-    ...(blog !== null ? [['blog', { label: 'Blog', href: blog }] as [SitePageKey, MenuLink]] : []),
-  ];
-  const site = pages.map(([key, page]): MenuLink => (current?.key === key ? { ...page, current: current.exact ? 'page' : 'true' } : page));
-  if (blog === null) return site;
-  const extra = menuPages.map((page): MenuLink => {
-    const link = { label: page.title, href: `${blog}${page.slug}/` };
-    return page.slug === currentPage ? { ...link, current: 'page' } : link;
-  });
-  return [...site, ...extra];
+/** The shop's one page link, after its section jumps: Blog, in a new tab (NAV-03). None without a blog. */
+export function shopMenuPages(blog: string | null): MenuLink[] {
+  return blog === null ? [] : [{ label: 'Blog', href: blog, newTab: true }];
 }
 
 /**
- * The footer's links, the same under the shop, drop pages, the landing page and the blog (FOOTER-01, D-255): Shop,
- * Blog, Our story once it's published, and the site's Privacy page. Baker sign-in follows, added by each footer.
+ * The footer's links, one shared set under the shop, drop pages, the landing page and the blog (FOOTER-01, D-255):
+ * Farmstand, Blog, Our story once it's published, and the site's Privacy page. Baker sign-in follows, added by each
+ * footer. `site` says which site the footer is on: links to the other one open a new tab (NAV-03). Farmstand goes to
+ * the farmstand's own page while a drop is open; otherwise the shop sends it home, where the farmstand is.
  */
-export function footerLinks({ shopOrigin, blog, storyUrl }: { shopOrigin: string; blog: string | null; storyUrl: string }): MenuLink[] {
-  const inApp = shopOrigin === '' ? { internal: true } : {};
+export function footerLinks({
+  site,
+  shopOrigin,
+  blog,
+  storyUrl,
+}: {
+  site: 'shop' | 'blog';
+  shopOrigin: string;
+  blog: string | null;
+  storyUrl: string;
+}): MenuLink[] {
+  const shopLink = site === 'blog' ? { newTab: true } : shopOrigin === '' ? { internal: true } : {};
+  const blogLink = site === 'shop' ? { newTab: true } : {};
   return [
-    { label: 'Shop', href: `${shopOrigin}/`, ...inApp },
-    ...(blog !== null ? [{ label: 'Blog', href: blog }] : []),
-    ...(storyUrl !== '' ? [{ label: 'Our story', href: storyUrl }] : []),
-    ...(blog !== null ? [{ label: 'Privacy', href: `${blog}privacy/` }] : []),
+    { label: 'Farmstand', href: `${shopOrigin}/farmstand`, ...shopLink },
+    ...(blog !== null ? [{ label: 'Blog', href: blog, ...blogLink }] : []),
+    ...(storyUrl !== '' ? [{ label: 'Our story', href: storyUrl, ...blogLink }] : []),
+    ...(blog !== null ? [{ label: 'Privacy', href: `${blog}privacy/`, ...blogLink }] : []),
   ];
 }
 

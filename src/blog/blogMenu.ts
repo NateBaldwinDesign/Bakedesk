@@ -1,7 +1,6 @@
-/** The blog's site menu (NAV-01), shared by the blog build and the blog admin's preview (PREVIEW-01). */
+/** The blog's menu (NAV-03), shared by the blog build and the blog admin's preview (PREVIEW-01). */
 import type { BlogIndex } from '../logic/blogContracts';
-import type { StorefrontData } from '../logic/storefrontContracts';
-import { farmstandHasPage, sitePages, type MenuLink } from '../siteMenu';
+import type { MenuLink } from '../siteMenu';
 import type { BlogMenu } from './BlogHeader';
 import { categoryHref, usedCategories } from './pages';
 
@@ -14,22 +13,17 @@ export interface BlogPlace {
 }
 
 /**
- * The blog's site menu (NAV-01): its categories with posts, then the site's Pages, ending with the blog's Pages that
- * show in the menu (PAGES-01); a Page you're reading is marked instead of Blog. Farmstand shows only when a drop was open
- * as the blog was built; the blog isn't rebuilt when a drop opens or ends, so a stale link at worst lands on the shop.
+ * The blog's menu goes page to page, for readers anywhere (NAV-03, D-259): Home, each category with posts, then the
+ * blog's Pages that show in the menu, such as Our story (PAGES-01). The page you're on is marked, and a post marks its
+ * category. No shop links: the farmstand and drops are only in the footer.
  */
-export function blogMenu(data: StorefrontData, index: BlogIndex, shopUrl: string, place: BlogPlace): BlogMenu {
-  const pages = sitePages({
-    shopOrigin: shopUrl.replace(/\/$/, ''),
-    blog: '/blog/',
-    farmstand: farmstandHasPage(data),
-    menuPages: index.pages.filter((page) => page.showInMenu),
-    ...(place.page === undefined ? { current: { key: 'blog' as const, exact: place.front === true } } : { currentPage: place.page }),
-  });
-  const categories = usedCategories(index).map((category): MenuLink => {
-    const link = { label: category.name, href: categoryHref(category.slug) };
-    if (category.slug === place.category) return { ...link, current: 'page' };
-    return category.slug === place.inCategory ? { ...link, current: 'true' } : link;
-  });
-  return { pages, categories };
+export function blogMenu(index: BlogIndex, place: BlogPlace): BlogMenu {
+  const mark = (link: MenuLink, here: boolean, inside = false): MenuLink =>
+    here ? { ...link, current: 'page' } : inside ? { ...link, current: 'true' } : link;
+  const home = mark({ label: 'Home', href: '/blog/' }, place.front === true);
+  const categories = usedCategories(index).map((category) =>
+    mark({ label: category.name, href: categoryHref(category.slug) }, category.slug === place.category, category.slug === place.inCategory),
+  );
+  const pages = index.pages.filter((page) => page.showInMenu).map((page) => mark({ label: page.title, href: `/blog/${page.slug}/` }, page.slug === place.page));
+  return { pages: [home, ...categories, ...pages] };
 }
