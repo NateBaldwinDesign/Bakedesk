@@ -140,7 +140,7 @@ export function BlogHome({ site, index }: { site: BlogSiteProps; index: BlogInde
           {categories.length > 0 && (
             <Band raised separator>
               <Stack component="section" gap="md" aria-labelledby="blog-categories">
-                <SectionHead id="blog-categories" eyebrow="From the farm" title="Browse by topic" />
+                <SectionHead id="blog-categories" eyebrow="Browse by interest" title="Categories" />
                 <Box className={classes.goodGrid}>
                   {categories.map((category) => (
                     <CategoryCard key={category.slug} category={category} count={postCount(index, category.slug)} />
@@ -151,7 +151,7 @@ export function BlogHome({ site, index }: { site: BlogSiteProps; index: BlogInde
           )}
           <Band separator>
             <Stack component="section" gap="md" aria-labelledby={BLOG_LATEST_ID}>
-              <SectionHead id={BLOG_LATEST_ID} eyebrow={categories.length > 0 ? undefined : 'From the farm'} title="See what’s new" />
+              <SectionHead id={BLOG_LATEST_ID} eyebrow="See what’s new" title="Latest posts" />
               <PostGrid posts={index.posts.slice(0, LATEST_POST_COUNT)} />
             </Stack>
           </Band>

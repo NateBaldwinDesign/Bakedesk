@@ -1,5 +1,10 @@
 # Changelog
 
+## Blog front page section headings (BLOG-19b)
+
+- The two sections under the blog's hero now read **Browse by interest / Categories** and **See what's new / Latest posts** (small script line, then the heading).
+- No shop script update needed.
+
 ## Faster shop visits after an update (PERF-01)
 
 - **Customers no longer wait for updates.** Before, after each new version of the site, a customer who had visited before saw the loading screen for up to 15 seconds while the whole app downloaded, then the page reloaded. Now customer pages (the shop, the request page, the farmstand page, drop pages, the landing page and order pages) never cover the screen or reload for an update. Each time a customer opens the shop they get the newest version straight away.

@@ -374,12 +374,14 @@ describe('renderBlogPages: category cards, latest posts and category pages (BLOG
 
   it('shows a card for each category with posts, with its count, then only the six newest posts', () => {
     const html = pages({ author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, categories: [recipes, garden, { ...empty, icons: [...garden.icons] }], posts }).get('blog/index.html') ?? '';
-    expect(html).toMatch(/<h2[^>]*>Browse by topic<\/h2>/);
-    expect(html).toMatch(/<h2[^>]*>See what’s new<\/h2>/);
+    expect(html).toMatch(/<h2[^>]*>Categories<\/h2>/);
+    expect(html).toContain('Browse by interest');
+    expect(html).toMatch(/<h2[^>]*>Latest posts<\/h2>/);
+    expect(html).toContain('See what’s new');
     // Two sections: the topics sit in a raised band, then the latest posts start a plain band of their own.
     const bands = (part: string) => part.match(/<div[^>]*class="[^"]*band[^"]*"[^>]*>/g) ?? [];
-    expect(bands(html.slice(0, html.indexOf('Browse by topic'))).at(-1)).toContain('data-raised');
-    const latestBand = bands(html.slice(html.indexOf('Browse by topic'), html.indexOf('See what’s new'))).at(-1);
+    expect(bands(html.slice(0, html.indexOf('Browse by interest'))).at(-1)).toContain('data-raised');
+    const latestBand = bands(html.slice(html.indexOf('Browse by interest'), html.indexOf('Latest posts<'))).at(-1);
     expect(latestBand).toBeDefined();
     expect(latestBand).not.toContain('data-raised');
     expect(html).toContain('href="/blog/category/recipes/"');
@@ -395,11 +397,11 @@ describe('renderBlogPages: category cards, latest posts and category pages (BLOG
 
   it('shows just the latest posts when no category has posts, and the waiting message with no posts', () => {
     const latest = pages({ author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, categories: [empty], posts: [post('only', '')] }).get('blog/index.html') ?? '';
-    expect(latest).not.toContain('Browse by topic');
-    expect(latest).toContain('See what’s new');
+    expect(latest).not.toContain('Browse by interest');
+    expect(latest).toMatch(/<h2[^>]*>Latest posts<\/h2>/);
     const none = pages(NO_POSTS).get('blog/index.html') ?? '';
     expect(none).toContain('Check back soon.');
-    expect(none).not.toContain('See what’s new');
+    expect(none).not.toContain('Latest posts');
   });
 
   it('gives a category page its large heading, its own posts as cards and links to the other categories', () => {
