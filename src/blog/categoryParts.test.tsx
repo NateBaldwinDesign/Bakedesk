@@ -97,6 +97,15 @@ describe.each(['light', 'dark'] as const)('post card Read more (BLOG-17, %s mode
     expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
+  it('is a quiet card whose Read more is a link with an arrow, not a pill button (BLOG-25)', () => {
+    renderWithProviders(<PostCard post={{ ...post, excerpt: 'Flaky.' }} />, { accent: ACCENT, colorScheme });
+    const link = screen.getByRole('link', { name: /Pie crust/ });
+    expect(link).not.toHaveAttribute('data-with-border');
+    const more = within(link).getByText('Read more');
+    expect(more.closest('.mantine-Button-root')).toBeNull();
+    expect(more.querySelector('svg')).not.toBeNull();
+  });
+
   it('shows the baker’s summary, else the first lines of the post', () => {
     const { unmount } = renderWithProviders(<PostCard post={{ ...post, excerpt: 'Flaky.', summary: 'Cold butter…' }} />, { colorScheme });
     expect(screen.getByText('Flaky.')).toBeInTheDocument();

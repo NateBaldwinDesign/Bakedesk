@@ -1,9 +1,11 @@
 /**
  * A blog post as a card: cover photo, date, title and summary, all one link to the post (BLOG-03). Used by the blog's
  * pages and by the landing page's "From the blog" section, so both look the same. With no summary from the baker it
- * shows the first lines of the post, and it ends with a "Read more" that looks like a button (BLOG-17).
+ * shows the first lines of the post, and it ends with a "Read more" (BLOG-17). The card is quiet (no fill, border or
+ * shadow) and "Read more" is an accent link with an arrow, so a post never looks like a good to order (BLOG-25).
  */
-import { AspectRatio, Button, Card, Image, Stack, Text, Title } from '@mantine/core';
+import { AspectRatio, Card, Image, Stack, Text, Title } from '@mantine/core';
+import { IconArrowRight } from '@tabler/icons-react';
 import classes from './Storefront.module.css';
 
 export interface PostCardPost {
@@ -44,13 +46,11 @@ export function PostDate({ day }: { day: string }) {
 export function PostCard({ post, headingOrder = 3 }: { post: PostCardPost; headingOrder?: 2 | 3 }) {
   const words = post.excerpt || post.summary || '';
   return (
-    <Card component="a" href={postHref(post.slug)} withBorder radius="lg" className={`${classes.goodButton} ${classes.goodCard}`}>
+    <Card component="a" href={postHref(post.slug)} padding={0} className={classes.postCard}>
       {post.coverUrl && (
-        <Card.Section>
-          <AspectRatio ratio={3 / 2}>
-            <Image src={post.coverUrl} alt={post.coverAlt} loading="lazy" />
-          </AspectRatio>
-        </Card.Section>
+        <AspectRatio ratio={3 / 2} className={classes.postPhoto}>
+          <Image src={post.coverUrl} alt={post.coverAlt} loading="lazy" />
+        </AspectRatio>
       )}
       <Stack gap="xs" mt={post.coverUrl ? 'md' : 0} flex={1}>
         <PostDate day={postDay(post)} />
@@ -63,10 +63,11 @@ export function PostCard({ post, headingOrder = 3 }: { post: PostCardPost; headi
           </Text>
         )}
       </Stack>
-      {/* The whole card is the link, so this only looks like a button; screen readers already hear the title. */}
-      <Button component="span" variant="light" size="compact-sm" mt="md" className={classes.readMore} aria-hidden>
+      {/* The whole card is the link, so this only looks like one; screen readers already hear the title. */}
+      <Text component="span" fw={700} mt="md" className={classes.postMore} aria-hidden>
         Read more
-      </Button>
+        <IconArrowRight size={18} stroke={2} className={classes.postMoreArrow} />
+      </Text>
     </Card>
   );
 }

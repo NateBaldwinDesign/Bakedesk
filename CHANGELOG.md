@@ -1,5 +1,11 @@
 # Changelog
 
+## Quieter blog post cards (BLOG-25)
+
+- Blog post cards (on the blog and in the landing page's "From the blog" section) no longer look like goods you can order: no card color, border or shadow, just the photo with rounded corners, the date, title and first lines.
+- "Read more" is now a bold link in your accent color with an arrow, instead of a pill button. With a mouse, hovering a post underlines it, nudges the arrow and zooms the photo a touch.
+- No shop script update needed.
+
 ## Card photos sit flush with the top edge (CARD-01)
 
 - Card photos now reach the card's top edge everywhere, with no strip of card color above them: blog category cards, post cards, goods cards on the shop, and goods cards in your admin.

@@ -197,9 +197,71 @@
   height: 100%;
 }
 
-/* A post card's "Read more" (BLOG-17): at the card's foot, never stretched to the card's width. */
-.readMore {
+/*
+ * A post card (BLOG-25): quiet, with no fill, border or shadow, so it never reads as a good to order. The photo keeps
+ * its own rounded corners; the doubled class outranks the shared card surface.
+ */
+.postCard.postCard {
+  height: 100%;
+  overflow: visible;
+  background-color: transparent;
+  box-shadow: none;
+  color: inherit;
+  text-decoration: none;
+}
+
+.postCard:focus-visible {
+  outline: 2px solid var(--bd-color-accent);
+  outline-offset: 6px;
+  border-radius: var(--mantine-radius-lg);
+}
+
+.postPhoto {
+  overflow: hidden;
+  border-radius: var(--mantine-radius-lg);
+}
+
+/* "Read more": an accent link with an arrow, at the card's foot, never stretched to the card's width. */
+.postMore {
+  display: inline-flex;
   align-self: flex-start;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  color: var(--bd-color-accent-text);
+  text-decoration: underline 2px;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.3em;
+}
+
+.postMoreArrow {
+  flex-shrink: 0;
+}
+
+@media (hover: hover) {
+  .postPhoto img,
+  .postMore,
+  .postMoreArrow {
+    transition: transform 200ms ease, text-decoration-color 200ms ease;
+  }
+
+  .postCard:hover .postPhoto img {
+    transform: scale(1.03);
+  }
+
+  .postCard:hover .postMore {
+    text-decoration-color: currentColor;
+  }
+
+  .postCard:hover .postMoreArrow {
+    transform: translateX(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .postCard:hover .postPhoto img,
+  .postCard:hover .postMoreArrow {
+    transform: none;
+  }
 }
 
 /* The card's content arrives as one fragment, so Mantine can't mark the photo as the first section; pull it up to the card's top edge. */
