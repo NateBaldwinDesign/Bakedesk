@@ -1,5 +1,13 @@
 # Changelog
 
+## A Featured story on the blog's front page (BLOG-27)
+
+- **New Featured story** on the blog admin's **Settings > Home page**. Pick one published post (or None), and give its section an eyebrow, a heading and a sentence or two of introduction. It starts as "Start here" and "A good place to begin".
+- On the blog's front page it gets its own section right under the top, before Categories: your words, then the post shown large (photo beside the words on a tablet or computer, photo on top on a phone) with its category, date, title, first lines and Read more.
+- The featured post isn't repeated in Latest posts. If the post goes back to a draft, the section hides until it's published again.
+- The sections on the front page now take turns between your card color and the page color, so they stay easy to tell apart.
+- **Update your shop script** to version 0.120.0 to save the Featured story (paste the new shop script and redeploy, as in the setup guide). If you already did for the Full story link, there's nothing more to do.
+
 ## The shop's menu is one list again (NAV-02)
 
 - **Your shop's menu is back to Menu, About, Reviews, Contact**, with **Farmstand** (while a drop is open) and **Blog** added at the end in the same style. No divider, no second underline: only the section you're looking at is underlined.

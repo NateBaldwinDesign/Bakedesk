@@ -477,6 +477,7 @@ describe('renderBlogPages: the front page hero (BLOG-20)', () => {
           { label: 'Recipes', destination: 'category', categorySlug: 'recipes', url: '' },
           { label: 'Visit the shop', destination: 'shop', categorySlug: '', url: '' },
         ],
+        featured: null,
       },
     });
     const top = hero(html);
@@ -546,6 +547,53 @@ describe('renderBlogPages: Our story on the front page (BLOG-26)', () => {
     }
     expect(site({ aboutText: '  ', aboutLinkUrl: 'https://annathanfarms.com/about' }).get('blog/index.html')).not.toContain('blog-our-story');
     expect(story(site({ aboutText: 'We bake.' }, NO_POSTS).get('blog/index.html') ?? '')).toContain('We bake.');
+  });
+});
+
+describe('renderBlogPages: the Featured story (BLOG-27)', () => {
+  const recipes = { slug: 'recipes', name: 'Recipes', description: '', coverUrl: '', icons: [], headingStyle: 'page' as const };
+  const front = (index: BlogIndex) =>
+    renderBlogPages({
+      data,
+      index,
+      bodies: new Map(index.posts.map((item) => [item.slug, '<p>Words.</p>'])),
+      siteOrigin: 'https://example.com',
+      shopUrl: 'https://shop.example.com/',
+      year: 2026,
+      styles: [],
+    })[0]!.text;
+  const featured = (html: string) => html.match(/<section[^>]*aria-labelledby="blog-featured"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
+  const posts = [{ ...post('pie', 'recipes'), coverUrl: '/pie.jpg', coverAlt: 'A pie' }, post('hens', ''), post('bread', 'recipes')];
+  const home = { ...NO_PUBLIC_BLOG_HOME, featured: { slug: 'pie', eyebrow: 'Start here', heading: 'A good <place>', text: 'Where we began.' } };
+
+  it('shows its own section after the top and before the categories, with the post large, and leaves it out of the latest posts', () => {
+    const html = front({ ...NO_POSTS, categories: [recipes], posts, home });
+    const section = featured(html);
+    expect(section).toContain('Start here');
+    expect(section).toMatch(/<h2[^>]*id="blog-featured"[^>]*>A good &lt;place&gt;<\/h2>/);
+    expect(section).toContain('Where we began.');
+    expect(section).toMatch(/<a [^>]*href="\/blog\/pie\/"/);
+    expect(section).toContain('src="/pie.jpg"');
+    expect(section).toContain('Recipes');
+    expect(section).toContain('December 20, 2026');
+    expect(section).toContain('Read more');
+    expect(html.indexOf('aria-labelledby="blog-hero-title"')).toBeLessThan(html.indexOf('aria-labelledby="blog-featured"'));
+    expect(html.indexOf('aria-labelledby="blog-featured"')).toBeLessThan(html.indexOf('Browse by interest'));
+    expect(html.match(/href="\/blog\/pie\/"/g)).toHaveLength(1);
+    // The bands take turns: the featured story raised, the categories plain, the latest posts raised.
+    const bandBefore = (marker: string) => html.slice(0, html.indexOf(marker)).match(/<div[^>]*class="[^"]*band[^"]*"[^>]*>/g)?.at(-1) ?? '';
+    expect(bandBefore('aria-labelledby="blog-featured"')).toContain('data-raised');
+    expect(bandBefore('Browse by interest')).not.toContain('data-raised');
+    expect(bandBefore('Latest posts<')).toContain('data-raised');
+  });
+
+  it('leaves the section out when no post is picked or the post isn’t in the published list, and skips a blank eyebrow and words', () => {
+    expect(front({ ...NO_POSTS, posts }).includes('blog-featured')).toBe(false);
+    expect(front({ ...NO_POSTS, posts, home: { ...home, featured: { ...home.featured, slug: 'gone' } } }).includes('blog-featured')).toBe(false);
+    const section = featured(front({ ...NO_POSTS, posts, home: { ...home, featured: { slug: 'hens', eyebrow: '', heading: 'Begin', text: '' } } }));
+    expect(section).not.toContain('Start here');
+    expect(section).toMatch(/<h2[^>]*>Begin<\/h2>/);
+    expect(section).not.toContain('<img');
   });
 });
 

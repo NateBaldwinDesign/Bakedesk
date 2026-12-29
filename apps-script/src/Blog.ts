@@ -7,6 +7,8 @@ import {
   blogHomeButtonSchema,
   blogHomeSavePayload,
   DEFAULT_BLOG_HOME_HEADING,
+  DEFAULT_FEATURED_EYEBROW,
+  DEFAULT_FEATURED_HEADING,
   isHttpsUrl,
   blogCategorySavePayload,
   blogPostPath,
@@ -20,6 +22,7 @@ import {
   postSavePayload,
   type BlogAuthor,
   type BlogCategoryRecord,
+  type BlogFeatured,
   type BlogHome,
   type BlogHomeButton,
   type BlogHeadingStyle,
@@ -28,6 +31,7 @@ import {
   type BlogListData,
   type BlogPhotoData,
   type PostRecord,
+  type PublicBlogFeatured,
   type PublicPost,
 } from '../../src/logic/blogContracts';
 import { dateInTimezone } from '../../src/logic/availability';
@@ -185,6 +189,26 @@ function readHome(env: ShopEnv): BlogHome {
     imageUrl: imageFileId ? photoUrlFor(imageFileId) : '',
     icons: categoryIconsOf(settings.blog_home_icons ?? ''),
     buttons: homeButtonsOf(settings.blog_home_buttons_json),
+    featured: {
+      postId: (settings.blog_featured_post_id ?? '').trim(),
+      // A shop that hasn't saved these yet has no rows: it gets the defaults. A blank eyebrow the baker saved stays blank.
+      eyebrow: (settings.blog_featured_eyebrow ?? DEFAULT_FEATURED_EYEBROW).trim(),
+      heading: (settings.blog_featured_heading ?? '').trim() || DEFAULT_FEATURED_HEADING,
+      text: (settings.blog_featured_text ?? '').trim(),
+    },
+  };
+}
+
+/** The Featured story's Settings; a post that's gone can't be picked (BLOG-27). Drafts can, and show once published. */
+function featuredSettings(env: ShopEnv, featured: NonNullable<z.infer<typeof blogHomeSavePayload>['featured']>): Record<string, string> {
+  if (featured.postId && !readPosts(env).some((post) => post.postId === featured.postId)) {
+    throw new ShopError('BAD_REQUEST', 'That post is no longer there. Pick another one.');
+  }
+  return {
+    blog_featured_post_id: featured.postId,
+    blog_featured_eyebrow: featured.eyebrow,
+    blog_featured_heading: featured.heading,
+    blog_featured_text: featured.text,
   };
 }
 
@@ -211,6 +235,7 @@ export function saveBlogHome(payload: unknown, env: ShopEnv): BlogListData {
       blog_home_image_file_id: home.imageFileId,
       blog_home_icons: home.icons.join(','),
       blog_home_buttons_json: JSON.stringify(buttons),
+      ...(home.featured ? featuredSettings(env, home.featured) : {}),
     });
   });
   if (before.imageFileId !== home.imageFileId) trashOldPhoto(env, 'blog.saveHome', before.imageFileId);
@@ -461,6 +486,13 @@ function startSiteDeploy(env: ShopEnv): SiteUpdate {
   }
 }
 
+/** The Featured story for readers: only while its post is published, by the post's address name (BLOG-27). */
+function publicFeatured(posts: readonly PostRecord[], featured: BlogFeatured | undefined): PublicBlogFeatured | null {
+  const post = featured?.postId ? posts.find((p) => p.postId === featured.postId && p.status === 'published') : undefined;
+  if (!featured || !post) return null;
+  return { slug: post.slug, eyebrow: featured.eyebrow, heading: featured.heading || DEFAULT_FEATURED_HEADING, text: featured.text };
+}
+
 /** The public list: published posts newest first, with only what readers see. */
 export function blogIndex(
   posts: readonly PostRecord[],
@@ -484,6 +516,7 @@ export function blogIndex(
         if (!label || categorySlug === undefined) return [];
         return [{ label, destination, categorySlug, url: destination === 'web' ? url : '' }];
       }),
+      featured: publicFeatured(posts, home?.featured),
     },
     categories: categories.map((c) => ({
       slug: c.slug,

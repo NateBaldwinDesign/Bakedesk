@@ -15,10 +15,12 @@ import {
   BLOG_LIMITS,
   isHttpsUrl,
   type BlogCategoryRecord,
+  type BlogFeatured,
   type BlogHome,
   type BlogHomeButton,
   type BlogHomeDestination,
   type BlogHomeDraft,
+  type PostRecord,
 } from '../logic/blogContracts';
 import { DEFAULT_HERO_ICONS, type HeroIcons } from '../logic/heroIcons';
 import { STATUS_COLOR } from '../theme/shopTheme';
@@ -37,6 +39,7 @@ interface HomeValues {
   iconsOn: boolean;
   icons: HeroIcons;
   buttons: BlogHomeButton[];
+  featured: BlogFeatured;
 }
 
 const pickerIcons = (icons: readonly HeroIcons[number][]): HeroIcons => [
@@ -54,6 +57,7 @@ const valuesOf = (home: BlogHome): HomeValues => ({
   iconsOn: home.icons.length > 0,
   icons: pickerIcons(home.icons),
   buttons: home.buttons.map((button) => ({ ...button })),
+  featured: { ...home.featured },
 });
 
 const draftOf = (values: HomeValues): BlogHomeDraft => ({
@@ -68,7 +72,24 @@ const draftOf = (values: HomeValues): BlogHomeDraft => ({
     blogCategoryId: button.destination === 'category' ? button.blogCategoryId : '',
     url: button.destination === 'web' ? button.url : '',
   })),
+  featured: { ...values.featured },
 });
+
+const NO_FEATURED = '';
+
+/** Published posts, newest first, and the saved pick even if it has since gone back to a draft (BLOG-27). */
+function featuredOptions(posts: readonly PostRecord[], picked: string) {
+  const published = posts
+    .filter((post) => post.status === 'published')
+    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+    .map((post) => ({ value: post.postId, label: post.title }));
+  const draft = picked && !published.some((option) => option.value === picked) ? posts.find((post) => post.postId === picked) : undefined;
+  return [
+    { value: NO_FEATURED, label: 'None' },
+    ...(draft ? [{ value: draft.postId, label: `${draft.title} (not published, so hidden)` }] : []),
+    ...published,
+  ];
+}
 
 /** One select for where a button goes: each category, then the newest posts, the shop and a web address. */
 const destinationValue = (button: BlogHomeButton) => (button.destination === 'category' ? `category:${button.blogCategoryId}` : button.destination);
@@ -100,10 +121,17 @@ export function HomeScreen() {
       </Stack>
     );
   }
-  return <HomeForm shopId={shopId} home={blog.data.home} categories={blog.data.categories} />;
+  return <HomeForm shopId={shopId} home={blog.data.home} categories={blog.data.categories} posts={blog.data.posts} />;
 }
 
-function HomeForm({ shopId, home, categories }: { shopId: string; home: BlogHome; categories: readonly BlogCategoryRecord[] }) {
+interface HomeFormProps {
+  shopId: string;
+  home: BlogHome;
+  categories: readonly BlogCategoryRecord[];
+  posts: readonly PostRecord[];
+}
+
+function HomeForm({ shopId, home, categories, posts }: HomeFormProps) {
   const queryClient = useQueryClient();
   const online = useOnline();
   const form = useForm<HomeValues>({
@@ -236,6 +264,44 @@ function HomeForm({ shopId, home, categories }: { shopId: string; home: BlogHome
           </Group>
         )}
       </Stack>
+      <Card withBorder padding="md" component="section" aria-labelledby="home-featured">
+        <Stack gap="sm">
+          <div>
+            <Title order={2} size="h4" id="home-featured">
+              Featured story
+            </Title>
+            <Text size="sm" c="dimmed">
+              One post shown large in its own section, right under the top, with a few words to introduce it. It isn’t repeated in your newest posts.
+            </Text>
+          </div>
+          <NativeSelect
+            label="Featured post"
+            description="Only a published post is shown. Pick None to leave the section out."
+            data={featuredOptions(posts, form.values.featured.postId)}
+            {...form.getInputProps('featured.postId')}
+          />
+          <TextInput
+            label="Featured eyebrow"
+            description="A short line in script above the section’s heading. Leave it blank to skip it."
+            maxLength={BLOG_LIMITS.homeEyebrow}
+            {...form.getInputProps('featured.eyebrow')}
+          />
+          <TextInput
+            label="Featured heading"
+            description="Left blank, it reads “A good place to begin”."
+            maxLength={BLOG_LIMITS.homeHeading}
+            {...form.getInputProps('featured.heading')}
+          />
+          <Textarea
+            label="Featured introduction"
+            description="A sentence or two about why to start here. Optional."
+            autosize
+            minRows={2}
+            maxLength={BLOG_LIMITS.homeText}
+            {...form.getInputProps('featured.text')}
+          />
+        </Stack>
+      </Card>
     </EditPage>
   );
 }

@@ -17,6 +17,7 @@ import { DEFAULT_SHOP_THEME } from '../theme/generated/defaultTheme';
 import blog from './Blog.module.css';
 import { BLOG_LATEST_ID, BlogHero } from './BlogHero';
 import { CategoryCard, CategoryHeading, categoryHref } from './categoryParts';
+import { FeaturedPost } from './FeaturedStory';
 import { CONTENTS_MIN_HEADINGS, DISCLOSURE_TEXT, postAuthor, relatedPosts, shareLinks, updatedDay, type PostHeading } from './postParts';
 
 /** What every blog page knows about the site. */
@@ -123,16 +124,38 @@ function SectionHead({ id, eyebrow, title }: { id: string; eyebrow?: string; tit
   );
 }
 
+/** The Featured story's post, while it's in the published list (BLOG-27). */
+const featuredPost = (index: BlogIndex) => {
+  const slug = index.home.featured?.slug;
+  return slug ? index.posts.find((post) => post.slug === slug) : undefined;
+};
+
 /**
- * The blog's front page: the shop's hero, a card for each category with posts, then the newest posts (BLOG-17), then
- * the shop's Our story when it has one (BLOG-26).
+ * The blog's front page: the blog's own top, the Featured story (BLOG-27), a card for each category with posts, then the
+ * newest posts (BLOG-17), then the shop's Our story when it has one (BLOG-26). The sections take turns being raised.
  */
 export function BlogHome({ site, index }: { site: BlogSiteProps; index: BlogIndex }) {
   const categories = usedCategories(index);
-  const targets = { shopUrl: site.shopUrl, categorySlugs: categories.map((category) => category.slug), hasLatest: index.posts.length > 0 };
+  const featured = index.home.featured;
+  const picked = featuredPost(index);
+  const latest = index.posts.filter((post) => post !== picked).slice(0, LATEST_POST_COUNT);
+  const targets = { shopUrl: site.shopUrl, categorySlugs: categories.map((category) => category.slug), hasLatest: latest.length > 0 };
+  let sections = 0;
+  const nextRaised = () => sections++ % 2 === 0;
   return (
     <BlogPage site={site}>
       <BlogHero home={index.home} targets={targets} />
+      {featured && picked && (
+        <Band raised={nextRaised()} separator>
+          <Stack component="section" gap="lg" aria-labelledby="blog-featured">
+            <Stack gap="sm">
+              <SectionHead id="blog-featured" eyebrow={featured.eyebrow} title={featured.heading} />
+              {featured.text && <Text className={`${classes.readable} ${classes.wrap}`}>{featured.text}</Text>}
+            </Stack>
+            <FeaturedPost post={picked} categoryName={index.categories.find((category) => category.slug === picked.categorySlug)?.name ?? ''} />
+          </Stack>
+        </Band>
+      )}
       {index.posts.length === 0 ? (
         <Band separator>
           <Stack gap="lg">
@@ -143,7 +166,7 @@ export function BlogHome({ site, index }: { site: BlogSiteProps; index: BlogInde
       ) : (
         <>
           {categories.length > 0 && (
-            <Band raised separator>
+            <Band raised={nextRaised()} separator>
               <Stack component="section" gap="md" aria-labelledby="blog-categories">
                 <SectionHead id="blog-categories" eyebrow="Browse by interest" title="Categories" />
                 <Box className={classes.goodGrid}>
@@ -154,16 +177,18 @@ export function BlogHome({ site, index }: { site: BlogSiteProps; index: BlogInde
               </Stack>
             </Band>
           )}
-          <Band separator>
-            <Stack component="section" gap="md" aria-labelledby={BLOG_LATEST_ID}>
-              <SectionHead id={BLOG_LATEST_ID} eyebrow="See what’s new" title="Latest posts" />
-              <PostGrid posts={index.posts.slice(0, LATEST_POST_COUNT)} />
-            </Stack>
-          </Band>
+          {latest.length > 0 && (
+            <Band raised={nextRaised()} separator>
+              <Stack component="section" gap="md" aria-labelledby={BLOG_LATEST_ID}>
+                <SectionHead id={BLOG_LATEST_ID} eyebrow="See what’s new" title="Latest posts" />
+                <PostGrid posts={latest} />
+              </Stack>
+            </Band>
+          )}
         </>
       )}
       {site.hasAbout && (
-        <Band raised separator>
+        <Band raised={nextRaised()} separator>
           <Stack component="section" gap="md" aria-labelledby="blog-our-story">
             <SectionHead id="blog-our-story" eyebrow="Our story" title="About" />
             <OurStory aboutText={site.data.shop.aboutText} aboutImageUrl={site.data.shop.aboutImageUrl} aboutLinkUrl={site.data.shop.aboutLinkUrl} />

@@ -228,6 +228,11 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('blog_home_image_file_id'),
     own('blog_home_icons'),
     own('blog_home_buttons_json', '[]'),
+    /** The blog front page's Featured story (BLOG-27): a post ID (blank is none) and its section's words. */
+    own('blog_featured_post_id'),
+    own('blog_featured_eyebrow', 'Start here'),
+    own('blog_featured_heading', 'A good place to begin'),
+    own('blog_featured_text'),
     own('drive_backups_id'),
     own('backup_last_at'),
     /** Google Calendar sync (CAL-01): on or off, `bakedesk` (its own calendar) or `main`, the calendar's ID and the last sync. */

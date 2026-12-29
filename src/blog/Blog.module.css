@@ -193,3 +193,22 @@
 .categoryIcons > :nth-child(3) {
   transform: translateY(10%) rotate(12deg);
 }
+
+/* The Featured story (BLOG-27): stacked on a phone, the photo beside the words from a tablet up. */
+.featuredCard.featuredCard {
+  display: grid;
+  gap: var(--mantine-spacing-lg);
+}
+
+@media (min-width: 48em) {
+  .featuredCard.featuredCard:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--mantine-spacing-xl);
+    align-items: center;
+  }
+}
+
+/* A post's category beside its date: quiet words, not a button (BLOG-27, BLOG-29). */
+.postCategory {
+  color: var(--bd-color-text-subtle);
+}

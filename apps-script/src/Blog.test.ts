@@ -290,7 +290,7 @@ describe('the blog front page hero (BLOG-20)', () => {
   it('starts with the default heading and nothing else, never the shop hero', async () => {
     const { call, list } = await blog();
     expect(call('settings.save', { values: { tagline: 'Shop tagline', hero_text: 'Shop words', hero_eyebrow: 'Shop eyebrow' } }).ok).toBe(true);
-    expect(list().home).toEqual({ eyebrow: '', heading: 'From the farm', text: '', imageFileId: '', imageUrl: '', icons: [], buttons: [] });
+    expect(list().home).toMatchObject({ eyebrow: '', heading: 'From the farm', text: '', imageFileId: '', imageUrl: '', icons: [], buttons: [] });
   });
 
   it('saves the words, photo, icons and buttons, publishes them with category address names, and rebuilds the site', async () => {
@@ -332,6 +332,7 @@ describe('the blog front page hero (BLOG-20)', () => {
         { label: 'Recipes', destination: 'category', categorySlug: recipes!.slug, url: '' },
         { label: 'Our hens', destination: 'web', categorySlug: '', url: 'https://example.com/hens' },
       ],
+      featured: null,
     });
 
     const cleared = list(call('blog.saveHome', home));
@@ -376,6 +377,41 @@ describe('the blog front page hero (BLOG-20)', () => {
     expect(list().home.buttons).toEqual([]);
     env.tabs.updateCells('Settings', at, { value: JSON.stringify([{ label: 'Bad', destination: 'web', url: 'http://example.com' }]) });
     expect(list().home.buttons).toEqual([]);
+  });
+});
+
+describe('blog.saveHome featured story (BLOG-27)', () => {
+  const base = { eyebrow: '', heading: 'From the farm', text: '', imageFileId: '', icons: [], buttons: [] };
+
+  it('starts with no post and the default words', async () => {
+    const { list, index } = await blog();
+    expect(list().home.featured).toEqual({ postId: '', eyebrow: 'Start here', heading: 'A good place to begin', text: '' });
+    expect(index()).toBeNull();
+  });
+
+  it('saves the pick, and shows it to readers only while the post is published', async () => {
+    const { call, save, list, index } = await blog();
+    const [draft] = save({ title: 'Pie crust', body: '<p>Cold butter.</p>' }).posts;
+    const featured = { postId: draft!.postId, eyebrow: '', heading: 'Begin here', text: 'Our favourite.' };
+    expect(list(call('blog.saveHome', { ...base, featured })).home.featured).toEqual(featured);
+    expect(index()!.home.featured).toBeNull();
+    save({ postId: draft!.postId, title: 'Pie crust', body: '<p>Cold butter.</p>', status: 'published' });
+    expect(index()!.home.featured).toEqual({ slug: 'pie-crust', eyebrow: '', heading: 'Begin here', text: 'Our favourite.' });
+  });
+
+  it('keeps the saved pick when a save leaves it out, and reads a blank heading as the default', async () => {
+    const { call, save, list } = await blog();
+    const [post] = save({ title: 'Pie crust', body: '<p>Cold butter.</p>', status: 'published' }).posts;
+    list(call('blog.saveHome', { ...base, featured: { postId: post!.postId, eyebrow: 'Hi', heading: '', text: '' } }));
+    expect(list(call('blog.saveHome', base)).home.featured).toEqual({ postId: post!.postId, eyebrow: 'Hi', heading: 'A good place to begin', text: '' });
+  });
+
+  it('refuses a post that is not there', async () => {
+    const { call } = await blog();
+    expect(errorOf(call('blog.saveHome', { ...base, featured: { postId: 'post-gone', eyebrow: '', heading: '', text: '' } }))).toMatchObject({
+      code: 'BAD_REQUEST',
+      message: 'That post is no longer there. Pick another one.',
+    });
   });
 });
 

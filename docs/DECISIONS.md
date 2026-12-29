@@ -2177,3 +2177,14 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
   - SCRIPT_VERSION 0.120.0; MIN_SCRIPT_VERSION stays.
 - **Cost:** $0. No new packages.
 - **Date:** 2026-12-29
+
+## D-246: A Featured story on the blog's front page (BLOG-27)
+- **Context:** the owner: "Yes +1 to featured post, would this have its own section for its introduction? That may be a nice way to introduce the topic/contents."
+- **Decision:**
+  - **Its own section.** The Featured story is a band right after the hero, before Categories: an eyebrow, a heading and optional words from the baker, then one post shown large (photo beside the words from 768 px, stacked below). It's hidden when no post is picked or the post isn't published.
+  - **Stored as the post's ID** in own Settings (`blog_featured_*`), so renaming a post's address doesn't lose the pick; readers get its address name only while it's published. The admin can pick only published posts, but keeps showing a pick that went back to a draft, marked hidden, so the baker sees why.
+  - **Not repeated.** The featured post is left out of Latest posts (which still shows six).
+  - **Bands alternate** raised and plain in order (Featured, Categories, Latest posts, Our story), so two neighbors never share a background. Without a Featured story the page looks as before.
+  - `featured` in `blog.saveHome` is optional (left out keeps what's saved), and lists and copies without it read as none, so older scripts and copies keep working. SCRIPT_VERSION stays 0.120.0 (one bump for BLOG-26 to BLOG-29).
+- **Cost:** $0. No new packages.
+- **Date:** 2026-12-29

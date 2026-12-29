@@ -97,6 +97,9 @@ export const BLOG_HOME_DESTINATIONS = ['category', 'latest', 'shop', 'web'] as c
 export type BlogHomeDestination = (typeof BLOG_HOME_DESTINATIONS)[number];
 export const BLOG_HOME_BUTTONS_MAX = 2;
 export const DEFAULT_BLOG_HOME_HEADING = 'From the farm';
+/** The Featured story section's words until the baker changes them (BLOG-27). */
+export const DEFAULT_FEATURED_EYEBROW = 'Start here';
+export const DEFAULT_FEATURED_HEADING = 'A good place to begin';
 
 export { isHttpsUrl };
 
@@ -108,6 +111,11 @@ export const blogHomeButtonSchema = z.object({
 });
 export type BlogHomeButton = z.infer<typeof blogHomeButtonSchema>;
 
+/** The Featured story section (BLOG-27): one post, by its ID, introduced by its own eyebrow, heading and words. */
+export const blogFeaturedSchema = z.object({ postId: z.string(), eyebrow: z.string(), heading: z.string(), text: z.string() });
+export type BlogFeatured = z.infer<typeof blogFeaturedSchema>;
+export const NO_BLOG_FEATURED: BlogFeatured = { postId: '', eyebrow: DEFAULT_FEATURED_EYEBROW, heading: DEFAULT_FEATURED_HEADING, text: '' };
+
 export const blogHomeSchema = z.object({
   eyebrow: z.string(),
   heading: z.string(),
@@ -116,9 +124,11 @@ export const blogHomeSchema = z.object({
   imageUrl: z.string(),
   icons: categoryIconsSchema,
   buttons: z.array(blogHomeButtonSchema).max(BLOG_HOME_BUTTONS_MAX),
+  /** Scripts older than 0.120.0 don't send it. */
+  featured: blogFeaturedSchema.default(NO_BLOG_FEATURED),
 });
 export type BlogHome = z.infer<typeof blogHomeSchema>;
-export const NO_BLOG_HOME: BlogHome = { eyebrow: '', heading: DEFAULT_BLOG_HOME_HEADING, text: '', imageFileId: '', imageUrl: '', icons: [], buttons: [] };
+export const NO_BLOG_HOME: BlogHome = { eyebrow: '', heading: DEFAULT_BLOG_HOME_HEADING, text: '', imageFileId: '', imageUrl: '', icons: [], buttons: [], featured: NO_BLOG_FEATURED };
 
 export const siteUpdateSchema = z.enum(SITE_UPDATES);
 /** `siteUpdate` is there only when the save changed what readers see (BLOG-06). */
@@ -196,6 +206,15 @@ export const blogHomeSavePayload = z.object({
   imageFileId: z.string().trim().max(200),
   icons: categoryIconsSchema,
   buttons: z.array(homeButtonPayload).max(BLOG_HOME_BUTTONS_MAX, `Add up to ${BLOG_HOME_BUTTONS_MAX} buttons.`),
+  /** BLOG-27. Left out keeps what is saved. A blank heading reads as the default. */
+  featured: z
+    .object({
+      postId: z.string().trim().max(200),
+      eyebrow: z.string().trim().max(BLOG_LIMITS.homeEyebrow, `Keep the eyebrow under ${BLOG_LIMITS.homeEyebrow} characters.`),
+      heading: z.string().trim().max(BLOG_LIMITS.homeHeading, `Keep the heading under ${BLOG_LIMITS.homeHeading} characters.`),
+      text: z.string().trim().max(BLOG_LIMITS.homeText, `Keep the words under ${BLOG_LIMITS.homeText} characters.`),
+    })
+    .optional(),
 });
 export type BlogHomeDraft = z.input<typeof blogHomeSavePayload>;
 
@@ -254,6 +273,9 @@ export const publicBlogHomeButtonSchema = z.object({
   url: z.string().default(''),
 });
 export type PublicBlogHomeButton = z.infer<typeof publicBlogHomeButtonSchema>;
+/** The Featured story as readers get it: the post by its address name, only while it's published (BLOG-27). */
+export const publicBlogFeaturedSchema = z.object({ slug: z.string(), eyebrow: z.string(), heading: z.string(), text: z.string() });
+export type PublicBlogFeatured = z.infer<typeof publicBlogFeaturedSchema>;
 export const publicBlogHomeSchema = z.object({
   eyebrow: z.string(),
   heading: z.string(),
@@ -261,9 +283,11 @@ export const publicBlogHomeSchema = z.object({
   imageUrl: z.string(),
   icons: categoryIconsSchema.default([]),
   buttons: z.array(publicBlogHomeButtonSchema).max(BLOG_HOME_BUTTONS_MAX).default([]),
+  /** BLOG-27; null when no post is picked. Copies made before have none. */
+  featured: publicBlogFeaturedSchema.nullable().default(null),
 });
 export type PublicBlogHome = z.infer<typeof publicBlogHomeSchema>;
-export const NO_PUBLIC_BLOG_HOME: PublicBlogHome = { eyebrow: '', heading: DEFAULT_BLOG_HOME_HEADING, text: '', imageUrl: '', icons: [], buttons: [] };
+export const NO_PUBLIC_BLOG_HOME: PublicBlogHome = { eyebrow: '', heading: DEFAULT_BLOG_HOME_HEADING, text: '', imageUrl: '', icons: [], buttons: [], featured: null };
 
 /** `blog/current`: every published post, newest first, and the categories in the baker's order. */
 export const blogIndexSchema = z.object({

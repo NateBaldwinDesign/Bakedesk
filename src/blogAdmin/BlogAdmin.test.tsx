@@ -331,9 +331,39 @@ describe('Home page settings (BLOG-20)', () => {
         imageFileId: 'h1',
         icons: [...DEFAULT_HERO_ICONS],
         buttons: savedHome.buttons,
+        featured: NO_BLOG_HOME.featured,
       }),
     );
     expect(await screen.findByText(/^Home page saved\./)).toBeInTheDocument();
+  });
+
+  it.each(['light', 'dark'] as const)('picks a Featured story from the published posts and words for its section (BLOG-27, %s mode)', async (colorScheme) => {
+    const posts = [
+      post(),
+      post({ postId: 'p2', title: 'Spring hens', status: 'published', publishedAt: '2026-11-01T10:00:00.000Z' }),
+      post({ postId: 'p3', title: 'Sourdough start', status: 'published', publishedAt: '2026-12-01T10:00:00.000Z' }),
+    ];
+    const shop = stubShop({ 'blog.list': ok(blog(posts)), 'blog.saveHome': ok({ ...blog(posts), siteUpdate: 'started' }) });
+    renderAt('/admin/settings/home', { colorScheme });
+    const picker = await screen.findByRole('combobox', { name: 'Featured post' });
+    expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual(['None', 'Sourdough start', 'Spring hens']);
+    expect(screen.getByRole('textbox', { name: 'Featured eyebrow' })).toHaveValue('Start here');
+    expect(screen.getByRole('textbox', { name: 'Featured heading' })).toHaveValue('A good place to begin');
+    await userEvent.selectOptions(picker, 'p3');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Featured introduction' }), 'Where we began.');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).find((request) => request.action === 'blog.saveHome')?.payload).toMatchObject({
+        featured: { postId: 'p3', eyebrow: 'Start here', heading: 'A good place to begin', text: 'Where we began.' },
+      }),
+    );
+  });
+
+  it('keeps a featured post that went back to a draft in the list, marked hidden (BLOG-27)', async () => {
+    stubShop({ 'blog.list': ok({ ...blog(), home: { ...NO_BLOG_HOME, featured: { ...NO_BLOG_HOME.featured, postId: 'p1' } } }) });
+    renderAt('/admin/settings/home');
+    expect(await screen.findByRole('combobox', { name: 'Featured post' })).toHaveValue('p1');
+    expect(screen.getByRole('option', { name: 'Flaky pie crust (not published, so hidden)' })).toBeInTheDocument();
   });
 
   it('removes a button and shows the script’s reason when the Home page can’t be saved', async () => {
