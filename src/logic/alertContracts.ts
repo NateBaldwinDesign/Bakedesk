@@ -1,6 +1,6 @@
 /** Owner alerts (plan Section 10.3, P6-T01): what the Alerts screen saves and what a test alert reports. */
 import { z } from 'zod';
-import { siteUrlField } from './orderContracts';
+import { siteUrlField } from './contracts';
 
 export const alertsSavePayload = z.object({
   emailOn: z.boolean(),

@@ -2,7 +2,7 @@
  * The fast copy of each customer's order page in the baker's Firestore (FB-07). The script writes `invoices/{token}`;
  * anyone holding the order link may read that one document, the same as asking the script with the link.
  */
-import { INVOICE_TOKEN } from './invoiceContracts';
+import { INVOICE_TOKEN } from './contracts';
 import { isFirebaseProjectId } from './publishedMenu';
 
 export const INVOICE_COPIES = 'invoices';

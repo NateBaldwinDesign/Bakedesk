@@ -1,13 +1,12 @@
 /** Requests and replies for the customer's private order page (plan Section 10.2, P5-T03, D-060). */
 import { z } from 'zod';
-import { dropThemeSchema, shopThemeSchema } from './contracts';
+import { dropThemeSchema, INVOICE_TOKEN, shopThemeSchema } from './contracts';
 import { ORDER_STATUSES } from './model';
 import { shopHeaderSchema } from './headerLogo';
 import { LINK_METHODS } from './invoice';
 import { PAYMENT_METHODS } from './orderContracts';
 
-/** Order links are 32 random letters and digits; anything else is refused before the Sheet is read. */
-export const INVOICE_TOKEN = /^[A-Za-z0-9]{24,64}$/;
+export { INVOICE_TOKEN };
 
 const tokenPayload = z.object({ token: z.string().regex(INVOICE_TOKEN, 'We couldn’t find that order.') });
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## A lighter blog admin (BLOG-21)
+
+- The blog admin, your shop admin and customer pages download less before they first show: blog admin about 32 KB less, shop admin about 16 KB, invoice page about 13 KB and shop about 7 KB. This leaves room for the next blog features.
+- On the blog admin's Posts page, the title and New post button show at once, with the bakery loader for a moment while your posts list loads.
+- Nothing else looks or works differently. No shop script update needed.
+
 ## Quieter blog post cards (BLOG-25)
 
 - Blog post cards (on the blog and in the landing page's "From the blog" section) no longer look like goods you can order: no card color, border or shadow, just the photo with rounded corners, the date, title and first lines.

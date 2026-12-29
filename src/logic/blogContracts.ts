@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { SITE_UPDATES } from './siteDeploy';
 import { slugWords } from './drops';
 import { base64Length, JPEG_BASE64 } from './drive';
-import { MAX_PHOTO_BYTES } from './goodsContracts';
+import { MAX_PHOTO_BYTES } from './contracts';
 import { isFirebaseProjectId } from './publishedMenu';
 import { heroIconNameSchema } from './heroIcons';
 

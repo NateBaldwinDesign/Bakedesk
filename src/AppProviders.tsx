@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ComponentType, type ReactNode } from 'react';
 import type { MantineColorScheme } from '@mantine/core';
 import { DatesProvider } from '@mantine/dates';
-import { Notifications } from '@mantine/notifications';
+import type { NotificationsProps } from '@mantine/notifications';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PersistQueryClientProvider, type Persister } from '@tanstack/react-query-persist-client';
 import type { ShopTheme } from './logic/contracts';
@@ -9,6 +9,17 @@ import { OtherTabSaves } from './components/OtherTabSaves';
 import { CACHE_BUSTER, CACHE_MAX_AGE, shouldSaveQuery } from './queryPersister';
 import { ShopThemeProvider } from './theme/ShopThemeProvider';
 import classes from './theme/components.module.css';
+
+/**
+ * The toast area loads just after the first screen, so no first load carries it (BLOG-21). Toasts shown before it
+ * arrives wait in the store. If the piece can't load (offline after an update), the app still works without toasts.
+ */
+const Notifications = lazy<ComponentType<NotificationsProps>>(() =>
+  import('./components/ToastArea').then(
+    (module) => ({ default: module.Notifications }),
+    () => ({ default: () => null }),
+  ),
+);
 
 export function createQueryClient() {
   return new QueryClient({
@@ -37,7 +48,9 @@ export function AppProviders({ children, shopTheme, shopId, forceColorScheme, qu
   const content = (
     <ShopThemeProvider shopTheme={shopTheme} shopId={shopId} forceColorScheme={forceColorScheme}>
       <DatesProvider settings={{ firstDayOfWeek: 0 }}>
-        <Notifications position="bottom-center" classNames={{ root: classes.notifications }} />
+        <Suspense fallback={null}>
+          <Notifications position="bottom-center" classNames={{ root: classes.notifications }} />
+        </Suspense>
         {shopId && <OtherTabSaves />}
         {children}
       </DatesProvider>

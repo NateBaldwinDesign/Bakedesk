@@ -1,8 +1,8 @@
-/** The blog admin's first page: every post, newest change first (BLOG-05). */
+/** The Posts page's list: every post, newest change first (BLOG-05). It loads just after the page (BLOG-21). */
 import { useState } from 'react';
-import { Alert, Badge, Box, Button, Card, Center, Group, NativeSelect, Stack, Text, Title } from '@mantine/core';
+import { Alert, Badge, Box, Button, Card, Center, Group, NativeSelect, Stack, Text } from '@mantine/core';
 import { useMutation } from '@tanstack/react-query';
-import { IconArticle, IconPlus, IconRefresh } from '@tabler/icons-react';
+import { IconArticle, IconRefresh } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { BakeryLoader } from '../components/BakeryLoader';
 import { DrivePhoto } from '../components/DrivePhoto';
@@ -15,7 +15,9 @@ import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
 import { siteUpdateText } from '../logic/siteDeploy';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { useBlogAdminContext } from './BlogAdminShell';
-import { blogAdminPaths, blogErrorText, updateBlogSite, useBlog } from './blogAdminApi';
+import { blogErrorText, updateBlogSite, useBlog } from './blogAdminApi';
+import { blogAdminPaths } from './blogAdminTabs';
+import { PostsHeader } from './PostsScreen';
 import classes from '../components/PhotoCard.module.css';
 
 const wrap = { overflowWrap: 'anywhere' } as const;
@@ -96,7 +98,7 @@ function UpdateBlog({ shopId }: { shopId: string }) {
   );
 }
 
-export function PostsScreen() {
+export function PostsList() {
   const { shopId } = useBlogAdminContext();
   const blog = useBlog(shopId);
   const [categoryId, setCategoryId] = useState('');
@@ -142,12 +144,7 @@ export function PostsScreen() {
   return (
     <Stack gap="section">
       <Stack gap="md">
-        <Group justify="space-between" wrap="nowrap">
-          <Title order={1}>Posts</Title>
-          <Button component={Link} to={blogAdminPaths.newPost} leftSection={<IconPlus aria-hidden size={18} />}>
-            New post
-          </Button>
-        </Group>
+        <PostsHeader />
         {posts.length > 0 && names.size > 0 && (
           <NativeSelect
             label="Category"

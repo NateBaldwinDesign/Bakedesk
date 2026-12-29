@@ -6,6 +6,32 @@ export const hexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Expected a 
 
 const paletteSchema = z.array(hexColorSchema).length(10);
 
+/**
+ * The longest test link code the script reads (TEST-01); real codes are 32 characters. It lives here, not with the
+ * storefront contracts, so every page's first load can check a test link without them (BLOG-21).
+ */
+export const TEST_CODE_MAX = 64;
+
+/**
+ * Order links are 32 random letters and digits; anything else is refused before the Sheet is read. Here for the same
+ * reason as TEST_CODE_MAX: the shop link checks in `api/client.ts` need it without the order contracts (BLOG-21).
+ */
+export const INVOICE_TOKEN = /^[A-Za-z0-9]{24,64}$/;
+
+/** The largest photo the script accepts. The app shrinks photos to 1,600 px first, so most are well under 1 MB. */
+export const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
+
+/**
+ * Emailing the customer (P5-T04). `siteUrl` is where this site lives (like https://you.github.io/Bakedesk/), so the
+ * email can link to the customer's order page. Only https, or localhost while developing, and no `#` part.
+ */
+export const siteUrlField = z
+  .string()
+  .trim()
+  .max(300)
+  .regex(/^(https:\/\/[^\s#"'<>]+|http:\/\/localhost(:\d+)?\/[^\s#"'<>]*)$/, 'The site address isn’t valid. Reload the app and try again.')
+  .or(z.literal(''));
+
 export const FEEDBACK_NAMES = ['error', 'success', 'warning', 'info'] as const;
 export type FeedbackName = (typeof FEEDBACK_NAMES)[number];
 

@@ -8,6 +8,7 @@ import { availabilityRulesSchema, depositRuleSchema, goodSchema, ORDER_STATUSES,
 import { REMINDER_KINDS } from './reminders';
 import { GOOD_KINDS, GOOD_STATUSES, MAX_ADDON_OPTIONS } from './goodsContracts';
 import { goodOptionSchema } from './goodOptions';
+import { siteUrlField } from './contracts';
 
 /** The Orders list segments: Requests, Open, Complete and All. */
 export const ORDER_VIEWS = ['requests', 'open', 'complete', 'all'] as const;
@@ -249,16 +250,7 @@ export const paymentMethodLabel = (method: string): string =>
 export const PAID_SO_FAR = ['none', 'deposit', 'full'] as const;
 export type PaidSoFar = (typeof PAID_SO_FAR)[number];
 
-/**
- * Emailing the customer (P5-T04). `siteUrl` is where this site lives (like https://you.github.io/Bakedesk/), so the
- * email can link to the customer's order page. Only https, or localhost while developing, and no `#` part.
- */
-export const siteUrlField = z
-  .string()
-  .trim()
-  .max(300)
-  .regex(/^(https:\/\/[^\s#"'<>]+|http:\/\/localhost(:\d+)?\/[^\s#"'<>]*)$/, 'The site address isn’t valid. Reload the app and try again.')
-  .or(z.literal(''));
+export { siteUrlField };
 
 const emailFields = {
   email: z.boolean().default(false),

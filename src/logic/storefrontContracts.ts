@@ -6,7 +6,7 @@ import { heroIconsSchema } from './heroIcons';
 import { FARMSTAND_STATUSES, NOTICE_ICONS, NOTICE_REASONS } from './farmstandStatus';
 import { z } from 'zod';
 import type { DateProblem } from './availability';
-import { shopThemeSchema } from './contracts';
+import { shopThemeSchema, TEST_CODE_MAX } from './contracts';
 import { shopHeaderSchema } from './headerLogo';
 import { invoiceDataSchema } from './invoiceContracts';
 import { base64Length, JPEG_BASE64 } from './drive';
@@ -301,8 +301,7 @@ export const storefrontDataSchema = z.object({
 });
 export type StorefrontData = z.infer<typeof storefrontDataSchema>;
 
-/** The longest test link code the script reads (TEST-01); real codes are 32 characters. */
-export const TEST_CODE_MAX = 64;
+export { TEST_CODE_MAX };
 const testCodeSchema = z.string().trim().max(TEST_CODE_MAX).optional();
 
 /** storefront.get: an optional test link code (TEST-01). Anything else is ignored, so older pages keep working. */

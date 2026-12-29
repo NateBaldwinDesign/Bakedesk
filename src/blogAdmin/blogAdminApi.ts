@@ -75,14 +75,3 @@ export function blogErrorText(error: unknown): string {
 }
 
 export const postPagePath = (slug: string) => `/blog/${slug}/`;
-export const blogAdminPaths = {
-  posts: '/admin',
-  newPost: '/admin/post',
-  post: (postId: string) => `/admin/post?id=${encodeURIComponent(postId)}`,
-  categories: '/admin/categories',
-  settings: '/admin/settings',
-  author: '/admin/settings/author',
-  home: '/admin/settings/home',
-  brand: '/admin/settings/brand',
-  appearance: '/admin/settings/appearance',
-} as const;

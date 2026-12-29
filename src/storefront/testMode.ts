@@ -4,7 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { z } from 'zod';
-import { TEST_CODE_MAX } from '../logic/storefrontContracts';
+import { TEST_CODE_MAX } from '../logic/contracts';
 import { readSessionJson, writeSessionJson } from '../storage';
 
 const KEY = 'test-link';

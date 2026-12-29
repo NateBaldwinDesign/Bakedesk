@@ -2,7 +2,7 @@ import { SimpleGrid, Stack } from '@mantine/core';
 import { IconHome, IconIdBadge2, IconPalette, IconUserCircle } from '@tabler/icons-react';
 import { ScreenPlaceholder } from '../components/ScreenPlaceholder';
 import { SettingsLinkCard, type SettingsLink } from '../components/SettingsLinkCard';
-import { blogAdminPaths } from './blogAdminApi';
+import { blogAdminPaths } from './blogAdminTabs';
 
 const SETTINGS_LINKS: readonly SettingsLink[] = [
   { to: blogAdminPaths.home, title: 'Home page', description: 'The top of your blog’s front page and its buttons', Icon: IconHome },

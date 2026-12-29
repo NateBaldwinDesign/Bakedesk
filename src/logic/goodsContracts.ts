@@ -8,6 +8,7 @@ import { base64Length, JPEG_BASE64 } from './drive';
 import { goodPhotoListSchema, photoUrlSchema, photoUrlsSchema } from './goodPhotos';
 import { goodOptionsSchema } from './goodOptions';
 import { MAX_RECIPE_TEXT } from './recipe';
+import { MAX_PHOTO_BYTES } from './contracts';
 
 export const GOOD_STATUSES = ['Active', 'Hidden', 'Archived'] as const;
 /**
@@ -236,8 +237,7 @@ export const goodsBulkUpdateDataSchema = goodsDataSchema.extend({
 });
 export type GoodsBulkUpdateData = z.infer<typeof goodsBulkUpdateDataSchema>;
 
-/** The largest photo the script accepts. The app shrinks photos to 1,600 px first, so most are well under 1 MB. */
-export const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
+export { MAX_PHOTO_BYTES };
 
 /** A JPEG photo for one saved good, as base64 without the `data:` prefix. JPEG base64 always starts with `/9j/`. */
 export const goodsUploadImagePayload = z.object({
