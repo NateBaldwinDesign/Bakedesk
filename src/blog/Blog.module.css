@@ -208,7 +208,8 @@
   }
 }
 
-/* A post's category beside its date: quiet words, not a button (BLOG-27, BLOG-29). */
-.postCategory {
+/* Quiet words: a post's category beside its date, not a button (BLOG-27, BLOG-29), and a category's invitation (BLOG-28). */
+.postCategory,
+.invitation {
   color: var(--bd-color-text-subtle);
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## An invitation for each blog category (BLOG-28)
+
+- **New Invitation** box when you add or change a blog category (blog admin > Categories). Write one short line that invites readers in, like "Pull up a chair and bake along." It counts your characters as you type, up to 140.
+- The invitation shows in quieter words under the category's name, on its card on the blog's front page (up to two lines) and at the top of its page. Leave it blank and nothing shows.
+- **Update your shop script** to version 0.120.0 to save invitations (paste the new shop script and redeploy, as in the setup guide). If you already did for BLOG-26 or BLOG-27, there's nothing more to do.
+
 ## A Featured story on the blog's front page (BLOG-27)
 
 - **New Featured story** on the blog admin's **Settings > Home page**. Pick one published post (or None), and give its section an eyebrow, a heading and a sentence or two of introduction. It starts as "Start here" and "A good place to begin".

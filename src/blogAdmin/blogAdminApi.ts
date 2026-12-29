@@ -38,10 +38,14 @@ export interface PostDraft {
 
 export const savePost = (client: QueryClient, shopId: string, post: PostDraft) => change(client, shopId, 'blog.savePost', { post });
 
-/** What the admin sends to save a category; scripts older than 0.118.0 ignore the cover, icons and heading (BLOG-17). */
+/**
+ * What the admin sends to save a category; scripts older than 0.118.0 ignore the cover, icons and heading (BLOG-17),
+ * and older than 0.120.0 the invitation (BLOG-28).
+ */
 export interface CategoryDraft {
   blogCategoryId?: string;
   name: string;
+  invitation: string;
   description: string;
   coverFileId: string;
   icons: HeroIconName[];

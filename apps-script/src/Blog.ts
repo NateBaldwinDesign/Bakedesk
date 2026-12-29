@@ -76,6 +76,7 @@ const categoryRow = z.object({
   cover_file_id: textCell,
   icons: textCell.transform(categoryIconsOf),
   heading_style: textCell.transform(headingStyleOf),
+  invitation: textCell,
   updated_at: textCell,
 });
 const postRow = z.object({
@@ -110,6 +111,7 @@ function readCategories(env: ShopEnv): BlogCategoryRecord[] {
       coverUrl: photoUrlFor(row.cover_file_id),
       icons: row.icons,
       headingStyle: row.heading_style,
+      invitation: row.invitation,
     }))
     .sort((a, b) => a.sort - b.sort);
 }
@@ -420,6 +422,7 @@ export function saveBlogCategory(payload: unknown, env: ShopEnv): BlogListData {
       cover_file_id: category.coverFileId,
       icons: category.icons?.join(','),
       heading_style: category.headingStyle,
+      invitation: category.invitation,
       updated_at: stamp(env),
     };
     if (existing && category.coverFileId !== undefined && existing.coverFileId !== category.coverFileId) replacedCover = existing.coverFileId;
@@ -525,6 +528,7 @@ export function blogIndex(
       coverUrl: photoUrlFor(c.coverFileId),
       icons: [...c.icons],
       headingStyle: c.headingStyle,
+      invitation: c.invitation,
     })),
     posts: posts
       .filter((p) => p.status === 'published')

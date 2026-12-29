@@ -16,7 +16,7 @@ export const POST_STATUSES = ['draft', 'published'] as const;
 export type PostStatus = (typeof POST_STATUSES)[number];
 
 /** Limits that keep every post inside one Sheet cell (50,000 characters) for the backup. */
-export const BLOG_LIMITS = { title: 150, excerpt: 300, body: 45_000, slug: 80, categoryName: 60, description: 300, coverAlt: 200, authorText: 1500,
+export const BLOG_LIMITS = { title: 150, excerpt: 300, body: 45_000, slug: 80, categoryName: 60, description: 300, coverAlt: 200, authorText: 1500, invitation: 140,
   homeEyebrow: 60, homeHeading: 120, homeText: 600, buttonLabel: 40, buttonUrl: 500 } as const;
 
 /** Lowercase letters, numbers and single dashes: the part of the address after `/blog/`. */
@@ -59,6 +59,8 @@ export const blogCategorySchema = z.object({
   coverUrl: z.string().default(''),
   icons: categoryIconsSchema.default([]),
   headingStyle: z.enum(BLOG_HEADING_STYLES).default('page'),
+  /** A short line inviting readers in, on its card and page (BLOG-28). Older scripts send none. */
+  invitation: z.string().default(''),
 });
 export type BlogCategoryRecord = z.infer<typeof blogCategorySchema>;
 
@@ -171,6 +173,8 @@ export const blogCategorySavePayload = z.object({
     coverFileId: z.string().trim().max(200).optional(),
     icons: categoryIconsSchema.optional(),
     headingStyle: z.enum(BLOG_HEADING_STYLES).optional(),
+    /** BLOG-28. Left out keeps what is saved. */
+    invitation: z.string().trim().max(BLOG_LIMITS.invitation, `Keep the invitation under ${BLOG_LIMITS.invitation} characters.`).optional(),
   }),
 });
 
@@ -245,6 +249,8 @@ export const publicBlogCategorySchema = z.object({
   coverUrl: z.string().default(''),
   icons: categoryIconsSchema.default([]),
   headingStyle: z.enum(BLOG_HEADING_STYLES).default('page'),
+  /** BLOG-28; copies made before have none. */
+  invitation: z.string().default(''),
 });
 export type PublicBlogCategory = z.infer<typeof publicBlogCategorySchema>;
 export const postSummarySchema = z.object({

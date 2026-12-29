@@ -179,6 +179,7 @@ describe('category pictures and headings (BLOG-17)', () => {
       coverUrl: after.coverUrl,
       icons: ['wheat', 'egg', 'cookie'],
       headingStyle: 'darkAccent',
+      invitation: '',
     });
 
     // An older admin sends only the name and description: the picture and heading stay as they were.
@@ -195,6 +196,19 @@ describe('category pictures and headings (BLOG-17)', () => {
     expect(index()!.categories.find((c) => c.slug === 'recipes')!.coverUrl).toBe('');
   });
 
+  it('saves an invitation, keeps it when a save leaves it out, and publishes it (BLOG-28)', async () => {
+    const { env, call, list, index } = await blog();
+    const recipes = list().categories.find((c) => c.slug === 'recipes')!;
+    expect(recipes.invitation).toBe('');
+    const category = { blogCategoryId: recipes.blogCategoryId, name: 'Recipes' };
+    list(call('blog.saveCategory', { category: { ...category, invitation: ' Pull up a chair and bake along. ' } }));
+    expect(list(call('blog.saveCategory', { category })).categories.find((c) => c.slug === 'recipes')!.invitation).toBe('Pull up a chair and bake along.');
+    expect(index()!.categories.find((c) => c.slug === 'recipes')!.invitation).toBe('Pull up a chair and bake along.');
+    expect(errorOf(call('blog.saveCategory', { category: { ...category, invitation: 'x'.repeat(141) } }))).toMatchObject({ code: 'BAD_REQUEST' });
+    list(call('blog.saveCategory', { category: { ...category, invitation: '=1+1' } }));
+    expect(String(env.tabs.readRows('BlogCategories').find((row) => row.slug === 'recipes')?.invitation)).toBe("'=1+1");
+  });
+
   it('refuses unknown icons, more than three icons, an unknown heading style and a cover outside the Blog folder', async () => {
     const { env, call } = await blog();
     const elsewhere = env.drive.saveImage(env.drive.createFolder('Private', null), 'secret.jpg', JPEG);
@@ -207,14 +221,14 @@ describe('category pictures and headings (BLOG-17)', () => {
   it('adds the new columns to an older categories tab and reads its rows with no picture and the page background', async () => {
     const { env, list } = await blog();
     const old = env.sheet.get('BlogCategories')!;
-    const keep = old.headers.map((name, at) => [name, at] as const).filter(([name]) => !['cover_file_id', 'icons', 'heading_style'].includes(name));
+    const keep = old.headers.map((name, at) => [name, at] as const).filter(([name]) => !['cover_file_id', 'icons', 'heading_style', 'invitation'].includes(name));
     env.sheet.set('BlogCategories', { headers: keep.map(([name]) => name), rows: old.rows.map((row) => keep.map(([, at]) => row[at] ?? '')) });
     const categories = list().categories;
-    expect(categories.map((c) => [c.name, c.coverFileId, c.icons, c.headingStyle])).toEqual([
-      ['Homesteading', '', [], 'page'],
-      ['Recipes', '', [], 'page'],
+    expect(categories.map((c) => [c.name, c.coverFileId, c.icons, c.headingStyle, c.invitation])).toEqual([
+      ['Homesteading', '', [], 'page', ''],
+      ['Recipes', '', [], 'page', ''],
     ]);
-    expect(env.sheet.get('BlogCategories')!.headers).toEqual(expect.arrayContaining(['cover_file_id', 'icons', 'heading_style']));
+    expect(env.sheet.get('BlogCategories')!.headers).toEqual(expect.arrayContaining(['cover_file_id', 'icons', 'heading_style', 'invitation']));
   });
 
   it('reads a mistyped icon or heading cell as no icon and the page background', async () => {

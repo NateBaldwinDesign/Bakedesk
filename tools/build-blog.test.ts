@@ -178,8 +178,8 @@ describe('renderBlogPages: posts, categories and the about page', () => {
   const index: BlogIndex = {
     author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME,
     categories: [
-      { slug: 'recipes', name: 'Recipes', description: '', coverUrl: '', icons: [], headingStyle: 'page' },
-      { slug: 'homesteading', name: 'Homesteading', description: '', coverUrl: '', icons: [], headingStyle: 'page' },
+      { slug: 'recipes', name: 'Recipes', description: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '' },
+      { slug: 'homesteading', name: 'Homesteading', description: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '' },
     ],
     posts: [post('sourdough', 'recipes'), post('missing-body', 'homesteading')],
   };
@@ -299,9 +299,9 @@ describe('renderBlogPages: the site menu (NAV-01)', () => {
   const index: BlogIndex = {
     author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME,
     categories: [
-      { slug: 'recipes', name: 'Recipes', description: '', coverUrl: '', icons: [], headingStyle: 'page' },
-      { slug: 'homesteading', name: 'Homesteading', description: '', coverUrl: '', icons: [], headingStyle: 'page' },
-      { slug: 'empty', name: 'Empty', description: '', coverUrl: '', icons: [], headingStyle: 'page' },
+      { slug: 'recipes', name: 'Recipes', description: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '' },
+      { slug: 'homesteading', name: 'Homesteading', description: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '' },
+      { slug: 'empty', name: 'Empty', description: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '' },
     ],
     posts: [post('sourdough', 'recipes'), post('chickens', 'homesteading')],
   };
@@ -367,9 +367,9 @@ describe('renderBlogPages: category cards, latest posts and category pages (BLOG
       ),
     );
   type Category = BlogIndex['categories'][number];
-  const recipes: Category = { slug: 'recipes', name: 'Recipes', description: 'From our oven.', coverUrl: '/blog-photos/shelf.jpg', icons: [], headingStyle: 'darkAccent' };
-  const garden: Category = { slug: 'garden', name: 'Garden', description: '', coverUrl: '', icons: ['wheat', 'egg', 'cookie'], headingStyle: 'page' };
-  const empty: Category = { slug: 'empty', name: 'Empty', description: '', coverUrl: '', icons: [], headingStyle: 'page' };
+  const recipes: Category = { slug: 'recipes', name: 'Recipes', description: 'From our oven.', coverUrl: '/blog-photos/shelf.jpg', icons: [], headingStyle: 'darkAccent', invitation: '' };
+  const garden: Category = { slug: 'garden', name: 'Garden', description: '', coverUrl: '', icons: ['wheat', 'egg', 'cookie'], headingStyle: 'page', invitation: '' };
+  const empty: Category = { slug: 'empty', name: 'Empty', description: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '' };
   const posts = Array.from({ length: 8 }, (_, n) => post(`p${n}`, n < 5 ? 'recipes' : n === 5 ? 'garden' : ''));
 
   it('shows a card for each category with posts, with its count, then only the six newest posts', () => {
@@ -447,7 +447,7 @@ describe('renderBlogPages: the front page hero (BLOG-20)', () => {
       styles: [],
     })[0]!.text;
   const hero = (html: string) => html.match(/<section[^>]*aria-labelledby="blog-hero-title"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
-  const recipes = { slug: 'recipes', name: 'Recipes', description: '', coverUrl: '', icons: [], headingStyle: 'page' as const };
+  const recipes = { slug: 'recipes', name: 'Recipes', description: '', coverUrl: '', icons: [], headingStyle: 'page' as const, invitation: '' };
 
   it('shows only "From the farm" by default, and nothing from the shop’s own hero', () => {
     const html = front(NO_POSTS);
@@ -550,8 +550,32 @@ describe('renderBlogPages: Our story on the front page (BLOG-26)', () => {
   });
 });
 
+describe('renderBlogPages: category invitations (BLOG-28)', () => {
+  const pages = (index: BlogIndex) =>
+    new Map(
+      renderBlogPages({ data, index, bodies: new Map(index.posts.map((item) => [item.slug, '<p>Words.</p>'])), siteOrigin: 'https://example.com', shopUrl: 'https://shop.example.com/', year: 2026, styles: [] }).map(
+        (file) => [file.path, file.text],
+      ),
+    );
+  const category = (slug: string, invitation: string) => ({ slug, name: slug.toUpperCase(), description: `About ${slug}.`, coverUrl: '', icons: [], headingStyle: 'page' as const, invitation });
+
+  it('shows the invitation under the name on the card and the category page, and nothing when it’s blank', () => {
+    const site = pages({ ...NO_POSTS, categories: [category('recipes', 'Bake along with <us>.'), category('garden', '')], posts: [post('pie', 'recipes'), post('kale', 'garden')] });
+    const card = (html: string, slug: string) => html.match(new RegExp(`<a[^>]*href="/blog/category/${slug}/"[^>]*>([\\s\\S]*?)</a>`))?.[1] ?? '';
+    const home = site.get('blog/index.html') ?? '';
+    const recipesCard = card(home, 'recipes');
+    expect(recipesCard).toContain('Bake along with &lt;us&gt;.');
+    expect(recipesCard.indexOf('RECIPES')).toBeLessThan(recipesCard.indexOf('Bake along'));
+    expect(recipesCard).toContain('data-line-clamp');
+    expect(card(home, 'garden')).not.toMatch(/Bake along/);
+    const page = site.get('blog/category/recipes/index.html') ?? '';
+    expect(page).toMatch(/<h1[^>]*>RECIPES<\/h1>[\s\S]*Bake along with &lt;us&gt;\.[\s\S]*About recipes\./);
+    expect(site.get('blog/category/garden/index.html')).not.toContain('Bake along');
+  });
+});
+
 describe('renderBlogPages: the Featured story (BLOG-27)', () => {
-  const recipes = { slug: 'recipes', name: 'Recipes', description: '', coverUrl: '', icons: [], headingStyle: 'page' as const };
+  const recipes = { slug: 'recipes', name: 'Recipes', description: '', coverUrl: '', icons: [], headingStyle: 'page' as const, invitation: '' };
   const front = (index: BlogIndex) =>
     renderBlogPages({
       data,
@@ -607,8 +631,8 @@ describe('preparePosts (BLOG-06)', () => {
     author: { text: 'We bake.', imageUrl: author },
     home: { ...NO_PUBLIC_BLOG_HOME, imageUrl: hero },
     categories: [
-      { slug: 'recipes', name: 'Recipes', description: '', coverUrl: shelf, icons: [], headingStyle: 'page' },
-      { slug: 'garden', name: 'Garden', description: '', coverUrl: '', icons: ['carrot'], headingStyle: 'page' },
+      { slug: 'recipes', name: 'Recipes', description: '', coverUrl: shelf, icons: [], headingStyle: 'page', invitation: '' },
+      { slug: 'garden', name: 'Garden', description: '', coverUrl: '', icons: ['carrot'], headingStyle: 'page', invitation: '' },
     ],
     posts: [{ slug: 'pie', title: 'Pie', excerpt: '', summary: '', categorySlug: '', coverUrl, coverAlt: '', disclosure: false, publishedAt: '2026-12-01T10:00:00.000Z', publishedOn: '2026-12-01', updatedAt: '2026-12-01T10:00:00.000Z' }],
   });

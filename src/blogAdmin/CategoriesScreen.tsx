@@ -82,6 +82,7 @@ export function CategoriesScreen() {
 
 interface CategoryValues {
   name: string;
+  invitation: string;
   description: string;
   cover: CoverValue;
   iconsOn: boolean;
@@ -100,6 +101,7 @@ function categoryDraft(category: BlogCategoryRecord | null, values: CategoryValu
   return {
     ...(category ? { blogCategoryId: category.blogCategoryId } : {}),
     name: values.name.trim(),
+    invitation: values.invitation.trim(),
     description: values.description.trim(),
     coverFileId: values.cover.fileId,
     icons: values.iconsOn ? [...values.icons] : [],
@@ -113,6 +115,7 @@ function CategoryForm({ shopId, category, onDone }: { shopId: string; category: 
   const form = useForm<CategoryValues>({
     initialValues: {
       name: category?.name ?? '',
+      invitation: category?.invitation ?? '',
       description: category?.description ?? '',
       cover: { fileId: category?.coverFileId ?? '', url: category?.coverUrl ?? '' },
       iconsOn: (category?.icons.length ?? 0) > 0,
@@ -132,6 +135,21 @@ function CategoryForm({ shopId, category, onDone }: { shopId: string; category: 
     <form onSubmit={form.onSubmit((values) => save.mutate(values))}>
       <Stack gap="lg">
         <TextInput label="Name" description="Like Recipes or Homesteading." maxLength={BLOG_LIMITS.categoryName} data-autofocus {...form.getInputProps('name')} />
+        <Textarea
+          label="Invitation"
+          description={
+            <>
+              A short line inviting readers in, under the name on its card and page. Optional.{' '}
+              <span aria-live="polite">
+                {form.values.invitation.length} of {BLOG_LIMITS.invitation} characters
+              </span>
+            </>
+          }
+          autosize
+          minRows={1}
+          maxLength={BLOG_LIMITS.invitation}
+          {...form.getInputProps('invitation')}
+        />
         <Textarea
           label="Description"
           description="A sentence or two shown at the top of the category’s page and in search results."

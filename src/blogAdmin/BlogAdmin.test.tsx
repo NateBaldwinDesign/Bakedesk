@@ -35,7 +35,7 @@ const post = (changes: Partial<PostRecord> = {}): PostRecord => ({
 });
 const category: BlogCategoryRecord = {
   blogCategoryId: 'c1', name: 'Recipes', slug: 'recipes', description: '', sort: 1, updatedAt: '2026-12-01T10:00:00.000Z',
-  coverFileId: '', coverUrl: '', icons: [], headingStyle: 'page',
+  coverFileId: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '',
 };
 const blog = (posts: PostRecord[] = [post()], categories = [category]): BlogListData => ({ posts, categories, author: { text: '', imageFileId: '', imageUrl: '' }, home: NO_BLOG_HOME });
 
@@ -201,7 +201,7 @@ describe('Blog admin (BLOG-05)', () => {
     await userEvent.type(await screen.findByRole('textbox', { name: 'Name' }), 'Homesteading');
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'New category' })).getByRole('button', { name: 'Add category' }));
     await waitFor(() =>
-      expect(sentRequests(shop).find((request) => request.action === 'blog.saveCategory')?.payload).toEqual({ category: { name: 'Homesteading', description: '', coverFileId: '', icons: [], headingStyle: 'page' } }),
+      expect(sentRequests(shop).find((request) => request.action === 'blog.saveCategory')?.payload).toEqual({ category: { name: 'Homesteading', invitation: '', description: '', coverFileId: '', icons: [], headingStyle: 'page' } }),
     );
     expect(await screen.findByRole('button', { name: 'Change Homesteading' })).toBeInTheDocument();
   });
@@ -220,7 +220,27 @@ describe('Blog admin (BLOG-05)', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Save category' }));
     await waitFor(() =>
       expect(sentRequests(shop).find((request) => request.action === 'blog.saveCategory')?.payload).toEqual({
-        category: { blogCategoryId: 'c1', name: 'Recipes', description: '', coverFileId: 'f9', icons: [...DEFAULT_HERO_ICONS], headingStyle: 'darkAccent' },
+        category: { blogCategoryId: 'c1', name: 'Recipes', invitation: '', description: '', coverFileId: 'f9', icons: [...DEFAULT_HERO_ICONS], headingStyle: 'darkAccent' },
+      }),
+    );
+  });
+
+  it.each(['light', 'dark'] as const)('saves a category’s invitation and counts its characters (BLOG-28, %s mode)', async (colorScheme) => {
+    const saved = { ...category, invitation: 'Bake along.' };
+    const shop = stubShop({ 'blog.list': ok(blog([], [saved])), 'blog.saveCategory': ok(blog([], [saved])) });
+    renderAt('/admin/categories', { colorScheme });
+    await userEvent.click(await screen.findByRole('button', { name: 'Change Recipes' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Change category' });
+    const invitation = within(sheet).getByRole('textbox', { name: 'Invitation' });
+    expect(invitation).toHaveValue('Bake along.');
+    expect(invitation).toHaveAttribute('maxlength', '140');
+    expect(within(sheet).getByText('11 of 140 characters')).toBeInTheDocument();
+    await userEvent.type(invitation, ' Pull up a chair.');
+    expect(within(sheet).getByText('28 of 140 characters')).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Save category' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).find((request) => request.action === 'blog.saveCategory')?.payload).toMatchObject({
+        category: { blogCategoryId: 'c1', invitation: 'Bake along. Pull up a chair.' },
       }),
     );
   });

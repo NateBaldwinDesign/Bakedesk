@@ -27,8 +27,8 @@ function CategoryArc({ icons }: { icons: PublicBlogCategory['icons'] }) {
 }
 
 /**
- * The category page's heading: a way back to the blog, the name larger than a post's title, its description and how
- * many posts it has. On the dark accent it uses the shop's dark-mode colors whatever mode the reader picked.
+ * The category page's heading: a way back to the blog, the name larger than a post's title, its invitation (BLOG-28),
+ * its description and how many posts it has. On the dark accent it uses the shop's dark-mode colors whatever mode the reader picked.
  */
 export function CategoryHeading({ category, count, theme }: { category: PublicBlogCategory; count: number; theme: ShopTheme }) {
   const darkAccent = category.headingStyle === 'darkAccent';
@@ -50,6 +50,11 @@ export function CategoryHeading({ category, count, theme }: { category: PublicBl
           <Title order={1} className={`${classes.display} ${classes.heroTitle} ${classes.wrap}`}>
             {category.name}
           </Title>
+          {category.invitation && (
+            <Text size="lg" fw={500} className={`${blog.invitation} ${classes.wrap}`}>
+              {category.invitation}
+            </Text>
+          )}
           {category.description && (
             <Text size="lg" className={`${classes.lead} ${classes.wrap}`}>
               {category.description}
@@ -97,6 +102,11 @@ export function CategoryCard({ category, count }: { category: PublicBlogCategory
         <Title order={3} className={classes.wrap}>
           {category.name}
         </Title>
+        {category.invitation && (
+          <Text size="sm" lineClamp={2} className={`${blog.invitation} ${classes.wrap}`}>
+            {category.invitation}
+          </Text>
+        )}
         {category.description && (
           <Text lineClamp={2} className={classes.wrap}>
             {category.description}

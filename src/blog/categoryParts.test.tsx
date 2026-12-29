@@ -15,6 +15,7 @@ const category = (changes: Partial<PublicBlogCategory> = {}): PublicBlogCategory
   coverUrl: '',
   icons: [],
   headingStyle: 'page',
+  invitation: '',
   ...changes,
 });
 
@@ -53,6 +54,21 @@ describe.each(['light', 'dark'] as const)('category heading (BLOG-17, %s mode)',
     const arc = container.querySelector('[data-count]');
     expect(arc).toHaveAttribute('aria-hidden', 'true');
     expect(arc?.querySelectorAll('svg')).toHaveLength(3);
+  });
+
+  it('shows the invitation in quieter words under the name, on the page and on the dark accent (BLOG-28)', () => {
+    for (const headingStyle of ['page', 'darkAccent'] as const) {
+      const { unmount } = renderWithProviders(
+        <CategoryHeading category={category({ headingStyle, invitation: 'Pull up a chair and bake along.' })} count={2} theme={theme} />,
+        { accent: ACCENT, colorScheme },
+      );
+      expect(screen.getByText('Pull up a chair and bake along.').className).toMatch(/invitation/);
+      unmount();
+    }
+    renderWithProviders(<CategoryCard category={category({ invitation: 'Bake along with us.' })} count={1} />, { accent: ACCENT, colorScheme });
+    const words = within(screen.getByRole('link', { name: /Recipes/ })).getByText('Bake along with us.');
+    expect(words).toHaveAttribute('data-line-clamp', 'true');
+    expect(words.className).toMatch(/wrap/);
   });
 
   it('lets a very long name wrap', () => {

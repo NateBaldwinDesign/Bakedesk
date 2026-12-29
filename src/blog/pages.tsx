@@ -201,7 +201,7 @@ export function BlogHome({ site, index }: { site: BlogSiteProps; index: BlogInde
 
 /** One category's page: its heading, then every post in it as a card, then links to the other categories (BLOG-17). */
 export function BlogCategoryPage({ site, index, slug }: { site: BlogSiteProps; index: BlogIndex; slug: string }) {
-  const category = index.categories.find((item) => item.slug === slug) ?? { slug, name: 'Posts', description: '', coverUrl: '', icons: [], headingStyle: 'page' as const };
+  const category = index.categories.find((item) => item.slug === slug) ?? { slug, name: 'Posts', description: '', coverUrl: '', icons: [], headingStyle: 'page' as const, invitation: '' };
   const posts = index.posts.filter((post) => post.categorySlug === slug);
   const others = usedCategories(index);
   return (
