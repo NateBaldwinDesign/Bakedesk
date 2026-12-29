@@ -39,7 +39,7 @@ export const TABS = {
   BlogCategories: ['blog_category_id', 'name', 'slug', 'description', 'sort', 'cover_file_id', 'icons', 'heading_style', 'invitation', ...STAMPS],
   Posts: [
     'post_id', 'slug', 'title', 'excerpt', 'blog_category_id', 'status', 'body', 'cover_file_id', 'cover_alt',
-    'published_at', 'disclosure', ...STAMPS,
+    'published_at', 'disclosure', 'publish_at', ...STAMPS,
   ],
   RecipeIngredients: ['good_id', 'line_no', 'ingredient', 'qty', 'unit', 'note'],
   BoxContents: ['box_id', 'line_no', 'good_id', 'qty'],

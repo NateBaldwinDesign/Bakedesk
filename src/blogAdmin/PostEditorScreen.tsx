@@ -17,7 +17,25 @@ import { STATUS_COLOR } from '../theme/shopTheme';
 import { useBlogAdminContext } from './BlogAdminShell';
 import { blogErrorText, postPagePath, savePost, uploadPostPhoto, useBlog } from './blogAdminApi';
 import { blogAdminPaths } from './blogAdminTabs';
-import { justSaved, newPostValues, postActions, postDraft, postFormValues, savedMessage, slugDiffers, slugFollowsTitle, withSiteUpdate, type PostFormValues, type PostStatus } from './postForm';
+import {
+  firstPublishDay,
+  justSaved,
+  newPostValues,
+  postActions,
+  postDraft,
+  postFormValues,
+  postState,
+  savedMessage,
+  scheduledWhen,
+  scheduleProblem,
+  shopTimezone,
+  slugDiffers,
+  slugFollowsTitle,
+  withSiteUpdate,
+  type PostAction,
+  type PostFormValues,
+} from './postForm';
+import { dateIn } from '../logic/farmstand';
 import { DISCLOSURE_TEXT } from '../blog/postParts';
 import { PostCover } from './PostCover';
 
@@ -70,24 +88,43 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
   const queryClient = useQueryClient();
   const online = useOnline();
   const [coverMissed, setCoverMissed] = useState(false);
+  // Scripts older than 0.121.0 don't send the shop's time zone, and can't schedule posts (BLOG-22).
+  const canSchedule = data.timezone !== '';
+  const timezone = shopTimezone(data.timezone);
   const form = useForm<PostFormValues>({
-    initialValues: saved ? postFormValues(saved) : newPostValues(),
+    initialValues: saved ? postFormValues(saved, timezone) : newPostValues(),
     validate: { title: (title) => (title.trim() ? null : 'Add a title.') },
   });
-  const actions = postActions(saved?.status);
+  const was = saved ? postState(saved) : undefined;
+  const published = saved?.status === 'published';
+  const scheduling = canSchedule && !published && form.values.scheduled;
+  const actions = postActions(was, scheduling);
   const save = useMutation({
-    mutationFn: (values: PostFormValues) => savePost(queryClient, shopId, postDraft(saved?.postId, values)),
+    mutationFn: (values: PostFormValues) => savePost(queryClient, shopId, postDraft(saved?.postId, values, canSchedule)),
     onSuccess: (list, values) => {
       const post = justSaved(list.posts, saved?.postId);
       // A shop script older than 0.114.0 saves the post but not a cover chosen in the form.
       setCoverMissed(post !== undefined && post.coverFileId !== values.coverFileId);
-      showSaved(withSiteUpdate(savedMessage(saved?.status, values.status), list.siteUpdate));
-      form.setInitialValues(post ? postFormValues(post) : values);
+      const now = post ? postState(post) : values.status;
+      const message = savedMessage(was, now);
+      showSaved(withSiteUpdate(post && now === 'scheduled' ? `${message} for ${scheduledWhen(post.publishAt, timezone)}` : message, list.siteUpdate));
+      form.setInitialValues(post ? postFormValues(post, timezone) : values);
       form.reset();
       if (!saved && post) void navigate(blogAdminPaths.post(post.postId), { replace: true, ...AFTER_SAVE });
     },
   });
-  const saveAs = (status: PostStatus) => form.onSubmit((values) => save.mutate({ ...values, status }));
+  const saveAs = (action: PostAction) =>
+    form.onSubmit((values) => {
+      const schedule = scheduling && action.status === 'draft';
+      const problem = schedule ? scheduleProblem(values, timezone, new Date()) : null;
+      if (problem) form.setFieldError(problem.field, problem.message);
+      else save.mutate({ ...values, status: action.status, scheduled: schedule });
+    });
+  const changeScheduled = (event: ChangeEvent<HTMLInputElement>) => {
+    const scheduled = event.currentTarget.checked;
+    form.setFieldValue('scheduled', scheduled);
+    if (scheduled && form.values.publishDate === '') form.setFieldValue('publishDate', firstPublishDay(new Date(), timezone));
+  };
   const categories = data.categories.map((category) => ({ value: category.blogCategoryId, label: category.name }));
   const everPublished = Boolean(saved?.publishedAt);
   // The web address fills in from the title until the baker changes it by hand.
@@ -104,7 +141,7 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
     form.setFieldValue('slug', slug);
     setSlugLinked(slugFollowsTitle({ title: form.values.title, slug }, everPublished));
   };
-  const published = saved?.status === 'published';
+  const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   return (
     <EditPage
@@ -112,7 +149,13 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
       title={saved ? saved.title : 'New post'}
       description={
         <Group gap="xs" justify="space-between" wrap="wrap">
-          <Text c="dimmed">{published ? 'Published. Changes show on the blog a few minutes after you update.' : 'A draft. Only you can see it until you publish it.'}</Text>
+          <Text c="dimmed" style={wrap}>
+            {published
+              ? 'Published. Changes show on the blog a few minutes after you update.'
+              : saved && was === 'scheduled'
+                ? `Scheduled for ${scheduledWhen(saved.publishAt, timezone)}. Only you can see it until then.`
+                : 'A draft. Only you can see it until you publish it.'}
+          </Text>
           {published && (
             <Button component="a" href={postPagePath(saved.slug)} target="_blank" rel="noopener" variant="light" size="compact-sm" rightSection={<IconExternalLink aria-hidden size={16} />}>
               View post
@@ -122,15 +165,16 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
       }
       save={{
         label: actions.primary.label,
-        onSubmit: saveAs(actions.primary.status),
+        onSubmit: saveAs(actions.primary),
         dirty: form.isDirty(),
-        ready: !published,
+        // Scheduling again at the same time changes nothing.
+        ready: !published && !(was === 'scheduled' && scheduling),
         saving: save.isPending,
         disabled: !online,
         secondary: {
           label: actions.secondary.label,
-          onClick: saveAs(actions.secondary.status),
-          disabled: saved !== undefined && !published && !form.isDirty(),
+          onClick: saveAs(actions.secondary),
+          disabled: actions.secondary.status === 'draft' && saved !== undefined && !published && !form.isDirty(),
           loading: save.isPending && save.variables.status === actions.secondary.status,
         },
       }}
@@ -221,6 +265,33 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
             {...form.getInputProps('disclosure', { type: 'checkbox' })}
           />
         </Stack>
+        {canSchedule && !published && (
+          <Stack gap="md">
+            <Checkbox
+              label="Publish later"
+              description={
+                was === 'scheduled'
+                  ? 'Untick this and tap Save draft to cancel the schedule.'
+                  : 'Pick a day and time, then tap Schedule. The post publishes by itself and the blog updates a few minutes later.'
+              }
+              checked={form.values.scheduled}
+              onChange={changeScheduled}
+            />
+            {form.values.scheduled && (
+              <Stack gap="xs">
+                <Group grow align="flex-start" wrap="wrap">
+                  <TextInput label="Day" type="date" min={dateIn(new Date(), timezone)} miw={150} {...form.getInputProps('publishDate')} />
+                  <TextInput label="Time" type="time" miw={120} {...form.getInputProps('publishTime')} />
+                </Group>
+                {timezone !== deviceZone && (
+                  <Text size="sm" c="dimmed" style={wrap}>
+                    Times are in your shop’s time zone ({timezone.replace(/_/g, ' ')}).
+                  </Text>
+                )}
+              </Stack>
+            )}
+          </Stack>
+        )}
       </Stack>
     </EditPage>
   );

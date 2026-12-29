@@ -1,7 +1,7 @@
 /** The blog admin's reads and saves, through the shop script (BLOG-05). */
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError } from '../api/client';
-import { blogListDataSchema, blogPhotoDataSchema, blogUpdateSiteDataSchema, type BlogHeadingStyle, type BlogHomeDraft, type BlogListData } from '../logic/blogContracts';
+import { blogListDataSchema, blogPhotoDataSchema, blogUpdateSiteDataSchema, type BlogHeadingStyle, type BlogHomeDraft, type BlogListData, type PostSchedule } from '../logic/blogContracts';
 import type { HeroIconName } from '../logic/heroIcons';
 import { adminCall } from '../admin/auth/authApi';
 
@@ -34,6 +34,8 @@ export interface PostDraft {
   coverAlt: string;
   disclosure: boolean;
   coverFileId: string;
+  /** A draft's day and time to publish by itself, or null to cancel; scripts older than 0.121.0 ignore it (BLOG-22). */
+  publishAt?: PostSchedule | null;
 }
 
 export const savePost = (client: QueryClient, shopId: string, post: PostDraft) => change(client, shopId, 'blog.savePost', { post });

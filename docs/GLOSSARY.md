@@ -96,4 +96,4 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Test mode** | The storefront as seen through the test link: test drops are open and requests always work. A notice says so, with Leave test mode. | `TestModeNotice` |
 | **Test drop** | A drop with its Test switch on. Only test mode shows it. Turn the switch off to go live. | `drop.test` |
 | **Test order** | An order placed in test mode. It sends real emails marked Test order but stays out of stock, reports and prints. Delete test orders removes them. | `order.isTest` |
-
+| **Scheduled post** | A blog post draft with a day and time to publish by itself, in the shop's time zone. It stays private (a draft) until the shop script's 10-minute timer publishes it, then the blog updates. Set with **Publish later** in the post editor; shown as **Scheduled for …** in the Posts list (BLOG-22, D-249). | `publishAt`, `publish_at`, `isScheduled`, `publishDuePosts` |

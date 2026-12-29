@@ -3,6 +3,7 @@ import { settingsDataSchema, type ApiResponse } from '../../src/logic/contracts'
 import { blogIndexSchema, blogListDataSchema, blogUpdateSiteDataSchema, publicPostSchema } from '../../src/logic/blogContracts';
 import { memoryDocStore, signedInShop } from './testEnv';
 import { handleRequest } from './Main';
+import { publishDuePosts } from './Blog';
 
 const errorOf = (reply: ApiResponse) => (reply.ok ? null : reply.error);
 
@@ -672,5 +673,150 @@ describe('shop changes the blog shows (BLOG-16)', () => {
     const saved = failed.saveSettings({ business_name: 'Annathan Farms' });
     expect(saved).toMatchObject({ siteUpdate: 'failed', settings: { business_name: 'Annathan Farms' } });
     expect(failed.errors).toEqual([expect.stringContaining('GitHub answered 401')]);
+  });
+});
+
+describe('scheduled posts (BLOG-22)', () => {
+  // The test clock is 5:00 AM on Monday, November 30, in Denver (the shop's time zone).
+  async function scheduling(result: () => 'started' | 'off' = () => 'started') {
+    const shop = await blog();
+    const errors: string[] = [];
+    let deploys = 0;
+    shop.env.startSiteDeploy = () => {
+      deploys += 1;
+      return result();
+    };
+    shop.env.logError = (line) => errors.push(line);
+    const draft = (title: string, body = '<p>Words.</p>') => shop.save({ title, body }).posts.find((p) => p.title === title)!;
+    const schedule = (postId: string, title: string, date: string, time: string, body = '<p>Words.</p>') =>
+      shop.call('blog.savePost', { post: { postId, title, body, status: 'draft', publishAt: { date, time } } });
+    const post = (postId: string) => shop.list().posts.find((p) => p.postId === postId)!;
+    const logs = () => shop.env.tabs.readRows('Log').map((row) => row.message ?? '');
+    return { ...shop, errors, deploys: () => deploys, draft, schedule, post, logs };
+  }
+
+  it('sends the shop’s time zone with the list', async () => {
+    const { list } = await scheduling();
+    expect(list().timezone).toBe('America/Denver');
+  });
+
+  it('saves a schedule in the shop’s time zone and keeps the post private until then', async () => {
+    const { draft, schedule, post, index, copy, deploys } = await scheduling();
+    const { postId } = draft('Pie crust');
+    const reply = schedule(postId, 'Pie crust', '2026-12-01', '09:30');
+    expect(reply.ok && blogListDataSchema.parse(reply.data).siteUpdate).toBeUndefined();
+    expect(post(postId)).toMatchObject({ status: 'draft', publishAt: '2026-12-01T16:30:00.000Z', publishedAt: '' });
+    expect(index()!.posts).toEqual([]);
+    expect(copy('pie-crust')).toBeNull();
+    expect(deploys()).toBe(0);
+  });
+
+  it('refuses a time that has passed, and a post with no writing', async () => {
+    const { draft, schedule } = await scheduling();
+    const { postId } = draft('Pie crust');
+    expect(errorOf(schedule(postId, 'Pie crust', '2026-11-30', '04:30'))).toMatchObject({ code: 'BAD_REQUEST', message: expect.stringContaining('future') });
+    expect(errorOf(schedule(postId, 'Pie crust', '2026-11-30', '05:00'))).toMatchObject({ code: 'BAD_REQUEST' });
+    expect(errorOf(schedule(postId, 'Pie crust', '2026-12-01', '09:00', '  '))).toMatchObject({ code: 'BAD_REQUEST', message: expect.stringContaining('writing') });
+    expect(errorOf(schedule(postId, 'Pie crust', '2026-12-01', '25:00'))).toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  it('keeps the schedule when an older admin saves without it, and cancels it with null', async () => {
+    const { draft, schedule, save, post } = await scheduling();
+    const { postId } = draft('Pie crust');
+    schedule(postId, 'Pie crust', '2026-12-01', '09:30');
+    save({ postId, title: 'Pie crust, take two', body: '<p>Words.</p>' });
+    expect(post(postId)).toMatchObject({ title: 'Pie crust, take two', publishAt: '2026-12-01T16:30:00.000Z' });
+    expect(() => save({ postId, title: 'Pie crust', body: '' })).toThrow('writing');
+    save({ postId, title: 'Pie crust', body: '<p>Words.</p>', publishAt: null });
+    expect(post(postId)).toMatchObject({ status: 'draft', publishAt: '' });
+  });
+
+  it('clears the schedule when the baker publishes now', async () => {
+    const { env, draft, schedule, save, post } = await scheduling();
+    const { postId } = draft('Pie crust');
+    schedule(postId, 'Pie crust', '2026-12-01', '09:30');
+    save({ postId, title: 'Pie crust', body: '<p>Words.</p>', status: 'published' });
+    expect(post(postId)).toMatchObject({ status: 'published', publishAt: '', publishedAt: env.clock.now.toISOString() });
+  });
+
+  it('the timer publishes only posts whose time has come, with one site update for all of them', async () => {
+    const { env, draft, schedule, post, index, copy, deploys, logs } = await scheduling();
+    const first = draft('Pie crust').postId;
+    const second = draft('Bread').postId;
+    const later = draft('Jam').postId;
+    const plain = draft('Notes').postId;
+    schedule(first, 'Pie crust', '2026-12-01', '09:00');
+    schedule(second, 'Bread', '2026-12-01', '09:30', '<p>Words.</p>');
+    schedule(later, 'Jam', '2026-12-02', '09:00');
+
+    expect(publishDuePosts(env)).toEqual({ published: 0 });
+    expect(deploys()).toBe(0);
+
+    env.clock.now = new Date('2026-12-01T16:40:00Z');
+    expect(publishDuePosts(env)).toEqual({ published: 2, siteUpdate: 'started' });
+    expect(deploys()).toBe(1);
+    expect(post(first)).toMatchObject({ status: 'published', publishAt: '', publishedAt: '2026-12-01T16:00:00.000Z' });
+    expect(post(second)).toMatchObject({ status: 'published', publishAt: '', publishedAt: '2026-12-01T16:30:00.000Z' });
+    expect(post(later)).toMatchObject({ status: 'draft', publishAt: '2026-12-02T16:00:00.000Z' });
+    expect(post(plain)).toMatchObject({ status: 'draft', publishAt: '' });
+    expect(index()!.posts.map((p) => p.slug)).toEqual(['bread', 'pie-crust']);
+    expect(copy('pie-crust')).toMatchObject({ body: '<p>Words.</p>' });
+    expect(copy('jam')).toBeNull();
+    expect(logs()).toEqual(expect.arrayContaining([expect.stringContaining('Pie crust'), expect.stringContaining('Bread')]));
+
+    expect(publishDuePosts(env)).toEqual({ published: 0 });
+    expect(deploys()).toBe(1);
+  });
+
+  it('skips reading posts while nothing is due, but notices a new schedule straight away', async () => {
+    const { env, draft, schedule, post } = await scheduling();
+    const jam = draft('Jam').postId;
+    schedule(jam, 'Jam', '2026-12-02', '09:00');
+    publishDuePosts(env);
+    // Changed in the Sheet by hand: the timer goes by what it found until its note runs out.
+    env.tabs.updateCells('Posts', 0, { publish_at: '2026-11-30T11:00:00.000Z' });
+    expect(publishDuePosts(env)).toEqual({ published: 0 });
+    const pie = draft('Pie').postId;
+    schedule(pie, 'Pie', '2026-11-30', '06:00');
+    env.clock.now = new Date('2026-11-30T13:05:00Z');
+    expect(publishDuePosts(env).published).toBe(2);
+    expect(post(jam).status).toBe('published');
+  });
+
+  it('still publishes when the site can’t update, and says why in the Log and Problems', async () => {
+    const off = await scheduling(() => 'off');
+    const a = off.draft('Pie').postId;
+    off.schedule(a, 'Pie', '2026-12-01', '09:00');
+    off.env.clock.now = new Date('2026-12-02T00:00:00Z');
+    expect(publishDuePosts(off.env)).toEqual({ published: 1, siteUpdate: 'off' });
+    expect(off.post(a).status).toBe('published');
+    expect(off.logs()).toEqual(expect.arrayContaining([expect.stringContaining('Update the blog')]));
+
+    const failed = await scheduling(() => {
+      throw new Error('GitHub answered 401');
+    });
+    const b = failed.draft('Pie').postId;
+    failed.schedule(b, 'Pie', '2026-12-01', '09:00');
+    failed.env.clock.now = new Date('2026-12-02T00:00:00Z');
+    expect(publishDuePosts(failed.env)).toEqual({ published: 1, siteUpdate: 'failed' });
+    expect(failed.post(b).status).toBe('published');
+    expect(failed.errors).toEqual([expect.stringContaining('GitHub answered 401')]);
+  });
+
+  it('does nothing for a shop without the blog’s tabs', async () => {
+    const { env, deploys } = await scheduling();
+    env.sheet.delete('Posts');
+    expect(publishDuePosts(env)).toEqual({ published: 0 });
+    expect(env.sheet.has('Posts')).toBe(false);
+    expect(deploys()).toBe(0);
+  });
+
+  it('adds the publish time column to a shop that set up before scheduling arrived', async () => {
+    const { env, list } = await scheduling();
+    const old = env.sheet.get('Posts')!;
+    const keep = old.headers.map((name, at) => [name, at] as const).filter(([name]) => name !== 'publish_at');
+    env.sheet.set('Posts', { headers: keep.map(([name]) => name), rows: old.rows.map((row) => keep.map(([, at]) => row[at] ?? '')) });
+    expect(list().posts).toEqual([]);
+    expect(env.sheet.get('Posts')!.headers).toContain('publish_at');
   });
 });

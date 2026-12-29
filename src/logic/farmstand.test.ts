@@ -6,6 +6,8 @@ import {
   clockLabel,
   dateIn,
   endOfDayIn,
+  instantIn,
+  wallTimeIn,
   farmstandBannerText,
   farmstandNoticeBannerText,
   noticeClosedText,
@@ -156,6 +158,13 @@ describe('closed notice (FS-NOTICE-01)', () => {
     expect(dateIn(new Date('2026-12-22T05:00:00Z'), zone)).toBe('2026-12-21');
     expect(endOfDayIn('2026-12-21', zone).toISOString()).toBe('2026-12-22T06:59:59.000Z');
     expect(endOfDayIn('2026-07-04', zone).toISOString()).toBe('2026-07-05T05:59:59.000Z');
+  });
+
+  it('turns a day and time in the shop’s time zone into an instant and back, in winter and summer', () => {
+    expect(instantIn('2026-12-21', '09:30', zone).toISOString()).toBe('2026-12-21T16:30:00.000Z');
+    expect(instantIn('2026-07-04', '18:00', zone).toISOString()).toBe('2026-07-05T00:00:00.000Z');
+    expect(wallTimeIn(new Date('2026-07-05T00:00:00Z'), zone)).toEqual({ date: '2026-07-04', time: '18:00' });
+    expect(wallTimeIn(instantIn('2026-12-31', '23:45', zone), zone)).toEqual({ date: '2026-12-31', time: '23:45' });
   });
 
   it('says today, tomorrow, a weekday or a date', () => {

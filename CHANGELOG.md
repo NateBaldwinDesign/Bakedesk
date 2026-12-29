@@ -1,5 +1,15 @@
 # Changelog
 
+## Schedule a blog post for later (BLOG-22)
+
+- **Write a post now and have it go live by itself later.** In the blog admin, open a draft, tick **Publish later**, pick a **Day** and **Time**, then tap **Schedule**. Times are in your shop's time zone (the same as your Google Sheet's).
+- The post stays private until then: it isn't on the blog, its category pages, Latest posts or the landing page's From the blog. In the Posts list it shows **Scheduled** and "Scheduled for Tue, Dec 30, 9:00 AM".
+- At that time the shop script publishes it (dated the time you picked) and updates the blog. It can take up to 10 minutes, plus the usual few minutes for the blog to update. If several posts are due together, the blog updates once.
+- To change the time, open the post, pick a new day or time and tap **Schedule**. To publish straight away, tap **Publish now**. To cancel, untick **Publish later** and tap **Save draft**.
+- You can't schedule a time that has passed, and a post needs some writing first, the same as publishing.
+- If the blog can't update by itself (GitHub isn't set up, or its key has expired), the post is still published, and the shop script's Log or Problems says why. Tap **Update the blog** in the Posts list.
+- **Update your shop script** to version 0.121.0 (paste the new shop script and redeploy, as in the setup guide). Nothing else to run: it uses the timer that already checks your menu copy every 10 minutes. **Publish later** shows only once the new script is in.
+
 ## Pages no longer get stuck on "Something went wrong" (FIX-LOAD-01)
 
 - **Typing the site's address no longer shows "Something went wrong" over and over.** The cause: when the browser asked for a piece of the app that wasn't on Cloudflare yet (for a moment during each site update), Cloudflare answered with the home page instead of "not found". The browser saved that wrong answer for up to 4 hours and kept reusing it, so only a hard refresh helped.

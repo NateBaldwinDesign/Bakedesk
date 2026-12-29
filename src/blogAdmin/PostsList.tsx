@@ -18,6 +18,7 @@ import { useBlogAdminContext } from './BlogAdminShell';
 import { blogErrorText, updateBlogSite, useBlog } from './blogAdminApi';
 import { blogAdminPaths } from './blogAdminTabs';
 import { PostsHeader } from './PostsScreen';
+import { postState, scheduledWhen, shopTimezone } from './postForm';
 import classes from '../components/PhotoCard.module.css';
 
 const wrap = { overflowWrap: 'anywhere' } as const;
@@ -25,8 +26,22 @@ const wrap = { overflowWrap: 'anywhere' } as const;
 /** The category filter's value for posts without a category (real IDs are never this). */
 const NO_CATEGORY = '-none-';
 
-function PostCard({ post, category }: { post: BlogListData['posts'][number]; category: string }) {
+/** The badge and the words beside the category: when it was published, when it will be (BLOG-22), or last changed. */
+function postStatusText(post: BlogListData['posts'][number], timezone: string): { badge: string; when: string } {
+  const state = postState(post);
+  switch (state) {
+    case 'published':
+      return { badge: 'Published', when: post.publishedAt ? `Published ${shortDate(post.publishedAt.slice(0, 10))}` : `Changed ${shortDate(post.updatedAt.slice(0, 10))}` };
+    case 'scheduled':
+      return { badge: 'Scheduled', when: `Scheduled for ${scheduledWhen(post.publishAt, timezone)}` };
+    case 'draft':
+      return { badge: 'Draft', when: `Changed ${shortDate(post.updatedAt.slice(0, 10))}` };
+  }
+}
+
+function PostCard({ post, category, timezone }: { post: BlogListData['posts'][number]; category: string; timezone: string }) {
   const published = post.status === 'published';
+  const status = postStatusText(post, timezone);
   return (
     <Card component={Link} to={blogAdminPaths.post(post.postId)} aria-label={post.title} p={0} className={classes.card}>
       <Box className={classes.photo}>
@@ -43,14 +58,12 @@ function PostCard({ post, category }: { post: BlogListData['posts'][number]; cat
           <Text fw={600} style={wrap}>
             {post.title}
           </Text>
-          <Badge color={published ? STATUS_COLOR.success : 'neutral'} variant={published ? 'light' : 'outline'}>
-            {published ? 'Published' : 'Draft'}
+          <Badge color={published ? STATUS_COLOR.success : status.badge === 'Scheduled' ? STATUS_COLOR.info : 'neutral'} variant={published ? 'light' : 'outline'}>
+            {status.badge}
           </Badge>
         </Group>
         <Text size="sm" c="dimmed" style={wrap}>
-          {[category, published && post.publishedAt ? `Published ${shortDate(post.publishedAt.slice(0, 10))}` : `Changed ${shortDate(post.updatedAt.slice(0, 10))}`]
-            .filter(Boolean)
-            .join(' · ')}
+          {[category, status.when].filter(Boolean).join(' · ')}
         </Text>
       </Stack>
     </Card>
@@ -135,7 +148,7 @@ export function PostsList() {
             </Button>
           </Stack>
         ) : (
-          shown.map((post) => <PostCard key={post.postId} post={post} category={names.get(post.blogCategoryId) ?? ''} />)
+          shown.map((post) => <PostCard key={post.postId} post={post} category={names.get(post.blogCategoryId) ?? ''} timezone={shopTimezone(blog.data.timezone)} />)
         )}
         {posts.some((post) => post.status === 'published') && <UpdateBlog shopId={shopId} />}
       </Stack>

@@ -32,6 +32,7 @@ import { STOREFRONT_CACHE_KEY } from './Settings';
 import { copiedVersions, differingMainTabs, FIRESTORE_MAIN_TABS, shopTabs, staleSheetTabs, type ShopTabs, type WholeTab } from './ShopTabs';
 import { sheetSafe } from './Auth';
 import { getStorefront } from './Storefront';
+import { publishDuePosts } from './Blog';
 
 const SESSION_COLUMNS = TABS.Sessions;
 
@@ -973,8 +974,16 @@ function publishStorefrontQuietly(): string {
   }
 }
 
-/** Run by the 10-minute trigger, or from the editor: catches edits made straight in the Sheet and the change of day. */
+/**
+ * Run by the 10-minute trigger, or from the editor: publishes blog posts whose scheduled time has come (BLOG-22), then
+ * catches edits made straight in the Sheet and the change of day.
+ */
 export function publishStorefront(): string {
+  try {
+    publishDuePosts(googleEnv);
+  } catch (error) {
+    googleEnv.logError(`Publishing scheduled blog posts failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
   copyChangesQuietly({ syncRecords: true });
   const report = publishStorefrontQuietly();
   Logger.log(report);

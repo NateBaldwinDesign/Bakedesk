@@ -80,6 +80,11 @@ export const postSchema = z.object({
   updatedAt: z.string(),
   /** The cover's web address, or blank (BLOG-05). */
   coverUrl: z.string().default(''),
+  /**
+   * When a draft publishes by itself, as an ISO time, or blank when it isn't scheduled (BLOG-22, D-249). A scheduled
+   * post stays a draft, so it stays private until the shop script's timer publishes it. Older scripts send none.
+   */
+  publishAt: z.string().default(''),
 });
 export type PostRecord = z.infer<typeof postSchema>;
 
@@ -142,8 +147,22 @@ export const blogListDataSchema = z.object({
   /** Scripts older than 0.119.0 don't send it. */
   home: blogHomeSchema.default(NO_BLOG_HOME),
   siteUpdate: siteUpdateSchema.optional(),
+  /** The shop's time zone, for scheduling posts (BLOG-22). Scripts older than 0.121.0 send none, so Schedule hides. */
+  timezone: z.string().default(''),
 });
 export type BlogListData = z.infer<typeof blogListDataSchema>;
+
+/** A day and a time of day (24-hour `HH:MM`) in the shop's time zone, when a scheduled post publishes (BLOG-22). */
+export const postScheduleSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a day.'),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Pick a time.'),
+});
+export type PostSchedule = z.infer<typeof postScheduleSchema>;
+
+/** True when the post is a draft waiting for the timer to publish it (BLOG-22). */
+export function isScheduled(post: Pick<PostRecord, 'status' | 'publishAt'>): boolean {
+  return post.status === 'draft' && post.publishAt !== '';
+}
 
 /** Leave out `postId` to start a post; include it to change one. A blank web address is made from the title. */
 export const postSavePayload = z.object({
@@ -159,6 +178,11 @@ export const postSavePayload = z.object({
     disclosure: z.boolean().default(false),
     /** A photo from `blog.uploadPhoto` to use as the cover, or blank for none. Left out keeps the cover as it is (BLOG-07). */
     coverFileId: z.string().trim().max(200).optional(),
+    /**
+     * A draft's publish day and time in the shop's time zone (BLOG-22). `null` cancels the schedule; left out keeps
+     * it as it is, so an older admin never clears it. Publishing now always clears it.
+     */
+    publishAt: postScheduleSchema.nullable().optional(),
   }),
 });
 

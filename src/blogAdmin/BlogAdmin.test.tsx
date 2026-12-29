@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { notifications } from '@mantine/notifications';
@@ -31,13 +31,14 @@ const SHOP = `AKfycb${'b'.repeat(60)}`;
 
 const post = (changes: Partial<PostRecord> = {}): PostRecord => ({
   postId: 'p1', slug: 'pie-crust', title: 'Flaky pie crust', excerpt: 'Cold butter.', blogCategoryId: 'c1', status: 'draft',
-  body: '<p>Keep it cold.</p>', coverFileId: '', coverAlt: '', disclosure: false, publishedAt: '', updatedAt: '2026-12-01T10:00:00.000Z', coverUrl: '', ...changes,
+  body: '<p>Keep it cold.</p>', coverFileId: '', coverAlt: '', disclosure: false, publishedAt: '', updatedAt: '2026-12-01T10:00:00.000Z', coverUrl: '', publishAt: '', ...changes,
 });
 const category: BlogCategoryRecord = {
   blogCategoryId: 'c1', name: 'Recipes', slug: 'recipes', description: '', sort: 1, updatedAt: '2026-12-01T10:00:00.000Z',
   coverFileId: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '',
 };
-const blog = (posts: PostRecord[] = [post()], categories = [category]): BlogListData => ({ posts, categories, author: { text: '', imageFileId: '', imageUrl: '' }, home: NO_BLOG_HOME });
+// No time zone, like a shop script older than 0.121.0; scheduling tests add one (BLOG-22).
+const blog = (posts: PostRecord[] = [post()], categories = [category], timezone = ''): BlogListData => ({ posts, categories, author: { text: '', imageFileId: '', imageUrl: '' }, home: NO_BLOG_HOME, timezone });
 
 const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[1] = {}) =>
   renderWithProviders(
@@ -290,6 +291,77 @@ describe('Blog admin (BLOG-05)', () => {
     renderAt('/admin');
     await userEvent.click(await screen.findByRole('button', { name: 'Update the blog' }));
     expect(await screen.findByText(/Add your GitHub key/)).toHaveAttribute('role', 'alert');
+  });
+});
+
+describe('Scheduled posts (BLOG-22)', () => {
+  const DENVER = 'America/Denver';
+  const scheduled = (changes: Partial<PostRecord> = {}) => post({ publishAt: '2030-06-01T15:30:00.000Z', ...changes });
+  const savedPayload = (shop: ReturnType<typeof stubShop>) => sentRequests(shop).find((request) => request.action === 'blog.savePost')?.payload as { post: Record<string, unknown> } | undefined;
+
+  it.each(['light', 'dark'] as const)('lists a scheduled post with when it publishes, in words, in %s mode', async (colorScheme) => {
+    stubShop({ 'blog.list': ok(blog([scheduled(), post({ postId: 'p2', title: 'Sourdough notes' })], [category], DENVER)) });
+    renderAt('/admin', { colorScheme, accent: '#2255aa' });
+    const card = await screen.findByRole('link', { name: 'Flaky pie crust' });
+    expect(card).toHaveTextContent('Scheduled');
+    expect(card).toHaveTextContent('Recipes · Scheduled for Sat, Jun 1, 9:30 AM');
+    expect(screen.getByRole('link', { name: 'Sourdough notes' })).toHaveTextContent('Draft');
+  });
+
+  it('schedules a draft for a day and time in the shop’s time zone', async () => {
+    const shop = stubShop({ 'blog.list': ok(blog([post()], [category], DENVER)), 'blog.savePost': ok(blog([scheduled()], [category], DENVER)) });
+    renderAt('/admin/post?id=p1');
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Publish later' }));
+    expect(screen.getByRole('button', { name: 'Publish now' })).toBeEnabled();
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2030-06-01' } });
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '09:30' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    await waitFor(() => expect(savedPayload(shop)?.post).toMatchObject({ postId: 'p1', status: 'draft', publishAt: { date: '2030-06-01', time: '09:30' } }));
+    expect(await screen.findByText('Post scheduled for Sat, Jun 1, 9:30 AM')).toBeInTheDocument();
+  });
+
+  it('won’t schedule a time that has passed', async () => {
+    const shop = stubShop({ 'blog.list': ok(blog([post()], [category], DENVER)) });
+    renderAt('/admin/post?id=p1');
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Publish later' }));
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2020-01-01' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+    expect(await screen.findByText('Pick a time in the future.')).toBeInTheDocument();
+    expect(savedPayload(shop)).toBeUndefined();
+  });
+
+  it('publishes a scheduled post now, or cancels its schedule', async () => {
+    const shop = stubShop({ 'blog.list': ok(blog([scheduled()], [category], DENVER)), 'blog.savePost': ok(blog([post({ status: 'published' })], [category], DENVER)) });
+    const view = renderAt('/admin/post?id=p1');
+    expect(await screen.findByText('Scheduled for Sat, Jun 1, 9:30 AM. Only you can see it until then.')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Publish later' })).toBeChecked();
+    expect(screen.getByLabelText('Day')).toHaveValue('2030-06-01');
+    expect(screen.getByLabelText('Time')).toHaveValue('09:30');
+    await userEvent.click(screen.getByRole('button', { name: 'Publish now' }));
+    await waitFor(() => expect(savedPayload(shop)?.post).toMatchObject({ status: 'published' }));
+    expect(savedPayload(shop)?.post).not.toHaveProperty('publishAt');
+    expect(await screen.findByText('Post published')).toBeInTheDocument();
+    view.unmount();
+
+    const cancel = stubShop({ 'blog.list': ok(blog([scheduled()], [category], DENVER)), 'blog.savePost': ok(blog([post()], [category], DENVER)) });
+    renderAt('/admin/post?id=p1');
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Publish later' }));
+    expect(screen.queryByLabelText('Day')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(savedPayload(cancel)?.post).toMatchObject({ status: 'draft', publishAt: null }));
+    expect(await screen.findByText('Schedule cancelled. Saved as a draft')).toBeInTheDocument();
+  });
+
+  it('hides Publish later for a published post, and for a shop script older than 0.121.0', async () => {
+    stubShop({ 'blog.list': ok(blog([post({ status: 'published' })], [category], DENVER)) });
+    const view = renderAt('/admin/post?id=p1');
+    await screen.findByRole('button', { name: 'Update' });
+    expect(screen.queryByRole('checkbox', { name: 'Publish later' })).not.toBeInTheDocument();
+    view.unmount();
+    stubShop({ 'blog.list': ok(blog()) });
+    renderAt('/admin/post?id=p1');
+    await screen.findByRole('button', { name: 'Publish' });
+    expect(screen.queryByRole('checkbox', { name: 'Publish later' })).not.toBeInTheDocument();
   });
 });
 

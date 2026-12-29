@@ -18,6 +18,7 @@ import {
   blogSlugFrom,
   BLOG_HEADING_STYLES,
   CATEGORY_ICONS_MAX,
+  isScheduled,
   POST_STATUSES,
   postSavePayload,
   type BlogAuthor,
@@ -35,6 +36,7 @@ import {
   type PublicPost,
 } from '../../src/logic/blogContracts';
 import { dateInTimezone } from '../../src/logic/availability';
+import { instantIn } from '../../src/logic/farmstand';
 import type { LatestPost } from '../../src/logic/storefrontContracts';
 import { photoUrlFor } from '../../src/logic/drive';
 import { HERO_ICON_NAMES } from '../../src/logic/heroIcons';
@@ -92,6 +94,7 @@ const postRow = z.object({
   // A mistyped cell reads as no disclosure rather than hiding the whole post.
   disclosure: textCell.transform((text) => boolCell.safeParse(text).data ?? false),
   published_at: textCell,
+  publish_at: textCell,
   updated_at: textCell,
 });
 
@@ -135,6 +138,7 @@ function readPosts(env: ShopEnv): PostRecord[] {
       disclosure: row.disclosure,
       publishedAt: row.published_at,
       updatedAt: row.updated_at,
+      publishAt: row.publish_at,
     }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
@@ -144,6 +148,7 @@ export const listBlog = (env: ShopEnv): BlogListData => ({
   categories: readCategories(env),
   author: readAuthor(env),
   home: readHome(env),
+  timezone: env.timezone(),
 });
 
 /** The About the author words and photo the baker saved; blank means the shop's Our story is used (BLOG-14). */
@@ -311,6 +316,7 @@ export function savePost(payload: unknown, env: ShopEnv): BlogListData {
     if (post.slug && taken.has(post.slug)) throw new ShopError('BAD_REQUEST', 'Another post already uses this web address. Try a different one.');
     const slug = post.slug || before?.slug || freeSlug(blogSlugFrom(post.title) || 'post', taken);
     const publishedAt = post.status === 'published' ? before?.publishedAt || stamp(env) : (before?.publishedAt ?? '');
+    const publishAt = scheduleFor(env, post, before);
     const values = {
       slug,
       title: post.title,
@@ -322,18 +328,75 @@ export function savePost(payload: unknown, env: ShopEnv): BlogListData {
       disclosure: post.disclosure ? 'TRUE' : 'FALSE',
       ...(post.coverFileId === undefined ? {} : { cover_file_id: post.coverFileId }),
       published_at: publishedAt,
+      publish_at: publishAt,
       updated_at: stamp(env),
     };
     const postId = before?.postId ?? newId(env, 'post');
     if (before) updateRow(env, 'Posts', 'post_id', postId, values);
     else appendRow(env, 'Posts', { cover_file_id: '', ...values, post_id: postId, created_at: stamp(env) });
+    // The timer's note of the next scheduled time may be out of date now (BLOG-22).
+    env.cache.remove(NEXT_SCHEDULED_KEY);
     after = readPosts(env).find((p) => p.postId === postId);
   });
   if (before && after && before.coverFileId !== after.coverFileId) trashOldPhoto(env, 'blog.savePost', before.coverFileId);
   // The landing page shows the newest posts, so its menu is rebuilt (BLOG-03).
   clearStorefrontCache(env);
-  const published = after ? publishBlogCopies(env, before, after) : false;
+  const published = after ? publishBlogCopies(env, [{ before, after }]) : false;
   return withSiteUpdate(env, listBlog(env), published && readersSee(before, after));
+}
+
+/**
+ * The `publish_at` a save leaves (BLOG-22, D-249): blank when publishing now or cancelling with `null`, what was saved
+ * when the admin leaves it out (an older admin), or the picked day and time in the shop's time zone, which must be
+ * in the future. A scheduled post needs writing, the same as publishing.
+ */
+function scheduleFor(env: ShopEnv, post: z.infer<typeof postSavePayload>['post'], before: PostRecord | undefined): string {
+  if (post.status === 'published' || post.publishAt === null) return '';
+  let publishAt = before?.publishAt ?? '';
+  if (post.publishAt) {
+    const at = instantIn(post.publishAt.date, post.publishAt.time, env.timezone());
+    if (!(at.getTime() > env.now().getTime())) throw new ShopError('BAD_REQUEST', 'Pick a time in the future to publish this post.');
+    publishAt = at.toISOString();
+  }
+  if (publishAt && post.body.trim() === '') throw new ShopError('BAD_REQUEST', 'Add some writing before you schedule this post.');
+  return publishAt;
+}
+
+/** Where the timer notes the next scheduled time, or `none`, so it reads the posts only when one could be due. */
+const NEXT_SCHEDULED_KEY = 'blog-next-scheduled';
+const NEXT_SCHEDULED_SECONDS = 60 * 60;
+
+/**
+ * Run by the shop script's 10-minute timer (BLOG-22, D-249): publishes every scheduled post whose time has come, dated
+ * the time it was scheduled for, writes the public copies, then starts one site update for all of them. The posts
+ * stay published even when the site can't update; the baker can tap Update the blog.
+ */
+export function publishDuePosts(env: ShopEnv): { published: number; siteUpdate?: SiteUpdate } {
+  if (!blogTabsReady(env)) return { published: 0 };
+  const now = env.now().getTime();
+  const next = env.cache.get(NEXT_SCHEDULED_KEY);
+  if (next === 'none' || (next && Date.parse(next) > now)) return { published: 0 };
+  const changes = env.withLock(() => {
+    const waiting = readPosts(env).filter((p) => isScheduled(p) && p.body.trim() !== '' && Number.isFinite(Date.parse(p.publishAt)));
+    const due = waiting.filter((p) => Date.parse(p.publishAt) <= now);
+    due.forEach((post) => {
+      updateRow(env, 'Posts', 'post_id', post.postId, { status: 'published', published_at: post.publishedAt || post.publishAt, publish_at: '', updated_at: stamp(env) });
+      logLine(env, 'info', 'blog.schedule', `Published “${post.title}” as scheduled.`);
+    });
+    const later = waiting.filter((p) => !due.includes(p)).map((p) => Date.parse(p.publishAt));
+    env.cache.put(NEXT_SCHEDULED_KEY, later.length > 0 ? new Date(Math.min(...later)).toISOString() : 'none', NEXT_SCHEDULED_SECONDS);
+    if (due.length === 0) return [];
+    const posts = readPosts(env);
+    return due.map((before) => ({ before, after: posts.find((p) => p.postId === before.postId) }));
+  });
+  if (changes.length === 0) return { published: 0 };
+  clearStorefrontCache(env);
+  if (!publishBlogCopies(env, changes)) return { published: changes.length };
+  const siteUpdate = startSiteDeploy(env);
+  if (siteUpdate === 'off') {
+    logLine(env, 'warn', 'blog.schedule', 'Scheduled posts were published, but the blog site didn’t update: GitHub isn’t set up for this shop yet. Once it is, tap Update the blog in the blog admin’s Posts list.');
+  }
+  return { published: changes.length, siteUpdate };
 }
 
 /** A cover must be a photo the shop saved in the Blog folder, so a post can't show some other Drive file (BLOG-07). */
@@ -378,7 +441,7 @@ function setCover(env: ShopEnv, action: string, postId: string, fileId: string):
   }
   if (before && before.coverFileId !== fileId) trashOldPhoto(env, action, before.coverFileId);
   clearStorefrontCache(env);
-  const published = after ? publishBlogCopies(env, before, after) : false;
+  const published = after ? publishBlogCopies(env, [{ before, after }]) : false;
   return withSiteUpdate(env, listBlog(env), published && readersSee(before, after));
 }
 
@@ -570,23 +633,28 @@ export function latestPosts(env: ShopEnv): LatestPost[] {
   });
 }
 
+/** One post's change: how it was, and how it is now. */
+type PostChange = { before?: PostRecord | undefined; after?: PostRecord | undefined };
+
 /**
- * Rewrites `blog/current`, the changed post's own copy, and removes a copy left at an old address or by unpublishing.
+ * Rewrites `blog/current`, each changed post's own copy, and removes a copy left at an old address or by unpublishing.
  * Never throws: the save already worked, and the next save writes the copies again. True when the copies were written.
  */
-function publishBlogCopies(env: ShopEnv, before?: PostRecord, after?: PostRecord): boolean {
+function publishBlogCopies(env: ShopEnv, changes: readonly PostChange[] = []): boolean {
   try {
     const store = env.firestore();
     if (!store) return false;
     const at = stamp(env);
     const writes: DocWrite[] = [{ kind: 'set', path: BLOG_INDEX_PATH, data: { data: JSON.stringify(blogIndex(readPosts(env), readCategories(env), env.timezone(), readAuthor(env), readHome(env))), publishedAt: at } }];
-    if (after?.status === 'published') {
-      const copy: PublicPost = { slug: after.slug, body: after.body, updatedAt: after.updatedAt };
-      writes.push({ kind: 'set', path: blogPostPath(after.slug), data: { data: JSON.stringify(copy), publishedAt: at } });
-    }
-    if (before?.status === 'published' && (after?.status !== 'published' || after.slug !== before.slug)) {
-      writes.push({ kind: 'delete', path: blogPostPath(before.slug) });
-    }
+    changes.forEach(({ before, after }) => {
+      if (after?.status === 'published') {
+        const copy: PublicPost = { slug: after.slug, body: after.body, updatedAt: after.updatedAt };
+        writes.push({ kind: 'set', path: blogPostPath(after.slug), data: { data: JSON.stringify(copy), publishedAt: at } });
+      }
+      if (before?.status === 'published' && (after?.status !== 'published' || after.slug !== before.slug)) {
+        writes.push({ kind: 'delete', path: blogPostPath(before.slug) });
+      }
+    });
     store.commit(writes);
     return true;
   } catch (error) {

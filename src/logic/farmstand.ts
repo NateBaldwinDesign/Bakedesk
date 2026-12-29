@@ -147,6 +147,19 @@ export function endOfDayIn(date: string, timezone: string): Date {
   return zoneInstant(zoneFormat(timezone), Date.UTC(year, month - 1, day, 23, 59, 59));
 }
 
+/** The instant the zone's clock reads `time` (24-hour HH:MM) on `date` (YYYY-MM-DD): when a scheduled post publishes (BLOG-22). */
+export function instantIn(date: string, time: string, timezone: string): Date {
+  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
+  const [hour, minute] = time.split(':').map(Number) as [number, number];
+  return zoneInstant(zoneFormat(timezone), Date.UTC(year, month - 1, day, hour, minute, 0));
+}
+
+/** The day (YYYY-MM-DD) and time (24-hour HH:MM) the zone's clock reads at `at`: the opposite of `instantIn`. */
+export function wallTimeIn(at: Date, timezone: string): { date: string; time: string } {
+  const iso = new Date(wallClock(zoneFormat(timezone), at.getTime())).toISOString();
+  return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
+}
+
 /** `date` plus some days, as YYYY-MM-DD. */
 export function addDays(date: string, days: number): string {
   const [year, month, day] = date.split('-').map(Number) as [number, number, number];

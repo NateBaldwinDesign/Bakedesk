@@ -1,9 +1,38 @@
 /** The post editor's values and wording, kept apart from the screen so they are easy to test (BLOG-05). */
-import { blogSlugFrom, type PostRecord } from '../logic/blogContracts';
+import { blogSlugFrom, isScheduled, type PostRecord } from '../logic/blogContracts';
+import { addDays, dateIn, instantIn, wallTimeIn } from '../logic/farmstand';
 import { siteUpdateText, type SiteUpdate } from '../logic/siteDeploy';
+import { clockTime, shortDate } from '../components/dates/formatDate';
 import type { PostDraft } from './blogAdminApi';
 
 export type PostStatus = PostRecord['status'];
+/** Where a post stands for the baker: a scheduled post is a draft with a time to publish (BLOG-22). */
+export type PostState = PostStatus | 'scheduled';
+
+export const postState = (post: Pick<PostRecord, 'status' | 'publishAt'>): PostState => (isScheduled(post) ? 'scheduled' : post.status);
+
+/** The time the shop's day and times are in: the shop script's, or this device's for an older script. */
+export const shopTimezone = (timezone: string) => timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** "Tue, Dec 1, 9:30 AM" in the shop's time zone, for when a scheduled post publishes. */
+export function scheduledWhen(publishAt: string, timezone: string): string {
+  const { date, time } = wallTimeIn(new Date(publishAt), timezone);
+  return `${shortDate(date)}, ${clockTime(time)}`;
+}
+
+/** The time a new schedule starts on: 9:00 AM tomorrow in the shop's time zone. */
+export const DEFAULT_PUBLISH_TIME = '09:00';
+export const firstPublishDay = (now: Date, timezone: string) => addDays(dateIn(now, timezone), 1);
+
+/** What's wrong with the picked day and time, or null. The shop script checks again. */
+export function scheduleProblem(values: Pick<PostFormValues, 'publishDate' | 'publishTime'>, timezone: string, now: Date): { field: 'publishDate' | 'publishTime'; message: string } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(values.publishDate)) return { field: 'publishDate', message: 'Pick a day.' };
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(values.publishTime)) return { field: 'publishTime', message: 'Pick a time.' };
+  if (instantIn(values.publishDate, values.publishTime, timezone).getTime() <= now.getTime()) {
+    return { field: 'publishTime', message: 'Pick a time in the future.' };
+  }
+  return null;
+}
 
 export interface PostFormValues {
   title: string;
@@ -19,6 +48,10 @@ export interface PostFormValues {
   coverFileId: string;
   /** Only for showing the cover in the form. */
   coverUrl: string;
+  /** Publish by itself at the day and time below, in the shop's time zone (BLOG-22). */
+  scheduled: boolean;
+  publishDate: string;
+  publishTime: string;
 }
 
 export const newPostValues = (): PostFormValues => ({
@@ -32,9 +65,12 @@ export const newPostValues = (): PostFormValues => ({
   disclosure: false,
   coverFileId: '',
   coverUrl: '',
+  scheduled: false,
+  publishDate: '',
+  publishTime: DEFAULT_PUBLISH_TIME,
 });
 
-export const postFormValues = (post: PostRecord): PostFormValues => ({
+export const postFormValues = (post: PostRecord, timezone: string): PostFormValues => ({
   title: post.title,
   blogCategoryId: post.blogCategoryId,
   excerpt: post.excerpt,
@@ -45,9 +81,13 @@ export const postFormValues = (post: PostRecord): PostFormValues => ({
   disclosure: post.disclosure,
   coverFileId: post.coverFileId,
   coverUrl: post.coverUrl,
+  ...(isScheduled(post)
+    ? (({ date, time }) => ({ scheduled: true, publishDate: date, publishTime: time }))(wallTimeIn(new Date(post.publishAt), timezone))
+    : { scheduled: false, publishDate: '', publishTime: DEFAULT_PUBLISH_TIME }),
 });
 
-export const postDraft = (postId: string | undefined, values: PostFormValues): PostDraft => ({
+/** `schedules` is false for a shop script older than 0.121.0, which can't schedule posts (BLOG-22). */
+export const postDraft = (postId: string | undefined, values: PostFormValues, schedules = true): PostDraft => ({
   ...(postId ? { postId } : {}),
   title: values.title.trim(),
   slug: values.slug.trim().toLowerCase(),
@@ -58,6 +98,8 @@ export const postDraft = (postId: string | undefined, values: PostFormValues): P
   coverAlt: values.coverAlt.trim(),
   disclosure: values.disclosure,
   coverFileId: values.coverFileId,
+  // Publishing clears a schedule by itself; a draft sends its schedule, or null to cancel one.
+  ...(schedules && values.status === 'draft' ? { publishAt: values.scheduled ? { date: values.publishDate, time: values.publishTime } : null } : {}),
 });
 
 /**
@@ -81,18 +123,26 @@ export interface PostAction {
 
 /**
  * The editor's two buttons, like WordPress (BLOG-07). A draft gets Save draft and Publish; a published post gets
- * Switch to draft and Update. The second one is the main button.
+ * Switch to draft and Update. A draft set to publish later gets Publish now and Schedule (BLOG-22). The second one is
+ * the main button.
  */
-export function postActions(was: PostStatus | undefined): { secondary: PostAction; primary: PostAction } {
-  return was === 'published'
-    ? { secondary: { label: 'Switch to draft', status: 'draft' }, primary: { label: 'Update', status: 'published' } }
-    : { secondary: { label: 'Save draft', status: 'draft' }, primary: { label: 'Publish', status: 'published' } };
+export function postActions(was: PostState | undefined, scheduling = false): { secondary: PostAction; primary: PostAction } {
+  if (was === 'published') return { secondary: { label: 'Switch to draft', status: 'draft' }, primary: { label: 'Update', status: 'published' } };
+  if (scheduling) return { secondary: { label: 'Publish now', status: 'published' }, primary: { label: 'Schedule', status: 'draft' } };
+  return { secondary: { label: 'Save draft', status: 'draft' }, primary: { label: 'Publish', status: 'published' } };
 }
 
 /** The toast after a save. */
-export function savedMessage(was: PostStatus | undefined, now: PostStatus): string {
-  if (now === 'published') return was === 'published' ? 'Post saved' : 'Post published';
-  return was === 'published' ? 'Post unpublished' : 'Draft saved';
+export function savedMessage(was: PostState | undefined, now: PostState): string {
+  switch (now) {
+    case 'published':
+      return was === 'published' ? 'Post saved' : 'Post published';
+    case 'scheduled':
+      return was === 'scheduled' ? 'Schedule saved' : 'Post scheduled';
+    case 'draft':
+      if (was === 'published') return 'Post unpublished';
+      return was === 'scheduled' ? 'Schedule cancelled. Saved as a draft' : 'Draft saved';
+  }
 }
 
 /** A toast that also says when the public blog changes, if the save changed it (BLOG-06). */
