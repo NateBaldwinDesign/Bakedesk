@@ -19,7 +19,10 @@ import {
   BLOG_HEADING_STYLES,
   CATEGORY_ICONS_MAX,
   isScheduled,
+  OUR_STORY_SLUG,
+  OUR_STORY_TITLE,
   POST_STATUSES,
+  RESERVED_BLOG_SLUGS,
   postSavePayload,
   type BlogAuthor,
   type BlogCategoryRecord,
@@ -31,6 +34,7 @@ import {
   type BlogIndex,
   type BlogListData,
   type BlogPhotoData,
+  type PageSummary,
   type PostRecord,
   type PublicBlogFeatured,
   type PublicPost,
@@ -38,7 +42,7 @@ import {
 import { adsActive, blogAdsSavePayload, isAdSlotId, isPublisherId, NO_BLOG_ADS, type BlogAds } from '../../src/logic/blogAds';
 import { dateInTimezone } from '../../src/logic/availability';
 import { instantIn } from '../../src/logic/farmstand';
-import type { LatestPost } from '../../src/logic/storefrontContracts';
+import type { BlogPageLink, LatestPost } from '../../src/logic/storefrontContracts';
 import { photoUrlFor } from '../../src/logic/drive';
 import { HERO_ICON_NAMES } from '../../src/logic/heroIcons';
 import { postSummary } from '../../src/logic/postText';
@@ -102,6 +106,9 @@ const postRow = z.object({
   recipe_good_id: z.string().optional().transform((cell) => (cell ?? '').trim()),
   // Blank or mistyped reads as ads allowed (BLOG-23). Blank on older Sheets.
   no_ads: z.unknown().optional().transform((cell) => boolCell.safeParse(cell ?? '').data ?? false),
+  // Blank on rows saved before pages arrived: those are posts (PAGES-01).
+  kind: z.unknown().optional().transform((cell): PostRecord['kind'] => (String(cell ?? '').trim() === 'page' ? 'page' : 'post')),
+  show_in_menu: z.unknown().optional().transform((cell) => boolCell.safeParse(cell ?? '').data ?? false),
   updated_at: textCell,
 });
 
@@ -126,6 +133,7 @@ function readCategories(env: ShopEnv): BlogCategoryRecord[] {
     .sort((a, b) => a.sort - b.sort);
 }
 
+/** Every post and page, newest change first. */
 function readPosts(env: ShopEnv): PostRecord[] {
   const read = readTable(env, 'Posts', postRow);
   logSkipped(env, 'blog.list', read);
@@ -148,19 +156,59 @@ function readPosts(env: ShopEnv): PostRecord[] {
       publishAt: row.publish_at,
       recipeGoodId: row.recipe_good_id,
       noAds: row.no_ads,
+      kind: row.kind,
+      showInMenu: row.kind === 'page' && row.show_in_menu,
     }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-export const listBlog = (env: ShopEnv): BlogListData => ({
-  posts: readPosts(env),
-  categories: readCategories(env),
-  author: readAuthor(env),
-  home: readHome(env),
-  timezone: env.timezone(),
-  recipeLinks: true,
-  ads: readAds(env),
-});
+const isPage = (post: Pick<PostRecord, 'kind'>) => post.kind === 'page';
+
+export function listBlog(env: ShopEnv): BlogListData {
+  const all = readPosts(env);
+  return {
+    posts: all.filter((post) => !isPage(post)),
+    pages: all.filter(isPage),
+    categories: readCategories(env),
+    author: readAuthor(env),
+    home: readHome(env),
+    timezone: env.timezone(),
+    recipeLinks: true,
+    ads: readAds(env),
+  };
+}
+
+/**
+ * Adds the Our story page as a private draft the first time the blog admin opens (PAGES-01, D-254), in the menu and
+ * with no ads. Safe to run any number of times: it's added only while no post or page uses its web address.
+ */
+export function ensureOurStoryPage(env: ShopEnv): void {
+  const taken = () => readPosts(env).some((post) => post.slug === OUR_STORY_SLUG);
+  if (taken()) return;
+  env.withLock(() => {
+    if (taken()) return;
+    appendRow(env, 'Posts', {
+      post_id: newId(env, 'post'),
+      kind: 'page',
+      slug: OUR_STORY_SLUG,
+      title: OUR_STORY_TITLE,
+      excerpt: '',
+      blog_category_id: '',
+      status: 'draft',
+      body: '',
+      cover_file_id: '',
+      cover_alt: '',
+      disclosure: 'FALSE',
+      published_at: '',
+      publish_at: '',
+      recipe_good_id: '',
+      no_ads: 'TRUE',
+      show_in_menu: 'TRUE',
+      created_at: stamp(env),
+      updated_at: stamp(env),
+    });
+  });
+}
 
 /** The Settings > Ads page as saved (BLOG-23). */
 function readAds(env: ShopEnv): BlogAds {
@@ -251,7 +299,7 @@ function readHome(env: ShopEnv): BlogHome {
 
 /** The Featured story's Settings; a post that's gone can't be picked (BLOG-27). Drafts can, and show once published. */
 function featuredSettings(env: ShopEnv, featured: NonNullable<z.infer<typeof blogHomeSavePayload>['featured']>): Record<string, string> {
-  if (featured.postId && !readPosts(env).some((post) => post.postId === featured.postId)) {
+  if (featured.postId && !readPosts(env).some((post) => post.postId === featured.postId && !isPage(post))) {
     throw new ShopError('BAD_REQUEST', 'That post is no longer there. Pick another one.');
   }
   return {
@@ -335,6 +383,21 @@ export function seedBlogCategories(env: ShopEnv): void {
   });
 }
 
+/**
+ * The web address a save leaves: the one typed, the one saved, or one made from the title. Posts and pages share the
+ * blog's addresses, so none can take another's or one the blog uses itself; Our story's never changes (PAGES-01).
+ */
+function slugFor(post: z.infer<typeof postSavePayload>['post'], before: PostRecord | undefined, posts: readonly PostRecord[]): string {
+  if (before?.kind === 'page' && before.slug === OUR_STORY_SLUG && post.slug && post.slug !== OUR_STORY_SLUG) {
+    throw new ShopError('BAD_REQUEST', 'Our story’s web address can’t change.');
+  }
+  const taken = new Set(posts.filter((p) => p.postId !== post.postId).map((p) => p.slug));
+  if (post.slug && RESERVED_BLOG_SLUGS.includes(post.slug)) throw new ShopError('BAD_REQUEST', 'The blog uses this web address itself. Try a different one.');
+  if (post.slug && taken.has(post.slug)) throw new ShopError('BAD_REQUEST', 'Another post or page already uses this web address. Try a different one.');
+  RESERVED_BLOG_SLUGS.forEach((slug) => taken.add(slug));
+  return post.slug || before?.slug || freeSlug(blogSlugFrom(post.title) || before?.kind || post.kind, taken);
+}
+
 /** `base`, or `base-2`, `base-3`... whichever no one else uses. */
 function freeSlug(base: string, taken: ReadonlySet<string>): string {
   let slug = base;
@@ -344,46 +407,53 @@ function freeSlug(base: string, taken: ReadonlySet<string>): string {
 
 export function savePost(payload: unknown, env: ShopEnv): BlogListData {
   const { post } = parsePayload(postSavePayload, payload);
-  if (post.status === 'published' && post.body.trim() === '') throw new ShopError('BAD_REQUEST', 'Add some writing before you publish this post.');
   if (post.coverFileId) checkBlogPhoto(env, post.coverFileId);
-  if (post.recipeGoodId && !readGoods(env, 'blog.savePost').rows.some((good) => good.goodId === post.recipeGoodId && good.kind === 'good')) {
-    throw new ShopError('BAD_REQUEST', 'That good isn’t in your shop anymore. Pick another recipe.');
-  }
   let before: PostRecord | undefined;
   let after: PostRecord | undefined;
   env.withLock(() => {
     const posts = readPosts(env);
     before = post.postId ? posts.find((p) => p.postId === post.postId) : undefined;
     if (post.postId && !before) throw new ShopError('NOT_FOUND', 'That post is no longer saved. Refresh and try again.');
-    if (post.blogCategoryId && !readCategories(env).some((c) => c.blogCategoryId === post.blogCategoryId)) {
+    // A post never turns into a page or back (PAGES-01).
+    const kind = before?.kind ?? post.kind;
+    const page = kind === 'page';
+    if (post.status === 'published' && post.body.trim() === '') throw new ShopError('BAD_REQUEST', `Add some writing before you publish this ${kind}.`);
+    if (!page && post.recipeGoodId && !readGoods(env, 'blog.savePost').rows.some((good) => good.goodId === post.recipeGoodId && good.kind === 'good')) {
+      throw new ShopError('BAD_REQUEST', 'That good isn’t in your shop anymore. Pick another recipe.');
+    }
+    if (!page && post.blogCategoryId && !readCategories(env).some((c) => c.blogCategoryId === post.blogCategoryId)) {
       throw new ShopError('BAD_REQUEST', 'That category is no longer there. Pick another one.');
     }
-    const taken = new Set(posts.filter((p) => p.postId !== post.postId).map((p) => p.slug));
-    if (post.slug && taken.has(post.slug)) throw new ShopError('BAD_REQUEST', 'Another post already uses this web address. Try a different one.');
-    const slug = post.slug || before?.slug || freeSlug(blogSlugFrom(post.title) || 'post', taken);
+    const slug = slugFor(post, before, posts);
     const publishedAt = post.status === 'published' ? before?.publishedAt || stamp(env) : (before?.publishedAt ?? '');
-    const publishAt = scheduleFor(env, post, before);
+    // A page has no category, recipe, disclosure or schedule (PAGES-01).
+    const publishAt = page ? '' : scheduleFor(env, post, before);
     const values = {
       slug,
       title: post.title,
       excerpt: post.excerpt,
-      blog_category_id: post.blogCategoryId,
+      blog_category_id: page ? '' : post.blogCategoryId,
       status: post.status,
       body: post.body,
       cover_alt: post.coverAlt,
-      disclosure: post.disclosure ? 'TRUE' : 'FALSE',
+      disclosure: post.disclosure && !page ? 'TRUE' : 'FALSE',
       ...(post.coverFileId === undefined ? {} : { cover_file_id: post.coverFileId }),
       published_at: publishedAt,
       publish_at: publishAt,
       // Left out keeps the linked recipe as it is; blank removes it (RECIPE-LINK-01).
-      ...(post.recipeGoodId === undefined ? {} : { recipe_good_id: post.recipeGoodId }),
-      // Left out keeps it as it is (BLOG-23).
+      ...(page ? { recipe_good_id: '' } : post.recipeGoodId === undefined ? {} : { recipe_good_id: post.recipeGoodId }),
+      // Left out keeps it as it is (BLOG-23, PAGES-01).
       ...(post.noAds === undefined ? {} : { no_ads: post.noAds ? 'TRUE' : 'FALSE' }),
+      ...(page && post.showInMenu !== undefined ? { show_in_menu: post.showInMenu ? 'TRUE' : 'FALSE' } : {}),
       updated_at: stamp(env),
     };
     const postId = before?.postId ?? newId(env, 'post');
     if (before) updateRow(env, 'Posts', 'post_id', postId, values);
-    else appendRow(env, 'Posts', { cover_file_id: '', recipe_good_id: '', no_ads: 'FALSE', ...values, post_id: postId, created_at: stamp(env) });
+    else {
+      // A new page starts with no ads and out of the menu unless the admin says otherwise.
+      const starting = { cover_file_id: '', recipe_good_id: '', no_ads: page ? 'TRUE' : 'FALSE', show_in_menu: 'FALSE', kind };
+      appendRow(env, 'Posts', { ...starting, ...values, post_id: postId, created_at: stamp(env) });
+    }
     // The timer's note of the next scheduled time may be out of date now (BLOG-22).
     env.cache.remove(NEXT_SCHEDULED_KEY);
     after = readPosts(env).find((p) => p.postId === postId);
@@ -568,7 +638,7 @@ function withSiteUpdate(env: ShopEnv, data: BlogListData, rebuild: boolean): Blo
  * header, and the colors. Contact details, policies and ordering rules aren't on the blog.
  */
 const BLOG_SETTINGS =
-  /^(business_name|tagline|hero_(text|eyebrow|icons|logo_on|logo_shape)|logo_file_id|logo_mask|cover_file_id|about_text|about_image_file_id|about_link_url|header_.+|accent_color|tint_color|secondary_color|background_(light|dark)|card_contrast|exact_buttons_(light|dark))$/;
+  /^(business_name|tagline|hero_(text|eyebrow|icons|logo_on|logo_shape)|logo_file_id|logo_mask|cover_file_id|about_text|about_image_file_id|header_.+|accent_color|tint_color|secondary_color|background_(light|dark)|card_contrast|exact_buttons_(light|dark))$/;
 
 /** Whether a Settings change reaches the blog's pages. */
 function blogSettingsChanged(before: Record<string, string>, after: Record<string, string>): boolean {
@@ -637,7 +707,7 @@ function startSiteDeploy(env: ShopEnv): SiteUpdate {
 
 /** The Featured story for readers: only while its post is published, by the post's address name (BLOG-27). */
 function publicFeatured(posts: readonly PostRecord[], featured: BlogFeatured | undefined): PublicBlogFeatured | null {
-  const post = featured?.postId ? posts.find((p) => p.postId === featured.postId && p.status === 'published') : undefined;
+  const post = featured?.postId ? posts.find((p) => p.postId === featured.postId && p.status === 'published' && !isPage(p)) : undefined;
   if (!featured || !post) return null;
   return { slug: post.slug, eyebrow: featured.eyebrow, heading: featured.heading || DEFAULT_FEATURED_HEADING, text: featured.text };
 }
@@ -678,8 +748,9 @@ export function blogIndex(
       headingStyle: c.headingStyle,
       invitation: c.invitation,
     })),
+    pages: publicPages(posts),
     posts: posts
-      .filter((p) => p.status === 'published')
+      .filter((p) => p.status === 'published' && !isPage(p))
       .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
       .map((p) => ({
         slug: p.slug,
@@ -698,19 +769,44 @@ export function blogIndex(
   };
 }
 
+/** Published pages for readers, first published first, so the menu keeps its order (PAGES-01). */
+function publicPages(posts: readonly PostRecord[]): PageSummary[] {
+  return posts
+    .filter((p) => p.status === 'published' && isPage(p))
+    .sort((a, b) => a.publishedAt.localeCompare(b.publishedAt))
+    .map((p) => ({
+      slug: p.slug,
+      title: p.title,
+      excerpt: p.excerpt,
+      summary: postSummary(p.body),
+      coverUrl: photoUrlFor(p.coverFileId),
+      coverAlt: p.coverAlt,
+      noAds: p.noAds,
+      showInMenu: p.showInMenu,
+      updatedAt: p.updatedAt,
+    }));
+}
+
 /** How many of the newest posts the landing page shows (BLOG-03). */
 export const LATEST_POSTS = 3;
 
-/** The newest published posts for the landing page; none until the blog's tabs exist (BLOG-03). */
-export function latestPosts(env: ShopEnv): LatestPost[] {
+/**
+ * What the shop's pages show of the blog: the newest published posts for the landing page (BLOG-03), and the published
+ * pages for the site menu and Read our full story (PAGES-01). None until the blog's tabs exist.
+ */
+export function storefrontBlog(env: ShopEnv): { blogLatest: LatestPost[]; blogPages: BlogPageLink[] } {
   let index: BlogIndex;
   try {
     index = blogIndex(readPosts(env), readCategories(env), env.timezone());
   } catch (error) {
     // A shop that hasn't run setup since the blog arrived has no blog tabs yet; its menu still works.
-    if (error instanceof ShopError) return [];
+    if (error instanceof ShopError) return { blogLatest: [], blogPages: [] };
     throw error;
   }
+  return { blogLatest: latestOf(index), blogPages: index.pages.map(({ slug, title, showInMenu }) => ({ slug, title, inMenu: showInMenu })) };
+}
+
+function latestOf(index: BlogIndex): LatestPost[] {
   const names = new Map(index.categories.map((category) => [category.slug, category.name]));
   return index.posts.slice(0, LATEST_POSTS).map(({ slug, title, excerpt, summary, coverUrl, coverAlt, publishedOn, categorySlug }) => {
     const categoryName = names.get(categorySlug);

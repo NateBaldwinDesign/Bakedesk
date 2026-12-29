@@ -15,6 +15,17 @@ import { postRecipeSchema } from './postRecipe';
 import { blogAdsSchema, NO_BLOG_ADS } from './blogAds';
 
 export const POST_STATUSES = ['draft', 'published'] as const;
+/**
+ * A post goes in the blog's lists; a page (PAGES-01, D-254) is a standalone piece like Our story: no date, category or
+ * recipe, not in the lists or the RSS feed, and it can show in the site menu.
+ */
+export const POST_KINDS = ['post', 'page'] as const;
+export type PostKind = (typeof POST_KINDS)[number];
+/** The Our story page every blog starts with (PAGES-01, D-254). Its web address never changes. */
+export const OUR_STORY_SLUG = 'our-story';
+export const OUR_STORY_TITLE = 'Our story';
+/** Web addresses the blog uses itself, so no post or page can take them (PAGES-01). */
+export const RESERVED_BLOG_SLUGS: readonly string[] = ['about', 'privacy', 'category'];
 export type PostStatus = (typeof POST_STATUSES)[number];
 
 /** Limits that keep every post inside one Sheet cell (50,000 characters) for the backup. */
@@ -94,6 +105,10 @@ export const postSchema = z.object({
   recipeGoodId: z.string().default(''),
   /** Shows no ads on this post, even when the blog's ads are on (BLOG-23). */
   noAds: z.boolean().default(false),
+  /** A post or a page (PAGES-01). Older scripts send none: everything was a post. */
+  kind: z.enum(POST_KINDS).default('post'),
+  /** A page that shows in the site menu once it's published (PAGES-01). Always false for a post. */
+  showInMenu: z.boolean().default(false),
 });
 export type PostRecord = z.infer<typeof postSchema>;
 
@@ -162,6 +177,11 @@ export const blogListDataSchema = z.object({
   recipeLinks: z.boolean().default(false),
   /** The Settings > Ads page (BLOG-23, D-251). Scripts older than 0.123.0 send none, so Ads and No ads hide. */
   ads: blogAdsSchema.nullable().default(null),
+  /**
+   * The blog's pages, like Our story (PAGES-01, D-254), newest change first. `posts` holds only posts. Scripts older
+   * than 0.126.0 send none, so Pages hides.
+   */
+  pages: z.array(postSchema).nullable().default(null),
 });
 export type BlogListData = z.infer<typeof blogListDataSchema>;
 
@@ -200,6 +220,10 @@ export const postSavePayload = z.object({
     recipeGoodId: z.string().trim().max(200).optional(),
     /** No ads on this post (BLOG-23). Left out keeps it as it is. */
     noAds: z.boolean().optional(),
+    /** Only read when starting one; a post never turns into a page or back (PAGES-01). */
+    kind: z.enum(POST_KINDS).default('post'),
+    /** A page in the site menu (PAGES-01). Left out keeps it as it is; ignored for a post. */
+    showInMenu: z.boolean().optional(),
   }),
 });
 
@@ -324,6 +348,19 @@ export const postSummarySchema = z.object({
   updatedAt: z.string(),
 });
 export type PostSummary = z.infer<typeof postSummarySchema>;
+/** A published page as readers get it (PAGES-01): its body is in `blogPosts/{slug}`, like a post's. */
+export const pageSummarySchema = z.object({
+  slug: z.string(),
+  title: z.string(),
+  excerpt: z.string(),
+  summary: z.string(),
+  coverUrl: z.string(),
+  coverAlt: z.string(),
+  noAds: z.boolean(),
+  showInMenu: z.boolean(),
+  updatedAt: z.string(),
+});
+export type PageSummary = z.infer<typeof pageSummarySchema>;
 
 /** A hero button as readers get it: a category by its address name, never its ID. */
 export const publicBlogHomeButtonSchema = z.object({
@@ -362,6 +399,8 @@ export const blogIndexSchema = z.object({
    * Copies made before have none, so no ads show.
    */
   ads: blogAdsSchema.default(NO_BLOG_ADS),
+  /** Published pages (PAGES-01), in the order they were made. Copies made before have none. */
+  pages: z.array(pageSummarySchema).default([]),
 });
 export type BlogIndex = z.infer<typeof blogIndexSchema>;
 

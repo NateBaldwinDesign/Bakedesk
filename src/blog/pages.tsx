@@ -6,13 +6,12 @@
 import { Anchor, AspectRatio, Avatar, Box, Breadcrumbs, Button, Group, Image, List, Stack, Text, Title, Typography } from '@mantine/core';
 import { IconArrowRight, IconBrandFacebook, IconBrandPinterest, IconMail } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
-import type { BlogIndex, PostSummary } from '../logic/blogContracts';
+import type { BlogIndex, PageSummary, PostSummary } from '../logic/blogContracts';
 import type { PostRecipe } from '../logic/postRecipe';
 import type { StorefrontData } from '../logic/storefrontContracts';
 import { dayLabel, PostCard, postDay } from '../storefront/PostCard';
 import { Band } from '../storefront/Band';
 import { FULL_STORY_LABEL, OurStory } from '../storefront/OurStory';
-import { isHttpsUrl } from '../logic/webAddress';
 import classes from '../storefront/Storefront.module.css';
 import { DEFAULT_SHOP_THEME } from '../theme/generated/defaultTheme';
 import blog from './Blog.module.css';
@@ -31,6 +30,8 @@ export interface BlogSiteProps {
   year: number;
   /** True when the shop has About words, so the author page exists. */
   hasAbout: boolean;
+  /** The published Our story page's address, or empty without one (PAGES-01). */
+  storyUrl: string;
 }
 
 export const BLOG_ABOUT_PATH = '/blog/about/';
@@ -202,8 +203,8 @@ export function BlogHome({ site, index }: { site: BlogSiteProps; index: BlogInde
       {site.hasAbout && (
         <Band raised={nextRaised()} separator>
           <Stack component="section" gap="md" aria-labelledby="blog-our-story">
-            <SectionHead id="blog-our-story" eyebrow="Our story" title="About" />
-            <OurStory aboutText={site.data.shop.aboutText} aboutImageUrl={site.data.shop.aboutImageUrl} aboutLinkUrl={site.data.shop.aboutLinkUrl} />
+            <SectionHead id="blog-our-story" eyebrow="Who we are" title="About" />
+            <OurStory aboutText={site.data.shop.aboutText} aboutImageUrl={site.data.shop.aboutImageUrl} storyUrl={site.storyUrl} />
           </Stack>
         </Band>
       )}
@@ -347,7 +348,8 @@ function AuthorSection({ site, author }: { site: BlogSiteProps; author: { text: 
           {author.imageUrl && <Image src={author.imageUrl} alt="" radius="lg" loading="lazy" />}
           <Stack gap="md" className={classes.readable}>
             <Text className={`${classes.prose} ${classes.lead} ${classes.wrap}`}>{author.text}</Text>
-            {site.hasAbout && <Anchor href={BLOG_ABOUT_PATH}>More about us</Anchor>}
+            {/* Our story once it's published, else the short About page (PAGES-01). */}
+            {(site.storyUrl || site.hasAbout) && <Anchor href={site.storyUrl || BLOG_ABOUT_PATH}>More about us</Anchor>}
           </Stack>
         </div>
       </Stack>
@@ -448,9 +450,9 @@ export function BlogAboutPage({ site }: { site: BlogSiteProps }) {
           <Text size="lg" className={`${classes.prose} ${classes.wrap}`}>
             {shop.aboutText}
           </Text>
-          {shop.aboutLinkUrl && isHttpsUrl(shop.aboutLinkUrl) && (
+          {site.storyUrl && (
             <Group>
-              <Button component="a" href={shop.aboutLinkUrl} variant="outline">
+              <Button component="a" href={site.storyUrl} variant="outline">
                 {FULL_STORY_LABEL}
               </Button>
             </Group>
@@ -461,6 +463,44 @@ export function BlogAboutPage({ site }: { site: BlogSiteProps }) {
           </Group>
         </Stack>
       </Band>
+    </BlogPage>
+  );
+}
+
+/**
+ * A Page, such as Our story (PAGES-01): its title, cover photo and writing in the same column and styles as a post,
+ * with no date, category, recipe or share buttons.
+ */
+export function BlogStaticPage({ site, page }: { site: BlogSiteProps; page: PageSummary }) {
+  return (
+    <BlogPage site={site}>
+      <article>
+        <Band pageHeading>
+          <Stack gap="md" className={blog.article} mx="auto">
+            <Title order={1} className={classes.wrap}>
+              {page.title}
+            </Title>
+          </Stack>
+        </Band>
+        <Band>
+          <Stack gap="lg" className={blog.article} mx="auto">
+            {page.coverUrl && (
+              <AspectRatio ratio={3 / 2}>
+                <Image src={page.coverUrl} alt={page.coverAlt} radius="lg" />
+              </AspectRatio>
+            )}
+            <Typography>
+              <div className={blog.postBody} data-post-body="">
+                {POST_BODY_MARKER}
+              </div>
+            </Typography>
+            <Group gap="lg">
+              <Anchor href="/blog/">Read the blog</Anchor>
+              <Anchor href={site.shopUrl}>Visit the shop</Anchor>
+            </Group>
+          </Stack>
+        </Band>
+      </article>
     </BlogPage>
   );
 }

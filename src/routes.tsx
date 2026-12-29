@@ -280,6 +280,8 @@ export const landingRoutes: RouteObject[] = [
         children: [
           { index: true, lazy: async () => ({ Component: (await import('./blogAdmin/PostsScreen')).PostsScreen }) },
           { path: 'post', lazy: async () => ({ Component: (await import('./blogAdmin/PostEditorScreen')).PostEditorScreen }) },
+          { path: 'pages', lazy: async () => ({ Component: (await import('./blogAdmin/PagesScreen')).PagesScreen }) },
+          { path: 'page', lazy: async () => ({ Component: (await import('./blogAdmin/PostEditorScreen')).PageEditorScreen }) },
           { path: 'categories', lazy: async () => ({ Component: (await import('./blogAdmin/CategoriesScreen')).CategoriesScreen }) },
           { path: 'settings', lazy: async () => ({ Component: (await import('./blogAdmin/SettingsScreen')).SettingsScreen }) },
           { path: 'settings/author', lazy: async () => ({ Component: (await import('./blogAdmin/AuthorScreen')).AuthorScreen }) },

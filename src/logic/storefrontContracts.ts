@@ -237,6 +237,10 @@ export const latestPostSchema = z.object({
 });
 export type LatestPost = z.infer<typeof latestPostSchema>;
 
+/** A published blog page as the shop's pages link to it (PAGES-01): at `/blog/{slug}/`. */
+export const blogPageLinkSchema = z.object({ slug: z.string(), title: z.string(), inMenu: z.boolean() });
+export type BlogPageLink = z.infer<typeof blogPageLinkSchema>;
+
 export const storefrontDataSchema = z.object({
   shop: z.object({
     name: z.string(),
@@ -272,7 +276,10 @@ export const storefrontDataSchema = z.object({
     coverUrl: z.string(),
     aboutText: z.string(),
     aboutImageUrl: z.string(),
-    /** The Full story link under Our story: https only, blank when unset. Scripts older than 0.120.0 don't send it (BLOG-26). */
+    /**
+     * The retired Full story link (BLOG-26): scripts 0.120.0 to 0.125.0 send it, newer ones don't, and nothing reads it.
+     * Read our full story now goes to the Our story page (PAGES-01, D-254).
+     */
     aboutLinkUrl: z.string().optional(),
     policiesText: z.string(),
     contactEmail: z.string(),
@@ -300,6 +307,8 @@ export const storefrontDataSchema = z.object({
   pastDrops: z.array(pastDropSchema).optional(),
   /** The newest blog posts, for the landing page (BLOG-03). Missing from older shop scripts. */
   blogLatest: z.array(latestPostSchema).optional(),
+  /** The blog's published pages, like Our story, for the site menu and Read our full story (PAGES-01). Missing from older shop scripts. */
+  blogPages: z.array(blogPageLinkSchema).default([]),
   /** True only when the shop script accepted the test link's code (TEST-01). Older scripts and the published copy say false. */
   testMode: z.boolean().optional(),
 });

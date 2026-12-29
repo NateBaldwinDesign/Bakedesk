@@ -592,6 +592,13 @@ A post's recipe card comes from one of your goods, so the recipe lives in one pl
 3. In the blog admin, open the post and pick the good in **Recipe**. Check the preview, then **Publish** or **Update**.
 4. Later changes to the good's recipe in Goods update the post by themselves; the blog rebuilds (about 3 minutes).
 
+#### Write your Our story page (script 0.126.0, PAGES-01)
+
+The blog has **Pages** that stay put, like Our story, at `…/blog/our-story/`.
+1. Update the shop script to 0.126.0 or later and deploy a new version. No setup run is needed. **Pages** in the blog admin asks for the update until then.
+2. In the blog admin, open **Pages**. **Our story** is already there as a draft. Open it, write, add a cover photo if you like, then tap **Publish**.
+3. Once it's published, the **Read our full story** button on the shop, landing page and blog goes to it, and it shows in the menu (untick **Show in menu** to take it out). Tap **New page** to add more pages.
+
 ### 🔧 Let a second person sign in
 
 The shop's own Google account can always sign in. To let one more person in too (for example the owner and the baker, D-124):

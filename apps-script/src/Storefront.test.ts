@@ -110,21 +110,11 @@ describe('storefront.get (P5-T01)', () => {
     expect(call('settings.save', { values: { business_details: 'x'.repeat(501) } }).ok).toBe(false);
   });
 
-  it('sends the Full story link under Our story, https only, blank by default (BLOG-26)', async () => {
+  it('no longer sends the retired Full story link, and keeps its Setting (PAGES-01)', async () => {
     const { env, call, visit } = await shop();
-    expect(visit().shop.aboutLinkUrl).toBe('');
-    expect(call('settings.save', { values: { about_link_url: ' https://annathanfarms.com/about ' } }).ok).toBe(true);
-    expect(visit().shop.aboutLinkUrl).toBe('https://annathanfarms.com/about');
-    expect(env.tabs.readRows('Settings').find((row) => row.key === 'about_link_url')?.public).toMatch(/TRUE/i);
-    for (const bad of ['http://annathanfarms.com', 'javascript:alert(1)', 'annathanfarms.com']) {
-      const refused = call('settings.save', { values: { about_link_url: bad } });
-      expect(refused.ok ? 'saved' : refused.error.message).toBe('about_link_url: use a full web address that starts with https://');
-    }
-    setSetting(env, 'about_link_url', 'javascript:alert(1)');
-    env.cache.remove(STOREFRONT_CACHE_KEY);
-    expect(visit().shop.aboutLinkUrl).toBe('');
-    expect(call('settings.save', { values: { about_link_url: '' } }).ok).toBe(true);
-    expect(visit().shop.aboutLinkUrl).toBe('');
+    expect(call('settings.save', { values: { about_link_url: 'https://annathanfarms.com/about' } }).ok).toBe(true);
+    expect(visit().shop.aboutLinkUrl).toBeUndefined();
+    expect(env.tabs.readRows('Settings').find((row) => row.key === 'about_link_url')?.value).toBe('https://annathanfarms.com/about');
   });
 
   it('sends the hero logo shape only while the baker has it turned on (HERO-LOGO-01)', async () => {

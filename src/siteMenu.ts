@@ -1,8 +1,9 @@
 /**
  * The site menu's Pages, the same on the shop, drop pages, the landing page and the blog (NAV-01, D-241): Shop (the
  * shop's home: the open drop, or the farmstand and menu when no drop is open), Farmstand (only while a drop is open,
- * when the farmstand has its own page) and Blog.
+ * when the farmstand has its own page), Blog, then the blog's Pages that show in the menu, such as Our story (PAGES-01).
  */
+import { OUR_STORY_SLUG } from './logic/blogContracts';
 import type { StorefrontData } from './logic/storefrontContracts';
 import type { SiteConfig } from './siteConfig';
 
@@ -40,20 +41,31 @@ export function blogHref(site: Pick<SiteConfig, 'landingHosts'>, onLandingHost: 
   return host ? `https://${host}/blog/` : null;
 }
 
+/** A blog Page that shows in the site menu (PAGES-01): its web address inside the blog and its title. */
+export interface MenuPage {
+  slug: string;
+  title: string;
+}
+
 /**
  * The site's Pages in menu order. `shopOrigin` is empty on the shop itself (its links stay inside the app) and the
  * shop's address elsewhere. `current` names the page you're on, or the blog while reading any of its pages.
+ * `menuPages` follow Blog and need the blog's address; `currentPage` marks the one you're reading.
  */
 export function sitePages({
   shopOrigin,
   blog,
   farmstand,
   current,
+  menuPages = [],
+  currentPage,
 }: {
   shopOrigin: string;
   blog: string | null;
   farmstand: boolean;
   current?: { key: SitePageKey; exact: boolean };
+  menuPages?: readonly MenuPage[];
+  currentPage?: string;
 }): MenuLink[] {
   const inApp = shopOrigin === '' ? { internal: true } : {};
   const pages: [SitePageKey, MenuLink][] = [
@@ -61,5 +73,16 @@ export function sitePages({
     ...(farmstand ? [['farmstand', { label: 'Farmstand', href: `${shopOrigin}/farmstand`, ...inApp }] as [SitePageKey, MenuLink]] : []),
     ...(blog !== null ? [['blog', { label: 'Blog', href: blog }] as [SitePageKey, MenuLink]] : []),
   ];
-  return pages.map(([key, page]) => (current?.key === key ? { ...page, current: current.exact ? 'page' : 'true' } : page));
+  const site = pages.map(([key, page]): MenuLink => (current?.key === key ? { ...page, current: current.exact ? 'page' : 'true' } : page));
+  if (blog === null) return site;
+  const extra = menuPages.map((page): MenuLink => {
+    const link = { label: page.title, href: `${blog}${page.slug}/` };
+    return page.slug === currentPage ? { ...link, current: 'page' } : link;
+  });
+  return [...site, ...extra];
+}
+
+/** Where the Read our full story button goes: the published Our story page, or nowhere (empty) without it (PAGES-01). */
+export function storyHref(blog: string | null, published: readonly Pick<MenuPage, 'slug'>[]): string {
+  return blog !== null && published.some((page) => page.slug === OUR_STORY_SLUG) ? `${blog}${OUR_STORY_SLUG}/` : '';
 }

@@ -1,5 +1,5 @@
 /** The post editor's values and wording, kept apart from the screen so they are easy to test (BLOG-05). */
-import { blogSlugFrom, isScheduled, type PostRecord } from '../logic/blogContracts';
+import { blogSlugFrom, isScheduled, type PostKind, type PostRecord } from '../logic/blogContracts';
 import { addDays, dateIn, instantIn, wallTimeIn } from '../logic/farmstand';
 import { siteUpdateText, type SiteUpdate } from '../logic/siteDeploy';
 import { clockTime, shortDate } from '../components/dates/formatDate';
@@ -56,9 +56,12 @@ export interface PostFormValues {
   publishTime: string;
   /** The good whose recipe is the post's card, or blank for none (RECIPE-LINK-01). */
   recipeGoodId: string;
+  /** A Page in the site menu (PAGES-01). */
+  showInMenu: boolean;
 }
 
-export const newPostValues = (): PostFormValues => ({
+/** A new post, or a new Page, which starts with ads off (PAGES-01). */
+export const newPostValues = (kind: PostKind = 'post'): PostFormValues => ({
   title: '',
   blogCategoryId: '',
   excerpt: '',
@@ -67,13 +70,14 @@ export const newPostValues = (): PostFormValues => ({
   body: '',
   coverAlt: '',
   disclosure: false,
-  noAds: false,
+  noAds: kind === 'page',
   coverFileId: '',
   coverUrl: '',
   scheduled: false,
   publishDate: '',
   publishTime: DEFAULT_PUBLISH_TIME,
   recipeGoodId: '',
+  showInMenu: false,
 });
 
 export const postFormValues = (post: PostRecord, timezone: string): PostFormValues => ({
@@ -92,14 +96,11 @@ export const postFormValues = (post: PostRecord, timezone: string): PostFormValu
     ? (({ date, time }) => ({ scheduled: true, publishDate: date, publishTime: time }))(wallTimeIn(new Date(post.publishAt), timezone))
     : { scheduled: false, publishDate: '', publishTime: DEFAULT_PUBLISH_TIME }),
   recipeGoodId: post.recipeGoodId,
+  showInMenu: post.showInMenu,
 });
 
-/**
- * `schedules` is false for a shop script older than 0.121.0, which can't schedule posts (BLOG-22); `recipes` is false
- * for one older than 0.124.0, which can't link a good's recipe (RECIPE-LINK-01); `ads` is false for one older than
- * 0.123.0, which has no No ads switch (BLOG-23).
- */
-export const postDraft = (postId: string | undefined, values: PostFormValues, schedules = true, recipes = false, ads = false): PostDraft => ({
+/** What a post and a Page both send. */
+const sharedDraft = (postId: string | undefined, values: PostFormValues): PostDraft => ({
   ...(postId ? { postId } : {}),
   title: values.title.trim(),
   slug: values.slug.trim().toLowerCase(),
@@ -110,11 +111,24 @@ export const postDraft = (postId: string | undefined, values: PostFormValues, sc
   coverAlt: values.coverAlt.trim(),
   disclosure: values.disclosure,
   coverFileId: values.coverFileId,
-  // Publishing clears a schedule by itself; a draft sends its schedule, or null to cancel one.
-  ...(schedules && values.status === 'draft' ? { publishAt: values.scheduled ? { date: values.publishDate, time: values.publishTime } : null } : {}),
-  ...(recipes ? { recipeGoodId: values.recipeGoodId } : {}),
-  ...(ads ? { noAds: values.noAds } : {}),
 });
+
+/**
+ * `schedules` is false for a shop script older than 0.121.0, which can't schedule posts (BLOG-22); `recipes` is false
+ * for one older than 0.124.0, which can't link a good's recipe (RECIPE-LINK-01); `ads` is false for one older than
+ * 0.123.0, which has no No ads switch (BLOG-23). A Page (PAGES-01) needs a script from 0.126.0, has no schedule or
+ * recipe, and always sends its No ads and Show in menu.
+ */
+export const postDraft = (postId: string | undefined, values: PostFormValues, schedules = true, recipes = false, ads = false, kind: PostKind = 'post'): PostDraft =>
+  kind === 'page'
+    ? { ...sharedDraft(postId, values), kind, noAds: values.noAds, showInMenu: values.showInMenu }
+    : {
+        ...sharedDraft(postId, values),
+        // Publishing clears a schedule by itself; a draft sends its schedule, or null to cancel one.
+        ...(schedules && values.status === 'draft' ? { publishAt: values.scheduled ? { date: values.publishDate, time: values.publishTime } : null } : {}),
+        ...(recipes ? { recipeGoodId: values.recipeGoodId } : {}),
+        ...(ads ? { noAds: values.noAds } : {}),
+      };
 
 /**
  * The web address follows the title while it still matches it, but never once the post has been published,
@@ -146,15 +160,22 @@ export function postActions(was: PostState | undefined, scheduling = false): { s
   return { secondary: { label: 'Save draft', status: 'draft' }, primary: { label: 'Publish', status: 'published' } };
 }
 
+/** The shop script needs 0.126.0 for Pages (PAGES-01). */
+export const PAGES_UPDATE_TEXT = 'Update your shop script to version 0.126.0 to add pages, like Our story. The setup guide shows how.';
+
+/** "Post" or "Page", for the editor's words (PAGES-01). */
+export const kindNoun = (kind: PostKind) => (kind === 'page' ? 'Page' : 'Post');
+
 /** The toast after a save. */
-export function savedMessage(was: PostState | undefined, now: PostState): string {
+export function savedMessage(was: PostState | undefined, now: PostState, kind: PostKind = 'post'): string {
+  const noun = kindNoun(kind);
   switch (now) {
     case 'published':
-      return was === 'published' ? 'Post saved' : 'Post published';
+      return was === 'published' ? `${noun} saved` : `${noun} published`;
     case 'scheduled':
-      return was === 'scheduled' ? 'Schedule saved' : 'Post scheduled';
+      return was === 'scheduled' ? 'Schedule saved' : `${noun} scheduled`;
     case 'draft':
-      if (was === 'published') return 'Post unpublished';
+      if (was === 'published') return `${noun} unpublished`;
       return was === 'scheduled' ? 'Schedule cancelled. Saved as a draft' : 'Draft saved';
   }
 }

@@ -23,7 +23,7 @@ describe('post page parts (BLOG-08)', () => {
 
   it('keeps reading in the same category only, newest first, up to three, never the post itself (BLOG-29)', () => {
     const slugs = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
-    const index = { author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, ads: NO_BLOG_ADS, categories: [], posts: slugs.map((slug) => post(slug, slug === 'b' || slug === 'd' ? 'h' : 'r')) } as BlogIndex;
+    const index = { author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, pages: [], ads: NO_BLOG_ADS, categories: [], posts: slugs.map((slug) => post(slug, slug === 'b' || slug === 'd' ? 'h' : 'r')) } as BlogIndex;
     expect(keepReading(index, index.posts[2]!).map((item) => item.slug)).toEqual(['a', 'e', 'f']);
     expect(keepReading(index, index.posts[1]!).map((item) => item.slug)).toEqual(['d']);
     expect(keepReading({ ...index, posts: [index.posts[0]!] }, index.posts[0]!)).toEqual([]);

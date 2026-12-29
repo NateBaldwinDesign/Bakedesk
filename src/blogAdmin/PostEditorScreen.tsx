@@ -1,6 +1,7 @@
 /**
  * Write or change a blog post (BLOG-05). Laid out like WordPress: title and web address, cover, writing, then the
- * summary and category, with Save draft and Publish at the top (BLOG-07).
+ * summary and category, with Save draft and Publish at the top (BLOG-07). Pages, like Our story, use the same editor
+ * without a category, recipe, schedule or disclosure, and with a Show in menu switch (PAGES-01).
  */
 import { lazy, Suspense, useState, type ChangeEvent } from 'react';
 import { Alert, Button, Checkbox, Group, Select, Skeleton, Stack, Text, TextInput, Textarea } from '@mantine/core';
@@ -12,7 +13,7 @@ import { AFTER_SAVE, EditPage } from '../components/EditPage';
 import { BakeryLoader } from '../components/BakeryLoader';
 import { useOnline } from '../components/OfflineBanner';
 import { showSaved } from '../components/savedToast';
-import { BLOG_LIMITS, blogSlugFrom, type BlogListData, type PostRecord } from '../logic/blogContracts';
+import { BLOG_LIMITS, blogSlugFrom, OUR_STORY_SLUG, type BlogListData, type PostKind, type PostRecord } from '../logic/blogContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { useBlogAdminContext } from './BlogAdminShell';
 import { blogErrorText, postPagePath, savePost, uploadPostPhoto, useBlog } from './blogAdminApi';
@@ -21,6 +22,7 @@ import {
   firstPublishDay,
   justSaved,
   newPostValues,
+  PAGES_UPDATE_TEXT,
   postActions,
   postDraft,
   postFormValues,
@@ -43,25 +45,38 @@ import { PostRecipeFields } from './PostRecipeFields';
 const PostBodyEditor = lazy(() => import('./PostBodyEditor'));
 const wrap = { overflowWrap: 'anywhere' } as const;
 
-export function BackToPosts() {
+export function BackToPosts({ kind = 'post' }: { kind?: PostKind }) {
   return (
-    <Button component={Link} to={blogAdminPaths.posts} variant="subtle" leftSection={<IconChevronLeft aria-hidden size={20} />} mih={44} px="xs" style={{ alignSelf: 'flex-start' }}>
-      Back to Posts
+    <Button
+      component={Link}
+      to={kind === 'page' ? blogAdminPaths.pages : blogAdminPaths.posts}
+      variant="subtle"
+      leftSection={<IconChevronLeft aria-hidden size={20} />}
+      mih={44}
+      px="xs"
+      style={{ alignSelf: 'flex-start' }}
+    >
+      {kind === 'page' ? 'Back to Pages' : 'Back to Posts'}
     </Button>
   );
 }
 
-export function PostEditorScreen() {
+export function PageEditorScreen() {
+  return <PostEditorScreen kind="page" />;
+}
+
+export function PostEditorScreen({ kind = 'post' }: { kind?: PostKind }) {
   const { shopId } = useBlogAdminContext();
   const blog = useBlog(shopId);
   const [params] = useSearchParams();
   const postId = params.get('id') ?? undefined;
-  if (blog.isPending) return <BakeryLoader name="Loading the post" />;
+  const noun = kind === 'page' ? 'page' : 'post';
+  if (blog.isPending) return <BakeryLoader name={`Loading the ${noun}`} />;
   if (blog.isError && !blog.data) {
     return (
       <Stack gap="md">
-        <BackToPosts />
-        <Alert color={STATUS_COLOR.error} title="Couldn’t load the post">
+        <BackToPosts kind={kind} />
+        <Alert color={STATUS_COLOR.error} title={`Couldn’t load the ${noun}`}>
           <Stack gap="sm" align="flex-start">
             <Text size="sm">{blogErrorText(blog.error)}</Text>
             <Button variant="light" onClick={() => void blog.refetch()}>
@@ -72,32 +87,45 @@ export function PostEditorScreen() {
       </Stack>
     );
   }
-  const saved = postId ? blog.data.posts.find((post) => post.postId === postId) : undefined;
-  if (postId && !saved) {
+  const records = kind === 'page' ? blog.data.pages : blog.data.posts;
+  if (records === null) {
     return (
       <Stack gap="md">
-        <BackToPosts />
-        <Text c="dimmed">This post isn’t here anymore.</Text>
+        <BackToPosts kind={kind} />
+        <Text c="dimmed">{PAGES_UPDATE_TEXT}</Text>
       </Stack>
     );
   }
-  return <PostForm key={postId ?? 'new'} shopId={shopId} data={blog.data} saved={saved} />;
+  const saved = postId ? records.find((post) => post.postId === postId) : undefined;
+  if (postId && !saved) {
+    return (
+      <Stack gap="md">
+        <BackToPosts kind={kind} />
+        <Text c="dimmed">{`This ${noun} isn’t here anymore.`}</Text>
+      </Stack>
+    );
+  }
+  return <PostForm key={postId ?? 'new'} shopId={shopId} data={blog.data} saved={saved} kind={kind} />;
 }
 
-function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData; saved: PostRecord | undefined }) {
+function PostForm({ shopId, data, saved, kind }: { shopId: string; data: BlogListData; saved: PostRecord | undefined; kind: PostKind }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const online = useOnline();
   const [coverMissed, setCoverMissed] = useState(false);
+  const isPage = kind === 'page';
+  const noun = isPage ? 'page' : 'post';
+  // Our story's web address never changes, so the Read our full story button and menu always find it (PAGES-01).
+  const slugLocked = saved?.slug === OUR_STORY_SLUG && isPage;
   // Scripts older than 0.121.0 don't send the shop's time zone, and can't schedule posts (BLOG-22).
-  const canSchedule = data.timezone !== '';
+  const canSchedule = data.timezone !== '' && !isPage;
   const timezone = shopTimezone(data.timezone);
   // Scripts older than 0.124.0 can't link a good's recipe (RECIPE-LINK-01).
-  const canAddRecipe = data.recipeLinks;
+  const canAddRecipe = data.recipeLinks && !isPage;
   // Scripts older than 0.123.0 have no ads settings, so no No ads switch (BLOG-23).
   const canStopAds = data.ads !== null;
   const form = useForm<PostFormValues>({
-    initialValues: saved ? postFormValues(saved, timezone) : newPostValues(),
+    initialValues: saved ? postFormValues(saved, timezone) : newPostValues(kind),
     validate: { title: (title) => (title.trim() ? null : 'Add a title.') },
   });
   const was = saved ? postState(saved) : undefined;
@@ -105,17 +133,17 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
   const scheduling = canSchedule && !published && form.values.scheduled;
   const actions = postActions(was, scheduling);
   const save = useMutation({
-    mutationFn: (values: PostFormValues) => savePost(queryClient, shopId, postDraft(saved?.postId, values, canSchedule, canAddRecipe, canStopAds)),
+    mutationFn: (values: PostFormValues) => savePost(queryClient, shopId, postDraft(saved?.postId, values, canSchedule, canAddRecipe, canStopAds, kind)),
     onSuccess: (list, values) => {
-      const post = justSaved(list.posts, saved?.postId);
+      const post = justSaved((isPage ? list.pages : list.posts) ?? [], saved?.postId);
       // A shop script older than 0.114.0 saves the post but not a cover chosen in the form.
       setCoverMissed(post !== undefined && post.coverFileId !== values.coverFileId);
       const now = post ? postState(post) : values.status;
-      const message = savedMessage(was, now);
+      const message = savedMessage(was, now, kind);
       showSaved(withSiteUpdate(post && now === 'scheduled' ? `${message} for ${scheduledWhen(post.publishAt, timezone)}` : message, list.siteUpdate));
       form.setInitialValues(post ? postFormValues(post, timezone) : values);
       form.reset();
-      if (!saved && post) void navigate(blogAdminPaths.post(post.postId), { replace: true, ...AFTER_SAVE });
+      if (!saved && post) void navigate((isPage ? blogAdminPaths.page : blogAdminPaths.post)(post.postId), { replace: true, ...AFTER_SAVE });
     },
   });
   const saveAs = (action: PostAction) =>
@@ -133,7 +161,7 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
   const categories = data.categories.map((category) => ({ value: category.blogCategoryId, label: category.name }));
   const everPublished = Boolean(saved?.publishedAt);
   // The web address fills in from the title until the baker changes it by hand.
-  const [slugLinked, setSlugLinked] = useState(() => slugFollowsTitle(form.values, everPublished));
+  const [slugLinked, setSlugLinked] = useState(() => !slugLocked && slugFollowsTitle(form.values, everPublished));
   const titleInput = form.getInputProps('title');
   const slugInput = form.getInputProps('slug');
   const changeTitle = (event: ChangeEvent<HTMLInputElement>) => {
@@ -150,8 +178,8 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
 
   return (
     <EditPage
-      back={<BackToPosts />}
-      title={saved ? saved.title : 'New post'}
+      back={<BackToPosts kind={kind} />}
+      title={saved ? saved.title : `New ${noun}`}
       description={
         <Group gap="xs" justify="space-between" wrap="wrap">
           <Text c="dimmed" style={wrap}>
@@ -163,7 +191,7 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
           </Text>
           {published && (
             <Button component="a" href={postPagePath(saved.slug)} target="_blank" rel="noopener" variant="light" size="compact-sm" rightSection={<IconExternalLink aria-hidden size={16} />}>
-              View post
+              {`View ${noun}`}
             </Button>
           )}
         </Group>
@@ -185,7 +213,7 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
       }}
       feedback={
         (save.isError || coverMissed) && (
-          <Alert color={STATUS_COLOR.error} title={save.isError ? 'Couldn’t save the post' : 'The cover photo wasn’t saved'}>
+          <Alert color={STATUS_COLOR.error} title={save.isError ? `Couldn’t save the ${noun}` : 'The cover photo wasn’t saved'}>
             <Text size="sm" style={wrap}>
               {save.isError ? blogErrorText(save.error) : 'Your shop script needs an update before it can save cover photos this way. Update it, then add the photo again.'}
             </Text>
@@ -200,10 +228,13 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
             <TextInput
               label="Web address"
               description={
-                everPublished
-                  ? 'The end of the post’s link, after …/blog/. Changing it stops old links working.'
-                  : 'The end of the post’s link, after …/blog/. Made from the title; change it if you like.'
+                slugLocked
+                  ? 'Our story always lives at …/blog/our-story/, so the Read our full story button can find it.'
+                  : everPublished
+                    ? `The end of the ${noun}’s link, after …/blog/. Changing it stops old links working.`
+                    : `The end of the ${noun}’s link, after …/blog/. Made from the title; change it if you like.`
               }
+              readOnly={slugLocked}
               maxLength={BLOG_LIMITS.slug}
               autoCapitalize="none"
               autoCorrect="off"
@@ -211,7 +242,7 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
               {...slugInput}
               onChange={changeSlug}
             />
-            {slugDiffers(form.values) && (
+            {!slugLocked && slugDiffers(form.values) && (
               <Group gap={6} wrap="nowrap" c={STATUS_COLOR.warning}>
                 <IconAlertTriangle size={16} aria-hidden />
                 <Text size="sm" c="inherit">
@@ -249,31 +280,45 @@ function PostForm({ shopId, data, saved }: { shopId: string; data: BlogListData;
         <Stack gap="lg">
           <Textarea
             label="Summary"
-            description="One or two sentences for the blog’s list, search results and shared links."
+            description={isPage ? 'One or two sentences for search results and shared links.' : 'One or two sentences for the blog’s list, search results and shared links.'}
             autosize
             minRows={2}
             maxLength={BLOG_LIMITS.excerpt}
             {...form.getInputProps('excerpt')}
           />
-          <Select
-            label="Category"
-            description={categories.length ? 'Readers can see every post in a category together.' : 'Add categories, like Recipes, from the Posts page.'}
-            data={categories}
-            clearable
-            placeholder="No category"
-            {...form.getInputProps('blogCategoryId')}
-            value={form.values.blogCategoryId || null}
-            onChange={(value) => form.setFieldValue('blogCategoryId', value ?? '')}
-          />
-          <Checkbox
-            label="Show the affiliate disclosure"
-            description={`Tick this when the post has links that may earn a commission. Readers see: “${DISCLOSURE_TEXT}”`}
-            {...form.getInputProps('disclosure', { type: 'checkbox' })}
-          />
+          {isPage ? (
+            <Checkbox
+              label="Show in menu"
+              description="Adds this page to the menu on your shop and blog while it’s published."
+              {...form.getInputProps('showInMenu', { type: 'checkbox' })}
+            />
+          ) : (
+            <>
+              <Select
+                label="Category"
+                description={categories.length ? 'Readers can see every post in a category together.' : 'Add categories, like Recipes, from the Posts page.'}
+                data={categories}
+                clearable
+                placeholder="No category"
+                {...form.getInputProps('blogCategoryId')}
+                value={form.values.blogCategoryId || null}
+                onChange={(value) => form.setFieldValue('blogCategoryId', value ?? '')}
+              />
+              <Checkbox
+                label="Show the affiliate disclosure"
+                description={`Tick this when the post has links that may earn a commission. Readers see: “${DISCLOSURE_TEXT}”`}
+                {...form.getInputProps('disclosure', { type: 'checkbox' })}
+              />
+            </>
+          )}
           {canStopAds && (
             <Checkbox
-              label="No ads on this post"
-              description="Keeps Google ads off this post, even when ads are on in Settings > Ads."
+              label={`No ads on this ${noun}`}
+              description={
+                isPage
+                  ? 'Keeps Google ads off this page, even when ads are on in Settings > Ads. Pages start with ads off.'
+                  : 'Keeps Google ads off this post, even when ads are on in Settings > Ads.'
+              }
               {...form.getInputProps('noAds', { type: 'checkbox' })}
             />
           )}

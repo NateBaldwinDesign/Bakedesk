@@ -42,7 +42,7 @@ export function parsePublishedMenu(raw: unknown): StorefrontData | null {
   return parsed.success ? parsed.data : null;
 }
 
-const NO_POSTS: BlogIndex = { categories: [], posts: [], author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, ads: NO_BLOG_ADS };
+const NO_POSTS: BlogIndex = { categories: [], posts: [], pages: [], author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, ads: NO_BLOG_ADS };
 
 function parseJson(text: string): unknown {
   try {
@@ -148,14 +148,14 @@ async function readCopy(projectId: string, path: string): Promise<unknown> {
 }
 
 /**
- * The blog's list and each post's writing as saved. Nothing here may stop the deploy: a missing list means no posts
- * yet, and a post whose writing can't be read is left out until the next deploy.
+ * The blog's list and the writing of each post and Page (PAGES-01) as saved. Nothing here may stop the deploy: a
+ * missing list means no posts yet, and a post or Page whose writing can't be read is left out until the next deploy.
  */
 async function fetchBlog(projectId: string): Promise<{ index: BlogIndex; bodies: Map<string, string>; recipes: Map<string, PostRecipe> }> {
   const index = parseBlogIndex(await readCopy(projectId, BLOG_INDEX_PATH).catch(() => null));
   const bodies = new Map<string, string>();
   const recipes = new Map<string, PostRecipe>();
-  for (const post of index.posts) {
+  for (const post of [...index.posts, ...index.pages]) {
     const raw = await readCopy(projectId, blogPostPath(post.slug)).catch(() => null);
     const body = parsePostBody(raw, post.slug);
     if (body === null) console.warn(`Blog post skipped: the writing for "${post.slug}" could not be read.`);
@@ -167,7 +167,7 @@ async function fetchBlog(projectId: string): Promise<{ index: BlogIndex; bodies:
 }
 
 /**
- * Copies the posts' and categories' Drive photos into the site (BLOG-06, BLOG-17) and cleans each post's writing. Covers get full addresses,
+ * Copies the posts', Pages' and categories' Drive photos into the site (BLOG-06, BLOG-17) and cleans each post's and Page's writing. Covers get full addresses,
  * since share previews need them; photos in the writing get site paths.
  */
 export async function preparePosts({
@@ -185,6 +185,7 @@ export async function preparePosts({
 }): Promise<{ index: BlogIndex; bodies: Map<string, string> }> {
   const urls = [
     ...index.posts.map((post) => post.coverUrl),
+    ...index.pages.map((page) => page.coverUrl),
     ...index.categories.map((category) => category.coverUrl),
     index.author.imageUrl,
     index.home.imageUrl,
@@ -201,6 +202,7 @@ export async function preparePosts({
     index: {
       ...index,
       posts: index.posts.map((post) => ({ ...post, coverUrl: cover(post.coverUrl) })),
+      pages: index.pages.map((page) => ({ ...page, coverUrl: cover(page.coverUrl) })),
       categories: index.categories.map((category) => ({ ...category, coverUrl: category.coverUrl && cover(category.coverUrl) })),
       author: { ...index.author, imageUrl: index.author.imageUrl && cover(index.author.imageUrl) },
       home: { ...index.home, imageUrl: index.home.imageUrl && cover(index.home.imageUrl) },

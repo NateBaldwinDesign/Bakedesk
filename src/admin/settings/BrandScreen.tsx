@@ -14,7 +14,6 @@ import { showInstantSaved } from '../../components/savedToast';
 import { ShopAboutPhoto } from './ShopHero';
 import { ShopLogo } from './ShopLogo';
 import { BakeryLoader } from '../../components/BakeryLoader';
-import { isHttpsUrl } from '../../logic/webAddress';
 
 /** The shop's own message when it explains the problem, otherwise a friendly one. */
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
@@ -53,12 +52,10 @@ function BrandForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       phone: values.contact_phone ?? '',
       links: readSocialLinks(values.social_links_json),
       details: values.business_details ?? '',
-      fullStory: values.about_link_url ?? '',
     },
     validate: {
       shopName: (value) => (value.trim() === '' ? 'Add your shop name' : null),
       email: (value) => (value.trim() === '' || looksLikeEmail(value.trim()) ? null : 'Use an email address like you@example.com'),
-      fullStory: (value) => (value.trim() === '' || isHttpsUrl(value.trim()) ? null : 'Use a full web address that starts with https://'),
       links: {
         label: (value) => (value.trim() === '' ? 'Add a name, like Instagram' : null),
         url: (value) => (/^https:\/\/\S+$/.test(value.trim()) ? null : 'Start the web address with https://'),
@@ -77,8 +74,6 @@ function BrandForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         social_links_json: JSON.stringify(brand.links.map((link) => ({ label: link.label.trim(), url: link.url.trim() }))),
         // Only when changed, so Brand still saves on scripts older than 0.77.0 (D-170).
         ...(brand.details.trim() !== (values.business_details ?? '') ? { business_details: brand.details.trim() } : {}),
-        // Only when changed, so Brand still saves on scripts older than 0.120.0 (BLOG-26).
-        ...(brand.fullStory.trim() !== (values.about_link_url ?? '') ? { about_link_url: brand.fullStory.trim() } : {}),
       },
       'Save brand',
     );
@@ -120,14 +115,6 @@ function BrandForm({ shopId, data }: { shopId: string; data: SettingsData }) {
             {...form.getInputProps('story')}
           />
           <ShopAboutPhoto shopId={shopId} data={data} />
-          <TextInput
-            label="Full story link"
-            description="A page with your whole story, like an About us page on your own website. Starts with https://. Adds a Read our full story button under Our story on your storefront and blog. Leave it blank for no button."
-            placeholder="https://"
-            type="url"
-            maxLength={500}
-            {...form.getInputProps('fullStory')}
-          />
         </Stack>
 
         <Stack gap="sm">

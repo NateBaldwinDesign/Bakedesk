@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { settingsDataSchema, type ApiResponse } from '../../src/logic/contracts';
 import { blogIndexSchema, blogListDataSchema, blogUpdateSiteDataSchema, publicPostSchema } from '../../src/logic/blogContracts';
+import { storefrontDataSchema } from '../../src/logic/storefrontContracts';
 import { memoryDocStore, signedInShop } from './testEnv';
 import { handleRequest } from './Main';
 import { publishDuePosts } from './Blog';
@@ -54,7 +55,7 @@ describe('blog.* (BLOG-02)', () => {
     const { posts } = save({ title: 'Sourdough Starter, Day 1!', body: '<p>Flour and water.</p>' });
     expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({ slug: 'sourdough-starter-day-1', status: 'draft', publishedAt: '' });
-    expect(index()).toEqual({ author: { text: '', imageUrl: '' }, home: expect.objectContaining({ heading: 'From the farm' }), categories: expect.any(Array), posts: [], ads: { on: false, publisherId: '', slotId: '' } });
+    expect(index()).toEqual({ author: { text: '', imageUrl: '' }, home: expect.objectContaining({ heading: 'From the farm' }), categories: expect.any(Array), posts: [], pages: [], ads: { on: false, publisherId: '', slotId: '' } });
     expect(copy('sourdough-starter-day-1')).toBeNull();
   });
 
@@ -635,9 +636,8 @@ describe('shop changes the blog shows (BLOG-16)', () => {
     const before = deploys();
     expect(saveSettings({ business_name: 'Annathan Farms' }).siteUpdate).toBe('started');
     expect(saveSettings({ about_text: 'We bake on the farm.' }).siteUpdate).toBe('started');
-    expect(saveSettings({ about_link_url: 'https://annathanfarms.com/about' }).siteUpdate).toBe('started');
     expect(saveSettings({ accent_color: '#638E59' }).siteUpdate).toBe('started');
-    expect(deploys() - before).toBe(4);
+    expect(deploys() - before).toBe(3);
   });
 
   it('rebuilds the blog when the logo changes while posts are published', async () => {
@@ -656,6 +656,8 @@ describe('shop changes the blog shows (BLOG-16)', () => {
     publish();
     const before = deploys();
     expect(saveSettings({ policies_text: 'No refunds on pies.' }).siteUpdate).toBeUndefined();
+    // The retired Full story link (PAGES-01).
+    expect(saveSettings({ about_link_url: 'https://annathanfarms.com/about' }).siteUpdate).toBeUndefined();
     expect(saveSettings({ business_name: 'Annathan Farms' }).siteUpdate).toBeUndefined();
     expect(deploys()).toBe(before);
   });
@@ -1072,5 +1074,101 @@ describe('blog ads (BLOG-23)', () => {
     env.sheet.set('Posts', { headers: keep.map(([name]) => name), rows: old.rows.map((row) => keep.map(([, at]) => row[at] ?? '')) });
     expect(list().posts).toEqual([expect.objectContaining({ title: 'Pie', noAds: false })]);
     expect(env.sheet.get('Posts')!.headers).toContain('no_ads');
+  });
+});
+
+describe('pages (PAGES-01)', () => {
+  async function pages() {
+    const shop = await blog();
+    let deploys = 0;
+    shop.env.startSiteDeploy = () => {
+      deploys += 1;
+      return 'started';
+    };
+    const ourStory = () => shop.list().pages!.find((page) => page.slug === 'our-story')!;
+    const storefront = () => {
+      const reply = shop.call('storefront.get');
+      if (!reply.ok) throw new Error(reply.error.message);
+      return storefrontDataSchema.parse(reply.data);
+    };
+    return { ...shop, deploys: () => deploys, ourStory, storefront };
+  }
+
+  it('starts with an Our story draft in the menu with no ads, made once however often the list is read', async () => {
+    const { env, list, ourStory } = await pages();
+    const data = list();
+    list();
+    expect(data.posts).toEqual([]);
+    expect(data.pages).toEqual([expect.objectContaining({ kind: 'page', slug: 'our-story', title: 'Our story', status: 'draft', showInMenu: true, noAds: true })]);
+    expect(env.tabs.readRows('Posts').filter((row) => row.slug === 'our-story')).toHaveLength(1);
+    expect(ourStory().blogCategoryId).toBe('');
+  });
+
+  it('adds the page columns to an older Posts tab, reading its rows as posts', async () => {
+    const { env, save, list } = await pages();
+    save({ title: 'Pie', body: '<p>.</p>' });
+    const old = env.sheet.get('Posts')!;
+    const keep = old.headers.map((name, at) => [name, at] as const).filter(([name]) => name !== 'kind' && name !== 'show_in_menu');
+    env.sheet.set('Posts', { headers: keep.map(([name]) => name), rows: old.rows.map((row) => keep.map(([, at]) => row[at] ?? '')) });
+    const data = list();
+    expect(env.sheet.get('Posts')!.headers).toEqual(expect.arrayContaining(['kind', 'show_in_menu']));
+    expect(data.posts.map((post) => [post.slug, post.kind])).toEqual([['pie', 'post']]);
+    expect(data.pages!.map((page) => page.slug)).toEqual(['our-story']);
+  });
+
+  it('publishes a page as a page: no category, recipe, schedule or disclosure, kept out of the posts and the newest posts', async () => {
+    const { list, save, index, copy, storefront, deploys, ourStory } = await pages();
+    const recipes = list().categories.find((c) => c.slug === 'recipes')!;
+    save({ postId: ourStory().postId, kind: 'page', title: 'Our story', body: '<p>How we got here.</p>', status: 'published', blogCategoryId: recipes.blogCategoryId, disclosure: true });
+    expect(ourStory()).toMatchObject({ status: 'published', blogCategoryId: '', disclosure: false, kind: 'page' });
+    expect(deploys()).toBe(1);
+    expect(index()!.posts).toEqual([]);
+    expect(index()!.pages).toEqual([expect.objectContaining({ slug: 'our-story', title: 'Our story', showInMenu: true, noAds: true, summary: 'How we got here.' })]);
+    expect(copy('our-story')).toMatchObject({ body: '<p>How we got here.</p>', recipe: null });
+    expect(storefront().blogLatest).toEqual([]);
+    expect(storefront().blogPages).toEqual([{ slug: 'our-story', title: 'Our story', inMenu: true }]);
+  });
+
+  it('starts a new page with no ads and out of the menu unless asked, and saves Show in menu', async () => {
+    const { list, save, storefront } = await pages();
+    list();
+    const page = save({ kind: 'page', title: 'Visit the farm', body: '<p>Come by.</p>', status: 'published' }).pages!.find((p) => p.slug === 'visit-the-farm')!;
+    expect(page).toMatchObject({ kind: 'page', noAds: true, showInMenu: false });
+    expect(storefront().blogPages).toEqual([{ slug: 'visit-the-farm', title: 'Visit the farm', inMenu: false }]);
+    save({ postId: page.postId, title: 'Visit the farm', body: '<p>Come by.</p>', status: 'published', showInMenu: true });
+    expect(storefront().blogPages).toEqual([{ slug: 'visit-the-farm', title: 'Visit the farm', inMenu: true }]);
+  });
+
+  it('never turns a post into a page, and keeps Show in menu off for posts', async () => {
+    const { save } = await pages();
+    const [post] = save({ title: 'Pie', body: '<p>.</p>', showInMenu: true }).posts;
+    const data = save({ postId: post!.postId, kind: 'page', title: 'Pie', body: '<p>.</p>' });
+    expect(data.posts).toEqual([expect.objectContaining({ kind: 'post', showInMenu: false })]);
+  });
+
+  it('never lets a page and a post share a web address, or take one the blog uses itself', async () => {
+    const { list, save, call, ourStory } = await pages();
+    list();
+    const message = (post: Record<string, unknown>) => errorOf(call('blog.savePost', { post }))?.message;
+    expect(message({ title: 'Story', slug: 'our-story' })).toBe('Another post or page already uses this web address. Try a different one.');
+    for (const slug of ['about', 'privacy', 'category']) {
+      expect(message({ kind: 'page', title: 'About', slug })).toBe('The blog uses this web address itself. Try a different one.');
+    }
+    expect(save({ title: 'About' }).posts[0]!.slug).toBe('about-2');
+    expect(message({ postId: ourStory().postId, title: 'Our story', slug: 'story' })).toBe('Our story’s web address can’t change.');
+  });
+
+  it('refuses to publish a page with no writing, in its own words', async () => {
+    const { list, call, ourStory } = await pages();
+    list();
+    expect(errorOf(call('blog.savePost', { post: { postId: ourStory().postId, title: 'Our story', status: 'published' } }))?.message).toBe('Add some writing before you publish this page.');
+  });
+
+  it('never makes a page the featured story', async () => {
+    const { list, save, call, ourStory } = await pages();
+    list();
+    save({ postId: ourStory().postId, title: 'Our story', body: '<p>.</p>', status: 'published' });
+    const home = { eyebrow: '', heading: 'From the farm', text: '', imageFileId: '', icons: [], buttons: [], featured: { postId: ourStory().postId, eyebrow: '', heading: '', text: '' } };
+    expect(errorOf(call('blog.saveHome', home))?.message).toBe('That post is no longer there. Pick another one.');
   });
 });

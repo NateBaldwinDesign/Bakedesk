@@ -9,6 +9,7 @@ import {
   type BlogHeadingStyle,
   type BlogHomeDraft,
   type BlogListData,
+  type PostKind,
   type PostSchedule,
 } from '../logic/blogContracts';
 import type { BlogAds } from '../logic/blogAds';
@@ -50,6 +51,9 @@ export interface PostDraft {
   recipeGoodId?: string;
   /** True keeps ads off this post; only sent to scripts from 0.123.0 (BLOG-23). */
   noAds?: boolean;
+  /** Only for a Page, which needs a script from 0.126.0 (PAGES-01). */
+  kind?: PostKind;
+  showInMenu?: boolean;
 }
 
 /** The shop's goods that have a recipe, each with the card it would show, for the post editor's Recipe picker (RECIPE-LINK-01). */

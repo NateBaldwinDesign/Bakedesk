@@ -1,5 +1,14 @@
 # Changelog
 
+## Pages, starting with Our story (PAGES-01)
+
+- **New: Pages in the blog admin**, next to Posts. It starts with **Our story** already there as a draft. Open it, write your story with the same editor as posts (photos, videos, cover photo), then tap **Publish**. It lives at annathanfarms.com/blog/our-story/.
+- **Add more pages with New page**, like a WordPress site. Pages have no date, category or recipe card, and don't show in Latest posts or the blog's feed. Ads start off on pages; untick **No ads on this page** to show them.
+- **Show in menu** adds a published page to the menu on the shop, farmstand, drop pages, landing page and blog. Our story starts with it on.
+- **Read our full story now finds Our story by itself** once it's published, and stays hidden until then. The **Full story link** box is gone from Settings > Brand. The blog's **More about us** link goes to Our story too.
+- **The short About sections now say "Who we are"** above the About heading, so "Our story" means the full page.
+- **Update the shop script to 0.126.0** (it includes 0.125.0). No setup run is needed.
+
 ## Blog recipe cards show the good's photo (RECIPE-PHOTO-01)
 
 - **The recipe card now opens with the good's main photo** (its first photo in Goods), edge to edge at the top. The post editor's card preview shows it too.

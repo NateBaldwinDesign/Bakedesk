@@ -148,7 +148,7 @@ describe('rssXml', () => {
     const xml = rssXml({
       shop,
       description: 'Notes',
-      index: { author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, ads: NO_BLOG_ADS, categories: [{ slug: 'recipes', name: 'Recipes & more', description: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '' }], posts: [post('a'), post('b')] },
+      index: { author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, pages: [], ads: NO_BLOG_ADS, categories: [{ slug: 'recipes', name: 'Recipes & more', description: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '' }], posts: [post('a'), post('b')] },
     });
     expect(xml).toContain('<title>Annathan &amp; Co blog</title>');
     expect(xml).toContain('<guid isPermaLink="true">https://example.com/blog/a/</guid>');
@@ -158,7 +158,7 @@ describe('rssXml', () => {
   });
 
   it('is still a valid, empty feed with no posts', () => {
-    const xml = rssXml({ shop, description: 'Notes', index: { author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, ads: NO_BLOG_ADS, categories: [], posts: [] } });
+    const xml = rssXml({ shop, description: 'Notes', index: { author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, pages: [], ads: NO_BLOG_ADS, categories: [], posts: [] } });
     expect(xml).not.toContain('<item>');
     expect(xml).not.toContain('lastBuildDate');
     expect(xml).toContain('</channel>');

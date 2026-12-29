@@ -72,7 +72,6 @@ const emptyShop = (): StorefrontData => ({
     coverUrl: '',
     aboutText: '',
     aboutImageUrl: '',
-    aboutLinkUrl: '',
     policiesText: '',
     contactEmail: '',
     contactPhone: '',
@@ -85,6 +84,7 @@ const emptyShop = (): StorefrontData => ({
   goods: [],
   tags: [],
   faq: [],
+  blogPages: [],
   gallery: [],
   reviews: [],
   farmstand: null,
@@ -1460,7 +1460,7 @@ describe('Reviews and Gallery (SF-R10, SF-R03)', () => {
     const sections: [string, string, string][] = [
       ['Featured items', 'Baker’s picks', 'heart'],
       ['Menu', 'Everything we bake', 'chef-hat'],
-      ['About', 'Our story', 'book'],
+      ['About', 'Who we are', 'book'],
       ['Reviews', 'What people are saying', 'message'],
       ['Gallery', 'Life at Annathan Farms', 'photo'],
       ['FAQ', 'Good to know', 'help-circle'],
@@ -2319,6 +2319,28 @@ describe('Site menu (NAV-01)', () => {
       ['Blog', '/blog/', null],
     ]);
     expect(await navOrder()).toEqual(['Menu', 'From the blog', 'About', 'Contact', 'Shop', 'Blog']);
+  });
+
+  it.each(['light', 'dark'] as const)('adds the blog’s menu pages after Blog and points Read our full story at Our story (%s mode, PAGES-01)', async (colorScheme) => {
+    const data = menuShop('upcoming');
+    data.blogPages = [
+      { slug: 'our-story', title: 'Our story', inMenu: true },
+      { slug: 'wholesale', title: 'Wholesale', inMenu: false },
+    ];
+    show(data, { colorScheme });
+    expect(await pageLinks()).toEqual([
+      ['Blog', BLOG, null],
+      ['Our story', `${BLOG}our-story/`, null],
+    ]);
+    const about = screen.getByRole('region', { name: 'About' });
+    expect(within(about).getByText('Who we are')).toBeInTheDocument();
+    expect(within(about).getByRole('link', { name: 'Read our full story' })).toHaveAttribute('href', `${BLOG}our-story/`);
+  });
+
+  it('hides Read our full story while Our story is not published', async () => {
+    show(menuShop('upcoming'));
+    const about = await screen.findByRole('region', { name: 'About' });
+    expect(within(about).queryByRole('link', { name: 'Read our full story' })).toBeNull();
   });
 
   it.each(['light', 'dark'] as const)('opens the menu as one list, with no On this page heading, and closes with Escape (%s mode)', async (colorScheme) => {

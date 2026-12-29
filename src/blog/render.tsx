@@ -13,7 +13,7 @@ import type { PostRecipe } from '../logic/postRecipe';
 import type { StorefrontData } from '../logic/storefrontContracts';
 import { ShopThemeProvider } from '../theme/ShopThemeProvider';
 import { BLOG_HEADER_DATA_ID, BLOG_HEADER_ID, BlogHeader, type BlogMenu } from './BlogHeader';
-import { farmstandHasPage, sitePages, type MenuLink } from '../siteMenu';
+import { farmstandHasPage, sitePages, storyHref, type MenuLink } from '../siteMenu';
 import {
   BLOG_ABOUT_PATH,
   BLOG_PRIVACY_PATH,
@@ -22,6 +22,7 @@ import {
   BlogHome,
   BlogPostPage,
   BlogPrivacyPage,
+  BlogStaticPage,
   categoryHref,
   POST_BODY_MARKER,
   usedCategories,
@@ -73,15 +74,17 @@ function renderHeader(data: StorefrontData, menu: BlogMenu): string {
   return `<div id="${BLOG_HEADER_ID}" style="display: contents">${header}</div>\n<script type="application/json" id="${BLOG_HEADER_DATA_ID}">${json}</script>`;
 }
 
-/** Where a blog page is, for its menu: the front page, a category's page, or a post in a category. */
+/** Where a blog page is, for its menu: the front page, a category's page, a post in a category, or a Page. */
 export interface BlogPlace {
   front?: boolean;
   category?: string;
   inCategory?: string;
+  page?: string;
 }
 
 /**
- * The blog's site menu (NAV-01): its categories with posts, then the Pages. Farmstand shows only when a drop was open
+ * The blog's site menu (NAV-01): its categories with posts, then the site's Pages, ending with the blog's Pages that
+ * show in the menu (PAGES-01); a Page you're reading is marked instead of Blog. Farmstand shows only when a drop was open
  * as the blog was built; the blog isn't rebuilt when a drop opens or ends, so a stale link at worst lands on the shop.
  */
 export function blogMenu(data: StorefrontData, index: BlogIndex, shopUrl: string, place: BlogPlace): BlogMenu {
@@ -89,7 +92,8 @@ export function blogMenu(data: StorefrontData, index: BlogIndex, shopUrl: string
     shopOrigin: shopUrl.replace(/\/$/, ''),
     blog: '/blog/',
     farmstand: farmstandHasPage(data),
-    current: { key: 'blog', exact: place.front === true },
+    menuPages: index.pages.filter((page) => page.showInMenu),
+    ...(place.page === undefined ? { current: { key: 'blog' as const, exact: place.front === true } } : { currentPage: place.page }),
   });
   const categories = usedCategories(index).map((category): MenuLink => {
     const link = { label: category.name, href: categoryHref(category.slug) };
@@ -117,17 +121,21 @@ export function insertPostBody(html: string, body: string): string {
 }
 
 /**
- * Every blog page: the front page, one per post that has its writing, one per category with posts, and the author
- * page when the shop has About words. `bodies` holds each post's cleaned HTML by address name; `recipes` holds the
+ * Every blog page: the front page, one per post and Page that has its writing, one per category with posts, and the
+ * author page when the shop has About words. `bodies` holds each post's cleaned HTML by address name; `recipes` holds the
  * recipe card of each post that has one (BLOG-24).
  */
 export function renderBlogPages(
   build: BlogBuild & { index: BlogIndex; bodies: ReadonlyMap<string, string>; recipes?: ReadonlyMap<string, PostRecipe> },
 ): BlogFile[] {
   const { data, siteOrigin, shopUrl, year, styles, script, bodies } = build;
-  // A post whose writing couldn't be read is left out everywhere, so no link points to a missing page.
-  const index: BlogIndex = { ...build.index, posts: build.index.posts.filter((post) => bodies.has(post.slug)) };
-  const site: BlogSiteProps = { data, shopUrl, year, hasAbout: data.shop.aboutText.trim() !== '' };
+  // A post or Page whose writing couldn't be read is left out everywhere, so no link points to a missing page.
+  const index: BlogIndex = {
+    ...build.index,
+    posts: build.index.posts.filter((post) => bodies.has(post.slug)),
+    pages: build.index.pages.filter((page) => bodies.has(page.slug)),
+  };
+  const site: BlogSiteProps = { data, shopUrl, year, hasAbout: data.shop.aboutText.trim() !== '', storyUrl: storyHref('/blog/', index.pages) };
   const name = data.shop.name;
   const shop: ShopFacts = {
     name,
@@ -198,6 +206,19 @@ export function renderBlogPages(
         structuredData: [...postData(shop, post, url, category), ...(recipe ? [recipeData(shop, post, recipe, url, category)] : [])],
         lastModified: post.updatedAt,
         place: { inCategory: post.categorySlug },
+      }),
+    );
+  }
+  // Pages (PAGES-01) are in the sitemap but never in the feed, the latest posts or a category. Ads only with No ads off.
+  for (const blogPage of index.pages) {
+    const ads = placeAds(bodies.get(blogPage.slug) ?? '', blogPage.noAds ? null : index.ads);
+    files.push(
+      page(postHref(blogPage.slug), `${blogPage.title} · ${name}`, blogPage.excerpt || blogPage.summary || `${blogPage.title}, from ${name}.`, <BlogStaticPage site={site} page={blogPage} />, {
+        body: ads.html,
+        loadAds: ads.count > 0,
+        share: { ...shopShare, imageUrl: blogPage.coverUrl || data.shop.coverUrl, imageAlt: blogPage.coverUrl ? blogPage.coverAlt : '' },
+        lastModified: blogPage.updatedAt,
+        place: { page: blogPage.slug },
       }),
     );
   }

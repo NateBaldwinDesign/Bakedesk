@@ -35,7 +35,7 @@ import { GoodCard, ShopLinkOrigin, useGoodLink } from './GoodCard';
 import { landingPreview } from '../landing';
 import { leaveFor } from '../leave';
 import { SITE } from '../siteConfig';
-import { blogHref, sitePages, type SitePageKey } from '../siteMenu';
+import { blogHref, sitePages, storyHref, type SitePageKey } from '../siteMenu';
 import { iconKindOf } from './goodLabels';
 import type { GoodChoice } from './GoodSheet';
 import { bookedOrders, goodAction, type GoodAction } from './goodAction';
@@ -326,10 +326,10 @@ function Menu({
   );
 }
 
-function AboutSection({ shop }: { shop: StorefrontData['shop'] }) {
+function AboutSection({ shop, storyUrl }: { shop: StorefrontData['shop']; storyUrl: string }) {
   return (
-    <Section id={SECTION_IDS.about} title="About" eyebrow="Our story">
-      <OurStory aboutText={shop.aboutText} aboutImageUrl={shop.aboutImageUrl} aboutLinkUrl={shop.aboutLinkUrl} />
+    <Section id={SECTION_IDS.about} title="About" eyebrow="Who we are">
+      <OurStory aboutText={shop.aboutText} aboutImageUrl={shop.aboutImageUrl} storyUrl={storyUrl} />
     </Section>
   );
 }
@@ -694,8 +694,10 @@ export function Storefront({
   const farmstand = page === 'farmstand' || !openDrop ? data.farmstand : null;
   // The site menu's Pages (NAV-01): the same on every page, with the one you're on marked.
   const blog = blogHref(SITE, shopOrigin !== '');
+  const menuPages = data.blogPages.filter((page) => page.inMenu);
+  const storyUrl = storyHref(blog, data.blogPages);
   const menu = (key?: SitePageKey, exact = true) => ({
-    pages: sitePages({ shopOrigin, blog, farmstand: standPage, ...(key ? { current: { key, exact } } : {}) }),
+    pages: sitePages({ shopOrigin, blog, farmstand: standPage, menuPages, ...(key ? { current: { key, exact } } : {}) }),
     onFollow: (href: string) => void navigate(href),
   });
   const upcomingDrop = drop?.state === 'upcoming' && sections.upcomingDrop ? drop : undefined;
@@ -870,7 +872,7 @@ export function Storefront({
         <MenuPreview key="menu" goods={preview} categories={data.categories} actions={actions} menuTo={`${shopOrigin}/`} />
       ),
       latest.length > 0 && <LatestPosts key="blog" posts={latest} />,
-      hasAbout && <AboutSection key="about" shop={shop} />,
+      hasAbout && <AboutSection key="about" shop={shop} storyUrl={storyUrl} />,
       hasGallery && <Gallery key="gallery" photos={data.gallery} />,
     ].filter((section) => section !== false);
     return (
@@ -961,7 +963,7 @@ export function Storefront({
       </Fragment>
     ),
     farmstandSection,
-    hasAbout && <AboutSection key="about" shop={shop} />,
+    hasAbout && <AboutSection key="about" shop={shop} storyUrl={storyUrl} />,
     shop.reviewsOn && <Reviews key="reviews" shopId={shopId} reviews={data.reviews} />,
     hasGallery && <Gallery key="gallery" photos={data.gallery} />,
     hasPolicies && (

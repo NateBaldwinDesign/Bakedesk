@@ -13,7 +13,8 @@ import { AdsScreen } from './AdsScreen';
 import { AuthorScreen } from './AuthorScreen';
 import { CategoriesScreen } from './CategoriesScreen';
 import { HomeScreen } from './HomeScreen';
-import { PostEditorScreen } from './PostEditorScreen';
+import { PagesScreen } from './PagesScreen';
+import { PageEditorScreen, PostEditorScreen } from './PostEditorScreen';
 import { PostsScreen } from './PostsScreen';
 
 // The real writing editor is tested on its own below; here a plain box stands in so the form is quick to fill.
@@ -33,7 +34,7 @@ const SHOP = `AKfycb${'b'.repeat(60)}`;
 
 const post = (changes: Partial<PostRecord> = {}): PostRecord => ({
   postId: 'p1', slug: 'pie-crust', title: 'Flaky pie crust', excerpt: 'Cold butter.', blogCategoryId: 'c1', status: 'draft',
-  body: '<p>Keep it cold.</p>', coverFileId: '', coverAlt: '', disclosure: false, publishedAt: '', updatedAt: '2026-12-01T10:00:00.000Z', coverUrl: '', publishAt: '', recipeGoodId: '', noAds: false, ...changes,
+  body: '<p>Keep it cold.</p>', coverFileId: '', coverAlt: '', disclosure: false, publishedAt: '', updatedAt: '2026-12-01T10:00:00.000Z', coverUrl: '', publishAt: '', recipeGoodId: '', noAds: false, kind: 'post', showInMenu: false, ...changes,
 });
 const category: BlogCategoryRecord = {
   blogCategoryId: 'c1', name: 'Recipes', slug: 'recipes', description: '', sort: 1, updatedAt: '2026-12-01T10:00:00.000Z',
@@ -41,8 +42,9 @@ const category: BlogCategoryRecord = {
 };
 // No time zone, like a shop script older than 0.121.0; scheduling tests add one (BLOG-22).
 // recipeLinks is false like a shop script older than 0.124.0; the recipe card tests switch it on (RECIPE-LINK-01).
-const blog = (posts: PostRecord[] = [post()], categories = [category], timezone = '', recipeLinks = false, ads: BlogAds | null = null): BlogListData => ({
-  posts, categories, author: { text: '', imageFileId: '', imageUrl: '' }, home: NO_BLOG_HOME, timezone, recipeLinks, ads,
+// pages is null like a shop script older than 0.126.0; the pages tests send some (PAGES-01).
+const blog = (posts: PostRecord[] = [post()], categories = [category], timezone = '', recipeLinks = false, ads: BlogAds | null = null, pages: PostRecord[] | null = null): BlogListData => ({
+  posts, categories, author: { text: '', imageFileId: '', imageUrl: '' }, home: NO_BLOG_HOME, timezone, recipeLinks, ads, pages,
 });
 
 const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[1] = {}) =>
@@ -52,6 +54,8 @@ const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[
         <Route element={<Outlet context={{ shopId: SHOP }} />}>
           <Route path="/admin" element={<PostsScreen />} />
           <Route path="/admin/post" element={<PostEditorScreen />} />
+          <Route path="/admin/pages" element={<PagesScreen />} />
+          <Route path="/admin/page" element={<PageEditorScreen />} />
           <Route path="/admin/categories" element={<CategoriesScreen />} />
           <Route path="/admin/settings/author" element={<AuthorScreen />} />
           <Route path="/admin/settings/home" element={<HomeScreen />} />
@@ -630,5 +634,63 @@ describe('Blog ads (BLOG-23)', () => {
     await waitFor(() =>
       expect((sentRequests(shop).find((request) => request.action === 'blog.savePost')?.payload as { post: { noAds?: boolean } }).post.noAds).toBe(true),
     );
+  });
+});
+
+describe('Pages (PAGES-01)', () => {
+  const OFF: BlogAds = { on: false, publisherId: '', slotId: '' };
+  const story = post({ postId: 'g1', kind: 'page', slug: 'our-story', title: 'Our story', blogCategoryId: '', noAds: true, showInMenu: true });
+  const withPages = (pages: PostRecord[] | null) => blog([post()], [category], 'America/Chicago', true, OFF, pages);
+
+  it.each(['light', 'dark'] as const)('lists Our story as a draft, with New page at the far right of the header (%s mode)', async (colorScheme) => {
+    stubShop({ 'blog.list': ok(withPages([story])) });
+    renderAt('/admin/pages', { colorScheme, accent: '#2255aa' });
+    const card = await screen.findByRole('link', { name: 'Our story' });
+    expect(card).toHaveAttribute('href', '/admin/page?id=g1');
+    expect(card).toHaveTextContent('Draft');
+    expect(card).toHaveTextContent('In the menu');
+    const heading = screen.getByRole('heading', { level: 1, name: 'Pages' });
+    expect(heading.parentElement).toContainElement(screen.getByRole('link', { name: 'New page' }));
+    expect(screen.getByRole('link', { name: 'New page' })).toHaveAttribute('href', '/admin/page');
+    expect(screen.queryByRole('link', { name: 'Flaky pie crust' })).not.toBeInTheDocument();
+  });
+
+  it('asks for a newer shop script, without New page, when the script has no pages', async () => {
+    stubShop({ 'blog.list': ok(withPages(null)) });
+    renderAt('/admin/pages');
+    expect(await screen.findByText(/Update your shop script to version 0\.126\.0 to add pages/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'New page' })).not.toBeInTheDocument();
+  });
+
+  it.each(['light', 'dark'] as const)('writes a new page with the post editor, without a category, recipe, schedule or disclosure (%s mode)', async (colorScheme) => {
+    const saved = post({ postId: 'g9', kind: 'page', slug: 'baking-classes', title: 'Baking classes', blogCategoryId: '', status: 'published', noAds: true });
+    const shop = stubShop({ 'blog.list': ok(withPages([story])), 'blog.savePost': ok({ ...withPages([saved, story]), siteUpdate: 'started' }) });
+    renderAt('/admin/page', { colorScheme, accent: '#2255aa' });
+    expect(await screen.findByRole('heading', { name: 'New page' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Pages' })).toHaveAttribute('href', '/admin/pages');
+    for (const name of ['Category', 'Show the affiliate disclosure', 'Schedule for later']) expect(screen.queryByRole('checkbox', { name })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Category' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/recipe/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'No ads on this page' })).toBeChecked();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'Baking classes');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Writing' }), 'Saturdays.');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Show in menu' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).find((request) => request.action === 'blog.savePost')?.payload).toEqual({
+        post: { title: 'Baking classes', slug: 'baking-classes', excerpt: '', blogCategoryId: '', status: 'published', body: 'Saturdays.', coverAlt: '', disclosure: false, coverFileId: '', kind: 'page', noAds: true, showInMenu: true },
+      }),
+    );
+    expect(await screen.findByText('Page published. The blog updates in about 3 minutes.')).toBeInTheDocument();
+  });
+
+  it('keeps Our story’s web address fixed', async () => {
+    stubShop({ 'blog.list': ok(withPages([story])) });
+    renderAt('/admin/page?id=g1');
+    const address = await screen.findByRole('textbox', { name: 'Web address' });
+    expect(address).toHaveValue('our-story');
+    expect(address).toHaveAttribute('readonly');
+    expect(screen.getByText(/always lives at …\/blog\/our-story\//)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Show in menu' })).toBeChecked();
   });
 });
