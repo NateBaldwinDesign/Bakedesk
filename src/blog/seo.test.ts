@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NO_PUBLIC_BLOG_HOME, type PostSummary } from '../logic/blogContracts';
-import { postData, recipeData, robotsTxt, rssXml, shareTags, sitemapXml, structuredDataTags, type ShopFacts } from './seo';
+import { bakeryData, postData, recipeData, robotsTxt, rssXml, shareTags, sitemapXml, structuredDataTags, type ShopFacts } from './seo';
 import { NO_BLOG_ADS } from '../logic/blogAds';
 
 const shop: ShopFacts = { name: 'Annathan & Co', siteOrigin: 'https://example.com', logoUrl: 'https://example.com/logo.png' };
@@ -132,6 +132,35 @@ describe('recipeData (BLOG-24)', () => {
   it('cannot be closed early by a recipe’s words', () => {
     const [tag] = structuredDataTags([recipeData(shop, post('pie'), { ...recipe, name: '</script><script>alert(1)</script>' }, url)]);
     expect(tag).not.toContain('</script><script>');
+  });
+});
+
+describe('bakeryData (LOCAL-01)', () => {
+  it('describes the shop as a bakery with only the details customers already see', () => {
+    expect(
+      bakeryData({ ...shop, email: ' hi@example.com ', phone: '555-0100', socialUrls: ['https://instagram.com/annathan', 'javascript:alert(1)'] }),
+    ).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'Bakery',
+      '@id': 'https://example.com/#bakery',
+      name: 'Annathan & Co',
+      url: 'https://example.com/',
+      logo: 'https://example.com/logo.png',
+      image: 'https://example.com/logo.png',
+      email: 'hi@example.com',
+      telephone: '555-0100',
+      sameAs: ['https://instagram.com/annathan'],
+    });
+  });
+
+  it('leaves out blank contact details and a missing logo', () => {
+    expect(bakeryData({ ...shop, logoUrl: '', email: '', phone: ' ' })).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'Bakery',
+      '@id': 'https://example.com/#bakery',
+      name: 'Annathan & Co',
+      url: 'https://example.com/',
+    });
   });
 });
 

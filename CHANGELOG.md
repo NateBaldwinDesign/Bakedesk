@@ -1,5 +1,10 @@
 # Changelog
 
+## Google learns you're a bakery (LOCAL-01)
+
+- **The blog's front page, About page and Our story page now tell Google and AI search that Annathan Farms is a bakery**, with your name, logo, contact email, phone and social pages from Brand. Your street address is never included.
+- **New in the setup guide:** how to make a free Google Business Profile, so you show up on Google Maps and in "bakery near me" searches.
+
 ## Matching footers on every site (FOOTER-01)
 
 - **The shop, drop, farmstand, landing and blog pages now share the same footer links:** Shop, Blog, Our story (once it's published), Privacy and Baker sign-in.

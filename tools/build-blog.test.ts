@@ -207,6 +207,11 @@ describe('renderBlogPages: posts, categories and the about page', () => {
   });
   const byPath = new Map(files.map((file) => [file.path, file.text]));
 
+  it('tells search the shop is a bakery on the front page and the about page (LOCAL-01)', () => {
+    for (const path of ['blog/index.html', 'blog/about/index.html']) expect(byPath.get(path)).toContain('"@type":"Bakery"');
+    expect(byPath.get('blog/category/recipes/index.html')).not.toContain('"@type":"Bakery"');
+  });
+
   it('makes a page for each post with writing, each used category and the about page', () => {
     expect([...byPath.keys()].sort()).toEqual([
       'blog/about/index.html',

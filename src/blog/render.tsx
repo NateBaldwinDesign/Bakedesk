@@ -8,7 +8,7 @@ import '../theme/design.css';
 import '../styles/print.css';
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
-import type { BlogIndex } from '../logic/blogContracts';
+import { OUR_STORY_SLUG, type BlogIndex } from '../logic/blogContracts';
 import type { PostRecipe } from '../logic/postRecipe';
 import type { StorefrontData } from '../logic/storefrontContracts';
 import { ShopThemeProvider } from '../theme/ShopThemeProvider';
@@ -34,6 +34,7 @@ import { postHref } from '../storefront/PostCard';
 import { blogPageHtml } from './page';
 import { postHeadings } from './postParts';
 import {
+  bakeryData,
   blogData,
   categoryData,
   FEED_PATH,
@@ -142,7 +143,11 @@ export function renderBlogPages(
     siteOrigin,
     logoUrl: data.shop.logoUrl,
     ...(site.hasAbout ? { aboutUrl: `${siteOrigin}${BLOG_ABOUT_PATH}` } : {}),
+    email: data.shop.contactEmail,
+    phone: data.shop.contactPhone,
+    socialUrls: data.shop.socialLinks.map((link) => link.url),
   };
+  const bakery = bakeryData(shop);
   const shopShare: PageShare = { type: 'website', siteName: name, imageUrl: data.shop.coverUrl, imageAlt: '' };
   const blogDescription = `Stories, recipes and homesteading notes from ${name}.`;
   const sitemap: SitemapEntry[] = [{ url: `${siteOrigin}/` }];
@@ -179,7 +184,7 @@ export function renderBlogPages(
   };
   const files = [
     page('/blog/', `Blog · ${name}`, blogDescription, <BlogHome site={site} index={index} />, {
-      structuredData: blogData(shop, blogDescription),
+      structuredData: [...blogData(shop, blogDescription), bakery],
       lastModified: newestChange(index.posts),
       place: { front: true },
       ...(index.home.imageUrl ? { share: { ...shopShare, imageUrl: index.home.imageUrl } } : {}),
@@ -217,6 +222,7 @@ export function renderBlogPages(
         body: ads.html,
         loadAds: ads.count > 0,
         share: { ...shopShare, imageUrl: blogPage.coverUrl || data.shop.coverUrl, imageAlt: blogPage.coverUrl ? blogPage.coverAlt : '' },
+        ...(blogPage.slug === OUR_STORY_SLUG ? { structuredData: [bakery] } : {}),
         lastModified: blogPage.updatedAt,
         place: { page: blogPage.slug },
       }),
@@ -231,7 +237,7 @@ export function renderBlogPages(
       }),
     );
   }
-  if (site.hasAbout) files.push(page(BLOG_ABOUT_PATH, `About · ${name}`, `About ${name}.`, <BlogAboutPage site={site} />));
+  if (site.hasAbout) files.push(page(BLOG_ABOUT_PATH, `About · ${name}`, `About ${name}.`, <BlogAboutPage site={site} />, { structuredData: [bakery] }));
   const hasPublisher = isPublisherId(index.ads.publisherId);
   files.push(page(BLOG_PRIVACY_PATH, `Privacy · ${name}`, `What ${name} collects when you visit, and what happens to it.`, <BlogPrivacyPage site={site} ads={hasPublisher} />));
   // Google checks ads.txt while it reviews the site, so it's there once the publisher ID is saved, even with ads off.

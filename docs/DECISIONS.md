@@ -2268,3 +2268,8 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **About left out of the footer:** the blog's author page (`/blog/about/`) is still linked from each post's byline and More about us, but not the footer, so the footer matches everywhere and doesn't mix About with Our story.
 - **Request and invoice pages** keep just Baker sign-in, as before.
 
+## D-256: The blog tells search the shop is a bakery (LOCAL-01)
+- **Why:** the plan's last Phase 5 item: farm details (LocalBusiness data) for local and AI search, next to a Google Business Profile.
+- **Decision:** the blog's front page, About page and Our story page carry a schema.org `Bakery` description (`bakeryData` in `src/blog/seo.ts`) with one `@id` (`https://annathanfarms.com/#bakery`): name, web address, logo, and only the contact email, phone and social pages the shop already shows customers. No street address, opening hours or prices: it's a home bakery, and the Google Business Profile (an owner step in `docs/SETUP.md`) is the place to choose what to show.
+- **Not on the landing page or shop:** those are built in the browser, not into finished HTML, so the blog's static pages on the same domain carry it. No new package or service.
+

@@ -599,6 +599,16 @@ The blog has **Pages** that stay put, like Our story, at `…/blog/our-story/`.
 2. In the blog admin, open **Pages**. **Our story** is already there as a draft. Open it, write, add a cover photo if you like, then tap **Publish**.
 3. Once it's published, the **Read our full story** button on the shop, landing page and blog goes to it, and it shows in the menu (untick **Show in menu** to take it out). Tap **New page** to add more pages.
 
+#### Show up in Google Maps and local search (free, optional, LOCAL-01)
+
+The blog already tells Google that Annathan Farms is a bakery, with the name, logo, contact email, phone and social pages you entered in **Brand** in the shop admin. It never includes your street address. To show up on Google Maps and in "bakery near me" searches, make a free Google Business Profile:
+1. Go to [business.google.com](https://business.google.com) and sign in with the shop's Google account.
+2. Add your business: name **Annathan Farms**, category **Bakery**.
+3. When asked about a location customers can visit, choose **No** if you don't want your address public. Then add the towns you deliver to or serve.
+4. Add the website `https://annathanfarms.com`, your phone number, and your hours if you have regular ones.
+5. Google asks you to verify that the business is yours (often a short video or a phone call). Follow its steps.
+6. Use the same name, phone and website everywhere: in Brand, on the profile and on your social pages. Matching details help Google trust them.
+
 ### 🔧 Let a second person sign in
 
 The shop's own Google account can always sign in. To let one more person in too (for example the owner and the baker, D-124):

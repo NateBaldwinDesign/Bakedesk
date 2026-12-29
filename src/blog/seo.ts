@@ -67,6 +67,31 @@ export interface ShopFacts {
   logoUrl: string;
   /** The author page's address, when the shop has About words. */
   aboutUrl?: string;
+  /** The contact details and social pages the shop already shows customers (LOCAL-01). */
+  email?: string;
+  phone?: string;
+  socialUrls?: readonly string[];
+}
+
+/**
+ * The shop as a local bakery, for Google's and AI search's business details (LOCAL-01, D-256). Only what customers
+ * already see on the shop: name, web address, logo, contact email and phone, social pages. Never a street address.
+ */
+export function bakeryData(shop: ShopFacts) {
+  const email = shop.email?.trim() ?? '';
+  const phone = shop.phone?.trim() ?? '';
+  const sameAs = (shop.socialUrls ?? []).filter(isWebAddress);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Bakery',
+    '@id': `${shop.siteOrigin}/#bakery`,
+    name: shop.name,
+    url: `${shop.siteOrigin}/`,
+    ...(isWebAddress(shop.logoUrl) ? { logo: shop.logoUrl, image: shop.logoUrl } : {}),
+    ...(email !== '' ? { email } : {}),
+    ...(phone !== '' ? { telephone: phone } : {}),
+    ...(sameAs.length > 0 ? { sameAs } : {}),
+  };
 }
 
 function breadcrumbs(items: { name: string; url: string }[]) {
