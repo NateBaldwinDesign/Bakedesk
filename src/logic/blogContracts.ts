@@ -10,6 +10,7 @@ import { base64Length, JPEG_BASE64 } from './drive';
 import { MAX_PHOTO_BYTES } from './contracts';
 import { isFirebaseProjectId } from './publishedMenu';
 import { heroIconNameSchema } from './heroIcons';
+import { isHttpsUrl } from './webAddress';
 
 export const POST_STATUSES = ['draft', 'published'] as const;
 export type PostStatus = (typeof POST_STATUSES)[number];
@@ -97,9 +98,7 @@ export type BlogHomeDestination = (typeof BLOG_HOME_DESTINATIONS)[number];
 export const BLOG_HOME_BUTTONS_MAX = 2;
 export const DEFAULT_BLOG_HOME_HEADING = 'From the farm';
 
-/** An `https://` web address with a real host name; anything else (other schemes, spaces, quotes) is refused. */
-const HTTPS_URL = /^https:\/\/[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)+(?::\d{1,5})?(?:[/?#][^\s"'<>\\]*)?$/;
-export const isHttpsUrl = (text: string): boolean => text.length <= BLOG_LIMITS.buttonUrl && HTTPS_URL.test(text);
+export { isHttpsUrl };
 
 export const blogHomeButtonSchema = z.object({
   label: z.string(),

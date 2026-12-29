@@ -56,6 +56,7 @@ import { usePreloadStorefrontCode } from './usePreloadStorefrontCode';
 import { BakeryLoader, StorefrontLoader } from '../components/BakeryLoader';
 import { useFarmstandOpen } from './useFarmstandOpen';
 import { Band } from './Band';
+import { OurStory } from './OurStory';
 import { DecorSides, decorSides, SectionIcon, useDecorParallax, type DecorKey } from './decor';
 
 export { Band };
@@ -314,12 +315,7 @@ function Menu({
 function AboutSection({ shop }: { shop: StorefrontData['shop'] }) {
   return (
     <Section id={SECTION_IDS.about} title="About" eyebrow="Our story">
-      <div className={shop.aboutImageUrl ? classes.about : undefined}>
-        {shop.aboutImageUrl && <Image src={shop.aboutImageUrl} alt="" radius="lg" loading="lazy" />}
-        <div className={classes.readable}>
-          <Prose lead>{shop.aboutText}</Prose>
-        </div>
-      </div>
+      <OurStory aboutText={shop.aboutText} aboutImageUrl={shop.aboutImageUrl} aboutLinkUrl={shop.aboutLinkUrl} />
     </Section>
   );
 }

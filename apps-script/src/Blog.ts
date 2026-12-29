@@ -427,7 +427,7 @@ function withSiteUpdate(env: ShopEnv, data: BlogListData, rebuild: boolean): Blo
  * header, and the colors. Contact details, policies and ordering rules aren't on the blog.
  */
 const BLOG_SETTINGS =
-  /^(business_name|tagline|hero_(text|eyebrow|icons|logo_on|logo_shape)|logo_file_id|logo_mask|cover_file_id|about_text|about_image_file_id|header_.+|accent_color|tint_color|secondary_color|background_(light|dark)|card_contrast|exact_buttons_(light|dark))$/;
+  /^(business_name|tagline|hero_(text|eyebrow|icons|logo_on|logo_shape)|logo_file_id|logo_mask|cover_file_id|about_text|about_image_file_id|about_link_url|header_.+|accent_color|tint_color|secondary_color|background_(light|dark)|card_contrast|exact_buttons_(light|dark))$/;
 
 /** Whether a Settings change reaches the blog's pages. */
 function blogSettingsChanged(before: Record<string, string>, after: Record<string, string>): boolean {

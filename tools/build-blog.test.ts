@@ -509,6 +509,46 @@ describe('renderBlogPages: the front page hero (BLOG-20)', () => {
   });
 });
 
+describe('renderBlogPages: Our story on the front page (BLOG-26)', () => {
+  const site = (shop: Partial<typeof data.shop>, index: BlogIndex = { ...NO_POSTS, posts: [post('pie', '')] }) =>
+    new Map(
+      renderBlogPages({
+        data: { ...data, shop: { ...data.shop, ...shop } },
+        index,
+        bodies: new Map(index.posts.map((item) => [item.slug, '<p>Words.</p>'])),
+        siteOrigin: 'https://example.com',
+        shopUrl: 'https://shop.example.com/',
+        year: 2026,
+        styles: [],
+      }).map((file) => [file.path, file.text]),
+    );
+  const story = (html: string) => html.match(/<section[^>]*aria-labelledby="blog-our-story"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? '';
+
+  it('shows the shop’s Our story words and photo after the latest posts, with the full story button when set', () => {
+    const pages = site({ aboutText: 'We bake & <farm>.', aboutImageUrl: 'https://example.com/about.jpg', aboutLinkUrl: 'https://annathanfarms.com/about' });
+    const html = pages.get('blog/index.html') ?? '';
+    const section = story(html);
+    expect(section).toContain('Our story');
+    expect(section).toMatch(/<h2[^>]*>About<\/h2>/);
+    expect(section).toContain('We bake &amp; &lt;farm&gt;.');
+    expect(section).toContain('src="https://example.com/about.jpg"');
+    expect(section).toMatch(/<a [^>]*href="https:\/\/annathanfarms.com\/about"[^>]*>[\s\S]*?Read our full story/);
+    expect(html.indexOf('Latest posts<')).toBeLessThan(html.indexOf('aria-labelledby="blog-our-story"'));
+    expect(pages.get('blog/about/index.html')).toMatch(/href="https:\/\/annathanfarms.com\/about"[^>]*>[\s\S]*?Read our full story/);
+  });
+
+  it('shows Our story without a button when the link is blank or not https, and nothing without story words', () => {
+    for (const aboutLinkUrl of ['', 'http://annathanfarms.com', 'javascript:alert(1)']) {
+      const section = story(site({ aboutText: 'We bake.', aboutLinkUrl }).get('blog/index.html') ?? '');
+      expect(section).toContain('We bake.');
+      expect(section).not.toContain('Read our full story');
+      expect(section).not.toContain('<a ');
+    }
+    expect(site({ aboutText: '  ', aboutLinkUrl: 'https://annathanfarms.com/about' }).get('blog/index.html')).not.toContain('blog-our-story');
+    expect(story(site({ aboutText: 'We bake.' }, NO_POSTS).get('blog/index.html') ?? '')).toContain('We bake.');
+  });
+});
+
 describe('preparePosts (BLOG-06)', () => {
   const cover = `https://drive.google.com/thumbnail?id=${'c'.repeat(33)}&sz=w1000`;
   const inside = `https://drive.google.com/thumbnail?id=${'d'.repeat(33)}&sz=w1000`;

@@ -570,8 +570,9 @@ describe('shop changes the blog shows (BLOG-16)', () => {
     const before = deploys();
     expect(saveSettings({ business_name: 'Annathan Farms' }).siteUpdate).toBe('started');
     expect(saveSettings({ about_text: 'We bake on the farm.' }).siteUpdate).toBe('started');
+    expect(saveSettings({ about_link_url: 'https://annathanfarms.com/about' }).siteUpdate).toBe('started');
     expect(saveSettings({ accent_color: '#638E59' }).siteUpdate).toBe('started');
-    expect(deploys() - before).toBe(3);
+    expect(deploys() - before).toBe(4);
   });
 
   it('rebuilds the blog when the logo changes while posts are published', async () => {

@@ -270,6 +270,8 @@ export const storefrontDataSchema = z.object({
     coverUrl: z.string(),
     aboutText: z.string(),
     aboutImageUrl: z.string(),
+    /** The Full story link under Our story: https only, blank when unset. Scripts older than 0.120.0 don't send it (BLOG-26). */
+    aboutLinkUrl: z.string().optional(),
     policiesText: z.string(),
     contactEmail: z.string(),
     contactPhone: z.string(),

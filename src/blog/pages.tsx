@@ -10,6 +10,8 @@ import type { BlogIndex, PostSummary } from '../logic/blogContracts';
 import type { StorefrontData } from '../logic/storefrontContracts';
 import { dayLabel, PostCard, postDay } from '../storefront/PostCard';
 import { Band } from '../storefront/Band';
+import { FULL_STORY_LABEL, OurStory } from '../storefront/OurStory';
+import { isHttpsUrl } from '../logic/webAddress';
 import classes from '../storefront/Storefront.module.css';
 import { DEFAULT_SHOP_THEME } from '../theme/generated/defaultTheme';
 import blog from './Blog.module.css';
@@ -121,7 +123,10 @@ function SectionHead({ id, eyebrow, title }: { id: string; eyebrow?: string; tit
   );
 }
 
-/** The blog's front page: the shop's hero, a card for each category with posts, then the newest posts (BLOG-17). */
+/**
+ * The blog's front page: the shop's hero, a card for each category with posts, then the newest posts (BLOG-17), then
+ * the shop's Our story when it has one (BLOG-26).
+ */
 export function BlogHome({ site, index }: { site: BlogSiteProps; index: BlogIndex }) {
   const categories = usedCategories(index);
   const targets = { shopUrl: site.shopUrl, categorySlugs: categories.map((category) => category.slug), hasLatest: index.posts.length > 0 };
@@ -156,6 +161,14 @@ export function BlogHome({ site, index }: { site: BlogSiteProps; index: BlogInde
             </Stack>
           </Band>
         </>
+      )}
+      {site.hasAbout && (
+        <Band raised separator>
+          <Stack component="section" gap="md" aria-labelledby="blog-our-story">
+            <SectionHead id="blog-our-story" eyebrow="Our story" title="About" />
+            <OurStory aboutText={site.data.shop.aboutText} aboutImageUrl={site.data.shop.aboutImageUrl} aboutLinkUrl={site.data.shop.aboutLinkUrl} />
+          </Stack>
+        </Band>
       )}
     </BlogPage>
   );
@@ -386,6 +399,13 @@ export function BlogAboutPage({ site }: { site: BlogSiteProps }) {
           <Text size="lg" className={`${classes.prose} ${classes.wrap}`}>
             {shop.aboutText}
           </Text>
+          {shop.aboutLinkUrl && isHttpsUrl(shop.aboutLinkUrl) && (
+            <Group>
+              <Button component="a" href={shop.aboutLinkUrl} variant="outline">
+                {FULL_STORY_LABEL}
+              </Button>
+            </Group>
+          )}
           <Group gap="lg">
             <Anchor href="/blog/">Read the blog</Anchor>
             <Anchor href={site.shopUrl}>Visit the shop</Anchor>

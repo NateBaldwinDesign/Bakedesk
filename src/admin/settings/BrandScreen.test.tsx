@@ -133,6 +133,23 @@ describe('BrandScreen', () => {
     expect(sentRequests(shop).some((r) => r.action === 'settings.save')).toBe(false);
   });
 
+  it.each(['light', 'dark'] as const)('saves a Full story link only when changed, and asks for https:// (BLOG-26, %s mode)', async (colorScheme) => {
+    const shop = stubShop({ 'settings.get': ok(settings()), 'settings.save': ok(settings()) });
+    renderScreen({ colorScheme, accent: '#2255aa' });
+    const link = await screen.findByRole('textbox', { name: 'Full story link' });
+    expect(link).toHaveValue('');
+    await userEvent.type(link, 'http://annathanfarms.com/about');
+    await userEvent.click(screen.getByRole('button', { name: 'Save brand' }));
+    expect(await screen.findByText('Use a full web address that starts with https://')).toBeInTheDocument();
+    expect(sentRequests(shop).some((r) => r.action === 'settings.save')).toBe(false);
+
+    await userEvent.clear(link);
+    await userEvent.type(link, ' https://annathanfarms.com/about ');
+    await userEvent.click(screen.getByRole('button', { name: 'Save brand' }));
+    expect(await screen.findByText('Brand saved')).toBeInTheDocument();
+    expect(savedValues(shop)).toMatchObject({ about_link_url: 'https://annathanfarms.com/about' });
+  });
+
   it('allows up to 8 links and removes one', async () => {
     const eight = Array.from({ length: 8 }, (_, i) => ({ label: `Site ${i + 1}`, url: `https://example.com/${i}` }));
     stubShop({ 'settings.get': ok(settings({ social_links_json: JSON.stringify(eight) })) });

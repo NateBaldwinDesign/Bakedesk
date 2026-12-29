@@ -9,6 +9,7 @@ import { isLogoColor } from '../../src/logic/headerLogo';
 import { EMAIL_BUTTON_COLORS, EMAIL_HEADER_COLORS, EMAIL_HEADER_LOGOS, EMAIL_HEADER_STYLES, EMAIL_LOGO_ALIGNS, EMAIL_LOGO_HEIGHT, EMAIL_SIGNOFF_MAX, emailLogoHeightSchema, isEmailBackground, oneLine } from '../../src/logic/email';
 import { ShopError, type ShopEnv } from './Env';
 import { heroIconsCell, heroIconsOf } from '../../src/logic/heroIcons';
+import { isHttpsUrl } from '../../src/logic/webAddress';
 import { HEADER_LOGOS, HERO_EYEBROW_MAX, HERO_LOCATION_MAX, HERO_LOGO_SHAPES } from '../../src/logic/storefrontContracts';
 import { appendRow, readTable, logLine, logSkipped, parsePayload } from './Table';
 import { readSetting, renameFolder, rootFolderName } from './DriveFolders';
@@ -188,6 +189,10 @@ const RULES: Record<string, Rule> = {
   cta_text: text(280),
   cta_button: text(30),
   about_text: text(5000),
+  about_link_url: (value) => {
+    const trimmed = value.trim();
+    return trimmed === '' || isHttpsUrl(trimmed) ? trimmed : refuse('use a full web address that starts with https://');
+  },
   policies_text: text(5000),
   terms_text: text(5000),
   default_pickup_address: text(300),

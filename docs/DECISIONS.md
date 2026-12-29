@@ -2159,3 +2159,14 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Risk:** on GitHub Pages (10-minute HTTP cache) the list file can be up to 10 minutes old during an update; a missed file still loads from the network. A customer offline on a screen they haven't opened may miss a piece, as before.
 - **Cost:** $0. No new packages, services or shop script change.
 - **Date:** 2026-12-29
+
+## D-244: Our story on the blog, with an optional Full story link (BLOG-26)
+- **Context:** the owner: "This could be the 'our story' section from the storefront, and we could enhance it universally with a button to a future 'about us' page on annathanfarms.com for the fuller story."
+- **Decision:**
+  - **One Our story.** The blog's front page reuses the shop's Our story words and photo (`OurStory`, shared with the storefront and landing page), so the baker writes it once. It sits last, after Latest posts, on a raised band, and is hidden when the story is blank (the same rule as the blog's About page).
+  - **Full story link:** one new public Setting, `about_link_url`, blank by default, edited under Our story in Brand. When set, a **Read our full story** outlined button (quiet next to the filled buttons, still clearly a button) shows under Our story everywhere it's shown: the shop, the landing page, the blog's front page and the blog's About page. The About us page itself is not built now.
+  - **https only**, checked by one pattern (`src/logic/webAddress.ts`, moved from the blog contracts so the shop's pages don't load the blog's) in the admin, in the script's Settings rule, again when the script publishes the storefront data, and again when a page shows the button, so a hand-edited Sheet can't add a `javascript:` or `http:` link.
+  - Brand sends the link only when it changed, so Brand still saves on older scripts (as D-170). The storefront data's `aboutLinkUrl` is optional, so older scripts and published copies read as no button.
+  - SCRIPT_VERSION 0.120.0; MIN_SCRIPT_VERSION stays.
+- **Cost:** $0. No new packages.
+- **Date:** 2026-12-29

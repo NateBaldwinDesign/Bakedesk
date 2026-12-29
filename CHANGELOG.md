@@ -1,5 +1,11 @@
 # Changelog
 
+## Our story on the blog, and a Full story link (BLOG-26)
+
+- **Our story now shows on the blog's front page**, at the end after Latest posts. It's the same words and photo as the About section of your shop, so you only write it once. It's hidden while Our story is blank.
+- **New Full story link** in your admin's **Settings > Brand**, under Our story. Put in the web address of a page with your whole story (for example an About us page on annathanfarms.com later). When it's filled in, a **Read our full story** button shows under Our story on your shop, the landing page, the blog's front page and the blog's About page. Leave it blank for no button. It must start with https://.
+- **Update your shop script** to version 0.120.0 to save the Full story link (paste the new shop script and redeploy, as in the setup guide). Until then, everything else on Brand saves as before.
+
 ## A lighter blog admin (BLOG-21)
 
 - The blog admin, your shop admin and customer pages download less before they first show: blog admin about 32 KB less, shop admin about 16 KB, invoice page about 13 KB and shop about 7 KB. This leaves room for the next blog features.

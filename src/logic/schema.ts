@@ -111,6 +111,8 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     pub('hero_logo_shape', 'circle'),
     pub('about_text'),
     pub('about_image_file_id'),
+    /** A web address (https only) for a fuller story, shown as a button under Our story; blank hides it (BLOG-26). */
+    pub('about_link_url'),
     pub('policies_text'),
     pub('cta_on', 'TRUE'),
     pub('cta_title'),

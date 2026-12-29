@@ -11,6 +11,7 @@ import {
 import { photoUrlFor as photoUrl } from '../../src/logic/drive';
 import { shopHeader } from '../../src/logic/headerLogo';
 import { heroIconsOf } from '../../src/logic/heroIcons';
+import { isHttpsUrl } from '../../src/logic/webAddress';
 import { stockLeft } from '../../src/logic/availability';
 import { paymentPolicyDays } from '../../src/logic/paymentDeadline';
 import type { Drop } from '../../src/logic/dropContracts';
@@ -57,6 +58,8 @@ const yes = (text: string | undefined) => boolCell.safeParse(text ?? '').data ??
 /** On unless the baker turned it off; rows missing from older Sheets count as on. */
 const notOff = (text: string | undefined) => (text ?? '').trim() === '' || (boolCell.safeParse(text).data ?? true);
 const httpsOnly = (url: string) => (/^https:\/\/\S+$/.test(url.trim()) ? url.trim() : '');
+/** Checked again here so a hand-edited Sheet can't publish a non-https link (BLOG-26). */
+const aboutLinkOf = (text: string | undefined) => (isHttpsUrl((text ?? '').trim()) ? (text ?? '').trim() : '');
 const publicImageUrls = (good: GoodRecord) => photosOf(good).flatMap((photo) => {
   const parsed = photoUrlSchema.safeParse(photo.url);
   return parsed.success ? [parsed.data] : [];
@@ -414,6 +417,7 @@ function buildStorefront(env: ShopEnv, test: boolean): StorefrontData {
       coverUrl: photoUrl(settings.cover_file_id),
       aboutText: settings.about_text ?? '',
       aboutImageUrl: photoUrl(settings.about_image_file_id),
+      aboutLinkUrl: aboutLinkOf(settings.about_link_url),
       policiesText: settings.policies_text ?? '',
       // Kept off the public storefront so the baker's email and phone aren't exposed (D-130).
       contactEmail: '',
