@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { ApiError, callShop, fetchPublishedMenu, firebaseRenew, firebaseSignUp, firestoreChangedSince, firestoreGet, friendlyError, onShopAnswer, ping } from './client';
+import { ApiError, callShop, fetchPublishedMenu, firebaseRenew, firebaseSignUp, firestoreChangedSince, firestoreGet, friendlyError, onShopAnswer, ping, refreshAppFile } from './client';
 import { publishedMenuBody } from '../logic/publishedMenu';
 
 const SHOP = `AKfycb${'a'.repeat(60)}`;
@@ -249,5 +249,27 @@ describe('firestoreChangedSince (FB-08 step 3)', () => {
     const fetchImpl = vi.fn(async () => json({}, 403)) as unknown as typeof fetch;
     await expect(firestoreChangedSince('bakedesk-test', 'pass', 'shops/main', '../x', '1970-01-01T00:00:00Z', { fetchImpl })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
     await expect(firestoreChangedSince('bakedesk-test', 'pass', 'shops/main', 'orders', '1970-01-01T00:00:00Z', { fetchImpl })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+});
+
+describe('refreshAppFile (FIX-LOAD-01)', () => {
+  const url = 'https://shop.example.com/assets/StorefrontScreen-abc.js';
+
+  it('drops the service worker’s copies and fetches the file past the browser’s copy', async () => {
+    const deleted: string[] = [];
+    const cacheStorage = {
+      keys: async () => ['workbox-precache', 'app-files'],
+      open: async (name: string) => ({ delete: async (key: string) => (deleted.push(`${name} ${key}`), true) }),
+    } as unknown as CacheStorage;
+    const fetchImpl = vi.fn(async () => new Response('ok'));
+    await refreshAppFile(url, { fetchImpl, cacheStorage });
+    expect(deleted).toEqual([`workbox-precache ${url}`, `app-files ${url}`]);
+    expect(fetchImpl).toHaveBeenCalledWith(url, { cache: 'reload', credentials: 'same-origin' });
+  });
+
+  it('never fails, even offline', async () => {
+    const cacheStorage = { keys: async () => { throw new Error('no'); } } as unknown as CacheStorage;
+    const fetchImpl = vi.fn(async () => { throw new TypeError('offline'); });
+    await expect(refreshAppFile(url, { fetchImpl, cacheStorage })).resolves.toBeUndefined();
   });
 });

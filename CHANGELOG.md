@@ -1,5 +1,12 @@
 # Changelog
 
+## Pages no longer get stuck on "Something went wrong" (FIX-LOAD-01)
+
+- **Typing the site's address no longer shows "Something went wrong" over and over.** The cause: when the browser asked for a piece of the app that wasn't on Cloudflare yet (for a moment during each site update), Cloudflare answered with the home page instead of "not found". The browser saved that wrong answer for up to 4 hours and kept reusing it, so only a hard refresh helped.
+- The site now answers "not found" for missing pieces, so a wrong answer is never saved. The app's pieces are saved for good (their names change with every update), and the files that check for updates are never saved.
+- If a browser already holds a wrong copy, the error screen now fetches that piece fresh before it reloads, both when it reloads by itself and when you tap **Reload**.
+- **Two steps in Cloudflare** (once): Caching > Configuration > **Purge Everything**, and set **Browser Cache TTL** to **Respect existing headers**. No shop script change.
+
 ## Keep reading at the end of each post (BLOG-29)
 
 - **At the end of every blog post, after About the author, there's now a Keep reading section**: up to three other posts from the same category, newest first. It hides when the category has no other posts.

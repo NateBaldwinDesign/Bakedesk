@@ -21,6 +21,13 @@ describe('writeRoutePages (D-136)', () => {
     }
   });
 
+  it('answers missing files with a 404 page that still opens the app (FIX-LOAD-01)', async () => {
+    outDir = await mkdtemp(join(tmpdir(), 'bakedesk-route-pages-'));
+    await writeFile(join(outDir, 'index.html'), '<title>Shop</title><p>app</p>');
+    await writeRoutePages(outDir, ['admin'], pageTitle);
+    expect(await readFile(join(outDir, '404.html'), 'utf8')).toBe('<title>Shop</title><p>app</p>');
+  });
+
   it('escapes the title', async () => {
     outDir = await mkdtemp(join(tmpdir(), 'bakedesk-route-pages-'));
     await writeFile(join(outDir, 'index.html'), '<title>Shop</title>');

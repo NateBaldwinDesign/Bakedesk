@@ -13,7 +13,8 @@ import { loadGoogleTag } from './analytics';
 import { isBlogPath, isLandingHost, landingRedirect } from './landing';
 import { leaveFor } from './leave';
 import { SITE } from './siteConfig';
-import { shouldReloadForMissingPiece } from './pwa/missingPiece';
+import { missingPieceUrl, shouldReloadForMissingPiece } from './pwa/missingPiece';
+import { refreshAppFile } from './api/client';
 import { readSessionJson, writeSessionJson } from './storage';
 
 function Loading() {
@@ -41,10 +42,16 @@ export function RouteError() {
   const detail = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
   // A page opened before a site update can miss a piece of the old app; one quiet reload fetches the new one.
   const [reloading] = useState(() => shouldReloadForMissingPiece(detail, readSessionJson(RELOAD_KEY, z.number()), Date.now()));
+  const reload = async () => {
+    const url = missingPieceUrl(detail, window.location.origin);
+    if (url) await refreshAppFile(url);
+    window.location.reload();
+  };
   useEffect(() => {
     if (!reloading) return;
     writeSessionJson(RELOAD_KEY, Date.now());
-    window.location.reload();
+    void reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, when the screen opens
   }, [reloading]);
   const out = wayOut(pathname);
   if (reloading) return <BakeryLoader fullScreen name="Loading the latest version" />;
@@ -57,7 +64,7 @@ export function RouteError() {
         </Text>
       )}
       <Group mt="md">
-        <Button onClick={() => window.location.reload()}>Reload</Button>
+        <Button onClick={() => void reload()}>Reload</Button>
         <Button component={Link} to={out.to} variant="light">
           {out.label}
         </Button>

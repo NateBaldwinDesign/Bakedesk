@@ -142,7 +142,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
         // Address pages are copies of index.html; the service worker serves index.html for them.
         // The large app icons are only read when the app is installed, so they aren't kept for offline use.
-        globIgnores: ['script/**', '*/**/index.html', 'icons/icon-512*.png'],
+        globIgnores: ['script/**', '*/**/index.html', '404.html', 'icons/icon-512*.png'],
         // Customer phones keep only what customer pages need; the baker's files are kept by `sw-app-files.js` on
         // devices that open the admin (PERF-01, D-243).
         manifestTransforms: [appFiles.manifestTransform],

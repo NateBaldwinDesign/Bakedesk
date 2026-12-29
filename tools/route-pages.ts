@@ -15,6 +15,10 @@ export async function writeRoutePages(outDir: string, paths: readonly string[], 
     await mkdir(folder, { recursive: true });
     await writeFile(join(folder, 'index.html'), page.replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(titleFor(path))}</title>`));
   }
+  // With a 404.html, Cloudflare Pages answers a missing file with "not found" instead of the app page with "OK", so a
+  // browser never keeps the app page in place of a missing script (FIX-LOAD-01, D-248). Addresses without their own
+  // copy still open the app, from this page.
+  await writeFile(join(outDir, '404.html'), page);
 }
 
 export const routePages = (paths: readonly string[], titleFor: (path: string) => string): Plugin => {

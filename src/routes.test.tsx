@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router';
 import { HomeScreen, RootLayout, RouteError, routes } from './routes';
 import { ROUTE_PATHS } from './routePaths';
@@ -51,11 +51,37 @@ describe('RouteError', () => {
     window.sessionStorage.clear();
     const first = renderMissing();
     expect(await screen.findByRole('status', { name: 'Loading the latest version' })).toBeInTheDocument();
-    expect(reload).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     first.unmount();
     renderMissing();
     expect(await screen.findByRole('heading', { name: 'Something went wrong' })).toBeInTheDocument();
     expect(reload).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+    window.sessionStorage.clear();
+  });
+
+  it('fetches the site’s own missing file again before reloading, from the screen and from Reload (FIX-LOAD-01)', async () => {
+    const reload = vi.fn();
+    const origin = window.location.origin;
+    vi.stubGlobal('location', { ...window.location, origin, reload });
+    const fetchImpl = vi.fn(async () => new Response(''));
+    vi.stubGlobal('fetch', fetchImpl);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const file = `${origin}/assets/StorefrontScreen-CsqpAtBY.js`;
+    const missing = () => {
+      throw new TypeError(`Failed to fetch dynamically imported module: ${file}`);
+    };
+    const renderMissing = () =>
+      renderWithProviders(<RouterProvider router={createMemoryRouter([{ path: '*', Component: missing, ErrorBoundary: RouteError }])} />);
+    window.sessionStorage.clear();
+    const first = renderMissing();
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(fetchImpl).toHaveBeenCalledWith(file, { cache: 'reload', credentials: 'same-origin' });
+    first.unmount();
+    renderMissing();
+    await act(async () => (await screen.findByRole('button', { name: 'Reload' })).click());
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(2));
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
     vi.unstubAllGlobals();
     window.sessionStorage.clear();
   });

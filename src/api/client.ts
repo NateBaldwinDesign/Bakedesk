@@ -372,3 +372,26 @@ export async function firestoreChangedSince(
 export function friendlyError(error: unknown): string {
   return error instanceof ApiError ? error.friendly : FRIENDLY.SERVER;
 }
+
+/**
+ * Fetches one of the site's own files again past the browser's saved copy, and drops any copy the service worker kept,
+ * so the next load gets the real file (FIX-LOAD-01, D-248). Never fails: the reload that follows tries anyway.
+ */
+export async function refreshAppFile(
+  url: string,
+  { fetchImpl = fetch, cacheStorage = globalThis.caches }: { fetchImpl?: typeof fetch; cacheStorage?: CacheStorage } = {},
+): Promise<void> {
+  try {
+    if (cacheStorage) {
+      const names = await cacheStorage.keys();
+      await Promise.all(names.map(async (name) => (await cacheStorage.open(name)).delete(url)));
+    }
+  } catch {
+    // Saved copies are only a speed-up; the fetch below still replaces the browser's own copy.
+  }
+  try {
+    await fetchImpl(url, { cache: 'reload', credentials: 'same-origin' });
+  } catch {
+    // Offline or blocked: nothing more to do here.
+  }
+}

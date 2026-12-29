@@ -2197,3 +2197,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
   - The landing page gets the name from the shop script (`blogLatest[].categoryName`, optional), so older scripts and cached pages simply show no label. SCRIPT_VERSION stays 0.120.0 (one bump for BLOG-26 to BLOG-29).
 - **Cost:** $0. No new packages.
 - **Date:** 2026-12-29
+
+## D-248: Missing app files get a real 404, and the error screen refetches them (FIX-LOAD-01)
+
+- **Why:** Cloudflare Pages serves the app page (status 200) for any missing path when there's no top-level `404.html`. During a deploy a browser could ask for a new piece before it was everywhere, get HTML back, and save it for the zone's 4-hour Browser Cache TTL (and at the edge, and in the service worker's precache). Every later load reused that copy and failed; `location.reload()` didn't bypass it.
+- **Decision:** the build writes `404.html` (a copy of `index.html`, not precached) so missing files answer 404 and are never saved. `public/_headers` marks `/assets/*` `public, max-age=31536000, immutable` (file names carry a content hash) and `sw.js` / `sw-app-files.js` `no-cache`. `RouteError` takes the file named in the error (same site, `/assets/*.js|css` only, `missingPieceUrl`), deletes it from every Cache Storage cache and refetches it with `cache: 'reload'` (`refreshAppFile` in `src/api/client.ts`) before reloading, on the automatic reload and on Reload. The one-reload-a-minute guard stays.
+- **Owner steps:** Cloudflare > Caching > Configuration > Purge Everything once; Browser Cache TTL set to Respect existing headers so `_headers` applies.
+- **Trade-off:** blog-admin deep links on the landing host that have no page copy now load with a 404 status (they still open the app; the service worker usually serves them anyway). They're private admin pages, so search engines don't matter there.
+
