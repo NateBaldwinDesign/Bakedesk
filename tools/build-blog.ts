@@ -14,7 +14,7 @@ import react from '@vitejs/plugin-react';
 import { build } from 'vite';
 import { isFirebaseProjectId, publishedMenuUrl, readPublishedMenu } from '../src/logic/publishedMenu.ts';
 import { storefrontDataSchema, type StorefrontData } from '../src/logic/storefrontContracts.ts';
-import { BLOG_INDEX_PATH, blogCopyUrl, blogIndexSchema, blogPostPath, publicPostSchema, type BlogIndex } from '../src/logic/blogContracts.ts';
+import { BLOG_INDEX_PATH, blogCopyUrl, blogIndexSchema, blogPostPath, NO_PUBLIC_BLOG_HOME, publicPostSchema, type BlogIndex } from '../src/logic/blogContracts.ts';
 import type { BlogBuild, BlogFile } from '../src/blog/render.tsx';
 import { imageSources, preparePostBody } from './blogContent.ts';
 import { copyBlogPhotos, fetchPhoto, type DownloadPhoto } from './blogPhotos.ts';
@@ -40,7 +40,7 @@ export function parsePublishedMenu(raw: unknown): StorefrontData | null {
   return parsed.success ? parsed.data : null;
 }
 
-const NO_POSTS: BlogIndex = { categories: [], posts: [], author: { text: '', imageUrl: '' } };
+const NO_POSTS: BlogIndex = { categories: [], posts: [], author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME };
 
 function parseJson(text: string): unknown {
   try {
@@ -173,6 +173,7 @@ export async function preparePosts({
     ...index.posts.map((post) => post.coverUrl),
     ...index.categories.map((category) => category.coverUrl),
     index.author.imageUrl,
+    index.home.imageUrl,
     ...[...bodies.values()].flatMap(imageSources)].filter(Boolean);
   const paths = await copyBlogPhotos(urls, download, async (path, bytes) => {
     await mkdir(dirname(join(siteDir, path)), { recursive: true });
@@ -188,6 +189,7 @@ export async function preparePosts({
       posts: index.posts.map((post) => ({ ...post, coverUrl: cover(post.coverUrl) })),
       categories: index.categories.map((category) => ({ ...category, coverUrl: category.coverUrl && cover(category.coverUrl) })),
       author: { ...index.author, imageUrl: index.author.imageUrl && cover(index.author.imageUrl) },
+      home: { ...index.home, imageUrl: index.home.imageUrl && cover(index.home.imageUrl) },
     },
     bodies: new Map([...bodies].map(([slug, body]) => [slug, preparePostBody(body, (src) => paths.get(src) ?? '')])),
   };

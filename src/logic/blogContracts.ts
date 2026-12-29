@@ -15,7 +15,8 @@ export const POST_STATUSES = ['draft', 'published'] as const;
 export type PostStatus = (typeof POST_STATUSES)[number];
 
 /** Limits that keep every post inside one Sheet cell (50,000 characters) for the backup. */
-export const BLOG_LIMITS = { title: 150, excerpt: 300, body: 45_000, slug: 80, categoryName: 60, description: 300, coverAlt: 200, authorText: 1500 } as const;
+export const BLOG_LIMITS = { title: 150, excerpt: 300, body: 45_000, slug: 80, categoryName: 60, description: 300, coverAlt: 200, authorText: 1500,
+  homeEyebrow: 60, homeHeading: 120, homeText: 600, buttonLabel: 40, buttonUrl: 500 } as const;
 
 /** Lowercase letters, numbers and single dashes: the part of the address after `/blog/`. */
 export const BLOG_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -87,6 +88,39 @@ export const blogAuthorSchema = z.object({ text: z.string(), imageFileId: z.stri
 export type BlogAuthor = z.infer<typeof blogAuthorSchema>;
 export const NO_BLOG_AUTHOR: BlogAuthor = { text: '', imageFileId: '', imageUrl: '' };
 
+/**
+ * The blog front page's hero (BLOG-20, D-242): its own words, photo, icons and buttons, never the shop's hero. A button
+ * goes to one of the blog's categories, the newest posts on the front page, the shop, or any `https://` address.
+ */
+export const BLOG_HOME_DESTINATIONS = ['category', 'latest', 'shop', 'web'] as const;
+export type BlogHomeDestination = (typeof BLOG_HOME_DESTINATIONS)[number];
+export const BLOG_HOME_BUTTONS_MAX = 2;
+export const DEFAULT_BLOG_HOME_HEADING = 'From the farm';
+
+/** An `https://` web address with a real host name; anything else (other schemes, spaces, quotes) is refused. */
+const HTTPS_URL = /^https:\/\/[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)+(?::\d{1,5})?(?:[/?#][^\s"'<>\\]*)?$/;
+export const isHttpsUrl = (text: string): boolean => text.length <= BLOG_LIMITS.buttonUrl && HTTPS_URL.test(text);
+
+export const blogHomeButtonSchema = z.object({
+  label: z.string(),
+  destination: z.enum(BLOG_HOME_DESTINATIONS),
+  blogCategoryId: z.string().default(''),
+  url: z.string().default(''),
+});
+export type BlogHomeButton = z.infer<typeof blogHomeButtonSchema>;
+
+export const blogHomeSchema = z.object({
+  eyebrow: z.string(),
+  heading: z.string(),
+  text: z.string(),
+  imageFileId: z.string(),
+  imageUrl: z.string(),
+  icons: categoryIconsSchema,
+  buttons: z.array(blogHomeButtonSchema).max(BLOG_HOME_BUTTONS_MAX),
+});
+export type BlogHome = z.infer<typeof blogHomeSchema>;
+export const NO_BLOG_HOME: BlogHome = { eyebrow: '', heading: DEFAULT_BLOG_HOME_HEADING, text: '', imageFileId: '', imageUrl: '', icons: [], buttons: [] };
+
 export const siteUpdateSchema = z.enum(SITE_UPDATES);
 /** `siteUpdate` is there only when the save changed what readers see (BLOG-06). */
 export const blogListDataSchema = z.object({
@@ -94,6 +128,8 @@ export const blogListDataSchema = z.object({
   categories: z.array(blogCategorySchema),
   /** Scripts older than 0.116.0 don't send it. */
   author: blogAuthorSchema.default(NO_BLOG_AUTHOR),
+  /** Scripts older than 0.119.0 don't send it. */
+  home: blogHomeSchema.default(NO_BLOG_HOME),
   siteUpdate: siteUpdateSchema.optional(),
 });
 export type BlogListData = z.infer<typeof blogListDataSchema>;
@@ -134,6 +170,35 @@ export const blogAuthorSavePayload = z.object({
   text: z.string().trim().max(BLOG_LIMITS.authorText, `Keep it under ${BLOG_LIMITS.authorText} characters.`),
   imageFileId: z.string().trim().max(200),
 });
+
+const homeButtonPayload = z
+  .object({
+    label: z.string().trim().max(BLOG_LIMITS.buttonLabel, `Keep each button’s words under ${BLOG_LIMITS.buttonLabel} characters.`),
+    destination: z.enum(BLOG_HOME_DESTINATIONS),
+    blogCategoryId: z.string().trim().max(200).default(''),
+    url: z.string().trim().max(BLOG_LIMITS.buttonUrl, `Keep the web address under ${BLOG_LIMITS.buttonUrl} characters.`).default(''),
+  })
+  .superRefine((button, context) => {
+    if (button.url !== '' && !isHttpsUrl(button.url)) {
+      context.addIssue({ code: 'custom', path: ['url'], message: 'Use a full web address that starts with https://' });
+    }
+    if (button.label === '') return;
+    if (button.destination === 'web' && button.url === '') context.addIssue({ code: 'custom', path: ['url'], message: 'Add the web address the button goes to.' });
+    if (button.destination === 'category' && button.blogCategoryId === '') {
+      context.addIssue({ code: 'custom', path: ['blogCategoryId'], message: 'Pick the category the button goes to.' });
+    }
+  });
+
+/** `blog.saveHome` (BLOG-20): the blog front page's hero. A blank photo means a hero of words only; no icons means none. */
+export const blogHomeSavePayload = z.object({
+  eyebrow: z.string().trim().max(BLOG_LIMITS.homeEyebrow, `Keep the eyebrow under ${BLOG_LIMITS.homeEyebrow} characters.`),
+  heading: z.string().trim().min(1, 'Add a heading.').max(BLOG_LIMITS.homeHeading, `Keep the heading under ${BLOG_LIMITS.homeHeading} characters.`),
+  text: z.string().trim().max(BLOG_LIMITS.homeText, `Keep the words under ${BLOG_LIMITS.homeText} characters.`),
+  imageFileId: z.string().trim().max(200),
+  icons: categoryIconsSchema,
+  buttons: z.array(homeButtonPayload).max(BLOG_HOME_BUTTONS_MAX, `Add up to ${BLOG_HOME_BUTTONS_MAX} buttons.`),
+});
+export type BlogHomeDraft = z.input<typeof blogHomeSavePayload>;
 
 const jpegField = z
   .string()
@@ -182,12 +247,33 @@ export const postSummarySchema = z.object({
 });
 export type PostSummary = z.infer<typeof postSummarySchema>;
 
+/** A hero button as readers get it: a category by its address name, never its ID. */
+export const publicBlogHomeButtonSchema = z.object({
+  label: z.string(),
+  destination: z.enum(BLOG_HOME_DESTINATIONS),
+  categorySlug: z.string().default(''),
+  url: z.string().default(''),
+});
+export type PublicBlogHomeButton = z.infer<typeof publicBlogHomeButtonSchema>;
+export const publicBlogHomeSchema = z.object({
+  eyebrow: z.string(),
+  heading: z.string(),
+  text: z.string(),
+  imageUrl: z.string(),
+  icons: categoryIconsSchema.default([]),
+  buttons: z.array(publicBlogHomeButtonSchema).max(BLOG_HOME_BUTTONS_MAX).default([]),
+});
+export type PublicBlogHome = z.infer<typeof publicBlogHomeSchema>;
+export const NO_PUBLIC_BLOG_HOME: PublicBlogHome = { eyebrow: '', heading: DEFAULT_BLOG_HOME_HEADING, text: '', imageUrl: '', icons: [], buttons: [] };
+
 /** `blog/current`: every published post, newest first, and the categories in the baker's order. */
 export const blogIndexSchema = z.object({
   categories: z.array(publicBlogCategorySchema),
   posts: z.array(postSummarySchema),
   /** About the author (BLOG-14); copies made before have none, so the shop's Our story is used. */
   author: z.object({ text: z.string(), imageUrl: z.string() }).default({ text: '', imageUrl: '' }),
+  /** The front page's hero (BLOG-20); copies made before have none, so it shows the default heading. */
+  home: publicBlogHomeSchema.default(NO_PUBLIC_BLOG_HOME),
 });
 export type BlogIndex = z.infer<typeof blogIndexSchema>;
 

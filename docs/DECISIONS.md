@@ -2129,3 +2129,16 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Risk:** tablet-size screens no longer show the section jumps in the bar; they're one tap away in the menu.
 - **Cost:** $0. No new packages; no shop script change.
 - **Date:** 2026-12-29
+
+## D-242: The blog front page has its own hero (BLOG-20)
+- **Context:** The owner asked for a Settings sub-page for the blog's home page content, "the hero, eyebrow, heading, content, and action buttons", and said "We should not be reusing the storefront homepage content at all for the blog hero section". Then: "Buttons now, go with your suggestions".
+- **Decision:**
+  - **Own hero, no fallback.** The blog's front page shows `BlogHero`, driven only by the new Home page settings. It never uses the shop's tagline, hero words, eyebrow, cover photo, logo or hero icons. Defaults: eyebrow blank, heading **From the farm**, content blank, no photo, icons off, no buttons. The shop's own hero (`StoreHero`) is unchanged. It uses the storefront hero's classes so it looks like the same site.
+  - **Stored** in Settings keys `blog_home_eyebrow`, `blog_home_heading`, `blog_home_text`, `blog_home_image_file_id`, `blog_home_icons` and `blog_home_buttons_json` (a JSON list), saved by the admin-only action `blog.saveHome` (Zod-checked, under the lock, apostrophe-prefixed like every Settings write). The photo must be in the Blog folder, like the author photo; a replaced photo goes to the trash. Saving republishes the public copy and rebuilds the blog.
+  - **Buttons:** up to 2; the first filled, the second outlined; plain links since the blog is pre-rendered. Destinations: a **category** (stored by id, published as its address name; shown only while it has posts so the link never goes to a missing page), **See what's new** (`#blog-latest`, shown only when there are posts), **the shop** (the shop address the blog is built with, as the menu's Shop link), or **a web address**. A button with no words isn't shown.
+  - **https only:** web addresses must start with `https://` (checked by a pattern, as Apps Script has no `URL`), in the admin, in the script and again when the page is built, so a hand-edited Sheet can't add a `javascript:` or `http:` link. Saving a labelled button whose category was deleted is refused with "That category is no longer there. Pick another one."
+  - The front page's share picture is the hero photo when there is one, otherwise the shop's cover as before.
+  - SCRIPT_VERSION 0.119.0; MIN_SCRIPT_VERSION stays. An older script answers the new action with "Update your shop script" (as BLOG-14), and its public copy without `home` reads as the defaults.
+- **Risk:** until the script is updated and the blog rebuilt, the blog's front page shows only "From the farm" where it used to show the shop's hero.
+- **Cost:** $0. No new packages.
+- **Date:** 2026-12-29

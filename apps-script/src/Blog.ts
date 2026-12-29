@@ -3,6 +3,11 @@ import { z } from 'zod';
 import {
   BLOG_INDEX_PATH,
   blogAuthorSavePayload,
+  BLOG_HOME_BUTTONS_MAX,
+  blogHomeButtonSchema,
+  blogHomeSavePayload,
+  DEFAULT_BLOG_HOME_HEADING,
+  isHttpsUrl,
   blogCategorySavePayload,
   blogPostPath,
   blogRemoveCoverPayload,
@@ -15,6 +20,8 @@ import {
   postSavePayload,
   type BlogAuthor,
   type BlogCategoryRecord,
+  type BlogHome,
+  type BlogHomeButton,
   type BlogHeadingStyle,
   type CategoryIcons,
   type BlogIndex,
@@ -126,7 +133,12 @@ function readPosts(env: ShopEnv): PostRecord[] {
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-export const listBlog = (env: ShopEnv): BlogListData => ({ posts: readPosts(env), categories: readCategories(env), author: readAuthor(env) });
+export const listBlog = (env: ShopEnv): BlogListData => ({
+  posts: readPosts(env),
+  categories: readCategories(env),
+  author: readAuthor(env),
+  home: readHome(env),
+});
 
 /** The About the author words and photo the baker saved; blank means the shop's Our story is used (BLOG-14). */
 function readAuthor(env: ShopEnv): BlogAuthor {
@@ -142,6 +154,66 @@ export function saveBlogAuthor(payload: unknown, env: ShopEnv): BlogListData {
   if (imageFileId && imageFileId !== before.imageFileId) checkBlogPhoto(env, imageFileId);
   env.withLock(() => putSettings(env, { blog_author_text: text, blog_author_image_file_id: imageFileId }));
   if (before.imageFileId !== imageFileId) trashOldPhoto(env, 'blog.saveAuthor', before.imageFileId);
+  const published = publishBlogCopies(env);
+  return withSiteUpdate(env, listBlog(env), published && readPosts(env).some((p) => p.status === 'published'));
+}
+
+/** Saved hero buttons; a cell edited by hand into something else reads as no buttons. */
+function homeButtonsOf(cell: string | undefined): BlogHomeButton[] {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(cell || '[]');
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item) => blogHomeButtonSchema.safeParse(item).data)
+    .filter((button): button is BlogHomeButton => button !== undefined && (button.url === '' || isHttpsUrl(button.url)))
+    .slice(0, BLOG_HOME_BUTTONS_MAX);
+}
+
+/** The blog front page's hero the baker saved (BLOG-20). Never the shop's hero: blank keeps the default heading. */
+function readHome(env: ShopEnv): BlogHome {
+  const settings = readSettings(env);
+  const imageFileId = (settings.blog_home_image_file_id ?? '').trim();
+  return {
+    eyebrow: (settings.blog_home_eyebrow ?? '').trim(),
+    heading: (settings.blog_home_heading ?? '').trim() || DEFAULT_BLOG_HOME_HEADING,
+    text: (settings.blog_home_text ?? '').trim(),
+    imageFileId,
+    imageUrl: imageFileId ? photoUrlFor(imageFileId) : '',
+    icons: categoryIconsOf(settings.blog_home_icons ?? ''),
+    buttons: homeButtonsOf(settings.blog_home_buttons_json),
+  };
+}
+
+/** `blog.saveHome` (BLOG-20). The front page exists once a post is published, so only then does the site rebuild. */
+export function saveBlogHome(payload: unknown, env: ShopEnv): BlogListData {
+  const home = parsePayload(blogHomeSavePayload, payload);
+  const before = readHome(env);
+  if (home.imageFileId && home.imageFileId !== before.imageFileId) checkBlogPhoto(env, home.imageFileId);
+  env.withLock(() => {
+    const categories = new Set(readCategories(env).map((c) => c.blogCategoryId));
+    const buttons = home.buttons.map((button): BlogHomeButton => {
+      const blogCategoryId = button.destination === 'category' ? button.blogCategoryId : '';
+      if (blogCategoryId && !categories.has(blogCategoryId)) {
+        // A button with no words isn't shown; its missing category is just dropped.
+        if (button.label) throw new ShopError('BAD_REQUEST', 'That category is no longer there. Pick another one.');
+        return { ...button, blogCategoryId: '' };
+      }
+      return { ...button, blogCategoryId, url: button.destination === 'web' ? button.url : '' };
+    });
+    putSettings(env, {
+      blog_home_eyebrow: home.eyebrow,
+      blog_home_heading: home.heading,
+      blog_home_text: home.text,
+      blog_home_image_file_id: home.imageFileId,
+      blog_home_icons: home.icons.join(','),
+      blog_home_buttons_json: JSON.stringify(buttons),
+    });
+  });
+  if (before.imageFileId !== home.imageFileId) trashOldPhoto(env, 'blog.saveHome', before.imageFileId);
   const published = publishBlogCopies(env);
   return withSiteUpdate(env, listBlog(env), published && readPosts(env).some((p) => p.status === 'published'));
 }
@@ -395,10 +467,24 @@ export function blogIndex(
   categories: readonly BlogCategoryRecord[],
   timezone: string,
   author: Pick<BlogAuthor, 'text' | 'imageUrl'> = { text: '', imageUrl: '' },
+  home?: BlogHome,
 ): BlogIndex {
   const slugOf = new Map(categories.map((c) => [c.blogCategoryId, c.slug]));
   return {
     author: { text: author.text, imageUrl: author.imageUrl },
+    home: {
+      eyebrow: home?.eyebrow ?? '',
+      heading: home?.heading || DEFAULT_BLOG_HOME_HEADING,
+      text: home?.text ?? '',
+      imageUrl: home?.imageUrl ?? '',
+      icons: [...(home?.icons ?? [])],
+      // Readers get a category's address name; a button whose category is gone, or that has no words, is left out.
+      buttons: (home?.buttons ?? []).flatMap(({ label, destination, blogCategoryId, url }) => {
+        const categorySlug = destination === 'category' ? slugOf.get(blogCategoryId) : '';
+        if (!label || categorySlug === undefined) return [];
+        return [{ label, destination, categorySlug, url: destination === 'web' ? url : '' }];
+      }),
+    },
     categories: categories.map((c) => ({
       slug: c.slug,
       name: c.name,
@@ -453,7 +539,7 @@ function publishBlogCopies(env: ShopEnv, before?: PostRecord, after?: PostRecord
     const store = env.firestore();
     if (!store) return false;
     const at = stamp(env);
-    const writes: DocWrite[] = [{ kind: 'set', path: BLOG_INDEX_PATH, data: { data: JSON.stringify(blogIndex(readPosts(env), readCategories(env), env.timezone(), readAuthor(env))), publishedAt: at } }];
+    const writes: DocWrite[] = [{ kind: 'set', path: BLOG_INDEX_PATH, data: { data: JSON.stringify(blogIndex(readPosts(env), readCategories(env), env.timezone(), readAuthor(env), readHome(env))), publishedAt: at } }];
     if (after?.status === 'published') {
       const copy: PublicPost = { slug: after.slug, body: after.body, updatedAt: after.updatedAt };
       writes.push({ kind: 'set', path: blogPostPath(after.slug), data: { data: JSON.stringify(copy), publishedAt: at } });

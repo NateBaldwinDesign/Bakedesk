@@ -153,6 +153,7 @@ export function renderBlogPages(build: BlogBuild & { index: BlogIndex; bodies: R
       structuredData: blogData(shop, blogDescription),
       lastModified: newestChange(index.posts),
       place: { front: true },
+      ...(index.home.imageUrl ? { share: { ...shopShare, imageUrl: index.home.imageUrl } } : {}),
     }),
   ];
   for (const post of index.posts) {

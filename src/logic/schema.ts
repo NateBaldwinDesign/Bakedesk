@@ -216,6 +216,16 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     /** The About the author section under blog posts (BLOG-14); blank uses the Our story text and photo. */
     own('blog_author_text'),
     own('blog_author_image_file_id'),
+    /**
+     * The blog front page's hero (BLOG-20): eyebrow, heading (blank reads as "From the farm"), words, photo, icons as
+     * a comma list (blank is none) and up to two buttons as JSON `[{ label, destination, blogCategoryId, url }]`.
+     */
+    own('blog_home_eyebrow'),
+    own('blog_home_heading'),
+    own('blog_home_text'),
+    own('blog_home_image_file_id'),
+    own('blog_home_icons'),
+    own('blog_home_buttons_json', '[]'),
     own('drive_backups_id'),
     own('backup_last_at'),
     /** Google Calendar sync (CAL-01): on or off, `bakedesk` (its own calendar) or `main`, the calendar's ID and the last sync. */

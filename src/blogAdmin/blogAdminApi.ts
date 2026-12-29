@@ -1,7 +1,7 @@
 /** The blog admin's reads and saves, through the shop script (BLOG-05). */
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError } from '../api/client';
-import { blogListDataSchema, blogPhotoDataSchema, blogUpdateSiteDataSchema, type BlogHeadingStyle, type BlogListData } from '../logic/blogContracts';
+import { blogListDataSchema, blogPhotoDataSchema, blogUpdateSiteDataSchema, type BlogHeadingStyle, type BlogHomeDraft, type BlogListData } from '../logic/blogContracts';
 import type { HeroIconName } from '../logic/heroIcons';
 import { adminCall } from '../admin/auth/authApi';
 
@@ -54,6 +54,7 @@ export const saveCategory = (client: QueryClient, shopId: string, category: Cate
 /** The About the author words and photo under every post (BLOG-14). */
 export const saveAuthor = (client: QueryClient, shopId: string, author: { text: string; imageFileId: string }) =>
   change(client, shopId, 'blog.saveAuthor', author);
+export const saveHome = (client: QueryClient, shopId: string, home: BlogHomeDraft) => change(client, shopId, 'blog.saveHome', home);
 
 /** Saves a photo for inside a post and gives back its web address. */
 export const uploadPostPhoto = async (shopId: string, image: string) =>
@@ -81,6 +82,7 @@ export const blogAdminPaths = {
   categories: '/admin/categories',
   settings: '/admin/settings',
   author: '/admin/settings/author',
+  home: '/admin/settings/home',
   brand: '/admin/settings/brand',
   appearance: '/admin/settings/appearance',
 } as const;

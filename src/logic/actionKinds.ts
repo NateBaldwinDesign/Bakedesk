@@ -52,6 +52,7 @@ export const ADMIN_ACTION_KINDS: Readonly<Record<string, ActionKind>> = {
   'blog.savePost': 'change',
   'blog.saveCategory': 'change',
   'blog.saveAuthor': 'change',
+  'blog.saveHome': 'change',
   'blog.uploadCover': 'change',
   'blog.removeCover': 'change',
   'blog.uploadPhoto': 'change',

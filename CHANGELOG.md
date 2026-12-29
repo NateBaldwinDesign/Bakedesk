@@ -1,5 +1,13 @@
 # Changelog
 
+## Blog front page: its own top section (BLOG-20)
+
+- **New Home page screen** in the blog's **Settings**. It sets the top of your blog's front page: an **eyebrow** (a short script line), a **heading**, a few words of **content**, an optional **hero photo**, an optional arc of up to **3 icons** (like on category pages) and up to **two buttons**.
+- Each button has its words and where it goes: one of your **categories**, **See what's new** (your newest posts further down the page), **your shop**, or **a web address** (it must start with https://). The first button is filled, the second outlined. A button with no words isn't shown.
+- **The blog no longer borrows your shop's top section.** Until you fill this in, the blog's front page just says **From the farm**, with no photo, icons or buttons. Your shop's own top section hasn't changed.
+- Saving rebuilds the blog, like saving About the author.
+- **Update your shop script** to version 0.119.0 to use the Home page screen (paste the new script and redeploy, as in the setup guide). Until then, saving says the script needs updating.
+
 ## Blog front page: two sections (BLOG-19)
 
 - **The blog's front page now has two separate sections** under the hero: **Browse by topic** (your category cards, on a raised band with the "From the farm" heading above it) and **See what's new** (your 6 newest posts, on its own band below).

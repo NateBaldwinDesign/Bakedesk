@@ -53,7 +53,7 @@ describe('blog.* (BLOG-02)', () => {
     const { posts } = save({ title: 'Sourdough Starter, Day 1!', body: '<p>Flour and water.</p>' });
     expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({ slug: 'sourdough-starter-day-1', status: 'draft', publishedAt: '' });
-    expect(index()).toEqual({ author: { text: '', imageUrl: '' }, categories: expect.any(Array), posts: [] });
+    expect(index()).toEqual({ author: { text: '', imageUrl: '' }, home: expect.objectContaining({ heading: 'From the farm' }), categories: expect.any(Array), posts: [] });
     expect(copy('sourdough-starter-day-1')).toBeNull();
   });
 
@@ -276,6 +276,106 @@ describe('about the author (BLOG-14)', () => {
     const elsewhere = env.drive.saveImage(env.drive.createFolder('Private', null), 'secret.jpg', JPEG);
     expect(errorOf(call('blog.saveAuthor', { text: 'Hi', imageFileId: elsewhere }))).toMatchObject({ code: 'BAD_REQUEST' });
     expect(errorOf(call('blog.saveAuthor', { text: 'x'.repeat(1501), imageFileId: '' }))).toMatchObject({ code: 'BAD_REQUEST' });
+  });
+});
+
+describe('the blog front page hero (BLOG-20)', () => {
+  const JPEG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDA==';
+  const fileOf = (reply: ApiResponse) => {
+    if (!reply.ok) throw new Error(reply.error.message);
+    return (reply.data as { fileId: string }).fileId;
+  };
+  const home = { eyebrow: '', heading: 'From the farm', text: '', imageFileId: '', icons: [], buttons: [] };
+
+  it('starts with the default heading and nothing else, never the shop hero', async () => {
+    const { call, list } = await blog();
+    expect(call('settings.save', { values: { tagline: 'Shop tagline', hero_text: 'Shop words', hero_eyebrow: 'Shop eyebrow' } }).ok).toBe(true);
+    expect(list().home).toEqual({ eyebrow: '', heading: 'From the farm', text: '', imageFileId: '', imageUrl: '', icons: [], buttons: [] });
+  });
+
+  it('saves the words, photo, icons and buttons, publishes them with category address names, and rebuilds the site', async () => {
+    const { env, call, list, save, index } = await blog();
+    const [recipes] = list().categories;
+    save({ title: 'Pie', body: '<p>.</p>', status: 'published' });
+    const photo = fileOf(call('blog.uploadPhoto', { image: JPEG }));
+    const saved = list(
+      call('blog.saveHome', {
+        eyebrow: ' Welcome ',
+        heading: 'Notes from the farm',
+        text: 'Bread, hens and a garden.',
+        imageFileId: photo,
+        icons: ['wheat', 'egg', 'carrot'],
+        buttons: [
+          { label: 'Recipes', destination: 'category', blogCategoryId: recipes!.blogCategoryId, url: 'https://ignored.example.com' },
+          { label: 'Our hens', destination: 'web', url: 'https://example.com/hens' },
+        ],
+      }),
+    );
+    expect(saved.siteUpdate).toBeDefined();
+    expect(saved.home).toMatchObject({
+      eyebrow: 'Welcome',
+      heading: 'Notes from the farm',
+      imageFileId: photo,
+      icons: ['wheat', 'egg', 'carrot'],
+      buttons: [
+        { label: 'Recipes', destination: 'category', blogCategoryId: recipes!.blogCategoryId, url: '' },
+        { label: 'Our hens', destination: 'web', blogCategoryId: '', url: 'https://example.com/hens' },
+      ],
+    });
+    expect(index()!.home).toEqual({
+      eyebrow: 'Welcome',
+      heading: 'Notes from the farm',
+      text: 'Bread, hens and a garden.',
+      imageUrl: saved.home.imageUrl,
+      icons: ['wheat', 'egg', 'carrot'],
+      buttons: [
+        { label: 'Recipes', destination: 'category', categorySlug: recipes!.slug, url: '' },
+        { label: 'Our hens', destination: 'web', categorySlug: '', url: 'https://example.com/hens' },
+      ],
+    });
+
+    const cleared = list(call('blog.saveHome', home));
+    expect(cleared.home).toMatchObject({ imageUrl: '', icons: [], buttons: [] });
+    expect(env.files.get(photo)?.trashed).toBe(true);
+  });
+
+  it('keeps a formula-looking eyebrow as plain text', async () => {
+    const { env, call, list } = await blog();
+    list(call('blog.saveHome', { ...home, eyebrow: '=HYPERLINK("x")' }));
+    const row = env.tabs.readRows('Settings').find((r) => r.key === 'blog_home_eyebrow');
+    // Sheets keeps the apostrophe out of the value it gives back; it only stops the formula.
+    expect(String(row?.value)).toBe(`'=HYPERLINK("x")`);
+  });
+
+  it('refuses a bad payload, a missing category, a non-https address and a photo outside the Blog folder', async () => {
+    const { env, call } = await blog();
+    expect(errorOf(call('blog.saveHome', { ...home, heading: '' }))).toMatchObject({ code: 'BAD_REQUEST', message: expect.stringContaining('Add a heading.') });
+    expect(errorOf(call('blog.saveHome', 'nope'))).toMatchObject({ code: 'BAD_REQUEST' });
+    expect(errorOf(call('blog.saveHome', { ...home, buttons: [{ label: 'Go', destination: 'category', blogCategoryId: 'bcat-gone' }] }))).toMatchObject({
+      code: 'BAD_REQUEST',
+      message: 'That category is no longer there. Pick another one.',
+    });
+    for (const url of ['http://example.com', 'javascript:alert(1)']) {
+      expect(errorOf(call('blog.saveHome', { ...home, buttons: [{ label: 'Go', destination: 'web', url }] }))).toMatchObject({ code: 'BAD_REQUEST' });
+    }
+    const elsewhere = env.drive.saveImage(env.drive.createFolder('Private', null), 'secret.jpg', JPEG);
+    expect(errorOf(call('blog.saveHome', { ...home, imageFileId: elsewhere }))).toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  it('needs the baker to be signed in', async () => {
+    const { env } = await blog();
+    expect(errorOf(handleRequest(JSON.stringify({ action: 'blog.saveHome', payload: home }), env))).toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+
+  it('reads a hand-edited buttons cell that isn’t a list, or an http address in it, as no button', async () => {
+    const { env, call, list } = await blog();
+    list(call('blog.saveHome', home));
+    const rows = env.tabs.readRows('Settings');
+    const at = rows.findIndex((r) => r.key === 'blog_home_buttons_json');
+    env.tabs.updateCells('Settings', at, { value: 'not json' });
+    expect(list().home.buttons).toEqual([]);
+    env.tabs.updateCells('Settings', at, { value: JSON.stringify([{ label: 'Bad', destination: 'web', url: 'http://example.com' }]) });
+    expect(list().home.buttons).toEqual([]);
   });
 });
 

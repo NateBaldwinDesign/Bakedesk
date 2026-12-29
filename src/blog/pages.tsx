@@ -10,10 +10,10 @@ import type { BlogIndex, PostSummary } from '../logic/blogContracts';
 import type { StorefrontData } from '../logic/storefrontContracts';
 import { dayLabel, PostCard, postDay } from '../storefront/PostCard';
 import { Band } from '../storefront/Band';
-import { StoreHero } from '../storefront/StoreHero';
 import classes from '../storefront/Storefront.module.css';
 import { DEFAULT_SHOP_THEME } from '../theme/generated/defaultTheme';
 import blog from './Blog.module.css';
+import { BLOG_LATEST_ID, BlogHero } from './BlogHero';
 import { CategoryCard, CategoryHeading, categoryHref } from './categoryParts';
 import { CONTENTS_MIN_HEADINGS, DISCLOSURE_TEXT, postAuthor, relatedPosts, shareLinks, updatedDay, type PostHeading } from './postParts';
 
@@ -123,15 +123,15 @@ function SectionHead({ id, eyebrow, title }: { id: string; eyebrow?: string; tit
 
 /** The blog's front page: the shop's hero, a card for each category with posts, then the newest posts (BLOG-17). */
 export function BlogHome({ site, index }: { site: BlogSiteProps; index: BlogIndex }) {
-  const { data } = site;
   const categories = usedCategories(index);
+  const targets = { shopUrl: site.shopUrl, categorySlugs: categories.map((category) => category.slug), hasLatest: index.posts.length > 0 };
   return (
     <BlogPage site={site}>
-      <StoreHero shop={data.shop} ordering={data.ordering} facts={false} />
+      <BlogHero home={index.home} targets={targets} />
       {index.posts.length === 0 ? (
         <Band separator>
           <Stack gap="lg">
-            <Title order={2}>From the farm</Title>
+            <Title order={2}>Posts on the way</Title>
             <Text className={classes.readable}>Stories, recipes and homesteading notes are on their way. Check back soon.</Text>
           </Stack>
         </Band>
@@ -150,8 +150,8 @@ export function BlogHome({ site, index }: { site: BlogSiteProps; index: BlogInde
             </Band>
           )}
           <Band separator>
-            <Stack component="section" gap="md" aria-labelledby="blog-latest">
-              <SectionHead id="blog-latest" eyebrow={categories.length > 0 ? undefined : 'From the farm'} title="See what’s new" />
+            <Stack component="section" gap="md" aria-labelledby={BLOG_LATEST_ID}>
+              <SectionHead id={BLOG_LATEST_ID} eyebrow={categories.length > 0 ? undefined : 'From the farm'} title="See what’s new" />
               <PostGrid posts={index.posts.slice(0, LATEST_POST_COUNT)} />
             </Stack>
           </Band>

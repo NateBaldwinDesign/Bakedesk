@@ -5,11 +5,12 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { notifications } from '@mantine/notifications';
 import { renderWithProviders } from '../../tests/renderWithProviders';
 import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../tests/fakeShop';
-import type { BlogCategoryRecord, BlogListData, PostRecord } from '../logic/blogContracts';
+import { NO_BLOG_HOME, type BlogCategoryRecord, type BlogListData, type PostRecord } from '../logic/blogContracts';
 import { DEFAULT_HERO_ICONS } from '../logic/heroIcons';
 import { saveSessionToken } from '../admin/auth/session';
 import { AuthorScreen } from './AuthorScreen';
 import { CategoriesScreen } from './CategoriesScreen';
+import { HomeScreen } from './HomeScreen';
 import { PostEditorScreen } from './PostEditorScreen';
 import { PostsScreen } from './PostsScreen';
 
@@ -36,7 +37,7 @@ const category: BlogCategoryRecord = {
   blogCategoryId: 'c1', name: 'Recipes', slug: 'recipes', description: '', sort: 1, updatedAt: '2026-12-01T10:00:00.000Z',
   coverFileId: '', coverUrl: '', icons: [], headingStyle: 'page',
 };
-const blog = (posts: PostRecord[] = [post()], categories = [category]): BlogListData => ({ posts, categories, author: { text: '', imageFileId: '', imageUrl: '' } });
+const blog = (posts: PostRecord[] = [post()], categories = [category]): BlogListData => ({ posts, categories, author: { text: '', imageFileId: '', imageUrl: '' }, home: NO_BLOG_HOME });
 
 const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[1] = {}) =>
   renderWithProviders(
@@ -47,6 +48,7 @@ const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[
           <Route path="/admin/post" element={<PostEditorScreen />} />
           <Route path="/admin/categories" element={<CategoriesScreen />} />
           <Route path="/admin/settings/author" element={<AuthorScreen />} />
+          <Route path="/admin/settings/home" element={<HomeScreen />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -268,5 +270,98 @@ describe('Blog admin (BLOG-05)', () => {
     renderAt('/admin');
     await userEvent.click(await screen.findByRole('button', { name: 'Update the blog' }));
     expect(await screen.findByText(/Add your GitHub key/)).toHaveAttribute('role', 'alert');
+  });
+});
+
+describe('Home page settings (BLOG-20)', () => {
+  it.each(['light', 'dark'] as const)('saves the words, photo, icons and buttons, and rebuilds the blog (%s mode)', async (colorScheme) => {
+    const url = 'https://lh3.googleusercontent.com/d/h1';
+    const savedHome = {
+      eyebrow: 'Welcome',
+      heading: 'Notes from the farm',
+      text: 'Bread and hens.',
+      imageFileId: 'h1',
+      imageUrl: url,
+      icons: [...DEFAULT_HERO_ICONS],
+      buttons: [
+        { label: 'Recipes', destination: 'category' as const, blogCategoryId: 'c1', url: '' },
+        { label: 'Our hens', destination: 'web' as const, blogCategoryId: '', url: 'https://example.com/hens' },
+      ],
+    };
+    const shop = stubShop({
+      'blog.list': ok(blog()),
+      'blog.uploadPhoto': ok({ fileId: 'h1', url }),
+      'blog.saveHome': ok({ ...blog(), home: savedHome, siteUpdate: 'started' }),
+    });
+    renderAt('/admin/settings/home', { colorScheme, accent: '#2255aa' });
+    expect(await screen.findByRole('heading', { name: 'Home page' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Back to Settings' })[0]).toHaveAttribute('href', '/admin/settings');
+    expect(screen.getByRole('textbox', { name: 'Heading' })).toHaveValue('From the farm');
+    expect(screen.queryByRole('group', { name: 'Home page icons' })).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Eyebrow' }), 'Welcome');
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Heading' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Heading' }), 'Notes from the farm');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Content' }), 'Bread and hens.');
+    await userEvent.upload(document.querySelector('input[type="file"]') as HTMLInputElement, new File(['jpeg'], 'hero.jpg', { type: 'image/jpeg' }));
+    expect(await screen.findByRole('button', { name: 'Replace photo' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('switch', { name: /Show icons/ }));
+    expect(screen.getByRole('group', { name: 'Home page icons' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add button' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Button 1 words' }), 'Recipes');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Button 1 goes to' }), 'category:c1');
+    await userEvent.click(screen.getByRole('button', { name: 'Add button' }));
+    expect(screen.queryByRole('button', { name: 'Add button' })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Button 2 words' }), 'Our hens');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Button 2 goes to' }), 'web');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Button 2 web address' }), 'http://example.com/hens');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Use a full web address that starts with https://')).toBeInTheDocument();
+    expect(sentRequests(shop).some((request) => request.action === 'blog.saveHome')).toBe(false);
+
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Button 2 web address' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Button 2 web address' }), 'https://example.com/hens');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).find((request) => request.action === 'blog.saveHome')?.payload).toEqual({
+        eyebrow: 'Welcome',
+        heading: 'Notes from the farm',
+        text: 'Bread and hens.',
+        imageFileId: 'h1',
+        icons: [...DEFAULT_HERO_ICONS],
+        buttons: savedHome.buttons,
+      }),
+    );
+    expect(await screen.findByText(/^Home page saved\./)).toBeInTheDocument();
+  });
+
+  it('removes a button and shows the script’s reason when the Home page can’t be saved', async () => {
+    const home = { ...NO_BLOG_HOME, buttons: [{ label: 'Shop', destination: 'shop' as const, blogCategoryId: '', url: '' }] };
+    const shop = stubShop({ 'blog.list': ok({ ...blog(), home }), 'blog.saveHome': fail('BAD_REQUEST', 'That category is no longer there. Pick another one.') });
+    renderAt('/admin/settings/home');
+    expect(await screen.findByRole('textbox', { name: 'Button 1 words' })).toHaveValue('Shop');
+    expect(screen.getByRole('combobox', { name: 'Button 1 goes to' })).toHaveValue('shop');
+    await userEvent.click(screen.getByRole('button', { name: 'Remove button 1' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('That category is no longer there. Pick another one.')).toBeInTheDocument();
+    expect(sentRequests(shop).find((request) => request.action === 'blog.saveHome')?.payload).toMatchObject({ buttons: [] });
+  });
+
+  it('shows loading, then a way to try again when the Home page can’t load', async () => {
+    stubShop({ 'blog.list': fail('INTERNAL', 'Boom') });
+    renderAt('/admin/settings/home');
+    expect(screen.getByRole('status', { name: 'Loading Home page' })).toBeInTheDocument();
+    expect(await screen.findByText('Couldn’t load Home page', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Back to Settings' })[0]).toHaveAttribute('href', '/admin/settings');
+  });
+
+  it('can’t save while offline', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    stubShop({ 'blog.list': ok(blog()) });
+    renderAt('/admin/settings/home');
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Eyebrow' }), 'Hi');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 });

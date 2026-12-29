@@ -1,10 +1,11 @@
 import { SimpleGrid, Stack } from '@mantine/core';
-import { IconIdBadge2, IconPalette, IconUserCircle } from '@tabler/icons-react';
+import { IconHome, IconIdBadge2, IconPalette, IconUserCircle } from '@tabler/icons-react';
 import { ScreenPlaceholder } from '../components/ScreenPlaceholder';
 import { SettingsLinkCard, type SettingsLink } from '../components/SettingsLinkCard';
 import { blogAdminPaths } from './blogAdminApi';
 
 const SETTINGS_LINKS: readonly SettingsLink[] = [
+  { to: blogAdminPaths.home, title: 'Home page', description: 'The top of your blog’s front page and its buttons', Icon: IconHome },
   { to: blogAdminPaths.author, title: 'About the author', description: 'Your photo and the words under each post', Icon: IconUserCircle },
   { to: blogAdminPaths.brand, title: 'Brand', description: 'Logo, shop name, our story and contact', Icon: IconIdBadge2 },
   { to: blogAdminPaths.appearance, title: 'Appearance', description: 'Accent color and light or dark mode', Icon: IconPalette },

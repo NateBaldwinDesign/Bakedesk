@@ -67,16 +67,18 @@ describe('Blog admin navigation (BLOG-16)', () => {
     expect((await mainLinks())[1]).toHaveAttribute('aria-current', 'page');
   });
 
-  it.each(['light', 'dark'] as const)('has a Settings page with About the author, Brand and Appearance (%s)', async (colorScheme) => {
+  it.each(['light', 'dark'] as const)('has a Settings page with Home page, About the author, Brand and Appearance (%s)', async (colorScheme) => {
     renderBlogAdmin('/admin/settings', colorScheme);
     expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
     const cards = within(screen.getByRole('navigation', { name: 'Settings' }));
     expect(cards.getAllByRole('link').map((card) => card.getAttribute('href'))).toEqual([
+      '/admin/settings/home',
       '/admin/settings/author',
       '/admin/settings/brand',
       '/admin/settings/appearance',
     ]);
     expect(cards.getByRole('link', { name: 'About the author' })).toHaveAccessibleDescription(/under each post/);
+    expect(cards.getByRole('link', { name: 'Home page' })).toHaveAccessibleDescription(/front page/);
     expect(cards.getByRole('link', { name: 'Brand' })).toHaveAttribute('href', '/admin/settings/brand');
     expect((await mainLinks())[2]).toHaveAttribute('aria-current', 'page');
   });
