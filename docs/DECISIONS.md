@@ -2160,6 +2160,13 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Cost:** $0. No new packages, services or shop script change.
 - **Date:** 2026-12-29
 
+## D-245: One integrated menu on pages with sections (NAV-02)
+- **Context:** NAV-01 (D-241) put the Pages (Shop, Farmstand, Blog) in their own group ahead of the page's section jumps, with a divider in the bar, two underlines (the page you're on and the section on screen) and an On this page heading in the phone menu. The owner: "The existing items for the shop need to remain. ADDING items like 'Blog' and 'Farmstand' are fine but it needs to be integrated."
+- **Decision:** on a page with section jumps, `StoreHeader` and `NavDrawer` show one list (`nav` named Site): the sections first (Menu, About, Reviews, Contact...), then the other pages in the same style. The page you're on is left out (no Shop on the shop), a page with the same name as a section is left out, and pages carry no `aria-current`, so the only underline is the section on screen. No divider, no heading. The list sits in the bar from large screens (1200 px) and in the menu below that, as the jumps did. Pages without sections (the blog) keep D-241's Pages bar and categories menu. Supersedes D-241's "Where things sit" and "Current page" for pages with sections.
+- **Risk:** on tablet-size screens the Pages are now in the menu rather than the bar.
+- **Cost:** $0. No packages; no shop script change.
+- **Date:** 2026-12-29
+
 ## D-244: Our story on the blog, with an optional Full story link (BLOG-26)
 - **Context:** the owner: "This could be the 'our story' section from the storefront, and we could enhance it universally with a button to a future 'about us' page on annathanfarms.com for the fuller story."
 - **Decision:**

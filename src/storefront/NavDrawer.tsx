@@ -5,8 +5,8 @@ import { NavLinks, PageLinks, type NavLink } from './StoreHeader';
 import classes from './Storefront.module.css';
 
 /**
- * The site menu (NAV-01): the Pages (phones only; wider screens have them in the bar), any link groups such as the
- * blog's categories, and On this page (below large screens). A square-cornered panel from the side (SF-01, SF-08),
+ * The site menu (NAV-01). On a page with sections it is one list (NAV-02): the sections, then the other pages. On the
+ * blog: the Pages (phones only; wider screens have them in the bar) and the blog's categories. A square-cornered panel from the side (SF-01, SF-08),
  * loaded only when opened. Escape or the close button shuts it and puts focus back on the menu button.
  */
 export default function NavDrawer({
@@ -31,6 +31,16 @@ export default function NavDrawer({
   onPick: (id: string) => void;
 }) {
   const id = useId();
+  if (links.length > 0) {
+    return (
+      <Drawer opened onClose={onClose} position="right" size="75%" radius={0} title={name}>
+        <nav aria-label="Site">
+          <NavLinks links={links} current={current} onPick={onPick} vertical />
+          {pages.length > 0 && <PageLinks links={pages} onFollow={onFollow} vertical />}
+        </nav>
+      </Drawer>
+    );
+  }
   const pageNav = pages.length > 0 && (
     <nav aria-label="Pages" className={classes.menuPages}>
       <PageLinks links={pages} onFollow={onFollow} vertical />
@@ -48,14 +58,6 @@ export default function NavDrawer({
             <PageLinks links={group.links} onFollow={onFollow} vertical />
           </nav>
         ))}
-        {links.length > 0 && (
-          <nav aria-labelledby={`${id}-jumps`} className={classes.menuJumps}>
-            <Text id={`${id}-jumps`} className={classes.menuHeading}>
-              On this page
-            </Text>
-            <NavLinks links={links} current={current} onPick={onPick} vertical />
-          </nav>
-        )}
         {!pagesFirst && pageNav}
       </Stack>
     </Drawer>

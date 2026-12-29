@@ -71,9 +71,11 @@ export function PageLinks({
 /**
  * The site's sticky top bar: logo, shop name, the site menu (NAV-01) and the display switches (SF-04). The same header
  * is on the shop, drop pages, the landing page and the blog. Its shadow fades in once the page scrolls.
- * - **Pages** (Shop, Farmstand, Blog) sit in the bar from tablet size up, and at the top of the menu on phones.
- * - **On this page** jumps to the page's sections (SF-01): in the bar on large screens, in the menu below that.
- * - `groups` (the blog's categories) are always in the menu.
+ * - On a page with sections (the shop, drop pages, the farmstand, the landing page), the menu is one list (NAV-02): the
+ *   page's own sections first (Menu, About, Reviews, Contact), then the other pages (Farmstand, Blog). The page you're on
+ *   is left out, and only the section on screen is marked. In the bar on large screens, in the menu below that.
+ * - On a page without sections (the blog), the Pages (Shop, Farmstand, Blog) sit in the bar from tablet size up, and
+ *   `groups` (the blog's categories) are always in the menu.
  * The baker can hide the shop name when the logo already spells it out (SF-HEADER-01); the logo then carries the name.
  */
 export function StoreHeader({
@@ -106,6 +108,12 @@ export function StoreHeader({
   const current = spy.initialized ? spy.data[spy.active]?.id : undefined;
   const shownGroups = groups.filter((group) => group.links.length > 0);
   const hasJumps = links.length > 0;
+  // With sections, the sections show where you are: drop the page you're on and any second "you are here" mark.
+  const otherPages = hasJumps
+    ? pages
+        .filter((page) => page.current !== 'page' && !links.some((link) => link.label === page.label))
+        .map((page): MenuLink => ({ label: page.label, href: page.href, internal: page.internal }))
+    : pages;
   const hasMenu = hasJumps || shownGroups.length > 0 || pages.length > 0;
   const [scroll] = useWindowScroll();
   const follow = onFollow
@@ -127,15 +135,17 @@ export function StoreHeader({
           <ShopBrand name={name} look={look} />
         )}
         <Group gap="xs" wrap="nowrap" flex="none">
-          {pages.length > 0 && (
-            <nav aria-label="Pages" className={classes.pagesBar}>
-              <PageLinks links={pages} onFollow={follow} />
-            </nav>
-          )}
-          {hasJumps && (
-            <nav aria-label="On this page" className={classes.navBar}>
+          {hasJumps ? (
+            <nav aria-label="Site" className={classes.navBar}>
               <NavLinks links={links} current={current} onPick={jumpTo} />
+              {otherPages.length > 0 && <PageLinks links={otherPages} onFollow={follow} />}
             </nav>
+          ) : (
+            pages.length > 0 && (
+              <nav aria-label="Pages" className={classes.pagesBar}>
+                <PageLinks links={pages} onFollow={follow} />
+              </nav>
+            )
           )}
           {actions}
           <DisplayToggles />
@@ -157,7 +167,7 @@ export function StoreHeader({
           <NavDrawer
             name={name}
             links={links}
-            pages={pages}
+            pages={otherPages}
             groups={shownGroups}
             pagesFirst={pagesFirst}
             current={current}

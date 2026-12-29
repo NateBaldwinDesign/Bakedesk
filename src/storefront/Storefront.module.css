@@ -811,13 +811,12 @@
 }
 
 @media (min-width: $mantine-breakpoint-lg) {
+  /* One list: the page's sections, then the other pages, with nothing between them (NAV-02). */
   .navBar {
-    display: block;
-    padding-inline-start: var(--mantine-spacing-xs);
-    border-inline-start: 1px solid var(--bd-color-border);
+    display: flex;
+    gap: var(--mantine-spacing-md);
   }
 
-  .menuJumps,
   .menuButton:not([data-groups]) {
     display: none;
   }

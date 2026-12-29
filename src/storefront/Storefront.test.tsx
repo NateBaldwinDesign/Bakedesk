@@ -72,6 +72,7 @@ const emptyShop = (): StorefrontData => ({
     coverUrl: '',
     aboutText: '',
     aboutImageUrl: '',
+    aboutLinkUrl: '',
     policiesText: '',
     contactEmail: '',
     contactPhone: '',
@@ -244,7 +245,7 @@ describe('Storefront (P5-T01)', () => {
     expect(screen.queryByText('(555) 123-4567')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Instagram' })).toHaveAttribute('rel', 'noopener noreferrer');
     expect(screen.getByRole('contentinfo')).toHaveTextContent(`© ${new Date().getFullYear()} Crumb & Co`);
-    expect(within(screen.getByRole('navigation', { name: 'On this page' })).getAllByRole('button').map((b) => b.textContent)).toEqual([
+    expect(within(screen.getByRole('navigation', { name: 'Site' })).getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Featured items',
       'Menu',
       'About',
@@ -461,7 +462,7 @@ describe('Storefront (P5-T01)', () => {
     show(emptyShop(), { colorScheme: 'dark' });
     expect(await screen.findByText('The menu is being baked. Check back soon.')).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Menu', 'Have something special in mind?']);
-    expect(screen.queryByRole('navigation', { name: 'On this page' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Site' })).not.toBeInTheDocument();
   });
 
   it.each([
@@ -476,7 +477,7 @@ describe('Storefront (P5-T01)', () => {
     expect(within(header!).getByText('Crumb & Co')).toBeInTheDocument();
     expect(within(header!).queryByRole('heading')).not.toBeInTheDocument();
     expect(header?.querySelector('img[src="https://example.com/logo.png"]')).not.toBeNull();
-    expect(within(header!).getByRole('navigation', { name: 'On this page' })).toBeInTheDocument();
+    expect(within(header!).getByRole('navigation', { name: 'Site' })).toBeInTheDocument();
     expect(within(header!).getByRole('button', { name: 'Open menu' })).toBeInTheDocument();
     expect(header?.contains(screen.getByText('Small-batch bakes'))).toBe(false);
     expect(container.querySelectorAll('header')).toHaveLength(1);
@@ -485,7 +486,7 @@ describe('Storefront (P5-T01)', () => {
   it('jumps to a section from a header link', async () => {
     const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
     show(fullShop());
-    const nav = await screen.findByRole('navigation', { name: 'On this page' });
+    const nav = await screen.findByRole('navigation', { name: 'Site' });
     await userEvent.click(within(nav).getByRole('button', { name: 'Featured items' }));
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
     expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole('region', { name: 'Featured items' }));
@@ -506,7 +507,7 @@ describe('Storefront (P5-T01)', () => {
   it('leaves Featured items out of the links when nothing is featured', async () => {
     const data = fullShop();
     show({ ...data, goods: data.goods.map((g) => ({ ...g, featured: false })) });
-    const nav = await screen.findByRole('navigation', { name: 'On this page' });
+    const nav = await screen.findByRole('navigation', { name: 'Site' });
     expect(within(nav).queryByRole('button', { name: 'Featured items' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Featured items' })).not.toBeInTheDocument();
   });
@@ -1811,7 +1812,7 @@ describe('Farmstand on the storefront (FS-03)', () => {
   it('jumps to the farmstand from its header link, between Menu and About', async () => {
     const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
     show(standShop());
-    const nav = await screen.findByRole('navigation', { name: 'On this page' });
+    const nav = await screen.findByRole('navigation', { name: 'Site' });
     const labels = within(nav).getAllByRole('button').map((b) => b.textContent);
     expect(labels.slice(labels.indexOf('Menu'), labels.indexOf('Menu') + 3)).toEqual(['Menu', 'Farmstand', 'About']);
     await userEvent.click(within(nav).getByRole('button', { name: 'Farmstand' }));
@@ -1869,7 +1870,7 @@ describe('Farmstand on the storefront (FS-03)', () => {
 
   it('leaves the farmstand, its link and its icon out when the shop sends none', async () => {
     const { container } = show(fullShop());
-    const nav = await screen.findByRole('navigation', { name: 'On this page' });
+    const nav = await screen.findByRole('navigation', { name: 'Site' });
     expect(within(nav).queryByRole('button', { name: 'Farmstand' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Farmstand' })).toBeNull();
     expect(container.querySelector('[data-decor="farmstand"]')).toBeNull();
@@ -1888,7 +1889,7 @@ describe('Farmstand on the storefront (FS-03)', () => {
     expect(banner).toHaveTextContent('Farmstand is currently open!');
     expect(within(banner).queryByRole('button')).toBeNull();
     expect(within(banner).queryByRole('link')).toBeNull();
-    const nav = await screen.findByRole('navigation', { name: 'On this page' });
+    const nav = await screen.findByRole('navigation', { name: 'Site' });
     expect(within(nav).queryByRole('button', { name: 'Farmstand' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Farmstand' })).toBeNull();
     expect(container.querySelector('[data-decor="farmstand"]')).toBeNull();
@@ -1900,7 +1901,7 @@ describe('Farmstand on the storefront (FS-03)', () => {
     show(data, { colorScheme, accent: '#2255AA' });
     await screen.findByText('Pecan pie');
     expect(screen.queryByRole('region', { name: 'Farmstand' })).toBeNull();
-    const nav = await screen.findByRole('navigation', { name: 'On this page' });
+    const nav = await screen.findByRole('navigation', { name: 'Site' });
     expect(within(nav).queryByRole('button', { name: 'Farmstand' })).toBeNull();
     const banner = screen.getByRole('status', { name: 'Farmstand' });
     await userEvent.click(within(banner).getByRole('link', { name: 'Farmstand is currently open!' }));
@@ -2021,7 +2022,7 @@ describe('Visible sections (VIS-01)', () => {
   };
   const headings = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
   const jumpLabels = async () =>
-    within(await screen.findByRole('navigation', { name: 'On this page' }))
+    within(await screen.findByRole('navigation', { name: 'Site' }))
       .getAllByRole('button')
       .map((b) => b.textContent);
 
@@ -2228,38 +2229,46 @@ describe('Site menu (NAV-01)', () => {
     }
     return data;
   };
+  const siteNav = () => screen.findByRole('navigation', { name: 'Site' });
   const pageLinks = async () => {
-    const links = within(await screen.findByRole('navigation', { name: 'Pages' })).getAllByRole('link');
+    const links = within(await siteNav()).getAllByRole('link');
     return links.map((link) => [link.textContent, link.getAttribute('href'), link.getAttribute('aria-current')]);
   };
+  const navOrder = async () =>
+    within(await siteNav())
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
 
   it.each([
     ['light', undefined],
     ['dark', '#2255AA'],
-  ] as const)('shows Shop and Blog, without Farmstand, while no drop is open (%s mode)', async (colorScheme, accent) => {
+  ] as const)('lists the shop sections, then Blog, without Shop or Farmstand, while no drop is open (%s mode)', async (colorScheme, accent) => {
     show(menuShop('upcoming'), { colorScheme, accent });
-    expect(await pageLinks()).toEqual([
-      ['Shop', '/', 'page'],
-      ['Blog', BLOG, null],
-    ]);
+    expect(await pageLinks()).toEqual([['Blog', BLOG, null]]);
+    expect((await navOrder()).at(-1)).toBe('Blog');
+    expect(screen.queryByRole('navigation', { name: 'Pages' })).toBeNull();
   });
 
-  it.each(['light', 'dark'] as const)('adds Farmstand while a drop is open, on the home page and the drop page (%s mode)', async (colorScheme) => {
+  it.each(['light', 'dark'] as const)('adds Farmstand after the shop sections while a drop is open (%s mode)', async (colorScheme) => {
     show(menuShop('open'), { colorScheme });
     expect(await pageLinks()).toEqual([
-      ['Shop', '/', 'page'],
       ['Farmstand', '/farmstand', null],
       ['Blog', BLOG, null],
     ]);
+    const order = await navOrder();
+    expect(order.slice(-2)).toEqual(['Farmstand', 'Blog']);
+    expect(order[0]).not.toBe('Farmstand');
   });
 
-  it('gives the open drop’s own page the same menu, with Shop marked as the part of the site you’re in', async () => {
+  it('underlines only the section in view, never a page (NAV-02)', async () => {
     show(menuShop('open'), {}, {}, '/drops/holiday-pies-2026');
     expect(await pageLinks()).toEqual([
-      ['Shop', '/', 'true'],
+      ['Shop', '/', null],
       ['Farmstand', '/farmstand', null],
       ['Blog', BLOG, null],
     ]);
+    const marked = within(await siteNav()).queryAllByRole('link').filter((link) => link.hasAttribute('aria-current'));
+    expect(marked).toEqual([]);
   });
 
   it('gives an ended drop’s page the menu and its own jumps (it had none)', async () => {
@@ -2270,23 +2279,22 @@ describe('Site menu (NAV-01)', () => {
       ['Shop', '/', null],
       ['Blog', BLOG, null],
     ]);
-    expect(within(screen.getByRole('navigation', { name: 'On this page' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Menu', 'Contact']);
+    expect(within(screen.getByRole('navigation', { name: 'Site' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Menu', 'Contact']);
   });
 
-  it('marks Farmstand on the farmstand page, and opens Shop from there without leaving the app', async () => {
+  it('leaves Farmstand out on the farmstand page, and opens Shop from there without leaving the app', async () => {
     show(menuShop('open'), {}, {}, '/farmstand');
     expect(await pageLinks()).toEqual([
       ['Shop', '/', null],
-      ['Farmstand', '/farmstand', 'page'],
       ['Blog', BLOG, null],
     ]);
-    expect(within(screen.getByRole('navigation', { name: 'On this page' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Farmstand', 'Contact']);
-    await userEvent.click(within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('link', { name: 'Shop' }));
+    expect(within(screen.getByRole('navigation', { name: 'Site' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Farmstand', 'Contact']);
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Site' })).getByRole('link', { name: 'Shop' }));
     expect(await screen.findByRole('link', { name: /Pecan pie/ })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Farmstand' })).toBeNull();
   });
 
-  it.each(['light', 'dark'] as const)('shows Shop and Blog on the landing page, with its own jumps (%s mode)', async (colorScheme) => {
+  it.each(['light', 'dark'] as const)('shows the landing page jumps, then Shop and Blog (%s mode)', async (colorScheme) => {
     const data = menuShop();
     data.blogLatest = [{ slug: 'pie-crust', title: 'Pie crust', excerpt: '', coverUrl: '', coverAlt: '', publishedOn: '' }];
     show(data, { colorScheme }, {}, '/on-landing-host');
@@ -2294,25 +2302,21 @@ describe('Site menu (NAV-01)', () => {
       ['Shop', 'https://shop.example.com/', null],
       ['Blog', '/blog/', null],
     ]);
-    expect(within(screen.getByRole('navigation', { name: 'On this page' })).getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Menu',
-      'From the blog',
-      'About',
-      'Contact',
-    ]);
+    expect(await navOrder()).toEqual(['Menu', 'From the blog', 'About', 'Contact', 'Shop', 'Blog']);
   });
 
-  it.each(['light', 'dark'] as const)('opens the menu with the pages first, then On this page, and closes with Escape (%s mode)', async (colorScheme) => {
+  it.each(['light', 'dark'] as const)('opens the menu as one list, with no On this page heading, and closes with Escape (%s mode)', async (colorScheme) => {
     show(menuShop('open'), { colorScheme, accent: '#2255AA' });
     const button = await screen.findByRole('button', { name: 'Open menu' });
     await userEvent.click(button);
     expect(button).toHaveAttribute('aria-expanded', 'true');
     const drawer = await screen.findByRole('dialog', { name: 'Crumb & Co' });
     const navs = within(drawer).getAllByRole('navigation');
-    expect(navs.map((nav) => nav.getAttribute('aria-label') ?? nav.textContent?.slice(0, 12))).toEqual(['Pages', 'On this page']);
-    expect(within(navs[0]!).getAllByRole('link').map((link) => link.textContent)).toEqual(['Shop', 'Farmstand', 'Blog']);
-    expect(within(navs[0]!).getByRole('link', { name: 'Shop' })).toHaveAttribute('aria-current', 'page');
-    expect(within(navs[1]!).getAllByRole('button').map((b) => b.textContent)).toContain('Menu');
+    expect(navs.map((nav) => nav.getAttribute('aria-label'))).toEqual(['Site']);
+    expect(within(drawer).queryByText('On this page')).toBeNull();
+    const items = within(navs[0]!).getAllByRole('listitem').map((item) => item.textContent);
+    expect(items[0]).toBe('Menu');
+    expect(items.slice(-2)).toEqual(['Farmstand', 'Blog']);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'Open menu' })).toHaveAttribute('aria-expanded', 'false');

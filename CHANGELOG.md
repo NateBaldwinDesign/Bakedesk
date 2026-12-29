@@ -1,5 +1,12 @@
 # Changelog
 
+## The shop's menu is one list again (NAV-02)
+
+- **Your shop's menu is back to Menu, About, Reviews, Contact**, with **Farmstand** (while a drop is open) and **Blog** added at the end in the same style. No divider, no second underline: only the section you're looking at is underlined.
+- **On phones, the menu is one list** with no "On this page" heading: the page's sections, then Farmstand and Blog.
+- The same goes for drop pages, the farmstand page and the landing page (they list Shop instead, since you're not on it). The blog's menu is unchanged.
+- No shop script update needed.
+
 ## Our story on the blog, and a Full story link (BLOG-26)
 
 - **Our story now shows on the blog's front page**, at the end after Latest posts. It's the same words and photo as the About section of your shop, so you only write it once. It's hidden while Our story is blank.

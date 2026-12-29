@@ -86,6 +86,7 @@ const shop = (changes: Partial<StorefrontData['ordering']> = {}, paused = false)
     coverUrl: '',
     aboutText: '',
     aboutImageUrl: '',
+    aboutLinkUrl: '',
     policiesText: '',
     contactEmail: '',
     contactPhone: '',
