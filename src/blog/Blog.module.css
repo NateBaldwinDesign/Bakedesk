@@ -233,17 +233,28 @@
 /* The recipe card (BLOG-24): set apart from the story with a raised surface and an accent edge. */
 .recipeCard {
   scroll-margin-top: calc(var(--app-shell-header-offset, 4rem) + var(--mantine-spacing-md));
-  padding: var(--mantine-spacing-lg);
-  border: 1px solid var(--bd-color-border);
-  border-top: 4px solid var(--bd-color-accent);
+  border: 1px solid color-mix(in srgb, var(--bd-color-border) 55%, transparent);
   border-radius: var(--mantine-radius-lg);
   background-color: var(--bd-color-surface-raised);
+  overflow: hidden;
   overflow-wrap: anywhere;
 }
 
+/* The good's photo sits flush with the card's top edge: no padding above it (RECIPE-PHOTO-01). */
+.recipePhoto {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+
+.recipeBody {
+  padding: var(--mantine-spacing-xl);
+}
+
 @media (min-width: 48em) {
-  .recipeCard {
-    padding: var(--mantine-spacing-xl);
+  .recipeBody {
+    padding: calc(var(--mantine-spacing-xl) * 1.75);
   }
 }
 

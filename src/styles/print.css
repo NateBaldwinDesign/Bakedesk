@@ -184,4 +184,13 @@
   [data-print-recipe] {
     display: none !important;
   }
+
+  /* The photo stays on screen only: a printed recipe is just the words, and saves ink. */
+  html[data-print='recipe'] [data-recipe-photo] {
+    display: none !important;
+  }
+
+  html[data-print='recipe'] [data-recipe-card] > * {
+    padding: 0;
+  }
 }

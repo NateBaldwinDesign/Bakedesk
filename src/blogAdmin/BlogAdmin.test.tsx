@@ -377,6 +377,7 @@ describe('Recipe cards from goods (RECIPE-LINK-01)', () => {
   const card = {
     name: 'Sourdough', description: 'Our country loaf.', yield: '2 loaves', prepMinutes: 30, cookMinutes: 45,
     ingredients: [{ heading: '', items: ['1,000 g Flour'] }], steps: [{ heading: 'Bake', items: ['Mix.', 'Bake.'] }], notes: ['Keeps 3 days.'],
+    imageUrl: 'https://example.com/loaf.jpg',
   };
   const goods = {
     goods: [
@@ -404,6 +405,7 @@ describe('Recipe cards from goods (RECIPE-LINK-01)', () => {
     expect(preview).toHaveTextContent('Makes 2 loaves · Prep 30 min · Bake 45 min');
     expect(preview).toHaveTextContent('1,000 g Flour');
     expect(preview).toHaveTextContent('Keeps 3 days.');
+    expect(within(preview).getByRole('img', { name: 'Sourdough photo' })).toHaveAttribute('src', 'https://example.com/loaf.jpg');
     expect(screen.queryByRole('textbox', { name: 'Recipe name' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Edit in Goods' })).toHaveAttribute('href', expect.stringMatching(/\/admin\/good\?id=g1&tab=recipe$/));
 

@@ -63,7 +63,7 @@ describe('parsePostBody', () => {
 
 describe('parsePostRecipe (BLOG-24)', () => {
   it("returns the post's recipe card, or null for an older post without one", () => {
-    const recipe = { name: 'Pie', description: '', yield: '', prepMinutes: null, cookMinutes: null, ingredients: [{ heading: '', items: ['Flour'] }], steps: [{ heading: '', items: ['Bake.'] }], notes: [] };
+    const recipe = { name: 'Pie', description: '', yield: '', prepMinutes: null, cookMinutes: null, ingredients: [{ heading: '', items: ['Flour'] }], steps: [{ heading: '', items: ['Bake.'] }], notes: [], imageUrl: '' };
     const withRecipe = copy(JSON.stringify({ slug: 'pie', body: '<p>Hi</p>', updatedAt: '2026-12-28T00:00:00Z', recipe }));
     expect(parsePostRecipe(withRecipe, 'pie')).toEqual(recipe);
     expect(parsePostRecipe(withRecipe, 'other')).toBeNull();
@@ -716,6 +716,7 @@ describe('renderBlogPages: recipe cards (BLOG-24)', () => {
       { heading: 'Bake', items: ['Bake 50 minutes.'] },
     ],
     notes: ['Keeps 3 days.'],
+    imageUrl: 'https://example.com/pie-photo.jpg',
   };
   const index: BlogIndex = {
     author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, ads: { on: true, publisherId: 'ca-pub-1234567890123456', slotId: '9876543210' },
@@ -774,6 +775,11 @@ describe('renderBlogPages: recipe cards (BLOG-24)', () => {
       recipeCategory: 'Recipes',
       recipeIngredient: ['2 cups flour'],
     });
+  });
+
+  it('puts the good’s photo at the very top of the card, kept off the printed recipe (RECIPE-PHOTO-01)', () => {
+    const card = page('pie').split('data-recipe-card=""')[1]!;
+    expect(card).toMatch(/^[^<]*><img src="https:\/\/example\.com\/pie-photo\.jpg" alt=""[^>]*data-recipe-photo=""/);
   });
 
   it('leaves a post without a recipe as it was', () => {

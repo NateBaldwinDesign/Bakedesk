@@ -116,9 +116,13 @@ export function postData(shop: ShopFacts, post: PostSummary, url: string, catego
   return [article, breadcrumbs(trail)];
 }
 
+const recipeImages = (recipe: PostRecipe, post: PostSummary) =>
+  [...new Set([recipe.imageUrl, post.coverUrl])].filter((url) => isWebAddress(url));
+
 /**
  * A post's recipe card as a schema.org Recipe (BLOG-24, D-250), so search engines can show it as a recipe. The
- * picture is the post's cover; the steps are HowToSteps, in HowToSections when the baker gave them headings.
+ * pictures are the good's photo, then the post's cover; the steps are HowToSteps, in HowToSections when the baker gave
+ * them headings.
  */
 export function recipeData(shop: ShopFacts, post: PostSummary, recipe: PostRecipe, url: string, category?: { name: string }) {
   const total = totalMinutes(recipe);
@@ -129,7 +133,7 @@ export function recipeData(shop: ShopFacts, post: PostSummary, recipe: PostRecip
     '@type': 'Recipe',
     name: recipe.name,
     url: `${url}#recipe`,
-    ...(isWebAddress(post.coverUrl) ? { image: [post.coverUrl] } : {}),
+    ...(recipeImages(recipe, post).length > 0 ? { image: recipeImages(recipe, post) } : {}),
     ...(recipe.description || post.excerpt ? { description: recipe.description || post.excerpt } : {}),
     author: organization(shop.name, shop.aboutUrl ?? shop.siteOrigin, ''),
     ...(validTime(post.publishedAt) ? { datePublished: post.publishedAt } : {}),

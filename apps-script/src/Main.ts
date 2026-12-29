@@ -75,7 +75,7 @@ import { checkConflict } from './Conflicts';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.124.0';
+export const SCRIPT_VERSION = '0.125.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -189,10 +189,10 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'goods.reorder': (payload, env) => reorderGoods(payload, env),
   'goods.setFeatured': (payload, env) => setGoodFeatured(payload, env),
   'goods.bulkUpdate': (payload, env) => withRecipeSiteUpdate(env, () => bulkUpdateGoods(payload, env)),
-  'goods.uploadImage': (payload, env) => uploadGoodImage(payload, env),
-  'goods.addImage': (payload, env) => addGoodImage(payload, env),
-  'goods.removeImage': (payload, env) => removeGoodImage(payload, env),
-  'goods.reorderImages': (payload, env) => reorderGoodImages(payload, env),
+  'goods.uploadImage': (payload, env) => withRecipeSiteUpdate(env, () => uploadGoodImage(payload, env)),
+  'goods.addImage': (payload, env) => withRecipeSiteUpdate(env, () => addGoodImage(payload, env)),
+  'goods.removeImage': (payload, env) => withRecipeSiteUpdate(env, () => removeGoodImage(payload, env)),
+  'goods.reorderImages': (payload, env) => withRecipeSiteUpdate(env, () => reorderGoodImages(payload, env)),
   'goods.saveIngredients': (payload, env) => withRecipeSiteUpdate(env, () => saveIngredients(payload, env)),
   'goods.renameIngredient': (payload, env) => withRecipeSiteUpdate(env, () => renameIngredient(payload, env)),
   'goods.saveBox': (payload, env) => saveBox(payload, env),

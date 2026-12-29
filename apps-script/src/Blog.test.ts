@@ -868,6 +868,7 @@ describe('recipe cards from goods (RECIPE-LINK-01)', () => {
       { heading: 'Bake', items: ['Bake 45 minutes.'] },
     ],
     notes: ['-Keeps 3 days'],
+    imageUrl: '',
   };
 
   it('tells the admin it can link a good’s recipe', async () => {
@@ -930,6 +931,18 @@ describe('recipe cards from goods (RECIPE-LINK-01)', () => {
     call('goods.saveIngredients', { goodId: sourdough, yieldQty: 1, yieldUnit: 'loaf', prepMinutes: 20, ingredients: [{ ingredient: 'Flour', qty: 500, unit: 'g' }] });
     expect(copy('our-loaf')!.recipe).toMatchObject({ yield: '1 loaf', prepMinutes: 20, cookMinutes: 45, ingredients: [{ heading: '', items: ['500 g Flour'] }] });
     expect(deploys()).toBe(before + 2);
+  });
+
+  it('shows the good’s main photo on the card and refreshes it when the photo changes (RECIPE-PHOTO-01)', async () => {
+    const { call, save, copy, deploys, sourdough } = await recipeShop();
+    save({ title: 'Our loaf', body: '<p>Bread.</p>', status: 'published', recipeGoodId: sourdough });
+    expect(copy('our-loaf')!.recipe!.imageUrl).toBe('');
+    const before = deploys();
+
+    const reply = call('goods.addImage', { goodId: sourdough, image: '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDA==' });
+    expect(reply.ok && reply.data).toMatchObject({ siteUpdate: 'started' });
+    expect(copy('our-loaf')!.recipe!.imageUrl).toMatch(/^https:\/\//);
+    expect(deploys()).toBe(before + 1);
   });
 
   it('leaves the blog alone when a save doesn’t change a published card', async () => {

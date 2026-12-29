@@ -2242,3 +2242,11 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Times:** prep and bake minutes move to the good's recipe (Goods columns `prep_minutes`, `bake_minutes`; whole minutes up to a week, checked by the script). Bake time is the card's cook time in the search data. So that the baker needn't run setup, these two columns are "self-added" (`SELF_ADDED_COLUMNS`): Check for updates doesn't ask for setup when they're missing, reads treat them as blank, and the first recipe save that sets one adds them. Setup still adds them.
 - **Old data:** `recipe_json` is no longer read or written; it stays in the Sheet (never delete columns). A post that had a typed card shows none until a good is picked. `blog.recipeSources`, `blog.recipeFromGood` and their contracts are removed; `blog.recipeGoods` (admin-only, read) lists the goods for the picker with the card each would show.
 - **Older scripts:** `blog.list` says `recipeLinks: true` from 0.124.0. Without it the editor hides the picker and never sends `recipeGoodId`. Older scripts ignore the times the shop admin sends.
+
+## D-253: A post's recipe card shows the linked good's main photo, not on paper (RECIPE-PHOTO-01)
+- **Why:** the owner: "Our recipe card needs to have the image of the good at the top", with more padding and softer borders.
+- **Decision:** the shop script adds `imageUrl` to the public card: the good's first photo (the same public link the storefront shows), only if it's a valid https link, else blank. Older public copies without it read as blank. The blog card shows it flush at the top (3:2, cropped to fit); the blog admin's preview shows it too.
+- **Keeping up:** the photo actions (`goods.uploadImage`, `goods.addImage`, `goods.removeImage`, `goods.reorderImages`) now also go through `withRecipeSiteUpdate`, so changing or reordering a good's photos refreshes linked posts.
+- **Search:** the Recipe structured data lists the good's photo first, then the post cover, each once.
+- **Print:** Print recipe leaves the photo off to save ink; prints stay black on white.
+- **Look:** the card has more padding (xl, more on wide screens), a thinner, softer border (`--bd-color-border` mixed at 55%) and no accent stripe on top.

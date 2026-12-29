@@ -1,5 +1,13 @@
 # Changelog
 
+## Blog recipe cards show the good's photo (RECIPE-PHOTO-01)
+
+- **The recipe card now opens with the good's main photo** (its first photo in Goods), edge to edge at the top. The post editor's card preview shows it too.
+- **Change or reorder a good's photos in Goods and linked posts update by themselves**, within a few minutes.
+- **The card is roomier**, with a thinner, softer border and no colored stripe on top.
+- **Print recipe leaves the photo off** to save ink.
+- **Update the shop script to 0.125.0** (it includes 0.124.0).
+
 ## Blog recipe cards now come from your goods (RECIPE-LINK-01)
 
 - **A post's recipe card now comes straight from one of your goods.** In the blog admin's post editor, under **Recipe card**, pick the good in **Recipe** (or None). Below it you see the card exactly as readers will, read-only, with **Edit in Goods** to change the recipe in the shop admin. Nothing to type twice.

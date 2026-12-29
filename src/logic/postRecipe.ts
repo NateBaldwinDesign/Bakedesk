@@ -37,6 +37,8 @@ export const postRecipeSchema = z.object({
   ingredients: z.array(recipeGroupSchema),
   steps: z.array(recipeGroupSchema),
   notes: z.array(z.string()),
+  /** The good's main photo, shown at the top of the card (RECIPE-PHOTO-01); blank when it has none. Older copies have none. */
+  imageUrl: z.string().default(''),
 });
 export type PostRecipe = z.infer<typeof postRecipeSchema>;
 
@@ -107,6 +109,8 @@ export interface GoodRecipe {
   method: string;
   notes: string;
   ingredients: RecipeLine[];
+  /** The good's main photo, already checked as a public https link; blank when it has none. */
+  imageUrl: string;
 }
 
 /**
@@ -132,5 +136,6 @@ export function recipeCardFromGood(good: GoodRecipe): PostRecipe | null {
       .filter(Boolean)
       .slice(0, RECIPE_LIMITS.notes)
       .map((note) => clip(note, RECIPE_LIMITS.note)),
+    imageUrl: /^https:\/\/\S+$/.test(good.imageUrl.trim()) ? good.imageUrl.trim() : '',
   };
 }

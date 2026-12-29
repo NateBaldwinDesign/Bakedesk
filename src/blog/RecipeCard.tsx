@@ -68,7 +68,8 @@ function RecipeGroups({ title, groups, ordered }: { title: string; groups: reado
 export function RecipeCard({ recipe }: { recipe: PostRecipe }) {
   return (
     <Box component="section" id={RECIPE_CARD_ID} data-recipe-card="" aria-labelledby="recipe-title" className={blog.recipeCard}>
-      <Stack gap="lg">
+      {recipe.imageUrl && <img src={recipe.imageUrl} alt="" loading="lazy" className={blog.recipePhoto} data-recipe-photo="" />}
+      <Stack gap="lg" className={blog.recipeBody}>
         <Stack gap="xs">
           <Text className={classes.eyebrow}>Recipe</Text>
           <Title order={2} id="recipe-title" className={classes.wrap}>

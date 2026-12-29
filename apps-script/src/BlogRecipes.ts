@@ -1,16 +1,21 @@
 /**
  * A blog post's recipe card comes from a good (RECIPE-LINK-01, D-252): the post links the good, and the card is built
  * from the good's recipe each time the public copy is written. Only words a reader should see go into the card: the
- * name, description, yield, prep and bake times, ingredient rows, method and notes. Never costs, private notes or Docs.
+ * name, description, yield, prep and bake times, ingredient rows, method and notes, and the good's main photo (the
+ * same public photo the shop shows). Never costs, private notes or Docs.
  */
 import type { BlogRecipeGoods } from '../../src/logic/blogContracts';
 import type { GoodRecord } from '../../src/logic/goodsContracts';
+import { photosOf, photoUrlSchema } from '../../src/logic/goodPhotos';
 import { recipeCardFromGood, type PostRecipe } from '../../src/logic/postRecipe';
 import type { ShopEnv } from './Env';
 import { readGoods, readIngredients } from './Goods';
 
 /** Words saved with the apostrophe that stops formulas, without it. */
 const plain = (text: string) => text.trim().replace(/^'(?=[=+\-@])/, '');
+
+/** The good's first photo, as the storefront shows it; blank when it has none or the link isn't a safe https one. */
+const mainPhotoUrl = (good: GoodRecord) => photoUrlSchema.safeParse(photosOf(good)[0]?.url ?? '').data ?? '';
 
 const stepsInDoc = (good: GoodRecord) => good.recipeDocId !== '' && !(good.recipeMethod ?? '') && !(good.recipeNotes ?? '');
 
@@ -33,6 +38,7 @@ function recipeGoods(env: ShopEnv, action: string) {
         method: good.recipeMethod ?? '',
         notes: good.recipeNotes ?? '',
         ingredients,
+        imageUrl: mainPhotoUrl(good),
       });
       return { good, hasRecipe: ingredients.length > 0 || Boolean(good.recipeMethod) || Boolean(good.recipeNotes) || good.recipeDocId !== '', card };
     });

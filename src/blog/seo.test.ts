@@ -76,6 +76,7 @@ describe('recipeData (BLOG-24)', () => {
     ],
     steps: [{ heading: '', items: ['Mix.', 'Bake.'] }],
     notes: ['Keeps 3 days.'],
+    imageUrl: '',
   };
   const url = 'https://example.com/blog/pie/';
 
@@ -120,6 +121,12 @@ describe('recipeData (BLOG-24)', () => {
       { '@type': 'HowToSection', name: 'Cherry pie', itemListElement: [{ '@type': 'HowToStep', text: 'Chill.' }] },
       { '@type': 'HowToSection', name: 'Bake', itemListElement: [{ '@type': 'HowToStep', text: 'Bake.' }] },
     ]);
+  });
+
+  it('gives the good’s photo first, then the cover, each once (RECIPE-PHOTO-01)', () => {
+    const photo = 'https://example.com/loaf.jpg';
+    expect(recipeData(shop, post('pie', { coverUrl: 'https://example.com/pie.jpg' }), { ...recipe, imageUrl: photo }, url).image).toEqual([photo, 'https://example.com/pie.jpg']);
+    expect(recipeData(shop, post('pie', { coverUrl: photo }), { ...recipe, imageUrl: photo }, url).image).toEqual([photo]);
   });
 
   it('cannot be closed early by a recipe’s words', () => {

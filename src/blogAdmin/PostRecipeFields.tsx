@@ -2,7 +2,7 @@
  * The post editor's recipe card (RECIPE-LINK-01, D-252): pick one of the shop's goods and the card shows its recipe.
  * It's a live link, not a copy: the recipe is edited in Goods, and the blog keeps up by itself.
  */
-import { Alert, Button, Group, List, Paper, Select, Stack, Text, Title } from '@mantine/core';
+import { Alert, AspectRatio, Button, Group, Image, List, Paper, Select, Stack, Text, Title } from '@mantine/core';
 import type { UseFormReturnType } from '@mantine/form';
 import { IconExternalLink } from '@tabler/icons-react';
 import type { BlogRecipeGood } from '../logic/blogContracts';
@@ -51,6 +51,11 @@ function CardPreview({ card }: { card: PostRecipe }) {
   return (
     <Paper withBorder p="md" radius="md" aria-label="Recipe card preview" component="section">
       <Stack gap="md">
+        {card.imageUrl && (
+          <AspectRatio ratio={3 / 2}>
+            <Image src={card.imageUrl} alt={`${card.name} photo`} radius="sm" />
+          </AspectRatio>
+        )}
         <Stack gap={4}>
           <Title order={3} size="h4" style={wrap}>
             {card.name}

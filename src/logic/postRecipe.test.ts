@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ingredientText, isoDuration, readableMinutes, recipeCardFromGood, recipeGroupsFrom, RECIPE_LIMITS, recipeMinutesSchema, totalMinutes, type GoodRecipe } from './postRecipe';
+import { ingredientText, isoDuration, readableMinutes, postRecipeSchema, recipeCardFromGood, recipeGroupsFrom, RECIPE_LIMITS, recipeMinutesSchema, totalMinutes, type GoodRecipe } from './postRecipe';
 
 describe('isoDuration and readableMinutes', () => {
   it('turns minutes into ISO 8601 durations and words', () => {
@@ -36,6 +36,7 @@ const SOURDOUGH: GoodRecipe = {
     { ingredient: 'flour', qty: 1.5, unit: 'kg', note: 'bread flour' },
     { ingredient: 'salt', qty: null, unit: '', note: '' },
   ],
+  imageUrl: 'https://lh3.googleusercontent.com/d/loaf',
 };
 
 describe('recipeCardFromGood', () => {
@@ -52,7 +53,20 @@ describe('recipeCardFromGood', () => {
         { heading: 'Bake', items: ['Bake 45 minutes.'] },
       ],
       notes: ['Use a Dutch oven.', 'Feed the starter first.'],
+      imageUrl: 'https://lh3.googleusercontent.com/d/loaf',
     });
+  });
+
+  it('shows the good’s photo only from a safe https link (RECIPE-PHOTO-01)', () => {
+    for (const imageUrl of ['', 'http://example.com/a.jpg', 'javascript:alert(1)', 'https://a b']) {
+      expect(recipeCardFromGood({ ...SOURDOUGH, imageUrl })?.imageUrl).toBe('');
+    }
+  });
+
+  it('reads an older card without a photo as having none', () => {
+    const older: Record<string, unknown> = { ...recipeCardFromGood(SOURDOUGH)! };
+    delete older.imageUrl;
+    expect(postRecipeSchema.parse(older).imageUrl).toBe('');
   });
 
   it('gives no card until the good has both ingredients and steps', () => {
