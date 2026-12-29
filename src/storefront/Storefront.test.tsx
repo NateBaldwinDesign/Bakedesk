@@ -1914,6 +1914,8 @@ describe('Farmstand on the storefront (FS-03)', () => {
     expect(within(stand).queryByText('View item')).toBeNull();
     expect(within(stand).queryByRole('searchbox')).toBeNull();
     expect(within(stand).getByRole('link', { name: /Sourdough/ })).toHaveAttribute('href', '/?good=f1&farmstand=1');
+    // Short 4:3 photos keep the small cards shorter than the drop's square ones (FS-DROP-03).
+    expect((cards[0]!.querySelector('.mantine-AspectRatio-root') as HTMLElement).style.getPropertyValue('--ar-ratio')).toBe(String(4 / 3));
     expect(container.querySelector('[data-decor="farmstand"]')).not.toBeNull();
     const nav = await screen.findByRole('navigation', { name: 'Site' });
     await userEvent.click(within(nav).getByRole('button', { name: 'Farmstand' }));

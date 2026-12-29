@@ -1,5 +1,10 @@
 # Changelog
 
+## Roomier small cards with shorter photos (FS-DROP-03)
+
+- **The small cards in the drop page's farmstand preview have the same inner spacing as the regular cards**, so the name and price no longer sit tight against the edges.
+- **Their photos are now wider than tall (4:3) instead of square**, which makes the cards shorter so they stay quieter than the drop's own goods.
+
 ## An accent background for the blog's front page top (HOME-BG-01)
 
 - **The blog admin's Home page has a new Accent background switch.** Turned on, the top of the blog's front page is filled with the same light accent color as the headings on posts and pages. It's a nice way to make the top stand out when it has no photo.

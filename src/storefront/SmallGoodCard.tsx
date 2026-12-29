@@ -11,7 +11,7 @@ import shared from './Storefront.module.css';
 import classes from './SmallGoodCard.module.css';
 
 /**
- * A small good card (FS-DROP-01): a small square photo over the name, price and note, for previews that must not compete with
+ * A small good card (FS-DROP-01): a short 4:3 photo over (FS-DROP-03) the name, price and note, for previews that must not compete with
  * the full cards around them. The whole card opens the good's side panel at `to`.
  */
 export function SmallGoodCard({
@@ -28,9 +28,9 @@ export function SmallGoodCard({
   soldOut?: boolean;
 }) {
   return (
-    <Card withBorder padding="xs" radius="md" component={Link} to={to} state={SHEET_STATE} preventScrollReset className={`${shared.goodButton} ${classes.card}`}>
+    <Card withBorder padding="md" radius="md" component={Link} to={to} state={SHEET_STATE} preventScrollReset className={`${shared.goodButton} ${classes.card}`}>
       <Card.Section>
-        <AspectRatio ratio={1} className={soldOut ? shared.soldOutPhoto : undefined} data-sold-out={soldOut || undefined}>
+        <AspectRatio ratio={4 / 3} className={soldOut ? shared.soldOutPhoto : undefined} data-sold-out={soldOut || undefined}>
           {good.imageUrl ? (
             <Image src={photoAtWidth(good.imageUrl, PHOTO_WIDTH.thumb)} alt={good.name} loading="lazy" />
           ) : (
@@ -38,7 +38,7 @@ export function SmallGoodCard({
           )}
         </AspectRatio>
       </Card.Section>
-      <Stack gap={2} mt="xs" className={classes.body}>
+      <Stack gap={4} mt="sm" className={classes.body}>
         <Text size="sm" fw={600} className={`${shared.wrap} ${classes.name}`}>
           {good.name}
         </Text>
