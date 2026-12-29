@@ -12,7 +12,7 @@ export const isAppleMobile = () =>
   (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
 
 /** iOS shows no install prompt, so admin routes explain the steps (plan Section 11). Never used on storefront or invoice. */
-export function InstallBanner() {
+export function InstallBanner({ appName = APP_NAME }: { appName?: string }) {
   const [hidden, setHidden] = useState(
     () => isHomeScreenApp() || !isAppleMobile() || readString(DISMISSED_KEY) === 'yes',
   );
@@ -29,7 +29,7 @@ export function InstallBanner() {
       mb="md"
       title={
         <Text component="h2" fw={600} fz="md">
-          Add {APP_NAME} to your Home Screen
+          Add {appName} to your Home Screen
         </Text>
       }
     >

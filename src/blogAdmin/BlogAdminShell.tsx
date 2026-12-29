@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { IconWorld } from '@tabler/icons-react';
 import { Link, Outlet, useLocation, useOutletContext } from 'react-router';
 import { ApiError, ping } from '../api/client';
-import { GOOGLE_CLIENT_ID, SHOP_ID } from '../config';
+import { APP_NAME, GOOGLE_CLIENT_ID, SHOP_ID } from '../config';
 import { checkSession } from '../admin/auth/authApi';
 import { useSessionToken } from '../admin/auth/session';
 import { logoUrl, useShopSettings } from '../admin/settings/settingsApi';
@@ -17,11 +17,12 @@ import type { AdminContext } from '../admin/shell/adminContext';
 import { useScrollToTop } from '../admin/shell/useScrollToTop';
 import { NotSetUp } from '../components/NotSetUp';
 import { OfflineBanner } from '../components/OfflineBanner';
+import { InstallBanner } from '../admin/shell/InstallBanner';
 import { StandalonePage } from '../components/StandalonePage';
 import { BakeryLoader } from '../components/BakeryLoader';
 import { useShopIcon } from '../components/useShopIcon';
 import { saveShopTheme } from '../theme/ShopThemeProvider';
-import { pointAtBlogAdminManifest } from './blogAdminApp';
+import { blogAdminName, pointAtBlogAdminManifest } from './blogAdminApp';
 import classes from '../admin/shell/AdminShell.module.css';
 import { BLOG_ADMIN_TABS, isBlogTabActive } from './blogAdminTabs';
 
@@ -179,6 +180,7 @@ function BlogAdminFrame({ shopId, token }: { shopId: string; token: string }) {
         <div className={classes.panel}>
           <div className={classes.content}>
             <OfflineBanner />
+            <InstallBanner appName={blogAdminName(APP_NAME)} />
             <Outlet context={{ shopId } satisfies BlogAdminContext} />
           </div>
         </div>

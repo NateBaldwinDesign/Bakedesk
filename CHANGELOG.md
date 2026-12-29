@@ -1,5 +1,11 @@
 # Changelog
 
+## Blog admin: This device (BLOG-ADMIN-DEVICE-01)
+
+- **Settings in the blog admin now has a This device section**, the same as the shop admin: **Pair a device** makes a one-time code to sign in on another device (like the Home Screen app), and **Sign out of this device** is there too.
+- **App version and Check for updates** sit under it, so you can pull the newest version without waiting.
+- **On iPhone in Safari, a short note explains how to add the blog admin to your Home Screen.**
+
 ## Pages, starting with Our story (PAGES-01)
 
 - **New: Pages in the blog admin**, next to Posts. It starts with **Our story** already there as a draft. Open it, write your story with the same editor as posts (photos, videos, cover photo), then tap **Publish**. It lives at annathanfarms.com/blog/our-story/.

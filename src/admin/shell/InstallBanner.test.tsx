@@ -22,6 +22,12 @@ afterEach(() => {
 });
 
 describe('InstallBanner', () => {
+  it('names the app it is for, like the blog admin', () => {
+    pretend({ userAgent: IPHONE_SAFARI });
+    renderWithProviders(<InstallBanner appName="Annathan Farms Blog" />);
+    expect(screen.getByRole('heading', { name: 'Add Annathan Farms Blog to your Home Screen' })).toBeInTheDocument();
+  });
+
   it.each(['light', 'dark'] as const)('tells iPhone Safari users how to install (%s mode)', (colorScheme) => {
     pretend({ userAgent: IPHONE_SAFARI });
     renderWithProviders(<InstallBanner />, { colorScheme });

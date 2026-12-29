@@ -16,6 +16,7 @@ import { HomeScreen } from './HomeScreen';
 import { PagesScreen } from './PagesScreen';
 import { PageEditorScreen, PostEditorScreen } from './PostEditorScreen';
 import { PostsScreen } from './PostsScreen';
+import { SettingsScreen } from './SettingsScreen';
 
 // The real writing editor is tested on its own below; here a plain box stands in so the form is quick to fill.
 vi.mock('./PostBodyEditor', () => ({
@@ -57,6 +58,7 @@ const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[
           <Route path="/admin/pages" element={<PagesScreen />} />
           <Route path="/admin/page" element={<PageEditorScreen />} />
           <Route path="/admin/categories" element={<CategoriesScreen />} />
+          <Route path="/admin/settings" element={<SettingsScreen />} />
           <Route path="/admin/settings/author" element={<AuthorScreen />} />
           <Route path="/admin/settings/home" element={<HomeScreen />} />
           <Route path="/admin/settings/ads" element={<AdsScreen />} />
@@ -692,5 +694,18 @@ describe('Pages (PAGES-01)', () => {
     expect(address).toHaveAttribute('readonly');
     expect(screen.getByText(/always lives at …\/blog\/our-story\//)).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Show in menu' })).toBeChecked();
+  });
+});
+
+describe('This device (BLOG-ADMIN-DEVICE-01)', () => {
+  it.each(['light', 'dark'] as const)('makes a pairing code and offers sign out, the version and updates in %s mode', async (colorScheme) => {
+    stubShop({ 'auth.pairCreate': ok({ code: 'ABCDEFGH', expiresAt: '2026-11-30T12:05:00.000Z' }) });
+    renderAt('/admin/settings', { colorScheme, accent: '#2255aa' });
+    expect(screen.getByRole('heading', { name: 'This device' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign out of this device' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check for updates' })).toBeInTheDocument();
+    expect(screen.getByText(/^App version /)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Pair a device' }));
+    expect(await screen.findByText('ABCD-EFGH')).toBeInTheDocument();
   });
 });
