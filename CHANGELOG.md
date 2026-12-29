@@ -1,5 +1,11 @@
 # Changelog
 
+## The farmstand is back on the drop page (FS-DROP-01)
+
+- **While a drop is open, its page has a short Farmstand section again, where the farmstand used to be.** It says whether the farmstand is open and where it is, and shows up to 4 of its goods (ones still for sale first). A **See all … at the farmstand** button opens the farmstand page.
+- **The drop page's menu has a Farmstand jump again** that scrolls to this section. The top banner still opens the farmstand page, as before.
+- Drops set to hide the farmstand still show none of this.
+
 ## Separate menus for the shop and the blog (NAV-03)
 
 - **The shop's menu only jumps around the page you're on** (Menu or Farmstand, About, Contact), then ends with **Blog**.

@@ -64,6 +64,7 @@ export { Band };
 
 const GoodSheet = lazy(() => import('./GoodSheet').then((module) => ({ default: module.GoodSheet })));
 const FarmstandBody = lazy(() => import('./Farmstand'));
+const FarmstandPreview = lazy(() => import('./Farmstand').then((module) => ({ default: module.FarmstandPreview })));
 const ReviewForm = lazy(() => import('./ReviewForm').then((module) => ({ default: module.ReviewForm })));
 const SpecialRequestForm = lazy(() => import('./SpecialRequestForm').then((module) => ({ default: module.SpecialRequestForm })));
 
@@ -711,6 +712,8 @@ export function Storefront({
     return <Navigate to="/" replace />;
   }
   const farmstand = page === 'farmstand' || !openDrop ? data.farmstand : null;
+  // The open drop's page keeps a short farmstand section where the farmstand used to be, leading to its page (FS-DROP-01).
+  const standPreview = page !== 'farmstand' && standPage ? data.farmstand : null;
   // The shop's menu jumps to sections on the page and ends with Blog, in a new tab (NAV-03, D-259).
   const blog = blogHref(SITE, shopOrigin !== '');
   const storyUrl = storyHref(blog, data.blogPages);
@@ -737,7 +740,7 @@ export function Storefront({
     { id: SECTION_IDS.drop, label: 'Coming soon', show: upcomingDrop !== undefined },
     { id: SECTION_IDS.featured, label: 'Featured items', show: featured.length > 0 },
     { id: SECTION_IDS.menu, label: 'Menu', show: menuShown && menuCount > 0 },
-    { id: SECTION_IDS.farmstand, label: 'Farmstand', show: farmstand !== null },
+    { id: SECTION_IDS.farmstand, label: 'Farmstand', show: farmstand !== null || standPreview !== null },
     { id: SECTION_IDS.about, label: 'About', show: hasAbout },
     { id: SECTION_IDS.reviews, label: 'Reviews', show: shop.reviewsOn && data.reviews.length > 0 },
     { id: SECTION_IDS.faq, label: 'FAQ', show: hasFaq },
@@ -805,20 +808,25 @@ export function Storefront({
       )}
     </>
   );
-  const farmstandSection = farmstand !== null && (
+  const farmstandShown = farmstand ?? standPreview;
+  const farmstandSection = farmstandShown !== null && (
     <Section
       key="farmstand"
       id={SECTION_IDS.farmstand}
       title="Farmstand"
       eyebrow="First come, first served"
       photo={
-        farmstand.photoUrl ? (
-          <img src={photoAtWidth(farmstand.photoUrl, PHOTO_WIDTH.thumb)} alt="" loading="lazy" className={classes.farmstandPhoto} />
+        farmstandShown.photoUrl ? (
+          <img src={photoAtWidth(farmstandShown.photoUrl, PHOTO_WIDTH.thumb)} alt="" loading="lazy" className={classes.farmstandPhoto} />
         ) : undefined
       }
     >
       <Suspense fallback={null}>
-        <FarmstandBody farmstand={farmstand} open={farmstandOpen} notice={farmstandNotice} categories={data.categories} tags={data.tags} />
+        {farmstand ? (
+          <FarmstandBody farmstand={farmstand} open={farmstandOpen} notice={farmstandNotice} categories={data.categories} tags={data.tags} />
+        ) : (
+          <FarmstandPreview farmstand={farmstandShown} open={farmstandOpen} notice={farmstandNotice} categories={data.categories} />
+        )}
       </Suspense>
     </Section>
   );
@@ -950,7 +958,7 @@ export function Storefront({
 
   const shownDecor = new Set<DecorKey>();
   if (menuShown) shownDecor.add('menu');
-  if (farmstand) shownDecor.add('farmstand');
+  if (farmstandShown) shownDecor.add('farmstand');
   if (upcomingDrop) shownDecor.add('drop');
   if (featured.length > 0) shownDecor.add('featured');
   if (hasAbout) shownDecor.add('about');

@@ -1895,18 +1895,43 @@ describe('Farmstand on the storefront (FS-03)', () => {
     expect(container.querySelector('[data-decor="farmstand"]')).toBeNull();
   });
 
-  it.each(['light', 'dark'] as const)('shows only the drop on the home page and links the banner to the farmstand page (SITE-01, K4, %s mode)', async (colorScheme) => {
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('shows a short farmstand section on the drop, leading to the farmstand page (SITE-01, FS-DROP-01, K4, %s mode)', async (colorScheme, accent) => {
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
     const data = standShop();
     data.drops = [openDrop(false)];
-    show(data, { colorScheme, accent: '#2255AA' });
+    const { container } = show(data, { colorScheme, accent });
     await screen.findByText('Pecan pie');
-    expect(screen.queryByRole('region', { name: 'Farmstand' })).toBeNull();
+    const stand = await screen.findByRole('region', { name: 'Farmstand' });
+    expect(await within(stand).findByText('Open now', { exact: false })).toBeInTheDocument();
+    expect(within(stand).getByText('End of the driveway, 12 Mill Rd')).toBeInTheDocument();
+    // Four goods, ones still for sale first; no search or filters.
+    const names = within(stand).getAllByRole('link', { name: /Buy in person only/ }).map((link) => link.textContent ?? '');
+    expect(names).toHaveLength(4);
+    expect(names[0]).toContain('Sourdough');
+    expect(names[3]).toContain('Honey');
+    expect(within(stand).queryByRole('searchbox')).toBeNull();
+    expect(within(stand).getByRole('link', { name: /Sourdough/ })).toHaveAttribute('href', '/?good=f1&farmstand=1');
+    expect(container.querySelector('[data-decor="farmstand"]')).not.toBeNull();
     const nav = await screen.findByRole('navigation', { name: 'Site' });
-    expect(within(nav).queryByRole('button', { name: 'Farmstand' })).toBeNull();
+    await userEvent.click(within(nav).getByRole('button', { name: 'Farmstand' }));
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(stand);
     const banner = screen.getByRole('status', { name: 'Farmstand' });
-    await userEvent.click(within(banner).getByRole('link', { name: 'Farmstand is currently open!' }));
-    expect(await screen.findByRole('region', { name: 'Farmstand' })).toBeInTheDocument();
+    expect(within(banner).getByRole('link', { name: 'Farmstand is currently open!' })).toHaveAttribute('href', '/farmstand');
+    await userEvent.click(within(stand).getByRole('link', { name: 'See all 5 at the farmstand' }));
+    expect(await screen.findByRole('region', { name: 'Holiday pies is taking orders' })).toBeInTheDocument();
     expect(screen.queryByText('Pecan pie')).toBeNull();
+  });
+
+  it('says See the farmstand when the drop shows every farmstand good (FS-DROP-01)', async () => {
+    const data = standShop();
+    data.farmstand!.items = data.farmstand!.items.slice(0, 2);
+    data.drops = [openDrop(false)];
+    show(data);
+    const stand = await screen.findByRole('region', { name: 'Farmstand' });
+    expect(await within(stand).findByRole('link', { name: 'See the farmstand' })).toHaveAttribute('href', '/farmstand');
   });
 
   it.each([
@@ -1961,7 +1986,8 @@ describe('Farmstand on the storefront (FS-03)', () => {
     show(data, {}, {}, '/drops/holiday-pies-2026');
     const pie = await screen.findByRole('link', { name: /Pecan pie/ });
     expect(pie.getAttribute('href')).toMatch(/^\/drops\/holiday-pies-2026\?good=p1/);
-    expect(screen.queryByRole('region', { name: 'Farmstand' })).toBeNull();
+    const stand = await screen.findByRole('region', { name: 'Farmstand' });
+    expect(await within(stand).findByRole('link', { name: 'See all 5 at the farmstand' })).toHaveAttribute('href', '/farmstand');
   });
 
   it.each([
@@ -2257,10 +2283,10 @@ describe('Site menu (NAV-01)', () => {
     expect(screen.queryByRole('navigation', { name: 'Pages' })).toBeNull();
   });
 
-  it.each(['light', 'dark'] as const)('leaves Shop and Farmstand out of the menu while a drop is open (%s mode)', async (colorScheme) => {
+  it.each(['light', 'dark'] as const)('jumps to the drop’s short farmstand section, with Blog the only page (FS-DROP-01, %s mode)', async (colorScheme) => {
     show(menuShop('open'), { colorScheme });
     expect(await pageLinks()).toEqual([BLOG_LINK]);
-    expect(await navOrder()).not.toContain('Farmstand');
+    expect(await navOrder()).toContain('Farmstand');
   });
 
   it('underlines only the section in view, never a page (NAV-02)', async () => {

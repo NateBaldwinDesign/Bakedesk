@@ -1,4 +1,5 @@
-import { Badge, Box, Group, Stack, Text } from '@mantine/core';
+import { Badge, Box, Button, Group, Stack, Text } from '@mantine/core';
+import { Link } from 'react-router';
 import { IconBuildingStore, IconMapPin } from '@tabler/icons-react';
 import {
   clockLabel,
@@ -30,32 +31,10 @@ export function farmstandStatusText(open: boolean, openUntil: string): string {
   return until ? `Open now until ${until}` : 'Open now';
 }
 
-/**
- * What's on the farmstand (FS-03, D-155): whether it's open, where to find it and its goods. Everything is bought in
- * person, first come, first served, so the cards open view-only details. Loaded after the page shows (it sits below the
- * menu), to keep the storefront's first load small.
- */
-export default function FarmstandBody({
-  farmstand,
-  open,
-  notice = null,
-  categories,
-  tags,
-}: {
-  farmstand: PublicFarmstand;
-  open: boolean;
-  /** A closed notice still running by this device's clock (FS-NOTICE-01). */
-  notice?: FarmstandNotice | null;
-  categories: StorefrontData['categories'];
-  tags: StorefrontData['tags'];
-}) {
-  const goodLink = useGoodLink();
-  const sections = menuSections(categories, farmstand.items.map((item) => item.good));
-  const options = goodsFilterOptions(sections);
-  const [filter, setFilter] = useGoodsFilter('farmstand');
-  const active = validGoodsFilter(filter, options);
-  const matchingIds = new Set(filterMenu(sections, active, tags).flatMap((section) => section.goods.map((good) => good.goodId)));
-  const shown = farmstand.items.filter((item) => matchingIds.has(item.good.goodId));
+type FarmstandItem = PublicFarmstand['items'][number];
+
+/** Whether it is open (or why it's closed) and where to find it. */
+function FarmstandStatus({ farmstand, open, notice }: { farmstand: PublicFarmstand; open: boolean; notice: FarmstandNotice | null }) {
   return (
     <>
       {notice ? (
@@ -83,25 +62,109 @@ export default function FarmstandBody({
           <Text className={classes.wrap}>{farmstand.location}</Text>
         </Group>
       )}
+    </>
+  );
+}
+
+/** A farmstand good: bought in person, so it opens view-only details. */
+function FarmstandCard({ item, categories }: { item: FarmstandItem; categories: StorefrontData['categories'] }) {
+  const goodLink = useGoodLink();
+  const note = farmstandItemNote(item);
+  return (
+    <GoodCard
+      good={item.good}
+      iconKind={iconKindOf(item.good, categories)}
+      to={goodLink(item.good.goodId, undefined, true)}
+      note={note && { label: note.label, tone: NOTE_TONE[note.kind] }}
+      soldOut={note?.kind === 'soldOut'}
+    >
+      <Badge variant="light" className={classes.inPersonBadge}>
+        Buy in person only
+      </Badge>
+    </GoodCard>
+  );
+}
+
+/** How many farmstand goods the open drop's page shows before See the farmstand (FS-DROP-01). */
+export const FARMSTAND_PREVIEW_COUNT = 4;
+
+/** The first few farmstand goods, ones still for sale first. */
+export function farmstandPreviewItems(items: readonly FarmstandItem[], count = FARMSTAND_PREVIEW_COUNT): FarmstandItem[] {
+  const forSale = items.filter((item) => farmstandItemNote(item)?.kind !== 'soldOut');
+  const soldOut = items.filter((item) => farmstandItemNote(item)?.kind === 'soldOut');
+  return [...forSale, ...soldOut].slice(0, count);
+}
+
+/**
+ * While a drop is open the farmstand has its own page (SITE-01); the drop's page keeps a short farmstand section in
+ * its place: whether it's open, a few of its goods and the way to the rest (FS-DROP-01).
+ */
+export function FarmstandPreview({
+  farmstand,
+  open,
+  notice = null,
+  categories,
+  to = '/farmstand',
+}: {
+  farmstand: PublicFarmstand;
+  open: boolean;
+  notice?: FarmstandNotice | null;
+  categories: StorefrontData['categories'];
+  to?: string;
+}) {
+  const items = farmstandPreviewItems(farmstand.items);
+  return (
+    <>
+      <FarmstandStatus farmstand={farmstand} open={open} notice={notice} />
+      {items.length > 0 && (
+        <Box className={classes.goodGrid} mt="xs">
+          {items.map((item) => (
+            <FarmstandCard key={item.good.goodId} item={item} categories={categories} />
+          ))}
+        </Box>
+      )}
+      <Group>
+        <Button component={Link} to={to} variant="light">
+          {farmstand.items.length > items.length ? `See all ${farmstand.items.length} at the farmstand` : 'See the farmstand'}
+        </Button>
+      </Group>
+    </>
+  );
+}
+
+/**
+ * What's on the farmstand (FS-03, D-155): whether it's open, where to find it and its goods. Everything is bought in
+ * person, first come, first served, so the cards open view-only details. Loaded after the page shows (it sits below the
+ * menu), to keep the storefront's first load small.
+ */
+export default function FarmstandBody({
+  farmstand,
+  open,
+  notice = null,
+  categories,
+  tags,
+}: {
+  farmstand: PublicFarmstand;
+  open: boolean;
+  /** A closed notice still running by this device's clock (FS-NOTICE-01). */
+  notice?: FarmstandNotice | null;
+  categories: StorefrontData['categories'];
+  tags: StorefrontData['tags'];
+}) {
+  const sections = menuSections(categories, farmstand.items.map((item) => item.good));
+  const options = goodsFilterOptions(sections);
+  const [filter, setFilter] = useGoodsFilter('farmstand');
+  const active = validGoodsFilter(filter, options);
+  const matchingIds = new Set(filterMenu(sections, active, tags).flatMap((section) => section.goods.map((good) => good.goodId)));
+  const shown = farmstand.items.filter((item) => matchingIds.has(item.good.goodId));
+  return (
+    <>
+      <FarmstandStatus farmstand={farmstand} open={open} notice={notice} />
       <GoodsSearchFilters section="Farmstand" value={active} onChange={setFilter} options={options} count={shown.length} />
       <Box className={classes.goodGrid} mt="xs">
-        {shown.map((item) => {
-          const note = farmstandItemNote(item);
-          return (
-            <GoodCard
-              key={item.good.goodId}
-              good={item.good}
-              iconKind={iconKindOf(item.good, categories)}
-              to={goodLink(item.good.goodId, undefined, true)}
-              note={note && { label: note.label, tone: NOTE_TONE[note.kind] }}
-              soldOut={note?.kind === 'soldOut'}
-            >
-              <Badge variant="light" className={classes.inPersonBadge}>
-                Buy in person only
-              </Badge>
-            </GoodCard>
-          );
-        })}
+        {shown.map((item) => (
+          <FarmstandCard key={item.good.goodId} item={item} categories={categories} />
+        ))}
       </Box>
     </>
   );
