@@ -2114,3 +2114,18 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Risk:** a blog built from an older public copy has no first-lines summaries until the script is updated and the blog rebuilt.
 - **Cost:** $0.
 - **Date:** 2026-12-29
+
+## D-241: One site menu on the shop, drop pages, landing page and blog (NAV-01)
+- **Context:** The owner accepted defaults for one site menu ("Works for me", 2026-12-29): Pages that are the same everywhere (Shop, Farmstand only while a drop is open, Blog), On this page jumps, the blog's categories, and a menu on drop pages, which had none.
+- **Decision:**
+  - **One header for every customer page.** `StoreHeader` gained `pages` (real links) and `groups` (titled link lists); the blog's header is the same component, built into the HTML and brought to life by the existing blog script. The Pages come from `sitePages` in `src/siteMenu.ts`.
+  - **Where things sit:** phones get one menu button; its panel lists the Pages first, then On this page. From tablet size up the Pages sit in the header bar. The On this page jumps join the bar from large screens up (1200 px); between tablet and large screens they stay in the menu so the bar doesn't overflow. Before, the jumps were in the bar from tablet size up.
+  - **Shop** goes to the shop's home (`/`), which shows the open drop or, with none open, the menu and farmstand. **Farmstand** shows only when the farmstand has its own page (a drop is open and doesn't hide it, same rule as the farmstand page itself). **Blog** goes to `/blog/` on the landing domain (the first `landingHosts` entry in `site.config.json`); it is left out if there is no landing domain.
+  - **Current page:** `aria-current="page"` on the page you're on (Shop on the home page, Farmstand on its page, Blog on the blog's front page, a category on its page); `aria-current="true"` for the part of the site you're in (Shop on a drop's own page, Blog and the post's category on a post).
+  - **Links inside the shop app** (Shop, Farmstand on the shop's own address) open without reloading the page; links to another address (the landing page's links to the shop, the blog) are plain links.
+  - **Blog menu:** its categories with posts, then the Pages. Whether a drop is open is decided when the blog is built, from the published menu it already reads. The blog isn't rebuilt when a drop opens or ends, so Farmstand can be missing or left over until the next blog update; a left-over link lands on the shop's home page, which is safe. Search waits until there are about 20 posts.
+  - **Landing page:** the same Pages (it forwards to the drop while one is open, so normally Shop and Blog) and its own jumps, now with Contact. Its jump to the latest posts is called **From the blog** (the section's title) so it isn't confused with the Blog page.
+  - **Ended drop pages and the farmstand page** now get On this page jumps too (Menu or Farmstand, and Contact).
+- **Risk:** tablet-size screens no longer show the section jumps in the bar; they're one tap away in the menu.
+- **Cost:** $0. No new packages; no shop script change.
+- **Date:** 2026-12-29

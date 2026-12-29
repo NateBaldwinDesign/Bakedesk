@@ -35,6 +35,7 @@ import { GoodCard, ShopLinkOrigin, useGoodLink } from './GoodCard';
 import { landingPreview } from '../landing';
 import { leaveFor } from '../leave';
 import { SITE } from '../siteConfig';
+import { blogHref, sitePages, type SitePageKey } from '../siteMenu';
 import { iconKindOf } from './goodLabels';
 import type { GoodChoice } from './GoodSheet';
 import { bookedOrders, goodAction, type GoodAction } from './goodAction';
@@ -641,6 +642,7 @@ export function Storefront({
   const noticeOn = useFarmstandOpen(notice?.until ?? '');
   const farmstandNotice = !farmstandOpen && noticeOn ? notice : null;
   const testLinkGone = useTestMode().expired;
+  const navigate = useNavigate();
 
   if (isPending) {
     return <StorefrontLoader />;
@@ -680,6 +682,12 @@ export function Storefront({
     return <Navigate to="/" replace />;
   }
   const farmstand = page === 'farmstand' || !openDrop ? data.farmstand : null;
+  // The site menu's Pages (NAV-01): the same on every page, with the one you're on marked.
+  const blog = blogHref(SITE, shopOrigin !== '');
+  const menu = (key?: SitePageKey, exact = true) => ({
+    pages: sitePages({ shopOrigin, blog, farmstand: standPage, ...(key ? { current: { key, exact } } : {}) }),
+    onFollow: (href: string) => void navigate(href),
+  });
   const upcomingDrop = drop?.state === 'upcoming' && sections.upcomingDrop ? drop : undefined;
   const featured = !sections.featured
     ? []
@@ -794,7 +802,15 @@ export function Storefront({
     return (
       <>
         <FarmstandBanner open={farmstandOpen} notice={farmstandNotice} link={null} />
-        <StoreHeader name={shop.name} {...brandOf(shop)} links={[]} />
+        <StoreHeader
+          name={shop.name}
+          {...brandOf(shop)}
+          {...menu()}
+          links={[
+            { id: SECTION_IDS.menu, label: 'Menu', show: pastDrop.goods.length > 0 },
+            { id: SECTION_IDS.contact, label: 'Contact', show: hasContact },
+          ].filter((jump) => jump.show)}
+        />
         <DropHero
           drop={pastDrop}
           current={drop?.slug ? drop : undefined}
@@ -828,8 +844,9 @@ export function Storefront({
     const landingJumps = [
       { id: SECTION_IDS.drop, label: 'Coming soon', show: upcomingDrop !== undefined },
       { id: SECTION_IDS.menu, label: 'Menu', show: preview.length > 0 },
-      { id: SECTION_IDS.blog, label: 'Blog', show: latest.length > 0 },
+      { id: SECTION_IDS.blog, label: 'From the blog', show: latest.length > 0 },
       { id: SECTION_IDS.about, label: 'About', show: hasAbout },
+      { id: SECTION_IDS.contact, label: 'Contact', show: hasContact },
     ].filter((jump) => jump.show);
     const landingBands = [
       (hasNotices || openDrop !== undefined || upcomingDrop !== undefined) && (
@@ -857,7 +874,7 @@ export function Storefront({
               pageTo={`${shopOrigin}${standPage ? '/farmstand' : '/'}`}
             />
           )}
-          <StoreHeader name={shop.name} {...brandOf(shop)} links={landingJumps} />
+          <StoreHeader name={shop.name} {...brandOf(shop)} {...menu()} links={landingJumps} />
           <StoreHero
             shop={shop}
             ordering={data.ordering}
@@ -879,7 +896,15 @@ export function Storefront({
     return (
       <DecorSides.Provider value={decorSides(new Set<DecorKey>(['farmstand']))}>
         <FarmstandBanner open={farmstandOpen} notice={farmstandNotice} link="here" />
-        <StoreHeader name={shop.name} {...brandOf(shop)} links={[]} />
+        <StoreHeader
+          name={shop.name}
+          {...brandOf(shop)}
+          {...menu('farmstand')}
+          links={[
+            { id: SECTION_IDS.farmstand, label: 'Farmstand' },
+            ...(hasContact ? [{ id: SECTION_IDS.contact, label: 'Contact' }] : []),
+          ]}
+        />
         <StoreHero shop={shop} ordering={data.ordering} facts={false} />
         <Band raised separator>
           <div className={classes.sections}>
@@ -960,11 +985,7 @@ export function Storefront({
       {data.farmstand !== null && (
         <FarmstandBanner open={farmstandOpen} notice={farmstandNotice} link={farmstand !== null ? 'here' : standPage ? 'page' : null} />
       )}
-      <StoreHeader
-        name={shop.name}
-        {...brandOf(shop)}
-        links={jumps}
-      />
+      <StoreHeader name={shop.name} {...brandOf(shop)} {...menu('shop', page === 'home')} links={jumps} />
       {openDrop ? (
         <DropHero
           drop={openDrop}

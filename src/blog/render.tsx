@@ -10,7 +10,8 @@ import { renderToString } from 'react-dom/server';
 import type { BlogIndex } from '../logic/blogContracts';
 import type { StorefrontData } from '../logic/storefrontContracts';
 import { ShopThemeProvider } from '../theme/ShopThemeProvider';
-import { BLOG_HEADER_DATA_ID, BLOG_HEADER_ID, BlogHeader } from './BlogHeader';
+import { BLOG_HEADER_DATA_ID, BLOG_HEADER_ID, BlogHeader, type BlogMenu } from './BlogHeader';
+import { farmstandHasPage, sitePages, type MenuLink } from '../siteMenu';
 import { BLOG_ABOUT_PATH, BlogAboutPage, BlogCategoryPage, BlogHome, BlogPostPage, categoryHref, POST_BODY_MARKER, usedCategories, type BlogSiteProps } from './pages';
 import { postHref } from '../storefront/PostCard';
 import { blogPageHtml } from './page';
@@ -45,14 +46,40 @@ export interface BlogBuild {
  * The header in its own root, with the data its script needs to take it over in the browser (D-228). The root
  * takes no space (`display: contents`) so the header still sticks to the top of the page as on the shop.
  */
-function renderHeader(data: StorefrontData, shopUrl: string): string {
+function renderHeader(data: StorefrontData, menu: BlogMenu): string {
   const header = renderToString(
     <ShopThemeProvider shopTheme={data.theme}>
-      <BlogHeader shop={data.shop} shopUrl={shopUrl} />
+      <BlogHeader shop={data.shop} menu={menu} />
     </ShopThemeProvider>,
   );
-  const json = scriptJson({ shop: data.shop, shopUrl, theme: data.theme });
+  const json = scriptJson({ shop: data.shop, menu, theme: data.theme });
   return `<div id="${BLOG_HEADER_ID}" style="display: contents">${header}</div>\n<script type="application/json" id="${BLOG_HEADER_DATA_ID}">${json}</script>`;
+}
+
+/** Where a blog page is, for its menu: the front page, a category's page, or a post in a category. */
+export interface BlogPlace {
+  front?: boolean;
+  category?: string;
+  inCategory?: string;
+}
+
+/**
+ * The blog's site menu (NAV-01): its categories with posts, then the Pages. Farmstand shows only when a drop was open
+ * as the blog was built; the blog isn't rebuilt when a drop opens or ends, so a stale link at worst lands on the shop.
+ */
+export function blogMenu(data: StorefrontData, index: BlogIndex, shopUrl: string, place: BlogPlace): BlogMenu {
+  const pages = sitePages({
+    shopOrigin: shopUrl.replace(/\/$/, ''),
+    blog: '/blog/',
+    farmstand: farmstandHasPage(data),
+    current: { key: 'blog', exact: place.front === true },
+  });
+  const categories = usedCategories(index).map((category): MenuLink => {
+    const link = { label: category.name, href: categoryHref(category.slug) };
+    if (category.slug === place.category) return { ...link, current: 'page' };
+    return category.slug === place.inCategory ? { ...link, current: 'true' } : link;
+  });
+  return { pages, categories };
 }
 
 /** JSON that is safe inside a script tag: no `<` can close it early. */
@@ -82,7 +109,6 @@ export function renderBlogPages(build: BlogBuild & { index: BlogIndex; bodies: R
   const index: BlogIndex = { ...build.index, posts: build.index.posts.filter((post) => bodies.has(post.slug)) };
   const site: BlogSiteProps = { data, shopUrl, year, hasAbout: data.shop.aboutText.trim() !== '' };
   const name = data.shop.name;
-  const header = renderHeader(data, shopUrl);
   const shop: ShopFacts = {
     name,
     siteOrigin,
@@ -97,8 +123,9 @@ export function renderBlogPages(build: BlogBuild & { index: BlogIndex; bodies: R
     title: string,
     description: string,
     content: ReactNode,
-    extra: { share?: PageShare; structuredData?: object[]; body?: string; lastModified?: string } = {},
+    extra: { share?: PageShare; structuredData?: object[]; body?: string; lastModified?: string; place?: BlogPlace } = {},
   ): BlogFile => {
+    const header = renderHeader(data, blogMenu(data, index, shopUrl, extra.place ?? {}));
     let rendered = renderToString(<ShopThemeProvider shopTheme={data.theme}>{content}</ShopThemeProvider>);
     if (extra.body !== undefined) rendered = insertPostBody(rendered, extra.body);
     const canonicalUrl = `${siteOrigin}${path}`;
@@ -125,6 +152,7 @@ export function renderBlogPages(build: BlogBuild & { index: BlogIndex; bodies: R
     page('/blog/', `Blog · ${name}`, blogDescription, <BlogHome site={site} index={index} />, {
       structuredData: blogData(shop, blogDescription),
       lastModified: newestChange(index.posts),
+      place: { front: true },
     }),
   ];
   for (const post of index.posts) {
@@ -142,6 +170,7 @@ export function renderBlogPages(build: BlogBuild & { index: BlogIndex; bodies: R
         },
         structuredData: postData(shop, post, url, categoryFor(post.categorySlug)),
         lastModified: post.updatedAt,
+        place: { inCategory: post.categorySlug },
       }),
     );
   }
@@ -150,6 +179,7 @@ export function renderBlogPages(build: BlogBuild & { index: BlogIndex; bodies: R
       page(categoryHref(category.slug), `${category.name} · ${name}`, category.description || `${category.name} posts from ${name}.`, <BlogCategoryPage site={site} index={index} slug={category.slug} />, {
         structuredData: categoryData(shop, { name: category.name, url: `${siteOrigin}${categoryHref(category.slug)}` }),
         lastModified: newestChange(index.posts.filter((post) => post.categorySlug === category.slug)),
+        place: { category: category.slug },
       }),
     );
   }

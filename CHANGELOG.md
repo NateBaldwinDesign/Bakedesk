@@ -1,5 +1,15 @@
 # Changelog
 
+## One site menu on every customer page (NAV-01)
+
+- **The same menu everywhere:** the shop, the farmstand page, drop pages, the landing page and the blog now share one header with **Shop**, **Blog** and, while a drop is open, **Farmstand**. The page you're on is marked with a line in your accent color.
+- **On phones**, the menu button opens those pages first, then **On this page** with jumps to the page's sections (only sections with something in them).
+- **On tablets and computers**, Shop, Farmstand and Blog sit in the header bar. On large screens the section jumps are in the bar too; on tablets they're in the menu.
+- **Drop pages** (including ended drops) and the **farmstand page** now have a menu, with jumps to their own sections.
+- **On the blog**, the menu lists your categories, then Shop and Blog. Farmstand shows on the blog when a drop was open the last time the blog updated.
+- On the landing page, the jump to your latest posts is now called **From the blog**, and there's a jump to **Contact**.
+- No shop script update needed.
+
 ## Blog Posts list: cover photos, category filter and New post (BLOG-18)
 
 - **Each post on Posts shows its cover photo** on the left, like the goods in a drop's list. A post without a cover shows a soft colored square with an article icon.

@@ -2214,3 +2214,116 @@ describe('Landing page (SITE-04)', () => {
     expect(screen.queryByRole('region', { name: 'Menu' })).toBeNull();
   });
 });
+
+describe('Site menu (NAV-01)', () => {
+  const BLOG = 'https://annathanfarms.com/blog/';
+  const menuShop = (drop?: 'open' | 'upcoming'): StorefrontData => {
+    const data = fullShop();
+    data.farmstand = { openUntil: '', notice: null, location: '', photoUrl: '', items: [{ good: good({ goodId: 'f1', name: 'Eggs' }), status: 'available', qty: null }] };
+    if (drop) {
+      data.drops = [{
+        dropId: 'd1', name: 'Holiday pies', message: '', state: drop, opensOn: '2026-12-10', closesOn: '2026-12-15', pickupDate: '2026-12-20',
+        goods: [good({ goodId: 'p1', name: 'Pecan pie', price: 2600 })], photoUrl: '', featured: [], theme: null, hideFarmstand: false, slug: 'holiday-pies-2026',
+      }];
+    }
+    return data;
+  };
+  const pageLinks = async () => {
+    const links = within(await screen.findByRole('navigation', { name: 'Pages' })).getAllByRole('link');
+    return links.map((link) => [link.textContent, link.getAttribute('href'), link.getAttribute('aria-current')]);
+  };
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('shows Shop and Blog, without Farmstand, while no drop is open (%s mode)', async (colorScheme, accent) => {
+    show(menuShop('upcoming'), { colorScheme, accent });
+    expect(await pageLinks()).toEqual([
+      ['Shop', '/', 'page'],
+      ['Blog', BLOG, null],
+    ]);
+  });
+
+  it.each(['light', 'dark'] as const)('adds Farmstand while a drop is open, on the home page and the drop page (%s mode)', async (colorScheme) => {
+    show(menuShop('open'), { colorScheme });
+    expect(await pageLinks()).toEqual([
+      ['Shop', '/', 'page'],
+      ['Farmstand', '/farmstand', null],
+      ['Blog', BLOG, null],
+    ]);
+  });
+
+  it('gives the open drop’s own page the same menu, with Shop marked as the part of the site you’re in', async () => {
+    show(menuShop('open'), {}, {}, '/drops/holiday-pies-2026');
+    expect(await pageLinks()).toEqual([
+      ['Shop', '/', 'true'],
+      ['Farmstand', '/farmstand', null],
+      ['Blog', BLOG, null],
+    ]);
+  });
+
+  it('gives an ended drop’s page the menu and its own jumps (it had none)', async () => {
+    const data = menuShop();
+    data.pastDrops = [pastDropSchema.parse({ slug: 'fall-pies-2026', name: 'Fall pies', pickupDate: '2026-10-01', photoUrl: '', goods: [good({ goodId: 'a1', name: 'Apple crumble pie' })] })];
+    show(data, {}, {}, '/drops/fall-pies-2026');
+    expect(await pageLinks()).toEqual([
+      ['Shop', '/', null],
+      ['Blog', BLOG, null],
+    ]);
+    expect(within(screen.getByRole('navigation', { name: 'On this page' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Menu', 'Contact']);
+  });
+
+  it('marks Farmstand on the farmstand page, and opens Shop from there without leaving the app', async () => {
+    show(menuShop('open'), {}, {}, '/farmstand');
+    expect(await pageLinks()).toEqual([
+      ['Shop', '/', null],
+      ['Farmstand', '/farmstand', 'page'],
+      ['Blog', BLOG, null],
+    ]);
+    expect(within(screen.getByRole('navigation', { name: 'On this page' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Farmstand', 'Contact']);
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('link', { name: 'Shop' }));
+    expect(await screen.findByRole('link', { name: /Pecan pie/ })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Farmstand' })).toBeNull();
+  });
+
+  it.each(['light', 'dark'] as const)('shows Shop and Blog on the landing page, with its own jumps (%s mode)', async (colorScheme) => {
+    const data = menuShop();
+    data.blogLatest = [{ slug: 'pie-crust', title: 'Pie crust', excerpt: '', coverUrl: '', coverAlt: '', publishedOn: '' }];
+    show(data, { colorScheme }, {}, '/on-landing-host');
+    expect(await pageLinks()).toEqual([
+      ['Shop', 'https://shop.example.com/', null],
+      ['Blog', '/blog/', null],
+    ]);
+    expect(within(screen.getByRole('navigation', { name: 'On this page' })).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Menu',
+      'From the blog',
+      'About',
+      'Contact',
+    ]);
+  });
+
+  it.each(['light', 'dark'] as const)('opens the menu with the pages first, then On this page, and closes with Escape (%s mode)', async (colorScheme) => {
+    show(menuShop('open'), { colorScheme, accent: '#2255AA' });
+    const button = await screen.findByRole('button', { name: 'Open menu' });
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    const drawer = await screen.findByRole('dialog', { name: 'Crumb & Co' });
+    const navs = within(drawer).getAllByRole('navigation');
+    expect(navs.map((nav) => nav.getAttribute('aria-label') ?? nav.textContent?.slice(0, 12))).toEqual(['Pages', 'On this page']);
+    expect(within(navs[0]!).getAllByRole('link').map((link) => link.textContent)).toEqual(['Shop', 'Farmstand', 'Blog']);
+    expect(within(navs[0]!).getByRole('link', { name: 'Shop' })).toHaveAttribute('aria-current', 'page');
+    expect(within(navs[1]!).getAllByRole('button').map((b) => b.textContent)).toContain('Menu');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Open menu' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes the menu and opens the farmstand page from it', async () => {
+    show(menuShop('open'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Open menu' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Crumb & Co' });
+    await userEvent.click(within(drawer).getByRole('link', { name: 'Farmstand' }));
+    expect(await screen.findByRole('region', { name: 'Farmstand' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});

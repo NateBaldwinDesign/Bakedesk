@@ -74,6 +74,7 @@ No new packages. The blog uses the shop's own parts. Ads stay off until Phase 5.
   - **Blog menu:** its categories (made from the admin's categories, like Recipes and Homesteading), then Shop. Search waits until there are about 20 posts.
   - **Landing page:** Shop and Blog, plus its own jumps; it still forwards to the drop while one is open.
   - Drop pages get the same menu (they have none today).
+  *Done 2026-12-29:* one header and menu (`StoreHeader` with Pages from `src/siteMenu.ts`) on the shop, the farmstand page, drop pages (open and ended), the landing page and the blog. Phones: menu button with Pages, then On this page (the blog: Categories, then Pages). Tablet up: Pages in the bar; On this page in the bar from large screens up, in the menu below that. The blog decides Farmstand when it is built. No shop script change. D-241.
 
 ## Done
 

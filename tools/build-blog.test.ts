@@ -140,7 +140,15 @@ describe('renderBlogPages: the front page', () => {
     const json = html.match(/<script type="application\/json" id="blog-header-data">(.*?)<\/script>/)?.[1] ?? '';
     // The tagline's "<farm>" must not be able to close the script tag early.
     expect(json).not.toContain('<');
-    expect(JSON.parse(json)).toMatchObject({ shop: { name: 'Crumb & Co' }, shopUrl: 'https://shop.example.com/' });
+    expect(JSON.parse(json)).toMatchObject({ shop: { name: 'Crumb & Co' }, menu: { pages: [{ label: 'Shop' }, { label: 'Blog' }] } });
+  });
+
+  it('puts the site menu in the header: Shop and Blog, the blog marked as this page, and no Farmstand without an open drop (NAV-01)', () => {
+    const html = render();
+    const pages = html.match(/<nav aria-label="Pages"[^>]*>(.*?)<\/nav>/)?.[1] ?? '';
+    expect([...pages.matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map((match) => match[1])).toEqual(['Shop', 'Blog']);
+    expect(pages).toContain('href="https://shop.example.com/"');
+    expect(pages).toMatch(/<a href="\/blog\/"[^>]*aria-current="page"/);
   });
 
   it('carries the shop colors for both light and dark mode', () => {
@@ -284,6 +292,70 @@ describe('renderBlogPages: posts, categories and the about page', () => {
 
   it('never links to a post whose writing could not be read', () => {
     for (const html of byPath.values()) expect(html).not.toContain('/blog/missing-body/');
+  });
+});
+
+describe('renderBlogPages: the site menu (NAV-01)', () => {
+  const index: BlogIndex = {
+    author: { text: '', imageUrl: '' },
+    categories: [
+      { slug: 'recipes', name: 'Recipes', description: '', coverUrl: '', icons: [], headingStyle: 'page' },
+      { slug: 'homesteading', name: 'Homesteading', description: '', coverUrl: '', icons: [], headingStyle: 'page' },
+      { slug: 'empty', name: 'Empty', description: '', coverUrl: '', icons: [], headingStyle: 'page' },
+    ],
+    posts: [post('sourdough', 'recipes'), post('chickens', 'homesteading')],
+  };
+  const openDrop = {
+    dropId: 'd1', name: 'Holiday pies', message: '', state: 'open' as const, opensOn: '2026-12-20', closesOn: '2026-12-30',
+    pickupDate: '2026-12-31', goods: [], photoUrl: '', featured: [], theme: null, hideFarmstand: false,
+  };
+  const farmstand = { items: [] };
+  const build = (shop = data) =>
+    new Map(
+      renderBlogPages({
+        data: shop,
+        index,
+        bodies: new Map(index.posts.map((item) => [item.slug, '<p>Words.</p>'])),
+        siteOrigin: 'https://example.com',
+        shopUrl: 'https://shop.example.com/',
+        year: 2026,
+        styles: [],
+      }).map((file) => [file.path, file.text]),
+    );
+  const menuOf = (html: string) =>
+    JSON.parse(html.match(/<script type="application\/json" id="blog-header-data">(.*?)<\/script>/)?.[1] ?? 'null').menu as {
+      pages: { label: string; href: string; current?: string }[];
+      categories: { label: string; href: string; current?: string }[];
+    };
+
+  it('lists the categories with posts, then Shop and Blog', () => {
+    const menu = menuOf(build().get('blog/index.html') ?? '');
+    expect(menu.categories.map((link) => [link.label, link.href])).toEqual([
+      ['Recipes', '/blog/category/recipes/'],
+      ['Homesteading', '/blog/category/homesteading/'],
+    ]);
+    expect(menu.pages).toEqual([
+      { label: 'Shop', href: 'https://shop.example.com/' },
+      { label: 'Blog', href: '/blog/', current: 'page' },
+    ]);
+  });
+
+  it("marks a category's own page, and a post's category, in the menu", () => {
+    const pages = build();
+    const category = menuOf(pages.get('blog/category/homesteading/index.html') ?? '');
+    expect(category.categories.find((link) => link.current)).toEqual({ label: 'Homesteading', href: '/blog/category/homesteading/', current: 'page' });
+    expect(category.pages.find((link) => link.label === 'Blog')?.current).toBe('true');
+    const postMenu = menuOf(pages.get('blog/sourdough/index.html') ?? '');
+    expect(postMenu.categories.find((link) => link.current)).toEqual({ label: 'Recipes', href: '/blog/category/recipes/', current: 'true' });
+  });
+
+  it('adds Farmstand when a drop was open as the blog was built', () => {
+    const menu = menuOf(build(storefrontDataSchema.parse({ ...data, drops: [openDrop], farmstand })).get('blog/index.html') ?? '');
+    expect(menu.pages.map((link) => [link.label, link.href])).toEqual([
+      ['Shop', 'https://shop.example.com/'],
+      ['Farmstand', 'https://shop.example.com/farmstand'],
+      ['Blog', '/blog/'],
+    ]);
   });
 });
 

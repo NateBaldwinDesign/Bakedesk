@@ -3,6 +3,7 @@ import { Anchor, Burger, Group, UnstyledButton } from '@mantine/core';
 import { ShopBrand, type BrandLook } from '../components/ShopBrand';
 import { useScrollSpy, useWindowScroll } from '@mantine/hooks';
 import { DisplayToggles } from './DisplayToggles';
+import type { MenuGroup, MenuLink } from '../siteMenu';
 import classes from './Storefront.module.css';
 
 export interface NavLink {
@@ -34,30 +35,85 @@ export function NavLinks({ links, current, onPick, vertical = false }: { links: 
   );
 }
 
+/** Real links to other pages (Shop, Farmstand, Blog, the blog's categories), shared by the bar and the menu (NAV-01). */
+export function PageLinks({
+  links,
+  onFollow,
+  vertical = false,
+}: {
+  links: MenuLink[];
+  /** Opens an address inside the shop app without reloading the page. */
+  onFollow?: (href: string) => void;
+  vertical?: boolean;
+}) {
+  return (
+    <ul className={vertical ? classes.navListVertical : classes.navList}>
+      {links.map((link) => (
+        <li key={link.href}>
+          <a
+            href={link.href}
+            className={classes.navLink}
+            aria-current={link.current}
+            onClick={(event) => {
+              if (!link.internal || !onFollow || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+              event.preventDefault();
+              onFollow(link.href);
+            }}
+          >
+            {link.label}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
- * The storefront's sticky top bar: logo, shop name, links to each section (SF-01) and the display switches (SF-04).
- * Phones get a menu button instead of the links, which opens them in a drawer. Its shadow fades in once the page scrolls.
+ * The site's sticky top bar: logo, shop name, the site menu (NAV-01) and the display switches (SF-04). The same header
+ * is on the shop, drop pages, the landing page and the blog. Its shadow fades in once the page scrolls.
+ * - **Pages** (Shop, Farmstand, Blog) sit in the bar from tablet size up, and at the top of the menu on phones.
+ * - **On this page** jumps to the page's sections (SF-01): in the bar on large screens, in the menu below that.
+ * - `groups` (the blog's categories) are always in the menu.
  * The baker can hide the shop name when the logo already spells it out (SF-HEADER-01); the logo then carries the name.
  */
 export function StoreHeader({
   name,
   links,
+  pages = [],
+  groups = [],
+  pagesFirst = true,
+  onFollow,
   homeHref,
   actions,
   ...look
 }: {
   name: string;
+  /** The page's own sections, only those with something to show. */
   links: NavLink[];
+  pages?: MenuLink[];
+  groups?: MenuGroup[];
+  /** The blog lists its categories first, then the pages (NAV-01). */
+  pagesFirst?: boolean;
+  /** Opens an address inside the shop app without reloading the page. */
+  onFollow?: (href: string) => void;
   /** Makes the logo and name a link, as on the blog (BLOG-01). */
   homeHref?: string;
-  /** Extra links before the display switches, such as the blog's link to the shop. */
+  /** Extra controls before the display switches. */
   actions?: ReactNode;
 } & BrandLook) {
   const [menuOpen, setMenuOpen] = useState(false);
   const spy = useScrollSpy({ selector: `[${NAV_TARGET}]`, offset: SPY_OFFSET, getValue: (element) => element.id });
   const current = spy.initialized ? spy.data[spy.active]?.id : undefined;
-  const showNav = links.length > 1;
+  const shownGroups = groups.filter((group) => group.links.length > 0);
+  const hasJumps = links.length > 0;
+  const hasMenu = hasJumps || shownGroups.length > 0 || pages.length > 0;
   const [scroll] = useWindowScroll();
+  const follow = onFollow
+    ? (href: string) => {
+        setMenuOpen(false);
+        onFollow(href);
+      }
+    : undefined;
 
   return (
     <header className={classes.header} data-scrolled={scroll.y > 0 || undefined}>
@@ -71,16 +127,23 @@ export function StoreHeader({
           <ShopBrand name={name} look={look} />
         )}
         <Group gap="xs" wrap="nowrap" flex="none">
-          {showNav && (
+          {pages.length > 0 && (
+            <nav aria-label="Pages" className={classes.pagesBar}>
+              <PageLinks links={pages} onFollow={follow} />
+            </nav>
+          )}
+          {hasJumps && (
             <nav aria-label="On this page" className={classes.navBar}>
               <NavLinks links={links} current={current} onPick={jumpTo} />
             </nav>
           )}
           {actions}
           <DisplayToggles />
-          {showNav && (
+          {hasMenu && (
             <Burger
               className={classes.menuButton}
+              data-jumps={hasJumps || undefined}
+              data-groups={shownGroups.length > 0 || undefined}
               opened={menuOpen}
               onClick={() => setMenuOpen((open) => !open)}
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
@@ -94,7 +157,11 @@ export function StoreHeader({
           <NavDrawer
             name={name}
             links={links}
+            pages={pages}
+            groups={shownGroups}
+            pagesFirst={pagesFirst}
             current={current}
+            onFollow={follow}
             onClose={() => setMenuOpen(false)}
             onPick={(id) => {
               setMenuOpen(false);
