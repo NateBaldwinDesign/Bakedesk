@@ -3,27 +3,29 @@
  * no email are marked "Needs reminder" so the baker can text instead. Reminders never use the last emails of the
  * day: those stay for invoices and owner alerts.
  */
-import { z } from 'zod';
 import { completesToday } from '../../src/logic/autoComplete';
 import { boolCell } from '../../src/logic/sheetCells';
 import { ordersMarkRemindedPayload, type OrdersMarkRemindedData } from '../../src/logic/orderContracts';
-import { remindersDue, type ReminderKind, type ReminderSwitches } from '../../src/logic/reminders';
+import { pickupReadyDue, remindersDue, type ReminderKind, type ReminderSwitches } from '../../src/logic/reminders';
 import { balanceDue } from '../../src/logic/totals';
 import { paymentStatus } from '../../src/logic/payments';
 import { alertOwner } from './Alerts';
+import type { Drop } from '../../src/logic/dropContracts';
 import type { ShopEnv } from './Env';
-import { emailCustomer, emailLook, orderLink, reminderEmail } from './Notify';
+import { isDelivery, pickupTimesFor } from './DropEmails';
+import { readDrops } from './Drops';
+import { dropOrderEmail, emailCustomer, emailLook, hasEmailAddress, orderLink, reminderEmail, type EmailLook } from './Notify';
 import { findOrder, overdueOrder, verifiedOrders, type OrderRow } from './Orders';
 import { paidSoFar, writeOrder } from './Payments';
 import { shopToday } from './Schedule';
 import { readSettings } from './Settings';
-import { logLine, parsePayload, updateRow, type RowValues } from './Table';
+import { addSelfAddedColumns, logLine, parsePayload, updateRow, type RowValues } from './Table';
 
 /** Owner's choice: the last 10 emails of the day stay for invoices and owner alerts (D-067). */
 export const EMAIL_RESERVE = 10;
 
 const switchOn = (text: string | undefined) => boolCell.safeParse(text ?? '').data ?? true;
-const hasEmail = (row: OrderRow) => z.string().trim().email().safeParse(row.customer_email).success;
+const hasEmail = (row: OrderRow) => hasEmailAddress(row.customer_email);
 
 export const reminderSwitches = (settings: Record<string, string>): ReminderSwitches => ({
   balance: switchOn(settings.reminder_balance_on),
@@ -84,12 +86,53 @@ export function runAutoComplete(env: ShopEnv): number {
   });
 }
 
-/** Run by the daily trigger at 8 am: emails every reminder due today, once. */
+/** Each drop by its ID, for its pickup times (DROP-PICKUP-01). A Sheet without the Drops tab has none. */
+const dropsById = (env: ShopEnv): Map<string, Drop> =>
+  env.tabs.headers('Drops') === null ? new Map() : new Map(readDrops(env, 'dailyReminders').map((drop) => [drop.dropId, drop]));
+
+/** The "ready for pickup" email on pickup day, once for each fully paid drop order (DROP-PICKUP-01). Call inside the lock. */
+function sendPickupReady(env: ShopEnv, look: EmailLook, settings: Record<string, string>, drops: ReadonlyMap<string, Drop>): ReminderRun {
+  const run: ReminderRun = { sent: 0, waiting: 0 };
+  const site = (settings.site_url ?? '').trim();
+  const today = shopToday(env, settings);
+  const switches = reminderSwitches(settings);
+  for (const row of verifiedOrders(env).rows) {
+    if (row.is_test || !hasEmail(row)) continue;
+    const facts = { status: row.status, dueDate: row.due_date, balanceDue: balanceDue(row.total, row.amount_paid ?? 0), dropId: row.drop_id, readySentAt: row.pickup_ready_sent_at };
+    if (!pickupReadyDue(facts, today, switches)) continue;
+    if (env.mail.remainingQuota() <= EMAIL_RESERVE) {
+      run.waiting += 1;
+      continue;
+    }
+    const content = dropOrderEmail(look, 'ready', {
+      customerName: row.customer_name,
+      orderNumber: row.order_number,
+      dueDate: today,
+      today,
+      delivery: isDelivery(row),
+      ...pickupTimesFor(row, drops.get(row.drop_id)),
+      message: '',
+      link: site && row.invoice_token ? orderLink(site, row.invoice_token) : '',
+    });
+    // Before the email goes out, so a Sheet that can't take the note never emails twice.
+    addSelfAddedColumns(env, 'Orders');
+    if (emailCustomer(env, row.customer_email, look, content, `the ready-for-pickup note for order ${row.order_number}`) !== 'sent') continue;
+    updateRow(env, 'Orders', 'order_id', row.order_id, { pickup_ready_sent_at: env.now().toISOString() });
+    run.sent += 1;
+  }
+  return run;
+}
+
+/** Run by the daily trigger at 8 am: emails every reminder due today and today's "ready for pickup" notes, once. */
 export function runReminders(env: ShopEnv): ReminderRun {
   const look = emailLook(env, readSettings(env));
+  let readyWaiting = 0;
   const result = env.withLock((): ReminderRun => {
-    const run: ReminderRun = { sent: 0, waiting: 0 };
     const settings = readSettings(env);
+    const drops = dropsById(env);
+    // Pickup is today, so these go first when few emails are left.
+    const run = sendPickupReady(env, look, settings, drops);
+    readyWaiting = run.waiting;
     const site = (settings.site_url ?? '').trim();
     for (const row of verifiedOrders(env).rows) {
       if (!hasEmail(row)) continue;
@@ -105,7 +148,8 @@ export function runReminders(env: ShopEnv): ReminderRun {
         orderNumber: row.order_number,
         dueDate: row.due_date ?? '',
         paymentDueDate: row.payment_due_date,
-        delivery: row.fulfillment.toLowerCase() === 'delivery',
+        delivery: isDelivery(row),
+        ...pickupTimesFor(row, drops.get(row.drop_id)),
         pickup: kinds.includes('pickup'),
         balance: kinds.includes('balance') ? balance : null,
         link: site && row.invoice_token ? orderLink(site, row.invoice_token) : '',
@@ -116,7 +160,7 @@ export function runReminders(env: ShopEnv): ReminderRun {
     }
     return run;
   });
-  if (result.waiting > 0) alertOwner(env, { kind: 'remindersWaiting', count: result.waiting });
+  if (result.waiting > 0) alertOwner(env, { kind: 'remindersWaiting', count: result.waiting, pickupToday: readyWaiting });
   alertOverduePayments(env);
   return result;
 }

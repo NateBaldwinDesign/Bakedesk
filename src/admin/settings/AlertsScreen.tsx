@@ -116,7 +116,7 @@ function AlertsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
           />
           <Switch
             label="Pickup and delivery reminders"
-            description="The day before pickup or delivery, only after full payment is verified."
+            description="The day before pickup or delivery, plus a “Pickup is ready” email on a drop’s pickup day. Only after full payment is verified."
             checked={reminderPickup}
             onChange={(event) => setReminderPickup(event.currentTarget.checked)}
           />

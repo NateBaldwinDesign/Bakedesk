@@ -1,13 +1,14 @@
 /** One drop's page: its details, with a link to its orders (NAV-DROPS-01, ADMIN-ORDERS-02). */
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { Alert, Badge, Button, Group, Stack, Text, Title } from '@mantine/core';
-import { IconReceipt } from '@tabler/icons-react';
+import { IconMail, IconReceipt } from '@tabler/icons-react';
 import { Link, useSearchParams } from 'react-router';
 import { BakeryLoader } from '../../components/BakeryLoader';
 import { shortDate } from '../../components/dates/formatDate';
 import { formatCents } from '../../components/formatMoney';
 import type { DropsListData } from '../../logic/dropContracts';
 import { dropState } from '../../logic/drops';
+import { pickupTimeText } from '../../logic/pickupTimes';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
 import { orderedCount } from './dropPage';
@@ -15,13 +16,16 @@ import { useDrops } from './dropsApi';
 import { BackToDrops, dropsErrorText, STATE_BADGE } from './dropParts';
 
 const DropEditor = lazy(async () => ({ default: (await import('./DropEditorScreen')).DropEditor }));
+const DropEmailSheet = lazy(async () => ({ default: (await import('./DropEmailSheet')).DropEmailSheet }));
 
 type ListedDrop = DropsListData['drops'][number];
 
 const wrap = { overflowWrap: 'anywhere' } as const;
 
-/** The drop's dates, state, order count and total sales, and a link to its orders. */
-function DropHeader({ drop, today }: { drop: ListedDrop; today: string }) {
+/** The drop's dates, state, order count and total sales, a link to its orders and a way to email its customers. */
+function DropHeader({ shopId, drop, today }: { shopId: string; drop: ListedDrop; today: string }) {
+  const [emailing, setEmailing] = useState(false);
+  const time = pickupTimeText(drop);
   const badge = STATE_BADGE[dropState(drop, today)];
   return (
     <Stack gap={4}>
@@ -35,7 +39,7 @@ function DropHeader({ drop, today }: { drop: ListedDrop; today: string }) {
           </Badge>
         )}
       </Group>
-      <Text size="sm">Pickup {shortDate(drop.pickupDate)}</Text>
+      <Text size="sm">Pickup {shortDate(drop.pickupDate)}{time && `, ${time}`}</Text>
       <Text size="sm" c="dimmed">
         Orders {shortDate(drop.opensOn)} to {shortDate(drop.closesOn)} · {orderedCount(drop)} ordered
       </Text>
@@ -52,17 +56,25 @@ function DropHeader({ drop, today }: { drop: ListedDrop; today: string }) {
           </Text>
         </Stack>
       )}
-      <Button
-        component={Link}
-        to={`/admin/orders?drop=${encodeURIComponent(drop.dropId)}`}
-        variant="default"
-        size="compact-sm"
-        leftSection={<IconReceipt aria-hidden size={16} />}
-        mt="xs"
-        style={{ alignSelf: 'flex-start' }}
-      >
-        See orders
-      </Button>
+      <Group gap="sm" mt="xs">
+        <Button
+          component={Link}
+          to={`/admin/orders?drop=${encodeURIComponent(drop.dropId)}`}
+          variant="default"
+          size="compact-sm"
+          leftSection={<IconReceipt aria-hidden size={16} />}
+        >
+          See orders
+        </Button>
+        <Button variant="default" size="compact-sm" leftSection={<IconMail aria-hidden size={16} />} onClick={() => setEmailing(true)}>
+          Email customers
+        </Button>
+      </Group>
+      {emailing && (
+        <Suspense fallback={null}>
+          <DropEmailSheet shopId={shopId} drop={drop} onClose={() => setEmailing(false)} />
+        </Suspense>
+      )}
     </Stack>
   );
 }
@@ -118,7 +130,7 @@ export function DropScreen() {
   }
   return (
     <Suspense fallback={<BakeryLoader name="Loading the drop" />}>
-      <DropEditor dropId={drop.dropId} header={<DropHeader drop={drop} today={today} />} />
+      <DropEditor dropId={drop.dropId} header={<DropHeader shopId={shopId} drop={drop} today={today} />} />
     </Suspense>
   );
 }

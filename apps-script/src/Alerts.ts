@@ -32,7 +32,8 @@ export type OwnerAlert =
   | { kind: 'viewed'; orderId: string; orderNumber: string; customerName: string }
   | { kind: 'paymentSent'; orderId: string; orderNumber: string; customerName: string; method: PaymentMethod; note: string }
   | { kind: 'paymentOverdue'; orderId: string; orderNumber: string; customerName: string; deadline: string }
-  | { kind: 'remindersWaiting'; count: number }
+  /** `pickupToday` counts the "ready for pickup" emails among them, which can't wait for tomorrow (DROP-PICKUP-01). */
+  | { kind: 'remindersWaiting'; count: number; pickupToday: number }
   | { kind: 'soldOut'; goods: readonly SoldOut[] }
   /** A customer's message to order (BK-03). */
   | { kind: 'message'; customerName: string; goodName: string; message: string }
@@ -108,7 +109,9 @@ function message(alert: OwnerAlert): Message {
         subject: `${reminders} waiting`,
         layout: {
           greeting: '',
-          intro: `Gmail’s daily email limit is almost used up, so BakeDesk kept the last few emails for invoices and alerts. ${reminders} waiting. BakeDesk tries again tomorrow morning, or you can text those customers yourself.`,
+          intro: `Gmail’s daily email limit is almost used up, so BakeDesk kept the last few emails for invoices and alerts. ${reminders} waiting. BakeDesk tries again tomorrow morning, or you can text those customers yourself.${
+            alert.pickupToday > 0 ? ` For pickups today (${alert.pickupToday}), don’t wait: open the drop and choose Email customers.` : ''
+          }`,
           rows: [],
           button: 'Open Orders',
           link: '',

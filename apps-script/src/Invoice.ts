@@ -7,6 +7,7 @@
 import { alertOwner } from './Alerts';
 import { amountDueNow, customerCanCancel, LINK_METHODS, METHOD_SETTING } from '../../src/logic/invoice';
 import { invoiceCancelPayload, invoiceGetPayload, invoiceMarkSentPayload, type InvoiceData } from '../../src/logic/invoiceContracts';
+import { orderPickupTimes } from '../../src/logic/pickupTimes';
 import { paymentMethodLabel } from '../../src/logic/orderContracts';
 import { paymentStatus } from '../../src/logic/payments';
 import { paymentOverdue } from '../../src/logic/paymentDeadline';
@@ -52,6 +53,13 @@ function openDropTheme(env: ShopEnv, settings: Record<string, string>): InvoiceD
   return theme ? { theme, closesOn: showing.drop.closesOn } : null;
 }
 
+/** The time on the order page: the order's own, or its drop's pickup times (DROP-PICKUP-01). */
+function orderTimes(env: ShopEnv, order: OrderRow, delivery: boolean): { pickupFrom: string; pickupUntil: string } {
+  const drop = order.drop_id === '' || env.tabs.headers('Drops') === null ? undefined : readDrops(env, 'invoice.get').find((listed) => listed.dropId === order.drop_id);
+  const times = orderPickupTimes({ dueDate: order.due_date, dueTime: order.due_time, delivery }, drop);
+  return { pickupFrom: times.pickupFrom ?? '', pickupUntil: times.pickupUntil ?? '' };
+}
+
 function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
   const settings = readSettings(env);
   const paid = paidSoFar(env, order.order_id);
@@ -79,6 +87,7 @@ function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
       customerName: order.customer_name,
       dueDate: order.due_date,
       dueTime: order.due_time,
+      ...orderTimes(env, order, delivery),
       fulfillment: delivery ? 'delivery' : 'pickup',
       place: delivery ? order.address : (settings.default_pickup_address ?? ''),
       lines: (itemsByOrder(env).get(order.order_id) ?? []).map((line) => ({

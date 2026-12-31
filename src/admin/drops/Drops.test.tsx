@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { notifications } from '@mantine/notifications';
@@ -106,6 +106,26 @@ describe('Drops (BK-02)', () => {
     await userEvent.click(remove);
     expect(itemName).not.toBeInTheDocument();
     expect(container.querySelector('[data-stand-in]')).not.toBeInTheDocument();
+  });
+
+  it('saves a pickup time range, and explains one that ends before it starts (DROP-PICKUP-01)', async () => {
+    const shop = stubShop({
+      'drops.list': ok(list([{ ...drop, pickupFrom: '14:00', pickupUntil: '' }])),
+      'goods.list': ok(goods),
+      'drops.save': ok(list()),
+    });
+    renderAt('/admin/drop?id=d1');
+    expect(await screen.findByLabelText('Pickup from')).toHaveValue('14:00');
+    expect(screen.getByText(/^Pickup .*, 2:00 PM$/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Pickup until'), { target: { value: '13:00' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save drop' }));
+    expect(sentRequests(shop).some((request) => request.action === 'drops.save')).toBe(false);
+    fireEvent.change(screen.getByLabelText('Pickup until'), { target: { value: '16:00' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save drop' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).find((request) => request.action === 'drops.save')?.payload).toMatchObject({ pickupFrom: '14:00', pickupUntil: '16:00' }),
+    );
+    expect(await screen.findByText(/^Pickup .*, 2:00 PM to 4:00 PM$/)).toBeInTheDocument();
   });
 
   it('shows or hides coming soon drops on the storefront from the Drops page (VIS-01)', async () => {

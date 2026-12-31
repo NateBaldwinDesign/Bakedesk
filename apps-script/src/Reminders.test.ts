@@ -51,6 +51,46 @@ async function shop() {
 const cell = (env: Awaited<ReturnType<typeof shop>>['env'], id: string, column: string) =>
   env.tabs.readRows('Orders').find((row) => row.order_id === id)?.[column] ?? '';
 
+describe('drop pickup emails (DROP-PICKUP-01)', () => {
+  async function dropShop() {
+    const signedIn = await shop();
+    const { env } = signedIn;
+    env.tabs.appendRows('Drops', [{ drop_id: 'd1', name: 'Holiday', pickup_date: '2026-12-01', opens_on: '2026-11-20', closes_on: '2026-11-30', goods_json: '[]', pickup_from: '14:00', pickup_until: '16:00' }]);
+    env.tabs.updateCells('Orders', 0, { drop_id: 'd1' });
+    return signedIn;
+  }
+
+  it('puts the drop’s pickup time in the day-before reminder', async () => {
+    const { env } = await dropShop();
+    expect(runReminders(env)).toMatchObject({ waiting: 0 });
+    const reminder = env.mailbox.find((mail) => mail.subject.includes('0001 is tomorrow'));
+    expect(reminder?.body).toContain('between 2:00 PM and 4:00 PM');
+  });
+
+  it('emails paid drop orders once on pickup day, adding the column to an older Sheet', async () => {
+    const { env } = await dropShop();
+    const old = env.sheet.get('Orders')!;
+    const at = old.headers.indexOf('pickup_ready_sent_at');
+    env.sheet.set('Orders', { headers: old.headers.filter((_, i) => i !== at), rows: old.rows.map((row) => row.filter((_, i) => i !== at)) });
+    env.clock.now = new Date('2026-12-01T15:00:00Z');
+    runReminders(env);
+    runReminders(env);
+    const ready = env.mailbox.filter((mail) => mail.subject.includes('ready for pickup'));
+    expect(ready).toHaveLength(1);
+    expect(ready[0]?.body).toContain('today, Tuesday, December 1 between 2:00 PM and 4:00 PM');
+    expect(cell(env, 'o1', 'pickup_ready_sent_at')).toBe('2026-12-01T15:00:00.000Z');
+  });
+
+  it('keeps the last emails for invoices, and tells the baker which can’t wait', async () => {
+    const { env } = await dropShop();
+    env.clock.now = new Date('2026-12-01T15:00:00Z');
+    env.mailQuota = 10;
+    expect(runReminders(env).sent).toBe(0);
+    expect(cell(env, 'o1', 'pickup_ready_sent_at')).toBe('');
+    expect(env.mailbox.find((mail) => mail.subject.includes('waiting'))?.body).toContain('For pickups today (1)');
+  });
+});
+
 describe('daily reminders (P6-T02)', () => {
   it('retries a failed payment email on its due day, stamps only successful delivery and never repeats it', async () => {
     const { env } = await shop();

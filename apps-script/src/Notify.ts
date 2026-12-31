@@ -16,6 +16,7 @@ import { logLine } from './Table';
 
 export {
   build,
+  dropOrderEmail,
   invoiceEmail,
   longDay,
   money,
@@ -32,6 +33,9 @@ export {
 } from '../../src/logic/email';
 
 const emailAddress = z.string().trim().email().max(200);
+
+/** Whether the order has an address an email can go to. */
+export const hasEmailAddress = (address: string): boolean => emailAddress.safeParse(address).success;
 
 /** The shop's email look: its theme (both color schemes), its Emails choices, logo and contact details. */
 export const emailLook = (env: ShopEnv, settings: Record<string, string>): EmailLook => emailLookFrom(shopTheme(env, settings).roles, settings);

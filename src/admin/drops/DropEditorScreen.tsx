@@ -51,6 +51,8 @@ export function withSavedDrop(old: DropsListData, drop: DropsSaveInput): DropsLi
     name: drop.name,
     message: drop.message,
     pickupDate: drop.pickupDate,
+    pickupFrom: drop.pickupFrom,
+    pickupUntil: drop.pickupUntil,
     opensOn: drop.opensOn,
     closesOn: drop.closesOn,
     goods: drop.goods.map((item) => ({ ...item, featured: item.featured ?? false })),
@@ -256,6 +258,13 @@ function DropForm({
             <TextInput label="Orders close" type="date" min={form.values.opensOn || undefined} {...form.getInputProps('closesOn')} />
             <TextInput label="Pickup day" type="date" min={form.values.closesOn || undefined} {...form.getInputProps('pickupDate')} />
           </SimpleGrid>
+          <SimpleGrid cols={{ base: 1, sm: 3 }}>
+            <TextInput label="Pickup from" type="time" {...form.getInputProps('pickupFrom')} />
+            <TextInput label="Pickup until" type="time" {...form.getInputProps('pickupUntil')} />
+          </SimpleGrid>
+          <Text size="sm" c="dimmed">
+            Pickup times are optional. For one set time, fill in only “Pickup from”. Customers see it on the drop, their order page and pickup emails.
+          </Text>
           <Text size="sm" c="dimmed">
             Orders open at the start of the first day and close at the end of the last. Run one drop at a time: dates can’t overlap another drop. Leave a limit blank to use the good’s own.
           </Text>

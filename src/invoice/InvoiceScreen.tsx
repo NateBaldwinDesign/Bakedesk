@@ -14,7 +14,8 @@ import { PrintReceipt } from '../components/Receipt';
 import { groupOrderLines, isAddOnLine } from '../logic/addOns';
 import { ShopBrand, brandOf } from '../components/ShopBrand';
 import { StandalonePage } from '../components/StandalonePage';
-import { clockTime, longDate } from '../components/dates/formatDate';
+import { longDate } from '../components/dates/formatDate';
+import { pickupTimeText } from '../logic/pickupTimes';
 import { formatCents } from '../components/formatMoney';
 import { PaymentOptions } from '../components/PaymentOptions';
 import { INVOICE_TOKEN, invoiceDataSchema, type InvoiceData } from '../logic/invoiceContracts';
@@ -304,8 +305,10 @@ function OrderPage({ shopId, token, invoice, checking = false }: { shopId: strin
   const status = paymentRequired
     ? { label: order.customerMarkedPaid ? 'Payment reported' : 'Payment required', color: STATUS_COLOR.warning }
     : STATUS_WORDS[order.status];
+  // The shop script picks the order's own time or its drop's (DROP-PICKUP-01); older scripts send only `dueTime`.
+  const time = pickupTimeText(order.pickupFrom ? order : { pickupFrom: order.dueTime ?? '' });
   const when = order.dueDate
-    ? `${longDate(order.dueDate)}${order.dueTime ? `, ${clockTime(order.dueTime)}` : ''}`
+    ? `${longDate(order.dueDate)}${time && `, ${time}`}`
     : 'Day to be set';
   return (
     <Stack gap="section">

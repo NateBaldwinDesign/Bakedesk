@@ -44,6 +44,7 @@ import classes from './EmailsScreen.module.css';
 import { sendTestEmail, useInstantSettings, useShopSettings } from './settingsApi';
 import { showInstantSaved } from '../../components/savedToast';
 import { saveQueue } from '../sync/saveQueue';
+import { EmailFrame } from '../../components/EmailFrame';
 import { BakeryLoader } from '../../components/BakeryLoader';
 import { EmailsLeftLine } from './EmailsLeft';
 
@@ -181,7 +182,7 @@ function EmailPreview({ data, values }: { data: SettingsData; values: EmailValue
           ]}
         />
       </Group>
-      <iframe className={classes.preview} title="Email preview" sandbox="" srcDoc={html} />
+      <EmailFrame html={html} />
       <Text size="sm" c="dimmed">
         Apple Mail and iPhone Mail show your fonts and switch to dark mode. Gmail and Outlook use a standard font and
         may keep the light colors.

@@ -37,6 +37,7 @@ describe('dropDatesProblem', () => {
     expect(dropDatesProblem(drop({ closesOn: '2026-12-19' }))).toBeNull();
     expect(dropDatesProblem(drop({ opensOn: '2026-12-16' }))).toMatch(/open before/);
     expect(dropDatesProblem(drop({ closesOn: '2026-12-20' }))).toMatch(/pickup/);
+    expect(dropDatesProblem(drop({ pickupFrom: '16:00', pickupUntil: '14:00' }))).toMatch(/later/);
   });
 });
 

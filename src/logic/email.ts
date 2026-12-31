@@ -4,6 +4,8 @@
  * light colors inline, dark colors in a `prefers-color-scheme` block for email apps that support it (Apple Mail).
  * Fonts match the app (Caladea and Source Sans 3), falling back to Cambria/Georgia and the system sans-serif.
  */
+import { addDays } from './availability';
+import { pickupTimePhrase, pickupTimeText, type PickupTimes } from './pickupTimes';
 import { z } from 'zod';
 import { hexColorSchema, type ModeRoles } from './contracts';
 import { photoUrlFor } from './drive';
@@ -306,6 +308,9 @@ function footerHtml(look: EmailLook, c: EmailColors, closing: string): string {
   return parts.join('');
 }
 
+/** Text for HTML with single line breaks kept. */
+const withBreaks = (paragraph: string) => escapeHtml(paragraph).replace(/\n/g, '<br>');
+
 const introParagraphs = (intro: string) => intro.split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean);
 
 function html(look: EmailLook, layout: Layout): string {
@@ -355,7 +360,7 @@ function html(look: EmailLook, layout: Layout): string {
       : '',
     layout.greeting ? `<p style="margin:0 0 12px">${escapeHtml(layout.greeting)}</p>` : '',
     introParagraphs(layout.intro)
-      .map((paragraph, i, all) => `<p style="margin:0 0 ${i === all.length - 1 ? 32 : 16}px">${escapeHtml(paragraph)}</p>`)
+      .map((paragraph, i, all) => `<p style="margin:0 0 ${i === all.length - 1 ? 32 : 16}px">${withBreaks(paragraph)}</p>`)
       .join(''),
     rows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 32px">${rows}</table>` : '',
     button,
@@ -510,13 +515,19 @@ export function paymentNotReceivedEmail(
   });
 }
 
+const timeLabel = (delivery: boolean) => (delivery ? 'Delivery time' : 'Pickup time');
+
+const reminderWords = (facts: { orderNumber: string; delivery: boolean } & PickupTimes, day: string) =>
+  `Just a reminder: your order ${facts.orderNumber} will be ${facts.delivery ? 'coming to you' : 'ready for pickup'} ${day}${pickupTimePhrase(facts)}.`;
+
 /** A reminder before the order date (P6-T02): the pickup or delivery tomorrow, the balance still owed, or both. */
 export function reminderEmail(
   look: EmailLook,
-  facts: { customerName: string; orderNumber: string; dueDate: string; paymentDueDate?: string | null; delivery: boolean; pickup: boolean; balance: number | null; link: string },
+  facts: { customerName: string; orderNumber: string; dueDate: string; paymentDueDate?: string | null; delivery: boolean; pickup: boolean; balance: number | null; link: string } & PickupTimes,
 ): EmailContent {
   const day = longDay(facts.dueDate);
-  const rows: [string, string][] = [['For', day], ...(facts.balance === null ? [] : [['Balance due', money(facts.balance)] as [string, string]]),
+  const time = facts.pickup ? pickupTimeText(facts) : '';
+  const rows: [string, string][] = [['For', day], ...(time ? [[timeLabel(facts.delivery), time] as [string, string]] : []), ...(facts.balance === null ? [] : [['Balance due', money(facts.balance)] as [string, string]]),
     ...(facts.paymentDueDate && !facts.pickup ? [['Payment due', longDay(facts.paymentDueDate)] as [string, string]] : [])];
   const layout = {
     greeting: `Hi ${facts.customerName},`,
@@ -526,16 +537,60 @@ export function reminderEmail(
     signoff: look.signoff,
   };
   if (facts.pickup) {
-    const ready = facts.delivery ? 'coming to you' : 'ready for pickup';
-    return build(look, `Your order ${facts.orderNumber} is tomorrow`, {
-      ...layout,
-      intro: `Just a reminder: your order ${facts.orderNumber} will be ${ready} tomorrow, ${day}.`,
-    });
+    return build(look, `Your order ${facts.orderNumber} is tomorrow`, { ...layout, intro: reminderWords(facts, `tomorrow, ${day}`) });
   }
   return build(look, `Payment due ${facts.orderNumber}`, {
     ...layout,
     intro: `Payment for order ${facts.orderNumber} must be received${facts.paymentDueDate ? ` by ${longDay(facts.paymentDueDate)}` : ''}. Unpaid orders will be canceled and cannot be fulfilled. If you already sent payment, please let us know through your order page so we can check it.`,
   });
+}
+
+/** The emails a baker can send to a drop's customers (DROP-PICKUP-01). `ready` also goes out by itself on pickup day. */
+export const DROP_EMAIL_KINDS = ['reminder', 'ready', 'message'] as const;
+export type DropEmailKind = (typeof DROP_EMAIL_KINDS)[number];
+
+export interface DropEmailFacts extends PickupTimes {
+  customerName: string;
+  orderNumber: string;
+  dueDate: string;
+  /** Today in the shop, so the email says "today" or "tomorrow" only when that's true. */
+  today: string;
+  delivery: boolean;
+  /** The baker's own words for this one send, or blank. Automatic emails never have any (K10). */
+  message: string;
+  link: string;
+}
+
+function dayWords(dueDate: string, today: string): { subject: string; sentence: string } {
+  const day = longDay(dueDate);
+  if (dueDate === today) return { subject: 'today', sentence: `today, ${day}` };
+  if (dueDate === addDays(today, 1)) return { subject: 'tomorrow', sentence: `tomorrow, ${day}` };
+  return { subject: `on ${day}`, sentence: `on ${day}` };
+}
+
+/** A pickup email for one drop order: its date and time come from the order and its drop, then the baker's message. */
+export function dropOrderEmail(look: EmailLook, kind: DropEmailKind, facts: DropEmailFacts): EmailContent {
+  const day = dayWords(facts.dueDate, facts.today);
+  const time = pickupTimeText(facts);
+  const send = (subject: string, words: string) =>
+    build(look, subject, {
+      greeting: `Hi ${facts.customerName},`,
+      intro: [words, facts.message.trim()].filter(Boolean).join('\n\n'),
+      rows: [['For', longDay(facts.dueDate)], ...(time ? [[timeLabel(facts.delivery), time] as [string, string]] : [])],
+      button: 'View your order',
+      link: facts.link,
+      signoff: look.signoff,
+    });
+  switch (kind) {
+    case 'reminder':
+      return send(`Your order ${facts.orderNumber} is ${day.subject}`, reminderWords(facts, day.sentence));
+    case 'ready':
+      return facts.delivery
+        ? send(`Your order ${facts.orderNumber} is ready`, `Your order ${facts.orderNumber} is ready. We’ll bring it to you ${day.sentence}${pickupTimePhrase(facts)}.`)
+        : send(`Your order ${facts.orderNumber} is ready for pickup`, `Your order ${facts.orderNumber} is ready. Please pick it up ${day.sentence}${pickupTimePhrase(facts)}.`);
+    case 'message':
+      return send(`About your order ${facts.orderNumber}`, '');
+  }
 }
 
 /* ---------- Samples for the Emails page preview and the test email ---------- */

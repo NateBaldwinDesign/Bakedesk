@@ -1,5 +1,13 @@
 # Changelog
 
+## Pickup times, and emailing a drop's customers (DROP-PICKUP-01)
+
+- **A drop can now have a pickup time or time range.** Fill in **Pickup from** and **Pickup until** under the drop's dates, or only Pickup from for one set time. Customers see it on the drop, at checkout, on their order page and in pickup emails.
+- **Customers get a "Pickup is ready" email around 8 am on the drop's pickup day**, once their order is fully paid. It follows the **Pickup and delivery reminders** switch in Settings > Alerts.
+- **A new Email customers button on each drop's page** sends a pickup reminder, a pickup is ready email or your own message, with any extra instructions you type. Everyone who has paid is ticked; untick anyone who shouldn't get it.
+- **Nothing goes out until you've checked it.** After Send you see the full email, who gets it and how many emails you have left today, then Go back or send it.
+- **Update the shop script to 0.128.0.** No setup run is needed. With an older script the times don't stay after saving and Email customers asks you to update.
+
 ## Roomier small cards with shorter photos (FS-DROP-03)
 
 - **The small cards in the drop page's farmstand preview have the same inner spacing as the regular cards**, so the name and price no longer sit tight against the edges.

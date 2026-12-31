@@ -25,6 +25,7 @@ import { formatCents } from '../components/formatMoney';
 import { DEFAULT_PAYMENT_DAYS, paymentDeadline, paymentOverdue } from '../logic/paymentDeadline';
 import { MonthCalendar } from '../components/dates/MonthCalendar';
 import { longDate } from '../components/dates/formatDate';
+import { pickupTimePhrase } from '../logic/pickupTimes';
 import { orderSubmitDataSchema, SUBMIT_LIMITS, type FormQuestion, type OrderSubmitData, type PublicDrop, type PublicGood, type StorefrontData } from '../logic/storefrontContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { cartEstimate, cartLines, withOfferedAddOns, type CartItem } from './cart';
@@ -525,7 +526,7 @@ function RequestForm({
           <Stack gap={2}>
             <Text fw={600}>{values.dueDate ? longDate(values.dueDate) : ''}</Text>
             <Text className={classes.wrap}>
-              {values.fulfillment === 'delivery' ? `Delivery to ${values.address.trim()}` : 'Pickup'}
+              {values.fulfillment === 'delivery' ? `Delivery to ${values.address.trim()}` : `Pickup${drop ? pickupTimePhrase(drop) : ''}`}
             </Text>
           </Stack>
           <Stack gap="xs" component="ul" className={classes.plainList}>
@@ -639,7 +640,7 @@ function Sent({ data, sent, values, drop }: { data: StorefrontData; sent: OrderS
       <Stack gap="md">
         <Title order={1}>Order sent</Title>
         <Text>
-          Thank you! Your order number is <strong>{sent.orderNumber}</strong>. Pickup is {longDate(drop.pickupDate)}.
+          Thank you! Your order number is <strong>{sent.orderNumber}</strong>. Pickup is {longDate(drop.pickupDate)}{pickupTimePhrase(drop)}.
         </Text>
         <Text>
           {next}

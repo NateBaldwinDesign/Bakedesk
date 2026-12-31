@@ -1,6 +1,7 @@
 /** Drop rules shared by the storefront, the admin and the shop script (BK-02, D-082). */
 import type { Drop, DropItem } from './dropContracts';
 import type { Good } from './model';
+import { pickupTimesProblem } from './pickupTimes';
 
 export type DropState = 'upcoming' | 'open' | 'closed';
 
@@ -10,11 +11,11 @@ export function dropState(drop: Pick<Drop, 'opensOn' | 'closesOn' | 'ended'>, to
   return today < drop.opensOn ? 'upcoming' : 'open';
 }
 
-/** Why the drop's dates don't work, or null. */
-export function dropDatesProblem(drop: Pick<Drop, 'opensOn' | 'closesOn' | 'pickupDate'>): string | null {
+/** Why the drop's dates or pickup times don't work, or null. */
+export function dropDatesProblem(drop: Pick<Drop, 'opensOn' | 'closesOn' | 'pickupDate' | 'pickupFrom' | 'pickupUntil'>): string | null {
   if (drop.closesOn < drop.opensOn) return 'The drop has to open before it closes.';
   if (drop.closesOn > drop.pickupDate) return 'The drop has to close by its pickup day.';
-  return null;
+  return pickupTimesProblem(drop);
 }
 
 /**

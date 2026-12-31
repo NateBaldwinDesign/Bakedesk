@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { renderWithProviders } from '../../tests/renderWithProviders';
 import type { PublicDrop } from '../logic/storefrontContracts';
 import { DropHero } from './DropHero';
@@ -42,6 +43,18 @@ describe('drop hero (DR-01, SF-R08)', () => {
     off.unmount();
     const noPhoto = renderWithProviders(<DropHero drop={drop()} coverUrl="" menuId="menu" logoUrl="https://example.com/logo.png" heroLogoShape="circle" />);
     expect(noPhoto.container.querySelector('[data-hero-logo]')).toBeNull();
+  });
+  it('adds the pickup time to the pickup day, and leaves it off once the drop has ended (DROP-PICKUP-01)', () => {
+    const timed = drop({ pickupFrom: '14:00', pickupUntil: '16:00' });
+    const open = renderWithProviders(<DropHero drop={timed} coverUrl="" menuId="menu" />);
+    expect(screen.getByText('Pickup Monday, December 7, 2:00 PM to 4:00 PM')).toBeInTheDocument();
+    open.unmount();
+    renderWithProviders(
+      <MemoryRouter>
+        <DropHero drop={{ ...timed, state: 'closed', slug: 'christmas' }} coverUrl="" menuId="menu" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Pickup was Monday, December 7')).toBeInTheDocument();
   });
   it.each(['light', 'dark'] as const)('leads with an open drop’s name, message, dates and a button to its goods, in %s mode', async (colorScheme) => {
     const { container } = renderWithProviders(

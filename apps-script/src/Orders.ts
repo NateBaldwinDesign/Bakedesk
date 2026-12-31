@@ -64,6 +64,7 @@ export const orderRow = z.object({
   payment_due_date: z.string().default('').pipe(dateCell),
   payment_reminded_at: z.string().default(''),
   payment_overdue_alerted_at: z.string().default(''),
+  pickup_ready_sent_at: z.string().default(''),
   drop_id: textCell,
   // Optional so orders still read before setup adds the column (TEST-01).
   is_test: z.string().optional().transform((text) => boolCell.safeParse(text ?? '').data ?? false),

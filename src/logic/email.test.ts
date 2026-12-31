@@ -3,6 +3,7 @@ import type { ModeRoles } from './contracts';
 import {
   DEFAULT_EMAIL_SIGNOFF,
   build,
+  dropOrderEmail,
   emailChoices,
   emailLookFrom,
   invoiceEmail,
@@ -254,6 +255,46 @@ describe('customer email templates', () => {
     const facts = { customerName: 'A', orderNumber: '7', dueDate: '2026-12-19', delivery: false, balance: 500, link: LINK };
     expect(reminderEmail(look, { ...facts, pickup: true }).subject).toBe('Crumb & Co: Your order 7 is tomorrow');
     expect(reminderEmail(look, { ...facts, pickup: false }).subject).toBe('Crumb & Co: Payment due 7');
+  });
+
+  it('puts the pickup time in the automatic reminder (DROP-PICKUP-01)', () => {
+    const facts = { customerName: 'A', orderNumber: '7', dueDate: '2026-12-19', delivery: false, pickup: true, balance: null, link: LINK };
+    const email = reminderEmail(look, { ...facts, pickupFrom: '14:00', pickupUntil: '16:00' });
+    expect(email.body).toContain('ready for pickup tomorrow, Saturday, December 19 between 2:00 PM and 4:00 PM.');
+    expect(email.body).toContain('Pickup time: 2:00 PM to 4:00 PM');
+    expect(reminderEmail(look, facts).body).not.toContain('Pickup time');
+  });
+
+  describe('drop emails (DROP-PICKUP-01)', () => {
+    const facts = {
+      customerName: 'Ada', orderNumber: '7', dueDate: '2026-12-19', today: '2026-12-19', delivery: false,
+      pickupFrom: '14:00', pickupUntil: '16:00', message: '', link: LINK,
+    };
+
+    it('says today, tomorrow or the day, whichever is true', () => {
+      expect(dropOrderEmail(look, 'reminder', facts).subject).toBe('Crumb & Co: Your order 7 is today');
+      expect(dropOrderEmail(look, 'reminder', { ...facts, today: '2026-12-18' }).body).toContain('tomorrow, Saturday, December 19 between');
+      const early = dropOrderEmail(look, 'reminder', { ...facts, today: '2026-12-10' });
+      expect(early.subject).toBe('Crumb & Co: Your order 7 is on Saturday, December 19');
+      expect(early.body).not.toContain('tomorrow');
+    });
+
+    it('says the order is ready and when to come', () => {
+      const email = dropOrderEmail(look, 'ready', facts);
+      expect(email.subject).toBe('Crumb & Co: Your order 7 is ready for pickup');
+      expect(email.body).toContain('Please pick it up today, Saturday, December 19 between 2:00 PM and 4:00 PM.');
+      expect(dropOrderEmail(look, 'ready', { ...facts, delivery: true, pickupFrom: '', pickupUntil: '' }).body).toContain('We’ll bring it to you today');
+    });
+
+    it('adds the baker’s words after the saved details, escaped, with line breaks kept', () => {
+      const email = dropOrderEmail(look, 'ready', { ...facts, message: 'Knock <twice>.\nThen wait.' });
+      expect(email.htmlBody).toContain('Knock &lt;twice&gt;.<br>Then wait.');
+      expect(email.body).toContain('4:00 PM.\n\nKnock <twice>.\nThen wait.');
+      const own = dropOrderEmail(look, 'message', { ...facts, message: 'Use the cabinet outside.' });
+      expect(own.subject).toBe('Crumb & Co: About your order 7');
+      expect(own.body).toContain('Use the cabinet outside.');
+      expect(own.body).toContain('Pickup time: 2:00 PM to 4:00 PM');
+    });
   });
 
   it('lists what changed in the updated invoice, then the new total and what is due (OR-04)', () => {

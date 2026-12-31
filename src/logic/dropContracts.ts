@@ -10,6 +10,8 @@ import { isDropSlug } from './drops';
 import { MAX_PHOTO_BYTES } from './goodsContracts';
 
 const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-19.');
+/** A 24-hour time like 14:30, or blank for none. */
+const timeOrBlank = z.string().regex(/^(?:(?:[01]\d|2[0-3]):[0-5]\d)?$/, 'Use a time like 14:30.');
 const limit = z.number().int().positive().max(10_000).nullable();
 
 /**
@@ -62,6 +64,9 @@ export const dropSchema = z.object({
   hideFarmstand: z.boolean().optional(),
   /** The short name in the drop page's address, `/drops/{slug}` (SITE-02). Saved once, so shared links keep working. */
   slug: z.string().optional(),
+  /** The pickup time, or its start when `pickupUntil` is set; blank for none (DROP-PICKUP-01). */
+  pickupFrom: timeOrBlank.optional(),
+  pickupUntil: timeOrBlank.optional(),
 });
 export type Drop = z.infer<typeof dropSchema>;
 
@@ -93,6 +98,9 @@ export const dropsSavePayload = z.object({
   heroIcons: heroIconsSchema.nullish(),
   test: z.boolean().optional(),
   hideFarmstand: z.boolean().optional(),
+  /** Missing (an older app) keeps the saved times (DROP-PICKUP-01). */
+  pickupFrom: timeOrBlank.optional(),
+  pickupUntil: timeOrBlank.optional(),
   /** The drop page's short name (SITE-02); blank or missing keeps the saved one, or makes one from the name. */
   slug: z
     .string()

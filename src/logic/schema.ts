@@ -6,7 +6,7 @@ import { DEFAULT_ACCENT, DEFAULT_TINT } from './colorInput';
 import { DEFAULT_EMAIL_SIGNOFF, EMAIL_LOGO_HEIGHT } from './email';
 
 /** Bump when a tab or column is added, so `setup` can record which layout the Sheet has. */
-export const SCHEMA_VERSION = 23;
+export const SCHEMA_VERSION = 24;
 
 /** Settings rows an older version made and setup now removes: ntfy (D-069), then Telegram phone alerts (D-113). */
 export const RETIRED_SETTINGS = [
@@ -53,7 +53,7 @@ export const TABS = {
   Messages: ['message_id', 'good_id', 'good_name', 'name', 'email', 'phone', 'message', 'answered', 'archived', ...STAMPS],
   Gallery: ['gallery_id', 'good_id', 'image_file_id', 'sort', 'caption', ...STAMPS],
   Reviews: ['review_id', 'stars', 'name', 'review', 'shown', 'archived', ...STAMPS],
-  Drops: ['drop_id', 'name', 'message', 'pickup_date', 'opens_on', 'closes_on', 'goods_json', 'ended', 'photo_file_id', 'accent_color', 'tint_color', 'exact_buttons_light', 'exact_buttons_dark', 'secondary_color', 'hero_icons', 'is_test', 'hide_farmstand', 'slug', ...STAMPS],
+  Drops: ['drop_id', 'name', 'message', 'pickup_date', 'opens_on', 'closes_on', 'goods_json', 'ended', 'photo_file_id', 'accent_color', 'tint_color', 'exact_buttons_light', 'exact_buttons_dark', 'secondary_color', 'hero_icons', 'is_test', 'hide_farmstand', 'slug', 'pickup_from', 'pickup_until', ...STAMPS],
   Customers: ['customer_id', 'name', 'email', 'phone', 'notes_internal', 'first_order_date', ...STAMPS],
   Orders: [
     'order_id', 'order_number', 'status', 'source', 'customer_id', 'customer_name', 'customer_email', 'customer_phone',
@@ -62,7 +62,7 @@ export const TABS = {
     'invoice_token', 'invoice_sent_at', 'invoice_first_viewed_at', 'customer_marked_paid_at', 'paid_at',
     'completed_at', 'receipt_pdf_file_id', 'canceled_by_customer_at',
     'balance_reminded_at', 'pickup_reminded_at', 'drop_id', 'is_test',
-    'payment_due_date', 'payment_reminded_at', 'payment_overdue_alerted_at', ...STAMPS,
+    'payment_due_date', 'payment_reminded_at', 'payment_overdue_alerted_at', 'pickup_ready_sent_at', ...STAMPS,
   ],
   OrderItems: [
     'order_id', 'line_no', 'good_id', 'good_name', 'variant', 'qty', 'unit_price', 'line_total', 'item_note',
@@ -274,10 +274,12 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
 
 /**
  * Columns the shop script adds by itself the first time a save needs them, so reads work on a Sheet without them and
- * the baker doesn't have to run setup (RECIPE-LINK-01). Setup adds them too.
+ * the baker doesn't have to run setup (RECIPE-LINK-01, DROP-PICKUP-01). Setup adds them too.
  */
 export const SELF_ADDED_COLUMNS: Partial<Record<TabName, readonly string[]>> = {
   Goods: ['prep_minutes', 'bake_minutes'],
+  Drops: ['pickup_from', 'pickup_until'],
+  Orders: ['pickup_ready_sent_at'],
 };
 
 /** Columns in `wanted` that the tab's header row lacks, in `wanted` order. Header case and spacing must match. */

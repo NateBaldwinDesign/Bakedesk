@@ -9,16 +9,24 @@ import { Link } from 'react-router';
 import { IconClock, IconMapPin, IconShoppingBag } from '@tabler/icons-react';
 import { longDate } from '../components/dates/formatDate';
 import type { HeroLogoShape, PastDrop, PublicDrop } from '../logic/storefrontContracts';
+import { pickupTimeText } from '../logic/pickupTimes';
 import { jumpTo } from './StoreHeader';
 import classes from './Storefront.module.css';
 import { HeroArc } from './decor';
 import { shownHeroIcons, type HeroIcons } from '../logic/heroIcons';
 
+/** The pickup day, with its time when the baker set one (DROP-PICKUP-01). */
+function pickupWords(drop: PublicDrop | PastDrop): string {
+  const time = pickupTimeText(drop);
+  return `Pickup ${longDate(drop.pickupDate)}${time && `, ${time}`}`;
+}
+
 /** One line about a drop's dates, for the upcoming drop's section. */
 export function dropDates(drop: PublicDrop): string {
+  const pickup = pickupWords(drop);
   return drop.state === 'open'
-    ? `Order by ${longDate(drop.closesOn)} · Pickup ${longDate(drop.pickupDate)}`
-    : `Orders open ${longDate(drop.opensOn)} · Pickup ${longDate(drop.pickupDate)}`;
+    ? `Order by ${longDate(drop.closesOn)} · ${pickup}`
+    : `Orders open ${longDate(drop.opensOn)} · ${pickup}`;
 }
 
 export function DropHero({
@@ -54,7 +62,7 @@ export function DropHero({
   const ended = drop.state === 'closed';
   const facts = [
     ...(ended ? [] : [{ key: 'order', icon: IconClock, text: `Order by ${longDate(drop.closesOn)}` }]),
-    { key: 'pickup', icon: IconShoppingBag, text: `${ended ? 'Pickup was' : 'Pickup'} ${longDate(drop.pickupDate)}` },
+    { key: 'pickup', icon: IconShoppingBag, text: ended ? `Pickup was ${longDate(drop.pickupDate)}` : pickupWords(drop) },
     ...(location ? [{ key: 'location', icon: IconMapPin, text: location }] : []),
   ];
   return (

@@ -16,9 +16,10 @@ import {
 } from '../../src/logic/dropContracts';
 import type { ShopTheme } from '../../src/logic/contracts';
 import { dropDatesProblem, dropsOverlap, dropState, isDropSlug, withSlugs } from '../../src/logic/drops';
+import { pickupTimesProblem } from '../../src/logic/pickupTimes';
 import { photoUrlFor } from '../../src/logic/drive';
 import { heroIconsCell, heroIconsOf } from '../../src/logic/heroIcons';
-import { boolCell, dateCell, textCell } from '../../src/logic/sheetCells';
+import { boolCell, dateCell, textCell, timeCell } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
 import { readGoods } from './Goods';
 import { itemsByOrder, orderRow, paymentRow } from './Orders';
@@ -27,7 +28,7 @@ import { clearStorefrontCache, readSettings } from './Settings';
 import { shopFolder } from './DriveFolders';
 import { resolveBackground } from '../../src/logic/theme';
 import { normalizeAccent, normalizeTint, shopTheme } from './Theme';
-import { appendRow, logLine, logSkipped, newId, parsePayload, readTable, updateRow } from './Table';
+import { addSelfAddedColumns, appendRow, logLine, logSkipped, newId, parsePayload, readTable, updateRow } from './Table';
 
 const goodsCell = textCell.transform((text, ctx) => {
   try {
@@ -59,6 +60,8 @@ const dropRow = z.object({
   hero_icons: z.string().optional(),
   is_test: z.string().optional().transform((text) => boolCell.safeParse(text ?? '').data ?? false),
   hide_farmstand: z.string().optional().transform((text) => boolCell.safeParse(text ?? '').data ?? false),
+  pickup_from: z.string().default('').pipe(timeCell),
+  pickup_until: z.string().default('').pipe(timeCell),
   slug: z.string().optional().transform((text) => { const slug = (text ?? '').trim(); return isDropSlug(slug) ? slug : ''; }),
 });
 
@@ -97,6 +100,8 @@ export function readDrops(env: ShopEnv, action: string): Drop[] {
       test: row.is_test,
       hideFarmstand: row.hide_farmstand,
       slug: row.slug,
+      pickupFrom: row.pickup_from ?? '',
+      pickupUntil: row.pickup_until ?? '',
     }))
     .sort((a, b) => b.pickupDate.localeCompare(a.pickupDate));
   return withSlugs(drops);
@@ -198,6 +203,11 @@ export function saveDrop(payload: unknown, env: ShopEnv): DropsListData {
         throw new ShopError('CONFLICT', `These dates overlap “${clash.name}”. Run one drop at a time: open this one after that drop’s pickup day.`);
       }
     }
+    // An app from before pickup times leaves them out, so the saved ones stay (DROP-PICKUP-01).
+    const times = { pickupFrom: input.pickupFrom ?? existing?.pickupFrom ?? '', pickupUntil: input.pickupUntil ?? existing?.pickupUntil ?? '' };
+    const timesProblem = pickupTimesProblem(times);
+    if (timesProblem) throw new ShopError('BAD_REQUEST', timesProblem);
+    addSelfAddedColumns(env, 'Drops');
     const slug = dropSlugFor(input, existing, drops);
     const now = env.now().toISOString();
     const values = {
@@ -217,6 +227,8 @@ export function saveDrop(payload: unknown, env: ShopEnv): DropsListData {
       is_test: input.test === true,
       hide_farmstand: input.hideFarmstand === true,
       slug,
+      pickup_from: times.pickupFrom,
+      pickup_until: times.pickupUntil,
       updated_at: now,
     };
     if (existing) updateRow(env, 'Drops', 'drop_id', existing.dropId, values);

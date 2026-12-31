@@ -69,6 +69,35 @@ async function shop() {
   return { env, call, save, saved, order };
 }
 
+describe('drop pickup times (DROP-PICKUP-01)', () => {
+  const times = { pickupFrom: '14:00', pickupUntil: '16:00' };
+
+  it('saves the times, shows them to customers, and keeps them when an older app saves', async () => {
+    const { env, saved } = await shop();
+    const drop = saved(times).drops[0]!;
+    expect(drop).toMatchObject(times);
+    const store = handleRequest(JSON.stringify({ action: 'storefront.get' }), env);
+    expect(store.ok && storefrontDataSchema.parse(store.data).drops?.[0]).toMatchObject(times);
+    expect(saved({ dropId: drop.dropId }).drops[0]).toMatchObject(times);
+    expect(saved({ dropId: drop.dropId, pickupFrom: '', pickupUntil: '' }).drops[0]).toMatchObject({ pickupFrom: '', pickupUntil: '' });
+  });
+
+  it('refuses times that don’t work', async () => {
+    const { save } = await shop();
+    expect(save({ pickupFrom: '16:00', pickupUntil: '14:00' })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    expect(save({ pickupUntil: '14:00' })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    expect(save({ pickupFrom: '=1+1' })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+  });
+
+  it('adds its columns to an older Sheet on the first save', async () => {
+    const { env, saved } = await shop();
+    const old = env.sheet.get('Drops')!;
+    env.sheet.set('Drops', { headers: old.headers.filter((name) => !name.startsWith('pickup_from') && !name.startsWith('pickup_until')), rows: [] });
+    expect(saved(times).drops[0]).toMatchObject(times);
+    expect(env.sheet.get('Drops')!.headers).toEqual(expect.arrayContaining(['pickup_from', 'pickup_until']));
+  });
+});
+
 describe('drops.save and drops.list (BK-02)', () => {
   it('publishes good options in a drop and shares its quantity limit between choices', async () => {
     const { env, call, saved, order } = await shop();

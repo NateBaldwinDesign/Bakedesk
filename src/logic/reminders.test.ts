@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { remindersDue, textReminderReasons, type ReminderFacts, type TextReminderFacts } from './reminders';
+import { pickupReadyDue, remindersDue, textReminderReasons, type ReminderFacts, type TextReminderFacts } from './reminders';
 
 const TODAY = '2026-12-01';
 const NOW = new Date('2026-12-01T15:00:00Z');
@@ -15,6 +15,20 @@ const order = (facts: Partial<ReminderFacts> = {}): ReminderFacts => ({
   paymentDueDate: '2026-12-02',
   paymentRemindedAt: '',
   ...facts,
+});
+
+describe('pickupReadyDue (DROP-PICKUP-01)', () => {
+  const ready = { status: 'Paid', dueDate: TODAY, balanceDue: 0, dropId: 'd1', readySentAt: '' } as const;
+
+  it('is due once, on pickup day, for a fully paid drop order', () => {
+    expect(pickupReadyDue(ready, TODAY, ON)).toBe(true);
+    expect(pickupReadyDue({ ...ready, readySentAt: '2026-12-01T15:00:00Z' }, TODAY, ON)).toBe(false);
+    expect(pickupReadyDue({ ...ready, dueDate: '2026-12-02' }, TODAY, ON)).toBe(false);
+    expect(pickupReadyDue({ ...ready, status: 'Request' }, TODAY, ON)).toBe(false);
+    expect(pickupReadyDue({ ...ready, balanceDue: 100 }, TODAY, ON)).toBe(false);
+    expect(pickupReadyDue({ ...ready, dropId: '' }, TODAY, ON)).toBe(false);
+    expect(pickupReadyDue(ready, TODAY, { pickup: false })).toBe(false);
+  });
 });
 
 describe('remindersDue', () => {

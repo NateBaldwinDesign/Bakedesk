@@ -286,6 +286,19 @@ describe('order page copy in Firestore (FB-07)', () => {
   });
 });
 
+describe('drop pickup times on the order page (DROP-PICKUP-01)', () => {
+  it('shows the drop’s times, unless the order has its own or moved to another day', async () => {
+    const { env, visit } = await shop({ drop_id: TEST_DROP_ROW.drop_id });
+    env.tabs.appendRows('Drops', [{ ...TEST_DROP_ROW, pickup_from: '14:00', pickup_until: '16:00' }]);
+    const times = () => data(visit('invoice.get', { token: TOKEN })).order;
+    expect(times()).toMatchObject({ pickupFrom: '14:00', pickupUntil: '16:00' });
+    env.tabs.updateCells('Orders', 0, { due_time: '10:00' });
+    expect(times()).toMatchObject({ pickupFrom: '10:00', pickupUntil: '' });
+    env.tabs.updateCells('Orders', 0, { due_time: '', due_date: '2026-12-11' });
+    expect(times()).toMatchObject({ pickupFrom: '', pickupUntil: '' });
+  });
+});
+
 describe('order links (P5-T03)', () => {
   it('gives every new storefront and manual order its own link code', async () => {
     const { env, call } = await shop();

@@ -38,7 +38,7 @@
 
 **BlockedDates:** `date, reason`
 
-**Drops** (pre-orders, D-082): `drop_id, name, message, pickup_date, opens_on, closes_on, goods_json, ended`. `goods_json` lists each good with optional `minQty`, `maxQty` and `qty` (how many in all). An order from a drop stores its `drop_id`. Since DR-01 (D-088) it also has `photo_file_id` (the drop photo in Storefront/Drops), each `goods_json` item has `featured`, drops may not overlap, and the storefront shows one drop: an open drop's hero, its Featured items and its goods replace the cover, Featured and Menu; an upcoming drop gets a teaser hero. Settings key `storefront_requests` (default FALSE) turns storefront Requests on; while off, goods outside a drop offer only Message to order.
+**Drops** (pre-orders, D-082): `drop_id, name, message, pickup_date, opens_on, closes_on, goods_json, ended`. Since DROP-PICKUP-01 (D-265) it also has optional `pickup_from` and `pickup_until` (`HH:MM`; only the first means one set time). `goods_json` lists each good with optional `minQty`, `maxQty` and `qty` (how many in all). An order from a drop stores its `drop_id`. Since DR-01 (D-088) it also has `photo_file_id` (the drop photo in Storefront/Drops), each `goods_json` item has `featured`, drops may not overlap, and the storefront shows one drop: an open drop's hero, its Featured items and its goods replace the cover, Featured and Menu; an upcoming drop gets a teaser hero. Settings key `storefront_requests` (default FALSE) turns storefront Requests on; while off, goods outside a drop offer only Message to order.
 
 **Messages** (Message to order, D-083, D-198): `message_id, good_id, good_name, name, email, phone, message, answered, archived, created_at, updated_at`. Written by the public `message.send`; the baker reads active messages in Inbox > Messages. Blank `archived` cells mean active. Archived messages keep their contents and answered state and appear only in Inbox > Archived.
 
@@ -75,4 +75,6 @@ Every new storefront order starts as `Request`; a known positive total immediate
 **Overdue orders:** show a persistent admin warning and send a deduplicated owner email through the daily job. Check the payment account and cancel by hand; never auto-cancel or release stock on a timer. Customer copy: “Payment must be received by [date]. Unpaid orders will be canceled and cannot be fulfilled.” This does not promise automatic cancellation. Farmstand is unchanged.
 
 **Schema 16:** add Orders columns `payment_due_date`, `payment_reminded_at`, `payment_overdue_alerted_at` and Settings key `payment_policy_days`. Keep old deposit and balance-reminder fields as history. Additive setup preserves existing values and customized report tabs.
+
+**Schema 24 (D-265):** add Drops columns `pickup_from`, `pickup_until` and Orders column `pickup_ready_sent_at` (when the Pickup is ready email went out). They add themselves on the first save; no setup run is needed.
 

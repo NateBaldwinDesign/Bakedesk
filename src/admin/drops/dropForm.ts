@@ -18,6 +18,9 @@ export interface DropFormValues {
   name: string;
   message: string;
   pickupDate: string;
+  /** The pickup time, or the start and end of a range; blank for none (DROP-PICKUP-01). */
+  pickupFrom: string;
+  pickupUntil: string;
   opensOn: string;
   closesOn: string;
   items: DropItemValues[];
@@ -66,7 +69,7 @@ function dropColors(values: DropFormValues): DropColors | null {
 }
 
 export function newDropValues(today: string): DropFormValues {
-  return { name: '', message: '', opensOn: today, closesOn: addDays(today, 6), pickupDate: addDays(today, 7), items: [], test: false, hideFarmstand: false, slug: '', ...NO_COLORS, ...NO_HERO_ICONS };
+  return { name: '', message: '', opensOn: today, closesOn: addDays(today, 6), pickupDate: addDays(today, 7), pickupFrom: '', pickupUntil: '', items: [], test: false, hideFarmstand: false, slug: '', ...NO_COLORS, ...NO_HERO_ICONS };
 }
 
 export function dropFormValues(drop: Drop): DropFormValues {
@@ -74,6 +77,8 @@ export function dropFormValues(drop: Drop): DropFormValues {
     name: drop.name,
     message: drop.message,
     pickupDate: drop.pickupDate,
+    pickupFrom: drop.pickupFrom ?? '',
+    pickupUntil: drop.pickupUntil ?? '',
     opensOn: drop.opensOn,
     closesOn: drop.closesOn,
     items: drop.goods.map((item) => ({ goodId: item.goodId, minQty: limitText(item.minQty), maxQty: limitText(item.maxQty), qty: limitText(item.qty), featured: item.featured })),
@@ -93,6 +98,8 @@ export function dropPayload(dropId: string, values: DropFormValues, ended: boole
     name: values.name.trim(),
     message: values.message.trim(),
     pickupDate: values.pickupDate,
+    pickupFrom: values.pickupFrom,
+    pickupUntil: values.pickupUntil,
     opensOn: values.opensOn,
     closesOn: values.closesOn,
     goods: values.items.map((item) => ({ goodId: item.goodId, minQty: limit(item.minQty), maxQty: limit(item.maxQty), qty: limit(item.qty), featured: item.featured })),

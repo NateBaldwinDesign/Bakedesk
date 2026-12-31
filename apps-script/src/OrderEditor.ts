@@ -431,6 +431,8 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
       due_date: input.dueDate,
       payment_due_date: paymentDueDate ?? '',
       ...(existing && paymentDueDate !== existing.payment_due_date ? { payment_reminded_at: '', payment_overdue_alerted_at: '' } : {}),
+      // A new date needs its own "ready for pickup" email (DROP-PICKUP-01).
+      ...(existing && existing.pickup_ready_sent_at !== '' && input.dueDate !== existing.due_date ? { pickup_ready_sent_at: '' } : {}),
       due_time: input.dueTime,
       fulfillment: input.fulfillment,
       address: input.address,

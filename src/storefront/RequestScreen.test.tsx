@@ -572,7 +572,7 @@ describe('RequestPage for a drop (BK-02)', () => {
   };
 
   it.each([false, true])('skips the day and pickup steps and goes straight to payment (test mode: %s)', async (testMode) => {
-    const mock = openDrop({ ...shop(), testMode, goods: [], drops: [drop] });
+    const mock = openDrop({ ...shop(), testMode, goods: [], drops: [{ ...drop, pickupFrom: '14:00', pickupUntil: '16:00' }] });
     expect(await screen.findByRole('heading', { level: 1, name: 'A few details' })).toBeInTheDocument();
     expect(screen.getByText('Step 1 of 3')).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: /Pickup time/ }), 'Morning');
@@ -581,6 +581,7 @@ describe('RequestPage for a drop (BK-02)', () => {
     await userEvent.type(screen.getByLabelText('Email'), 'ada@example.com');
     await userEvent.click(screen.getByLabelText('I agree to the terms'));
     await next();
+    expect(screen.getByText('Pickup between 2:00 PM and 4:00 PM')).toBeInTheDocument();
     expect(screen.getByText(/Your order will not be fulfilled until full payment/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
     const prompt = await screen.findByRole('dialog', { name: 'Payment required' });

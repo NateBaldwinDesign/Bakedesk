@@ -42,6 +42,9 @@ export const invoiceDataSchema = z.object({
     customerName: z.string(),
     dueDate: z.string().nullable(),
     dueTime: z.string().nullable(),
+    /** The order's time, or its drop's pickup times; blank for none. Older scripts leave them out (DROP-PICKUP-01). */
+    pickupFrom: z.string().optional(),
+    pickupUntil: z.string().optional(),
     fulfillment: z.string(),
     /** The delivery address, or the shop's pickup address. */
     place: z.string(),

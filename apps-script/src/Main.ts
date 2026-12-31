@@ -19,6 +19,7 @@ import { getOrder, listOrders } from './Orders';
 import { addPayment, deletePayment, paymentNotReceived, sendInvoice, setStatus } from './Payments';
 import { reportOrders } from './Reports';
 import { getSchedule } from './Schedule';
+import { emailDropCustomers, listDropRecipients } from './DropEmails';
 import { listDrops, removeDropPhoto, saveDrop, uploadDropPhoto } from './Drops';
 import { deleteDrop } from './DeleteDrop';
 import { answerMessage, archiveMessage, deleteMessage, listMessages, sendMessage } from './Messages';
@@ -75,7 +76,7 @@ import { checkConflict } from './Conflicts';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.127.0';
+export const SCRIPT_VERSION = '0.128.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -170,6 +171,8 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'drops.uploadPhoto': (payload, env) => uploadDropPhoto(payload, env),
   'drops.removePhoto': (payload, env) => removeDropPhoto(payload, env),
   'drops.delete': (payload, env) => deleteDrop(payload, env),
+  'drops.recipients': (payload, env) => listDropRecipients(payload, env),
+  'drops.emailCustomers': (payload, env) => emailDropCustomers(payload, env),
   'messages.list': (_payload, env) => listMessages(env),
   'messages.answer': (payload, env) => answerMessage(payload, env),
   'messages.archive': (payload, env) => archiveMessage(payload, env),

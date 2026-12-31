@@ -18,6 +18,7 @@ import { Link } from 'react-router';
 import { SidePanel } from '../components/SidePanel';
 import { formatCents } from '../components/formatMoney';
 import { longDate } from '../components/dates/formatDate';
+import { pickupTimePhrase } from '../logic/pickupTimes';
 import type { PublicDrop, PublicGood } from '../logic/storefrontContracts';
 import {
   cartEstimate,
@@ -86,7 +87,7 @@ export function CartSheet({
         </Group>
         <Text size="sm" c="dimmed">
           {drop
-            ? `Pickup ${longDate(drop.pickupDate)}. Full payment is required before fulfillment.`
+            ? `Pickup ${longDate(drop.pickupDate)}${pickupTimePhrase(drop)}. Full payment is required before fulfillment.`
             : `${estimate.needsBaker ? 'Some items are priced by the baker. ' : ''}The shop checks the total when you submit. Full payment is required before fulfillment.`}
         </Text>
       </Stack>

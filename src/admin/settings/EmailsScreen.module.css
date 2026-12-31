@@ -30,15 +30,6 @@
   color: var(--bd-color-surface-background);
 }
 
-.preview {
-  display: block;
-  width: 100%;
-  height: 44rem;
-  border: 1px solid var(--bd-color-border);
-  border-radius: var(--mantine-radius-md);
-  background: var(--bd-color-surface-background);
-}
-
 .page {
   background: var(--bd-color-surface-background);
   color: var(--bd-color-text-heading);

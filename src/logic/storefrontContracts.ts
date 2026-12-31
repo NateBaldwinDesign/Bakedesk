@@ -121,6 +121,9 @@ export const publicDropSchema = z.object({
   opensOn: z.string(),
   closesOn: z.string(),
   pickupDate: z.string(),
+  /** The pickup time, or its range; older scripts leave them out (DROP-PICKUP-01). */
+  pickupFrom: z.string().optional(),
+  pickupUntil: z.string().optional(),
   goods: z.array(publicGoodSchema),
   /** The photo behind the drop's hero, or '' (DR-01). */
   photoUrl: z.string().default(''),

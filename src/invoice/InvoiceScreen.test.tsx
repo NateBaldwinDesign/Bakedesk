@@ -195,6 +195,11 @@ describe('Customer order page (P5-T03)', () => {
     expect(screen.queryByRole('link', { name: 'Pay with Venmo' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'I sent payment' })).toBeInTheDocument();
   });
+  it('shows the drop’s pickup time range beside the day (DROP-PICKUP-01)', async () => {
+    show(ok(invoice({ dueTime: '', pickupFrom: '14:00', pickupUntil: '16:00' })));
+    expect(await screen.findByText('Thursday, December 24, 2:00 PM to 4:00 PM')).toBeInTheDocument();
+  });
+
   it.each([
     ['light', undefined],
     ['dark', undefined],

@@ -47,6 +47,21 @@ export function remindersDue(order: ReminderFacts, today: string, _now: Date, sw
 }
 
 /**
+ * True when a drop order gets the "ready for pickup" email this morning (DROP-PICKUP-01): it's due today, verified
+ * fully paid, and hasn't had the email yet. It follows the pickup reminder switch.
+ */
+export function pickupReadyDue(
+  order: { status: OrderStatus; dueDate: string | null; balanceDue: number | null; dropId: string; readySentAt: string },
+  today: string,
+  switches: Pick<ReminderSwitches, 'pickup'>,
+): boolean {
+  return (
+    switches.pickup && order.dropId !== '' && order.status === 'Paid' && order.balanceDue !== null && order.balanceDue <= 0 &&
+    order.dueDate === today && order.readySentAt === ''
+  );
+}
+
+/**
  * Why the baker might text a customer a reminder by hand (OR-02): payment isn't verified, money is still owed, the
  * order is due within 2 days, or its date passed while it's still open. Shown on the order page; nothing is saved.
  */

@@ -257,6 +257,8 @@ function dropDetails(
     opensOn: drop.opensOn,
     closesOn: drop.closesOn,
     pickupDate: drop.pickupDate,
+    pickupFrom: drop.pickupFrom ?? '',
+    pickupUntil: drop.pickupUntil ?? '',
     goods: withBoxes(selling, extras, isSoon),
     photoUrl: drop.photoUrl,
     featured: drop.goods.filter((item) => item.featured && onSale.has(item.goodId)).map((item) => item.goodId),
