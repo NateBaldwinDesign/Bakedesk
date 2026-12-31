@@ -20,5 +20,5 @@ it.each(['light', 'dark'] as const)('marks only the stops to hand over in person
   const [ada, ben] = within(await screen.findByRole('list', { name: 'Stops in order' })).getAllByRole('listitem');
   expect(ada).toHaveTextContent('Hand to the customer in person');
   expect(ben).not.toHaveTextContent('Hand to the customer in person');
-  expect(screen.getByText(/^Add a pickup address in Pickup and delivery/)).toBeInTheDocument();
+  expect(screen.getByText(/^Add a pickup address in Settings, Ordering rules/)).toBeInTheDocument();
 });

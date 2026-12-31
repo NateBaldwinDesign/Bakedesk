@@ -16,7 +16,7 @@ vi.mock('./PostBodyEditor', () => ({ default: () => <textarea aria-label="Writin
 const SHOP = `AKfycb${'b'.repeat(60)}`;
 const post = (postId: string, title: string, changes: Partial<PostRecord> = {}): PostRecord => ({
   postId, slug: postId, title, excerpt: '', blogCategoryId: 'c1', status: 'draft', body: '<p>Words.</p>', coverFileId: '', coverAlt: '', disclosure: false,
-  publishedAt: '', updatedAt: '2026-12-01T10:00:00.000Z', coverUrl: '', publishAt: '', recipeGoodId: '', noAds: false, kind: 'post', showInMenu: false, ...changes,
+  publishedAt: '', updatedAt: '2026-12-01T10:00:00.000Z', coverUrl: '', publishAt: '', recipeGoodId: '', noAds: false, kind: 'post', showInMenu: false, authorId: '', ...changes,
 });
 const category: BlogCategoryRecord = {
   blogCategoryId: 'c1', name: 'Recipes', slug: 'recipes', description: '', sort: 1, updatedAt: '2026-12-01T10:00:00.000Z',
@@ -26,7 +26,7 @@ const PIE = post('p1', 'Pie crust');
 const BREAD = post('p2', 'Sourdough notes', { blogCategoryId: '' });
 const CAKE = post('p3', 'Birthday cake');
 const list = (posts: PostRecord[] = [PIE, BREAD, CAKE], pages: PostRecord[] | null = null, timezone = 'America/New_York'): BlogListData => ({
-  posts, categories: [category], author: { text: '', imageFileId: '', imageUrl: '' }, home: NO_BLOG_HOME, timezone, recipeLinks: false, ads: null, pages,
+  posts, categories: [category], author: { text: '', imageFileId: '', imageUrl: '' }, home: NO_BLOG_HOME, timezone, recipeLinks: false, ads: null, pages, authors: null,
 });
 const done = (data: BlogListData, changed: string[], skipped: BlogBulkData['skipped'] = []) => ok({ ...data, changed, skipped });
 

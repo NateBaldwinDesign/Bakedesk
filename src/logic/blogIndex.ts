@@ -8,12 +8,14 @@ import {
   DEFAULT_BLOG_HOME_HEADING,
   DEFAULT_FEATURED_HEADING,
   type BlogAuthor,
+  type BlogAuthorProfile,
   type BlogCategoryRecord,
   type BlogFeatured,
   type BlogHome,
   type BlogIndex,
   type PageSummary,
   type PostRecord,
+  type PublicBlogAuthor,
   type PublicBlogFeatured,
 } from './blogContracts';
 import { photoUrlFor } from './drive';
@@ -44,6 +46,9 @@ function publicFeatured(posts: readonly PostRecord[], featured: BlogFeatured | u
 }
 
 
+/** An author as readers get them: never the photo's Drive ID or when they changed (BLOG-AUTHORS-01). */
+export const publicAuthor = ({ authorId, name, about, imageUrl }: BlogAuthorProfile): PublicBlogAuthor => ({ id: authorId, name, text: about, imageUrl });
+
 /** The public list: published posts newest first, with only what readers see. */
 export function blogIndex(
   posts: readonly PostRecord[],
@@ -52,10 +57,15 @@ export function blogIndex(
   author: Pick<BlogAuthor, 'text' | 'imageUrl'> = { text: '', imageUrl: '' },
   home?: BlogHome,
   ads?: BlogAds,
+  authors: readonly BlogAuthorProfile[] = [],
 ): BlogIndex {
+  const writers = new Set(posts.filter((p) => p.status === 'published' && !isPage(p)).map((p) => p.authorId));
+  const shown = authors.filter((a) => writers.has(a.authorId)).map(publicAuthor);
+  const known = new Set(shown.map((a) => a.id));
   const slugOf = new Map(categories.map((c) => [c.blogCategoryId, c.slug]));
   return {
     author: { text: author.text, imageUrl: author.imageUrl },
+    authors: shown,
     home: {
       eyebrow: home?.eyebrow ?? '',
       heading: home?.heading || DEFAULT_BLOG_HOME_HEADING,
@@ -98,6 +108,8 @@ export function blogIndex(
         publishedAt: p.publishedAt,
         publishedOn: localDay(p.publishedAt, timezone),
         updatedAt: p.updatedAt,
+        // An author who's gone reads as the default author.
+        authorId: known.has(p.authorId) ? p.authorId : '',
       })),
   };
 }

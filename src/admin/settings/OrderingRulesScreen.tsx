@@ -1,12 +1,13 @@
 /**
- * Settings > Ordering rules: pause new requests, and block days customers can't ask for. Moved from the Schedule
- * (NAV-DROPS-01); both apply to requests outside a drop. Changes save at once (D-134).
+ * Settings > Ordering rules: pause new requests, block days customers can't ask for, and set up pickup and delivery
+ * (DELIVERY-02). Pausing and blocking came from the Schedule (NAV-DROPS-01), apply to requests outside a drop and save
+ * at once (D-134). Pickup and delivery wait for Save.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Alert, Button, Card, Group, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError } from '../../api/client';
-import { EditPage } from '../../components/EditPage';
+import { EditPage, type EditPageSave } from '../../components/EditPage';
 import { longDate } from '../../components/dates/formatDate';
 import { BakeryLoader } from '../../components/BakeryLoader';
 import { showInstantSaved } from '../../components/savedToast';
@@ -17,7 +18,8 @@ import { scheduleKey, thisMonthOnDevice, useSchedule, type BlockChange } from '.
 import { useAdminContext } from '../shell/AdminShell';
 import { patch, useInstantSave, type CachePatch } from '../sync/useInstantSave';
 import { BackToMore } from './BackToMore';
-import { settingsKey } from './settingsApi';
+import { PickupDeliveryFields, usePickupDeliveryForm } from './PickupDeliveryFields';
+import { settingsKey, useShopSettings } from './settingsApi';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 
@@ -48,7 +50,7 @@ function PauseSwitch({ shopId, paused }: { shopId: string; paused: boolean }) {
   return (
     <Switch
       label="Pause orders"
-      description={paused ? 'Customers can’t send new requests until you turn this off.' : 'Turn on to stop new requests for a while.'}
+      description={paused ? 'Customers can’t send new requests until you turn this off.' : 'Turn on to stop new requests outside your drops for a while.'}
       checked={paused}
       onChange={(event) => save(event.currentTarget.checked)}
     />
@@ -90,7 +92,7 @@ function BlockedDays({ shopId, data }: { shopId: string; data: ScheduleData }) {
           Blocked days
         </Title>
         <Text size="sm" c="dimmed">
-          Customers can’t ask for these days.
+          Customers can’t ask for these days. Drops aren’t affected.
         </Text>
       </Stack>
       {upcoming.length === 0 ? (
@@ -138,36 +140,86 @@ function BlockedDays({ shopId, data }: { shopId: string; data: ScheduleData }) {
   );
 }
 
+function Page({ save, children }: { save?: EditPageSave; children: ReactNode }) {
+  return (
+    <EditPage
+      back={<BackToMore />}
+      title="Ordering rules"
+      description="Pausing orders and blocking days save right away. Pickup and delivery changes need Save."
+      save={save}
+    >
+      <Stack gap="section">{children}</Stack>
+    </EditPage>
+  );
+}
+
+function LoadProblem({ title, error, onRetry }: { title: string; error: unknown; onRetry: () => void }) {
+  return (
+    <Alert color={STATUS_COLOR.error} title={title}>
+      <Stack gap="sm" align="flex-start">
+        <Text size="sm">{errorText(error)}</Text>
+        <Button variant="light" onClick={onRetry}>
+          Try again
+        </Button>
+      </Stack>
+    </Alert>
+  );
+}
+
+function PauseAndBlock({ shopId, data }: { shopId: string; data: ScheduleData }) {
+  return (
+    <>
+      <Stack gap="md">
+        <PauseSwitch shopId={shopId} paused={data.paused} />
+        {data.paused && (
+          <Alert color={STATUS_COLOR.warning} title="Orders are paused">
+            Your storefront isn’t taking new requests.
+          </Alert>
+        )}
+      </Stack>
+      <BlockedDays shopId={shopId} data={data} />
+    </>
+  );
+}
+
+function PageWithForm({ shopId, settings, children }: { shopId: string; settings: SettingsData; children: ReactNode }) {
+  const { form, save } = usePickupDeliveryForm(shopId, settings);
+  return (
+    <Page save={save}>
+      {children}
+      <PickupDeliveryFields shopId={shopId} form={form} />
+    </Page>
+  );
+}
+
 export function OrderingRulesScreen() {
   const { shopId } = useAdminContext();
   const schedule = useSchedule(shopId, thisMonthOnDevice());
-  const data = schedule.data;
-  return (
-    <EditPage back={<BackToMore />} title="Ordering rules" description="These apply to requests outside a drop.">
-      {schedule.isPending ? (
+  const settings = useShopSettings(shopId);
+  if (schedule.isPending || settings.isPending) {
+    return (
+      <Page>
         <BakeryLoader name="Loading your ordering rules" />
-      ) : !data ? (
-        <Alert color={STATUS_COLOR.error} title="Couldn’t load your ordering rules">
-          <Stack gap="sm" align="flex-start">
-            <Text size="sm">{errorText(schedule.error)}</Text>
-            <Button variant="light" onClick={() => void schedule.refetch()}>
-              Try again
-            </Button>
-          </Stack>
-        </Alert>
-      ) : (
-        <Stack gap="section">
-          <Stack gap="md">
-            <PauseSwitch shopId={shopId} paused={data.paused} />
-            {data.paused && (
-              <Alert color={STATUS_COLOR.warning} title="Orders are paused">
-                Your storefront isn’t taking new requests.
-              </Alert>
-            )}
-          </Stack>
-          <BlockedDays shopId={shopId} data={data} />
-        </Stack>
-      )}
-    </EditPage>
+      </Page>
+    );
+  }
+  // Each half still works when the other can't load.
+  const rules = schedule.data ? (
+    <PauseAndBlock shopId={shopId} data={schedule.data} />
+  ) : (
+    <LoadProblem title="Couldn’t load pausing and blocked days" error={schedule.error} onRetry={() => void schedule.refetch()} />
+  );
+  if (settings.data) {
+    return (
+      <PageWithForm shopId={shopId} settings={settings.data}>
+        {rules}
+      </PageWithForm>
+    );
+  }
+  return (
+    <Page>
+      {rules}
+      <LoadProblem title="Couldn’t load pickup and delivery" error={settings.error} onRetry={() => void settings.refetch()} />
+    </Page>
   );
 }

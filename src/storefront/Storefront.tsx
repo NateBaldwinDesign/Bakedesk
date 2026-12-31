@@ -32,10 +32,8 @@ import { cartAnalytics } from './cartAnalytics';
 import { analyticsItem, track, trackEcommerce } from '../analytics';
 import { unitPrice } from '../logic/totals';
 import { GoodCard, ShopLinkOrigin, useGoodLink } from './GoodCard';
-import { landingPreview } from '../landing';
-import { leaveFor } from '../leave';
 import { SITE } from '../siteConfig';
-import { blogHref, footerLinks, shopMenuPages, storyHref, type MenuLink } from '../siteMenu';
+import { blogHref, footerLinks, landingMenuPages, shopMenuPages, storyHref, type MenuLink } from '../siteMenu';
 import { iconKindOf } from './goodLabels';
 import type { GoodChoice } from './GoodSheet';
 import { bookedOrders, goodAction, type GoodAction } from './goodAction';
@@ -49,6 +47,7 @@ import { jumpTo, NAV_TARGET, StoreHeader } from './StoreHeader';
 import { NEW_TAB, NewTabMark } from '../components/NewTabMark';
 import { brandOf } from '../components/ShopBrand';
 import { StoreHero } from './StoreHero';
+import { LandingHero } from './LandingHero';
 import { PostCard } from './PostCard';
 import { useShopIcon } from '../components/useShopIcon';
 import classes from './Storefront.module.css';
@@ -143,13 +142,10 @@ function FarmstandBanner({
   open,
   notice,
   link,
-  pageTo = '/farmstand',
 }: {
   open: boolean;
   notice: FarmstandNotice | null;
   link: 'here' | 'page' | null;
-  /** Where `page` goes: the landing page sends it to wherever the farmstand is on the shop (SITE-04). */
-  pageTo?: string;
 }) {
   const content = (
     <>
@@ -165,7 +161,7 @@ function FarmstandBanner({
     <div className={classes.strip} data-open={open} data-notice={notice ? true : undefined} role="status" aria-label="Farmstand">
       <div className={classes.inner}>
         {link === 'page' ? (
-          <UnstyledButton component={Link} to={pageTo} className={classes.stripButton}>
+          <UnstyledButton component={Link} to="/farmstand" className={classes.stripButton}>
             {content}
           </UnstyledButton>
         ) : link === 'here' ? (
@@ -212,7 +208,7 @@ function DropGoods({
 }
 
 /** An upcoming drop (DR-01): what's coming and when, under the shop's own hero. Its goods open but can't be ordered yet. */
-function UpcomingDrop({ drop, categories, seeDrop }: { drop: PublicDrop; categories: StorefrontData['categories']; seeDrop?: string }) {
+function UpcomingDrop({ drop, categories }: { drop: PublicDrop; categories: StorefrontData['categories'] }) {
   const goodLink = useGoodLink();
   return (
     <Section id={SECTION_IDS.drop} title={drop.name} eyebrow="Coming soon">
@@ -220,13 +216,6 @@ function UpcomingDrop({ drop, categories, seeDrop }: { drop: PublicDrop; categor
         {dropDates(drop)}
       </Text>
       {drop.message && <Prose lead>{drop.message}</Prose>}
-      {seeDrop !== undefined && (
-        <Group>
-          <Button component={Link} to={seeDrop}>
-            See the drop
-          </Button>
-        </Group>
-      )}
       {drop.goods.length > 0 && (
         <Box className={classes.goodGrid}>
           {drop.goods.map((good) => (
@@ -239,7 +228,7 @@ function UpcomingDrop({ drop, categories, seeDrop }: { drop: PublicDrop; categor
 }
 
 /** On the farmstand page, the way back to the open drop (SITE-01). */
-function DropCallout({ drop, to = '/', id }: { drop: PublicDrop; to?: string; id?: string }) {
+function DropCallout({ drop, id }: { drop: PublicDrop; id?: string }) {
   const title = `${drop.name} is taking orders`;
   return (
     <Section id={id} title={title} eyebrow="Now taking orders">
@@ -247,11 +236,28 @@ function DropCallout({ drop, to = '/', id }: { drop: PublicDrop; to?: string; id
         {dropDates(drop)}
       </Text>
       <Group>
-        <Button component={Link} to={to}>
+        <Button component={Link} to="/">
           See the drop
         </Button>
       </Group>
     </Section>
+  );
+}
+
+/** A slim line across the top of the landing page while a drop is open or coming soon, all one link to it (LANDING-01). */
+function DropNotice({ drop, to }: { drop: PublicDrop; to: string }) {
+  const open = drop.state === 'open';
+  return (
+    <div className={classes.strip} data-open={open} role="region" aria-label={open ? 'Drop taking orders' : 'Drop coming soon'}>
+      <div className={classes.inner}>
+        <UnstyledButton component={Link} to={to} className={`${classes.stripButton} ${classes.dropNotice}`}>
+          <span className={classes.wrap}>
+            <strong>{open ? `${drop.name} is taking orders.` : `Coming soon: ${drop.name}.`}</strong> {dropDates(drop)}
+          </span>
+          <span className={classes.stripText}>See the drop</span>
+        </UnstyledButton>
+      </div>
+    </div>
   );
 }
 
@@ -263,7 +269,8 @@ export const BACK_TO_MENU = { backToMenu: true } as const;
 
 /**
  * Opening another page starts at the top (SCROLL-01); Back, or Back to the menu from the request form, puts the
- * customer where they were on that page (BK-08). A link to a section (#about) is left to the section jump.
+ * customer where they were on that page (BK-08). A link to a section (`/#farmstand`, from the landing page, the blog or
+ * a footer) opens at that section, once the menu has loaded (LANDING-01).
  */
 function useMenuScroll(ready: boolean) {
   const navigationType = useNavigationType();
@@ -272,11 +279,11 @@ function useMenuScroll(ready: boolean) {
   useLayoutEffect(() => {
     if (!ready) return undefined;
     const saved = savedScroll.get(pathname) ?? 0;
-    if (returning) {
-      if (saved > 0) window.scrollTo(0, saved);
-    } else if (!hash) {
-      window.scrollTo(0, 0);
-    }
+    const sectionId = Object.values(SECTION_IDS).find((id) => hash === `#${id}`);
+    // The first page of a visit counts as returning too, with nowhere saved to go back to.
+    if (returning && saved > 0) window.scrollTo(0, saved);
+    else if (sectionId) document.getElementById(sectionId)?.scrollIntoView?.({ block: 'start' });
+    else if (!returning) window.scrollTo(0, 0);
     const save = () => {
       savedScroll.set(pathname, window.scrollY);
     };
@@ -331,57 +338,46 @@ function Menu({
   );
 }
 
-function AboutSection({ shop, storyUrl }: { shop: StorefrontData['shop']; storyUrl: string }) {
+/** On the shop, the blog's Our story page is on the other site, so it opens a new tab; the landing page belongs to both. */
+function AboutSection({ shop, storyUrl, newTab = true }: { shop: StorefrontData['shop']; storyUrl: string; newTab?: boolean }) {
   return (
     <Section id={SECTION_IDS.about} title="About" eyebrow="Who we are">
-      <OurStory aboutText={shop.aboutText} aboutImageUrl={shop.aboutImageUrl} storyUrl={storyUrl} newTab />
+      <OurStory aboutText={shop.aboutText} aboutImageUrl={shop.aboutImageUrl} storyUrl={storyUrl} newTab={newTab} />
     </Section>
   );
 }
 
-/** The landing page's short menu: a few goods, each opening on the shop, and the way to the whole menu (SITE-04). */
-function MenuPreview({
-  goods,
-  categories,
-  actions,
-  menuTo,
-}: {
-  goods: readonly PublicGood[];
-  categories: StorefrontData['categories'];
-  actions: ReadonlyMap<string, GoodAction>;
-  menuTo: string;
-}) {
-  const goodLink = useGoodLink();
-  return (
-    <Section id={SECTION_IDS.menu} title="Menu" eyebrow="Everything we bake">
-      <Box className={classes.goodGrid}>
-        {goods.map((good) => (
-          <GoodCard key={good.goodId} good={good} iconKind={iconKindOf(good, categories)} action={actions.get(good.goodId)} to={goodLink(good.goodId)} />
-        ))}
-      </Box>
-      <Group>
-        <Button component={Link} to={menuTo} variant="light">
-          See everything
-        </Button>
-      </Group>
-    </Section>
-  );
-}
+/** How many of the newest posts the landing page shows. */
+const LANDING_POSTS = 3;
 
-/** The newest blog posts on the landing page (BLOG-03); the blog lives on this same domain, so links stay relative. */
-function LatestPosts({ posts }: { posts: NonNullable<StorefrontData['blogLatest']> }) {
+/**
+ * The newest blog posts on the landing page (BLOG-03, LANDING-01). Before the first post it says what the blog is, with
+ * the way to Our story once that page is published. Both sites start here, so links stay in this tab.
+ */
+function LatestPosts({ posts, blog, storyUrl }: { posts: NonNullable<StorefrontData['blogLatest']>; blog: string; storyUrl: string }) {
   return (
     <Section id={SECTION_IDS.blog} title="From the blog" eyebrow="Stories and recipes">
-      <Box className={classes.goodGrid}>
-        {posts.map((post) => (
-          <PostCard key={post.slug} post={post} newTab />
-        ))}
-      </Box>
+      {posts.length > 0 ? (
+        <Box className={classes.goodGrid}>
+          {posts.slice(0, LANDING_POSTS).map((post) => (
+            <PostCard key={post.slug} post={post} />
+          ))}
+        </Box>
+      ) : (
+        <Prose lead>Recipes, garden notes and stories from our kitchen. The first posts are on their way.</Prose>
+      )}
       <Group>
-        <Button component="a" href="/blog/" variant="light" {...NEW_TAB}>
-          Read the blog
-          <NewTabMark />
-        </Button>
+        {posts.length > 0 ? (
+          <Button component="a" href={blog} variant="light">
+            See all posts
+          </Button>
+        ) : (
+          storyUrl !== '' && (
+            <Button component="a" href={storyUrl} variant="light">
+              Read our story
+            </Button>
+          )
+        )}
       </Group>
     </Section>
   );
@@ -658,22 +654,15 @@ export function Storefront({
   fallbackName,
   page = 'home',
   shopOrigin = '',
-  openDropRedirect = null,
 }: {
   shopId: string;
   fallbackName: string;
   page?: 'home' | 'farmstand' | 'drop' | 'landing';
   /** The landing page's links go to the shop at this address; empty while it's previewed on the shop itself (SITE-04). */
   shopOrigin?: string;
-  /** While a drop is open, the landing page sends visitors here instead (SITE-04). */
-  openDropRedirect?: string | null;
 }) {
   const slug = useParams().slug ?? '';
   const { data, error, isPending, refetch, isFetching, liveChecked } = useStorefront(shopId, undefined, page === 'drop' ? slug : null);
-  const leaving = page === 'landing' && openDropRedirect !== null && data?.drops?.[0]?.state === 'open' ? openDropRedirect : null;
-  useEffect(() => {
-    if (leaving !== null) leaveFor(leaving);
-  }, [leaving]);
   const { online } = useNetwork();
   const [cart, setCart] = useCart(shopId);
   const [dropCart, setDropCart] = useCart(shopId, 'drop');
@@ -720,7 +709,8 @@ export function Storefront({
   const openDrop = drop?.state === 'open' ? drop : undefined;
   // While a drop is open, the home page shows only the drop; the farmstand has its own page (SITE-01, K4).
   const standPage = openDrop !== undefined && !openDrop.hideFarmstand && data.farmstand !== null;
-  if (page === 'farmstand' && !standPage) return <Navigate to="/" replace />;
+  // The shop's home page has the farmstand then, unless an open drop hides it.
+  if (page === 'farmstand' && !standPage) return <Navigate to={data.farmstand !== null && !openDrop ? '/#farmstand' : '/'} replace />;
   // A drop's own address shows the drop like the home page; an ended drop says so (SITE-02).
   const pastDrop = page === 'drop' && drop?.slug !== slug ? data.pastDrops?.find((past) => past.slug === slug) : undefined;
   if (page === 'drop' && drop?.slug !== slug && !pastDrop) {
@@ -734,7 +724,7 @@ export function Storefront({
   // The shop's menu jumps to sections on the page and ends with Blog, in a new tab (NAV-03, D-259).
   const blog = blogHref(SITE, shopOrigin !== '');
   const storyUrl = storyHref(blog, data.blogPages);
-  const footer = footerLinks({ site: 'shop', shopOrigin, blog, storyUrl });
+  const footer = footerLinks({ site: page === 'landing' ? 'landing' : 'shop', shopOrigin, blog, storyUrl });
   const menu = { pages: shopMenuPages(blog), onFollow: (href: string) => void navigate(href) };
   const upcomingDrop = drop?.state === 'upcoming' && sections.upcomingDrop ? drop : undefined;
   const featured = !sections.featured
@@ -886,55 +876,37 @@ export function Storefront({
   }
 
   if (page === 'landing') {
-    if (leaving !== null) return <StorefrontLoader />;
-    const preview = sections.menu ? landingPreview(data.goods, SITE.landingMenuPreview) : [];
-    const dropTo = (shown: PublicDrop) => `${shopOrigin}${shown.slug ? `/drops/${shown.slug}` : '/'}`;
+    // The front door to the blog and the farmstand (LANDING-01, D-270): no goods for sale, no strip, no gallery.
+    const stand = openDrop?.hideFarmstand ? null : data.farmstand;
+    const standTo = stand === null ? null : `${shopOrigin}${standPage ? '/farmstand' : '/#farmstand'}`;
+    const town = (shop.location.split(',')[0] ?? '').trim();
+    const shownDrop = openDrop ?? upcomingDrop;
     const landingDecor = new Set<DecorKey>();
-    if (preview.length > 0) landingDecor.add('menu');
-    if (upcomingDrop) landingDecor.add('drop');
+    if (stand) landingDecor.add('farmstand');
     if (hasAbout) landingDecor.add('about');
-    if (hasGallery) landingDecor.add('gallery');
-    const latest = data.blogLatest ?? [];
-    const landingJumps = [
-      { id: SECTION_IDS.drop, label: 'Coming soon', show: upcomingDrop !== undefined },
-      { id: SECTION_IDS.menu, label: 'Menu', show: preview.length > 0 },
-      { id: SECTION_IDS.blog, label: 'From the blog', show: latest.length > 0 },
-      { id: SECTION_IDS.about, label: 'About', show: hasAbout },
-      { id: SECTION_IDS.contact, label: 'Contact', show: hasContact },
-    ].filter((jump) => jump.show);
     const landingBands = [
-      (hasNotices || openDrop !== undefined || upcomingDrop !== undefined) && (
+      hasNotices && (
         <div key="top" className={classes.sections}>
           {notices}
-          {openDrop && <DropCallout drop={openDrop} to={dropTo(openDrop)} />}
-          {upcomingDrop && <UpcomingDrop drop={upcomingDrop} categories={data.categories} seeDrop={dropTo(upcomingDrop)} />}
         </div>
       ),
-      preview.length > 0 && (
-        <MenuPreview key="menu" goods={preview} categories={data.categories} actions={actions} menuTo={`${shopOrigin}/`} />
+      blog !== null && <LatestPosts key="blog" posts={data.blogLatest ?? []} blog={blog} storyUrl={storyUrl} />,
+      stand !== null && standTo !== null && (
+        <Section key="farmstand" id={SECTION_IDS.farmstand} title="Farmstand" eyebrow={town ? `For our ${town} neighbors` : 'For our neighbors'}>
+          <Text>Stop by and buy in person, first come, first served.</Text>
+          <Suspense fallback={null}>
+            <FarmstandPreview farmstand={stand} open={farmstandOpen} notice={farmstandNotice} categories={data.categories} to={standTo} />
+          </Suspense>
+        </Section>
       ),
-      latest.length > 0 && <LatestPosts key="blog" posts={latest} />,
-      hasAbout && <AboutSection key="about" shop={shop} storyUrl={storyUrl} />,
-      hasGallery && <Gallery key="gallery" photos={data.gallery} />,
+      hasAbout && <AboutSection key="about" shop={shop} storyUrl={storyUrl} newTab={false} />,
     ].filter((section) => section !== false);
     return (
       <ShopLinkOrigin.Provider value={shopOrigin}>
         <DecorSides.Provider value={decorSides(landingDecor)}>
-          {data.farmstand !== null && (
-            <FarmstandBanner
-              open={farmstandOpen}
-              notice={farmstandNotice}
-              link={farmstand !== null || standPage ? 'page' : null}
-              pageTo={`${shopOrigin}${standPage ? '/farmstand' : '/'}`}
-            />
-          )}
-          <StoreHeader name={shop.name} {...brandOf(shop)} {...menu} links={landingJumps} />
-          <StoreHero
-            shop={shop}
-            ordering={data.ordering}
-            menuId={preview.length > 0 ? SECTION_IDS.menu : undefined}
-            aboutId={hasAbout ? SECTION_IDS.about : undefined}
-          />
+          {shownDrop && <DropNotice drop={shownDrop} to={`${shopOrigin}${shownDrop.slug ? `/drops/${shownDrop.slug}` : '/'}`} />}
+          <StoreHeader name={shop.name} {...brandOf(shop)} {...menu} pages={landingMenuPages(blog, standTo)} links={[]} />
+          <LandingHero shop={shop} theme={data.theme} blog={blog} farmstandTo={standTo} shopTo={`${shopOrigin}/`} />
           {landingBands.map((section, index) => (
             <Band key={section.key} raised={index % 2 === 0} separator>
               {section}
@@ -965,6 +937,7 @@ export function Storefront({
           name={shop.name}
           {...brandOf(shop)}
           {...menu}
+          noHero
           links={[
             { id: SECTION_IDS.farmstand, label: 'Farmstand', show: true },
             { id: SECTION_IDS.drop, label: 'Drop', show: true },

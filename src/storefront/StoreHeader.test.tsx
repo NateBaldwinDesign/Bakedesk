@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { renderWithProviders } from '../../tests/renderWithProviders';
-import { StoreHeader } from './StoreHeader';
+import { NAV_TARGET, StoreHeader } from './StoreHeader';
 
 describe('StoreHeader', () => {
   it.each(['light', 'dark'] as const)('shows its shadow only once the page scrolls (%s)', (colorScheme) => {
@@ -91,5 +91,52 @@ describe('StoreHeader', () => {
     );
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     expect(screen.getByText('Crumb & Co')).toBeInTheDocument();
+  });
+});
+
+describe('The section marked in the menu (NAV-04)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Farmstand starts below a 600 px hero and About 800 px further; `scrolled` moves both up. */
+  function page(props: { noHero?: boolean } = {}, options: Parameters<typeof renderWithProviders>[1] = {}) {
+    const tops: Record<string, number> = { farmstand: 600, about: 1400 };
+    let scrolled = 0;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return new DOMRect(0, (tops[this.id] ?? 0) - scrolled, 0, 0);
+    });
+    const links = [{ id: 'farmstand', label: 'Farmstand' }, { id: 'about', label: 'About' }];
+    renderWithProviders(
+      <>
+        <StoreHeader name="Crumb & Co" logoUrl="" links={links} {...props} />
+        {links.map(({ id }) => (
+          <section key={id} id={id} style={{ scrollMarginTop: '147px' }} {...{ [NAV_TARGET]: '' }} />
+        ))}
+      </>,
+      options,
+    );
+    const marked = () => screen.getAllByRole('button').filter((button) => button.hasAttribute('aria-current')).map((button) => button.textContent);
+    const scrollTo = (y: number) => {
+      scrolled = y;
+      fireEvent.scroll(window);
+    };
+    return { marked, scrollTo };
+  }
+
+  it.each(['light', 'dark'] as const)('marks nothing in the hero, then each section as it arrives (%s)', (colorScheme) => {
+    const { marked, scrollTo } = page({}, { colorScheme, accent: '#2255aa' });
+    expect(marked()).toEqual([]);
+    scrollTo(400);
+    expect(marked()).toEqual([]);
+    // Where a jump to Farmstand stops on a phone with a notch.
+    scrollTo(600 - 147);
+    expect(marked()).toEqual(['Farmstand']);
+    scrollTo(1300);
+    expect(marked()).toEqual(['About']);
+    scrollTo(0);
+    expect(marked()).toEqual([]);
+  });
+
+  it('marks the first section from the top on a page with no hero', () => {
+    expect(page({ noHero: true }).marked()).toEqual(['Farmstand']);
   });
 });

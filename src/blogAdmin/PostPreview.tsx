@@ -23,7 +23,7 @@ import { storyHref } from '../siteMenu';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { blogErrorText, postPagePath, useRecipeGoods } from './blogAdminApi';
 import type { PostFormValues } from './postForm';
-import { previewIndex, previewPost, withPreviewPost } from './previewParts';
+import { previewAuthor, previewIndex, previewPost, withPreviewPost } from './previewParts';
 import css from './PostPreview.module.css';
 
 export interface PostPreviewProps {
@@ -73,7 +73,7 @@ export default function PostPreview({ shopId, values, saved, list, timezone, onC
     const data = shop.data;
     const now = new Date();
     const post = previewPost(values, saved, list, timezone, now);
-    const index = withPreviewPost(previewIndex(list, timezone, saved?.postId), post);
+    const index = withPreviewPost(previewIndex(list, timezone, saved?.postId), post, previewAuthor(values, list));
     const site: BlogSiteProps = { data, shopUrl: SITE.shopOrigin, year: now.getFullYear(), hasAbout: data.shop.aboutText.trim() !== '', storyUrl: storyHref('/blog/', index.pages) };
     page = (
       <div onClickCapture={keepLinksStill}>

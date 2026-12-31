@@ -1077,3 +1077,12 @@
   flex: none;
   color: var(--bd-color-text-subtle);
 }
+
+/* The landing page's drop line (LANDING-01): the words, then See the drop; they wrap onto two lines on phones. */
+.dropNotice {
+  flex-wrap: wrap;
+  column-gap: var(--mantine-spacing-md);
+  row-gap: 0;
+  margin-block: 0;
+  text-align: center;
+}

@@ -10,7 +10,6 @@ import { SITE } from '../siteConfig';
  * (SITE-02) or the landing page (SITE-04). The landing page's links stay on this site while it's previewed here.
  */
 export function StorefrontScreen({ page = 'home' }: { page?: 'home' | 'farmstand' | 'drop' | 'landing' }) {
-  const landingHost = isLandingHost(window.location.hostname, SITE);
   return (
     <StandalonePage wide>
       {SHOP_ID ? (
@@ -18,8 +17,7 @@ export function StorefrontScreen({ page = 'home' }: { page?: 'home' | 'farmstand
           shopId={SHOP_ID}
           fallbackName={APP_NAME}
           page={page}
-          shopOrigin={landingHost ? SITE.shopOrigin : ''}
-          openDropRedirect={landingHost && SITE.redirectToOpenDrop ? `${SITE.shopOrigin}/` : null}
+          shopOrigin={isLandingHost(window.location.hostname, SITE) ? SITE.shopOrigin : ''}
         />
       ) : (
         <>

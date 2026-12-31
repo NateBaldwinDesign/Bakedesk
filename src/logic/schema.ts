@@ -39,9 +39,10 @@ export const TABS = {
   ],
   Faq: ['faq_id', 'question', 'answer', 'sort', 'active', ...STAMPS],
   BlogCategories: ['blog_category_id', 'name', 'slug', 'description', 'sort', 'cover_file_id', 'icons', 'heading_style', 'invitation', ...STAMPS],
+  BlogAuthors: ['author_id', 'name', 'about', 'image_file_id', ...STAMPS],
   Posts: [
     'post_id', 'slug', 'title', 'excerpt', 'blog_category_id', 'status', 'body', 'cover_file_id', 'cover_alt',
-    'published_at', 'disclosure', 'publish_at', 'recipe_json', 'no_ads', 'recipe_good_id', 'kind', 'show_in_menu', ...STAMPS,
+    'published_at', 'disclosure', 'publish_at', 'recipe_json', 'no_ads', 'recipe_good_id', 'kind', 'show_in_menu', 'author_id', ...STAMPS,
   ],
   RecipeIngredients: ['good_id', 'line_no', 'ingredient', 'qty', 'unit', 'note'],
   BoxContents: ['box_id', 'line_no', 'good_id', 'qty'],
@@ -112,6 +113,10 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     /** The shop logo on the bottom edge of the hero's cover photo, and its shape (HERO-LOGO-01). */
     pub('hero_logo_on', 'FALSE'),
     pub('hero_logo_shape', 'circle'),
+    /** The landing page's own headline, words and wide photo (LANDING-01); blank words show built-in ones. */
+    pub('landing_title'),
+    pub('landing_text'),
+    pub('landing_photo_file_id'),
     pub('about_text'),
     pub('about_image_file_id'),
     /** A web address (https only) for a fuller story, shown as a button under Our story; blank hides it (BLOG-26). */

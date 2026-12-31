@@ -45,6 +45,8 @@ export const CONFLICT_GUARDS: Readonly<Record<string, ConflictGuard>> = {
   'faq.save': inside('Faq', 'faq_id', 'faq', 'faqId'),
   'blog.savePost': inside('Posts', 'post_id', 'post', 'postId'),
   'blog.saveCategory': inside('BlogCategories', 'blog_category_id', 'category', 'blogCategoryId'),
+  'blog.saveAuthorProfile': inside('BlogAuthors', 'author_id', 'author', 'authorId'),
+  'blog.deleteAuthor': top('BlogAuthors', 'author_id', 'authorId'),
   'adjustments.save': inside('Adjustments', 'adj_id', 'adjustment', 'adjId'),
 };
 

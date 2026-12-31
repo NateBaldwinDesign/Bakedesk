@@ -249,6 +249,21 @@ describe('storefront.get (P5-T01)', () => {
     }
   });
 
+  it('sends the landing page’s own words and photo, saved in the app, and limits their length (LANDING-01)', async () => {
+    const { env, call, visit } = await shop();
+    expect(visit().shop).toMatchObject({ landingTitle: '', landingText: '', landingPhotoUrl: '' });
+    expect(call('settings.save', { values: { landing_title: ' Life on\nour farm ', landing_text: 'Notes and bakes.' } }).ok).toBe(true);
+    setSetting(env, 'landing_photo_file_id', 'landing_file_0000000000');
+    env.cache.remove(STOREFRONT_CACHE_KEY);
+    expect(visit().shop).toMatchObject({
+      landingTitle: 'Life on our farm',
+      landingText: 'Notes and bakes.',
+      landingPhotoUrl: expect.stringContaining('landing_file_0000000000') as string,
+    });
+    expect(call('settings.save', { values: { landing_title: 'x'.repeat(81) } }).ok).toBe(false);
+    expect(call('settings.save', { values: { landing_photo_file_id: 'someone_elses_file' } }).ok).toBe(false);
+  });
+
   it('sends the paused flag, and never a News banner (BANNER-02)', async () => {
     const { env, visit } = await shop();
     env.tabs.appendRows('Settings', [{ key: 'announcement_text', value: 'Closed Thanksgiving week' }, { key: 'announcement_on', value: 'TRUE' }]);

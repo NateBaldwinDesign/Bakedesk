@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { NO_BLOG_HOME, type BlogCategoryRecord, type BlogListData, type PostRecord } from '../logic/blogContracts';
 import { newPostValues } from './postForm';
-import { previewIndex, previewPost, withPreviewPost } from './previewParts';
+import { previewAuthor, previewIndex, previewPost, withPreviewPost } from './previewParts';
 
 const record = (changes: Partial<PostRecord> = {}): PostRecord => ({
   postId: 'p1', slug: 'pie-crust', title: 'Flaky pie crust', excerpt: '', blogCategoryId: 'c1', status: 'published', body: '<p>Keep it cold.</p>',
   coverFileId: '', coverAlt: '', disclosure: false, publishedAt: '2026-12-01T10:00:00.000Z', updatedAt: '2026-12-01T10:00:00.000Z', coverUrl: '',
-  publishAt: '', recipeGoodId: '', noAds: false, kind: 'post', showInMenu: false, ...changes,
+  publishAt: '', recipeGoodId: '', noAds: false, kind: 'post', showInMenu: false, authorId: '', ...changes,
 });
 const category: BlogCategoryRecord = {
   blogCategoryId: 'c1', name: 'Recipes', slug: 'recipes', description: '', sort: 1, updatedAt: '', coverFileId: '', coverUrl: '', icons: [], headingStyle: 'page', invitation: '',
 };
 const list = (posts: PostRecord[], pages: PostRecord[] | null = null): BlogListData => ({
-  posts, pages, categories: [category], author: { text: '', imageFileId: '', imageUrl: '' }, home: NO_BLOG_HOME, timezone: 'America/New_York', recipeLinks: true, ads: null,
+  posts, pages, authors: [], categories: [category], author: { text: '', imageFileId: '', imageUrl: '' }, home: NO_BLOG_HOME, timezone: 'America/New_York', recipeLinks: true, ads: null,
 });
 const NOW = new Date('2026-12-20T03:00:00.000Z');
 
@@ -42,5 +42,15 @@ describe('post preview (PREVIEW-01)', () => {
     const index = previewIndex(list([record({ postId: 'p2', slug: 'rye' })]), 'UTC', undefined);
     const post = previewPost({ ...newPostValues(), title: 'Rye', slug: 'rye' }, undefined, list([]), 'UTC', NOW);
     expect(withPreviewPost(index, post).posts.map((item) => item.title)).toEqual(['Rye']);
+  });
+
+  it('shows the picked author, even on a post that isn’t out yet, and nobody when they’re gone (BLOG-AUTHORS-01)', () => {
+    const anna = { authorId: 'a1', name: 'Anna', about: 'Gardens.', imageFileId: '', imageUrl: '', updatedAt: '' };
+    const data = { ...list([]), authors: [anna] };
+    const values = { ...newPostValues('post', 'a1'), title: 'Kale' };
+    const post = previewPost(values, undefined, data, 'UTC', NOW);
+    expect(post.authorId).toBe('a1');
+    expect(withPreviewPost(previewIndex(data, 'UTC', undefined), post, previewAuthor(values, data)).authors).toEqual([{ id: 'a1', name: 'Anna', text: 'Gardens.', imageUrl: '' }]);
+    expect(previewPost({ ...values, authorId: 'gone' }, undefined, data, 'UTC', NOW).authorId).toBe('');
   });
 });

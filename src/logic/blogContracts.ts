@@ -29,7 +29,7 @@ export const RESERVED_BLOG_SLUGS: readonly string[] = ['about', 'privacy', 'cate
 export type PostStatus = (typeof POST_STATUSES)[number];
 
 /** Limits that keep every post inside one Sheet cell (50,000 characters) for the backup. */
-export const BLOG_LIMITS = { title: 150, excerpt: 300, body: 45_000, slug: 80, categoryName: 60, description: 300, coverAlt: 200, authorText: 1500, invitation: 140,
+export const BLOG_LIMITS = { title: 150, excerpt: 300, body: 45_000, slug: 80, categoryName: 60, description: 300, coverAlt: 200, authorName: 80, authorText: 1500, invitation: 140,
   homeEyebrow: 60, homeHeading: 120, homeText: 600, buttonLabel: 40, buttonUrl: 500 } as const;
 
 /** Lowercase letters, numbers and single dashes: the part of the address after `/blog/`. */
@@ -109,6 +109,8 @@ export const postSchema = z.object({
   kind: z.enum(POST_KINDS).default('post'),
   /** A page that shows in the site menu once it's published (PAGES-01). Always false for a post. */
   showInMenu: z.boolean().default(false),
+  /** Who wrote the post, or blank for the default author (BLOG-AUTHORS-01). Always blank for a page. Older scripts send none. */
+  authorId: z.string().default(''),
 });
 export type PostRecord = z.infer<typeof postSchema>;
 
@@ -119,6 +121,17 @@ export type PostRecord = z.infer<typeof postSchema>;
 export const blogAuthorSchema = z.object({ text: z.string(), imageFileId: z.string(), imageUrl: z.string() });
 export type BlogAuthor = z.infer<typeof blogAuthorSchema>;
 export const NO_BLOG_AUTHOR: BlogAuthor = { text: '', imageFileId: '', imageUrl: '' };
+
+/** One person who writes posts, with their own About the author section (BLOG-AUTHORS-01, D-271). */
+export const blogAuthorProfileSchema = z.object({
+  authorId: z.string(),
+  name: z.string(),
+  about: z.string(),
+  imageFileId: z.string(),
+  imageUrl: z.string(),
+  updatedAt: z.string(),
+});
+export type BlogAuthorProfile = z.infer<typeof blogAuthorProfileSchema>;
 
 /**
  * The blog front page's hero (BLOG-20, D-242): its own words, photo, icons and buttons, never the shop's hero. A button
@@ -187,6 +200,8 @@ export const blogListDataSchema = z.object({
    * than 0.126.0 send none, so Pages hides.
    */
   pages: z.array(postSchema).nullable().default(null),
+  /** The blog's authors by name (BLOG-AUTHORS-01). Scripts older than 0.132.0 send none, so Authors and the picker hide. */
+  authors: z.array(blogAuthorProfileSchema).nullable().default(null),
 });
 export type BlogListData = z.infer<typeof blogListDataSchema>;
 
@@ -229,6 +244,8 @@ export const postSavePayload = z.object({
     kind: z.enum(POST_KINDS).default('post'),
     /** A page in the site menu (PAGES-01). Left out keeps it as it is; ignored for a post. */
     showInMenu: z.boolean().optional(),
+    /** Who wrote it (BLOG-AUTHORS-01). Blank is the default author; left out keeps it as it is; ignored for a page. */
+    authorId: z.string().trim().max(200).optional(),
   }),
 });
 
@@ -283,6 +300,20 @@ export const blogAuthorSavePayload = z.object({
   text: z.string().trim().max(BLOG_LIMITS.authorText, `Keep it under ${BLOG_LIMITS.authorText} characters.`),
   imageFileId: z.string().trim().max(200),
 });
+
+/** `blog.saveAuthorProfile` (BLOG-AUTHORS-01): leave out `authorId` to add an author. A blank photo means none. */
+export const blogAuthorProfileSavePayload = z.object({
+  author: z.object({
+    authorId: z.string().trim().min(1).max(200).optional(),
+    name: z.string().trim().min(1, 'Add a name.').max(BLOG_LIMITS.authorName, `Keep the name under ${BLOG_LIMITS.authorName} characters.`),
+    about: z.string().trim().min(1, 'Add a few words about this author.').max(BLOG_LIMITS.authorText, `Keep it under ${BLOG_LIMITS.authorText} characters.`),
+    imageFileId: z.string().trim().max(200),
+  }),
+});
+export type BlogAuthorProfileDraft = z.input<typeof blogAuthorProfileSavePayload>['author'];
+
+/** `blog.deleteAuthor`: that author's posts go back to the default author. */
+export const blogDeleteAuthorPayload = z.object({ authorId: z.string().trim().min(1).max(200) });
 
 const homeButtonPayload = z
   .object({
@@ -383,8 +414,13 @@ export const postSummarySchema = z.object({
   /** The day it was first published in the shop's timezone, YYYY-MM-DD (BLOG-03); blank in copies made before. */
   publishedOn: z.string().default(''),
   updatedAt: z.string(),
+  /** Who wrote it, one of the index's `authors`, or blank for the default author (BLOG-AUTHORS-01). */
+  authorId: z.string().default(''),
 });
 export type PostSummary = z.infer<typeof postSummarySchema>;
+/** An author as readers get them (BLOG-AUTHORS-01). */
+export const publicBlogAuthorSchema = z.object({ id: z.string(), name: z.string(), text: z.string(), imageUrl: z.string() });
+export type PublicBlogAuthor = z.infer<typeof publicBlogAuthorSchema>;
 /** A published page as readers get it (PAGES-01): its body is in `blogPosts/{slug}`, like a post's. */
 export const pageSummarySchema = z.object({
   slug: z.string(),
@@ -431,6 +467,8 @@ export const blogIndexSchema = z.object({
   posts: z.array(postSummarySchema),
   /** About the author (BLOG-14); copies made before have none, so the shop's Our story is used. */
   author: z.object({ text: z.string(), imageUrl: z.string() }).default({ text: '', imageUrl: '' }),
+  /** Only the authors of published posts (BLOG-AUTHORS-01); copies made before have none. */
+  authors: z.array(publicBlogAuthorSchema).default([]),
   /** The front page's hero (BLOG-20); copies made before have none, so it shows the default heading. */
   home: publicBlogHomeSchema.default(NO_PUBLIC_BLOG_HOME),
   /**

@@ -32,6 +32,7 @@ import { runSetup } from './Setup';
 import { ensureBlogTabs, ensureOurStoryPage, listBlog, removePostCover, saveBlogAds, saveBlogAuthor, saveBlogHome,
   saveBlogCategory, savePost, updateBlogSite, uploadPostCover, uploadPostPhoto, withRecipeSiteUpdate, withShopSiteUpdate } from './Blog';
 import { bulkUpdatePosts, deletePosts } from './BlogBulk';
+import { deleteBlogAuthor, saveBlogAuthorProfile } from './BlogAuthors';
 import { listRecipeGoods } from './BlogRecipes';
 import { setFarmstandNotice, setFarmstandOpen } from './Farmstand';
 import { getSettings, pingShopName, saveSettings } from './Settings';
@@ -41,12 +42,14 @@ import {
   removeHeaderLogo,
   removeHeaderLogo2,
   removeHero,
+  removeLandingPhoto,
   removeLogo,
   uploadAboutPhoto,
   uploadFarmstandPhoto,
   uploadHeaderLogo,
   uploadHeaderLogo2,
   uploadHero,
+  uploadLandingPhoto,
   uploadLogo,
 } from './ShopPhotos';
 import {
@@ -77,7 +80,7 @@ import { checkConflict } from './Conflicts';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.130.0';
+export const SCRIPT_VERSION = '0.132.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -146,6 +149,8 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'settings.removeHero': (payload, env) => withShopSiteUpdate(env, () => removeHero(payload, env)),
   'settings.uploadAboutPhoto': (payload, env) => withShopSiteUpdate(env, () => uploadAboutPhoto(payload, env)),
   'settings.removeAboutPhoto': (payload, env) => withShopSiteUpdate(env, () => removeAboutPhoto(payload, env)),
+  'settings.uploadLandingPhoto': (payload, env) => uploadLandingPhoto(payload, env),
+  'settings.removeLandingPhoto': (payload, env) => removeLandingPhoto(payload, env),
   'settings.uploadFarmstandPhoto': (payload, env) => uploadFarmstandPhoto(payload, env),
   'settings.removeFarmstandPhoto': (payload, env) => removeFarmstandPhoto(payload, env),
   'farmstand.setOpen': (payload, env) => setFarmstandOpen(payload, env),
@@ -176,6 +181,8 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'blog.deletePosts': withBlogTabs((payload, env) => deletePosts(payload, env)),
   'blog.saveCategory': withBlogTabs((payload, env) => saveBlogCategory(payload, env)),
   'blog.saveAuthor': withBlogTabs((payload, env) => saveBlogAuthor(payload, env)),
+  'blog.saveAuthorProfile': withBlogTabs((payload, env) => saveBlogAuthorProfile(payload, env)),
+  'blog.deleteAuthor': withBlogTabs((payload, env) => deleteBlogAuthor(payload, env)),
   'blog.saveHome': withBlogTabs((payload, env) => saveBlogHome(payload, env)),
   'blog.saveAds': withBlogTabs((payload, env) => saveBlogAds(payload, env)),
   'blog.uploadCover': withBlogTabs((payload, env) => uploadPostCover(payload, env)),

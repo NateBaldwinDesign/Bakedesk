@@ -55,7 +55,7 @@ describe('blog.* (BLOG-02)', () => {
     const { posts } = save({ title: 'Sourdough Starter, Day 1!', body: '<p>Flour and water.</p>' });
     expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({ slug: 'sourdough-starter-day-1', status: 'draft', publishedAt: '' });
-    expect(index()).toEqual({ author: { text: '', imageUrl: '' }, home: expect.objectContaining({ heading: 'From the farm' }), categories: expect.any(Array), posts: [], pages: [], ads: { on: false, publisherId: '', slotId: '' } });
+    expect(index()).toEqual({ author: { text: '', imageUrl: '' }, authors: [], home: expect.objectContaining({ heading: 'From the farm' }), categories: expect.any(Array), posts: [], pages: [], ads: { on: false, publisherId: '', slotId: '' } });
     expect(copy('sourdough-starter-day-1')).toBeNull();
   });
 
@@ -145,7 +145,7 @@ describe('blog.* (BLOG-02)', () => {
   it('needs the baker to be signed in', async () => {
     const { env } = await blog();
     const { handleRequest } = await import('./Main');
-    for (const action of ['blog.list', 'blog.savePost', 'blog.saveCategory', 'blog.saveAuthor']) {
+    for (const action of ['blog.list', 'blog.savePost', 'blog.saveCategory', 'blog.saveAuthor', 'blog.saveAuthorProfile', 'blog.deleteAuthor']) {
       expect(errorOf(handleRequest(JSON.stringify({ action, payload: {} }), env))?.code).toBe('UNAUTHORIZED');
     }
   });
@@ -817,6 +817,16 @@ describe('scheduled posts (BLOG-22)', () => {
     expect(publishDuePosts(failed.env)).toEqual({ published: 1, siteUpdate: 'failed' });
     expect(failed.post(b).status).toBe('published');
     expect(failed.errors).toEqual([expect.stringContaining('GitHub answered 401')]);
+  });
+
+  it('still publishes on time after a script update, before the Authors tab exists (BLOG-AUTHORS-01)', async () => {
+    const { env, draft, schedule, post } = await scheduling();
+    const pie = draft('Pie').postId;
+    schedule(pie, 'Pie', '2026-12-01', '09:00');
+    env.sheet.delete('BlogAuthors');
+    env.clock.now = new Date('2026-12-02T00:00:00Z');
+    expect(publishDuePosts(env)).toMatchObject({ published: 1 });
+    expect(post(pie).status).toBe('published');
   });
 
   it('does nothing for a shop without the blog’s tabs', async () => {

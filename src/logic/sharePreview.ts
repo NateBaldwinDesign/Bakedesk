@@ -1,9 +1,10 @@
 /**
- * Share previews for drop pages (SITE-03, D-225). Instagram, Facebook and text messages read a page's `og:` tags
+ * Share previews for drop pages (SITE-03, D-225) and the landing page (LANDING-01). Instagram, Facebook and text messages read a page's `og:` tags
  * without running JavaScript, so a Cloudflare Pages Function fills them in from the published menu copy.
  * Shared by that function and its tests; nothing here touches the network.
  */
 import { z } from 'zod';
+import { LANDING_WORDS } from './landingWords';
 
 /** Just the parts of the published menu a preview needs, read loosely so a newer or older copy still works. */
 const previewDropSchema = z.object({
@@ -17,7 +18,12 @@ const previewDropSchema = z.object({
   photoUrl: z.string().catch(''),
 });
 const previewMenuSchema = z.object({
-  shop: z.object({ name: z.string(), coverUrl: z.string().catch('') }),
+  shop: z.object({
+    name: z.string(),
+    coverUrl: z.string().catch(''),
+    landingText: z.string().catch(''),
+    landingPhotoUrl: z.string().catch(''),
+  }),
   drops: z.array(previewDropSchema).catch([]),
   pastDrops: z.array(previewDropSchema).catch([]),
 });
@@ -70,20 +76,37 @@ function shorten(text: string): string {
 
 const isWebAddress = (url: string) => /^https:\/\/[^\s"'<>]+$/.test(url);
 
+/** The menu copy, or null when it can't be read. */
+function readMenu(menuJson: string): z.infer<typeof previewMenuSchema> | null {
+  try {
+    return previewMenuSchema.safeParse(JSON.parse(menuJson)).data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** The preview for the landing page, or null when the menu copy can't be read. `origin` is the landing address. */
+export function landingSharePreview(menuJson: string, origin: string): SharePreview | null {
+  const menu = readMenu(menuJson);
+  if (!menu) return null;
+  const { shop } = menu;
+  return {
+    title: shop.name,
+    description: shorten(shop.landingText) || LANDING_WORDS,
+    imageUrl: [shop.landingPhotoUrl, shop.coverUrl].find(isWebAddress) ?? '',
+    pageUrl: `${origin}/`,
+    siteName: shop.name,
+  };
+}
+
 /**
  * The preview for `/drops/{slug}`, or null when the menu copy can't be read or has no drop with that address.
  * `origin` is the site's own address, like `https://shop.annathanfarms.com`.
  */
 export function dropSharePreview(menuJson: string, slug: string, origin: string): SharePreview | null {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(menuJson);
-  } catch {
-    return null;
-  }
-  const menu = previewMenuSchema.safeParse(raw);
-  if (!menu.success) return null;
-  const { shop, drops, pastDrops } = menu.data;
+  const menu = readMenu(menuJson);
+  if (!menu) return null;
+  const { shop, drops, pastDrops } = menu;
   const drop = [...drops, ...pastDrops].find((candidate) => candidate.slug === slug);
   if (!drop) return null;
   const message = drop.state === 'closed' ? '' : drop.message;

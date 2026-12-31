@@ -1,8 +1,38 @@
 # Changelog
 
+## Several authors on the blog (BLOG-AUTHORS-01)
+
+- **Add each person who writes for your blog.** Under the blog admin's **Settings > About the author**, tap **Add author** and give them a name, a few words and, if you like, a photo.
+- **Pick who wrote a post.** Once you have an author, the post editor has an **Author** menu. Readers see that person's name and photo at the top of the post, and their About the author section under it.
+- **A new post starts with the author you last picked on that device.** Posts you already saved keep the author they have.
+- **Your existing About the author section is now the default author.** Posts with no author picked still show it, so nothing changes until you pick someone.
+- **Deleting an author** first tells you how many posts it changes. Those posts go back to the default author; the writing stays.
+- **Update the shop script to 0.132.0.** No setup run is needed.
+
+## A new landing page for blog readers and neighbors (LANDING-01)
+
+- **`annathanfarms.com` no longer looks like the shop.** It opens with one wide photo behind your logo and its own headline, then two equal buttons: **Read the blog** and **Visit the farmstand**.
+- **The three newest blog posts are on the page**, with **See all posts**. Before your first post it says what the blog is.
+- **The farmstand has its own section for neighbors**, with whether it's open, three goods and **View all farmstand items**. About and your contact details follow.
+- **The landing page stays put while a drop is open.** A line at the very top names the drop, with **See the drop**. It used to send everyone to the shop, blog readers too.
+- **You write it.** Set the headline, words and photo under **Settings > Storefront content > Landing page**. It works before you add a photo, with example words.
+- The gallery, the short menu and the farmstand strip are no longer on the landing page. They're still on the shop.
+- **Links to the shop's farmstand now open right at that section**, and sharing `annathanfarms.com` shows the landing page's own words and photo.
+- **Update the shop script to 0.131.0.** No setup run is needed.
+
+## No menu link is marked while you're in the hero (NAV-04)
+
+- **At the top of a page, none of the menu's section links look selected.** Before, the first one did (like Farmstand on the farmstand page), as if you were already there. Each link is marked once you scroll or jump to its section.
+- While a drop is open, the farmstand page has no hero and starts right in Farmstand, so Farmstand is still marked there. No shop script update is needed.
+
+## Pickup and delivery in Ordering rules (DELIVERY-02)
+
+- **Your pickup address and delivery settings are now in Settings > Ordering rules**, with pausing orders and blocked days. The separate Pickup and delivery page is gone.
+- **The switch that shows “Pickup only” on your storefront now sits under Offer delivery.** Its words change as soon as you turn delivery on or off. No shop script update is needed.
+
 ## Delivery, a private pickup address, and thank-you emails (DELIVERY-01)
 
-- **You can offer delivery.** Under **Settings > Pickup and delivery**, draw the area you deliver to, block out spots that are hard to reach, and set a fee, a limit and friendly delivery notes. Each drop can use those or have its own.
+- **You can offer delivery.** Under **Settings > Ordering rules**, draw the area you deliver to, block out spots that are hard to reach, and set a fee, a limit and friendly delivery notes. Each drop can use those or have its own.
 - **Customers check their address before choosing delivery.** If you don't deliver there, they can still choose pickup. They can change the address on the last screen.
 - **Your pickup address is no longer on the website.** Customers get it, with a maps link and your pickup instructions, only once a pickup order is paid in full.
 - **A thank-you email goes out the morning after pickup or delivery**, with a **Leave a review** button and a small tip line. You write the words under **Settings > Emails**. It's off until you turn it on.

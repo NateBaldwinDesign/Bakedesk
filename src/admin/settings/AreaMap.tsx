@@ -1,5 +1,5 @@
 /**
- * The map in Pickup and delivery (DELIVERY-01), loaded only when that screen opens. OpenStreetMap draws the streets;
+ * The map in Ordering rules (DELIVERY-01), loaded only when that screen opens. OpenStreetMap draws the streets;
  * the area itself never leaves this page until it's saved. Every change here also has a button in DeliveryAreaEditor.
  */
 import { useEffect, useRef } from 'react';

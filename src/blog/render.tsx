@@ -168,6 +168,7 @@ export function renderBlogPages(
     const url = `${siteOrigin}${postHref(post.slug)}`;
     const recipe = build.recipes?.get(post.slug) ?? null;
     const category = categoryFor(post.categorySlug);
+    const author = index.authors.find((item) => item.id === post.authorId);
     // Ads only ever go on post pages, in the spaces the build reserved, and never on a post with No ads (BLOG-23).
     const ads = placeAds(bodies.get(post.slug) ?? '', post.noAds ? null : index.ads);
     files.push(
@@ -182,7 +183,7 @@ export function renderBlogPages(
           publishedAt: post.publishedAt,
           modifiedAt: post.updatedAt,
         },
-        structuredData: [...postData(shop, post, url, category), ...(recipe ? [recipeData(shop, post, recipe, url, category)] : [])],
+        structuredData: [...postData(shop, post, url, category, author), ...(recipe ? [recipeData(shop, post, recipe, url, category, author)] : [])],
         lastModified: post.updatedAt,
         place: { inCategory: post.categorySlug },
       }),

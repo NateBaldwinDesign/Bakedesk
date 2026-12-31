@@ -6,12 +6,13 @@ import { notifications } from '@mantine/notifications';
 import { renderWithProviders } from '../../../tests/renderWithProviders';
 import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/fakeShop';
 import type { SettingsData } from '../../logic/contracts';
+import type { ScheduleData } from '../../logic/scheduleContracts';
 import { DEFAULT_DELIVERY_NOTES } from '../../logic/delivery';
 import { circleShape, readDeliveryArea } from '../../logic/deliveryArea';
 import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
 import { saveSessionToken } from '../auth/session';
 import { saveQueue } from '../sync/saveQueue';
-import { PickupDeliveryScreen } from './PickupDeliveryScreen';
+import { OrderingRulesScreen } from './OrderingRulesScreen';
 
 const TOWN = { lat: 39.74, lng: -104.99 };
 const FAR = { lat: 41, lng: -104.99 };
@@ -30,14 +31,15 @@ vi.mock('./AreaMap', async () => {
 const SHOP = `AKfycb${'a'.repeat(60)}`;
 const theme = buildShopTheme(DEFAULT_ACCENT);
 const settings = (values: Record<string, string> = {}): SettingsData => ({ settings: values, accentColor: DEFAULT_ACCENT, accentInvalid: false, theme });
+const schedule: ScheduleData = { today: '2026-12-10', paused: false, maxOrdersPerDay: 5, leadTimeDays: 3, bookingHorizonMonths: 3, blockedDates: [], orderCounts: {} };
 const areaJson = JSON.stringify({ areas: [circleShape(TOWN, 5)], holes: [] });
 
 const renderScreen = (options: Parameters<typeof renderWithProviders>[1] = {}) =>
   renderWithProviders(
-    <MemoryRouter initialEntries={['/admin/more/pickup-delivery']}>
+    <MemoryRouter initialEntries={['/admin/more/ordering']}>
       <Routes>
         <Route element={<Outlet context={{ shopId: SHOP }} />}>
-          <Route path="/admin/more/pickup-delivery" element={<PickupDeliveryScreen />} />
+          <Route path="/admin/more/ordering" element={<OrderingRulesScreen />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -56,9 +58,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('PickupDeliveryScreen (DELIVERY-01)', () => {
+describe('Pickup and delivery in Ordering rules (DELIVERY-01, DELIVERY-02)', () => {
   it.each(['light', 'dark'] as const)('sets up pickup and delivery from nothing in %s mode', async (colorScheme) => {
-    const shop = stubShop({ 'settings.get': ok(settings()), 'settings.save': ok(settings()), 'delivery.findAddress': ok({ points: [TOWN] }) });
+    const shop = stubShop({ 'schedule.get': ok(schedule), 'settings.get': ok(settings()), 'settings.save': ok(settings()), 'delivery.findAddress': ok({ points: [TOWN] }) });
     renderScreen({ colorScheme, accent: '#2255aa' });
     await userEvent.type(await screen.findByRole('textbox', { name: 'Pickup address' }), '12 Oak St, Denver, CO 80202');
     expect(screen.getByText(/never on your website/)).toBeInTheDocument();
@@ -66,7 +68,10 @@ describe('PickupDeliveryScreen (DELIVERY-01)', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Delivery fee' }), '5');
     await userEvent.type(screen.getByRole('textbox', { name: 'Delivery limit' }), '8');
 
+    // The storefront's words sit next to Offer delivery and follow it at once (DELIVERY-02).
+    await userEvent.click(screen.getByRole('switch', { name: /^Show “Pickup only” on your storefront/ }));
     await userEvent.click(screen.getByRole('switch', { name: /^Offer delivery/ }));
+    expect(screen.getByRole('switch', { name: /^Show “Pickup or delivery” on your storefront/ })).not.toBeChecked();
     await userEvent.click(saveButton());
     expect(await screen.findByText('Draw your delivery area before turning on delivery.')).toBeInTheDocument();
     expect(saved(shop)).toBeUndefined();
@@ -82,6 +87,7 @@ describe('PickupDeliveryScreen (DELIVERY-01)', () => {
       default_pickup_address: '12 Oak St, Denver, CO 80202',
       pickup_instructions: 'Please knock.',
       delivery_on: 'TRUE',
+      hero_show_handoff: 'FALSE',
       delivery_fee: '5',
       delivery_limit: '8',
     });
@@ -92,6 +98,7 @@ describe('PickupDeliveryScreen (DELIVERY-01)', () => {
   it('changes a shape with buttons alone, and tests an address against the unsaved area', async () => {
     let points = [TOWN];
     const shop = stubShop({
+      'schedule.get': ok(schedule),
       'settings.get': ok(settings({ delivery_on: 'TRUE', delivery_area_json: areaJson })),
       'settings.save': ok(settings()),
       'delivery.findAddress': () => ok({ points }),
@@ -120,7 +127,7 @@ describe('PickupDeliveryScreen (DELIVERY-01)', () => {
   }, 30_000);
 
   it('changes the delivery notes, and brings the original ones back', async () => {
-    const shop = stubShop({ 'settings.get': ok(settings()), 'settings.save': ok(settings()) });
+    const shop = stubShop({ 'schedule.get': ok(schedule), 'settings.get': ok(settings()), 'settings.save': ok(settings()) });
     renderScreen();
     expect(await screen.findByRole('textbox', { name: 'Note 1' })).toHaveValue(DEFAULT_DELIVERY_NOTES[0]!.text);
     expect(screen.getByRole('button', { name: 'Use the original notes' })).toBeDisabled();
@@ -138,9 +145,10 @@ describe('PickupDeliveryScreen (DELIVERY-01)', () => {
   }, 20_000);
 
   it('says so when the settings can’t load, with a way to try again', async () => {
-    stubShop({ 'settings.get': fail('SERVER_ERROR', 'The shop had a problem.') });
+    stubShop({ 'schedule.get': ok(schedule), 'settings.get': fail('SERVER_ERROR', 'The shop had a problem.') });
     renderScreen();
-    expect(await screen.findByText('Couldn’t load your pickup and delivery settings', {}, { timeout: 8000 })).toBeInTheDocument();
+    expect(await screen.findByText('Couldn’t load pickup and delivery', {}, { timeout: 8000 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: /Pause orders/ })).toBeEnabled();
   }, 10_000);
 });

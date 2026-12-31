@@ -5,7 +5,7 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { notifications } from '@mantine/notifications';
 import { renderWithProviders } from '../../tests/renderWithProviders';
 import { fail, ok, sentRequests, SESSION_TOKEN, stubShop, type FakeReply } from '../../tests/fakeShop';
-import { NO_BLOG_HOME, type BlogCategoryRecord, type BlogListData, type PostRecord } from '../logic/blogContracts';
+import { NO_BLOG_HOME, type BlogAuthorProfile, type BlogCategoryRecord, type BlogListData, type PostRecord } from '../logic/blogContracts';
 import type { BlogAds } from '../logic/blogAds';
 import { DEFAULT_HERO_ICONS } from '../logic/heroIcons';
 import type { StorefrontData } from '../logic/storefrontContracts';
@@ -38,7 +38,7 @@ const SHOP = `AKfycb${'b'.repeat(60)}`;
 
 const post = (changes: Partial<PostRecord> = {}): PostRecord => ({
   postId: 'p1', slug: 'pie-crust', title: 'Flaky pie crust', excerpt: 'Cold butter.', blogCategoryId: 'c1', status: 'draft',
-  body: '<p>Keep it cold.</p>', coverFileId: '', coverAlt: '', disclosure: false, publishedAt: '', updatedAt: '2026-12-01T10:00:00.000Z', coverUrl: '', publishAt: '', recipeGoodId: '', noAds: false, kind: 'post', showInMenu: false, ...changes,
+  body: '<p>Keep it cold.</p>', coverFileId: '', coverAlt: '', disclosure: false, publishedAt: '', updatedAt: '2026-12-01T10:00:00.000Z', coverUrl: '', publishAt: '', recipeGoodId: '', noAds: false, kind: 'post', showInMenu: false, authorId: '', ...changes,
 });
 const category: BlogCategoryRecord = {
   blogCategoryId: 'c1', name: 'Recipes', slug: 'recipes', description: '', sort: 1, updatedAt: '2026-12-01T10:00:00.000Z',
@@ -47,8 +47,9 @@ const category: BlogCategoryRecord = {
 // No time zone, like a shop script older than 0.121.0; scheduling tests add one (BLOG-22).
 // recipeLinks is false like a shop script older than 0.124.0; the recipe card tests switch it on (RECIPE-LINK-01).
 // pages is null like a shop script older than 0.126.0; the pages tests send some (PAGES-01).
-const blog = (posts: PostRecord[] = [post()], categories = [category], timezone = '', recipeLinks = false, ads: BlogAds | null = null, pages: PostRecord[] | null = null): BlogListData => ({
-  posts, categories, author: { text: '', imageFileId: '', imageUrl: '' }, home: NO_BLOG_HOME, timezone, recipeLinks, ads, pages,
+// authors is null like a shop script older than 0.132.0; the authors tests send some (BLOG-AUTHORS-01).
+const blog = (posts: PostRecord[] = [post()], categories = [category], timezone = '', recipeLinks = false, ads: BlogAds | null = null, pages: PostRecord[] | null = null, authors: BlogAuthorProfile[] | null = null): BlogListData => ({
+  posts, categories, author: { text: '', imageFileId: '', imageUrl: '' }, home: NO_BLOG_HOME, timezone, recipeLinks, ads, pages, authors,
 });
 
 const renderAt = (path: string, options: Parameters<typeof renderWithProviders>[1] = {}) =>
@@ -795,10 +796,95 @@ describe('Saves that keep going (SAVE-APP-01)', () => {
   });
 });
 
+describe('Blog authors (BLOG-AUTHORS-01)', () => {
+  const anna: BlogAuthorProfile = { authorId: 'a1', name: 'Anna', about: 'Gardens.', imageFileId: '', imageUrl: '', updatedAt: '' };
+  const ben: BlogAuthorProfile = { ...anna, authorId: 'a2', name: 'Ben', about: 'Bakes.' };
+  const withAuthors = (authors: BlogAuthorProfile[] | null, posts = [post()]) => blog(posts, [category], '', false, null, null, authors);
+  const payloadOf = (shop: ReturnType<typeof stubShop>, action: string) => sentRequests(shop).find((request) => request.action === action)?.payload;
+
+  it.each(['light', 'dark'] as const)('adds an author with a name, photo and words (%s mode)', async (colorScheme) => {
+    const shop = stubShop({
+      'blog.list': ok(withAuthors([])),
+      'blog.uploadPhoto': ok({ fileId: 'f1', url: 'https://lh3.googleusercontent.com/d/f1' }),
+      'blog.saveAuthorProfile': ok(withAuthors([anna])),
+    });
+    renderAt('/admin/settings/author', { colorScheme, accent: '#2255aa' });
+    expect(await screen.findByText(/No authors yet/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Default author' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add author' }));
+    const sheet = await screen.findByRole('dialog', { name: 'New author' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add author' }));
+    expect(await within(sheet).findByText('Add a name.')).toBeInTheDocument();
+    expect(within(sheet).getByText('Add a few words about this author.')).toBeInTheDocument();
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Name' }), ' Anna ');
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'About the author' }), 'Gardens.');
+    await userEvent.upload(sheet.querySelector('input[type="file"]') as HTMLInputElement, new File(['jpeg'], 'me.jpg', { type: 'image/jpeg' }));
+    expect(await within(sheet).findByRole('button', { name: 'Replace photo' })).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add author' }));
+    expect(await screen.findByRole('button', { name: 'Change Anna' })).toBeInTheDocument();
+    expect(payloadOf(shop, 'blog.saveAuthorProfile')).toEqual({ author: { name: 'Anna', about: 'Gardens.', imageFileId: 'f1' } });
+    // The sheet is inside the page's form; saving it must not save the default author too.
+    expect(payloadOf(shop, 'blog.saveAuthor')).toBeUndefined();
+  });
+
+  it('says how many posts change before deleting an author', async () => {
+    const shop = stubShop({ 'blog.list': ok(withAuthors([anna, ben], [post({ authorId: 'a1' })])), 'blog.deleteAuthor': ok(withAuthors([ben])) });
+    renderAt('/admin/settings/author');
+    await userEvent.click(await screen.findByRole('button', { name: 'Change Anna' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete author' }));
+    const question = await screen.findByRole('dialog', { name: 'Delete this author?' });
+    expect(within(question).getByText(/1 post will show the default author instead/)).toBeInTheDocument();
+    await userEvent.click(within(question).getByRole('button', { name: 'Delete author' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Change Anna' })).not.toBeInTheDocument());
+    expect(payloadOf(shop, 'blog.deleteAuthor')).toEqual({ authorId: 'a1' });
+  });
+
+  it('keeps the sheet open with the script’s reason when an author can’t be saved', async () => {
+    stubShop({ 'blog.list': ok(withAuthors([anna, ben])), 'blog.saveAuthorProfile': fail('BAD_REQUEST', 'Another author already has this name.') });
+    renderAt('/admin/settings/author');
+    await userEvent.click(await screen.findByRole('button', { name: 'Change Anna' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Change author' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Save author' }));
+    expect(await within(sheet).findByText('Another author already has this name.')).toBeInTheDocument();
+  });
+
+  it('starts a new post with the author last picked here, and never changes a saved post’s author by itself', async () => {
+    const shop = stubShop({ 'blog.list': ok(withAuthors([anna, ben], [])), 'blog.savePost': ok(withAuthors([anna, ben], [post({ authorId: 'a2' })])) });
+    const first = renderAt('/admin/post');
+    const author = await screen.findByRole('combobox', { name: 'Author' });
+    expect(author).toHaveValue('Default author');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), 'Flaky pie crust');
+    await userEvent.click(author);
+    await userEvent.click(await screen.findByRole('option', { name: 'Ben', hidden: true }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(payloadOf(shop, 'blog.savePost')).toMatchObject({ post: { authorId: 'a2' } }));
+    await screen.findByText(/^Draft saved/);
+    first.unmount();
+
+    stubShop({ 'blog.list': ok(withAuthors([anna, ben])) });
+    const second = renderAt('/admin/post');
+    expect(await screen.findByRole('combobox', { name: 'Author' })).toHaveValue('Ben');
+    second.unmount();
+    renderAt('/admin/post?id=p1');
+    expect(await screen.findByRole('combobox', { name: 'Author' })).toHaveValue('Default author');
+  });
+
+  it('has no authors with a shop script that can’t keep them', async () => {
+    stubShop({ 'blog.list': ok(withAuthors(null)) });
+    const settings = renderAt('/admin/settings/author');
+    await screen.findByRole('textbox', { name: 'About the author' });
+    expect(screen.queryByRole('button', { name: 'Add author' })).not.toBeInTheDocument();
+    settings.unmount();
+    renderAt('/admin/post?id=p1');
+    await screen.findByRole('combobox', { name: 'Category' });
+    expect(screen.queryByRole('combobox', { name: 'Author' })).not.toBeInTheDocument();
+  });
+});
+
 describe('Post preview (PREVIEW-01)', () => {
   const shopData = (): StorefrontData => ({
     shop: {
-      name: 'Crumb & Co', headerNameOn: true, tagline: '', heroEyebrow: '', heroText: '', showLeadTime: true, showHandoff: true, location: '', heroLogoShape: null,
+      name: 'Crumb & Co', headerNameOn: true, tagline: '', heroEyebrow: '', heroText: '', landingTitle: '', landingText: '', landingPhotoUrl: '', showLeadTime: true, showHandoff: true, location: '', heroLogoShape: null,
       ctaOn: true, reviewsOn: false, ctaTitle: '', ctaText: '', ctaButton: '', announcement: '', paused: false, currency: 'USD', logoUrl: '', coverUrl: '',
       aboutText: '', aboutImageUrl: '', policiesText: '', contactEmail: '', contactPhone: '', socialLinks: [], businessDetails: '',
       sections: { upcomingDrop: true, featured: true, menu: true, about: true, gallery: true, policies: true, faq: true },

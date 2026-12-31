@@ -1961,6 +1961,7 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Date:** 2026-12-27
 
 ## D-226 The landing page is part of the shop app for now (SITE-04, Phase 3)
+- **Partly replaced by D-270:** the landing page no longer sends visitors to an open drop, reuses the shop's hero or shows a short menu.
 - **Status:** owner approved (2026-12-28): "Option A for now", the proposed sections, and "take visitors straight to an open drop".
 - **Context:** `annathanfarms.com` needs a front page that points to the open or coming drop and the farmstand. The blog (Phase 4) will later live on the same address.
 - **Decision:**
@@ -2343,7 +2344,8 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Consequences:** the baker's own route screen and Google Calendar still use the address. An address that was already public can't be taken back from anyone who saved it.
 
 ## D-268: Delivery in an area the baker draws (DELIVERY-01)
-- **Decision:** delivery is off by default. The shop sets an area, fee, limit and delivery notes under **Settings > Pickup and delivery**; each drop can use the shop's choice, offer delivery or not, and have its own fee, limit and time. The area is drawn on a map from a circle, with **no-delivery patches** inside it for places that are hard to reach.
+- **Decision:** delivery is off by default. The shop sets an area, fee, limit and delivery notes under **Settings > Ordering rules**; each drop can use the shop's choice, offer delivery or not, and have its own fee, limit and time. The area is drawn on a map from a circle, with **no-delivery patches** inside it for places that are hard to reach.
+- **One place for pickup and delivery (DELIVERY-02, owner asked):** the switch that shows “Pickup only” or “Pickup or delivery” on the storefront (`hero_show_handoff`) moved from Storefront content to sit under **Offer delivery**. The separate Pickup and delivery page is now part of **Settings > Ordering rules**, so every ordering setting is in one place and the private address is away from website content. Pausing and blocking days still save at once; pickup and delivery use Save. The old page address redirects. Its label changes with that switch.
 - **Checkout:** customers choose Pickup or Delivery. Delivery asks for the address and checks it before going on; if it's outside, only Pickup is left. The last screen lets them change the address or switch to Pickup, and shows the fee and the notes with one tick box. The script checks the area, fee, limit and tick again on every order.
 - **Not found is not outside:** when the lookup doesn't know an address, or gives matches that disagree, the customer can fix it, choose Pickup or message the baker.
 - **Fee:** a flat amount added after tax, shown as its own line. Changing the shop's fee never changes a saved order. The baker can set any fee on an order she enters, and gets a warning, not a stop, for an address outside the area or a full drop.
@@ -2362,3 +2364,25 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Off until checked:** the switch starts off. Orders more than 3 days past their day never get one, so turning it on doesn't email old customers. Each order gets one at most; test orders get none.
 - **Email limit:** thank-yous go last and keep the 10-email reserve (D-067). One that doesn't fit goes the next morning, within the 3 days.
 - **No reward for a review**, and the wording doesn't ask for a good one.
+
+## D-270: The landing page is a front door for two audiences (LANDING-01)
+- **Problem:** the landing page and the shop had the same hero, so they looked like the same page. Blog readers got one link, and neighbors had no way to the farmstand. While a drop was open, everyone was sent to the shop, including blog readers far away who can't buy.
+- **Decision (owner approved):** `annathanfarms.com` has its own full-width photo hero with two equal buttons, **Read the blog** and **Visit the farmstand**. Then come the three newest posts, a Farmstand section for neighbors, About and Contact.
+- **Drops:** the landing page never forwards. An open or coming drop is one line at the very top with **See the drop**. This replaces D-226's `redirectToOpenDrop` and `landingMenuPreview`, which are gone from `site.config.json`.
+- **Only on the shop now:** the farmstand strip (K4 updated), the gallery and the short menu.
+- **Farmstand hidden:** when it's off, or an open drop hides it, its section and link go away and the second button becomes **Visit the shop**.
+- **The words stay readable on any photo:** they keep dark-mode colors in both modes, over a deep accent shade that's part of the words' own box. Measured over a pure white photo with six accents, the text is about 5 to 1. The softer text color fell to about 3 to 1, so the hero doesn't use it.
+- **Menu:** Blog and Farmstand only, both in the same tab. The landing page belongs to both sites, so D-259's new tabs don't apply here.
+- **Stored as:** three new public Settings keys, all optional. A missing key reads as blank, so no setup run is needed. With an older script the page shows its built-in words and no photo.
+- **Share preview:** both sites are one build, so `functions/index.ts` writes the landing page's title, words and photo into `/` on the landing address. It uses the public menu copy and falls back to the plain page. Opening `/` on either address now uses one of the 100,000 free [Pages Functions requests a day](https://developers.cloudflare.com/pages/functions/pricing/).
+- **Links to a section:** the menu loads after the page, so the browser couldn't find `#farmstand` in time. The storefront now jumps there once the menu has loaded, only for its own section names.
+
+## D-271: A post has an author picked from a list (BLOG-AUTHORS-01)
+- **Problem:** every post showed the same About the author section, but more than one person writes.
+- **Decision (owner picked):** a list of authors in the blog admin, and an **Author** menu in the post editor. Authors aren't tied to Google accounts, so one person can post for another, and an author needs no access to the admin.
+- **New posts start with the author last picked on that device.** A saved post never changes author by itself.
+- **The default author** is the section from D-236, with the shop's name. It shows when no author is picked. Its fallback to Our story stays only there: an author never borrows the shop's photo or words, because they'd be shown as that person's.
+- **Deleting an author** gives their posts back to the default author and doesn't change the posts' "Updated" dates, because the writing didn't change.
+- **What's public:** only authors of published posts, and only their name, words and photo.
+- **Stored as:** a `BlogAuthors` tab and `Posts.author_id`. The script adds both on the next blog save, so no setup run is needed. With a script older than 0.132.0 the blog admin hides the list and the menu. `MIN_SCRIPT_VERSION` stays.
+- **Not included:** Google account linking, a page for each author, several authors on one post, names on post cards.

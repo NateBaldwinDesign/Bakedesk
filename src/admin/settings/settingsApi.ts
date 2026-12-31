@@ -66,6 +66,15 @@ export const uploadAboutPhoto = async (shopId: string, payload: SettingsUploadHe
 export const removeAboutPhoto = async (shopId: string) =>
   (await adminCall(shopId, 'settings.removeAboutPhoto', { schema: settingsDataSchema, payload: {} })).data;
 
+/** The landing page's wide photo link, or '' when Settings has none (LANDING-01). */
+export const landingPhotoUrl = (settings: Record<string, string>): string => photoUrl(settings.landing_photo_file_id);
+
+export const uploadLandingPhoto = async (shopId: string, payload: SettingsUploadHeroInput) =>
+  (await adminCall(shopId, 'settings.uploadLandingPhoto', { schema: settingsDataSchema, payload })).data;
+
+export const removeLandingPhoto = async (shopId: string) =>
+  (await adminCall(shopId, 'settings.removeLandingPhoto', { schema: settingsDataSchema, payload: {} })).data;
+
 /** The farmstand's small photo link, or '' when Settings has none (FS-02). */
 export const farmstandPhotoUrl = (settings: Record<string, string>): string => photoUrl(settings.farmstand_photo_file_id);
 

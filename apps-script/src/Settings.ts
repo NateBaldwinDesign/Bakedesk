@@ -14,7 +14,7 @@ import { THANK_YOU_LIMITS, thankYouProblem } from '../../src/logic/thankYouTempl
 import { ShopError, type ShopEnv } from './Env';
 import { heroIconsCell, heroIconsOf } from '../../src/logic/heroIcons';
 import { isHttpsUrl } from '../../src/logic/webAddress';
-import { HEADER_LOGOS, HERO_EYEBROW_MAX, HERO_LOCATION_MAX, HERO_LOGO_SHAPES } from '../../src/logic/storefrontContracts';
+import { HEADER_LOGOS, HERO_EYEBROW_MAX, HERO_LOCATION_MAX, LANDING_TEXT_MAX, LANDING_TITLE_MAX, HERO_LOGO_SHAPES } from '../../src/logic/storefrontContracts';
 import { appendRow, readTable, logLine, logSkipped, parsePayload } from './Table';
 import { readSetting, renameFolder, rootFolderName } from './DriveFolders';
 import { normalizeAccent, normalizeTint, shopTheme as themeFor, themeCacheKey, THEME_CACHE_SECONDS } from './Theme';
@@ -97,7 +97,7 @@ export function getSettings(env: ShopEnv): SettingsData {
 /* ---------- settings.save (D-033) ---------- */
 
 /** Keys only the script writes: counters, versions, Drive folders and picked files. */
-const MANAGED = /^(order_counter|script_version|schema_version|site_url|backup_last_at|drive_.*|logo_file_id|header_logo_file_id|header_logo_2_file_id|logo_mask|header_logo_mask|header_logo_2_mask|cover_file_id|about_image_file_id|farmstand_photo_file_id|farmstand_open_until|farmstand_notice_.*|test_link_code)$/;
+const MANAGED = /^(order_counter|script_version|schema_version|site_url|backup_last_at|drive_.*|logo_file_id|header_logo_file_id|header_logo_2_file_id|logo_mask|header_logo_mask|header_logo_2_mask|cover_file_id|landing_photo_file_id|about_image_file_id|farmstand_photo_file_id|farmstand_open_until|farmstand_notice_.*|test_link_code)$/;
 
 type Rule = (value: string) => string;
 const refuse = (message: string): never => {
@@ -218,6 +218,8 @@ const RULES: Record<string, Rule> = {
   hero_icons: (value) => (value.trim() === '' ? '' : heroIconsCell(heroIconsOf(value)) || refuse('pick three icons from the list.')),
   tagline: text(140),
   hero_text: text(400),
+  landing_title: (value) => oneLine(text(LANDING_TITLE_MAX)(value)),
+  landing_text: text(LANDING_TEXT_MAX),
   cta_title: text(80),
   cta_text: text(280),
   cta_button: text(30),

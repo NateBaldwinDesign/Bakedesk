@@ -23,7 +23,7 @@ describe('post page parts (BLOG-08)', () => {
 
   it('keeps reading in the same category only, newest first, up to three, never the post itself (BLOG-29)', () => {
     const slugs = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
-    const index = { author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, pages: [], ads: NO_BLOG_ADS, categories: [], posts: slugs.map((slug) => post(slug, slug === 'b' || slug === 'd' ? 'h' : 'r')) } as BlogIndex;
+    const index = { author: { text: '', imageUrl: '' }, authors: [], home: NO_PUBLIC_BLOG_HOME, pages: [], ads: NO_BLOG_ADS, categories: [], posts: slugs.map((slug) => post(slug, slug === 'b' || slug === 'd' ? 'h' : 'r')) } as BlogIndex;
     expect(keepReading(index, index.posts[2]!).map((item) => item.slug)).toEqual(['a', 'e', 'f']);
     expect(keepReading(index, index.posts[1]!).map((item) => item.slug)).toEqual(['d']);
     expect(keepReading({ ...index, posts: [index.posts[0]!] }, index.posts[0]!)).toEqual([]);
@@ -58,5 +58,12 @@ describe('post page parts (BLOG-08)', () => {
     expect(postAuthor({ text: '  ', imageUrl: '' }, shop)).toEqual({ text: 'We bake bread.', imageUrl: 'https://x/shop.jpg' });
     expect(postAuthor({ text: 'Nate writes.', imageUrl: '' }, shop).imageUrl).toBe('https://x/shop.jpg');
     expect(postAuthor({ text: '', imageUrl: 'https://x/nate.jpg' }, { aboutText: '', aboutImageUrl: '' })).toEqual({ text: '', imageUrl: '' });
+  });
+
+  it("shows only the picked author's words and photo, never someone else's (BLOG-AUTHORS-01)", () => {
+    const shop = { aboutText: 'We bake bread.', aboutImageUrl: 'https://x/shop.jpg' };
+    const fallback = { text: 'Nate writes.', imageUrl: 'https://x/nate.jpg' };
+    expect(postAuthor(fallback, shop, { id: 'a1', name: 'Anna', text: 'Anna gardens.', imageUrl: 'https://x/anna.jpg' })).toEqual({ text: 'Anna gardens.', imageUrl: 'https://x/anna.jpg' });
+    expect(postAuthor(fallback, shop, { id: 'a1', name: 'Anna', text: '', imageUrl: '' })).toEqual({ text: '', imageUrl: '' });
   });
 });

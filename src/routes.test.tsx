@@ -145,6 +145,7 @@ describe('Old admin addresses (NAV-DROPS-01)', () => {
     ['/admin/schedule/drop?id=d1', 'schedule/drop', '/admin/drop?id=d1&tab=details'],
     ['/admin/more/messages', 'more/messages', '/admin/inbox'],
     ['/admin/more/reviews', 'more/reviews', '/admin/inbox/reviews'],
+    ['/admin/more/pickup-delivery', 'more/pickup-delivery', '/admin/more/ordering'],
   ])('sends %s to %s', async (from, path, to) => {
     const element = oldRoute(path)?.element;
     expect(element).toBeDefined();

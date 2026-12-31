@@ -11,10 +11,6 @@ export const siteConfigSchema = z
     shopOrigin: z.string().regex(/^https:\/\/[a-z0-9.-]+$/, 'Use https:// and the host only, with no slash at the end'),
     /** Hosts that show the landing page at `/` instead of the shop. */
     landingHosts: z.array(z.string().regex(/^[a-z0-9.-]+$/)),
-    /** While a drop is open, the landing page sends visitors straight to the shop. */
-    redirectToOpenDrop: z.boolean(),
-    /** How many goods the landing page's menu preview shows. */
-    landingMenuPreview: z.number().int().min(1).max(24),
   })
   .strict();
 

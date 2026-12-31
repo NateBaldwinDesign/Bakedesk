@@ -11,7 +11,7 @@ import { blogAdminPaths } from './blogAdminTabs';
 
 const SETTINGS_LINKS: readonly SettingsLink[] = [
   { to: blogAdminPaths.home, title: 'Home page', description: 'The top of your blog’s front page and its buttons', Icon: IconHome },
-  { to: blogAdminPaths.author, title: 'About the author', description: 'Your photo and the words under each post', Icon: IconUserCircle },
+  { to: blogAdminPaths.author, title: 'About the author', description: 'Who writes your posts, and the photo and words under each post', Icon: IconUserCircle },
   { to: blogAdminPaths.brand, title: 'Brand', description: 'Logo, shop name, our story and contact', Icon: IconIdBadge2 },
   { to: blogAdminPaths.appearance, title: 'Appearance', description: 'Accent color and light or dark mode', Icon: IconPalette },
   { to: blogAdminPaths.ads, title: 'Ads', description: 'Google ads on blog posts, off until Google approves', Icon: IconAd2 },

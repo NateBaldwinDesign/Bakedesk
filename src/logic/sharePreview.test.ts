@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { dropSharePreview, firebaseProjectIn, withSharePreview } from './sharePreview';
+import { dropSharePreview, firebaseProjectIn, landingSharePreview, withSharePreview } from './sharePreview';
+import { LANDING_WORDS } from './landingWords';
 
 const ORIGIN = 'https://shop.annathanfarms.com';
 const drop = (over: Record<string, unknown>) => ({
@@ -49,6 +50,28 @@ describe('dropSharePreview (SITE-03)', () => {
     expect(dropSharePreview(menu({ drops: [drop({})] }), 'spring', ORIGIN)).toBeNull();
     expect(dropSharePreview('not json', 'holiday-drop-2026', ORIGIN)).toBeNull();
     expect(dropSharePreview('{"shop":{}}', 'holiday-drop-2026', ORIGIN)).toBeNull();
+  });
+});
+
+describe('landingSharePreview (LANDING-01)', () => {
+  const LANDING = 'https://annathanfarms.com';
+
+  it('uses the landing page’s own words and photo', () => {
+    const shop = { name: 'Annathan Farms', coverUrl: 'https://x.test/cover', landingText: 'Notes from\nthe farm.', landingPhotoUrl: 'https://x.test/wide' };
+    expect(landingSharePreview(menu({ shop }), LANDING)).toEqual({
+      title: 'Annathan Farms',
+      description: 'Notes from the farm.',
+      imageUrl: 'https://x.test/wide',
+      pageUrl: 'https://annathanfarms.com/',
+      siteName: 'Annathan Farms',
+    });
+  });
+
+  it('falls back to the built-in words and the shop’s cover, as with an older shop script', () => {
+    const preview = landingSharePreview(menu(), LANDING);
+    expect(preview?.description).toBe(LANDING_WORDS);
+    expect(preview?.imageUrl).toBe('https://drive.google.com/thumbnail?id=cover');
+    expect(landingSharePreview('not json', LANDING)).toBeNull();
   });
 });
 

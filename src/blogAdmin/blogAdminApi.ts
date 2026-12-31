@@ -7,6 +7,7 @@ import {
   blogPhotoDataSchema,
   blogRecipeGoodsDataSchema,
   blogUpdateSiteDataSchema,
+  type BlogAuthorProfileDraft,
   type BlogBulkChange,
   type BlogBulkData,
   type BlogHeadingStyle,
@@ -80,6 +81,8 @@ export interface PostDraft {
   publishAt?: PostSchedule | null;
   /** The good whose recipe is the post's card, or blank for none; only sent to scripts from 0.124.0 (RECIPE-LINK-01). */
   recipeGoodId?: string;
+  /** Who wrote it, or blank for the default author; only sent to scripts from 0.132.0 (BLOG-AUTHORS-01). */
+  authorId?: string;
   /** True keeps ads off this post; only sent to scripts from 0.123.0 (BLOG-23). */
   noAds?: boolean;
   /** Only for a Page, which needs a script from 0.126.0 (PAGES-01). */
@@ -124,6 +127,11 @@ export const saveCategory = (client: QueryClient, shopId: string, category: Cate
 /** The About the author words and photo under every post (BLOG-14). */
 export const saveAuthor = (client: QueryClient, shopId: string, author: { text: string; imageFileId: string }) =>
   change(client, shopId, 'blog.saveAuthor', author);
+/** Adds or changes one of the blog's authors; needs a script from 0.132.0 (BLOG-AUTHORS-01). */
+export const saveAuthorProfile = (client: QueryClient, shopId: string, author: BlogAuthorProfileDraft) =>
+  change(client, shopId, 'blog.saveAuthorProfile', { author });
+/** Deletes an author; their posts go back to the default author. */
+export const deleteAuthor = (client: QueryClient, shopId: string, authorId: string) => change(client, shopId, 'blog.deleteAuthor', { authorId });
 export const saveHome = (client: QueryClient, shopId: string, home: BlogHomeDraft) => change(client, shopId, 'blog.saveHome', home);
 /** Settings > Ads: the AdSense IDs and the Ads switch (BLOG-23). */
 export const saveAds = (client: QueryClient, shopId: string, ads: BlogAds) => change(client, shopId, 'blog.saveAds', ads);

@@ -20,7 +20,7 @@ const errorText = (error: unknown) =>
 /** Plain words about how the route was put together. */
 export function routeNote(route: RouteData): string | null {
   if (route.stops.length === 0) return 'No confirmed deliveries this day.';
-  if (!route.home) return 'Add a pickup address in Pickup and delivery so routes start and end at your kitchen. Stops are in time order.';
+  if (!route.home) return 'Add a pickup address in Settings, Ordering rules so routes start and end at your kitchen. Stops are in time order.';
   if (route.stops.length > 1 && !route.sorted) return 'Couldn’t work out the shortest route, so stops are in time order.';
   return null;
 }

@@ -7,7 +7,7 @@ import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/
 import type { SettingsData } from '../../logic/contracts';
 import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
 import { saveSessionToken } from '../auth/session';
-import { ShopAboutPhoto, ShopHero } from './ShopHero';
+import { ShopAboutPhoto, ShopHero, ShopLandingPhoto } from './ShopHero';
 
 const JPEG = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDA==';
 vi.mock('../../components/photo', async (original) => ({
@@ -51,6 +51,23 @@ describe('ShopHero (SF-02)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove hero image' }));
     expect(await screen.findByText('Drive is busy. Try again.')).toBeInTheDocument();
     expect(sentRequests(shop).map((r) => r.action)).toContain('settings.removeHero');
+  });
+});
+
+describe('ShopLandingPhoto (LANDING-01)', () => {
+  it.each(['light', 'dark'] as const)('uploads and removes the landing page photo in %s mode', async (colorScheme) => {
+    const withPhoto: SettingsData = { ...data(), settings: { landing_photo_file_id: HERO_ID } };
+    const shop = stubShop({ 'settings.uploadLandingPhoto': ok(withPhoto), 'settings.removeLandingPhoto': ok(data()) });
+    const view = renderWithProviders(<ShopLandingPhoto shopId={SHOP} data={data()} />, { colorScheme, accent: '#2255aa' });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await userEvent.upload(input, new File(['jpeg'], 'barn.jpg', { type: 'image/jpeg' }));
+    expect(await screen.findByText('Landing page photo saved')).toBeInTheDocument();
+    expect(sentRequests(shop).find((r) => r.action === 'settings.uploadLandingPhoto')?.payload).toEqual({ image: JPEG });
+    view.unmount();
+
+    renderWithProviders(<ShopLandingPhoto shopId={SHOP} data={withPhoto} />, { colorScheme });
+    await userEvent.click(screen.getByRole('button', { name: 'Remove landing page photo' }));
+    expect(await screen.findByText('Landing page photo removed')).toBeInTheDocument();
   });
 });
 

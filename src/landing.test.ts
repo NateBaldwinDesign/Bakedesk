@@ -1,17 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { isLandingHost, landingPreview, landingRedirect } from './landing';
+import { isLandingHost, landingRedirect } from './landing';
 import { SITE, siteConfigSchema } from './siteConfig';
-import type { PublicGood } from './logic/storefrontContracts';
 
-const site = { shopOrigin: 'https://shop.example.com', landingHosts: ['example.com', 'www.example.com'], redirectToOpenDrop: true, landingMenuPreview: 6 };
+const site = { shopOrigin: 'https://shop.example.com', landingHosts: ['example.com', 'www.example.com'] };
 const at = (hostname: string, pathname = '/', search = '', hash = '') => ({ hostname, pathname, search, hash });
 
 describe('site.config.json (SITE-04)', () => {
   it('is valid, and a misspelled or missing setting fails', () => {
     expect(siteConfigSchema.parse(JSON.parse(readFileSync('site.config.json', 'utf8')))).toEqual(SITE);
-    expect(() => siteConfigSchema.parse({ ...site, redirectToOpenDorp: true })).toThrow();
-    expect(() => siteConfigSchema.parse({ ...site, redirectToOpenDrop: undefined })).toThrow();
+    expect(() => siteConfigSchema.parse({ ...site, landingHost: 'example.com' })).toThrow();
+    expect(() => siteConfigSchema.parse({ ...site, landingHosts: undefined })).toThrow();
     expect(() => siteConfigSchema.parse({ ...site, shopOrigin: 'https://shop.example.com/' })).toThrow();
   });
 });
@@ -35,14 +34,5 @@ describe('landing addresses (SITE-04)', () => {
     expect(landingRedirect(at('example.com', '/blogroll'), site)).toBe('https://shop.example.com/blogroll');
     expect(landingRedirect(at('example.com', '/', '', '#/i/abc'), site)).toBe('https://shop.example.com/#/i/abc');
     expect(landingRedirect(at('shop.example.com', '/drops/holiday'), site)).toBeNull();
-  });
-});
-
-describe('landingPreview (SITE-04)', () => {
-  const good = (goodId: string, featured = false) => ({ goodId, featured }) as PublicGood;
-  it('puts featured goods first and stops at the count', () => {
-    const goods = [good('a'), good('b', true), good('c'), good('d', true)];
-    expect(landingPreview(goods, 3).map((one) => one.goodId)).toEqual(['b', 'd', 'a']);
-    expect(landingPreview(goods, 10)).toHaveLength(4);
   });
 });

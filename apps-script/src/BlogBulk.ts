@@ -11,7 +11,7 @@ import {
 import { photoIdsIn } from '../../src/logic/drive';
 import { instantIn } from '../../src/logic/farmstand';
 import { ShopError, type ShopEnv } from './Env';
-import { listBlog, NEXT_SCHEDULED_KEY, publishBlogCopies, readCategories, readersSee, readPosts, trashOldPhoto, withSiteUpdate, type PostChange } from './Blog';
+import { blogPhotosInUse, listBlog, NEXT_SCHEDULED_KEY, publishBlogCopies, readersSee, readPosts, trashOldPhoto, withSiteUpdate, type PostChange } from './Blog';
 import { shopFolder } from './DriveFolders';
 import { clearStorefrontCache, putSettings, readSettings } from './Settings';
 import { logLine, parsePayload, updateRow } from './Table';
@@ -122,11 +122,7 @@ function trashUnusedPhotos(env: ShopEnv, deleted: readonly PostRecord[]): void {
   const photos = new Set(deleted.flatMap((post) => [post.coverFileId, ...photoIdsIn(post.body)]).filter(Boolean));
   if (photos.size === 0) return;
   try {
-    const inUse = [
-      ...readPosts(env).flatMap((post) => [post.coverFileId, post.body]),
-      ...readCategories(env).map((category) => category.coverFileId),
-      ...Object.values(readSettings(env)),
-    ].join('\n');
+    const inUse = blogPhotosInUse(env);
     const folderId = env.withLock(() => shopFolder(env, 'blog'));
     photos.forEach((fileId) => {
       if (!inUse.includes(fileId) && env.drive.fileInFolder(fileId, folderId)) trashOldPhoto(env, 'blog.deletePosts', fileId);

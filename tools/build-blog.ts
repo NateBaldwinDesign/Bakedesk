@@ -42,7 +42,7 @@ export function parsePublishedMenu(raw: unknown): StorefrontData | null {
   return parsed.success ? parsed.data : null;
 }
 
-const NO_POSTS: BlogIndex = { categories: [], posts: [], pages: [], author: { text: '', imageUrl: '' }, home: NO_PUBLIC_BLOG_HOME, ads: NO_BLOG_ADS };
+const NO_POSTS: BlogIndex = { categories: [], posts: [], pages: [], author: { text: '', imageUrl: '' }, authors: [], home: NO_PUBLIC_BLOG_HOME, ads: NO_BLOG_ADS };
 
 function parseJson(text: string): unknown {
   try {
@@ -188,6 +188,7 @@ export async function preparePosts({
     ...index.pages.map((page) => page.coverUrl),
     ...index.categories.map((category) => category.coverUrl),
     index.author.imageUrl,
+    ...index.authors.map((author) => author.imageUrl),
     index.home.imageUrl,
     ...[...bodies.values()].flatMap(imageSources)].filter(Boolean);
   const paths = await copyBlogPhotos(urls, download, async (path, bytes) => {
@@ -205,6 +206,7 @@ export async function preparePosts({
       pages: index.pages.map((page) => ({ ...page, coverUrl: cover(page.coverUrl) })),
       categories: index.categories.map((category) => ({ ...category, coverUrl: category.coverUrl && cover(category.coverUrl) })),
       author: { ...index.author, imageUrl: index.author.imageUrl && cover(index.author.imageUrl) },
+      authors: index.authors.map((author) => ({ ...author, imageUrl: author.imageUrl && cover(author.imageUrl) })),
       home: { ...index.home, imageUrl: index.home.imageUrl && cover(index.home.imageUrl) },
     },
     bodies: new Map([...bodies].map(([slug, body]) => [slug, preparePostBody(body, (src) => paths.get(src) ?? '')])),

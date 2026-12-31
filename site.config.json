@@ -1,6 +1,4 @@
 {
   "shopOrigin": "https://shop.annathanfarms.com",
-  "landingHosts": ["annathanfarms.com", "www.annathanfarms.com"],
-  "redirectToOpenDrop": true,
-  "landingMenuPreview": 6
+  "landingHosts": ["annathanfarms.com", "www.annathanfarms.com"]
 }

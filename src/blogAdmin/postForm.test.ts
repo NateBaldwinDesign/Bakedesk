@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyBody, firstPublishDay, newPostValues, postActions, postDraft, postFormValues, postState, savedMessage, scheduledWhen, scheduleProblem, slugDiffers, slugFollowsTitle, withSiteUpdate } from './postForm';
+import { emptyBody, firstPublishDay, newPostValues, postActions, postDraft, postFormValues, postState, savedMessage, scheduledWhen, scheduleProblem, slugDiffers, slugFollowsTitle, withSiteUpdate, lastAuthor, rememberAuthor } from './postForm';
 import type { PostRecord } from '../logic/blogContracts';
 
 describe('post form (BLOG-05)', () => {
@@ -40,7 +40,7 @@ describe('scheduled posts (BLOG-22)', () => {
   const now = new Date('2026-11-30T12:00:00Z');
   const post: PostRecord = {
     postId: 'p1', slug: 'pie', title: 'Pie', excerpt: '', blogCategoryId: '', status: 'draft', body: '<p>.</p>', coverFileId: '', coverAlt: '',
-    disclosure: false, publishedAt: '', updatedAt: '', coverUrl: '', publishAt: '2026-12-01T16:30:00.000Z', recipeGoodId: '', noAds: false, kind: 'post', showInMenu: false,
+    disclosure: false, publishedAt: '', updatedAt: '', coverUrl: '', publishAt: '2026-12-01T16:30:00.000Z', recipeGoodId: '', noAds: false, kind: 'post', showInMenu: false, authorId: '',
   };
 
   it('reads a scheduled draft’s day and time in the shop’s time zone, and says when in words', () => {
@@ -84,5 +84,24 @@ describe('recipe links (RECIPE-LINK-01)', () => {
     expect(postDraft('p1', values, true, true).recipeGoodId).toBe('g1');
     expect(postDraft('p1', { ...values, recipeGoodId: '' }, true, true).recipeGoodId).toBe('');
     expect(postDraft('p1', values, true, false)).not.toHaveProperty('recipeGoodId');
+  });
+});
+
+describe('authors (BLOG-AUTHORS-01)', () => {
+  it('sends the picked author, blank for one who’s gone, and nothing for a Page or an older shop script', () => {
+    const authors = [{ authorId: 'a1' }];
+    const values = { ...newPostValues('post', 'a1'), title: 'Pie' };
+    expect(postDraft('p1', values, true, true, true, 'post', authors).authorId).toBe('a1');
+    expect(postDraft('p1', { ...values, authorId: 'gone' }, true, true, true, 'post', authors).authorId).toBe('');
+    expect(postDraft('p1', values)).not.toHaveProperty('authorId');
+    expect(postDraft('p1', values, true, true, true, 'page', authors)).not.toHaveProperty('authorId');
+  });
+
+  it('starts with the author last picked on this device for this shop, unless they’re gone', () => {
+    rememberAuthor('shopA', 'a1');
+    expect(lastAuthor('shopA', [{ authorId: 'a1' }])).toBe('a1');
+    expect(lastAuthor('shopA', [{ authorId: 'a2' }])).toBe('');
+    expect(lastAuthor('shopA', null)).toBe('');
+    expect(lastAuthor('shopB', [{ authorId: 'a1' }])).toBe('');
   });
 });

@@ -1,7 +1,8 @@
 /** The post editor's values and wording, kept apart from the screen so they are easy to test (BLOG-05). */
-import { blogSlugFrom, isScheduled, type PostKind, type PostRecord } from '../logic/blogContracts';
+import { blogSlugFrom, isScheduled, type BlogAuthorProfile, type PostKind, type PostRecord } from '../logic/blogContracts';
 import { addDays, dateIn, instantIn, wallTimeIn } from '../logic/farmstand';
 import { siteUpdateText, type SiteUpdate } from '../logic/siteDeploy';
+import { readString, writeString } from '../storage';
 import { clockTime, shortDate } from '../components/dates/formatDate';
 import type { PostDraft } from './blogAdminApi';
 
@@ -56,12 +57,14 @@ export interface PostFormValues {
   publishTime: string;
   /** The good whose recipe is the post's card, or blank for none (RECIPE-LINK-01). */
   recipeGoodId: string;
+  /** Who wrote it, or blank for the default author (BLOG-AUTHORS-01). */
+  authorId: string;
   /** A Page in the site menu (PAGES-01). */
   showInMenu: boolean;
 }
 
-/** A new post, or a new Page, which starts with ads off (PAGES-01). */
-export const newPostValues = (kind: PostKind = 'post'): PostFormValues => ({
+/** A new post, by the author last picked on this device, or a new Page, which starts with ads off (PAGES-01). */
+export const newPostValues = (kind: PostKind = 'post', authorId = ''): PostFormValues => ({
   title: '',
   blogCategoryId: '',
   excerpt: '',
@@ -77,6 +80,7 @@ export const newPostValues = (kind: PostKind = 'post'): PostFormValues => ({
   publishDate: '',
   publishTime: DEFAULT_PUBLISH_TIME,
   recipeGoodId: '',
+  authorId,
   showInMenu: false,
 });
 
@@ -96,8 +100,19 @@ export const postFormValues = (post: PostRecord, timezone: string): PostFormValu
     ? (({ date, time }) => ({ scheduled: true, publishDate: date, publishTime: time }))(wallTimeIn(new Date(post.publishAt), timezone))
     : { scheduled: false, publishDate: '', publishTime: DEFAULT_PUBLISH_TIME }),
   recipeGoodId: post.recipeGoodId,
+  authorId: post.authorId,
   showInMenu: post.showInMenu,
 });
+
+type Authors = readonly Pick<BlogAuthorProfile, 'authorId'>[] | null;
+
+/** The author's ID while they're still one of the blog's authors, or blank for the default author (BLOG-AUTHORS-01). */
+export const knownAuthor = (authors: Authors, authorId: string | null): string => authors?.find((author) => author.authorId === authorId)?.authorId ?? '';
+
+const lastAuthorKey = (shopId: string) => `blog-last-author:${shopId}`;
+/** The author a new post starts with: the last one picked on this device, if they're still there. */
+export const lastAuthor = (shopId: string, authors: Authors) => knownAuthor(authors, readString(lastAuthorKey(shopId)));
+export const rememberAuthor = (shopId: string, authorId: string) => writeString(lastAuthorKey(shopId), authorId);
 
 /** What a post and a Page both send. */
 const sharedDraft = (postId: string | undefined, values: PostFormValues): PostDraft => ({
@@ -117,9 +132,10 @@ const sharedDraft = (postId: string | undefined, values: PostFormValues): PostDr
  * `schedules` is false for a shop script older than 0.121.0, which can't schedule posts (BLOG-22); `recipes` is false
  * for one older than 0.124.0, which can't link a good's recipe (RECIPE-LINK-01); `ads` is false for one older than
  * 0.123.0, which has no No ads switch (BLOG-23). A Page (PAGES-01) needs a script from 0.126.0, has no schedule or
- * recipe, and always sends its No ads and Show in menu.
+ * recipe, and always sends its No ads and Show in menu. `authors` is null for a script older than 0.132.0, which has no
+ * authors; a picked author who's gone since is sent as the default author (BLOG-AUTHORS-01).
  */
-export const postDraft = (postId: string | undefined, values: PostFormValues, schedules = true, recipes = false, ads = false, kind: PostKind = 'post'): PostDraft =>
+export const postDraft = (postId: string | undefined, values: PostFormValues, schedules = true, recipes = false, ads = false, kind: PostKind = 'post', authors: Authors = null): PostDraft =>
   kind === 'page'
     ? { ...sharedDraft(postId, values), kind, noAds: values.noAds, showInMenu: values.showInMenu }
     : {
@@ -128,6 +144,7 @@ export const postDraft = (postId: string | undefined, values: PostFormValues, sc
         ...(schedules && values.status === 'draft' ? { publishAt: values.scheduled ? { date: values.publishDate, time: values.publishTime } : null } : {}),
         ...(recipes ? { recipeGoodId: values.recipeGoodId } : {}),
         ...(ads ? { noAds: values.noAds } : {}),
+        ...(authors ? { authorId: knownAuthor(authors, values.authorId) } : {}),
       };
 
 /**

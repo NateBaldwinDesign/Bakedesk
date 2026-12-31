@@ -37,10 +37,11 @@ import { useInstantSettings, useShopSettings } from './settingsApi';
 import { patch, useInstantSave } from '../sync/useInstantSave';
 import { scheduleKey } from '../schedule/scheduleApi';
 import { SheetSave } from '../../components/SheetSave';
-import { ShopHero } from './ShopHero';
+import { ShopHero, ShopLandingPhoto } from './ShopHero';
 import { GallerySection } from './GallerySection';
 import { showInstantSaved, showSaved } from '../../components/savedToast';
-import { HEADER_LOGOS, HERO_EYEBROW_MAX, HERO_LOCATION_MAX, heroLogoShapeOf, type HeaderLogo } from '../../logic/storefrontContracts';
+import { HEADER_LOGOS, HERO_EYEBROW_MAX, HERO_LOCATION_MAX, heroLogoShapeOf, LANDING_TEXT_MAX, LANDING_TITLE_MAX, type HeaderLogo } from '../../logic/storefrontContracts';
+import { LANDING_HEADLINE, LANDING_WORDS } from '../../logic/landingWords';
 import { headerLogoMask, isLogoColor } from '../../logic/headerLogo';
 import { BakeryLoader } from '../../components/BakeryLoader';
 import { HeroIconsPicker } from '../../components/HeroIconsPicker';
@@ -96,8 +97,9 @@ function detailsValues(data: SettingsData) {
     heroIcons: heroIconsOf(values.hero_icons) ?? ([...DEFAULT_HERO_ICONS] as HeroIcons),
     headline: values.tagline ?? '',
     heroText: values.hero_text ?? '',
+    landingTitle: values.landing_title ?? '',
+    landingText: values.landing_text ?? '',
     showLeadTime: notOff(values.hero_show_lead_time),
-    showHandoff: notOff(values.hero_show_handoff),
     showLocation: values.hero_show_location === 'TRUE',
     location: values.hero_location ?? '',
     heroLogoOn: values.hero_logo_on === 'TRUE',
@@ -185,8 +187,9 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         hero_icons: details.heroIcons.join(',') === DEFAULT_HERO_ICONS.join(',') ? '' : heroIconsCell(details.heroIcons),
         tagline: details.headline.trim(),
         hero_text: details.heroText.trim(),
+        landing_title: details.landingTitle.trim(),
+        landing_text: details.landingText.trim(),
         hero_show_lead_time: details.showLeadTime ? 'TRUE' : 'FALSE',
-        hero_show_handoff: details.showHandoff ? 'TRUE' : 'FALSE',
         hero_show_location: details.showLocation ? 'TRUE' : 'FALSE',
         hero_location: details.location.trim(),
         hero_logo_on: details.heroLogoOn ? 'TRUE' : 'FALSE',
@@ -279,11 +282,6 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
             {...form.getInputProps('showLeadTime', { type: 'checkbox' })}
           />
           <Switch
-            label={`Show “${values.delivery_on === 'TRUE' ? 'Pickup or delivery' : 'Pickup only'}”`}
-            description="Changes when you turn delivery on or off in Settings, Pickup and delivery."
-            {...form.getInputProps('showHandoff', { type: 'checkbox' })}
-          />
-          <Switch
             label="Show your location"
             description="A map pin and your town. Your pickup address stays private."
             {...form.getInputProps('showLocation', { type: 'checkbox' })}
@@ -317,6 +315,31 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
           />
         </Stack>
         <ShopHero shopId={shopId} data={data} />
+        <Stack gap="sm" component="section" aria-label="Landing page">
+          <Title order={2} size="h4">
+            Landing page
+          </Title>
+          <Text size="sm" c="dimmed">
+            The front door to your blog and your farmstand, at your main web address.
+          </Text>
+          <TextInput
+            label="Landing page headline"
+            description="Leave it blank to use the example."
+            placeholder={LANDING_HEADLINE}
+            maxLength={LANDING_TITLE_MAX}
+            {...form.getInputProps('landingTitle')}
+          />
+          <Textarea
+            label="Landing page words"
+            description="One or two sentences under the headline. They also show when someone shares the link."
+            placeholder={LANDING_WORDS}
+            autosize
+            minRows={2}
+            maxLength={LANDING_TEXT_MAX}
+            {...form.getInputProps('landingText')}
+          />
+          <ShopLandingPhoto shopId={shopId} data={data} />
+        </Stack>
         <Stack gap="sm">
           <Title order={2} size="h4">
             Policies

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LANDING_HEADLINE, LANDING_WORDS } from '../logic/landingWords';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -14,9 +15,7 @@ import { RequestBar } from './RequestBar';
 import { writeSessionJson } from '../storage';
 import { saveStorefrontCopy } from './storefrontApi';
 import classes from './Storefront.module.css';
-import { leaveFor } from '../leave';
 
-vi.mock('../leave', () => ({ leaveFor: vi.fn() }));
 
 const SHOP = `AKfycb${'s'.repeat(60)}`;
 const LONG = 'Extraordinarily '.repeat(12).trim();
@@ -56,6 +55,9 @@ const emptyShop = (): StorefrontData => ({
     tagline: '',
     heroEyebrow: '',
     heroText: '',
+    landingTitle: '',
+    landingText: '',
+    landingPhotoUrl: '',
     showLeadTime: true,
     showHandoff: true,
     location: '',
@@ -142,7 +144,7 @@ const show = (
         <Route path="/landing" element={<Storefront shopId={SHOP} fallbackName="BakeDesk" page="landing" />} />
         <Route
           path="/on-landing-host"
-          element={<Storefront shopId={SHOP} fallbackName="BakeDesk" page="landing" shopOrigin="https://shop.example.com" openDropRedirect="https://shop.example.com/" />}
+          element={<Storefront shopId={SHOP} fallbackName="BakeDesk" page="landing" shopOrigin="https://shop.example.com" />}
         />
       </Routes>
     </MemoryRouter>,
@@ -2154,117 +2156,152 @@ describe('Google Analytics events (D-206)', () => {
   });
 });
 
-describe('Landing page (SITE-04)', () => {
-  const landingShop = (): StorefrontData => {
+describe('Landing page (SITE-04, LANDING-01)', () => {
+  const SHOP_SITE = 'https://shop.example.com';
+  const post = (slug: string, title: string) => ({ slug, title, excerpt: '', coverUrl: '', coverAlt: '', publishedOn: '' });
+  const drop = (state: PublicDrop['state'], hideFarmstand = false): PublicDrop => ({
+    dropId: 'd1', name: 'Holiday pies', message: '', state, opensOn: '2026-12-10', closesOn: '2026-12-15', pickupDate: '2026-12-20',
+    goods: [good({ goodId: 'p1', name: 'Pecan pie', price: 2600 })], photoUrl: '', featured: [], theme: null, hideFarmstand, slug: 'holiday-pies-2026',
+  });
+  const landingShop = (...drops: PublicDrop[]): StorefrontData => {
     const data = fullShop();
-    data.goods = [
-      ...data.goods,
-      ...['Rye', 'Bagels', 'Scones', 'Brownies', 'Biscotti'].map((name, index) => good({ goodId: `x${index}`, name, categoryId: 'c1' })),
+    data.shop.location = 'Prescott Valley, AZ';
+    data.farmstand = {
+      openUntil: '', notice: null, location: '', photoUrl: '',
+      items: ['Eggs', 'Honey', 'Jam', 'Salsa'].map((name, index) => ({ good: good({ goodId: `f${index}`, name }), status: 'available' as const, qty: null })),
+    };
+    data.blogLatest = [
+      { ...post('pie-crust', 'Pie crust'), excerpt: LONG, coverUrl: 'https://example.com/pie.jpg', coverAlt: 'A pie', publishedOn: '2026-12-20', categoryName: 'Recipes' },
+      post('goat-notes', 'Goat notes'),
+      post('seed-list', 'Seed list'),
+      post('older', 'An older post'),
     ];
-    data.farmstand = { openUntil: '', notice: null, location: '', photoUrl: '', items: [] };
+    data.drops = drops;
     return data;
   };
-  const upcoming = (): PublicDrop => ({
-    dropId: 'd1', name: 'Holiday pies', message: '', state: 'upcoming', opensOn: '2026-12-10', closesOn: '2026-12-15', pickupDate: '2026-12-20',
-    goods: [good({ goodId: 'p1', name: 'Pecan pie', price: 2600 })], photoUrl: '', featured: [], theme: null, hideFarmstand: false, slug: 'holiday-pies-2026',
-  });
+  const hero = async () => (await screen.findByRole('heading', { level: 1 })).closest('section') as HTMLElement;
 
   it.each([
     ['light', undefined],
     ['dark', '#2255AA'],
-  ] as const)('shows the shop hero, the coming drop, a short menu and About (%s mode)', async (colorScheme, accent) => {
+  ] as const)('opens with its own hero, then the blog, the farmstand and About, and nothing from the shop’s page (%s mode)', async (colorScheme, accent) => {
     const data = landingShop();
-    data.drops = [upcoming()];
     data.gallery = [1, 2].map((n) => ({ goodName: `Loaf ${n}`, imageUrl: `https://example.com/g${n}.jpg` }));
-    show(data, { colorScheme, accent }, {}, '/landing');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Small-batch bakes' })).toBeInTheDocument();
-    const gallery = screen.getByRole('region', { name: 'Gallery' });
-    expect(within(gallery).getAllByRole('img').map((img) => img.getAttribute('alt'))).toEqual(['Loaf 1', 'Loaf 2']);
-    expect(screen.getByRole('region', { name: 'About' }).compareDocumentPosition(gallery) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    show(data, { colorScheme, accent }, {}, '/on-landing-host');
+    const top = within(await hero());
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    const drop = screen.getByRole('region', { name: 'Holiday pies' });
-    expect(within(drop).getByRole('link', { name: 'See the drop' })).toHaveAttribute('href', '/drops/holiday-pies-2026');
-    const menu = screen.getByRole('region', { name: 'Menu' });
-    const goods = within(menu).getAllByRole('link').filter((link) => link.getAttribute('href')?.includes('good='));
-    expect(goods).toHaveLength(6);
-    expect(goods[0]).toHaveTextContent('Chocolate Chip');
-    expect(within(menu).getByText(LONG)).toBeInTheDocument();
-    expect(within(menu).queryByText('Biscotti')).toBeNull();
-    expect(within(menu).getByRole('link', { name: 'See everything' })).toHaveAttribute('href', '/');
-    expect(screen.getByRole('region', { name: 'About' })).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'Farmstand' })).toHaveTextContent('closed');
-    expect(within(screen.getByRole('status', { name: 'Farmstand' })).getByRole('link')).toHaveAttribute('href', '/');
-    expect(screen.queryByRole('region', { name: 'Farmstand' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'FAQ' })).toBeNull();
-  });
-
-  it('links to the shop from the landing address', async () => {
-    const data = landingShop();
-    data.drops = [upcoming()];
-    show(data, {}, {}, '/on-landing-host');
-    const menu = await screen.findByRole('region', { name: 'Menu' });
-    expect(within(menu).getByRole('link', { name: /Chocolate Chip/ })).toHaveAttribute('href', 'https://shop.example.com/?good=g1');
-    expect(within(menu).getByRole('link', { name: 'See everything' })).toHaveAttribute('href', 'https://shop.example.com/');
-    expect(screen.getByRole('link', { name: 'See the drop' })).toHaveAttribute('href', 'https://shop.example.com/drops/holiday-pies-2026');
-    expect(within(screen.getByRole('region', { name: 'Holiday pies' })).getByRole('link', { name: /Pecan pie/ })).toHaveAttribute(
-      'href',
-      'https://shop.example.com/?good=p1&drop=d1',
-    );
-    expect(leaveFor).not.toHaveBeenCalled();
-  });
-
-  it('sends visitors on the landing address straight to the shop while a drop is open', async () => {
-    const data = landingShop();
-    data.drops = [{ ...upcoming(), state: 'open' }];
-    show(data, {}, {}, '/on-landing-host');
-    await waitFor(() => expect(leaveFor).toHaveBeenCalledWith('https://shop.example.com/'));
+    expect(top.getByRole('heading', { level: 1, name: LANDING_HEADLINE })).toBeInTheDocument();
+    expect(top.getByText(LANDING_WORDS)).toBeInTheDocument();
+    expect(top.getByRole('link', { name: 'Read the blog' })).toHaveAttribute('href', '/blog/');
+    expect(top.getByRole('link', { name: 'Visit the farmstand' })).toHaveAttribute('href', `${SHOP_SITE}/#farmstand`);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent).slice(0, 3)).toEqual(['From the blog', 'Farmstand', 'About']);
+    expect(screen.queryByText('Small-batch bakes')).toBeNull();
+    expect(screen.queryByRole('status', { name: 'Farmstand' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Gallery' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Menu' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'See the drop' })).toBeNull();
+    expect(screen.getByRole('contentinfo')).toBeInTheDocument();
   });
 
-  it('shows an open drop with a way to it, and the farmstand page, in the preview', async () => {
+  it('uses the baker’s own headline, words and wide photo, however long', async () => {
     const data = landingShop();
-    data.drops = [{ ...upcoming(), state: 'open' }];
+    Object.assign(data.shop, { landingTitle: LONG, landingText: 'Notes from the farm.', landingPhotoUrl: 'https://drive.google.com/thumbnail?id=wide&sz=w800' });
     show(data, {}, {}, '/landing');
-    const callout = await screen.findByRole('region', { name: 'Holiday pies is taking orders' });
-    expect(within(callout).getByRole('link', { name: 'See the drop' })).toHaveAttribute('href', '/drops/holiday-pies-2026');
-    expect(within(screen.getByRole('status', { name: 'Farmstand' })).getByRole('link')).toHaveAttribute('href', '/farmstand');
-    expect(leaveFor).not.toHaveBeenCalled();
+    const top = await hero();
+    expect(within(top).getByRole('heading', { level: 1, name: LONG })).toBeInTheDocument();
+    expect(within(top).getByText('Notes from the farm.')).toBeInTheDocument();
+    expect(top.querySelector('img')).toHaveAttribute('src', expect.stringContaining('sz=w1600'));
+  });
+
+  it('shows the three newest posts in this tab, with the way to the rest', async () => {
+    show(landingShop(), {}, {}, '/on-landing-host');
+    const blog = within(await screen.findByRole('region', { name: 'From the blog' }));
+    expect(blog.getAllByRole('link').map((link) => [link.getAttribute('href'), link.getAttribute('target')])).toEqual([
+      ['/blog/pie-crust/', null],
+      ['/blog/goat-notes/', null],
+      ['/blog/seed-list/', null],
+      ['/blog/', null],
+    ]);
+    expect(blog.getByRole('link', { name: 'See all posts' })).toBeInTheDocument();
+    expect(blog.getByRole('img', { name: 'A pie' })).toBeInTheDocument();
+    expect(blog.getByText('December 20, 2026')).toBeInTheDocument();
+    // Each card names its category when the shop script sends one (BLOG-29).
+    expect(within(blog.getByRole('link', { name: /Pie crust/ })).getByText('Recipes')).toBeInTheDocument();
+    expect(within(blog.getByRole('link', { name: /Goat notes/ })).queryByText('Recipes')).toBeNull();
+  });
+
+  it('says what the blog is before the first post, with Our story once it is published', async () => {
+    const data = landingShop();
+    data.blogLatest = [];
+    data.blogPages = [{ slug: 'our-story', title: 'Our story', inMenu: true }];
+    show(data, {}, {}, '/on-landing-host');
+    const blog = within(await screen.findByRole('region', { name: 'From the blog' }));
+    expect(blog.getByText(/first posts are on their way/)).toBeInTheDocument();
+    expect(blog.getByRole('link', { name: 'Read our story' })).toHaveAttribute('href', '/blog/our-story/');
+    expect(blog.queryByRole('link', { name: 'See all posts' })).toBeNull();
+    const about = within(screen.getByRole('region', { name: 'About' }));
+    expect(about.getByRole('link', { name: 'Read our full story' })).not.toHaveAttribute('target');
+  });
+
+  it('shows neighbors three farmstand goods and the way to the rest', async () => {
+    show(landingShop(), {}, {}, '/on-landing-host');
+    const stand = within(await screen.findByRole('region', { name: 'Farmstand' }));
+    expect(stand.getByText('For our Prescott Valley neighbors')).toBeInTheDocument();
+    expect(await stand.findByText('Eggs')).toBeInTheDocument();
+    expect(stand.getByText('Jam')).toBeInTheDocument();
+    expect(stand.queryByText('Salsa')).toBeNull();
+    expect(stand.getByRole('link', { name: 'View all farmstand items' })).toHaveAttribute('href', `${SHOP_SITE}/#farmstand`);
   });
 
   it.each([
-    ['light', undefined],
-    ['dark', '#2255AA'],
-  ] as const)('shows the newest blog posts with links to them, and hides the section without posts (%s mode)', async (colorScheme, accent) => {
-    const data = landingShop();
-    data.blogLatest = [
-      { slug: 'pie-crust', title: 'Pie crust', excerpt: LONG, coverUrl: 'https://example.com/pie.jpg', coverAlt: 'A pie', publishedOn: '2026-12-20', categoryName: 'Recipes' },
-      { slug: 'goat-notes', title: 'Goat notes', excerpt: '', coverUrl: '', coverAlt: '', publishedOn: '' },
-    ];
-    show(data, { colorScheme, accent }, {}, '/landing');
-    const blog = await screen.findByRole('region', { name: 'From the blog' });
-    expect(within(blog).getByRole('link', { name: /Pie crust/ })).toHaveAttribute('href', '/blog/pie-crust/');
-    expect(within(blog).getByText('December 20, 2026')).toBeInTheDocument();
-    // Each card names its category when the shop script sends one (BLOG-29).
-    expect(within(within(blog).getByRole('link', { name: /Pie crust/ })).getByText('Recipes')).toBeInTheDocument();
-    expect(within(within(blog).getByRole('link', { name: /Goat notes/ })).queryByText('Recipes')).toBeNull();
-    expect(within(blog).getByRole('img', { name: 'A pie' })).toBeInTheDocument();
-    expect(within(blog).getByRole('link', { name: /Goat notes/ })).toHaveAttribute('href', '/blog/goat-notes/');
-    const readBlog = within(blog).getByRole('link', { name: 'Read the blog (opens in a new tab)' });
-    expect(readBlog).toHaveAttribute('href', '/blog/');
-    expect(readBlog).toHaveAttribute('target', '_blank');
-    expect(within(blog).getByRole('link', { name: /Pie crust/ })).toHaveAttribute('target', '_blank');
+    ['light', 'open', 'Drop taking orders'],
+    ['dark', 'upcoming', 'Drop coming soon'],
+  ] as const)('stays put with a notice of the drop above everything (%s mode, %s)', async (colorScheme, state, name) => {
+    show(landingShop(drop(state)), { colorScheme, accent: '#2255AA' }, {}, '/on-landing-host');
+    const notice = await screen.findByRole('region', { name });
+    expect(notice).toHaveTextContent('Holiday pies');
+    expect(within(notice).getByRole('link', { name: /See the drop/ })).toHaveAttribute('href', `${SHOP_SITE}/drops/holiday-pies-2026`);
+    expect(screen.queryByText('Pecan pie')).toBeNull();
+    // While a drop is open the farmstand has its own page on the shop (FS-PAGE-01).
+    expect(within(await hero()).getByRole('link', { name: 'Visit the farmstand' })).toHaveAttribute(
+      'href',
+      `${SHOP_SITE}${state === 'open' ? '/farmstand' : '/#farmstand'}`,
+    );
   });
 
-  it('leaves out the blog section until there are posts', async () => {
-    show(landingShop(), {}, {}, '/landing');
-    expect(await screen.findByRole('region', { name: 'Menu' })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'From the blog' })).toBeNull();
+  it.each([
+    ['the farmstand is off', () => ({ ...landingShop(), farmstand: null })],
+    ['an open drop hides the farmstand', () => landingShop(drop('open', true))],
+  ])('sends locals to the shop while %s', async (_when, data) => {
+    show(data(), {}, {}, '/on-landing-host');
+    const top = within(await hero());
+    expect(top.getByRole('link', { name: 'Visit the shop' })).toHaveAttribute('href', `${SHOP_SITE}/`);
+    expect(screen.queryByRole('region', { name: 'Farmstand' })).toBeNull();
+    expect(within(screen.getByRole('navigation', { name: 'Pages' })).queryByRole('link', { name: 'Farmstand' })).toBeNull();
   });
 
-  it('leaves out the menu when the shop has no goods', async () => {
+  it('still welcomes visitors with nothing set up', async () => {
     show(emptyShop(), {}, {}, '/landing');
+    expect(await screen.findByRole('heading', { level: 1, name: LANDING_HEADLINE })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'From the blog' })).toBeInTheDocument();
+  });
+});
+
+describe('Links to a section (LANDING-01)', () => {
+  it.each([
+    ['/#farmstand', ['farmstand']],
+    ['/farmstand', ['farmstand']],
+    ['/#not-a-section', []],
+  ])('opens %s at that section once the menu has loaded', async (path, expected) => {
+    const jumped: string[] = [];
+    HTMLElement.prototype.scrollIntoView = function scrollIntoView(this: HTMLElement) {
+      jumped.push(this.id);
+    };
+    const data = fullShop();
+    data.farmstand = { openUntil: '', notice: null, location: '', photoUrl: '', items: [] };
+    show(data, {}, {}, path);
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Menu' })).toBeNull();
+    await waitFor(() => expect(jumped).toEqual(expected));
   });
 });
 
@@ -2330,12 +2367,14 @@ describe('Site menu (NAV-01)', () => {
     expect(within(screen.getByRole('navigation', { name: 'Site' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Farmstand', 'Drop', 'About', 'Contact']);
   });
 
-  it.each(['light', 'dark'] as const)('shows the landing page jumps, then Blog in a new tab (%s mode)', async (colorScheme) => {
-    const data = menuShop();
-    data.blogLatest = [{ slug: 'pie-crust', title: 'Pie crust', excerpt: '', coverUrl: '', coverAlt: '', publishedOn: '' }];
-    show(data, { colorScheme }, {}, '/on-landing-host');
-    expect(await pageLinks()).toEqual([['Blog (opens in a new tab)', '/blog/', '_blank']]);
-    expect(await navOrder()).toEqual(['Menu', 'From the blog', 'About', 'Contact', 'Blog (opens in a new tab)']);
+  it.each(['light', 'dark'] as const)('gives the landing page only its two ways in, in this tab (LANDING-01, %s mode)', async (colorScheme) => {
+    show(menuShop(), { colorScheme }, {}, '/on-landing-host');
+    const nav = await screen.findByRole('navigation', { name: 'Pages' });
+    expect(within(nav).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href'), link.getAttribute('target')])).toEqual([
+      ['Blog', '/blog/', null],
+      ['Farmstand', 'https://shop.example.com/#farmstand', null],
+    ]);
+    expect(within(nav).queryAllByRole('button')).toEqual([]);
   });
 
   it.each(['light', 'dark'] as const)('keeps the blog’s pages out of the shop menu and opens Read our full story in a new tab (%s mode, PAGES-01)', async (colorScheme) => {

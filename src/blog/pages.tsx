@@ -6,7 +6,7 @@
 import { Anchor, AspectRatio, Avatar, Box, Breadcrumbs, Button, Group, Image, List, Stack, Text, Title, Typography } from '@mantine/core';
 import { IconArrowRight, IconBrandFacebook, IconBrandPinterest, IconMail } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
-import type { BlogIndex, PageSummary, PostSummary } from '../logic/blogContracts';
+import type { BlogIndex, PageSummary, PostSummary, PublicBlogAuthor } from '../logic/blogContracts';
 import type { PostRecipe } from '../logic/postRecipe';
 import type { StorefrontData } from '../logic/storefrontContracts';
 import { dayLabel, PostCard, postDay } from '../storefront/PostCard';
@@ -22,6 +22,7 @@ import { CategoryCard, CategoryHeading, categoryHref } from './categoryParts';
 import { FeaturedPost } from './FeaturedStory';
 import { JumpToRecipe, RecipeCard } from './RecipeCard';
 import { CONTENTS_MIN_HEADINGS, DISCLOSURE_TEXT, keepReading, postAuthor, shareLinks, updatedDay, type PostHeading } from './postParts';
+import { POST_AUTHOR_ID } from './seo';
 
 /** What every blog page knows about the site. */
 export interface BlogSiteProps {
@@ -275,14 +276,16 @@ function PostBreadcrumbs({ category }: { category?: BlogIndex['categories'][numb
   );
 }
 
-/** "By Annathan Farms · December 1, 2026 · Updated December 20, 2026". */
-function Byline({ site, post }: { site: BlogSiteProps; post: PostSummary }) {
+/** "By Annathan Farms · December 1, 2026 · Updated December 20, 2026", or by the post's own author (BLOG-AUTHORS-01). */
+function Byline({ site, post, picked }: { site: BlogSiteProps; post: PostSummary; picked: PublicBlogAuthor | undefined }) {
   const day = postDay(post);
   const updated = updatedDay(post, day);
-  const name = site.data.shop.name;
+  const name = picked?.name ?? site.data.shop.name;
+  // An author with no words has no section below to jump to.
+  const authorHref = picked ? picked.text && `#${POST_AUTHOR_ID}` : site.hasAbout && BLOG_ABOUT_PATH;
   return (
     <Text size="sm" className={classes.wrap}>
-      By {site.hasAbout ? <Anchor href={BLOG_ABOUT_PATH} inherit>{name}</Anchor> : name}
+      By {authorHref ? <Anchor href={authorHref} inherit>{name}</Anchor> : name}
       {day && (
         <>
           {' · '}
@@ -345,15 +348,15 @@ function ShareRow({ url, post }: { url: string; post: PostSummary }) {
 }
 
 /** About the author (BLOG-14): a full-width section like the shop's About, with words and a photo the baker picks. */
-function AuthorSection({ site, author }: { site: BlogSiteProps; author: { text: string; imageUrl: string } }) {
+function AuthorSection({ site, name, author }: { site: BlogSiteProps; name: string; author: { text: string; imageUrl: string } }) {
   if (!author.text) return null;
   return (
     <Band separator>
-      <Stack component="section" gap="md" aria-labelledby="post-author">
+      <Stack component="section" gap="md" aria-labelledby={POST_AUTHOR_ID}>
         <div className={classes.sectionHead}>
           <Text className={classes.eyebrow}>About the author</Text>
-          <Title order={2} id="post-author" className={`${classes.display} ${classes.sectionTitle} ${classes.wrap}`}>
-            {site.data.shop.name}
+          <Title order={2} id={POST_AUTHOR_ID} className={`${classes.display} ${classes.sectionTitle} ${classes.wrap}`}>
+            {name}
           </Title>
         </div>
         <div className={author.imageUrl ? classes.about : undefined}>
@@ -386,7 +389,8 @@ export interface BlogPostPageProps {
 export function BlogPostPage({ site, index, post, url, headings, recipe = null, body = POST_BODY_MARKER }: BlogPostPageProps) {
   const category = index.categories.find((item) => item.slug === post.categorySlug);
   const more = keepReading(index, post);
-  const author = postAuthor(index.author, site.data.shop);
+  const picked = index.authors.find((item) => item.id === post.authorId);
+  const author = postAuthor(index.author, site.data.shop, picked);
   return (
     <BlogPage site={site}>
       <article>
@@ -399,7 +403,7 @@ export function BlogPostPage({ site, index, post, url, headings, recipe = null, 
             </Title>
             <Group gap="sm" wrap="nowrap">
               {author.imageUrl && <Avatar src={author.imageUrl} alt="" size="md" />}
-              <Byline site={site} post={post} />
+              <Byline site={site} post={post} picked={picked} />
             </Group>
             {recipe && <JumpToRecipe />}
             <ShareRow url={url} post={post} />
@@ -427,7 +431,7 @@ export function BlogPostPage({ site, index, post, url, headings, recipe = null, 
           </Stack>
         </Band>
       </article>
-      <AuthorSection site={site} author={author} />
+      <AuthorSection site={site} name={picked?.name ?? site.data.shop.name} author={author} />
       {/* Keep reading (BLOG-29): more from the same category, then the way to the whole category. */}
       <Band raised separator>
         <Stack gap="lg">

@@ -6,7 +6,7 @@ const context = { businessName: 'Crumb & Co', timezone: 'America/Denver', script
 describe('schema', () => {
   it('lists every tab from plan Section 4, with no repeated column in any tab', () => {
     expect(TAB_NAMES).toEqual([
-      'Settings', 'Categories', 'Tags', 'Goods', 'Faq', 'BlogCategories', 'Posts', 'RecipeIngredients', 'BoxContents', 'FormQuestions', 'BlockedDates',
+      'Settings', 'Categories', 'Tags', 'Goods', 'Faq', 'BlogCategories', 'BlogAuthors', 'Posts', 'RecipeIngredients', 'BoxContents', 'FormQuestions', 'BlockedDates',
       'Adjustments', 'Messages', 'Gallery', 'Reviews', 'Drops', 'Customers', 'Orders', 'OrderItems', 'Payments', 'Sessions', 'Log',
     ]);
     for (const tab of TAB_NAMES) expect(new Set(TABS[tab]).size).toBe(TABS[tab].length);
@@ -34,6 +34,13 @@ describe('schema', () => {
 
   it('adds a blank, private admin_emails row for extra sign-in accounts', () => {
     expect(defaultSettings(context).find((s) => s.key === 'admin_emails')).toEqual({ key: 'admin_emails', value: '', public: false });
+  });
+
+  it('adds the landing page rows, blank and public (LANDING-01)', () => {
+    const byKey = new Map(defaultSettings(context).map((s) => [s.key, s]));
+    for (const key of ['landing_title', 'landing_text', 'landing_photo_file_id']) {
+      expect(byKey.get(key)).toEqual({ key, value: '', public: true });
+    }
   });
 
   it('adds the farmstand rows and turns every storefront section on (FS-01, VIS-01)', () => {

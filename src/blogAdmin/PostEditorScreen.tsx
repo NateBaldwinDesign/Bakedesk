@@ -22,12 +22,15 @@ import { blogAdminPaths } from './blogAdminTabs';
 import {
   firstPublishDay,
   justSaved,
+  knownAuthor,
+  lastAuthor,
   newPostValues,
   PAGES_UPDATE_TEXT,
   postActions,
   postDraft,
   postFormValues,
   postState,
+  rememberAuthor,
   savedMessage,
   scheduledWhen,
   scheduleProblem,
@@ -46,6 +49,8 @@ import { ScheduleFields } from './ScheduleFields';
 
 const PostBodyEditor = lazy(() => import('./PostBodyEditor'));
 const PostPreview = lazy(() => import('./PostPreview'));
+/** The Author picker's value for the default author, saved as a blank. */
+const DEFAULT_AUTHOR = 'default';
 const wrap = { overflowWrap: 'anywhere' } as const;
 
 export function BackToPosts({ kind = 'post' }: { kind?: PostKind }) {
@@ -141,8 +146,10 @@ function PostForm({
   const canAddRecipe = data.recipeLinks && !isPage;
   // Scripts older than 0.123.0 have no ads settings, so no No ads switch (BLOG-23).
   const canStopAds = data.ads !== null;
+  // Null for scripts older than 0.132.0, which have no authors (BLOG-AUTHORS-01).
+  const authors = isPage ? null : data.authors;
   const form = useForm<PostFormValues>({
-    initialValues: saved ? postFormValues(saved, timezone) : newPostValues(kind),
+    initialValues: saved ? postFormValues(saved, timezone) : newPostValues(kind, lastAuthor(shopId, authors)),
     validate: { title: (title) => (title.trim() ? null : 'Add a title.') },
   });
   const was = saved ? postState(saved) : undefined;
@@ -153,9 +160,11 @@ function PostForm({
     shopId,
     scope: [kind, saved?.postId ?? 'new'],
     what: (values: PostFormValues) => (values.title.trim() ? `“${values.title.trim()}”` : `the ${noun}`),
-    mutationFn: (values: PostFormValues) => savePost(queryClient, shopId, postDraft(saved?.postId, values, canSchedule, canAddRecipe, canStopAds, kind)),
+    mutationFn: (values: PostFormValues) => savePost(queryClient, shopId, postDraft(saved?.postId, values, canSchedule, canAddRecipe, canStopAds, kind, authors)),
     onSuccess: (list, values, here) => {
       const post = justSaved((isPage ? list.pages : list.posts) ?? [], saved?.postId);
+      // The next new post on this device starts with this author. Fixing someone else's post doesn't change that.
+      if (authors?.length && (!saved || saved.authorId !== values.authorId)) rememberAuthor(shopId, knownAuthor(authors, values.authorId));
       const now = post ? postState(post) : values.status;
       const message = savedMessage(was, now, kind);
       showSaved(withSiteUpdate(post && now === 'scheduled' ? `${message} for ${scheduledWhen(post.publishAt, timezone)}` : message, list.siteUpdate));
@@ -337,6 +346,17 @@ function PostForm({
             />
           ) : (
             <>
+              {authors !== null && authors.length > 0 && (
+                <Select
+                  label="Author"
+                  description="Readers see their name at the top of the post, and their photo and words under it."
+                  data={[{ value: DEFAULT_AUTHOR, label: 'Default author' }, ...authors.map(({ authorId, name }) => ({ value: authorId, label: name }))]}
+                  allowDeselect={false}
+                  {...form.getInputProps('authorId')}
+                  value={knownAuthor(authors, form.values.authorId) || DEFAULT_AUTHOR}
+                  onChange={(value) => form.setFieldValue('authorId', value === null || value === DEFAULT_AUTHOR ? '' : value)}
+                />
+              )}
               <Select
                 label="Category"
                 description={categories.length ? 'Readers can see every post in a category together.' : 'Add categories, like Recipes, from the Posts page.'}

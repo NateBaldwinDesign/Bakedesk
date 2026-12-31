@@ -1,7 +1,8 @@
 /**
- * The menus of the two sites, kept apart by audience (NAV-03, D-259): the shop (drops, farmstand and landing page) is
+ * The menus of the two sites, kept apart by audience (NAV-03, D-259): the shop (drops and farmstand) is
  * for local customers and its menu jumps to sections on the page, ending with Blog. The blog is for readers anywhere and
  * its menu goes page to page (`src/blog/blogMenu.ts`). A link that crosses from one site to the other opens a new tab.
+ * The landing page belongs to both, so its menu is only the way into each, in the same tab (LANDING-01, D-270).
  */
 import { OUR_STORY_SLUG } from './logic/blogContracts';
 import type { SiteConfig } from './siteConfig';
@@ -35,10 +36,19 @@ export function shopMenuPages(blog: string | null): MenuLink[] {
   return blog === null ? [] : [{ label: 'Blog', href: blog, newTab: true }];
 }
 
+/** The landing page is the front door to both sites, so its two links stay in this tab (LANDING-01). */
+export function landingMenuPages(blog: string | null, farmstand: string | null): MenuLink[] {
+  return [
+    ...(blog !== null ? [{ label: 'Blog', href: blog }] : []),
+    ...(farmstand !== null ? [{ label: 'Farmstand', href: farmstand, internal: farmstand.startsWith('/') }] : []),
+  ];
+}
+
 /**
  * The footer's links, one shared set under the shop, drop pages, the landing page and the blog (FOOTER-01, D-255):
  * Farmstand, Blog, Our story once it's published, and the site's Privacy page. Baker sign-in follows, added by each
- * footer. `site` says which site the footer is on: links to the other one open a new tab (NAV-03). Farmstand goes to
+ * footer. `site` says which site the footer is on: links to the other one open a new tab (NAV-03), except on the
+ * landing page, which belongs to both (LANDING-01). Farmstand goes to
  * the farmstand's own page while a drop is open; otherwise the shop sends it home, where the farmstand is.
  */
 export function footerLinks({
@@ -47,7 +57,7 @@ export function footerLinks({
   blog,
   storyUrl,
 }: {
-  site: 'shop' | 'blog';
+  site: 'shop' | 'blog' | 'landing';
   shopOrigin: string;
   blog: string | null;
   storyUrl: string;

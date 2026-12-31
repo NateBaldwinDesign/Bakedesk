@@ -2,12 +2,21 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { pageTitle } from '../src/siteBrand';
+import { BLOG_ADMIN_TITLE, pageTitle } from '../src/siteBrand';
 import { writeRoutePages } from './route-pages';
 
 let outDir = '';
 afterEach(async () => {
   if (outDir) await rm(outDir, { recursive: true, force: true });
+});
+
+describe('pageTitle on the landing address (LANDING-01)', () => {
+  it('names the landing page for the farm, not the shop, and keeps the blog admin’s title', () => {
+    expect(pageTitle('/', true)).toBe('Annathan Farms');
+    expect(pageTitle('/landing')).toBe('Annathan Farms');
+    expect(pageTitle('/')).toBe('Shop Annathan Farms');
+    expect(pageTitle('/admin', true)).toBe(BLOG_ADMIN_TITLE);
+  });
 });
 
 describe('writeRoutePages (D-136)', () => {

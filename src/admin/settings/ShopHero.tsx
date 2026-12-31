@@ -1,6 +1,7 @@
 /**
  * The storefront's photos saved in the baker's Drive: the hero image across the top (SF-02; an open drop shows its
- * own hero in its place, DR-01), the photo beside Our story (SF-R06) and the farmstand's small round photo (FS-02).
+ * own hero in its place, DR-01), the photo beside Our story (SF-R06), the farmstand's small round photo (FS-02)
+ * and the landing page's wide photo (LANDING-01).
  */
 import { useRef } from 'react';
 import { Alert, Box, Button, FileButton, Group, Stack, Text, Title, type TitleOrder } from '@mantine/core';
@@ -18,13 +19,16 @@ import {
   aboutPhotoUrl,
   farmstandPhotoUrl,
   heroUrl,
+  landingPhotoUrl,
   removeAboutPhoto,
   removeFarmstandPhoto,
   removeHero,
+  removeLandingPhoto,
   settingsKey,
   uploadAboutPhoto,
   uploadFarmstandPhoto,
   uploadHero,
+  uploadLandingPhoto,
 } from './settingsApi';
 import { showSaved } from '../../components/savedToast';
 
@@ -74,6 +78,17 @@ const FARMSTAND: PhotoKind = {
   upload: uploadFarmstandPhoto,
   remove: removeFarmstandPhoto,
   small: true,
+};
+
+const LANDING: PhotoKind = {
+  name: 'Landing page photo',
+  noun: 'landing page photo',
+  description:
+    'Fills the whole top of the landing page, behind your headline. A wide photo with a calm lower half works best. Pick a different one from your hero image.',
+  titleOrder: 3,
+  url: landingPhotoUrl,
+  upload: uploadLandingPhoto,
+  remove: removeLandingPhoto,
 };
 
 function ShopPhoto({ kind, shopId, data }: { kind: PhotoKind; shopId: string; data: SettingsData }) {
@@ -166,4 +181,8 @@ export const ShopAboutPhoto = ({ shopId, data }: { shopId: string; data: Setting
 
 export const ShopFarmstandPhoto = ({ shopId, data }: { shopId: string; data: SettingsData }) => (
   <ShopPhoto kind={FARMSTAND} shopId={shopId} data={data} />
+);
+
+export const ShopLandingPhoto = ({ shopId, data }: { shopId: string; data: SettingsData }) => (
+  <ShopPhoto kind={LANDING} shopId={shopId} data={data} />
 );

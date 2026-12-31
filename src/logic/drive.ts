@@ -26,8 +26,8 @@ export function drivePhotoUrl(fileId: string, style: PhotoLinkStyle = PHOTO_LINK
   }
 }
 
-/** Photo widths in pixels: cards fill half a phone screen at 3× sharpness; thumbnails are tiny squares. */
-export const PHOTO_WIDTH = { card: 640, thumb: 200 } as const;
+/** Photo widths in pixels: cards fill half a phone screen at 3× sharpness, thumbnails are tiny squares, `full` spans the page. */
+export const PHOTO_WIDTH = { card: 640, thumb: 200, full: 1600 } as const;
 
 const THUMBNAIL_SIZE = /^(https:\/\/drive\.google\.com\/thumbnail\?id=[A-Za-z0-9_-]+&sz=w)\d+$/;
 const LH3_SIZE = /^(https:\/\/lh3\.googleusercontent\.com\/d\/[A-Za-z0-9_-]+=w)\d+$/;

@@ -2,7 +2,7 @@
  * Search and sharing for the blog (BLOG-04, D-231): share-preview tags, structured data, the sitemap, the RSS feed
  * and `robots.txt`. Pure text building with no clock, so a build gives the same files for the same posts.
  */
-import type { BlogIndex, PostSummary } from '../logic/blogContracts';
+import type { BlogIndex, PostSummary, PublicBlogAuthor } from '../logic/blogContracts';
 import { isoDuration, recipeItems, totalMinutes, type PostRecipe } from '../logic/postRecipe';
 
 export const SITEMAP_PATH = '/sitemap.xml';
@@ -121,8 +121,17 @@ export function categoryData(shop: ShopFacts, category: { name: string; url: str
   return [breadcrumbs([{ name: 'Blog', url: `${shop.siteOrigin}/blog/` }, category])];
 }
 
+/** Where a post page's About the author section is, for the byline and Google (BLOG-AUTHORS-01). */
+export const POST_AUTHOR_ID = 'post-author';
+
+/** Who wrote a post: its own author, a person, or the shop (BLOG-AUTHORS-01). */
+function writer(shop: ShopFacts, url: string, author: PublicBlogAuthor | undefined) {
+  if (author) return { '@type': 'Person', name: author.name, ...(author.text ? { url: `${url}#${POST_AUTHOR_ID}` } : {}) };
+  return organization(shop.name, shop.aboutUrl ?? shop.siteOrigin, '');
+}
+
 /** A post: the article itself and where it sits. A post with a recipe card adds `recipeData` (BLOG-24). */
-export function postData(shop: ShopFacts, post: PostSummary, url: string, category?: { name: string; url: string }) {
+export function postData(shop: ShopFacts, post: PostSummary, url: string, category?: { name: string; url: string }, author?: PublicBlogAuthor) {
   const headline = post.title.length <= HEADLINE_MAX ? post.title : `${post.title.slice(0, HEADLINE_MAX - 1).trimEnd()}…`;
   const article = {
     '@context': 'https://schema.org',
@@ -133,7 +142,7 @@ export function postData(shop: ShopFacts, post: PostSummary, url: string, catego
     ...(validTime(post.publishedAt) ? { datePublished: post.publishedAt } : {}),
     ...(validTime(post.updatedAt) ? { dateModified: post.updatedAt } : {}),
     ...(category ? { articleSection: category.name } : {}),
-    author: organization(shop.name, shop.aboutUrl ?? shop.siteOrigin, ''),
+    author: writer(shop, url, author),
     publisher: organization(shop.name, shop.siteOrigin, shop.logoUrl),
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },
   };
@@ -149,7 +158,7 @@ const recipeImages = (recipe: PostRecipe, post: PostSummary) =>
  * pictures are the good's photo, then the post's cover; the steps are HowToSteps, in HowToSections when the baker gave
  * them headings.
  */
-export function recipeData(shop: ShopFacts, post: PostSummary, recipe: PostRecipe, url: string, category?: { name: string }) {
+export function recipeData(shop: ShopFacts, post: PostSummary, recipe: PostRecipe, url: string, category?: { name: string }, author?: PublicBlogAuthor) {
   const total = totalMinutes(recipe);
   const step = (text: string) => ({ '@type': 'HowToStep', text });
   const sections = recipe.steps.some((group) => group.heading !== '');
@@ -160,7 +169,7 @@ export function recipeData(shop: ShopFacts, post: PostSummary, recipe: PostRecip
     url: `${url}#recipe`,
     ...(recipeImages(recipe, post).length > 0 ? { image: recipeImages(recipe, post) } : {}),
     ...(recipe.description || post.excerpt ? { description: recipe.description || post.excerpt } : {}),
-    author: organization(shop.name, shop.aboutUrl ?? shop.siteOrigin, ''),
+    author: writer(shop, url, author),
     ...(validTime(post.publishedAt) ? { datePublished: post.publishedAt } : {}),
     ...(recipe.prepMinutes !== null ? { prepTime: isoDuration(recipe.prepMinutes) } : {}),
     ...(recipe.cookMinutes !== null ? { cookTime: isoDuration(recipe.cookMinutes) } : {}),

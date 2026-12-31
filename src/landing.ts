@@ -1,4 +1,3 @@
-import type { PublicGood } from './logic/storefrontContracts';
 import type { SiteConfig } from './siteConfig';
 
 /** True for `/admin` and every page under it. */
@@ -24,9 +23,4 @@ export function landingRedirect(
   if (where.pathname === '/' && !where.hash.startsWith('#/')) return null;
   if (isAdminPath(where.pathname) || isBlogPath(where.pathname)) return null;
   return `${site.shopOrigin}${where.pathname}${where.search}${where.hash}`;
-}
-
-/** The landing page's menu preview: the baker's featured goods first, then the rest in menu order. */
-export function landingPreview(goods: readonly PublicGood[], count: number): PublicGood[] {
-  return [...goods.filter((good) => good.featured), ...goods.filter((good) => !good.featured)].slice(0, count);
 }

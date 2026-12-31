@@ -25,6 +25,7 @@ import {
   RESERVED_BLOG_SLUGS,
   postSavePayload,
   type BlogAuthor,
+  type BlogAuthorProfile,
   type BlogCategoryRecord,
   type BlogHome,
   type BlogHomeButton,
@@ -101,8 +102,12 @@ const postRow = z.object({
   // Blank on rows saved before pages arrived: those are posts (PAGES-01).
   kind: z.unknown().optional().transform((cell): PostRecord['kind'] => (String(cell ?? '').trim() === 'page' ? 'page' : 'post')),
   show_in_menu: z.unknown().optional().transform((cell) => boolCell.safeParse(cell ?? '').data ?? false),
+  // Blank or missing on posts saved before authors arrived: the default author (BLOG-AUTHORS-01).
+  author_id: z.string().optional().transform((cell) => (cell ?? '').trim()),
   updated_at: textCell,
 });
+
+const authorRow = z.object({ author_id: textCell, name: textCell, about: textCell, image_file_id: textCell, updated_at: textCell });
 
 export function readCategories(env: ShopEnv): BlogCategoryRecord[] {
   const read = readTable(env, 'BlogCategories', categoryRow);
@@ -123,6 +128,23 @@ export function readCategories(env: ShopEnv): BlogCategoryRecord[] {
       invitation: row.invitation,
     }))
     .sort((a, b) => a.sort - b.sort);
+}
+
+/** The blog's authors, by name (BLOG-AUTHORS-01). */
+export function readAuthors(env: ShopEnv): BlogAuthorProfile[] {
+  const read = readTable(env, 'BlogAuthors', authorRow);
+  logSkipped(env, 'blog.list', read);
+  return read.rows
+    .filter((row) => row.author_id !== '')
+    .map((row) => ({
+      authorId: row.author_id,
+      name: row.name,
+      about: row.about,
+      imageFileId: row.image_file_id,
+      imageUrl: row.image_file_id ? photoUrlFor(row.image_file_id) : '',
+      updatedAt: row.updated_at,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Every post and page, newest change first. */
@@ -150,6 +172,7 @@ export function readPosts(env: ShopEnv): PostRecord[] {
       noAds: row.no_ads,
       kind: row.kind,
       showInMenu: row.kind === 'page' && row.show_in_menu,
+      authorId: row.kind === 'page' ? '' : row.author_id,
     }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
@@ -163,6 +186,7 @@ export function listBlog(env: ShopEnv): BlogListData {
     pages: all.filter(isPage),
     categories: readCategories(env),
     author: readAuthor(env),
+    authors: readAuthors(env),
     home: readHome(env),
     timezone: env.timezone(),
     recipeLinks: true,
@@ -196,6 +220,7 @@ export function ensureOurStoryPage(env: ShopEnv): void {
       recipe_good_id: '',
       no_ads: 'TRUE',
       show_in_menu: 'TRUE',
+      author_id: '',
       created_at: stamp(env),
       updated_at: stamp(env),
     });
@@ -240,7 +265,7 @@ export function saveBlogAuthor(payload: unknown, env: ShopEnv): BlogListData {
   const before = readAuthor(env);
   if (imageFileId && imageFileId !== before.imageFileId) checkBlogPhoto(env, imageFileId);
   env.withLock(() => putSettings(env, { blog_author_text: text, blog_author_image_file_id: imageFileId }));
-  if (before.imageFileId !== imageFileId) trashOldPhoto(env, 'blog.saveAuthor', before.imageFileId);
+  if (before.imageFileId !== imageFileId && !blogPhotosInUse(env).includes(before.imageFileId)) trashOldPhoto(env, 'blog.saveAuthor', before.imageFileId);
   const published = publishBlogCopies(env);
   return withSiteUpdate(env, listBlog(env), published && readPosts(env).some((p) => p.status === 'published'));
 }
@@ -328,7 +353,7 @@ export function saveBlogHome(payload: unknown, env: ShopEnv): BlogListData {
   return withSiteUpdate(env, listBlog(env), published && readPosts(env).some((p) => p.status === 'published'));
 }
 
-const BLOG_TABS = ['BlogCategories', 'Posts'] as const;
+const BLOG_TABS = ['BlogCategories', 'BlogAuthors', 'Posts'] as const;
 const blogTabsReady = (env: ShopEnv) =>
   BLOG_TABS.every((tab) => {
     const headers = env.tabs.headers(tab);
@@ -411,6 +436,9 @@ export function savePost(payload: unknown, env: ShopEnv): BlogListData {
     if (!page && post.blogCategoryId && !readCategories(env).some((c) => c.blogCategoryId === post.blogCategoryId)) {
       throw new ShopError('BAD_REQUEST', 'That category is no longer there. Pick another one.');
     }
+    if (!page && post.authorId && !readAuthors(env).some((author) => author.authorId === post.authorId)) {
+      throw new ShopError('BAD_REQUEST', 'That author is no longer there. Pick another one.');
+    }
     const slug = slugFor(post, before, posts);
     const publishedAt = post.status === 'published' ? before?.publishedAt || stamp(env) : (before?.publishedAt ?? '');
     // A page has no category, recipe, disclosure or schedule (PAGES-01).
@@ -429,6 +457,8 @@ export function savePost(payload: unknown, env: ShopEnv): BlogListData {
       publish_at: publishAt,
       // Left out keeps the linked recipe as it is; blank removes it (RECIPE-LINK-01).
       ...(page ? { recipe_good_id: '' } : post.recipeGoodId === undefined ? {} : { recipe_good_id: post.recipeGoodId }),
+      // Left out keeps the author; blank goes back to the default one (BLOG-AUTHORS-01).
+      ...(page ? { author_id: '' } : post.authorId === undefined ? {} : { author_id: post.authorId }),
       // Left out keeps it as it is (BLOG-23, PAGES-01).
       ...(post.noAds === undefined ? {} : { no_ads: post.noAds ? 'TRUE' : 'FALSE' }),
       ...(page && post.showInMenu !== undefined ? { show_in_menu: post.showInMenu ? 'TRUE' : 'FALSE' } : {}),
@@ -438,7 +468,7 @@ export function savePost(payload: unknown, env: ShopEnv): BlogListData {
     if (before) updateRow(env, 'Posts', 'post_id', postId, values);
     else {
       // A new page starts with no ads and out of the menu unless the admin says otherwise.
-      const starting = { cover_file_id: '', recipe_good_id: '', no_ads: page ? 'TRUE' : 'FALSE', show_in_menu: 'FALSE', kind };
+      const starting = { cover_file_id: '', recipe_good_id: '', no_ads: page ? 'TRUE' : 'FALSE', show_in_menu: 'FALSE', author_id: '', kind };
       appendRow(env, 'Posts', { ...starting, ...values, post_id: postId, created_at: stamp(env) });
     }
     // The timer's note of the next scheduled time may be out of date now (BLOG-22).
@@ -479,7 +509,9 @@ const NEXT_SCHEDULED_SECONDS = 60 * 60;
  * stay published even when the site can't update; the baker can tap Update the blog.
  */
 export function publishDuePosts(env: ShopEnv): { published: number; siteUpdate?: SiteUpdate } {
-  if (!blogTabsReady(env)) return { published: 0 };
+  if (!env.tabs.headers('Posts')) return { published: 0 };
+  // A script update can add a tab or column before the baker next opens the blog admin; scheduled posts mustn't wait for that.
+  ensureBlogTabs(env);
   const now = env.now().getTime();
   const next = env.cache.get(NEXT_SCHEDULED_KEY);
   if (next === 'none' || (next && Date.parse(next) > now)) return { published: 0 };
@@ -507,7 +539,7 @@ export function publishDuePosts(env: ShopEnv): { published: number; siteUpdate?:
 }
 
 /** A cover must be a photo the shop saved in the Blog folder, so a post can't show some other Drive file (BLOG-07). */
-function checkBlogPhoto(env: ShopEnv, fileId: string): void {
+export function checkBlogPhoto(env: ShopEnv, fileId: string): void {
   const folderId = env.withLock(() => shopFolder(env, 'blog'));
   if (!env.drive.fileInFolder(fileId, folderId)) {
     throw new ShopError('BAD_REQUEST', 'That cover photo isn’t in the Blog folder anymore. Add it again.');
@@ -518,6 +550,16 @@ function readPost(env: ShopEnv, postId: string): PostRecord {
   const post = readPosts(env).find((p) => p.postId === postId);
   if (!post) throw new ShopError('NOT_FOUND', 'That post is no longer saved. Refresh and try again.');
   return post;
+}
+
+/** Every place the blog keeps a photo, as one text to look a photo's ID up in before trashing it (BLOG-BULK-01). */
+export function blogPhotosInUse(env: ShopEnv): string {
+  return [
+    ...readPosts(env).flatMap((post) => [post.coverFileId, post.body]),
+    ...readCategories(env).map((category) => category.coverFileId),
+    ...readAuthors(env).map((author) => author.imageFileId),
+    ...Object.values(readSettings(env)),
+  ].join('\n');
 }
 
 /** Moves a replaced photo to the Drive trash. Never throws: the new photo is already saved. */
@@ -733,7 +775,7 @@ export function publishBlogCopies(env: ShopEnv, changes: readonly PostChange[] =
     if (!store) return false;
     const at = stamp(env);
     const cardFor = recipeCards(env, 'blog.publish');
-    const writes: DocWrite[] = [{ kind: 'set', path: BLOG_INDEX_PATH, data: { data: JSON.stringify(blogIndex(readPosts(env), readCategories(env), env.timezone(), readAuthor(env), readHome(env), readAds(env))), publishedAt: at } }];
+    const writes: DocWrite[] = [{ kind: 'set', path: BLOG_INDEX_PATH, data: { data: JSON.stringify(blogIndex(readPosts(env), readCategories(env), env.timezone(), readAuthor(env), readHome(env), readAds(env), readAuthors(env))), publishedAt: at } }];
     changes.forEach(({ before, after }) => {
       if (after?.status === 'published') {
         const copy: PublicPost = { slug: after.slug, body: after.body, updatedAt: after.updatedAt, recipe: after.recipeGoodId ? cardFor(after.recipeGoodId) : null };

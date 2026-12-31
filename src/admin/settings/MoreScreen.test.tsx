@@ -21,7 +21,6 @@ describe('Settings screen', () => {
       ['Brand', '/admin/more/brand'],
       ['Storefront content', '/admin/more/storefront'],
       ['Ordering rules', '/admin/more/ordering'],
-      ['Pickup and delivery', '/admin/more/pickup-delivery'],
       ['Categories and tags', '/admin/more/categories'],
       ['Ingredients', '/admin/more/ingredients'],
       ['Payment methods', '/admin/more/payments'],
@@ -50,7 +49,7 @@ describe('Settings screen', () => {
     const groups: Record<string, string[]> = {
       Messaging: ['Alerts', 'Emails'],
       Storefront: ['Brand', 'Storefront content', 'Categories and tags', 'Ingredients', 'Appearance', 'Payment methods'],
-      Ordering: ['Ordering rules', 'Pickup and delivery'],
+      Ordering: ['Ordering rules'],
       Admin: ['Google Calendar', 'Backups'],
     };
     for (const [heading, names] of Object.entries(groups)) {

@@ -53,7 +53,7 @@ export function DropHandoff({ shopId, form }: { shopId: string; form: UseFormRet
         ) : (
           shop && (
             <Text size="sm" c="dimmed" style={wrap}>
-              {shopText ? `Your shop instructions: ${shopText}` : 'You haven’t written shop instructions yet. Add them in Settings, Pickup and delivery.'}
+              {shopText ? `Your shop instructions: ${shopText}` : 'You haven’t written shop instructions yet. Add them in Settings, Ordering rules.'}
             </Text>
           )
         )}
@@ -71,7 +71,7 @@ export function DropHandoff({ shopId, form }: { shopId: string; form: UseFormRet
           </Stack>
         </Radio.Group>
         {offered && noArea && (
-          <Alert color={STATUS_COLOR.warning}>Customers aren’t offered delivery until you draw your delivery area in Settings, Pickup and delivery.</Alert>
+          <Alert color={STATUS_COLOR.warning}>Customers aren’t offered delivery until you draw your delivery area in Settings, Ordering rules.</Alert>
         )}
         {offered && (
           <>

@@ -4,7 +4,8 @@
  * Our story photo (`settings.uploadAboutPhoto`, `settings.removeAboutPhoto`, SF-R06), saved as `about_image_file_id`, and
  * the storefront header's own two logos (`settings.uploadHeaderLogo`, `settings.removeHeaderLogo`, SF-HEADER-01, and
  * `settings.uploadHeaderLogo2`, `settings.removeHeaderLogo2`, SF-HEADER-02), for example a light and a dark version,
- * and the farmstand's small photo (`settings.uploadFarmstandPhoto`, `settings.removeFarmstandPhoto`, FS-01).
+ * the farmstand's small photo (`settings.uploadFarmstandPhoto`, `settings.removeFarmstandPhoto`, FS-01), and the
+ * landing page's wide photo (`settings.uploadLandingPhoto`, `settings.removeLandingPhoto`, LANDING-01).
  */
 import type { SettingsData } from '../../src/logic/contracts';
 import { settingsUploadAboutPhotoPayload, settingsUploadHeroPayload, settingsUploadLogoPayload } from '../../src/logic/setupContracts';
@@ -21,7 +22,8 @@ interface ShopPhoto {
     | 'header_logo_2_file_id'
     | 'cover_file_id'
     | 'about_image_file_id'
-    | 'farmstand_photo_file_id';
+    | 'farmstand_photo_file_id'
+    | 'landing_photo_file_id';
   /** The file name without its extension, and the words for it in the Log tab. */
   file: string;
   label: string;
@@ -35,6 +37,7 @@ const HEADER_LOGO_2: ShopPhoto = { key: 'header_logo_2_file_id', file: 'header-l
 const HERO: ShopPhoto = { key: 'cover_file_id', file: 'hero', label: 'hero image' };
 const ABOUT: ShopPhoto = { key: 'about_image_file_id', file: 'about', label: 'Our story photo' };
 const FARMSTAND: ShopPhoto = { key: 'farmstand_photo_file_id', file: 'farmstand', label: 'farmstand photo' };
+const LANDING: ShopPhoto = { key: 'landing_photo_file_id', file: 'landing', label: 'landing page photo' };
 
 /** All the pictures are public: the storefront (and the invoice, for the logo) show them. */
 function setPublic(env: ShopEnv, key: string, value: string): void {
@@ -132,3 +135,11 @@ export function uploadFarmstandPhoto(payload: unknown, env: ShopEnv): SettingsDa
 
 export const removeFarmstandPhoto = (_payload: unknown, env: ShopEnv): SettingsData =>
   removePhoto(env, FARMSTAND, 'settings.removeFarmstandPhoto');
+
+export function uploadLandingPhoto(payload: unknown, env: ShopEnv): SettingsData {
+  const { image } = parsePayload(settingsUploadHeroPayload, payload);
+  return uploadPhoto(env, LANDING, 'settings.uploadLandingPhoto', image);
+}
+
+export const removeLandingPhoto = (_payload: unknown, env: ShopEnv): SettingsData =>
+  removePhoto(env, LANDING, 'settings.removeLandingPhoto');

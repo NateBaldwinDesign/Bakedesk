@@ -61,7 +61,7 @@ afterEach(() => {
 
 describe('Ordering rules', () => {
   it.each(['light', 'dark'] as const)('shows the pause switch and upcoming blocked days in %s mode', async (colorScheme) => {
-    const shop = stubShop({ 'schedule.get': ok(schedule()) });
+    const shop = stubShop({ 'settings.get': ok(settings), 'schedule.get': ok(schedule()) });
     renderScreen({ colorScheme, accent: '#2255aa' });
     expect(screen.getByLabelText('Loading your ordering rules')).toBeInTheDocument();
     expect(await screen.findByRole('switch', { name: /Pause orders/ })).not.toBeChecked();
@@ -70,11 +70,11 @@ describe('Ordering rules', () => {
     const list = screen.getByRole('list', { name: 'Blocked days' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(1);
     expect(within(list).getByText('Christmas with family')).toBeInTheDocument();
-    expect(sentRequests(shop)[0]).toMatchObject({ action: 'schedule.get', payload: { month: '2026-12' }, token: SESSION_TOKEN });
+    expect(sentRequests(shop).find((r) => r.action === 'schedule.get')).toMatchObject({ payload: { month: '2026-12' }, token: SESSION_TOKEN });
   });
 
   it('blocks a day with a reason', async () => {
-    const shop = stubShop({ 'schedule.get': ok(schedule()), 'blocked.save': ok({ blockedDates: [] }) });
+    const shop = stubShop({ 'settings.get': ok(settings), 'schedule.get': ok(schedule()), 'blocked.save': ok({ blockedDates: [] }) });
     renderScreen();
     const block = await screen.findByRole('button', { name: 'Block this day' });
     expect(block).toBeDisabled();
@@ -91,7 +91,7 @@ describe('Ordering rules', () => {
   });
 
   it('unblocks a day', async () => {
-    const shop = stubShop({ 'schedule.get': ok(schedule()), 'blocked.save': ok({ blockedDates: [] }) });
+    const shop = stubShop({ 'settings.get': ok(settings), 'schedule.get': ok(schedule()), 'blocked.save': ok({ blockedDates: [] }) });
     renderScreen();
     await userEvent.click(await screen.findByRole('button', { name: 'Unblock Friday, December 25' }));
     expect(await screen.findByText('Day unblocked')).toBeInTheDocument();
@@ -102,15 +102,19 @@ describe('Ordering rules', () => {
   });
 
   it('pauses orders from the switch', async () => {
-    const shop = stubShop({ 'schedule.get': ok(schedule()), 'settings.save': ok(settings) });
+    const shop = stubShop({ 'settings.get': ok(settings), 'schedule.get': ok(schedule()), 'settings.save': ok(settings) });
     renderScreen();
-    await userEvent.click(await screen.findByRole('switch', { name: /Pause orders/ }));
+    const address = await screen.findByRole('textbox', { name: 'Pickup address' });
+    await userEvent.type(address, '12 Oak St');
+    await userEvent.click(screen.getByRole('switch', { name: /Pause orders/ }));
     expect(await screen.findByText('Orders paused')).toBeInTheDocument();
-    await waitFor(() => expect(sentRequests(shop).find((r) => r.action === 'settings.save')).toMatchObject({ payload: { values: { paused: 'TRUE' } } }));
+    // Pausing saves alone; the unsaved address stays put until Save (DELIVERY-02).
+    expect(address).toHaveValue('12 Oak St');
+    await waitFor(() => expect(sentRequests(shop).find((r) => r.action === 'settings.save')).toHaveProperty('payload', { values: { paused: 'TRUE' } }));
   });
 
   it('shows orders as paused at once, while the change is still sending (D-134)', async () => {
-    const shop = stubShop({ 'schedule.get': ok(schedule()), 'settings.save': ok(settings) });
+    const shop = stubShop({ 'settings.get': ok(settings), 'schedule.get': ok(schedule()), 'settings.save': ok(settings) });
     const answer = shop.getMockImplementation()!;
     let release = () => {};
     const gate = new Promise<void>((resolve) => (release = resolve));
@@ -130,22 +134,23 @@ describe('Ordering rules', () => {
   });
 
   it('says when orders are paused', async () => {
-    stubShop({ 'schedule.get': ok(schedule({ paused: true })) });
+    stubShop({ 'settings.get': ok(settings), 'schedule.get': ok(schedule({ paused: true })) });
     renderScreen();
     expect(await screen.findByText('Orders are paused')).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: /Pause orders/ })).toBeChecked();
   });
 
   it("shows the shop's own message and a Try again button when the rules can't load", async () => {
-    stubShop({ 'schedule.get': fail('NOT_FOUND', 'This shop does not know that action. The shop script may be out of date.') });
+    stubShop({ 'settings.get': ok(settings), 'schedule.get': fail('NOT_FOUND', 'This shop does not know that action. The shop script may be out of date.') });
     renderScreen();
-    expect(await screen.findByText('Couldn’t load your ordering rules')).toBeInTheDocument();
+    expect(await screen.findByText('Couldn’t load pausing and blocked days')).toBeInTheDocument();
     expect(screen.getByText(/shop script may be out of date/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Pickup address' })).toBeInTheDocument();
   });
 
   it('blocks a day while offline and holds the change (D-134)', async () => {
-    const shop = stubShop({ 'schedule.get': ok(schedule()) });
+    const shop = stubShop({ 'settings.get': ok(settings), 'schedule.get': ok(schedule()) });
     renderScreen();
     await userEvent.type(await screen.findByLabelText('Day to block'), '2026-12-18');
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);

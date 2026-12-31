@@ -206,6 +206,28 @@ describe('settings.uploadAboutPhoto and settings.removeAboutPhoto (SF-R06)', () 
     expect(setting('cover_file_id')).not.toBe('');
   });
 
+  it('saves, replaces and removes the landing page photo without touching the hero image (LANDING-01)', async () => {
+    const { env, call, setting } = await shop();
+    call('settings.uploadHero', { image: JPEG });
+    const hero = setting('cover_file_id');
+    env.cache.put(STOREFRONT_CACHE_KEY, 'old', 60);
+    expect(errorText(call('settings.uploadLandingPhoto', { image: JPEG }))).toBe('');
+    const first = setting('landing_photo_file_id');
+    expect(env.files.get(first)).toMatchObject({ name: 'landing.jpg', parentId: setting('drive_storefront_id'), linkShared: true });
+    expect(env.cache.get(STOREFRONT_CACHE_KEY)).toBeNull();
+
+    call('settings.uploadLandingPhoto', { image: JPEG });
+    expect(env.files.get(first)?.trashed).toBe(true);
+    expect(errorText(call('settings.removeLandingPhoto', {}))).toBe('');
+    expect(setting('landing_photo_file_id')).toBe('');
+    expect(setting('cover_file_id')).toBe(hero);
+    expect(errorText(call('settings.uploadLandingPhoto', { image: PNG }))).toMatch(/^BAD_REQUEST: .*JPEG/);
+    const { handleRequest } = await import('./Main');
+    for (const action of ['settings.uploadLandingPhoto', 'settings.removeLandingPhoto']) {
+      expect(errorText(handleRequest(JSON.stringify({ action, payload: { image: JPEG } }), env))).toMatch(/^UNAUTHORIZED/);
+    }
+  });
+
   it('saves, replaces and removes the farmstand photo the same way (FS-01)', async () => {
     const { env, call, setting } = await shop();
     env.cache.put(STOREFRONT_CACHE_KEY, 'old', 60);

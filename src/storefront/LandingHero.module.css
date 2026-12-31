@@ -1,0 +1,96 @@
+/* The landing page's full-width photo hero (LANDING-01). */
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  overflow: clip;
+  background-color: var(--mantine-color-accent-dark-9);
+  color: var(--mantine-color-text);
+  color-scheme: dark;
+}
+
+.hero[data-photo] {
+  min-height: clamp(34rem, 84svh, 54rem);
+}
+
+.photo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.shade {
+  width: 100%;
+  padding-block: clamp(4rem, 9vw, 8rem);
+}
+
+/*
+ * The shade is part of the words' own box, so however long the words or large the text, they always sit where it is
+ * thick enough to read over a white photo. It fades out only in the empty space above them.
+ */
+.hero[data-photo] .shade {
+  --shade-fade: 9rem;
+  padding-top: var(--shade-fade);
+  padding-bottom: clamp(2.5rem, 5vw, 4.5rem);
+  background-image: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--mantine-color-accent-dark-9) 84%, transparent) var(--shade-fade),
+    color-mix(in srgb, var(--mantine-color-accent-dark-9) 94%, transparent)
+  );
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-md);
+}
+
+.logo {
+  width: clamp(5rem, 10vw, 7.5rem);
+  aspect-ratio: 1;
+  object-fit: cover;
+  background-color: var(--bd-color-surface-background);
+  border-radius: var(--mantine-radius-lg);
+}
+
+.logo[data-shape='circle'] {
+  border-radius: 50%;
+}
+
+.logo[data-shape='square'] {
+  border-radius: 0;
+}
+
+.headline {
+  max-width: 18ch;
+  font-size: clamp(2.5rem, 7.5vw, 5.5rem);
+  line-height: 1.04;
+}
+
+/* The full text color: the softer one is too faint over a pale photo. */
+.lead {
+  font-size: var(--mantine-font-size-lg);
+  line-height: 1.6;
+}
+
+/* Two equal doors: one under the other on phones, side by side and the same width above that. */
+.doors {
+  display: grid;
+  gap: var(--mantine-spacing-sm);
+  width: 100%;
+  margin-top: var(--mantine-spacing-xs);
+}
+
+@media (min-width: 34.75em) {
+  .doors {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    width: auto;
+  }
+}

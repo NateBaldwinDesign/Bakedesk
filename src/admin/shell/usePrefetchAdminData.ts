@@ -67,7 +67,6 @@ export const SCREEN_CODE: Array<() => Promise<unknown>> = [
   () => import('../settings/CategoriesScreen'),
   () => import('../settings/IngredientsScreen'),
   () => import('../settings/PaymentMethodsScreen'),
-  () => import('../settings/PickupDeliveryScreen'),
   () => import('../settings/AlertsScreen'),
   () => import('../settings/EmailsScreen'),
   () => import('../settings/BackupScreen'),

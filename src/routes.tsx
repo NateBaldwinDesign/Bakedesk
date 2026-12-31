@@ -195,6 +195,7 @@ export const routes: RouteObject[] = [
           { path: 'schedule/drop', element: <MovedTo to="/admin/drop" add={{ tab: 'details' }} /> },
           { path: 'more/messages', element: <MovedTo to="/admin/inbox" /> },
           { path: 'more/reviews', element: <MovedTo to="/admin/inbox/reviews" /> },
+          { path: 'more/pickup-delivery', element: <MovedTo to="/admin/more/ordering" /> },
           { path: 'orders/new', lazy: async () => ({ Component: (await import('./admin/orders/OrderEditorScreen')).OrderEditorScreen }) },
           { path: 'farmstand', lazy: async () => ({ Component: (await import('./admin/farmstand/FarmstandScreen')).FarmstandScreen }) },
           {
@@ -220,10 +221,6 @@ export const routes: RouteObject[] = [
           {
             path: 'more/ordering',
             lazy: async () => ({ Component: (await import('./admin/settings/OrderingRulesScreen')).OrderingRulesScreen }),
-          },
-          {
-            path: 'more/pickup-delivery',
-            lazy: async () => ({ Component: (await import('./admin/settings/PickupDeliveryScreen')).PickupDeliveryScreen }),
           },
           {
             path: 'more/storefront',

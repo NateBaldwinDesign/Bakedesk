@@ -170,6 +170,9 @@ export const PAST_DROPS_MAX = 24;
 
 /** Longest shop location the baker can save, like “Prescott Valley, AZ”. */
 export const HERO_LOCATION_MAX = 60;
+/** The landing page headline and words (LANDING-01). */
+export const LANDING_TITLE_MAX = 80;
+export const LANDING_TEXT_MAX = 280;
 
 /** Longest hero eyebrow, the small line above the headline (D-145). */
 export const HERO_EYEBROW_MAX = 60;
@@ -287,6 +290,10 @@ export const storefrontDataSchema = z.object({
     logoUrl: z.string(),
     ...shopHeaderSchema.shape,
     coverUrl: z.string(),
+    /** The landing page's own headline, words and wide photo (LANDING-01); blank for older shop scripts. */
+    landingTitle: z.string().default(''),
+    landingText: z.string().default(''),
+    landingPhotoUrl: z.string().default(''),
     aboutText: z.string(),
     aboutImageUrl: z.string(),
     /**

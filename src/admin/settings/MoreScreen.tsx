@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Card, SimpleGrid, Stack, Text, Title } from '@mantine/core';
-import { IconArchive, IconBell, IconBuildingStore, IconCalendar, IconCalendarOff, IconCash, IconIdBadge2, IconMail, IconMapPin, IconPalette, IconTags, IconWheat } from '@tabler/icons-react';
+import { IconArchive, IconBell, IconBuildingStore, IconCalendar, IconCalendarOff, IconCash, IconIdBadge2, IconMail, IconPalette, IconTags, IconWheat } from '@tabler/icons-react';
 import { APP_BUILD, APP_VERSION } from '../../config';
 import { ScreenPlaceholder } from '../../components/ScreenPlaceholder';
 import { SettingsLinkCard, type SettingsLink } from '../../components/SettingsLinkCard';
@@ -34,8 +34,7 @@ const SETTINGS_GROUPS: ReadonlyArray<{ id: string; title: string; links: readonl
     id: 'ordering',
     title: 'Ordering',
     links: [
-      { to: '/admin/more/ordering', title: 'Ordering rules', description: 'Pause orders, block days', Icon: IconCalendarOff },
-      { to: '/admin/more/pickup-delivery', title: 'Pickup and delivery', description: 'Pickup address, delivery area and fee', Icon: IconMapPin },
+      { to: '/admin/more/ordering', title: 'Ordering rules', description: 'Pause orders, block days, pickup and delivery', Icon: IconCalendarOff },
     ],
   },
   {

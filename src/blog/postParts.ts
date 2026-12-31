@@ -3,7 +3,7 @@
  * related posts, share links, the updated date and the short author bio. Plain functions, so the build and tests
  * share them.
  */
-import type { BlogIndex, PostSummary } from '../logic/blogContracts';
+import type { BlogIndex, PostSummary, PublicBlogAuthor } from '../logic/blogContracts';
 
 /** The recipe card's link name, for Jump to recipe (BLOG-24); no heading in the post's writing takes it. */
 export const RECIPE_CARD_ID = 'recipe';
@@ -100,12 +100,15 @@ export function shortBio(aboutText: string, limit = 220): string {
 
 /**
  * The About the author section's words and photo (BLOG-14): what the baker wrote in the blog admin, else the start of
- * the shop's Our story words and its photo. Blank text means there's no section.
+ * the shop's Our story words and its photo. A post with its own author shows only that author's words and photo, never
+ * someone else's (BLOG-AUTHORS-01). Blank text means there's no section.
  */
 export function postAuthor(
   author: BlogIndex['author'],
   shop: { aboutText: string; aboutImageUrl: string },
+  picked?: PublicBlogAuthor,
 ): { text: string; imageUrl: string } {
+  if (picked) return { text: picked.text, imageUrl: picked.imageUrl };
   const text = author.text.trim() || shortBio(shop.aboutText);
   return { text, imageUrl: text ? author.imageUrl || shop.aboutImageUrl : '' };
 }
