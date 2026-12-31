@@ -16,10 +16,11 @@ import {
 } from '../../src/logic/dropContracts';
 import type { ShopTheme } from '../../src/logic/contracts';
 import { dropDatesProblem, dropsOverlap, dropState, isDropSlug, withSlugs } from '../../src/logic/drops';
+import { DROP_DELIVERY_CHOICES } from '../../src/logic/delivery';
 import { pickupTimesProblem } from '../../src/logic/pickupTimes';
 import { photoUrlFor } from '../../src/logic/drive';
 import { heroIconsCell, heroIconsOf } from '../../src/logic/heroIcons';
-import { boolCell, dateCell, textCell, timeCell } from '../../src/logic/sheetCells';
+import { boolCell, centsToDollars, dateCell, intCell, moneyCell, textCell, timeCell } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
 import { readGoods } from './Goods';
 import { itemsByOrder, orderRow, paymentRow } from './Orders';
@@ -62,6 +63,13 @@ const dropRow = z.object({
   hide_farmstand: z.string().optional().transform((text) => boolCell.safeParse(text ?? '').data ?? false),
   pickup_from: z.string().default('').pipe(timeCell),
   pickup_until: z.string().default('').pipe(timeCell),
+  own_pickup_instructions: z.string().default('').pipe(boolCell),
+  pickup_instructions: z.string().default('').pipe(textCell),
+  delivery: z.string().default('').transform((text) => DROP_DELIVERY_CHOICES.find((choice) => choice === text.trim().toLowerCase()) ?? 'shop'),
+  delivery_fee: z.string().default('').pipe(moneyCell),
+  delivery_limit: z.string().default('').pipe(intCell),
+  delivery_from: z.string().default('').pipe(timeCell),
+  delivery_until: z.string().default('').pipe(timeCell),
   slug: z.string().optional().transform((text) => { const slug = (text ?? '').trim(); return isDropSlug(slug) ? slug : ''; }),
 });
 
@@ -102,9 +110,22 @@ export function readDrops(env: ShopEnv, action: string): Drop[] {
       slug: row.slug,
       pickupFrom: row.pickup_from ?? '',
       pickupUntil: row.pickup_until ?? '',
+      ownPickupInstructions: row.own_pickup_instructions,
+      pickupInstructions: row.pickup_instructions,
+      delivery: row.delivery,
+      deliveryFee: row.delivery_fee,
+      deliveryLimit: row.delivery_limit,
+      deliveryFrom: row.delivery_from ?? '',
+      deliveryUntil: row.delivery_until ?? '',
     }))
     .sort((a, b) => b.pickupDate.localeCompare(a.pickupDate));
   return withSlugs(drops);
+}
+
+/** A test drop is open only in test mode, then whatever its dates until it's ended or its pickup day passes (TEST-01). */
+export function dropOpen(drop: Drop, today: string, test: boolean): boolean {
+  if (drop.test === true) return test && !drop.ended && drop.pickupDate >= today;
+  return dropState(drop, today) === 'open';
 }
 
 /** The drops marked Test, whose test orders count toward their limits (TEST-01). */
@@ -207,6 +228,12 @@ export function saveDrop(payload: unknown, env: ShopEnv): DropsListData {
     const times = { pickupFrom: input.pickupFrom ?? existing?.pickupFrom ?? '', pickupUntil: input.pickupUntil ?? existing?.pickupUntil ?? '' };
     const timesProblem = pickupTimesProblem(times);
     if (timesProblem) throw new ShopError('BAD_REQUEST', timesProblem);
+    // The same goes for the pickup instructions and delivery choices (DELIVERY-01).
+    const deliveryTimes = { pickupFrom: input.deliveryFrom ?? existing?.deliveryFrom ?? '', pickupUntil: input.deliveryUntil ?? existing?.deliveryUntil ?? '' };
+    const deliveryProblem = pickupTimesProblem(deliveryTimes);
+    if (deliveryProblem) throw new ShopError('BAD_REQUEST', deliveryProblem.replace(/Pickup/g, 'Delivery'));
+    const deliveryFee = input.deliveryFee === undefined ? (existing?.deliveryFee ?? null) : input.deliveryFee;
+    const deliveryLimit = input.deliveryLimit === undefined ? (existing?.deliveryLimit ?? null) : input.deliveryLimit;
     addSelfAddedColumns(env, 'Drops');
     const slug = dropSlugFor(input, existing, drops);
     const now = env.now().toISOString();
@@ -229,6 +256,13 @@ export function saveDrop(payload: unknown, env: ShopEnv): DropsListData {
       slug,
       pickup_from: times.pickupFrom,
       pickup_until: times.pickupUntil,
+      own_pickup_instructions: input.ownPickupInstructions ?? existing?.ownPickupInstructions ?? false,
+      pickup_instructions: input.pickupInstructions ?? existing?.pickupInstructions ?? '',
+      delivery: input.delivery ?? existing?.delivery ?? 'shop',
+      delivery_fee: deliveryFee === null ? '' : centsToDollars(deliveryFee),
+      delivery_limit: deliveryLimit === null ? '' : deliveryLimit,
+      delivery_from: deliveryTimes.pickupFrom,
+      delivery_until: deliveryTimes.pickupUntil,
       updated_at: now,
     };
     if (existing) updateRow(env, 'Drops', 'drop_id', existing.dropId, values);

@@ -219,3 +219,78 @@ describe('daily reminders (P6-T02)', () => {
     expect(errorOf(handleRequest(JSON.stringify({ action: 'orders.markReminded', payload: { orderId: 'o3' } }), env))?.code).toBe('UNAUTHORIZED');
   });
 });
+
+describe('pickup place and thank-yous (DELIVERY-01)', () => {
+  const setting = (env: Awaited<ReturnType<typeof shop>>['env'], key: string, value: string) =>
+    env.tabs.updateCells('Settings', env.tabs.readRows('Settings').findIndex((row) => row.key === key), { value });
+
+  it('puts the address only in a paid customer’s pickup reminder', async () => {
+    const { env } = await shop();
+    setting(env, 'default_pickup_address', '1 Main St');
+    setting(env, 'pickup_instructions', 'Please knock.');
+    runReminders(env);
+    const holding = env.mailbox.filter((mail) => mail.body.includes('1 Main St'));
+    expect(holding.map((mail) => mail.subject)).toEqual(['Crumb & Co: Your order 2026-0001 is tomorrow']);
+    expect(holding[0]?.body).toContain('Please knock.');
+    expect(env.mailbox.length).toBeGreaterThan(1);
+  });
+
+  /** Order 1 was yesterday and is complete by this morning. */
+  async function finished() {
+    const signedIn = await shop();
+    const { env } = signedIn;
+    setting(env, 'thank_you_on', 'TRUE');
+    setting(env, 'venmo_handle', '@crumbs');
+    setting(env, 'default_pickup_address', '1 Main St');
+    env.tabs.updateCells('Orders', 0, { status: 'Complete', due_date: '2026-11-29' });
+    env.tabs.appendRows('OrderItems', [{ order_id: 'o1', line_no: '1', good_name: 'Sourdough', qty: '1' }]);
+    const thanks = () => env.mailbox.filter((mail) => mail.subject.includes('Thank you, Ada'));
+    return { ...signedIn, thanks };
+  }
+
+  it('thanks a customer once, with the review and tip links and never the address', async () => {
+    const { env, thanks } = await finished();
+    runReminders(env);
+    runReminders(env);
+    expect(thanks()).toHaveLength(1);
+    expect(thanks()[0]?.body).toContain('I hope you enjoyed Sourdough');
+    expect(thanks()[0]?.body).toContain(`${SITE}#/?review=1`);
+    expect(thanks()[0]?.body).toContain(`${SITE}#/i/${TOKEN}`);
+    expect(thanks()[0]?.body).not.toContain('1 Main St');
+    expect(cell(env, 'o1', 'thank_you_sent_at')).not.toBe('');
+  });
+
+  it.each<[string, Record<string, string>, Record<string, string>]>([
+    ['the switch is off', { thank_you_on: 'FALSE' }, {}],
+    ['the order is a test', {}, { is_test: 'TRUE' }],
+    ['the order is too old', {}, { due_date: '2026-11-26' }],
+    ['the order isn’t complete', {}, { status: 'Paid' }],
+    ['there’s no email', {}, { customer_email: '' }],
+  ])('sends none when %s', async (_name, settings, cells) => {
+    const { env, thanks } = await finished();
+    for (const [key, value] of Object.entries(settings)) setting(env, key, value);
+    env.tabs.updateCells('Orders', 0, cells);
+    runReminders(env);
+    expect(thanks()).toHaveLength(0);
+  });
+
+  it('leaves out the review button when reviews are off, and the tip without payment links', async () => {
+    const { env, thanks } = await finished();
+    setting(env, 'reviews_on', 'FALSE');
+    setting(env, 'venmo_handle', '');
+    runReminders(env);
+    expect(thanks()[0]?.body).not.toMatch(/review=1|tip/);
+  });
+
+  it('waits for tomorrow when few emails are left, without alerting the baker', async () => {
+    const { env, thanks } = await finished();
+    for (const at of [1, 2, 3, 4]) env.tabs.updateCells('Orders', at, { status: 'Canceled' });
+    env.mailQuota = 10;
+    expect(runReminders(env)).toMatchObject({ sent: 0, waiting: 0 });
+    expect(env.mailbox).toHaveLength(0);
+    env.clock.now = new Date('2026-12-01T15:00:00Z');
+    env.mailQuota = 100;
+    runReminders(env);
+    expect(thanks()).toHaveLength(1);
+  });
+});

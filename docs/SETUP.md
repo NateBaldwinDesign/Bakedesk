@@ -396,7 +396,7 @@ For other updates:
    Script 0.48.0 needs steps 1 and 4, then run `setup` once to add the **Gallery** and **Reviews** tabs. Then pick gallery photos under **Settings > Storefront content > Gallery**, and see customer reviews under **Settings > Reviews** (D-116).
    Script 0.49.0 needs only steps 1 and 4: **Settings > Storefront content > Top of your storefront** can show a map pin and your town, like Prescott Valley, AZ, under the buttons (D-118). Update the script before turning it on; an older script won't accept the save.
    Script 0.50.0 needs steps 1 and 4, then run `setup` once (it adds two Goods columns). New files go into a tidier Drive layout: **Goods** (a folder per good, with its recipe and a **Photos** folder), **Customer inspiration** (a folder per order), **Storefront** (logo, hero and Our story photos, with **Drops** and **Gallery** inside) and **Backups**. The main folder is called "BakeDesk - " and your shop name, and follows it when you change it (D-120). Your existing photos and recipes stay where they are and keep working; you can drag them into the new folders in Drive if you like. If you made the main folder yourself, BakeDesk can't rename it; rename it in Drive.
-   Script 0.51.0 needs steps 1 to 4: the new `appsscript.json` adds permission to manage your calendars, so run `authorize` and approve it. Then turn on **Settings > Google Calendar** to put confirmed orders and drops on your calendar (D-122). For delivery routes, set your **Pickup address** under **Settings > Storefront content**; routes start and end there.
+   Script 0.51.0 needs steps 1 to 4: the new `appsscript.json` adds permission to manage your calendars, so run `authorize` and approve it. Then turn on **Settings > Google Calendar** to put confirmed orders and drops on your calendar (D-122). For delivery routes, set your **Pickup address** under **Settings > Pickup and delivery**; routes start and end there.
    Script 0.52.0 needs steps 1 and 4, then run `setup` once: it adds the `admin_emails` row to your Settings tab, so a second Google account can sign in (see **Let a second person sign in** below). Up to 6 devices now stay signed in (D-124).
    Script 0.54.0 needs only steps 1 and 4: on **Goods**, tap **Select** to pick several goods and change them all at once (D-129).
    Script 0.55.0 needs only steps 1 and 4: your email and phone no longer go out with the storefront's public data (D-130). The website already hides them; this version stops sending them.
@@ -930,6 +930,19 @@ Sources: [Cloudflare full setup](https://developers.cloudflare.com/dns/zone-setu
 **Owner checks:** after the switch, check the storefront, a customer order link, baker sign-in and the Home Screen app in Safari, in light and dark mode. Reload a deep admin page (for example an order) and check it opens, not a "not found" page.
 
 Sources: [Cloudflare Pages limits](https://developers.cloudflare.com/pages/platform/limits/), [Cloudflare Pages custom domains](https://developers.cloudflare.com/pages/configuration/custom-domains/), [Direct Upload from CI](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/).
+
+### 🔧 Set up pickup and delivery (script 0.130.0, DELIVERY-01)
+1. In Terminal, in this repository, run `pbcopy < dist-script/shop.gs`. Paste it over the code in Apps Script and save.
+2. Choose `setup` in the function menu and click **Run**. It adds the new columns and settings, and takes your pickup address out of the public data.
+3. Click **Deploy > Manage deployments > Edit > New version > Deploy**. No new permission is needed.
+4. In the admin, open **Settings > Pickup and delivery**. Check your **Pickup address** and write your **Pickup instructions**. Only customers who have paid in full for pickup see them.
+5. Draw your **Delivery area**: start from a circle, then move its points. Use **Add “No delivery here”** to leave out places that are hard to reach. Draw a little past the last house you'd serve, and don't center it exactly on your home.
+6. Under **Test an address**, try one address inside, one outside and one in a “No delivery here” spot. **Do this before turning delivery on.** If every address says it can't be checked, leave delivery off; pickup still works.
+7. Set the **Delivery fee** and **Delivery limit**, read the **Delivery notes**, turn on **Offer delivery** and save. Each drop can use these or have its own.
+8. In **Goods**, turn on **Hand to customer in person** for anything that can't be left at a door. Arizona law asks for this with some foods, such as those with dairy or meat; ask the state health department which of yours count.
+9. Under **Settings > Emails**, open **Thank-you**, check the words, then turn on **Send the thank-you email** and save.
+
+**Having trouble?** An address the lookup doesn't know may be new, or missing its city or ZIP. The customer can still choose Pickup or message you. If the map is blank, the free map images may be down; your saved area still works.
 
 ### 🔧 Test drops and orders before customers see them (script 0.78.0)
 1. Paste the new shop script, run `setup` once (it adds the Test columns), then update the deployment (**Deploy > Manage deployments > Edit > New version**).

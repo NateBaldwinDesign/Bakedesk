@@ -337,12 +337,8 @@ describe('order.submit (P5-T01 part 3)', () => {
     expect(submit({ lines: [{ goodId: 'nope', qty: 1, note: '' }] })).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
   });
 
-  it('checks delivery, terms and the order-form questions', async () => {
+  it('checks terms and the order-form questions', async () => {
     const { env, submit, ok, orders } = await shop();
-    expect(submit({ fulfillment: 'delivery', address: '1 Main St' })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST', message: expect.stringContaining('pickup') } });
-    setSetting(env, 'delivery_on', 'TRUE');
-    expect(submit({ fulfillment: 'delivery' })).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST', message: expect.stringContaining('address') } });
-
     setSetting(env, 'terms_required', 'TRUE');
     expect(submit()).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST', message: expect.stringContaining('terms') } });
 
@@ -355,11 +351,8 @@ describe('order.submit (P5-T01 part 3)', () => {
 
     ok({
       termsAccepted: true,
-      fulfillment: 'delivery',
-      address: '1 Main St',
       answers: [{ questionId: 'q1', value: 'Morning' }, { questionId: 'q2', value: '' }, { questionId: 'zz', value: 'ignored' }],
     });
-    expect(orders()[0]).toMatchObject({ fulfillment: 'delivery', address: '1 Main St' });
     expect(JSON.parse(orders()[0]?.answers_json ?? '')).toEqual([{ label: 'Pickup time', value: 'Morning' }]);
   });
 
@@ -388,7 +381,7 @@ describe('order.submit (P5-T01 part 3)', () => {
 });
 
 describe('storefront.get ordering details (P5-T01 part 3)', () => {
-  it('sends the rules, booked days, questions and pickup details the form needs', async () => {
+  it('sends the rules, booked days and questions the form needs, never the private pickup address', async () => {
     const { env, ok } = await shop();
     setSetting(env, 'default_pickup_address', '12 Oak Lane');
     setSetting(env, 'terms_text', 'No refunds.');
@@ -404,7 +397,7 @@ describe('storefront.get ordering details (P5-T01 part 3)', () => {
       rules: { paused: false, leadTimeDays: 3, maxOrdersPerDay: 5, bookingHorizonMonths: 3, blockedDates: [] },
       booked: [{ date: '2026-12-05', orders: 1, goods: { g4: 1 } }],
       questions: [{ questionId: 'q1', label: 'Pickup time', type: 'choice', options: ['Morning', 'Noon'], required: true, scope: 'all', scopeIds: [] }],
-      pickupAddress: '12 Oak Lane',
+      pickupAddress: '',
       deliveryOn: false,
       requestsOn: true,
       termsText: 'No refunds.',

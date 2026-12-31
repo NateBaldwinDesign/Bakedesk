@@ -124,6 +124,16 @@ describe('GoodsScreen', () => {
     }));
   });
 
+  it('marks a good to hand over in person (DELIVERY-01)', async () => {
+    const shop = stubShop({ 'goods.list': ok(data([good()])), 'goods.save': ok({ ...data([good({ handToCustomer: true })]), goodId: 'g1' }) });
+    renderAt('/admin/good?id=g1');
+    const toggle = await screen.findByRole('switch', { name: /^Hand to customer in person/ });
+    expect(toggle).not.toBeChecked();
+    await userEvent.click(toggle);
+    await userEvent.click(screen.getByRole('button', { name: 'Save good' }));
+    await waitFor(() => expect(sentRequests(shop).find((request) => request.action === 'goods.save')?.payload).toMatchObject({ good: { handToCustomer: true } }));
+  });
+
   it.each(['light', 'dark'] as const)('shows or hides Featured items and Menu on the storefront from the Goods list in %s mode (VIS-01)', async (colorScheme) => {
     const shop = stubShop({
       'goods.list': ok(twoGoods),

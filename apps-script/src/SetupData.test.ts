@@ -22,6 +22,7 @@ describe('admin actions (P2-T03)', () => {
     expect(PUBLIC_ACTION_NAMES.sort()).toEqual([
       'auth.login',
       'auth.pairRedeem',
+      'delivery.check',
       'invoice.cancel',
       'invoice.get',
       'invoice.markSent',

@@ -191,3 +191,30 @@ describe('settings.save', () => {
     expect(env.tabs.readRows('Settings').find((row) => row.key === 'tagline')).toMatchObject({ value: 'Back again', public: 'TRUE' });
   });
 });
+
+describe('delivery, pickup and thank-you settings (DELIVERY-01)', () => {
+  const area = JSON.stringify({ areas: [[{ lat: 34, lng: -112 }, { lat: 34, lng: -111 }, { lat: 35, lng: -112 }]], holes: [] });
+
+  it('tidies good values and refuses bad ones, saving nothing', async () => {
+    const { env, call } = await signedInShop();
+    const saved = (key: string) => env.tabs.readRows('Settings').find((row) => row.key === key)?.value;
+    expect(call('settings.save', { values: { delivery_fee: '5', delivery_limit: '4', delivery_area_json: area, delivery_on: 'TRUE' } }).ok).toBe(true);
+    expect([saved('delivery_fee'), saved('delivery_limit'), saved('delivery_on')]).toEqual(['5.00', '4', 'TRUE']);
+    for (const values of [
+      { delivery_fee: '-1' }, { delivery_fee: '5.555' }, { delivery_fee: '9999' }, { delivery_limit: '0' }, { delivery_area_json: 'nope' },
+      { delivery_notes_json: '[{"text":""}]' }, { pickup_instructions: 'x'.repeat(501) }, { thank_you_message: 'Hi {nobody}' }, { thank_you_subject: '' },
+    ]) {
+      expect(call('settings.save', { values }), JSON.stringify(values)).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    }
+    expect(saved('delivery_fee')).toBe('5.00');
+  });
+
+  it('won’t turn delivery on without an area, or take away the area while it’s on', async () => {
+    const { call } = await signedInShop();
+    const noArea = { ok: false, error: { message: expect.stringContaining('Draw your delivery area') } };
+    expect(call('settings.save', { values: { delivery_on: 'TRUE' } })).toMatchObject(noArea);
+    expect(call('settings.save', { values: { delivery_on: 'TRUE', delivery_area_json: area } }).ok).toBe(true);
+    expect(call('settings.save', { values: { delivery_area_json: '' } })).toMatchObject(noArea);
+    expect(call('settings.save', { values: { delivery_area_json: '', delivery_on: 'FALSE' } }).ok).toBe(true);
+  });
+});

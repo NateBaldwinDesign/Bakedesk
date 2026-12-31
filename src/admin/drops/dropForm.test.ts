@@ -21,6 +21,21 @@ describe('drop form (BK-02)', () => {
     expect(dropFormValues(drop).items).toEqual([{ goodId: 'g1', minQty: '', maxQty: '3', qty: '', featured: false }]);
   });
 
+  it('uses the shop’s pickup instructions and delivery until the drop has its own (DELIVERY-01)', () => {
+    const values = { ...newDropValues('2026-11-30'), name: 'Pies', items: [{ goodId: 'g1', minQty: '', maxQty: '', qty: '', featured: false }] };
+    expect(dropPayload('', values, false)).toMatchObject({ ownPickupInstructions: false, delivery: 'shop', deliveryFee: null, deliveryLimit: null });
+    const own = { ...values, ownPickupInstructions: true, delivery: 'offer' as const, deliveryFee: 0, deliveryLimit: 6, deliveryFrom: '15:00', deliveryUntil: '17:00' };
+    // $0 is free delivery, not "use the shop's fee", and blank instructions of its own mean none.
+    const payload = dropPayload('d1', own, false);
+    expect(payload).toMatchObject({ ownPickupInstructions: true, pickupInstructions: '', delivery: 'offer', deliveryFee: 0, deliveryLimit: 6, deliveryFrom: '15:00', deliveryUntil: '17:00' });
+    expect(dropPayload('d1', { ...own, deliveryFee: '4.35' }, false).deliveryFee).toBe(435);
+    expect(dropFormValues({ ...payload, deliveryFee: 435, goods: [], photoUrl: '', colors: null } as unknown as Parameters<typeof dropFormValues>[0])).toMatchObject({ deliveryFee: 4.35, deliveryLimit: 6, ownPickupInstructions: true });
+    expect(dropFormProblem(own)).toBeNull();
+    expect(dropFormProblem({ ...own, deliveryUntil: '14:00' })).toBe('“Delivery until” has to be later than “Delivery from”.');
+    expect(dropFormProblem({ ...own, deliveryLimit: 0 })).toMatch(/delivery limit/);
+    expect(dropFormProblem({ ...own, deliveryFee: 501 })).toMatch(/delivery fee/);
+  });
+
   it('explains what to fix before saving', () => {
     const values = newDropValues('2026-11-30');
     expect(dropFormProblem(values)).toBe('Give the drop a name.');

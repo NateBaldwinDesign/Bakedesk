@@ -31,6 +31,7 @@ import { formatCents } from '../../components/formatMoney';
 import { shortDate } from '../../components/dates/formatDate';
 import type { DropsListData } from '../../logic/dropContracts';
 import { PAYMENT_METHOD_LABELS, PAYMENT_METHODS, type EditorData, type OrderDetail } from '../../logic/orderContracts';
+import { DELIVERY_LIMITS } from '../../logic/delivery';
 import { questionsFor } from '../../logic/questions';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useAdminContext } from '../shell/AdminShell';
@@ -61,6 +62,7 @@ import {
   pricedByHand,
   stockGoods,
   toPayload,
+  usualDeliveryFee,
   type OrderFormValues,
 } from './orderForm';
 import { emailNote, ordersKey, saveOrder, siteUrl, useEditorData, useOrder } from './ordersApi';
@@ -646,9 +648,38 @@ function OrderForm({ shopId, editor, order, drops, fromDrop = '' }: OrderFormPro
                 { value: 'delivery', label: 'Delivery' },
               ]}
               {...form.getInputProps('fulfillment')}
+              onChange={(value) =>
+                form.setValues(
+                  value === 'delivery'
+                    ? { fulfillment: 'delivery', deliveryFee: form.values.deliveryFee === '' ? usualDeliveryFee(editor, form.values.dropId) : form.values.deliveryFee }
+                    : { fulfillment: 'pickup' },
+                )
+              }
             />
             {form.values.fulfillment === 'delivery' && (
-              <Textarea label="Delivery address" autosize minRows={2} maxLength={300} {...form.getInputProps('address')} />
+              <>
+                <Textarea
+                  label="Delivery address"
+                  description="This isn’t checked against your delivery area or daily limit."
+                  autosize
+                  minRows={2}
+                  maxLength={300}
+                  {...form.getInputProps('address')}
+                />
+                {editor.deliveryFees && (
+                  <NumberInput
+                    label="Delivery fee"
+                    description="Leave blank for no fee."
+                    prefix="$"
+                    decimalScale={2}
+                    min={0}
+                    max={DELIVERY_LIMITS.fee / 100}
+                    allowNegative={false}
+                    inputMode="decimal"
+                    {...form.getInputProps('deliveryFee')}
+                  />
+                )}
+              </>
             )}
           </Section>
 

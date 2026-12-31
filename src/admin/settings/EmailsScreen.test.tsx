@@ -7,6 +7,7 @@ import { renderWithProviders } from '../../../tests/renderWithProviders';
 import { fail, ok, sentRequests, SESSION_TOKEN, stubShop } from '../../../tests/fakeShop';
 import type { SettingsData } from '../../logic/contracts';
 import { buildShopTheme, DEFAULT_ACCENT } from '../../logic/theme';
+import { DEFAULT_THANK_YOU } from '../../logic/thankYouTemplate';
 import { saveSessionToken } from '../auth/session';
 import { saveQueue } from '../sync/saveQueue';
 import { EmailsScreen } from './EmailsScreen';
@@ -44,6 +45,7 @@ afterEach(() => {
   saveQueue.clear(SHOP);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  window.dispatchEvent(new Event('online'));
 });
 
 describe('EmailsScreen (EM-01)', () => {
@@ -228,5 +230,37 @@ describe('EmailsScreen (EM-01)', () => {
     expect(sentRequests(shop).some((r) => r.action === 'settings.save')).toBe(false);
     act(() => void window.dispatchEvent(new Event('offline')));
     expect(screen.getByRole('button', { name: 'Send me a test email' })).toBeDisabled();
+  });
+});
+
+describe('Thank-you email (DELIVERY-01)', () => {
+  it.each(['light', 'dark'] as const)('is off at first, and previews and saves the baker’s own words in %s mode', async (colorScheme) => {
+    const shop = stubShop({ 'settings.get': ok(settings()), 'settings.save': ok(settings()) });
+    renderScreen({ colorScheme, accent: '#2255aa' });
+    const on = await screen.findByRole('switch', { name: 'Send the thank-you email' });
+    expect(on).not.toBeChecked();
+    await userEvent.click(screen.getByText('Thank-you'));
+    expect(previewHtml()).toContain('Leave a review');
+    const message = screen.getByRole('textbox', { name: 'Message' });
+    await userEvent.clear(message);
+    await userEvent.type(message, 'Hi ');
+    await userEvent.click(screen.getByRole('button', { name: 'Add first name' }));
+    expect(message).toHaveValue('Hi {customerFirstName}');
+    await userEvent.click(on);
+    await userEvent.click(screen.getByRole('button', { name: 'Save emails' }));
+    await waitFor(() => expect(payloadOf(shop, 'settings.save')).toMatchObject({ values: { thank_you_on: 'TRUE', thank_you_message: 'Hi {customerFirstName}' } }));
+  });
+
+  it('stops an unknown fill-in, and can go back to the original wording', async () => {
+    const shop = stubShop({ 'settings.get': ok(settings()) });
+    renderScreen();
+    const message = await screen.findByRole('textbox', { name: 'Message' });
+    await userEvent.clear(message);
+    await userEvent.type(message, 'Hi {{nobody}');
+    await userEvent.click(screen.getByRole('button', { name: 'Save emails' }));
+    expect(await screen.findByText(/\{nobody\}/, { selector: 'p' })).toBeInTheDocument();
+    expect(payloadOf(shop, 'settings.save')).toBeUndefined();
+    await userEvent.click(screen.getByRole('button', { name: 'Use the original wording' }));
+    expect(message).toHaveValue(DEFAULT_THANK_YOU.message);
   });
 });

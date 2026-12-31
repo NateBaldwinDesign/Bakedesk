@@ -6,16 +6,17 @@
 import { completesToday } from '../../src/logic/autoComplete';
 import { boolCell } from '../../src/logic/sheetCells';
 import { ordersMarkRemindedPayload, type OrdersMarkRemindedData } from '../../src/logic/orderContracts';
-import { pickupReadyDue, remindersDue, type ReminderKind, type ReminderSwitches } from '../../src/logic/reminders';
+import { pickupReadyDue, remindersDue, thankYouDue, type ReminderKind, type ReminderSwitches } from '../../src/logic/reminders';
 import { balanceDue } from '../../src/logic/totals';
 import { paymentStatus } from '../../src/logic/payments';
 import { alertOwner } from './Alerts';
 import type { Drop } from '../../src/logic/dropContracts';
 import type { ShopEnv } from './Env';
-import { isDelivery, pickupTimesFor } from './DropEmails';
+import { handOverGoods, isDelivery, needsHandOver, pickupPlaceFor, pickupTimesFor } from './OrderPlace';
 import { readDrops } from './Drops';
-import { dropOrderEmail, emailCustomer, emailLook, hasEmailAddress, orderLink, reminderEmail, type EmailLook } from './Notify';
-import { findOrder, overdueOrder, verifiedOrders, type OrderRow } from './Orders';
+import { dropOrderEmail, emailCustomer, emailLook, hasEmailAddress, orderLink, reminderEmail, reviewLink, thankYouEmail, thankYouWords, type EmailLook } from './Notify';
+import { hasTipLinks, refreshInvoiceCopy } from './Invoice';
+import { findOrder, itemsByOrder, overdueOrder, verifiedOrders, type OrderRow } from './Orders';
 import { paidSoFar, writeOrder } from './Payments';
 import { shopToday } from './Schedule';
 import { readSettings } from './Settings';
@@ -69,7 +70,8 @@ export interface ReminderRun {
 
 /** Only verified, fully paid past orders become Complete. Returns how many changed. */
 export function runAutoComplete(env: ShopEnv): number {
-  return env.withLock((): number => {
+  const changed: string[] = [];
+  env.withLock(() => {
     const today = shopToday(env, readSettings(env));
     const numbers: string[] = [];
     for (const row of verifiedOrders(env).rows) {
@@ -77,13 +79,16 @@ export function runAutoComplete(env: ShopEnv): number {
       if (!completesToday({ status: row.status, dueDate: row.due_date, total: row.total, amountPaid: row.amount_paid ?? 0 }, today)) continue;
       writeOrder(env, row, 'Complete');
       numbers.push(row.order_number);
+      changed.push(row.order_id);
     }
     if (numbers.length > 0) {
       const what = numbers.length === 1 ? '1 past order' : `${numbers.length} past orders`;
       logLine(env, 'info', 'dailyReminders', `Marked ${what} complete: ${numbers.join(', ')}.`);
     }
-    return numbers.length;
   });
+  // The order page stops showing the pickup address once the order is complete (DELIVERY-01).
+  for (const orderId of changed) refreshInvoiceCopy(env, orderId);
+  return changed.length;
 }
 
 /** Each drop by its ID, for its pickup times (DROP-PICKUP-01). A Sheet without the Drops tab has none. */
@@ -96,6 +101,8 @@ function sendPickupReady(env: ShopEnv, look: EmailLook, settings: Record<string,
   const site = (settings.site_url ?? '').trim();
   const today = shopToday(env, settings);
   const switches = reminderSwitches(settings);
+  const items = itemsByOrder(env);
+  const handOver = handOverGoods(env, 'dailyReminders');
   for (const row of verifiedOrders(env).rows) {
     if (row.is_test || !hasEmail(row)) continue;
     const facts = { status: row.status, dueDate: row.due_date, balanceDue: balanceDue(row.total, row.amount_paid ?? 0), dropId: row.drop_id, readySentAt: row.pickup_ready_sent_at };
@@ -111,6 +118,8 @@ function sendPickupReady(env: ShopEnv, look: EmailLook, settings: Record<string,
       today,
       delivery: isDelivery(row),
       ...pickupTimesFor(row, drops.get(row.drop_id)),
+      pickupPlace: pickupPlaceFor(settings, row, row.status, drops.get(row.drop_id)),
+      handOver: needsHandOver(row, items, handOver),
       message: '',
       link: site && row.invoice_token ? orderLink(site, row.invoice_token) : '',
     });
@@ -123,6 +132,35 @@ function sendPickupReady(env: ShopEnv, look: EmailLook, settings: Record<string,
   return run;
 }
 
+/**
+ * The thank-you after a completed order, once each (DELIVERY-01). One that doesn't fit today's emails goes tomorrow, so
+ * the baker isn't alerted. Call inside the lock.
+ */
+function sendThankYous(env: ShopEnv, look: EmailLook, settings: Record<string, string>): number {
+  if (boolCell.safeParse(settings.thank_you_on ?? '').data !== true) return 0;
+  const today = shopToday(env, settings);
+  const site = (settings.site_url ?? '').trim();
+  const reviewsOn = switchOn(settings.reviews_on);
+  const items = itemsByOrder(env);
+  let sent = 0;
+  for (const row of verifiedOrders(env).rows) {
+    if (row.is_test || !hasEmail(row)) continue;
+    if (!thankYouDue({ status: row.status, dueDate: row.due_date, sentAt: row.thank_you_sent_at }, today, true)) continue;
+    if (env.mail.remainingQuota() <= EMAIL_RESERVE) break;
+    const content = thankYouEmail(look, thankYouWords(settings), {
+      customerName: row.customer_name,
+      items: (items.get(row.order_id) ?? []).filter((item) => !(item.addon_for ?? 0)).map((item) => item.good_name),
+      reviewLink: site && reviewsOn ? reviewLink(site) : '',
+      tipLink: site && row.invoice_token && hasTipLinks(settings) ? orderLink(site, row.invoice_token) : '',
+    });
+    addSelfAddedColumns(env, 'Orders');
+    if (emailCustomer(env, row.customer_email, look, content, `the thank-you for order ${row.order_number}`) !== 'sent') continue;
+    updateRow(env, 'Orders', 'order_id', row.order_id, { thank_you_sent_at: env.now().toISOString() });
+    sent += 1;
+  }
+  return sent;
+}
+
 /** Run by the daily trigger at 8 am: emails every reminder due today and today's "ready for pickup" notes, once. */
 export function runReminders(env: ShopEnv): ReminderRun {
   const look = emailLook(env, readSettings(env));
@@ -133,6 +171,8 @@ export function runReminders(env: ShopEnv): ReminderRun {
     // Pickup is today, so these go first when few emails are left.
     const run = sendPickupReady(env, look, settings, drops);
     readyWaiting = run.waiting;
+    const items = itemsByOrder(env);
+    const handOver = handOverGoods(env, 'dailyReminders');
     const site = (settings.site_url ?? '').trim();
     for (const row of verifiedOrders(env).rows) {
       if (!hasEmail(row)) continue;
@@ -150,6 +190,9 @@ export function runReminders(env: ShopEnv): ReminderRun {
         paymentDueDate: row.payment_due_date,
         delivery: isDelivery(row),
         ...pickupTimesFor(row, drops.get(row.drop_id)),
+        ...(kinds.includes('pickup')
+          ? { pickupPlace: pickupPlaceFor(settings, row, row.status, drops.get(row.drop_id)), handOver: needsHandOver(row, items, handOver) }
+          : {}),
         pickup: kinds.includes('pickup'),
         balance: kinds.includes('balance') ? balance : null,
         link: site && row.invoice_token ? orderLink(site, row.invoice_token) : '',
@@ -158,6 +201,8 @@ export function runReminders(env: ShopEnv): ReminderRun {
       updateRow(env, 'Orders', 'order_id', row.order_id, stamps(kinds, env.now().toISOString()));
       run.sent += 1;
     }
+    // Last, so a thank-you never takes the place of an email a customer needs.
+    run.sent += sendThankYous(env, look, settings);
     return run;
   });
   if (result.waiting > 0) alertOwner(env, { kind: 'remindersWaiting', count: result.waiting, pickupToday: readyWaiting });

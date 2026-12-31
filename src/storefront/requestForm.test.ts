@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Ordering, PublicGood } from '../logic/storefrontContracts';
-import { askedQuestions, calendarFile, dayProblem, customizationAllowed, dropStartValues, EMPTY_VALUES, REQUEST_STEPS, requestPayload, stepProblem, stepsFor, type RequestValues } from './requestForm';
+import { askedQuestions, calendarFile, checkoutDelivery, checkoutNotes, dayProblem, customizationAllowed, dropStartValues, EMPTY_VALUES, REQUEST_STEPS, requestPayload, stepProblem, stepsFor, type CheckoutDelivery, type RequestValues } from './requestForm';
 
 const ordering: Ordering = {
   today: '2026-11-30',
@@ -95,7 +95,10 @@ describe('dayProblem', () => {
 const values: RequestValues = {
   dueDate: '2026-12-05',
   fulfillment: 'pickup',
-  address: '1 Main St',
+  address: '1 Main St, Mesa, AZ 85201',
+  addressParts: { street: '1 Main St', city: 'Mesa', state: 'AZ', zip: '85201' },
+  outsideAddress: '',
+  deliveryNotesAccepted: true,
   answers: { q1: 'Morning', q2: '' },
   notes: ' Thanks ',
   name: ' Ada ',
@@ -121,7 +124,9 @@ describe('requestPayload', () => {
       website: '',
       elapsedMs: 12_345,
     });
-    expect(requestPayload({ ...values, fulfillment: 'delivery' }, [], 0, false).address).toBe('1 Main St');
+    expect(requestPayload({ ...values, fulfillment: 'delivery' }, [], 0, false, undefined, 800)).toMatchObject({
+      address: '1 Main St, Mesa, AZ 85201', deliveryFee: 800, deliveryNotesAccepted: true,
+    });
   });
 
   it('sends the add-ons chosen on each line (ADDON-01)', () => {
@@ -165,7 +170,8 @@ describe('calendarFile', () => {
 
 describe('stepProblem', () => {
   const blank: RequestValues = {
-    dueDate: null, fulfillment: 'pickup', address: '', answers: {}, notes: '',
+    dueDate: null, fulfillment: 'pickup', address: '', addressParts: { street: '', city: '', state: '', zip: '' }, outsideAddress: '',
+    deliveryNotesAccepted: false, answers: {}, notes: '',
     name: '', email: '', phone: '', termsAccepted: false, photos: [], website: '',
   };
   const asked: Ordering = {
@@ -181,9 +187,35 @@ describe('stepProblem', () => {
     expect(stepProblem('day', { ...blank, dueDate: '2026-12-02' }, asked, goods, cart)).toBeNull();
   });
 
-  it('needs an address for delivery', () => {
-    expect(stepProblem('handoff', { ...blank, fulfillment: 'delivery', address: ' ' }, asked, goods, cart)).toBe('Add the delivery address.');
-    expect(stepProblem('handoff', blank, asked, goods, cart)).toBeNull();
+  const offer: CheckoutDelivery = { fee: 800, full: false, from: '', until: '' };
+  const checked: RequestValues = { ...blank, fulfillment: 'delivery', address: values.address, addressParts: values.addressParts };
+
+  it('needs a checked address for delivery, and a new check once it changes (DELIVERY-01)', () => {
+    expect(stepProblem('handoff', blank, asked, goods, cart, offer)).toBeNull();
+    expect(stepProblem('handoff', { ...checked, address: '' }, asked, goods, cart, offer)).toMatch(/Check your address first/);
+    expect(stepProblem('handoff', checked, asked, goods, cart, offer)).toBeNull();
+    expect(stepProblem('handoff', { ...checked, addressParts: { ...checked.addressParts, street: '2 Main St' } }, asked, goods, cart, offer)).toMatch(/Check your address first/);
+  });
+
+  it('stops delivery that is full or gone', () => {
+    expect(stepProblem('handoff', checked, asked, goods, cart, { ...offer, full: true })).toMatch(/Delivery is full/);
+    expect(stepProblem('handoff', checked, asked, goods, cart, null)).toMatch(/isn’t available right now/);
+    const full: Ordering = { ...asked, deliveryFullDates: ['2026-12-02'] };
+    expect(stepProblem('day', { ...checked, dueDate: '2026-12-02' }, full, goods, cart, offer)).toMatch(/Delivery is full that day/);
+    expect(stepProblem('day', { ...blank, dueDate: '2026-12-02' }, full, goods, cart, offer)).toBeNull();
+  });
+
+  it('needs the delivery notes ticked before sending, unless there are none', () => {
+    expect(stepProblem('review', checked, asked, goods, cart, offer)).toBe('Please read and tick the delivery notes.');
+    expect(stepProblem('review', { ...checked, deliveryNotesAccepted: true }, asked, goods, cart, offer)).toBeNull();
+    expect(stepProblem('review', checked, { ...asked, deliveryNotes: [] }, goods, cart, offer)).toBeNull();
+    expect(stepProblem('review', blank, asked, goods, cart, offer)).toBeNull();
+  });
+
+  it('adds the hand-over note only for a good that needs it', () => {
+    const cake = good({ goodId: 'cake', handToCustomer: true });
+    expect(checkoutNotes({ ...asked, deliveryNotes: [] }, [...goods, cake], [item('cake')])).toHaveLength(1);
+    expect(checkoutNotes({ ...asked, deliveryNotes: [] }, [...goods, cake], cart)).toEqual([]);
   });
 
   it('needs every required answer', () => {
@@ -227,6 +259,19 @@ describe('drop orders (BK-02)', () => {
   it('skips the details step when no good in the cart allows customization (SF-CHECKOUT-01)', () => {
     expect(stepsFor(drop, false)).toEqual(['contact', 'review']);
     expect(stepsFor(null, false)).toEqual(['day', 'handoff', 'contact', 'review']);
+  });
+
+  it('asks pickup or delivery first when there is delivery (DELIVERY-01)', () => {
+    expect(stepsFor(drop, true, true)).toEqual(['handoff', 'details', 'contact', 'review']);
+    expect(stepsFor(null, false, true)).toEqual(['handoff', 'day', 'contact', 'review']);
+  });
+
+  it('uses the drop’s own delivery, not the shop’s, and none from an older script', () => {
+    const on: Ordering = { ...ordering, deliveryOn: true, deliveryFee: 500 };
+    expect(checkoutDelivery(on, null)).toEqual({ fee: 500, full: false, from: '', until: '' });
+    expect(checkoutDelivery(on, drop)).toBeNull();
+    expect(checkoutDelivery(ordering, { ...drop, delivery: { fee: 0, full: true, from: '14:00', until: '' } })).toMatchObject({ fee: 0, full: true });
+    expect(checkoutDelivery({ ...ordering, deliveryOn: true }, null)).toBeNull();
   });
 
   it('starts on the drop’s pickup day, for pickup', () => {

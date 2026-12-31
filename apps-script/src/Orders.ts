@@ -1,4 +1,5 @@
 /** `orders.list` and `orders.get`: the admin Orders list and order detail (plan Sections 6 and 8). */
+import { handOverGoods, isDelivery, needsHandOver } from './OrderPlace';
 import { z } from 'zod';
 import type { CalendarOrder } from '../../src/logic/calendar';
 import { DRIVE_FILE_ID, drivePhotoUrl } from '../../src/logic/drive';
@@ -65,6 +66,10 @@ export const orderRow = z.object({
   payment_reminded_at: z.string().default(''),
   payment_overdue_alerted_at: z.string().default(''),
   pickup_ready_sent_at: z.string().default(''),
+  /** The delivery fee that was charged; it's also in the order's tax and fees (DELIVERY-01). */
+  delivery_fee: z.string().default('').pipe(moneyCell),
+  delivery_notes_accepted_at: z.string().default(''),
+  thank_you_sent_at: z.string().default(''),
   drop_id: textCell,
   // Optional so orders still read before setup adds the column (TEST-01).
   is_test: z.string().optional().transform((text) => boolCell.safeParse(text ?? '').data ?? false),
@@ -289,6 +294,8 @@ export function getOrder(payload: unknown, env: ShopEnv): OrderDetail {
     needsReminder: textReminders(env, { ...row, amount_paid: amountPaid, status: paymentStatus(row.status, row.total, amountPaid) }, readSettings(env)),
     isTest: row.is_test,
     dropId: row.drop_id,
+    deliveryFee: row.delivery_fee,
+    handOver: isDelivery(row) && needsHandOver(row, new Map([[orderId, lines]]), handOverGoods(env, 'orders.get')),
   };
 }
 

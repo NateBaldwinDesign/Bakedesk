@@ -19,6 +19,7 @@ import { paymentOverdue } from '../../src/logic/paymentDeadline';
 import { centsToDollars, type CellValue } from '../../src/logic/sheetCells';
 import { ShopError, type ShopEnv } from './Env';
 import { emailCustomer, orderEmailLook, invoiceEmail, orderLink, paymentEmail, paymentNotReceivedEmail } from './Notify';
+import { dropOf, isDelivery, pickupPlaceFor, pickupTimesFor } from './OrderPlace';
 import { findOrder, paymentRow, type OrderRow } from './Orders';
 import { shopToday } from './Schedule';
 import { changeTotalStock, heldQty } from './Stock';
@@ -94,7 +95,9 @@ export function addPayment(payload: unknown, env: ShopEnv): OrdersAddPaymentData
     logLine(env, 'info', 'orders.addPayment', `Recorded ${formatDollars(input.amount)} by ${input.method} for order ${order.order_number}.`);
     if (!input.email) return { saved: true, status, warnings, email: 'off' };
     const paid = before + input.amount;
-    const look = orderEmailLook(env, readSettings(env), order);
+    const settings = readSettings(env);
+    const drop = dropOf(env, order, 'orders.addPayment');
+    const look = orderEmailLook(env, settings, order);
     const content = paymentEmail(look, {
       customerName: order.customer_name,
       orderNumber: order.order_number,
@@ -103,6 +106,10 @@ export function addPayment(payload: unknown, env: ShopEnv): OrdersAddPaymentData
       balance: order.total === null ? null : order.total - paid,
       link: orderLink(input.siteUrl, token),
       note: input.note,
+      dueDate: order.due_date,
+      delivery: isDelivery(order),
+      ...pickupTimesFor(order, drop),
+      pickupPlace: pickupPlaceFor(settings, order, status, drop),
     });
     const email = emailCustomer(env, order.customer_email, look, content, `a payment receipt for order ${order.order_number}`);
     return { saved: true, status, warnings, email };

@@ -5,6 +5,7 @@ import { Alert, Button, List, Skeleton, Stack, Text, Title } from '@mantine/core
 import { ApiError, friendlyError } from '../../api/client';
 import { useOnline } from '../../components/OfflineBanner';
 import { clockTime } from '../../components/dates/formatDate';
+import { HAND_OVER_REMINDER } from '../../logic/delivery';
 import type { RouteData } from '../../logic/routeContracts';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { useRoute } from './scheduleApi';
@@ -19,7 +20,7 @@ const errorText = (error: unknown) =>
 /** Plain words about how the route was put together. */
 export function routeNote(route: RouteData): string | null {
   if (route.stops.length === 0) return 'No confirmed deliveries this day.';
-  if (!route.home) return 'Add a pickup address in Settings › Storefront content so routes start and end at your kitchen. Stops are in time order.';
+  if (!route.home) return 'Add a pickup address in Pickup and delivery so routes start and end at your kitchen. Stops are in time order.';
   if (route.stops.length > 1 && !route.sorted) return 'Couldn’t work out the shortest route, so stops are in time order.';
   return null;
 }
@@ -67,6 +68,7 @@ function RouteStops({ route }: { route: RouteData }) {
               <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
                 {stop.address || 'No address on this order'}
               </Text>
+              {stop.handOver && <Text size="sm">{HAND_OVER_REMINDER}</Text>}
             </List.Item>
           ))}
         </List>

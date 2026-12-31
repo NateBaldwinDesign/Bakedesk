@@ -1,0 +1,59 @@
+.map {
+  position: relative;
+  /* Keeps the map's own layers under the app's bars and sheets. */
+  isolation: isolate;
+  height: 24rem;
+  border-radius: var(--mantine-radius-md);
+  overflow: hidden;
+}
+
+:global(:where(:root[data-mantine-color-scheme='dark'])) .tiles {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9);
+}
+
+.area,
+.hole {
+  stroke: var(--bd-color-accent);
+  fill: var(--bd-color-accent);
+  stroke-width: 3px;
+  fill-opacity: 0.2;
+}
+
+.hole {
+  stroke: var(--mantine-color-error);
+  fill: var(--mantine-color-error);
+  stroke-dasharray: 8 6;
+  fill-opacity: 0.35;
+}
+
+.chosen {
+  stroke-width: 5px;
+}
+
+/* The corner looks small but has a 44 px touch area. */
+.corner {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+}
+
+.corner::after {
+  content: '';
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--bd-color-surface-background);
+  border: 3px solid var(--bd-color-text);
+}
+
+.cornerChosen::after {
+  width: 22px;
+  height: 22px;
+  background: var(--bd-color-accent);
+}
+
+.tested::after {
+  border-radius: 0;
+  transform: rotate(45deg);
+}

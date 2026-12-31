@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seed } from '../../tests/seed';
 import type { Adjustment, Good } from './model';
-import { balanceDue, orderTotals, percentOf, unitPrice } from './totals';
+import { balanceDue, deliveryAdjustment, orderTotals, percentOf, unitPrice, withoutDeliveryFee } from './totals';
 
 const good = (id: string): Good => {
   const found = seed.goods.find((g) => g.goodId === id);
@@ -78,6 +78,23 @@ describe('orderTotals', () => {
 
   it('leaves the total empty while any line still needs a price', () => {
     expect(orderTotals([{ unitPrice: 500, qty: 1 }, { unitPrice: null, qty: 1 }], [], seed.deposit)).toBeNull();
+  });
+});
+
+describe('the delivery fee (DELIVERY-01)', () => {
+  it('adds to the total without being taxed, and adds nothing when delivery is free', () => {
+    const tax = adjustment({ name: 'Tax', kind: 'tax', mode: 'percent', amount: 10 });
+    const totals = orderTotals([{ unitPrice: 1000, qty: 1 }], [tax, ...deliveryAdjustment(800)], { mode: 'none', value: 0 });
+    expect(totals?.total).toBe(1900);
+    expect(deliveryAdjustment(0)).toEqual([]);
+    expect(deliveryAdjustment(null)).toEqual([]);
+  });
+
+  it('comes back out once, leaving a baker’s own fee with the same name', () => {
+    const own = { name: 'Delivery', kind: 'fee', amount: 800 };
+    const fee = { ...own };
+    expect(withoutDeliveryFee([own, fee], 800)).toEqual([own]);
+    expect(withoutDeliveryFee([own], null)).toEqual([own]);
   });
 });
 

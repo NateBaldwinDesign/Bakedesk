@@ -55,6 +55,14 @@ describe('route.get (CAL-02)', () => {
     expect(JSON.stringify(route)).not.toContain('555-0100');
   });
 
+  it('marks stops with goods to hand to someone in person (DELIVERY-01)', async () => {
+    const { env, call } = await shop();
+    env.tabs.appendRows('Goods', [{ good_id: 'pie', name: 'Cream Pie', price: '10', hand_to_customer: 'TRUE' }]);
+    env.tabs.appendRows('OrderItems', [{ order_item_id: 'i1', order_id: 'a', good_id: 'pie', good_name: 'Cream Pie', qty: '1' }]);
+    const stops = data(call('route.get', { date: '2026-12-03' }), routeDataSchema).stops;
+    expect(Object.fromEntries(stops.map((stop) => [stop.orderId, stop.handOver]))).toEqual({ a: true, b: undefined });
+  });
+
   it('keeps time order when Google can’t sort the stops, and notes it in the Log', async () => {
     const { env, call } = await shop();
     env.mapsWorks = false;

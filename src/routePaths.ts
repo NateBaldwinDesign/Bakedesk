@@ -31,6 +31,7 @@ export const ROUTE_PATHS = [
   'admin/print',
   'admin/more',
   'admin/more/ordering',
+  'admin/more/pickup-delivery',
   'admin/more/messages',
   'admin/more/reviews',
   'admin/more/storefront',

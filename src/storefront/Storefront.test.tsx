@@ -1442,6 +1442,13 @@ describe('Reviews and Gallery (SF-R10, SF-R03)', () => {
     ]);
   });
 
+  it('opens the review form from the thank-you email’s link (DELIVERY-01)', async () => {
+    show(reviewShop(), {}, {}, '/?review=1');
+    const form = await screen.findByRole('dialog', { name: /review/i });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(form).not.toBeInTheDocument());
+  });
+
   it('shows a View item button on each good card, while the whole card stays the one link', async () => {
     show(reviewShop());
     const featured = await screen.findByRole('region', { name: 'Featured items' });

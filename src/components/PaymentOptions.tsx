@@ -1,11 +1,12 @@
-import { Button, CopyButton, Group, Stack, Text } from '@mantine/core';
+import { Button, CopyButton, Group, Stack, Text, Title } from '@mantine/core';
 import { paymentLink, type LinkMethod } from '../logic/invoice';
 import type { InvoiceData } from '../logic/invoiceContracts';
 import { PAYMENT_METHOD_LABELS } from '../logic/orderContracts';
 import { track } from '../analytics';
 import classes from './PaymentOptions.module.css';
 
-function PayWith({ method, handle, amount, note }: { method: LinkMethod; handle: string; amount: number; note: string }) {
+/** `amount` is null for a tip, which the customer types themselves. */
+function PayWith({ method, handle, amount, note, verb = 'Pay' }: { method: LinkMethod; handle: string; amount: number | null; note: string; verb?: string }) {
   const link = paymentLink(method, handle, amount, note);
   const label = PAYMENT_METHOD_LABELS[method];
   if (link) {
@@ -17,16 +18,18 @@ function PayWith({ method, handle, amount, note }: { method: LinkMethod; handle:
         rel="noopener noreferrer"
         variant="light"
         fullWidth
-        onClick={() => track('payment_link_click', { payment_method: method })}
+        onClick={() => {
+          if (amount !== null) track('payment_link_click', { payment_method: method });
+        }}
       >
-        Pay with {label}
+        {verb} with {label}
       </Button>
     );
   }
   return (
     <Group justify="space-between" wrap="nowrap" className={classes.manual}>
       <Stack gap={0}>
-        <Text fw={600}>Pay with {label}</Text>
+        <Text fw={600}>{verb} with {label}</Text>
         <Text size="sm" className={classes.handle}>
           Send to <strong>{handle}</strong>
         </Text>
@@ -81,5 +84,24 @@ export function PaymentOptions({ invoice, amount }: { invoice: InvoiceData; amou
         </Text>
       )}
     </>
+  );
+}
+
+/** The same payment links as a way to tip, for a finished order (DELIVERY-01). Quiet on purpose; tips aren't tracked. */
+export function TipOptions({ invoice }: { invoice: InvoiceData }) {
+  const methods = invoice.tipMethods ?? [];
+  if (methods.length === 0) return null;
+  return (
+    <Stack gap="sm" component="section" aria-label="Tip your baker">
+      <Title order={2} size="h4">
+        Tip your baker
+      </Title>
+      <Text size="sm" c="dimmed">
+        Totally optional, and always appreciated. You choose the amount.
+      </Text>
+      {methods.map(({ method, handle }) => (
+        <PayWith key={method} method={method} handle={handle} amount={null} note={`Tip for ${invoice.shop.name}`} verb="Tip" />
+      ))}
+    </Stack>
   );
 }

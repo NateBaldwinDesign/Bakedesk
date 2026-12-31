@@ -5,6 +5,9 @@
  * Fonts match the app (Caladea and Source Sans 3), falling back to Cambria/Georgia and the system sans-serif.
  */
 import { addDays } from './availability';
+import { HAND_OVER_NOTE } from './delivery';
+import { mapsLink, type PickupPlace } from './pickupPlace';
+import { DEFAULT_THANK_YOU, fillThankYou, firstName, orderItemsText } from './thankYouTemplate';
 import { pickupTimePhrase, pickupTimeText, type PickupTimes } from './pickupTimes';
 import { z } from 'zod';
 import { hexColorSchema, type ModeRoles } from './contracts';
@@ -234,6 +237,9 @@ export function longDay(date: string): string {
   return Number.isNaN(day.getTime()) ? date : `${WEEKDAYS[day.getUTCDay()]}, ${MONTHS[day.getUTCMonth()]} ${day.getUTCDate()}`;
 }
 
+/** The storefront with its review form open (DELIVERY-01). */
+export const reviewLink = (siteUrl: string) => `${siteUrl}#/?review=1`;
+
 export const orderLink = (siteUrl: string, token: string) => `${siteUrl}#/i/${token}`;
 
 /* ---------- The layout ---------- */
@@ -249,6 +255,10 @@ export interface Layout {
   link: string;
   /** The last line. Defaults to inviting a reply. */
   footer?: string;
+  /** The private pickup address and instructions, for paid pickup orders only (DELIVERY-01). */
+  pickup?: PickupPlace | undefined;
+  /** One small, quiet link under the button (DELIVERY-01). */
+  secondary?: { text: string; link: string } | undefined;
   /** The closing line under the button (customer emails). Left out when blank. */
   signoff?: string;
 }
@@ -311,6 +321,31 @@ function footerHtml(look: EmailLook, c: EmailColors, closing: string): string {
 /** Text for HTML with single line breaks kept. */
 const withBreaks = (paragraph: string) => escapeHtml(paragraph).replace(/\n/g, '<br>');
 
+/** Where to pick up, under the details. The address opens in Maps. */
+function pickupHtml(c: EmailColors, place: PickupPlace | undefined): string {
+  if (!place) return '';
+  const label = (words: string) => `<p class="bd-subtle" style="margin:0 0 4px;color:${c.subtle}">${words}</p>`;
+  const link = mapsLink(place.address);
+  return [
+    ...(place.address
+      ? [
+          label('Pickup address'),
+          `<p class="bd-text" style="margin:0 0 4px;color:${c.text};font-weight:600">${withBreaks(place.address)}</p>`,
+          `<p style="margin:0 0 ${place.instructions ? 16 : 32}px"><a class="bd-link" href="${escapeHtml(link)}" style="color:${c.link}">Open in Maps</a></p>`,
+        ]
+      : []),
+    ...(place.instructions ? [label('Pickup instructions'), `<p class="bd-text" style="margin:0 0 32px;color:${c.text}">${withBreaks(place.instructions)}</p>`] : []),
+  ].join('');
+}
+
+const pickupLines = (place: PickupPlace | undefined): string[] =>
+  place
+    ? [
+        ...(place.address ? [`Pickup address: ${oneLine(place.address)}`, `Open in Maps: ${mapsLink(place.address)}`, ''] : []),
+        ...(place.instructions ? ['Pickup instructions:', place.instructions, ''] : []),
+      ]
+    : [];
+
 const introParagraphs = (intro: string) => intro.split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean);
 
 function html(look: EmailLook, layout: Layout): string {
@@ -363,7 +398,11 @@ function html(look: EmailLook, layout: Layout): string {
       .map((paragraph, i, all) => `<p style="margin:0 0 ${i === all.length - 1 ? 32 : 16}px">${withBreaks(paragraph)}</p>`)
       .join(''),
     rows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 32px">${rows}</table>` : '',
+    pickupHtml(c, layout.pickup),
     button,
+    layout.secondary?.link
+      ? `<p class="bd-subtle" style="margin:0 0 32px;font-size:15px;color:${c.subtle}"><a class="bd-link" href="${escapeHtml(layout.secondary.link)}" style="color:${c.link}">${escapeHtml(layout.secondary.text)}</a></p>`
+      : '',
     signoff ? `<p style="margin:0 0 32px">${escapeHtml(signoff)}</p>` : '',
     '</td></tr>',
     `<tr><td align="center" class="bd-pad bd-rule" style="padding:32px;border-top:1px solid ${c.border};text-align:center;font-size:15px;line-height:1.45">`,
@@ -382,7 +421,9 @@ function text(look: EmailLook, layout: Layout): string {
     '',
     ...layout.rows.map(([label, value]) => `${label}: ${value}`),
     '',
+    ...pickupLines(layout.pickup),
     ...(layout.link ? [`${layout.button}: ${layout.link}`, ''] : []),
+    ...(layout.secondary?.link ? [`${layout.secondary.text} ${layout.secondary.link}`, ''] : []),
     ...(signoff ? [signoff, ''] : []),
     look.shopName,
     ...(look.contactEmail ? [look.contactEmail] : []),
@@ -434,16 +475,22 @@ export function invoiceEmail(
 
 export function paymentEmail(
   look: EmailLook,
-  facts: { customerName: string; orderNumber: string; amount: number; paid: number; balance: number | null; link: string; note?: string },
+  facts: { customerName: string; orderNumber: string; amount: number; paid: number; balance: number | null; link: string; note?: string;
+    /** When it's ready, once it's paid in full. */ dueDate?: string | null; delivery?: boolean; pickupPlace?: PickupPlace | undefined } & PickupTimes,
 ): EmailContent {
+  const paidInFull = facts.balance === 0;
+  const time = pickupTimeText(facts);
   return build(look, `Payment received ${facts.orderNumber}`, {
     greeting: `Hi ${facts.customerName},`,
     intro: `We got your payment of ${money(facts.amount)} for order ${facts.orderNumber}. Thank you!`,
     rows: [
+      ...(paidInFull && facts.dueDate ? [['For', longDay(facts.dueDate)] as [string, string]] : []),
+      ...(paidInFull && time ? [[timeLabel(facts.delivery === true), time] as [string, string]] : []),
       ['Paid so far', money(facts.paid)],
-      facts.balance === 0 ? ['Balance', 'Paid in full'] : ['Balance due', facts.balance === null ? 'Not priced yet' : money(facts.balance)],
+      paidInFull ? ['Balance', 'Paid in full'] : ['Balance due', facts.balance === null ? 'Not priced yet' : money(facts.balance)],
       ...(facts.note?.trim() ? [['Note from the baker', facts.note.trim()] as [string, string]] : []),
     ],
+    pickup: paidInFull ? facts.pickupPlace : undefined,
     button: 'View your order and receipt',
     link: facts.link,
     signoff: look.signoff,
@@ -515,6 +562,15 @@ export function paymentNotReceivedEmail(
   });
 }
 
+/** The private pickup place, or the note for a delivery that can't be left at the door (DELIVERY-01). */
+interface HandOffFacts {
+  pickupPlace?: PickupPlace | undefined;
+  handOver?: boolean | undefined;
+}
+
+const withHandOver = (facts: HandOffFacts & { delivery: boolean }, words: string) =>
+  facts.delivery && facts.handOver === true ? [words, HAND_OVER_NOTE].filter(Boolean).join('\n\n') : words;
+
 const timeLabel = (delivery: boolean) => (delivery ? 'Delivery time' : 'Pickup time');
 
 const reminderWords = (facts: { orderNumber: string; delivery: boolean } & PickupTimes, day: string) =>
@@ -523,7 +579,7 @@ const reminderWords = (facts: { orderNumber: string; delivery: boolean } & Picku
 /** A reminder before the order date (P6-T02): the pickup or delivery tomorrow, the balance still owed, or both. */
 export function reminderEmail(
   look: EmailLook,
-  facts: { customerName: string; orderNumber: string; dueDate: string; paymentDueDate?: string | null; delivery: boolean; pickup: boolean; balance: number | null; link: string } & PickupTimes,
+  facts: { customerName: string; orderNumber: string; dueDate: string; paymentDueDate?: string | null; delivery: boolean; pickup: boolean; balance: number | null; link: string } & PickupTimes & HandOffFacts,
 ): EmailContent {
   const day = longDay(facts.dueDate);
   const time = facts.pickup ? pickupTimeText(facts) : '';
@@ -537,7 +593,11 @@ export function reminderEmail(
     signoff: look.signoff,
   };
   if (facts.pickup) {
-    return build(look, `Your order ${facts.orderNumber} is tomorrow`, { ...layout, intro: reminderWords(facts, `tomorrow, ${day}`) });
+    return build(look, `Your order ${facts.orderNumber} is tomorrow`, {
+      ...layout,
+      intro: withHandOver(facts, reminderWords(facts, `tomorrow, ${day}`)),
+      pickup: facts.pickupPlace,
+    });
   }
   return build(look, `Payment due ${facts.orderNumber}`, {
     ...layout,
@@ -549,7 +609,7 @@ export function reminderEmail(
 export const DROP_EMAIL_KINDS = ['reminder', 'ready', 'message'] as const;
 export type DropEmailKind = (typeof DROP_EMAIL_KINDS)[number];
 
-export interface DropEmailFacts extends PickupTimes {
+export interface DropEmailFacts extends PickupTimes, HandOffFacts {
   customerName: string;
   orderNumber: string;
   dueDate: string;
@@ -575,8 +635,9 @@ export function dropOrderEmail(look: EmailLook, kind: DropEmailKind, facts: Drop
   const send = (subject: string, words: string) =>
     build(look, subject, {
       greeting: `Hi ${facts.customerName},`,
-      intro: [words, facts.message.trim()].filter(Boolean).join('\n\n'),
+      intro: [withHandOver(facts, words), facts.message.trim()].filter(Boolean).join('\n\n'),
       rows: [['For', longDay(facts.dueDate)], ...(time ? [[timeLabel(facts.delivery), time] as [string, string]] : [])],
+      pickup: facts.pickupPlace,
       button: 'View your order',
       link: facts.link,
       signoff: look.signoff,
@@ -593,17 +654,46 @@ export function dropOrderEmail(look: EmailLook, kind: DropEmailKind, facts: Drop
   }
 }
 
+/**
+ * The thank-you after a completed order (DELIVERY-01), in the baker's own words. Leaving a review is the main button;
+ * the tip is one quiet line. Either is left out when its link is blank.
+ */
+export function thankYouEmail(
+  look: EmailLook,
+  words: { subject: string; message: string },
+  facts: { customerName: string; items: readonly string[]; reviewLink: string; tipLink: string },
+): EmailContent {
+  const fill = { customerFirstName: firstName(facts.customerName), orderItems: orderItemsText(facts.items), shopName: look.shopName };
+  return build(look, fillThankYou(words.subject, fill), {
+    greeting: '',
+    intro: fillThankYou(words.message, fill),
+    rows: [],
+    button: 'Leave a review',
+    link: facts.reviewLink,
+    secondary: facts.tipLink ? { text: 'Particularly love what you got? Send your baker a tip.', link: facts.tipLink } : undefined,
+    signoff: look.signoff,
+  });
+}
+
+/** The thank-you's saved words, or the original ones for a blank. */
+export const thankYouWords = (settings: Record<string, string | undefined>) => ({
+  subject: (settings.thank_you_subject ?? '').trim() || DEFAULT_THANK_YOU.subject,
+  message: (settings.thank_you_message ?? '').trim() || DEFAULT_THANK_YOU.message,
+});
+
 /* ---------- Samples for the Emails page preview and the test email ---------- */
 
-export type EmailSample = 'invoice' | 'alert';
+export type EmailSample = 'invoice' | 'alert' | 'thankYou';
 
 const SAMPLE_LINK = '#';
 
 /** A sample email. The link defaults to `#`, which goes nowhere in the preview. */
-export function previewEmail(look: EmailLook, sample: EmailSample, link = SAMPLE_LINK): EmailContent {
+export function previewEmail(look: EmailLook, sample: EmailSample, link = SAMPLE_LINK, words: { subject: string; message: string } = DEFAULT_THANK_YOU): EmailContent {
   switch (sample) {
     case 'invoice':
       return invoiceEmail(look, { customerName: 'Sam Rivera', orderNumber: '2026-0006', total: 4200, amountDue: 4200, dueDate: '2026-12-19', paymentDueDate: '2026-12-16', link });
+    case 'thankYou':
+      return thankYouEmail(look, words, { customerName: 'Sam Rivera', items: ['Sourdough loaf', 'Cinnamon rolls'], reviewLink: link, tipLink: link });
     case 'alert':
       return build(look, 'New order request 2026-0006 for Saturday, December 19', {
         greeting: '',

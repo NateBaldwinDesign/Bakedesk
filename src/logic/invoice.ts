@@ -38,17 +38,18 @@ export function bareHandle(method: Exclude<LinkMethod, 'zelle'>, text: string): 
 }
 
 /** A link that opens the payment app with the amount filled in, or null when the handle isn't usable (Zelle has none). */
-export function paymentLink(method: LinkMethod, handleText: string, cents: number, note: string): string | null {
+export function paymentLink(method: LinkMethod, handleText: string, cents: number | null, note: string): string | null {
   if (method === 'zelle') return null;
   const handle = bareHandle(method, handleText);
   if (handle === '') return null;
-  const amount = centsToDollars(cents);
+  // No amount for a tip: the customer types their own (DELIVERY-01).
+  const amount = cents === null ? '' : centsToDollars(cents);
   switch (method) {
     case 'venmo':
-      return `https://venmo.com/${handle}?txn=pay&amount=${amount}&note=${encodeURIComponent(note)}`;
+      return `https://venmo.com/${handle}?txn=pay${amount && `&amount=${amount}`}&note=${encodeURIComponent(note)}`;
     case 'cashapp':
-      return `https://cash.app/$${handle}/${amount}`;
+      return `https://cash.app/$${handle}${amount && `/${amount}`}`;
     case 'paypal':
-      return `https://paypal.me/${handle}/${amount}`;
+      return `https://paypal.me/${handle}${amount && `/${amount}`}`;
   }
 }

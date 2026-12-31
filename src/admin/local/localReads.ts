@@ -109,6 +109,7 @@ export function browserEnv(store: DocStore, now: () => Date, rowsFor?: RowsFor):
     mail: { remainingQuota: scriptOnly, send: scriptOnly },
     calendar: { mainId: scriptOnly, create: scriptOnly, usable: scriptOnly, listEvents: scriptOnly, addEvent: scriptOnly, removeEvent: scriptOnly },
     maps: { bestOrder: scriptOnly },
+    lookupAddress: scriptOnly,
     logError: () => undefined,
     firestore: () => null,
     startSiteDeploy: scriptOnly,

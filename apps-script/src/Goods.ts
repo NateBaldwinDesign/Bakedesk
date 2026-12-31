@@ -22,7 +22,7 @@ import { shopToday } from './Schedule';
 import { holdingDrop } from '../../src/logic/drops';
 import { listCategories, listTags } from './SetupData';
 import { isMadeId } from '../../src/logic/newIds';
-import { appendRow, logSkipped, newId, parsePayload, readTable, updateRow, type TableRead } from './Table';
+import { addSelfAddedColumns, appendRow, logSkipped, newId, parsePayload, readTable, updateRow, type TableRead } from './Table';
 import { renameFolder } from './DriveFolders';
 import { applyBulkChanges, dropHoldReason } from '../../src/logic/goodsBulk';
 import { goodPhotoCellSchema } from '../../src/logic/goodPhotos';
@@ -73,6 +73,7 @@ const goodRow = z
     options_json: textCell.pipe(goodOptionsCellSchema),
     allow_inspiration_photos: textCell,
     allow_customer_notes: textCell,
+    hand_to_customer: textCell.default(''),
     featured: textCell,
     available_dates: textCell,
     available_weekdays: textCell,
@@ -119,6 +120,7 @@ const goodRow = z
       instant_invoice: optionalBool(row.instant_invoice),
       allow_inspiration_photos: optionalBool(row.allow_inspiration_photos),
       allow_customer_notes: optionalBool(row.allow_customer_notes),
+      hand_to_customer: optionalBool(row.hand_to_customer),
       featured: optionalBool(row.featured),
       show_ingredients: optionalBool(row.show_ingredients),
       addon_included: optionalBool(row.addon_included),
@@ -152,6 +154,7 @@ const goodRow = z
       instantInvoice: flags.instant_invoice ?? false,
       allowInspirationPhotos: flags.allow_inspiration_photos ?? false,
       allowCustomerNotes: !addOn && (flags.allow_customer_notes ?? false),
+      handToCustomer: !addOn && (flags.hand_to_customer ?? false),
       featured: addOn ? false : (flags.featured ?? false),
       sort: row.sort ?? 0,
       recipeDocId: row.recipe_doc_id,
@@ -277,6 +280,7 @@ function asAddOn(good: GoodInput): GoodInput {
     instantInvoice: false,
     allowInspirationPhotos: false,
     allowCustomerNotes: false,
+    handToCustomer: false,
     showIngredients: false,
     addOnIds: undefined,
     ...(good.alwaysIncluded ? { alwaysIncluded: true, price: 0 } : { alwaysIncluded: false }),
@@ -314,6 +318,7 @@ function goodCells(good: GoodInput, tagIds: string[]) {
     instant_invoice: good.instantInvoice,
     allow_inspiration_photos: good.allowInspirationPhotos,
     allow_customer_notes: good.allowCustomerNotes,
+    ...(good.handToCustomer === undefined ? {} : { hand_to_customer: good.handToCustomer }),
     tag_ids: tagIds.join(' | '),
     show_ingredients: good.showIngredients,
     ...(good.featured === undefined ? {} : { featured: good.featured }),
@@ -385,6 +390,7 @@ export function saveGoodLocked(payload: unknown, env: ShopEnv): string {
   // Tags removed from the Sheet by hand are dropped rather than refused, so the baker can always save (like D-058).
   const knownTags = new Set(listTags(env).tags.map((tag) => tag.tagId));
   const tagIds = [...new Set(good.tagIds)].filter((id) => knownTags.has(id));
+  if (good.handToCustomer !== undefined) addSelfAddedColumns(env, 'Goods');
   const cells = { ...goodCells(good, tagIds), updated_at: stamp };
   if (goodId && !adding) {
     const record = records.find((row) => row.goodId === goodId);

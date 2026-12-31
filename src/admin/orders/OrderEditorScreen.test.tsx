@@ -564,3 +564,26 @@ describe('Add-ons on an order (ADDON-01)', () => {
     expect(screen.queryByRole('group', { name: 'Add-ons' })).not.toBeInTheDocument();
   });
 });
+
+describe('Delivery fee on an order (DELIVERY-01)', () => {
+  it.each(['light', 'dark'] as const)('fills in the drop’s usual fee and lets the baker change it (%s)', async (colorScheme) => {
+    const shop = stubShop({
+      'orders.editorData': ok(editorData({ deliveryFees: { shop: 500, drops: { d1: 900 } } })),
+      'drops.list': dropsList,
+      'orders.get': ok(savedOrder),
+      'orders.save': ok({ saved: true, orderId: 'o1', orderNumber: '2026-0007', warnings: [] }),
+    });
+    renderScreen('/admin/order/edit?id=o1', { colorScheme, accent: '#2255aa' });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('radio', { name: 'Delivery' }));
+    const fee = screen.getByRole('textbox', { name: /^Delivery fee/ });
+    expect(fee).toHaveValue('$9');
+    expect(screen.getByText('This isn’t checked against your delivery area or daily limit.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/^Delivery address/), '9 Elm Rd');
+    await user.clear(fee);
+    await user.type(fee, '4');
+    expect(within(screen.getByRole('region', { name: 'Totals' })).getByText('$4.00')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save order' }));
+    await waitFor(() => expect(sentRequests(shop).find((request) => request.action === 'orders.save')?.payload).toMatchObject({ fulfillment: 'delivery', address: '9 Elm Rd', deliveryFee: 400 }));
+  });
+});

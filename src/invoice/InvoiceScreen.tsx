@@ -15,9 +15,10 @@ import { groupOrderLines, isAddOnLine } from '../logic/addOns';
 import { ShopBrand, brandOf } from '../components/ShopBrand';
 import { StandalonePage } from '../components/StandalonePage';
 import { longDate } from '../components/dates/formatDate';
+import { ADDRESS_AFTER_PAYMENT, mapsLink } from '../logic/pickupPlace';
 import { pickupTimeText } from '../logic/pickupTimes';
 import { formatCents } from '../components/formatMoney';
-import { PaymentOptions } from '../components/PaymentOptions';
+import { PaymentOptions, TipOptions } from '../components/PaymentOptions';
 import { INVOICE_TOKEN, invoiceDataSchema, type InvoiceData } from '../logic/invoiceContracts';
 import type { OrderStatus } from '../logic/model';
 import { PAYMENT_METHOD_LABELS, type PaymentMethod } from '../logic/orderContracts';
@@ -119,6 +120,9 @@ function Row({ label, value, strong = false, labelClassName }: { label: ReactNod
     </Group>
   );
 }
+
+/** Not paid in full yet, so the pickup address isn't shown. */
+const awaitingPayment = (status: OrderStatus) => status === 'Request' || status === 'Pending Deposit' || status === 'Confirmed';
 
 const money = (cents: number | null) => (cents === null ? 'To be priced' : formatCents(cents));
 const signedMoney = (cents: number) => (cents < 0 ? `−${formatCents(-cents)}` : formatCents(cents));
@@ -367,6 +371,21 @@ function OrderPage({ shopId, token, invoice, checking = false }: { shopId: strin
         <Title order={2}>{order.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}</Title>
         <Text>{when}</Text>
         {order.place && <Text style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>{order.place}</Text>}
+        {order.fulfillment === 'pickup' && order.place && (
+          <Anchor href={mapsLink(order.place)} target="_blank" rel="noopener noreferrer" w="fit-content">
+            Open in Maps
+          </Anchor>
+        )}
+        {order.pickupInstructions && (
+          <Text mt="xs" style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>
+            {order.pickupInstructions}
+          </Text>
+        )}
+        {order.fulfillment === 'pickup' && awaitingPayment(order.status) && (
+          <Text size="sm" c="dimmed">
+            {ADDRESS_AFTER_PAYMENT}
+          </Text>
+        )}
       </Stack>
       <Items invoice={invoice} />
       {invoice.payments.length > 0 && (
@@ -381,6 +400,7 @@ function OrderPage({ shopId, token, invoice, checking = false }: { shopId: strin
           />
         </Stack>
       )}
+      {order.status === 'Complete' && <TipOptions invoice={invoice} />}
       <Stack gap="md">
         <Text size="sm" c="dimmed">
           Save this page’s link to check your order any time.

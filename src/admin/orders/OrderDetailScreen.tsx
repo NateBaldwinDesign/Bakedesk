@@ -10,6 +10,7 @@ import { formatCents } from '../../components/formatMoney';
 import { PrintReceipt } from '../../components/Receipt';
 import { groupOrderLines, isAddOnLine } from '../../logic/addOns';
 import { addDays } from '../../logic/availability';
+import { HAND_OVER_REMINDER } from '../../logic/delivery';
 import { balanceOwed } from '../../logic/autoComplete';
 import { textReminderReasons, type TextReminderReason } from '../../logic/reminders';
 import { paymentMethodLabel, type OrderDetail } from '../../logic/orderContracts';
@@ -342,6 +343,11 @@ function OrderBody({ shopId, order }: { shopId: string; order: OrderDetail }) {
               {order.fulfillment === 'delivery' && order.address && (
                 <Text size="sm" style={wrap}>
                   {order.address}
+                </Text>
+              )}
+              {order.handOver && (
+                <Text size="sm" fw={600}>
+                  {HAND_OVER_REMINDER}
                 </Text>
               )}
             </Section>

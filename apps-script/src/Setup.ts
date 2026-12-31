@@ -11,9 +11,13 @@ import { mergeAllergens } from '../../src/logic/allergens';
 import { updateRow } from './Table';
 import { readDrops } from './Drops';
 import { seedBlogCategories } from './Blog';
+import { forgetInvoiceCopies } from './Invoice';
+import { clearStorefrontCache } from './Settings';
 
 /** The Sheet layout that first had auto allergens (ALLERGEN-01); older Sheets get them filled in once. */
 const AUTO_ALLERGENS_VERSION = 11;
+/** The Sheet version that made the pickup address private (DELIVERY-01). */
+const PRIVATE_ADDRESS_VERSION = 25;
 
 export function runSetup(env: ShopEnv, scriptVersion: string): SetupReport {
   return env.withLock(() => {
@@ -51,6 +55,10 @@ export function runSetup(env: ShopEnv, scriptVersion: string): SetupReport {
     const version = Number(env.tabs.readRows('Settings').find((row) => (row.key ?? '').trim() === 'schema_version')?.value ?? 0);
     if (!(version >= AUTO_ALLERGENS_VERSION)) fillAllergens(env);
     report.removedSettings = migrateSettings(env);
+    if (!(version >= PRIVATE_ADDRESS_VERSION)) {
+      forgetInvoiceCopies(env);
+      clearStorefrontCache(env);
+    }
     fillDropSlugs(env);
     if (report.createdTabs.includes('BlogCategories')) seedBlogCategories(env);
 
@@ -78,6 +86,8 @@ function migrateSettings(env: ShopEnv): string[] {
   after.forEach((row, index) => {
     const key = (row.key ?? '').trim();
     if (key === 'schema_version' && Number(row.value) < SCHEMA_VERSION) env.tabs.updateCells('Settings', index, { value: String(SCHEMA_VERSION) });
+    // The pickup address is the baker's home, so older Sheets stop marking it public (DELIVERY-01).
+    if (key === 'default_pickup_address' && (row.public ?? '').trim().toUpperCase() !== 'FALSE') env.tabs.updateCells('Settings', index, { public: 'FALSE' });
   });
   return removed;
 }

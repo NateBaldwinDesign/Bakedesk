@@ -62,6 +62,13 @@ Use these exact terms in code, UI copy and docs. If a new idea needs a name, add
 | **Color scheme** | Light or dark. Follows the phone's setting unless the person picks one on that device. | `ColorSchemeName` |
 | **Drop** | A planned bake: chosen goods, pickup date (with an optional **pickup time**, one time or a range) and order window. Orders offer Pay now immediately, remain Requests until fully paid, and close checkout after their payment deadline (D-184). | `Drop`, `dropId` |
 | **Email customers** | The button on a drop's page that sends its paid customers a Pickup reminder, a Pickup is ready email or the baker's own message, after a full preview (D-265). | `DropEmailSheet`, `drops.emailCustomers` |
+| **Pickup instructions** | Private words shown under the pickup address to paid pickup customers. The shop has a default; a drop can have its own (D-267). | `pickup_instructions`, `pickupPlace.ts` |
+| **Delivery area** | The shape on the map where the baker delivers, with **no-delivery patches** left out (D-268). | `deliveryArea.ts`, `delivery_area_json` |
+| **Delivery fee** | A flat amount for a delivery order, set for the shop, a drop or one order (D-268). | `delivery_fee`, `deliveryFee` |
+| **Delivery limit** | The most deliveries for one drop, or one day outside drops (D-268). | `delivery_limit` |
+| **Delivery notes** | Friendly notes a customer ticks before sending a delivery order (D-268). | `delivery_notes_json`, `deliveryNotesFor` |
+| **Hand to customer in person** | A good that can't be left at the door (D-268). | `hand_to_customer`, `handOver` |
+| **Thank-you email** | The email after a Complete order, asking for a review, with a small tip line (D-269). | `thankYouTemplate.ts`, `thank_you_*` |
 | **In a drop** | A good in a drop that is upcoming or open. The drop shows and sells it, even if it is Hidden or not for sale, and sets its Status, For sale and Offer it on until the drop is over (BOX-03, D-142). | `holdingDrop`, `useHoldingDrop`, `dropHoldReason` |
 | **Drop colors** | A drop's own accent, background tint and button colors, chosen in the drop editor. While the drop is open every customer page uses them; before it opens and after it closes the shop's own colors show. The admin and emails keep the shop's colors. | `DropColors`, `colors`, `dropTheme`, `useDropTheme` |
 | **Drop photo** | The optional picture behind a drop's name at the top of the storefront while the drop is showing. Saved in Drive under Storefront/Drops. | `photoUrl`, `photo_file_id` |

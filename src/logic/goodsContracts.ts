@@ -32,6 +32,8 @@ export const goodRecordSchema = goodSchema.extend({
   allowInspirationPhotos: z.boolean(),
   /** Missing on older scripts means customers cannot leave an item note. */
   allowCustomerNotes: z.boolean().optional(),
+  /** Can't be left at the door, like a cake or cookie boxes (DELIVERY-01). Missing on older scripts means it can. */
+  handToCustomer: z.boolean().optional(),
   featured: z.boolean(),
   sort: z.number().int(),
   /** The cover photo, synchronized with the first gallery photo or pasted into an older Sheet row. */
@@ -146,6 +148,8 @@ export const goodsSavePayload = z.object({
     instantInvoice: z.boolean().default(false),
     allowInspirationPhotos: z.boolean().default(false),
     allowCustomerNotes: z.boolean().default(false),
+    /** Left out keeps the Sheet's value. */
+    handToCustomer: z.boolean().optional(),
     showIngredients: z.boolean().default(false),
     /** Left out keeps the Sheet's value. */
     featured: z.boolean().optional(),

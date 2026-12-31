@@ -3,10 +3,12 @@
  * names are written down; the shop script's `setup` and every reader use these.
  */
 import { DEFAULT_ACCENT, DEFAULT_TINT } from './colorInput';
+import { DEFAULT_DELIVERY_NOTES } from './delivery';
 import { DEFAULT_EMAIL_SIGNOFF, EMAIL_LOGO_HEIGHT } from './email';
+import { DEFAULT_THANK_YOU } from './thankYouTemplate';
 
 /** Bump when a tab or column is added, so `setup` can record which layout the Sheet has. */
-export const SCHEMA_VERSION = 24;
+export const SCHEMA_VERSION = 25;
 
 /** Settings rows an older version made and setup now removes: ntfy (D-069), then Telegram phone alerts (D-113). */
 export const RETIRED_SETTINGS = [
@@ -33,7 +35,7 @@ export const TABS = {
     'unit_label', 'pieces_per_unit', 'min_qty', 'max_qty', 'qty_step', 'options_json', 'allow_inspiration_photos',
     'featured', 'available_dates', 'available_weekdays', 'stock_mode', 'stock', 'instant_invoice', 'sort',
     'tag_ids', 'show_ingredients', 'folder_id', 'photos_folder_id', 'kind', 'addon_ids', 'addon_included', 'allow_customer_notes', 'images_json',
-    'recipe_method', 'recipe_notes', 'prep_minutes', 'bake_minutes', ...STAMPS,
+    'recipe_method', 'recipe_notes', 'prep_minutes', 'bake_minutes', 'hand_to_customer', ...STAMPS,
   ],
   Faq: ['faq_id', 'question', 'answer', 'sort', 'active', ...STAMPS],
   BlogCategories: ['blog_category_id', 'name', 'slug', 'description', 'sort', 'cover_file_id', 'icons', 'heading_style', 'invitation', ...STAMPS],
@@ -53,7 +55,7 @@ export const TABS = {
   Messages: ['message_id', 'good_id', 'good_name', 'name', 'email', 'phone', 'message', 'answered', 'archived', ...STAMPS],
   Gallery: ['gallery_id', 'good_id', 'image_file_id', 'sort', 'caption', ...STAMPS],
   Reviews: ['review_id', 'stars', 'name', 'review', 'shown', 'archived', ...STAMPS],
-  Drops: ['drop_id', 'name', 'message', 'pickup_date', 'opens_on', 'closes_on', 'goods_json', 'ended', 'photo_file_id', 'accent_color', 'tint_color', 'exact_buttons_light', 'exact_buttons_dark', 'secondary_color', 'hero_icons', 'is_test', 'hide_farmstand', 'slug', 'pickup_from', 'pickup_until', ...STAMPS],
+  Drops: ['drop_id', 'name', 'message', 'pickup_date', 'opens_on', 'closes_on', 'goods_json', 'ended', 'photo_file_id', 'accent_color', 'tint_color', 'exact_buttons_light', 'exact_buttons_dark', 'secondary_color', 'hero_icons', 'is_test', 'hide_farmstand', 'slug', 'pickup_from', 'pickup_until', 'own_pickup_instructions', 'pickup_instructions', 'delivery', 'delivery_fee', 'delivery_limit', 'delivery_from', 'delivery_until', ...STAMPS],
   Customers: ['customer_id', 'name', 'email', 'phone', 'notes_internal', 'first_order_date', ...STAMPS],
   Orders: [
     'order_id', 'order_number', 'status', 'source', 'customer_id', 'customer_name', 'customer_email', 'customer_phone',
@@ -62,7 +64,8 @@ export const TABS = {
     'invoice_token', 'invoice_sent_at', 'invoice_first_viewed_at', 'customer_marked_paid_at', 'paid_at',
     'completed_at', 'receipt_pdf_file_id', 'canceled_by_customer_at',
     'balance_reminded_at', 'pickup_reminded_at', 'drop_id', 'is_test',
-    'payment_due_date', 'payment_reminded_at', 'payment_overdue_alerted_at', 'pickup_ready_sent_at', ...STAMPS,
+    'payment_due_date', 'payment_reminded_at', 'payment_overdue_alerted_at', 'pickup_ready_sent_at',
+    'delivery_fee', 'delivery_notes_accepted_at', 'thank_you_sent_at', ...STAMPS,
   ],
   OrderItems: [
     'order_id', 'line_no', 'good_id', 'good_name', 'variant', 'qty', 'unit_price', 'line_total', 'item_note',
@@ -182,8 +185,15 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     pub('deposit_value', '50'),
     pub('terms_text'),
     pub('terms_required', 'FALSE'),
-    pub('default_pickup_address'),
+    /** The baker's home (DELIVERY-01): only paid pickup customers get it or its instructions, never the storefront. */
+    own('default_pickup_address'),
+    own('pickup_instructions'),
+    /** Delivery (DELIVERY-01): on or off, the area as `{ areas, holes }`, the fee in dollars, the limit and the notes. */
     pub('delivery_on', 'FALSE'),
+    own('delivery_area_json'),
+    own('delivery_fee'),
+    own('delivery_limit'),
+    own('delivery_notes_json', JSON.stringify(DEFAULT_DELIVERY_NOTES)),
     own('venmo_handle'),
     own('cashapp_cashtag'),
     own('paypal_handle'),
@@ -196,6 +206,10 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
     own('reminder_balance_on', 'TRUE'),
     own('reminder_pickup_on', 'TRUE'),
     own('notify_sold_out_on', 'TRUE'),
+    /** The thank-you email (DELIVERY-01): off until the baker has checked the words. */
+    own('thank_you_on', 'FALSE'),
+    own('thank_you_subject', DEFAULT_THANK_YOU.subject),
+    own('thank_you_message', DEFAULT_THANK_YOU.message),
     /** Branded emails (EM-01): theme swatches for the header and button, the header style and a closing line. */
     own('email_header_color', 'soft'),
     own('email_button_color', 'accent'),
@@ -277,9 +291,12 @@ export function defaultSettings({ businessName, timezone, scriptVersion }: Setti
  * the baker doesn't have to run setup (RECIPE-LINK-01, DROP-PICKUP-01). Setup adds them too.
  */
 export const SELF_ADDED_COLUMNS: Partial<Record<TabName, readonly string[]>> = {
-  Goods: ['prep_minutes', 'bake_minutes'],
-  Drops: ['pickup_from', 'pickup_until'],
-  Orders: ['pickup_ready_sent_at'],
+  Goods: ['prep_minutes', 'bake_minutes', 'hand_to_customer'],
+  Drops: [
+    'pickup_from', 'pickup_until', 'own_pickup_instructions', 'pickup_instructions', 'delivery', 'delivery_fee', 'delivery_limit',
+    'delivery_from', 'delivery_until',
+  ],
+  Orders: ['pickup_ready_sent_at', 'delivery_fee', 'delivery_notes_accepted_at', 'thank_you_sent_at'],
 };
 
 /** Columns in `wanted` that the tab's header row lacks, in `wanted` order. Header case and spacing must match. */

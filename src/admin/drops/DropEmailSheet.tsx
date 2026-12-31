@@ -15,6 +15,7 @@ import type { Drop } from '../../logic/dropContracts';
 import { DROP_EMAIL_LIMITS, type DropRecipient, type DropsEmailCustomersData } from '../../logic/dropEmailContracts';
 import { dropOrderEmail, emailLookFrom, testOrderLook, type DropEmailKind } from '../../logic/email';
 import { makeId } from '../../logic/newIds';
+import { pickupInstructionsFor } from '../../logic/pickupPlace';
 import { orderPickupTimes, pickupTimeText } from '../../logic/pickupTimes';
 import { STATUS_COLOR } from '../../theme/shopTheme';
 import { ordersKey, siteUrl } from '../orders/ordersApi';
@@ -138,6 +139,9 @@ function DropEmailForm({ shopId, drop, listed, today, onClose }: { shopId: strin
         today,
         delivery: first.delivery,
         ...orderPickupTimes(first, drop),
+        pickupPlace: first.delivery
+          ? undefined
+          : { address: (settings.data?.settings.default_pickup_address ?? '').trim(), instructions: pickupInstructionsFor(settings.data?.settings.pickup_instructions, drop) },
         message: message.trim(),
         link: siteUrl(),
       });
@@ -163,6 +167,7 @@ function DropEmailForm({ shopId, drop, listed, today, onClose }: { shopId: strin
               <EmailFrame html={email.htmlBody} />
               <Text size="sm" c="dimmed" style={wrap}>
                 This is the copy for {first.customerName}. Everyone gets their own name, order number and order page link.
+                {chosen.some((person) => person.delivery !== first.delivery) && ' Delivery customers see the delivery time, and pickup customers see the pickup time and place.'}
               </Text>
             </Stack>
           ) : settings.isError ? (

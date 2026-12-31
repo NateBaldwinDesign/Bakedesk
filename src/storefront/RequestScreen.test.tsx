@@ -10,6 +10,7 @@ import { writeSessionJson } from '../storage';
 import { InvoiceView } from '../invoice/InvoiceScreen';
 import type { InvoiceData } from '../logic/invoiceContracts';
 import { RequestPage } from './RequestScreen';
+import { ADDRESS_AFTER_PAYMENT } from '../logic/pickupPlace';
 import { saveStorefrontCopy } from './storefrontApi';
 
 const shrink = vi.hoisted(() => vi.fn((file: Blob) => Promise.resolve(`/9j/${(file as File).name}`)));
@@ -108,8 +109,8 @@ const shop = (changes: Partial<StorefrontData['ordering']> = {}, paused = false)
     rules: { paused, leadTimeDays: 0, maxOrdersPerDay: 1, bookingHorizonMonths: 3, blockedDates: [] },
     booked: [{ date: '2026-11-30', orders: 1, goods: {} }],
     questions: [{ questionId: 'q1', label: 'Pickup time', type: 'choice', options: ['Morning', 'Afternoon'], required: true, scope: 'all', scopeIds: [] }],
-    pickupAddress: '12 Oak St',
-    deliveryOn: true,
+    pickupAddress: '',
+    deliveryOn: false,
     requestsOn: true,
     termsText: 'No refunds after baking.',
     termsRequired: true,
@@ -164,11 +165,7 @@ async function fillIn(onDetails: () => unknown = () => undefined) {
   await next();
 
   expect(screen.getByRole('heading', { level: 1, name: 'Pickup or delivery' })).toBeInTheDocument();
-  expect(screen.getByText('12 Oak St')).toBeInTheDocument();
-  await userEvent.click(screen.getByText('Delivery'));
-  await next();
-  expect(screen.getByRole('alert')).toHaveTextContent('Add the delivery address.');
-  await userEvent.type(screen.getByLabelText(/Delivery address/), '9 Elm Rd');
+  expect(screen.getByText(ADDRESS_AFTER_PAYMENT)).toBeInTheDocument();
   await next();
 
   expect(screen.getByRole('heading', { level: 1, name: 'A few details' })).toBeInTheDocument();
@@ -212,7 +209,7 @@ describe('RequestPage (P5-T01 part 3)', () => {
     const mock = open(shop(), ok({ orderNumber: '1042', total: 6000, orderToken: 'K'.repeat(32) }), { colorScheme, accent });
     await fillIn();
     expect(screen.getByText('Wednesday, December 2')).toBeInTheDocument();
-    expect(screen.getByText('Delivery to 9 Elm Rd')).toBeInTheDocument();
+    expect(screen.getByText('Pickup')).toBeInTheDocument();
     expect(screen.getByText('2 × Apple Pie')).toBeInTheDocument();
     expect(screen.getAllByText('$60.00')).toHaveLength(2);
 
@@ -231,8 +228,8 @@ describe('RequestPage (P5-T01 part 3)', () => {
     expect(sent?.payload).toMatchObject({
       customer: { name: 'Ada', email: 'ada@example.com', phone: '' },
       dueDate: '2026-12-02',
-      fulfillment: 'delivery',
-      address: '9 Elm Rd',
+      fulfillment: 'pickup',
+      address: '',
       lines: [{ goodId: 'pie', qty: 2, note: '' }],
       answers: [{ questionId: 'q1', value: 'Morning' }],
       notes: LONG,
@@ -406,7 +403,7 @@ describe('RequestPage (P5-T01 part 3)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Next month' }));
     await userEvent.click(screen.getByRole('button', { name: 'Wednesday, December 2, available' }));
     await next();
-    expect(screen.getByText('12 Oak St')).toBeInTheDocument();
+    expect(screen.getByText(ADDRESS_AFTER_PAYMENT)).toBeInTheDocument();
     expect(screen.queryByText('Delivery')).not.toBeInTheDocument();
   });
 
@@ -622,5 +619,188 @@ describe('RequestPage with a saved menu (STORE-FAST-01)', () => {
 
     answer(Response.json({ ...ok(shop()), version: '0.2.0', serverTime: '2026-11-30T12:00:00Z' }));
     expect(await screen.findByRole('button', { name: 'Place order and pay' })).toBeEnabled();
+  });
+});
+
+describe('RequestPage with delivery (DELIVERY-01)', () => {
+  const LINE = '9 Elm Rd, Mesa, AZ 85201';
+  const delivers = (changes: Partial<StorefrontData['ordering']> = {}) => ({
+    ...shop({ deliveryOn: true, deliveryFee: 800, deliveryNotes: [{ text: 'Delivery times are estimates.' }], termsRequired: false, questions: [], ...changes }),
+    goods: [{ ...pie, allowInspirationPhotos: false }],
+  });
+  const start = async (
+    data: StorefrontData,
+    check: FakeReply | (() => FakeReply),
+    submit: FakeReply | (() => FakeReply) = ok({ orderNumber: '1042', total: 6800 }),
+    options: Parameters<typeof renderWithProviders>[1] = {},
+    path = '/request',
+  ) => {
+    const mock = stubShop({ 'storefront.get': ok(data), 'order.submit': submit, 'delivery.check': check, 'invoice.get': ok(savedInvoice()) });
+    renderWithProviders(<MemoryRouter initialEntries={[path]}><RequestRoutes /></MemoryRouter>, options);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pickup or delivery' })).toBeInTheDocument();
+    return mock;
+  };
+  const typeAddress = async () => {
+    await userEvent.click(screen.getByRole('radio', { name: 'Delivery' }));
+    await userEvent.type(screen.getByLabelText(/Street address/), '9 Elm Rd');
+    await userEvent.type(screen.getByLabelText(/City/), 'Mesa');
+    await userEvent.type(screen.getByLabelText(/State/), 'AZ');
+    await userEvent.type(screen.getByLabelText(/ZIP code/), '85201');
+  };
+  const check = () => userEvent.click(screen.getByRole('button', { name: 'Check my address' }));
+  const toReview = async (drop = false) => {
+    await next();
+    if (!drop) {
+      await userEvent.click(screen.getByRole('button', { name: 'Next month' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Wednesday, December 2, available' }));
+      await next();
+    }
+    await userEvent.type(screen.getByLabelText(/Your name/), 'Ada');
+    await userEvent.type(screen.getByLabelText('Email'), 'ada@example.com');
+    await next();
+    expect(screen.getByRole('heading', { level: 1, name: 'Check and send' })).toBeInTheDocument();
+  };
+  const place = () => userEvent.click(screen.getByRole('button', { name: 'Place order and pay' }));
+  const submitted = (mock: Awaited<ReturnType<typeof start>>) => sentRequests(mock).filter((request) => request.action === 'order.submit').map((request) => request.payload);
+
+  it.each([
+    ['light', undefined],
+    ['dark', '#2255AA'],
+  ] as const)('checks the address first, then sends it with the fee and the ticked notes (%s mode)', async (colorScheme, accent) => {
+    const mock = await start(delivers(), ok({ result: 'inside' }), undefined, { colorScheme, accent });
+    expect(screen.getByText('Delivery is available in certain areas. Delivery is $8.00.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: 'Delivery' }));
+    await check();
+    expect(sentRequests(mock).some((request) => request.action === 'delivery.check')).toBe(false);
+    await typeAddress();
+    await next();
+    expect(screen.getByRole('alert')).toHaveTextContent(/Check your address first/);
+    await check();
+    expect(await screen.findByText('Good news, we deliver to you!')).toBeInTheDocument();
+    expect(sentRequests(mock).find((request) => request.action === 'delivery.check')?.payload).toEqual({ address: LINE, dropId: '', website: '' });
+
+    await toReview();
+    expect(screen.getByText(`Delivery to ${LINE}`)).toBeInTheDocument();
+    expect(screen.getByText('$68.00')).toBeInTheDocument();
+    await place();
+    expect(screen.getByRole('alert')).toHaveTextContent('Please read and tick the delivery notes.');
+    expect(submitted(mock)).toEqual([]);
+    await userEvent.click(screen.getByRole('checkbox'));
+    await place();
+    await waitFor(() => expect(submitted(mock)).toHaveLength(1));
+    expect(submitted(mock)[0]).toMatchObject({ fulfillment: 'delivery', address: LINE, deliveryFee: 800, deliveryNotesAccepted: true });
+  });
+
+  it('turns delivery off for an address outside the area, until the address changes', async () => {
+    await start(delivers(), ok({ result: 'outside' }));
+    await typeAddress();
+    await check();
+    expect(await screen.findByText('We’re sorry, we don’t deliver there yet.')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Delivery' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Pickup' })).toBeChecked();
+    await userEvent.type(screen.getByLabelText(/Street address/), ' Apt 2');
+    expect(screen.getByRole('radio', { name: 'Delivery' })).toBeEnabled();
+    expect(screen.getByRole('radio', { name: 'Delivery' })).toBeChecked();
+    expect(screen.queryByText('We’re sorry, we don’t deliver there yet.')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [ok({ result: 'notFound' }), 'We couldn’t find that address.'],
+    [ok({ result: 'unavailable' }), 'We can’t check addresses right now.'],
+    [ok({ result: 'full' }), 'Delivery just filled up.'],
+    [fail('INTERNAL', 'Broken'), 'We can’t check addresses right now.'],
+  ])('explains any other answer and keeps the address (%#)', async (reply, words) => {
+    const data = delivers();
+    data.shop.contactEmail = 'hi@crumb.co';
+    await start(data, reply);
+    await typeAddress();
+    await check();
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Street address/)).toHaveValue('9 Elm Rd');
+    expect(screen.queryAllByRole('link', { name: 'message the shop' })).toHaveLength(words.includes('find') ? 1 : 0);
+    await next();
+    expect(screen.getByRole('heading', { level: 1, name: 'Pickup or delivery' })).toBeInTheDocument();
+  });
+
+  it('lets the customer change the address on the last screen, checked again before sending', async () => {
+    let result = 'inside';
+    const mock = await start(delivers(), () => ok({ result }));
+    await typeAddress();
+    await check();
+    await screen.findByText('Good news, we deliver to you!');
+    await toReview();
+    await userEvent.click(screen.getByRole('checkbox'));
+    await userEvent.click(screen.getByRole('button', { name: 'Change address' }));
+    await userEvent.clear(screen.getByLabelText(/Street address/));
+    await userEvent.type(screen.getByLabelText(/Street address/), '1 Far Rd');
+    result = 'outside';
+    await check();
+    expect(await screen.findByText('We’re sorry, we don’t deliver there yet.')).toBeInTheDocument();
+    await place();
+    expect(submitted(mock)).toEqual([]);
+    await userEvent.clear(screen.getByLabelText(/Street address/));
+    await userEvent.type(screen.getByLabelText(/Street address/), '2 Near Rd');
+    result = 'inside';
+    await check();
+    await userEvent.click(await screen.findByRole('button', { name: 'Use this address' }));
+    expect(screen.getByText('Delivery to 2 Near Rd, Mesa, AZ 85201')).toBeInTheDocument();
+    await place();
+    await waitFor(() => expect(submitted(mock)).toHaveLength(1));
+    expect(submitted(mock)[0]).toMatchObject({ address: '2 Near Rd, Mesa, AZ 85201' });
+  });
+
+  it('switches to pickup on the last screen, dropping the fee and the address', async () => {
+    const mock = await start(delivers(), ok({ result: 'inside' }));
+    await typeAddress();
+    await check();
+    await screen.findByText('Good news, we deliver to you!');
+    await toReview();
+    await userEvent.click(screen.getByRole('button', { name: 'Switch to pickup' }));
+    expect(screen.queryByText('$68.00')).not.toBeInTheDocument();
+    await place();
+    await waitFor(() => expect(submitted(mock)).toHaveLength(1));
+    expect(submitted(mock)[0]).toMatchObject({ fulfillment: 'pickup', address: '' });
+    expect(submitted(mock)[0]).not.toHaveProperty('deliveryFee');
+  });
+
+  it('keeps everything typed when the shop script turns the delivery down', async () => {
+    await start(delivers(), ok({ result: 'inside' }), fail('CONFLICT', 'Delivery just filled up. Pickup is still available.'));
+    await typeAddress();
+    await check();
+    await screen.findByText('Good news, we deliver to you!');
+    await toReview();
+    await userEvent.click(screen.getByRole('checkbox'));
+    await place();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Delivery just filled up. Pickup is still available.');
+    expect(screen.getByText(`Delivery to ${LINE}`)).toBeInTheDocument();
+    expect(screen.getByText('2 × Apple Pie')).toBeInTheDocument();
+  });
+
+  const drop = { dropId: 'd1', name: 'Holiday pies', message: '', state: 'open' as const, opensOn: '2026-11-28', closesOn: '2026-12-05', pickupDate: '2026-12-07', pickupFrom: '09:00', pickupUntil: '10:00', photoUrl: '', featured: [], theme: null };
+  const withDrop = (full: boolean): StorefrontData => {
+    const data = delivers({ deliveryOn: false });
+    return { ...data, goods: [], drops: [{ ...drop, goods: data.goods, delivery: { fee: 0, full, from: '14:00', until: '16:00' } }] };
+  };
+
+  it('offers a drop’s own delivery, with its delivery time', async () => {
+    writeSessionJson(`cart:${SHOP}:drop`, [{ goodId: 'pie', qty: 2, itemNote: '' }]);
+    const mock = await start(withDrop(false), ok({ result: 'inside' }), ok({ orderNumber: '1043', total: 6000 }), {}, '/request?drop=d1');
+    await typeAddress();
+    await check();
+    expect(await screen.findByText('Delivery is free.')).toBeInTheDocument();
+    await toReview(true);
+    expect(screen.getByText('Estimated delivery time: 2:00 PM to 4:00 PM')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox'));
+    await place();
+    expect(await screen.findByText(/Delivery is Monday, December 7/)).toHaveTextContent('between 2:00 PM and 4:00 PM');
+    expect(submitted(mock)[0]).toMatchObject({ dropId: 'd1', fulfillment: 'delivery', deliveryFee: 0 });
+    expect(sentRequests(mock).find((request) => request.action === 'delivery.check')?.payload).toMatchObject({ dropId: 'd1' });
+  });
+
+  it('shows a drop’s full delivery as pickup only', async () => {
+    writeSessionJson(`cart:${SHOP}:drop`, [{ goodId: 'pie', qty: 2, itemNote: '' }]);
+    await start(withDrop(true), ok({ result: 'inside' }), undefined, {}, '/request?drop=d1');
+    expect(screen.getByRole('radio', { name: 'Delivery' })).toBeDisabled();
+    expect(screen.getByText('Delivery is full. Pickup is still available.')).toBeInTheDocument();
   });
 });

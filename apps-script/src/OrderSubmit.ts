@@ -5,6 +5,7 @@
  * Inspiration photos are saved after the request is written, so a refused request never fills the baker's Drive.
  * Questions can be for certain goods or categories (P5-T02).
  * A drop order uses the drop's pickup day and owes the full amount once the baker reviews it and sends its invoice (D-175).
+ * A delivery order is checked against the baker's area, limit, fee and notes again here (DELIVERY-01).
  * With the test link's code (TEST-01) it makes a test order: no abuse limits, requests always on, test drops open, and
  * nothing counted against stock.
  */
@@ -16,16 +17,18 @@ import { offeredAddOns } from '../../src/logic/addOns';
 import type { GoodRecord } from '../../src/logic/goodsContracts';
 import { alertOwner } from './Alerts';
 import { checkDate, checkGood, stockLeft } from '../../src/logic/availability';
+import type { DeliveryResult } from '../../src/logic/deliveryContracts';
 import type { Drop } from '../../src/logic/dropContracts';
-import { dropGood, dropState, lockedGoodIds } from '../../src/logic/drops';
+import { dropGood, lockedGoodIds } from '../../src/logic/drops';
 import type { Good, OrderLine } from '../../src/logic/model';
 import { goodProblemText } from '../../src/logic/orderContracts';
 import { questionsFor } from '../../src/logic/questions';
 import { boolCell, centsToDollars } from '../../src/logic/sheetCells';
 import { orderSubmitPayload, phoneDigits, requestDateText, MIN_FILL_MS, type OrderSubmitData, type OrderSubmitInput } from '../../src/logic/storefrontContracts';
-import { orderTotals, unitPrice } from '../../src/logic/totals';
+import { deliveryAdjustment, orderTotals, unitPrice } from '../../src/logic/totals';
 import { orderPhotosFolder } from './DriveFolders';
-import { droppedQty, readDrops, testDropIds } from './Drops';
+import { droppedQty, dropOpen, readDrops, testDropIds } from './Drops';
+import { bookedDeliveries, checkArea, isDeliveryFull, offerFor } from './Delivery';
 import { ShopError, type ShopEnv } from './Env';
 import { readGoods } from './Goods';
 import { bookedOrders, nextOrderNumber, readQuestions, replaceItems, upsertCustomer } from './OrderEditor';
@@ -200,20 +203,48 @@ function checkDropCounts(env: ShopEnv, drop: Drop, used: ReadonlyMap<Good, numbe
   }
 }
 
-/** A test drop is open only in test mode, then whatever its dates until it's ended or its pickup day passes (TEST-01). */
-function dropOpen(drop: Drop, today: string, test: boolean): boolean {
-  if (drop.test === true) return test && !drop.ended && drop.pickupDate >= today;
-  return dropState(drop, today) === 'open';
-}
-
-/** The open drop this order is for, checked against its day and pickup-only rule; null for a regular request. */
+/** The open drop this order is for, checked against its day; null for a regular request. */
 function dropFor(input: OrderSubmitInput, drops: readonly Drop[], today: string, test: boolean): Drop | null {
   if (!input.dropId) return null;
   const drop = drops.find((candidate) => candidate.dropId === input.dropId);
   if (!drop || !dropOpen(drop, today, test)) throw new ShopError('CONFLICT', 'This drop isn’t open for orders. Please check the shop page.');
   if (input.dueDate !== drop.pickupDate) throw new ShopError('BAD_REQUEST', 'Drop orders are for the drop’s pickup day. Please refresh the page.');
-  if (input.fulfillment !== 'pickup') throw new ShopError('BAD_REQUEST', 'Drop orders are for pickup. Please choose pickup.');
   return drop;
+}
+
+/** Whether a delivery order's address is in the area as saved now; null when there's nothing worth looking up. */
+function deliveryAreaBefore(env: ShopEnv, input: OrderSubmitInput): { area: string; result: DeliveryResult } | null {
+  if (input.fulfillment !== 'delivery' || input.address === '') return null;
+  const settings = readSettings(env);
+  const drop = input.dropId ? readDrops(env, 'order.submit').find((candidate) => candidate.dropId === input.dropId) : null;
+  if (drop === undefined || !offerFor(settings, drop).offered) return null;
+  return { area: settings.delivery_area_json ?? '', result: checkArea(env, settings, input.address) };
+}
+
+/** Checks everything about a delivery order (DELIVERY-01) and returns the real fee in cents. Call inside the lock, so two people can't take the last spot. */
+function checkedDelivery(
+  env: ShopEnv,
+  settings: Record<string, string>,
+  input: OrderSubmitInput,
+  drop: Drop | null,
+  checked: { area: string; result: DeliveryResult } | null,
+): number {
+  const offer = offerFor(settings, drop);
+  if (!offer.offered) throw new ShopError('CONFLICT', 'Delivery isn’t available right now. Please choose pickup.');
+  if (input.address === '') throw new ShopError('BAD_REQUEST', 'Please add the delivery address.');
+  if (input.deliveryNotesAccepted !== true) throw new ShopError('BAD_REQUEST', 'Please read and tick the delivery notes before sending your order.');
+  if (isDeliveryFull(offer, bookedDeliveries(env, testDropIds(drop ? [drop] : [])), drop?.dropId ?? '', input.dueDate)) {
+    throw new ShopError('CONFLICT', 'Delivery just filled up. Pickup is still available.');
+  }
+  if (!checked || checked.area !== (settings.delivery_area_json ?? '') || checked.result === 'unavailable') {
+    throw new ShopError('CONFLICT', 'We can’t check addresses right now. Please try again, or choose pickup.');
+  }
+  if (checked.result === 'notFound') throw new ShopError('CONFLICT', 'We couldn’t find that address. Please check it, or choose pickup.');
+  if (checked.result !== 'inside') throw new ShopError('CONFLICT', 'We’re sorry, we don’t deliver there yet. Pickup is still available.');
+  if (input.deliveryFee !== offer.fee) {
+    throw new ShopError('CONFLICT', `The delivery fee is now ${offer.fee === 0 ? 'free' : `$${centsToDollars(offer.fee)}`}. Please check your total and send your order again.`);
+  }
+  return offer.fee;
 }
 
 /** Saves each photo in Drive, skipping any that fail (noted in the Log) so the request itself is never lost. */
@@ -232,6 +263,8 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
   const input = parsePayload(orderSubmitPayload, payload);
   if (input.website.trim() !== '' || input.elapsedMs < MIN_FILL_MS) return DROPPED;
 
+  // Looked up before the lock, so a slow answer never holds up other orders (DELIVERY-01).
+  const checkedArea = deliveryAreaBefore(env, input);
   const written = env.withLock(() => {
     const settings = readSettings(env);
     const today = shopToday(env, settings);
@@ -255,10 +288,7 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
       throw new ShopError('UNAVAILABLE_DATE', `Ordering is closed for this ${input.fulfillment === 'delivery' ? 'delivery' : 'pickup'} date. Please choose another date or contact the shop.`);
     }
 
-    if (input.fulfillment === 'delivery') {
-      if (!yes(settings.delivery_on)) throw new ShopError('BAD_REQUEST', 'We only offer pickup right now. Please choose pickup.');
-      if (input.address === '') throw new ShopError('BAD_REQUEST', 'Please add the delivery address.');
-    }
+    const deliveryFee = input.fulfillment === 'delivery' ? checkedDelivery(env, settings, input, drop, checkedArea) : null;
     if (yes(settings.terms_required) && !input.termsAccepted) {
       throw new ShopError('BAD_REQUEST', 'Please agree to the terms before sending your request.');
     }
@@ -266,7 +296,7 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
     const { lines, used, photosAllowed } = priceLines(env, input, others, { drop, locked: lockedGoodIds(drops, today) });
 
     const automatic = listAdjustments(env).adjustments.filter((adjustment) => adjustment.active && adjustment.autoApply);
-    const totals = orderTotals(lines, automatic, { mode: 'percent', value: 100 });
+    const totals = orderTotals(lines, [...automatic, ...deliveryAdjustment(deliveryFee)], { mode: 'percent', value: 100 });
     if (drop && totals === null) throw new ShopError('CONFLICT', 'Something in this drop needs a price first. Please contact the shop.');
     const status = 'Request';
     const now = env.now().toISOString();
@@ -285,6 +315,8 @@ export function submitOrder(payload: unknown, env: ShopEnv): OrderSubmitData {
       due_date: input.dueDate,
       fulfillment: input.fulfillment,
       address: input.fulfillment === 'delivery' ? input.address : '',
+      delivery_fee: dollars(deliveryFee),
+      delivery_notes_accepted_at: deliveryFee === null ? '' : now,
       answers_json: JSON.stringify(answers),
       // Notes come only with a customization request (SF-CHECKOUT-01).
       customer_notes: photosAllowed ? input.notes : '',

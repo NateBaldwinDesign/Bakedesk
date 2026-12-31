@@ -128,6 +128,35 @@ describe('Drops (BK-02)', () => {
     expect(await screen.findByText(/^Pickup .*, 2:00 PM to 4:00 PM$/)).toBeInTheDocument();
   });
 
+  it('gives a drop its own pickup instructions and delivery choices (DELIVERY-01)', async () => {
+    const shop = stubShop({
+      'drops.list': ok(list()),
+      'goods.list': ok(goods),
+      'settings.get': ok(shopSettings({ pickup_instructions: 'Please knock.', delivery_on: 'FALSE' })),
+      'drops.save': ok(list()),
+    });
+    renderAt('/admin/drop?id=d1');
+    expect(await screen.findByText('Your shop instructions: Please knock.')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Delivery fee' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: 'Write my own for this drop' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Instructions for this drop' }), 'Use the side gate.');
+    await userEvent.click(screen.getByRole('radio', { name: 'Offer delivery' }));
+    expect(screen.getByText(/until you draw your delivery area/)).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Delivery fee' }), '0');
+    fireEvent.change(screen.getByLabelText('Delivery from'), { target: { value: '15:00' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save drop' }));
+    await waitFor(() =>
+      expect(sentRequests(shop).find((request) => request.action === 'drops.save')?.payload).toMatchObject({
+        ownPickupInstructions: true,
+        pickupInstructions: 'Use the side gate.',
+        delivery: 'offer',
+        deliveryFee: 0,
+        deliveryLimit: null,
+        deliveryFrom: '15:00',
+      }),
+    );
+  });
+
   it('shows or hides coming soon drops on the storefront from the Drops page (VIS-01)', async () => {
     const shop = stubShop({
       'drops.list': ok(list([drop])),

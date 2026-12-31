@@ -6,7 +6,8 @@ import { CALENDAR_STATUSES, deliveryOrder, type CalendarOrder } from '../../src/
 import { routeGetPayload, type RouteData } from '../../src/logic/routeContracts';
 import { applyRouteOrder, directionsLinks, MAX_ROUTE_STOPS } from '../../src/logic/route';
 import type { ShopEnv } from './Env';
-import { calendarOrders } from './Orders';
+import { handOverGoods } from './OrderPlace';
+import { calendarOrders, itemsByOrder } from './Orders';
 import { readSettings } from './Settings';
 import { logLine, parsePayload } from './Table';
 
@@ -58,10 +59,19 @@ export function getRoute(payload: unknown, env: ShopEnv): RouteData {
   );
   const sorted = sortStops(env, home, stops, 'route.get');
   const ordered = sorted ?? stops;
+  const items = itemsByOrder(env);
+  const handOver = handOverGoods(env, 'route.get');
   return {
     date,
     home,
-    stops: ordered.map(({ orderId, orderNumber, customerName, dueTime, address }) => ({ orderId, orderNumber, customerName, dueTime, address })),
+    stops: ordered.map(({ orderId, orderNumber, customerName, dueTime, address }) => ({
+      orderId,
+      orderNumber,
+      customerName,
+      dueTime,
+      address,
+      ...((items.get(orderId) ?? []).some((item) => handOver.has(item.good_id)) ? { handOver: true } : {}),
+    })),
     links: directionsLinks(home, ordered.map((stop) => stop.address)),
     sorted: sorted !== null,
   };

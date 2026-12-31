@@ -494,3 +494,31 @@ describe('A drop’s own colors on the order page (DR-02)', () => {
     await waitFor(() => expect(css()).toContain(`--bd-color-accent: ${dropTheme.roles[colorScheme].accent}`));
   });
 });
+
+describe('Private pickup place and tips (DELIVERY-01)', () => {
+  it.each(['light', 'dark'] as const)('links a paid order’s address to a map, with the instructions, in %s mode', async (colorScheme) => {
+    show(ok(invoice({ status: 'Paid', pickupInstructions: 'In the side cabinet.' })), {}, { colorScheme, accent: '#2255aa' });
+    expect(await screen.findByRole('link', { name: 'Open in Maps' })).toHaveAttribute('href', 'https://www.google.com/maps/search/?api=1&query=12%20Oak%20St');
+    expect(screen.getByText('In the side cabinet.')).toBeInTheDocument();
+    expect(screen.queryByText(/send the pickup address/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Tip your baker' })).not.toBeInTheDocument();
+  });
+
+  it('tells an unpaid pickup customer when the address comes, but not a delivery customer', async () => {
+    show(ok(invoice({ place: '' })));
+    expect(await screen.findByText('We’ll send the pickup address once your payment is confirmed.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open in Maps' })).not.toBeInTheDocument();
+  });
+
+  it('says nothing about a pickup address on a delivery', async () => {
+    show(ok(invoice({ fulfillment: 'delivery', place: '9 Elm Rd' })));
+    expect(await screen.findByText(/9 Elm Rd/)).toBeInTheDocument();
+    expect(screen.queryByText(/pickup address/)).not.toBeInTheDocument();
+  });
+
+  it('offers a tip without an amount on a complete order', async () => {
+    show(ok(invoice({ status: 'Complete', place: '', balanceDue: 0 }, { amountDue: 0, tipMethods: [{ method: 'cashapp', handle: '$crumbs' }] })));
+    const tips = await screen.findByRole('region', { name: 'Tip your baker' });
+    expect(within(tips).getByRole('link', { name: /Tip with Cash App/ })).toHaveAttribute('href', 'https://cash.app/$crumbs');
+  });
+});

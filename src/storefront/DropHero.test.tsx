@@ -56,6 +56,17 @@ describe('drop hero (DR-01, SF-R08)', () => {
     );
     expect(screen.getByText('Pickup was Monday, December 7')).toBeInTheDocument();
   });
+  it.each([
+    [{ fee: 500, full: false, from: '15:00', until: '17:00' }, 'Delivery available in certain areas · $5.00 · 3:00 PM to 5:00 PM'],
+    [{ fee: 0, full: false, from: '', until: '' }, 'Delivery available in certain areas · Free'],
+    [{ fee: 500, full: true, from: '', until: '' }, 'Delivery is full · Pickup still available'],
+  ])('says whether the drop delivers (DELIVERY-01)', (delivery, words) => {
+    const { unmount } = renderWithProviders(<DropHero drop={drop({ delivery })} coverUrl="" menuId="menu" />);
+    expect(screen.getByText(words)).toBeInTheDocument();
+    unmount();
+    renderWithProviders(<DropHero drop={drop()} coverUrl="" menuId="menu" />);
+    expect(screen.queryByText(/Delivery/)).not.toBeInTheDocument();
+  });
   it.each(['light', 'dark'] as const)('leads with an open drop’s name, message, dates and a button to its goods, in %s mode', async (colorScheme) => {
     const { container } = renderWithProviders(
       <>

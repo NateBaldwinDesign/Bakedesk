@@ -13,7 +13,7 @@ import {
   type PaidSoFar,
   type PaymentMethod,
 } from '../../logic/orderContracts';
-import { balanceDue, orderTotals, unitPrice, type OrderTotals } from '../../logic/totals';
+import { balanceDue, deliveryAdjustment, orderTotals, unitPrice, withoutDeliveryFee, type OrderTotals } from '../../logic/totals';
 import { paymentStatus } from '../../logic/payments';
 import { paymentOverdue } from '../../logic/paymentDeadline';
 import { optionVariant, savedOptionItemName } from '../../logic/goodOptions';
@@ -60,6 +60,8 @@ export interface OrderFormValues {
   dueTime: string;
   fulfillment: 'pickup' | 'delivery';
   address: string;
+  /** Dollars; blank for no delivery fee (DELIVERY-01). */
+  deliveryFee: number | string;
   lines: LineValues[];
   /** Answer text keyed by question label. */
   answers: Record<string, string>;
@@ -150,6 +152,16 @@ export function linePrice(line: LineValues, editor: EditorData): number | null {
 
 const quantity = (qty: number | string) => (typeof qty === 'number' && Number.isInteger(qty) && qty > 0 ? qty : 0);
 
+/** The delivery fee an order charges, in cents; null for pickup or no fee. */
+const deliveryFeeCents = (values: OrderFormValues): number | null => (values.fulfillment === 'delivery' ? toCents(values.deliveryFee) : null);
+
+/** The usual delivery fee in dollars: the drop's own, or the shop's. Blank when there is none. */
+export function usualDeliveryFee(editor: EditorData, dropId: string): number | string {
+  const fees = editor.deliveryFees;
+  const fee = fees ? (fees.drops[dropId] ?? fees.shop) : 0;
+  return fee > 0 ? toDollars(fee) : '';
+}
+
 /** The live totals, or null while any line is unpriced. */
 export function liveTotals(values: OrderFormValues, editor: EditorData): OrderTotals | null {
   const adjustments = editor.adjustments.filter((adjustment) => values.adjustmentIds.includes(adjustment.adjId));
@@ -158,7 +170,7 @@ export function liveTotals(values: OrderFormValues, editor: EditorData): OrderTo
       { unitPrice: linePrice(line, editor), qty: quantity(line.qty) },
       ...chosenAddOns(line, editor).map((addOn) => ({ unitPrice: addOn.price, qty: quantity(line.qty) })),
     ]),
-    adjustments,
+    [...adjustments, ...deliveryAdjustment(deliveryFeeCents(values))],
     { mode: 'percent', value: 100 },
   );
   return totals;
@@ -185,6 +197,7 @@ export function blankOrder(editor: EditorData, drop?: { dropId: string; pickupDa
     dueTime: '',
     fulfillment: 'pickup',
     address: '',
+    deliveryFee: '',
     lines: [],
     answers: {},
     adjustmentIds: editor.adjustments.filter((adjustment) => adjustment.autoApply).map((adjustment) => adjustment.adjId),
@@ -220,6 +233,8 @@ export function orderValues(order: OrderDetail, editor: EditorData): OrderFormVa
     if (good) return [asLine(group.line, good, group.addOns)];
     return [group.line, ...group.addOns].map((line) => asLine(line, undefined, []));
   });
+  // The delivery fee has its own field, so a baker's fee with the same name isn't mistaken for it.
+  const applied = withoutDeliveryFee(order.adjustments, order.deliveryFee ?? null);
   const values: OrderFormValues = {
     dropId: order.dropId || NO_DROP,
     name: order.customerName,
@@ -230,10 +245,11 @@ export function orderValues(order: OrderDetail, editor: EditorData): OrderFormVa
     dueTime: order.dueTime ?? '',
     fulfillment: order.fulfillment === 'delivery' ? 'delivery' : 'pickup',
     address: order.address,
+    deliveryFee: toDollars(order.deliveryFee ?? null),
     lines,
     answers: Object.fromEntries(order.answers.map((answer) => [answer.label, answer.value])),
     adjustmentIds: editor.adjustments
-      .filter((adjustment) => order.adjustments.some((applied) => applied.name === adjustment.name))
+      .filter((adjustment) => applied.some((entry) => entry.name === adjustment.name))
       .map((adjustment) => adjustment.adjId),
     depositOn: false,
     deposit: toDollars(order.depositRequired),
@@ -260,6 +276,8 @@ export function toPayload(values: OrderFormValues, editor: EditorData, orderId: 
     dueTime: values.dueTime,
     fulfillment: values.fulfillment,
     address: values.fulfillment === 'delivery' ? values.address : '',
+    // An older shop script doesn't list the fees and wouldn't take one.
+    ...(values.fulfillment === 'delivery' && editor.deliveryFees ? { deliveryFee: deliveryFeeCents(values) } : {}),
     lines: values.lines.map((line) => ({
       goodId: line.goodId,
       name: line.goodId === null ? line.name.trim() : '',
@@ -378,6 +396,7 @@ export function editedOrder(order: OrderDetail, values: OrderFormValues, editor:
     dueTime: values.dueTime || null,
     fulfillment: values.fulfillment,
     address: values.fulfillment === 'delivery' ? values.address.trim() : '',
+    deliveryFee: deliveryFeeCents(values),
     answers: Object.entries(values.answers)
       .map(([label, value]) => ({ label, value: value.trim() }))
       .filter((answer) => answer.value !== ''),

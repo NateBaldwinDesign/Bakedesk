@@ -75,8 +75,9 @@ describe('StorefrontContentScreen', () => {
     expect(screen.queryByRole('heading', { name: 'Logo' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Our story photo' })).not.toBeInTheDocument();
 
-    await userEvent.type(screen.getByRole('textbox', { name: 'Pickup address' }), '12 Oak St');
-    await userEvent.click(screen.getByRole('switch', { name: /Offer delivery/ }));
+    // Pickup and delivery have their own page (DELIVERY-01).
+    expect(screen.queryByRole('textbox', { name: 'Pickup address' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /Offer delivery/ })).not.toBeInTheDocument();
     await userEvent.type(screen.getByRole('textbox', { name: 'Terms' }), 'No refunds after baking.');
     await userEvent.click(screen.getByRole('switch', { name: /Ask customers to agree to the terms/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
@@ -88,8 +89,6 @@ describe('StorefrontContentScreen', () => {
       header_logo_dark: '',
       header_logo_color: '',
       header_logo_color_dark: '',
-      default_pickup_address: '12 Oak St',
-      delivery_on: 'TRUE',
       terms_text: 'No refunds after baking.',
       terms_required: 'TRUE',
       policies_text: 'Orders need 3 days notice.',
@@ -114,7 +113,7 @@ describe('StorefrontContentScreen', () => {
     'edits the top of the storefront, the days ahead and the special request panel in %s mode (SF-R06)',
     async (colorScheme) => {
       const shop = stubShop({
-        'settings.get': ok(settings({ tagline: 'Small-batch bakes', lead_time_days: '3', delivery_on: 'FALSE', cta_on: 'TRUE' })),
+        'settings.get': ok(settings({ tagline: 'Small-batch bakes', lead_time_days: '3', delivery_on: 'TRUE', cta_on: 'TRUE' })),
         'faq.list': ok({ faq: [] }),
         'settings.save': ok(settings()),
       });
@@ -122,10 +121,7 @@ describe('StorefrontContentScreen', () => {
       const headline = await screen.findByRole('textbox', { name: 'Headline' });
       expect(headline).toHaveValue('Small-batch bakes');
       expect(screen.getByRole('switch', { name: /Show “Order 3 days ahead”/ })).toBeChecked();
-      expect(screen.getByRole('switch', { name: /Show “Pickup only”/ })).toBeChecked();
-
-      await userEvent.click(screen.getByRole('switch', { name: /Offer delivery/ }));
-      expect(screen.getByRole('switch', { name: /Show “Pickup or delivery”/ })).toBeInTheDocument();
+      expect(screen.getByRole('switch', { name: /Show “Pickup or delivery”/ })).toBeChecked();
       const days = screen.getByRole('textbox', { name: 'Days ahead to order' });
       await userEvent.clear(days);
       await userEvent.type(days, '1');
@@ -151,7 +147,6 @@ describe('StorefrontContentScreen', () => {
         hero_show_lead_time: 'FALSE',
         hero_show_handoff: 'TRUE',
         lead_time_days: '1',
-        delivery_on: 'TRUE',
         cta_title: 'Planning a party?',
         cta_text: 'Ask about trays.',
         cta_button: 'Ask me',
@@ -321,12 +316,12 @@ describe('StorefrontContentScreen', () => {
     expect(screen.queryByRole('textbox', { name: 'Panel heading' })).not.toBeInTheDocument();
     await waitFor(() => expect(savedValues(shop)).toEqual({ cta_on: 'FALSE' }));
 
-    await userEvent.type(screen.getByRole('textbox', { name: 'Pickup address' }), '12 Oak St');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Terms' }), 'No refunds.');
     await userEvent.click(screen.getByRole('button', { name: 'Save storefront details' }));
     await waitFor(() => expect(sentRequests(shop).filter((r) => r.action === 'settings.save')).toHaveLength(2));
     const second = sentRequests(shop).filter((r) => r.action === 'settings.save')[1]?.payload as { values: Record<string, string> };
     expect(second.values).not.toHaveProperty('cta_on');
-    expect(second.values.default_pickup_address).toBe('12 Oak St');
+    expect(second.values.terms_text).toBe('No refunds.');
   });
 
   it('no longer offers a custom banner (BANNER-02)', async () => {

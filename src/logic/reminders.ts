@@ -61,6 +61,17 @@ export function pickupReadyDue(
   );
 }
 
+/** How long after pickup a thank-you may still go out, so turning it on never emails old orders. */
+export const THANK_YOU_DAYS = 3;
+
+/** Whether a completed order gets its thank-you email today, once (DELIVERY-01). */
+export function thankYouDue(order: { status: OrderStatus; dueDate: string | null; sentAt: string }, today: string, on: boolean): boolean {
+  return (
+    on && order.status === 'Complete' && order.sentAt === '' && order.dueDate !== null &&
+    order.dueDate <= today && order.dueDate >= addDays(today, -THANK_YOU_DAYS)
+  );
+}
+
 /**
  * Why the baker might text a customer a reminder by hand (OR-02): payment isn't verified, money is still owed, the
  * order is due within 2 days, or its date passed while it's still open. Shown on the order page; nothing is saved.

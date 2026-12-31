@@ -6,8 +6,10 @@ import { heroIconsSchema } from './heroIcons';
 import { z } from 'zod';
 import { hexColorSchema } from './contracts';
 import { base64Length, JPEG_BASE64 } from './drive';
+import { DELIVERY_LIMITS, DROP_DELIVERY_CHOICES } from './delivery';
 import { isDropSlug } from './drops';
 import { MAX_PHOTO_BYTES } from './goodsContracts';
+import { PICKUP_INSTRUCTIONS_MAX } from './pickupPlace';
 
 const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-19.');
 /** A 24-hour time like 14:30, or blank for none. */
@@ -67,6 +69,15 @@ export const dropSchema = z.object({
   /** The pickup time, or its start when `pickupUntil` is set; blank for none (DROP-PICKUP-01). */
   pickupFrom: timeOrBlank.optional(),
   pickupUntil: timeOrBlank.optional(),
+  /** The drop's own pickup instructions replace the shop's when on, even blank ones (DELIVERY-01). Admin only. */
+  ownPickupInstructions: z.boolean().optional(),
+  pickupInstructions: z.string().optional(),
+  /** Delivery for this drop: the shop's setting, on, or off. A null fee (cents) or limit uses the shop's (DELIVERY-01). */
+  delivery: z.enum(DROP_DELIVERY_CHOICES).optional(),
+  deliveryFee: z.number().int().nonnegative().max(DELIVERY_LIMITS.fee).nullable().optional(),
+  deliveryLimit: z.number().int().positive().max(DELIVERY_LIMITS.perDay).nullable().optional(),
+  deliveryFrom: timeOrBlank.optional(),
+  deliveryUntil: timeOrBlank.optional(),
 });
 export type Drop = z.infer<typeof dropSchema>;
 
@@ -101,6 +112,15 @@ export const dropsSavePayload = z.object({
   /** Missing (an older app) keeps the saved times (DROP-PICKUP-01). */
   pickupFrom: timeOrBlank.optional(),
   pickupUntil: timeOrBlank.optional(),
+  /** The drop's own pickup instructions replace the shop's when on, even blank ones (DELIVERY-01). Admin only. */
+  ownPickupInstructions: z.boolean().optional(),
+  pickupInstructions: z.string().trim().max(PICKUP_INSTRUCTIONS_MAX, 'Keep pickup instructions to 500 characters or fewer.').optional(),
+  /** Delivery for this drop: the shop's setting, on, or off. A null fee (cents) or limit uses the shop's (DELIVERY-01). */
+  delivery: z.enum(DROP_DELIVERY_CHOICES).optional(),
+  deliveryFee: z.number().int().nonnegative().max(DELIVERY_LIMITS.fee, 'Use a delivery fee of $500 or less.').nullable().optional(),
+  deliveryLimit: z.number().int().positive().max(DELIVERY_LIMITS.perDay, 'Use a delivery limit of 500 or fewer.').nullable().optional(),
+  deliveryFrom: timeOrBlank.optional(),
+  deliveryUntil: timeOrBlank.optional(),
   /** The drop page's short name (SITE-02); blank or missing keeps the saved one, or makes one from the name. */
   slug: z
     .string()

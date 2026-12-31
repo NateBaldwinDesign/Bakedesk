@@ -89,6 +89,12 @@ describe('OrderDetailScreen', () => {
     expect(screen.queryByRole('button', { name: 'Mark complete' })).not.toBeInTheDocument();
   });
 
+  it('says when a delivery has to be handed over, not left at the door (DELIVERY-01)', async () => {
+    stubShop({ 'orders.get': ok(detail({ handOver: true })) });
+    renderScreen();
+    expect(within(await screen.findByRole('region', { name: 'Due' })).getByText('Hand to the customer in person')).toBeInTheDocument();
+  });
+
   it.each(['light', 'dark'] as const)('shows the whole order in %s mode', async (colorScheme) => {
     stubShop({ 'orders.get': ok(detail()) });
     renderScreen({ colorScheme, accent: '#2255aa' });

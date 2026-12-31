@@ -6,10 +6,11 @@
  */
 import { Badge, Button, Group, Text, Title } from '@mantine/core';
 import { Link } from 'react-router';
-import { IconClock, IconMapPin, IconShoppingBag } from '@tabler/icons-react';
+import { IconClock, IconMapPin, IconShoppingBag, IconTruckDelivery } from '@tabler/icons-react';
 import { longDate } from '../components/dates/formatDate';
 import type { HeroLogoShape, PastDrop, PublicDrop } from '../logic/storefrontContracts';
 import { pickupTimeText } from '../logic/pickupTimes';
+import { formatCents } from '../components/formatMoney';
 import { jumpTo } from './StoreHeader';
 import classes from './Storefront.module.css';
 import { HeroArc } from './decor';
@@ -19,6 +20,15 @@ import { shownHeroIcons, type HeroIcons } from '../logic/heroIcons';
 function pickupWords(drop: PublicDrop | PastDrop): string {
   const time = pickupTimeText(drop);
   return `Pickup ${longDate(drop.pickupDate)}${time && `, ${time}`}`;
+}
+
+/** Whether the drop delivers (DELIVERY-01), or blank when it's pickup only. */
+export function deliveryWords(drop: PublicDrop): string {
+  if (!drop.delivery) return '';
+  const { fee, full, from, until } = drop.delivery;
+  if (full) return 'Delivery is full · Pickup still available';
+  const time = pickupTimeText({ pickupFrom: from, pickupUntil: until });
+  return ['Delivery available in certain areas', fee > 0 ? formatCents(fee) : 'Free', ...(time ? [time] : [])].join(' · ');
 }
 
 /** One line about a drop's dates, for the upcoming drop's section. */
@@ -60,9 +70,11 @@ export function DropHero({
   const photo = drop.photoUrl || coverUrl;
   const logoShape = photo && logoUrl ? heroLogoShape : null;
   const ended = drop.state === 'closed';
+  const delivery = drop.state === 'closed' ? '' : deliveryWords(drop);
   const facts = [
     ...(ended ? [] : [{ key: 'order', icon: IconClock, text: `Order by ${longDate(drop.closesOn)}` }]),
     { key: 'pickup', icon: IconShoppingBag, text: ended ? `Pickup was ${longDate(drop.pickupDate)}` : pickupWords(drop) },
+    ...(delivery ? [{ key: 'delivery', icon: IconTruckDelivery, text: delivery }] : []),
     ...(location ? [{ key: 'location', icon: IconMapPin, text: location }] : []),
   ];
   return (

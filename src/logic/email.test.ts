@@ -9,6 +9,7 @@ import {
   invoiceEmail,
   paymentEmail,
   paymentNotReceivedEmail,
+  thankYouEmail,
   updatedInvoiceEmail,
   previewEmail,
   reminderEmail,
@@ -357,6 +358,53 @@ describe('requestReceivedEmail (REQ-EMAIL-01)', () => {
     const email = requestReceivedEmail(testOrderLook(look), facts);
     expect(email.subject).toBe('Crumb & Co: Test order: Order received 2026-0007');
     expect(email.body.startsWith(TEST_ORDER_NOTE)).toBe(true);
+  });
+});
+
+describe('pickup place in emails (DELIVERY-01)', () => {
+  const place = { address: '1 Main St <b>', instructions: 'In the cabinet.\nGate 42' };
+  const paid = { customerName: 'A', orderNumber: '7', amount: 500, paid: 500, balance: 0, link: LINK, dueDate: '2026-12-19', pickupFrom: '14:00', pickupPlace: place };
+
+  it('gives a fully paid customer the time, address, map link and instructions', () => {
+    const email = paymentEmail(look, paid);
+    for (const text of ['Saturday, December 19', '2:00 PM', '1 Main St', 'In the cabinet.', 'Gate 42', 'google.com/maps']) {
+      expect(email.body).toContain(text);
+      expect(email.htmlBody).toContain(text);
+    }
+    expect(email.htmlBody).toContain('1 Main St &lt;b&gt;');
+  });
+
+  it('leaves the address out of a part payment', () => {
+    const email = paymentEmail(look, { ...paid, balance: 100 });
+    expect(email.body + email.htmlBody).not.toMatch(/Main St|cabinet/);
+  });
+
+  it('adds it to reminders and drop emails, or asks a delivery customer to be home', () => {
+    const facts = { customerName: 'A', orderNumber: '7', dueDate: '2026-12-19', link: LINK };
+    const reminder = reminderEmail(look, { ...facts, delivery: false, pickup: true, balance: null, pickupPlace: place });
+    expect(reminder.body).toContain('1 Main St');
+    const drop = dropOrderEmail(look, 'ready', { ...facts, today: '2026-12-19', delivery: true, message: 'See you!', handOver: true });
+    expect(drop.body).toContain('need to be handed to someone');
+    expect(drop.body).toContain('See you!');
+  });
+});
+
+describe('thankYouEmail (DELIVERY-01)', () => {
+  const words = { subject: 'Thank you, {customerFirstName}!', message: 'Hope you enjoyed {orderItems}, from {shopName}. <script>' };
+  const facts = { customerName: 'Ada Baker', items: ['Pie <b>'], reviewLink: 'https://baker.example/#/?review=1', tipLink: LINK };
+
+  it('fills in the baker’s words as plain text, with the review first and a quiet tip link', () => {
+    const email = thankYouEmail(look, words, facts);
+    expect(email.subject).toBe('Crumb & Co: Thank you, Ada!');
+    expect(email.htmlBody).toContain('Pie &lt;b&gt;');
+    expect(email.htmlBody).not.toContain('<script>');
+    expect(email.htmlBody.indexOf('Leave a review')).toBeLessThan(email.htmlBody.indexOf('Send your baker a tip'));
+    expect(email.body).toContain('https://baker.example/#/?review=1');
+  });
+
+  it('leaves out the review button and tip when there’s nowhere to send them', () => {
+    const email = thankYouEmail(look, words, { ...facts, reviewLink: '', tipLink: '' });
+    expect(email.htmlBody + email.body).not.toMatch(/Leave a review|tip/);
   });
 });
 

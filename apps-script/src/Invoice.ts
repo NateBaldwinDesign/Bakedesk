@@ -7,7 +7,6 @@
 import { alertOwner } from './Alerts';
 import { amountDueNow, customerCanCancel, LINK_METHODS, METHOD_SETTING } from '../../src/logic/invoice';
 import { invoiceCancelPayload, invoiceGetPayload, invoiceMarkSentPayload, type InvoiceData } from '../../src/logic/invoiceContracts';
-import { orderPickupTimes } from '../../src/logic/pickupTimes';
 import { paymentMethodLabel } from '../../src/logic/orderContracts';
 import { paymentStatus } from '../../src/logic/payments';
 import { paymentOverdue } from '../../src/logic/paymentDeadline';
@@ -16,6 +15,7 @@ import { showingDrop } from '../../src/logic/drops';
 import { shopHeader } from '../../src/logic/headerLogo';
 import { emailChoices } from '../../src/logic/email';
 import { dropTheme, readDrops } from './Drops';
+import { dropOf, isDelivery, pickupPlaceFor, pickupTimesFor } from './OrderPlace';
 import { shopToday } from './Schedule';
 import { ShopError, type ShopEnv } from './Env';
 import { adjustmentsJson, itemsByOrder, lenientJson, orderRow, paymentRow, type OrderRow } from './Orders';
@@ -44,6 +44,9 @@ const paymentHandles = (settings: Record<string, string>): InvoiceData['paymentM
     return handle === '' ? [] : [{ method, handle }];
   });
 
+/** Whether the order page can offer a tip (DELIVERY-01). */
+export const hasTipLinks = (settings: Record<string, string>): boolean => paymentHandles(settings).length > 0;
+
 /** The open drop's own colors, so the order page matches the storefront while a drop is on (DR-02). */
 function openDropTheme(env: ShopEnv, settings: Record<string, string>): InvoiceData['dropTheme'] {
   if (env.tabs.headers('Drops') === null) return null;
@@ -51,13 +54,6 @@ function openDropTheme(env: ShopEnv, settings: Record<string, string>): InvoiceD
   if (showing?.state !== 'open') return null;
   const theme = dropTheme(env, showing.drop, settings);
   return theme ? { theme, closesOn: showing.drop.closesOn } : null;
-}
-
-/** The time on the order page: the order's own, or its drop's pickup times (DROP-PICKUP-01). */
-function orderTimes(env: ShopEnv, order: OrderRow, delivery: boolean): { pickupFrom: string; pickupUntil: string } {
-  const drop = order.drop_id === '' || env.tabs.headers('Drops') === null ? undefined : readDrops(env, 'invoice.get').find((listed) => listed.dropId === order.drop_id);
-  const times = orderPickupTimes({ dueDate: order.due_date, dueTime: order.due_time, delivery }, drop);
-  return { pickupFrom: times.pickupFrom ?? '', pickupUntil: times.pickupUntil ?? '' };
 }
 
 function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
@@ -69,7 +65,11 @@ function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
   const overdue = open && paymentStatus(order.status, order.total, paid) === 'Request' && paymentOverdue(order.payment_due_date, shopToday(env, settings));
   const payNow = due !== null && due > 0 && !overdue;
   const logo = (settings.logo_file_id ?? '').trim();
-  const delivery = order.fulfillment.toLowerCase() === 'delivery';
+  const delivery = isDelivery(order);
+  const status = paymentStatus(order.status, order.total, paid);
+  const drop = dropOf(env, order, 'invoice.get');
+  const times = pickupTimesFor(order, drop);
+  const pickup = pickupPlaceFor(settings, order, status, drop);
   return {
     shop: {
       name: shopDisplayName(settings),
@@ -83,13 +83,15 @@ function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
     dropTheme: openDropTheme(env, settings),
     order: {
       orderNumber: order.order_number,
-      status: paymentStatus(order.status, order.total, paid),
+      status,
       customerName: order.customer_name,
       dueDate: order.due_date,
       dueTime: order.due_time,
-      ...orderTimes(env, order, delivery),
+      pickupFrom: times.pickupFrom ?? '',
+      pickupUntil: times.pickupUntil ?? '',
       fulfillment: delivery ? 'delivery' : 'pickup',
-      place: delivery ? order.address : (settings.default_pickup_address ?? ''),
+      place: delivery ? order.address : (pickup?.address ?? ''),
+      ...(pickup?.instructions ? { pickupInstructions: pickup.instructions } : {}),
       lines: (itemsByOrder(env).get(order.order_id) ?? []).map((line) => ({
         goodName: line.good_name,
         variant: line.variant,
@@ -121,6 +123,7 @@ function invoiceData(env: ShopEnv, order: OrderRow): InvoiceData {
     paymentMethods: payNow ? paymentHandles(settings) : [],
     paymentNotes: payNow ? (settings.payment_notes ?? '').trim() : '',
     cashNote: payNow ? (settings.cash_note ?? '').trim() : '',
+    ...(status === 'Complete' ? { tipMethods: paymentHandles(settings) } : {}),
     // Drop orders are paid for a set bake, so only the baker can cancel them (D-082).
     canCancel: order.drop_id === '' && customerCanCancel(order.status, paid),
   };
@@ -159,7 +162,22 @@ function forgetInvoiceCopy(env: ShopEnv, token: string): void {
   }
 }
 
-/** Refreshes the copy after the baker sends the invoice, so the customer's first visit from the email is fast. */
+/**
+ * Removes every order page copy, once, when the pickup address became private (DELIVERY-01): copies saved before then
+ * could hold it. Each is made again at the next visit. Orders themselves aren't touched.
+ */
+export function forgetInvoiceCopies(env: ShopEnv): void {
+  if (env.firestore() === null || env.tabs.headers('Orders') === null) return;
+  for (const row of env.tabs.readRows('Orders')) {
+    const token = (row.invoice_token ?? '').trim();
+    if (token !== '') forgetInvoiceCopy(env, token);
+  }
+}
+
+/**
+ * Refreshes the copy after the baker changes an order, so the customer's next visit is fast and right: the pickup
+ * address appears once it's paid, and goes away when it's complete, canceled or no longer paid (DELIVERY-01).
+ */
 export function refreshInvoiceCopy(env: ShopEnv, orderId: string): void {
   const raw = env.tabs.readRows('Orders').find((row) => (row.order_id ?? '').trim() === orderId);
   const token = (raw?.invoice_token ?? '').trim();

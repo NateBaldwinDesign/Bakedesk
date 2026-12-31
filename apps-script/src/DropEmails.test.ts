@@ -67,6 +67,22 @@ describe('emailing a drop’s customers (DROP-PICKUP-01)', () => {
     expect(recipients().recipients[0]?.readySentAt).not.toBe('');
   });
 
+  it('adds the pickup place to pickup orders, with the drop’s own instructions (DELIVERY-01)', async () => {
+    const { env, send } = await shop();
+    const set = (key: string, value: string) => env.tabs.updateCells('Settings', env.tabs.readRows('Settings').findIndex((row) => row.key === key), { value });
+    set('default_pickup_address', '1 Main St');
+    set('pickup_instructions', 'Please knock.');
+    env.tabs.updateCells('Drops', 0, { own_pickup_instructions: 'TRUE', pickup_instructions: 'In the side cabinet.', delivery_from: '17:00' });
+    env.tabs.updateCells('Orders', 1, { fulfillment: 'delivery', address: '9 Oak St' });
+    send();
+    expect(env.mailbox[0]?.body).toContain('1 Main St');
+    expect(env.mailbox[0]?.body).toContain('In the side cabinet.');
+    expect(env.mailbox[0]?.body).toContain('Use the cabinet outside.');
+    expect(env.mailbox[0]?.body).not.toContain('Please knock.');
+    expect(env.mailbox[1]?.body).not.toMatch(/1 Main St|side cabinet|2:00 PM/);
+    expect(env.mailbox[1]?.body).toContain('5:00 PM');
+  });
+
   it('counts a reminder as the automatic one only from the day before', async () => {
     const { env, send, cell } = await shop();
     env.clock.now = new Date('2026-11-29T18:00:00Z');

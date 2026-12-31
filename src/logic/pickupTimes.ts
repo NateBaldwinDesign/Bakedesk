@@ -35,13 +35,15 @@ export function pickupTimesProblem({ pickupFrom = '', pickupUntil = '' }: Pickup
 
 /**
  * The time one order is picked up. The order's own time wins. The drop's times count only for a pickup order still on
- * the drop's pickup day, so an order the baker moved never shows the wrong time.
+ * the drop's pickup day, so an order the baker moved never shows the wrong time. A delivery uses the drop's delivery
+ * times the same way (DELIVERY-01).
  */
 export function orderPickupTimes(
   order: { dueDate: string | null; dueTime: string | null; delivery: boolean },
-  drop: (PickupTimes & { pickupDate: string }) | null | undefined,
+  drop: (PickupTimes & { pickupDate: string; deliveryFrom?: string | undefined; deliveryUntil?: string | undefined }) | null | undefined,
 ): PickupTimes {
   if (order.dueTime) return { pickupFrom: order.dueTime };
-  if (!drop || order.delivery || order.dueDate !== drop.pickupDate) return {};
+  if (!drop || order.dueDate !== drop.pickupDate) return {};
+  if (order.delivery) return { pickupFrom: drop.deliveryFrom, pickupUntil: drop.deliveryUntil };
   return { pickupFrom: drop.pickupFrom, pickupUntil: drop.pickupUntil };
 }

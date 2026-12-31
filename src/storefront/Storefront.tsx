@@ -389,11 +389,25 @@ function LatestPosts({ posts }: { posts: NonNullable<StorefrontData['blogLatest'
 
 /** Reviews the baker picked, best first, and a Write a review button (SF-R10). */
 function Reviews({ shopId, reviews }: { shopId: string; reviews: StorefrontData['reviews'] }) {
-  const [writing, setWriting] = useState(false);
-  const [opened, setOpened] = useState(false);
+  // The thank-you email links here with the form already open (`?review=1`, DELIVERY-01).
+  const [params, setParams] = useSearchParams();
+  const linked = params.get('review') === '1';
+  const [writing, setWriting] = useState(linked);
+  const [opened, setOpened] = useState(linked);
   const open = () => {
     setWriting(true);
     setOpened(true);
+  };
+  const close = () => {
+    setOpened(false);
+    if (!linked) return;
+    setParams(
+      (current) => {
+        current.delete('review');
+        return current;
+      },
+      { replace: true, preventScrollReset: true },
+    );
   };
   return (
     <Section id={SECTION_IDS.reviews} title="Reviews" eyebrow="What people are saying">
@@ -419,7 +433,7 @@ function Reviews({ shopId, reviews }: { shopId: string; reviews: StorefrontData[
       </Group>
       {writing && (
         <Suspense fallback={null}>
-          <ReviewForm shopId={shopId} opened={opened} onClose={() => setOpened(false)} />
+          <ReviewForm shopId={shopId} opened={opened} onClose={close} />
         </Suspense>
       )}
     </Section>

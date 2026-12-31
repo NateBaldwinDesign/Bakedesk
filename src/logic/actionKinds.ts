@@ -37,6 +37,7 @@ export const ADMIN_ACTION_KINDS: Readonly<Record<string, ActionKind>> = {
   'calendar.save': 'change',
   'calendar.sync': 'change',
   'route.get': 'read',
+  'delivery.findAddress': 'none',
   'emails.test': 'none',
   'backup.run': 'change',
   'categories.list': 'read',

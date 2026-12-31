@@ -129,6 +129,8 @@ export interface ShopEnv {
      */
     bestOrder(home: string, addresses: readonly string[]): number[];
   };
+  /** Where a street address is (DELIVERY-01): every match, none when it isn't found, or null when the lookup can't be reached. */
+  lookupAddress(address: string): { lat: number; lng: number }[] | null;
   /** Records an unexpected error where only the owner can read it (Apps Script, Executions). */
   logError(line: string): void;
   /** The baker's own Firestore, reached with the script's access (FB-04), or null when Firebase isn't set up. */

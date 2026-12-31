@@ -2,8 +2,10 @@
  * The shop script's request handling, with no Google services (those live in Google.ts).
  * Every reply is an API envelope (plan Section 6), because Apps Script cannot set HTTP status codes.
  */
+import { z } from 'zod';
 import { saveAlerts, testAlert } from './Alerts';
 import { CALENDAR_ACTIONS, getCalendar, saveCalendar, syncCalendar, syncCalendarQuietly } from './Calendar';
+import { checkDelivery, findAddress } from './Delivery';
 import { getRoute } from './Route';
 import { apiRequestSchema, type ApiResponse, type ErrorCode, type PingData } from '../../src/logic/contracts';
 import { linkDevice, unlinkDevice } from './Devices';
@@ -68,8 +70,6 @@ import { getStorefront } from './Storefront';
 import { storefrontGetPayload } from '../../src/logic/storefrontContracts';
 import { deleteTestOrders, newTestLink } from './TestMode';
 import { cancelOrder, getInvoice, markSent, refreshInvoiceCopy } from './Invoice';
-import { parsePayload } from './Table';
-import { ordersSendInvoicePayload } from '../../src/logic/orderContracts';
 import { runBackup } from './Backups';
 import { markReminded } from './Reminders';
 import { checkConflict } from './Conflicts';
@@ -77,7 +77,7 @@ import { checkConflict } from './Conflicts';
 export { ShopError, type ShopEnv };
 
 /** Bump with every script change; the app compares it with MIN_SCRIPT_VERSION. */
-export const SCRIPT_VERSION = '0.129.0';
+export const SCRIPT_VERSION = '0.130.0';
 
 type Handler = (payload: unknown, env: ShopEnv) => unknown;
 type AdminHandler = (payload: unknown, env: ShopEnv, session: SessionRecord) => unknown;
@@ -102,12 +102,25 @@ const PUBLIC_ACTIONS: Record<string, Handler> = {
   'auth.pairRedeem': redeemPairCode,
   'storefront.get': (payload, env) => getStorefront(env, storefrontGetPayload.parse(payload ?? {}).testCode),
   'order.submit': submitOrder,
+  'delivery.check': checkDelivery,
   'message.send': sendMessage,
   'review.submit': submitReview,
   'invoice.get': getInvoice,
   'invoice.markSent': markSent,
   'invoice.cancel': cancelOrder,
 };
+
+const changedOrder = z.object({ orderId: z.string().min(1) });
+
+/** Runs a change to one order, then refreshes the customer's order page copy. The ID is in the reply or the payload. */
+const withFreshCopy =
+  <T>(change: (payload: unknown, env: ShopEnv) => T) =>
+  (payload: unknown, env: ShopEnv): T => {
+    const reply = change(payload, env);
+    const id = changedOrder.safeParse(reply).data ?? changedOrder.safeParse(payload).data;
+    if (id) refreshInvoiceCopy(env, id.orderId);
+    return reply;
+  };
 
 /** Actions that need a valid session token; the token is checked before the handler runs. */
 const ADMIN_ACTIONS: Record<string, AdminHandler> = {
@@ -142,6 +155,7 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'calendar.get': (_payload, env) => getCalendar(env),
   'calendar.save': (payload, env) => saveCalendar(payload, env),
   'calendar.sync': (_payload, env) => syncCalendar(env),
+  'delivery.findAddress': findAddress,
   'route.get': (payload, env) => getRoute(payload, env),
   'emails.test': (_payload, env) => testEmail(env),
   'backup.run': (_payload, env) => runBackup(env),
@@ -213,16 +227,12 @@ const ADMIN_ACTIONS: Record<string, AdminHandler> = {
   'orders.list': (payload, env) => listOrders(payload, env),
   'orders.get': (payload, env) => getOrder(payload, env),
   'orders.editorData': (payload, env) => getEditorData(payload, env),
-  'orders.save': (payload, env) => saveOrder(payload, env),
-  'orders.addPayment': (payload, env) => addPayment(payload, env),
-  'orders.deletePayment': (payload, env) => deletePayment(payload, env),
-  'orders.setStatus': (payload, env) => setStatus(payload, env),
-  'orders.sendInvoice': (payload, env) => {
-    const reply = sendInvoice(payload, env);
-    refreshInvoiceCopy(env, parsePayload(ordersSendInvoicePayload, payload).orderId);
-    return reply;
-  },
-  'orders.paymentNotReceived': (payload, env) => paymentNotReceived(payload, env),
+  'orders.save': withFreshCopy(saveOrder),
+  'orders.addPayment': withFreshCopy(addPayment),
+  'orders.deletePayment': withFreshCopy(deletePayment),
+  'orders.setStatus': withFreshCopy(setStatus),
+  'orders.sendInvoice': withFreshCopy(sendInvoice),
+  'orders.paymentNotReceived': withFreshCopy(paymentNotReceived),
   'orders.markReminded': (payload, env) => markReminded(payload, env),
   'orders.deleteTests': (payload, env) => deleteTestOrders(payload, env),
   'reports.orders': (payload, env) => reportOrders(payload, env),

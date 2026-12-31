@@ -36,6 +36,7 @@ export interface GoodFormValues {
   instantInvoice: boolean;
   allowInspirationPhotos: boolean;
   allowCustomerNotes: boolean;
+  handToCustomer: boolean;
   featured: boolean;
   showIngredients: boolean;
   /** The add-ons a good or box offers, in order (ADDON-01). Always empty on an add-on. */
@@ -81,6 +82,7 @@ export const blankGood = (kind: GoodKind = 'good'): GoodFormValues => ({
   instantInvoice: false,
   allowInspirationPhotos: false,
   allowCustomerNotes: false,
+  handToCustomer: false,
   featured: false,
   showIngredients: false,
   addOnIds: [],
@@ -151,6 +153,7 @@ export function goodValues(good: GoodRecord): GoodFormValues {
     instantInvoice: good.instantInvoice,
     allowInspirationPhotos: good.allowInspirationPhotos,
     allowCustomerNotes: good.allowCustomerNotes === true,
+    handToCustomer: good.handToCustomer === true,
     featured: good.featured,
     showIngredients: good.showIngredients,
     addOnIds: [...good.addOnIds],
@@ -185,6 +188,7 @@ export function toGoodPayload(values: GoodFormValues, goodId: string | undefined
     instantInvoice: values.instantInvoice,
     allowInspirationPhotos: values.allowInspirationPhotos,
     allowCustomerNotes: values.allowCustomerNotes,
+    handToCustomer: values.handToCustomer,
     featured: values.featured,
     showIngredients: values.showIngredients,
     ...(values.kind === 'addon' ? { alwaysIncluded: values.alwaysIncluded } : { addOnIds: values.addOnIds }),
@@ -221,6 +225,7 @@ export function withSavedGood(good: GoodRecord, saved: GoodsSaveInput): GoodReco
     instantInvoice: saved.instantInvoice ?? false,
     allowInspirationPhotos: saved.allowInspirationPhotos ?? false,
     allowCustomerNotes: saved.allowCustomerNotes ?? false,
+    ...(saved.handToCustomer === undefined ? {} : { handToCustomer: saved.handToCustomer }),
     showIngredients: saved.showIngredients ?? false,
     featured: saved.featured ?? good.featured,
     addOnIds: saved.addOnIds ? unique(saved.addOnIds) : good.addOnIds,

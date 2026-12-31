@@ -2334,3 +2334,31 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Photos:** only photos in the Blog folder that no other post, page, category or setting uses go to the trash. If that step fails, the posts are still deleted and the photos stay.
 - **Limit:** 100 posts at a time, so the script finishes in the time Google allows. All of them share one blog update.
 - **Older scripts:** before 0.129.0 these actions ask for the newest script.
+
+## D-267: The pickup address is private (DELIVERY-01)
+- **Context:** the pickup address was in the storefront's public data and the public menu copy, and checkout showed it. It's the owner's home.
+- **Decision:** only a customer whose pickup order is **Paid** (paid in full, not Complete or Canceled) sees it: on their private order page, and in the Payment confirmed, Pickup reminder, Pickup is ready and drop emails, with a maps link. **Pickup instructions** (a shop default a drop can replace) follow the same rule, because they may hold a gate code. Everyone else reads "We'll send the pickup address once your payment is confirmed."
+- **Never in:** the storefront reply, the menu copy, request received, invoices, balance reminders, payment not received or the thank-you.
+- **How:** one function decides (`src/logic/pickupPlace.ts`, `apps-script/src/OrderPlace.ts`). `setup` marks `default_pickup_address` private, republishes the menu copy and deletes the saved order page copies once. Those copies are only for speed and are rebuilt when needed; no order changes.
+- **Consequences:** the baker's own route screen and Google Calendar still use the address. An address that was already public can't be taken back from anyone who saved it.
+
+## D-268: Delivery in an area the baker draws (DELIVERY-01)
+- **Decision:** delivery is off by default. The shop sets an area, fee, limit and delivery notes under **Settings > Pickup and delivery**; each drop can use the shop's choice, offer delivery or not, and have its own fee, limit and time. The area is drawn on a map from a circle, with **no-delivery patches** inside it for places that are hard to reach.
+- **Checkout:** customers choose Pickup or Delivery. Delivery asks for the address and checks it before going on; if it's outside, only Pickup is left. The last screen lets them change the address or switch to Pickup, and shows the fee and the notes with one tick box. The script checks the area, fee, limit and tick again on every order.
+- **Not found is not outside:** when the lookup doesn't know an address, or gives matches that disagree, the customer can fix it, choose Pickup or message the baker.
+- **Fee:** a flat amount added after tax, shown as its own line. Changing the shop's fee never changes a saved order. The baker can set any fee on an order she enters, and gets a warning, not a stop, for an address outside the area or a full drop.
+- **Hand over in person:** a good can be marked **Hand to customer in person**. Its orders swap the "nobody home" note for "please be home", and the order and route remind the baker. The reason is [A.R.S. 36-932](https://www.azleg.gov/ars/36/00932.htm): Arizona wants some home-made foods handed over in person. This isn't legal advice; the owner should ask the health department which goods count.
+- **Address lookup:** the [US Census Bureau geocoder](https://geocoding.geo.census.gov/geocoder/), free with no key. Google's own geocoder was ruled out because its terms limit using results with another company's map. Only the street address is sent, from the shop script, never a name, email or order. This is an owner-approved exception to "customer data never leaves the baker's Google account". Checked addresses aren't saved or logged; the answer is remembered for up to an hour under a scrambled key.
+- **What a stranger can do:** `delivery.check` answers one word (inside, outside, notFound, unavailable or full), never the area, a distance or the home address. It has the hidden bot field, length limits, 20 new lookups a minute and 300 a day for the whole shop. Reaching a cap stops delivery only, never Pickup. By trying many addresses, someone could slowly guess the area's rough shape; it shouldn't be drawn as a neat circle around home.
+- **Not proven yet:** nobody has run the lookup from Google's servers. **Test an address** on the settings screen shows whether it works before delivery is turned on. The lookup is one replaceable function in `Google.ts`.
+- **Packages:** `leaflet` 1.9.4 (BSD-2-Clause) draws the map and `@types/leaflet` 1.9.23 (MIT) gives it types. Leaflet loads only when the area map opens in the admin. Map images come from OpenStreetMap under its [tile policy](https://operations.osmfoundation.org/policies/tiles/), with credit shown; one baker drawing an area is light use. If the images don't load, the saved area still works.
+- **Stored as:** new private Settings keys, except `delivery_on`; new columns on Drops, Orders and Goods (schema 25). Nothing is renamed or removed.
+- **Change to K14:** a drop can offer delivery as well as pickup (owner approved).
+- **Older scripts:** before 0.130.0 there's no delivery and the settings page asks for the newest script.
+
+## D-269: A thank-you email that asks for a review (DELIVERY-01)
+- **Decision:** the morning after pickup or delivery, once an order is Complete, the customer gets one thank-you email. The main button is **Leave a review**, which opens the storefront's review form. A small line below it offers a tip with the shop's own payment links. Tips are never mentioned before that.
+- **Editable words:** the baker edits the subject and message under **Settings > Emails**, with fill-ins for first name, what they ordered and the shop name. This is an owner-approved exception to K10, for this email only. The words are plain text, mistyped fill-ins can't be saved, and the names and items still come from each order.
+- **Off until checked:** the switch starts off. Orders more than 3 days past their day never get one, so turning it on doesn't email old customers. Each order gets one at most; test orders get none.
+- **Email limit:** thank-yous go last and keep the 10-email reserve (D-067). One that doesn't fit goes the next morning, within the 3 days.
+- **No reward for a review**, and the wording doesn't ask for a good one.

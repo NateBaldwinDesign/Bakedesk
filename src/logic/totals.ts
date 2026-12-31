@@ -1,4 +1,5 @@
 /** Order money (plan Section 6, totals). Everything is integer cents; only the UI formats dollars. */
+import { DELIVERY_FEE_NAME } from './delivery';
 import type { Adjustment, DepositRule, Good } from './model';
 
 /** The price of one unit, or null when the baker prices it by hand. */
@@ -69,6 +70,16 @@ export function orderTotals(
 
   const total = afterDiscount + fees + tax;
   return { subtotal, discount, fees, tax, total, depositRequired: depositFor(total, deposit), applied };
+}
+
+/** The delivery fee as an order line of its own, never taxed (DELIVERY-01). None when there's no fee. */
+export const deliveryAdjustment = (fee: number | null): Adjustment[] =>
+  fee === null || fee <= 0 ? [] : [{ name: DELIVERY_FEE_NAME, kind: 'fee', mode: 'flat', amount: fee, taxable: false }];
+
+/** An order's taxes, fees and discounts without its delivery fee, which the editor shows in its own field. */
+export function withoutDeliveryFee<T extends { name: string; kind: string; amount: number }>(applied: readonly T[], fee: number | null): T[] {
+  const index = fee === null || fee <= 0 ? -1 : applied.findLastIndex((entry) => entry.kind === 'fee' && entry.name === DELIVERY_FEE_NAME && entry.amount === fee);
+  return applied.filter((_, i) => i !== index);
 }
 
 export function depositFor(total: number, deposit: DepositRule): number {

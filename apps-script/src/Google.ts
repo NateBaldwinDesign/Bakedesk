@@ -14,6 +14,7 @@ import { runBackup } from './Backups';
 import { runAutoComplete, runReminders } from './Reminders';
 import { syncCalendarQuietly } from './Calendar';
 import { routeKey } from '../../src/logic/route';
+import { lookupUrl, readLookup } from '../../src/logic/addressLookup';
 import { deployDispatchUrl, GITHUB_KEY, GITHUB_KEY_PROPERTY, githubRepoName } from '../../src/logic/siteDeploy';
 import { importRecipeBatch as runRecipeImport } from './RecipeImport';
 import { firestoreCheckReport, planPublish, type FirestoreAnswer } from './PublishedMenu';
@@ -531,6 +532,15 @@ const googleEnv: ShopEnv = {
   drive: driveFiles,
   calendar: googleCalendar,
   maps: googleMaps,
+  lookupAddress: (address) => {
+    try {
+      const response = UrlFetchApp.fetch(lookupUrl(address), { muteHttpExceptions: true });
+      return response.getResponseCode() === 200 ? readLookup(response.getContentText()) : null;
+    } catch {
+      // Never logged: the error text holds the customer's address.
+      return null;
+    }
+  },
   mail: {
     remainingQuota: () => MailApp.getRemainingDailyQuota(),
     send: ({ to, subject, htmlBody, body, name, replyTo }) =>

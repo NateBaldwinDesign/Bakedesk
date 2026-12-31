@@ -61,7 +61,7 @@ describe('invoice.get (P5-T03)', () => {
   it('needs no sign-in and shows only this order, with the deposit due and the payment handles', async () => {
     const { visit } = await shop();
     const invoice = data(visit('invoice.get', { token: TOKEN }));
-    expect(invoice.order).toMatchObject({ orderNumber: '2026-0001', customerName: 'Ada', place: '1 Main St', total: 3000, invoiceSent: true });
+    expect(invoice.order).toMatchObject({ orderNumber: '2026-0001', customerName: 'Ada', place: '', total: 3000, invoiceSent: true });
     expect(invoice.order.lines).toEqual([{ goodName: 'Pie', variant: '', qty: 1, lineTotal: 3000, itemNote: '' }]);
     expect(invoice.amountDue).toBe(3000);
     expect(invoice.paymentMethods).toEqual([
@@ -312,5 +312,49 @@ describe('order links (P5-T03)', () => {
     });
     const added = env.tabs.readRows('Orders').at(-1);
     expect(added?.invoice_token).toMatch(/^[A-Za-z0-9]{32}$/);
+  });
+});
+
+describe('private pickup place (DELIVERY-01)', () => {
+  async function ready(cells: Record<string, string>, paid = true) {
+    const signedIn = await shop(cells);
+    const { env } = signedIn;
+    env.tabs.updateCells('Settings', env.tabs.readRows('Settings').findIndex((row) => row.key === 'pickup_instructions'), { value: 'Please knock.' });
+    if (paid) env.tabs.appendRows('Payments', [{ payment_id: 'p1', order_id: 'o1', date: '2026-11-29', amount: '30.00' }]);
+    return signedIn;
+  }
+
+  it('shows once the order is paid', async () => {
+    const { visit } = await ready({ status: 'Paid' });
+    expect(data(visit('invoice.get', { token: TOKEN })).order).toMatchObject({ status: 'Paid', place: '1 Main St', pickupInstructions: 'Please knock.' });
+  });
+
+  it.each<[string, Record<string, string>, boolean]>([
+    ['a request', { status: 'Request' }, false],
+    ['an unpaid order marked paid by hand in the Sheet', { status: 'Paid' }, false],
+    ['a finished order', { status: 'Complete' }, true],
+    ['a canceled order', { status: 'Canceled' }, true],
+    ['a delivery', { status: 'Paid', fulfillment: 'delivery', address: '9 Oak St' }, true],
+  ])('never shows for %s', async (_name, cells, paid) => {
+    const { visit } = await ready(cells, paid);
+    expect(JSON.stringify(visit('invoice.get', { token: TOKEN }))).not.toMatch(/1 Main St|Please knock/);
+  });
+
+  it('offers a tip only once the order is complete', async () => {
+    expect(data((await ready({ status: 'Paid' })).visit('invoice.get', { token: TOKEN })).tipMethods).toBeUndefined();
+    expect(data((await ready({ status: 'Complete' })).visit('invoice.get', { token: TOKEN })).tipMethods?.[0]).toEqual({ method: 'venmo', handle: '@crumbs' });
+  });
+
+  it('refreshes the saved copy when the baker adds or removes a payment, and at status changes', async () => {
+    const { env, call } = await ready({}, false);
+    let copy = '';
+    env.firestore = () => ({ commit: (writes: { data?: { data?: string } }[]) => writes.forEach((write) => { if (write.data?.data) copy = write.data.data; }) }) as never;
+    const pay = call('orders.addPayment', { orderId: 'o1', date: '2026-11-30', amount: 3000, method: 'venmo', reference: '', note: '' });
+    expect(pay).toMatchObject({ ok: true });
+    expect(copy).toContain('1 Main St');
+    const paymentId = env.tabs.readRows('Payments')[0]?.payment_id;
+    expect(call('orders.deletePayment', { orderId: 'o1', paymentId })).toMatchObject({ ok: true });
+    expect(copy).not.toBe('');
+    expect(copy).not.toContain('1 Main St');
   });
 });

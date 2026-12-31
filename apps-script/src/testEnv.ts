@@ -30,6 +30,10 @@ export interface TestEnv extends ShopEnv {
   routeLookups: Array<{ home: string; addresses: readonly string[] }>;
   /** False makes the fake Google Maps fail. It answers with the stops in reverse. */
   mapsWorks: boolean;
+  /** What the address lookup answers; null makes it unreachable. */
+  addressPoints: { lat: number; lng: number }[] | null;
+  /** Every address looked up. */
+  addressLookups: string[];
 }
 
 export interface FakeCalendarEvent {
@@ -74,6 +78,8 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
     files: new Map(),
     mailbox: [],
     mailQuota: 100,
+    addressPoints: [],
+    addressLookups: [],
     calendars: new Map([[MAIN_CALENDAR, { name: 'Baker', timezone: 'America/Denver', events: new Map() }]]),
     routeLookups: [],
     mapsWorks: true,
@@ -261,6 +267,10 @@ export function makeTestEnv(overrides: Partial<ShopEnv> = {}): TestEnv {
         if (!env.mapsWorks) throw new Error('NOT_FOUND');
         return addresses.map((_, index) => addresses.length - 1 - index);
       },
+    },
+    lookupAddress: (address) => {
+      env.addressLookups.push(address);
+      return env.addressPoints;
     },
     logError: () => undefined,
     firestore: () => null,

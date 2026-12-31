@@ -7,6 +7,7 @@ import { FARMSTAND_STATUSES, NOTICE_ICONS, NOTICE_REASONS } from './farmstandSta
 import { z } from 'zod';
 import type { DateProblem } from './availability';
 import { shopThemeSchema, TEST_CODE_MAX } from './contracts';
+import { deliveryNotesSchema } from './delivery';
 import { shopHeaderSchema } from './headerLogo';
 import { invoiceDataSchema } from './invoiceContracts';
 import { base64Length, JPEG_BASE64 } from './drive';
@@ -69,6 +70,8 @@ export const publicGoodSchema = goodSchema
     allowInspirationPhotos: z.boolean(),
     /** Only explicit opt-in permits item notes; older menus leave this out. */
     allowCustomerNotes: z.boolean().optional(),
+    /** Delivery needs someone home to take it (DELIVERY-01). */
+    handToCustomer: z.boolean().optional(),
     stockLeft: z.number().int().nonnegative().nullable(),
     /** Each day's limit for goods with `per_date` stock; null otherwise. */
     dailyStock: z.number().int().nonnegative().nullable(),
@@ -99,8 +102,13 @@ export const orderingSchema = z.object({
   /** Future days that already hold requests or orders: how many, and how many of each good. */
   booked: z.array(z.object({ date: dateText, orders: count, goods: z.record(z.string(), count) })),
   questions: z.array(formQuestionSchema),
-  pickupAddress: z.string(),
+  /** Always blank now: the address is private (DELIVERY-01). Kept so older saved copies of the app still read the reply. */
+  pickupAddress: z.string().default(''),
   deliveryOn: z.boolean(),
+  /** Regular requests (DELIVERY-01): the fee in cents, the days with no deliveries left, and the notes customers agree to. Older scripts leave them out, and then delivery isn't offered. */
+  deliveryFee: count.optional(),
+  deliveryFullDates: z.array(dateText).optional(),
+  deliveryNotes: deliveryNotesSchema.optional(),
   /** Off: outside a drop, goods offer only Message to order (DR-01). Older scripts always took requests. */
   requestsOn: z.boolean().default(true),
   paymentPolicyDays: z.number().int().min(0).max(365).optional(),
@@ -124,6 +132,8 @@ export const publicDropSchema = z.object({
   /** The pickup time, or its range; older scripts leave them out (DROP-PICKUP-01). */
   pickupFrom: z.string().optional(),
   pickupUntil: z.string().optional(),
+  /** Missing when the drop is pickup only (DELIVERY-01). The area itself is never sent. */
+  delivery: z.object({ fee: count, full: z.boolean(), from: z.string(), until: z.string() }).optional(),
   goods: z.array(publicGoodSchema),
   /** The photo behind the drop's hero, or '' (DR-01). */
   photoUrl: z.string().default(''),
@@ -398,6 +408,9 @@ export const orderSubmitPayload = z.object({
   website: z.string().max(500),
   /** How long the form was open, in milliseconds. */
   elapsedMs: z.number().nonnegative(),
+  /** Delivery only (DELIVERY-01): the fee in cents the customer saw, refused when it changed, and the ticked notes. */
+  deliveryFee: z.number().int().nonnegative().optional(),
+  deliveryNotesAccepted: z.boolean().optional(),
   /** Set when ordering from a drop (BK-02): its pickup day applies; the baker still reviews the order (D-175). */
   dropId: z.string().max(64).optional(),
   /** The test link code (TEST-01). Only the shop script decides whether it makes a test order. */

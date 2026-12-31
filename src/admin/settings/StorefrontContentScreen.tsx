@@ -107,8 +107,6 @@ function detailsValues(data: SettingsData) {
     ctaText: values.cta_text ?? '',
     ctaButton: values.cta_button ?? '',
     policies: values.policies_text ?? '',
-    pickupAddress: values.default_pickup_address ?? '',
-    deliveryOn: values.delivery_on === 'TRUE',
     terms: values.terms_text ?? '',
     termsRequired: values.terms_required === 'TRUE',
   };
@@ -176,8 +174,6 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
     void saveSettings(
       {
         policies_text: details.policies,
-        default_pickup_address: details.pickupAddress.trim(),
-        delivery_on: details.deliveryOn ? 'TRUE' : 'FALSE',
         terms_text: details.terms,
         terms_required: details.termsRequired ? 'TRUE' : 'FALSE',
         header_name_on: details.headerNameOn ? 'TRUE' : 'FALSE',
@@ -283,8 +279,8 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
             {...form.getInputProps('showLeadTime', { type: 'checkbox' })}
           />
           <Switch
-            label={`Show “${form.values.deliveryOn ? 'Pickup or delivery' : 'Pickup only'}”`}
-            description="Changes with your delivery choice under Ordering."
+            label={`Show “${values.delivery_on === 'TRUE' ? 'Pickup or delivery' : 'Pickup only'}”`}
+            description="Changes when you turn delivery on or off in Settings, Pickup and delivery."
             {...form.getInputProps('showHandoff', { type: 'checkbox' })}
           />
           <Switch
@@ -348,18 +344,6 @@ function DetailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
             allowDecimal={false}
             allowNegative={false}
             {...form.getInputProps('leadTimeDays')}
-          />
-          <TextInput
-            label="Pickup address"
-            description="Shown to customers when they choose pickup."
-            autoComplete="street-address"
-            maxLength={300}
-            {...form.getInputProps('pickupAddress')}
-          />
-          <Switch
-            label="Offer delivery"
-            description="Customers can ask for delivery and type their address."
-            {...form.getInputProps('deliveryOn', { type: 'checkbox' })}
           />
           <Textarea
             label="Terms"

@@ -33,6 +33,12 @@ describe('customerCanCancel', () => {
 });
 
 describe('paymentLink', () => {
+  it('leaves out the amount for a tip (DELIVERY-01)', () => {
+    expect(paymentLink('cashapp', '$crumbs', null, 'Tip')).toBe('https://cash.app/$crumbs');
+    expect(paymentLink('paypal', 'crumbs', null, 'Tip')).toBe('https://paypal.me/crumbs');
+    expect(paymentLink('venmo', '@crumbs', null, 'Tip')).not.toContain('amount');
+  });
+
   it('fills in the amount for each app', () => {
     expect(paymentLink('venmo', '@Sweet-Crumbs', 2050, 'Order 1001')).toBe(
       'https://venmo.com/Sweet-Crumbs?txn=pay&amount=20.50&note=Order%201001',

@@ -1,4 +1,6 @@
 /** The public storefront (plan Section 10.1, P5-T01): everything customers see, kept in the script cache for a minute. */
+import { deliveryFull, readDeliveryNotes } from '../../src/logic/delivery';
+import { bookedDeliveries, isDeliveryFull, offerFor } from './Delivery';
 import { z } from 'zod';
 import {
   canFarmstand,
@@ -173,6 +175,7 @@ function publicGood(good: GoodRecord, extras: GoodExtras): PublicGood {
     featured: good.featured,
     allowInspirationPhotos: good.allowInspirationPhotos,
     allowCustomerNotes: good.allowCustomerNotes === true,
+    ...(good.handToCustomer === true ? { handToCustomer: true } : {}),
     stockLeft: good.stockMode === 'total' ? Math.max(0, good.stock ?? 0) : null,
     dailyStock: good.stockMode === 'per_date' ? Math.max(0, good.stock ?? 0) : null,
     tagIds: good.tagIds.filter((tagId) => extras.activeTags.has(tagId)),
@@ -237,7 +240,11 @@ function publicDrops(
   const { drop, state } = showing;
   const ordered = droppedQty(env, testDropIds(drops)).get(drop.dropId) ?? {};
   const selling = dropGoods(drop, goods, bookedOrders(env, ''), ordered, extras);
-  return [{ ...dropDetails(env, drop, selling, extras, settings, () => state === 'upcoming'), state }];
+  const offer = offerFor(settings, drop);
+  const delivery = offer.offered
+    ? { fee: offer.fee, full: isDeliveryFull(offer, bookedDeliveries(env, testDropIds(drops)), drop.dropId, ''), from: drop.deliveryFrom ?? '', until: drop.deliveryUntil ?? '' }
+    : null;
+  return [{ ...dropDetails(env, drop, selling, extras, settings, () => state === 'upcoming'), ...(delivery ? { delivery } : {}), state }];
 }
 
 /** What the drop page shows about a drop, on sale or ended. */
@@ -349,14 +356,19 @@ function ordering(env: ShopEnv, settings: Record<string, string>, test: boolean)
     }
     days.set(order.dueDate, day);
   }
+  const offer = offerFor(settings, null);
   return {
     today,
     // Test mode takes requests even while the shop is paused or requests are off (TEST-01).
     rules: test ? { ...readRules(env, settings), paused: false } : readRules(env, settings),
     booked: [...days].sort(([a], [b]) => a.localeCompare(b)).map(([date, day]) => ({ date, ...day })),
     questions: readQuestions(env).rows,
-    pickupAddress: settings.default_pickup_address ?? '',
-    deliveryOn: yes(settings.delivery_on),
+    // Always blank: the address is the baker's home and goes only to paid pickup customers (DELIVERY-01). Older apps need the field.
+    pickupAddress: '',
+    deliveryOn: offer.offered,
+    deliveryFee: offer.fee,
+    deliveryFullDates: offer.offered && offer.limit !== null ? [...bookedDeliveries(env, new Set()).days].filter(([date, count]) => date >= today && deliveryFull(offer.limit, count)).map(([date]) => date).sort() : [],
+    deliveryNotes: readDeliveryNotes(settings.delivery_notes_json),
     requestsOn: test || yes(settings.storefront_requests),
     paymentPolicyDays: paymentPolicyDays(settings.payment_policy_days),
     termsText: settings.terms_text ?? '',

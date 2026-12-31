@@ -4,6 +4,7 @@ import { SCHEMA_VERSION, TAB_NAMES, TABS } from '../../src/logic/schema';
 import { SHEET_REPORT_TABS, sheetReportCells } from '../../src/logic/sheetReports';
 import { handleRequest } from './Main';
 import { describeSetup, runSetup } from './Setup';
+import { STOREFRONT_CACHE_KEY } from './Settings';
 import { makeTestEnv, type TestEnv } from './testEnv';
 
 const call = (env: TestEnv, action: string, token?: string): ApiResponse =>
@@ -62,6 +63,27 @@ describe('runSetup', () => {
     ]);
     runSetup(env, '0.108.0');
     expect(env.tabs.readRows('Drops').map((row) => row.slug)).toEqual(['holiday-drop-2026', 'pies']);
+  });
+
+  it('makes an older Sheet’s pickup address private and removes old order page copies once (DELIVERY-01)', () => {
+    const env = makeTestEnv();
+    runSetup(env, '0.129.0');
+    const at = (key: string) => env.tabs.readRows('Settings').findIndex((row) => row.key === key);
+    env.tabs.updateCells('Settings', at('default_pickup_address'), { value: '1 Main St', public: 'TRUE' });
+    env.tabs.updateCells('Settings', at('schema_version'), { value: '24' });
+    const token = 'Abc123'.repeat(5);
+    env.tabs.appendRows('Orders', [{ order_id: 'o1', invoice_token: token }]);
+    const deleted: string[] = [];
+    env.firestore = () => ({ commit: (writes: { kind: string; path: string }[]) => writes.forEach((write) => write.kind === 'delete' && deleted.push(write.path)) }) as never;
+    env.cache.put(STOREFRONT_CACHE_KEY, 'old', 60);
+    runSetup(env, '0.130.0');
+    expect(settingsByKey(env).get('default_pickup_address')).toMatchObject({ value: '1 Main St', public: 'FALSE' });
+    expect(deleted.filter((path) => path.includes(token))).toHaveLength(1);
+    expect(env.cache.get(STOREFRONT_CACHE_KEY)).toBeNull();
+    const before = JSON.stringify([...env.sheet]);
+    runSetup(env, '0.130.0');
+    expect(JSON.stringify([...env.sheet])).toBe(before);
+    expect(deleted.filter((path) => path.includes(token))).toHaveLength(1);
   });
 
   it('changes nothing the second time', () => {

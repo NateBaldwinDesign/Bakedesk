@@ -26,6 +26,7 @@ import { deleteDrop, dropsKey, useDrops } from './dropsApi';
 import { makeId } from '../../logic/newIds';
 import { heroIconsSchema } from '../../logic/heroIcons';
 import { ordersKey, siteUrl } from '../orders/ordersApi';
+import { DropHandoff } from './DropHandoff';
 import { DropPhoto } from './DropPhoto';
 import { BackToDrops, dropsErrorText } from './dropParts';
 import { showInstantSaved, showSaved } from '../../components/savedToast';
@@ -53,6 +54,13 @@ export function withSavedDrop(old: DropsListData, drop: DropsSaveInput): DropsLi
     pickupDate: drop.pickupDate,
     pickupFrom: drop.pickupFrom,
     pickupUntil: drop.pickupUntil,
+    ownPickupInstructions: drop.ownPickupInstructions,
+    pickupInstructions: drop.pickupInstructions,
+    delivery: drop.delivery,
+    deliveryFee: drop.deliveryFee,
+    deliveryLimit: drop.deliveryLimit,
+    deliveryFrom: drop.deliveryFrom,
+    deliveryUntil: drop.deliveryUntil,
     opensOn: drop.opensOn,
     closesOn: drop.closesOn,
     goods: drop.goods.map((item) => ({ ...item, featured: item.featured ?? false })),
@@ -269,6 +277,7 @@ function DropForm({
             Orders open at the start of the first day and close at the end of the last. Run one drop at a time: dates can’t overlap another drop. Leave a limit blank to use the good’s own.
           </Text>
         </Stack>
+        <DropHandoff shopId={shopId} form={form} />
         <Stack gap="sm">
           {form.values.items.map((item, index) => {
             const good = goodsById.get(item.goodId);

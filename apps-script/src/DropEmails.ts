@@ -13,11 +13,11 @@ import {
 } from '../../src/logic/dropEmailContracts';
 import { dropOrderEmail, orderLink, type DropEmailKind } from '../../src/logic/email';
 import type { EmailResult } from '../../src/logic/orderContracts';
-import { orderPickupTimes } from '../../src/logic/pickupTimes';
 import { readDrops } from './Drops';
 import { ShopError, type ShopEnv } from './Env';
 import { emailCustomer, hasEmailAddress, orderEmailLook } from './Notify';
-import { verifiedOrders, type OrderRow } from './Orders';
+import { handOverGoods, isDelivery, needsHandOver, pickupPlaceFor, pickupTimesFor } from './OrderPlace';
+import { itemsByOrder, verifiedOrders, type OrderRow } from './Orders';
 import { shopToday } from './Schedule';
 import { readSettings } from './Settings';
 import { addSelfAddedColumns, logLine, parsePayload, updateRow, type RowValues } from './Table';
@@ -25,11 +25,6 @@ import { addSelfAddedColumns, logLine, parsePayload, updateRow, type RowValues }
 /** How long a send is remembered, so a repeated request replies with the first result instead of emailing again. */
 const REMEMBER_SECONDS = 6 * 60 * 60;
 const SENDING = 'sending';
-
-export const isDelivery = (row: OrderRow) => row.fulfillment.toLowerCase() === 'delivery';
-
-export const pickupTimesFor = (row: OrderRow, drop: Drop | undefined) =>
-  orderPickupTimes({ dueDate: row.due_date, dueTime: row.due_time, delivery: isDelivery(row) }, drop);
 
 function findDrop(env: ShopEnv, action: string, dropId: string): Drop {
   const drop = readDrops(env, action).find((listed) => listed.dropId === dropId);
@@ -110,6 +105,8 @@ export function emailDropCustomers(payload: unknown, env: ShopEnv): DropsEmailCu
   if ('done' in start) return start.done;
 
   const { drop, rows } = start;
+  const items = itemsByOrder(env);
+  const handOver = handOverGoods(env, 'drops.emailCustomers');
   const sent: { orderId: string; dueDate: string }[] = [];
   const results = rows.map((row): { orderId: string; email: EmailResult } => {
     const dueDate = row.due_date ?? drop.pickupDate;
@@ -121,6 +118,8 @@ export function emailDropCustomers(payload: unknown, env: ShopEnv): DropsEmailCu
       today,
       delivery: isDelivery(row),
       ...pickupTimesFor(row, drop),
+      pickupPlace: pickupPlaceFor(settings, row, row.status, drop),
+      handOver: needsHandOver(row, items, handOver),
       message: input.message,
       link: row.invoice_token ? orderLink(input.siteUrl, row.invoice_token) : '',
     });

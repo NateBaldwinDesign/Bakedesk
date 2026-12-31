@@ -168,4 +168,16 @@ describe('Email a drop’s customers (DROP-PICKUP-01)', () => {
     vi.restoreAllMocks();
     window.dispatchEvent(new Event('online'));
   });
+
+  it('previews the pickup place, and says so when some orders are deliveries (DELIVERY-01)', async () => {
+    open({
+      'drops.recipients': recipients([people[0], person({ orderId: 'o2', customerName: 'Grace Hopper', delivery: true })]),
+      'settings.get': ok({ settings: { business_name: 'Crumb & Co', default_pickup_address: '1 Main St', pickup_instructions: 'Please knock.' }, accentColor: DEFAULT_ACCENT, accentInvalid: false, theme: buildShopTheme(DEFAULT_ACCENT) }),
+    });
+    await screen.findByRole('radio', { name: 'Pickup is ready' });
+    await click('Send');
+    await waitFor(() => expect(preview()).toContain('1 Main St'));
+    expect(preview()).toContain('Please knock.');
+    expect(screen.getByText(/Delivery customers see the delivery time/)).toBeInTheDocument();
+  });
 });

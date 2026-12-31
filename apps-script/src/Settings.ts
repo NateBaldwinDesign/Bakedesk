@@ -7,6 +7,10 @@ import { centsToDollars, textCell, toCell } from '../../src/logic/sheetCells';
 import { BACKGROUND_LIMITS, DEFAULT_ACCENT, resolveBackground, resolveExactButtons, resolveSecondary, resolveTint, SECONDARY_NONE } from '../../src/logic/theme';
 import { isLogoColor } from '../../src/logic/headerLogo';
 import { EMAIL_BUTTON_COLORS, EMAIL_HEADER_COLORS, EMAIL_HEADER_LOGOS, EMAIL_HEADER_STYLES, EMAIL_LOGO_ALIGNS, EMAIL_LOGO_HEIGHT, EMAIL_SIGNOFF_MAX, emailLogoHeightSchema, isEmailBackground, oneLine } from '../../src/logic/email';
+import { DELIVERY_LIMITS, deliveryNotesSchema } from '../../src/logic/delivery';
+import { deliveryAreaSchema, readDeliveryArea } from '../../src/logic/deliveryArea';
+import { PICKUP_INSTRUCTIONS_MAX } from '../../src/logic/pickupPlace';
+import { THANK_YOU_LIMITS, thankYouProblem } from '../../src/logic/thankYouTemplate';
 import { ShopError, type ShopEnv } from './Env';
 import { heroIconsCell, heroIconsOf } from '../../src/logic/heroIcons';
 import { isHttpsUrl } from '../../src/logic/webAddress';
@@ -127,6 +131,35 @@ const oneOf = (...choices: string[]): Rule => (value) => {
   return choices.includes(trimmed) ? trimmed : refuse(`use one of: ${choices.join(', ')}.`);
 };
 
+/** A dollar amount from 0 up; blank stays blank. */
+const dollars = (maxCents: number): Rule => (value) => {
+  const trimmed = value.trim();
+  if (trimmed === '') return '';
+  const number = Number(trimmed);
+  const cents = Math.round(number * 100);
+  if (!Number.isFinite(number) || number < 0 || Math.abs(cents - number * 100) > 1e-6) return refuse('use a dollar amount like 5 or 5.50.');
+  return cents <= maxCents ? centsToDollars(cents) : refuse(`use $${maxCents / 100} or less.`);
+};
+
+/** JSON BakeDesk can read, checked and tidied by `schema`. */
+const json = <T>(schema: z.ZodType<T>, empty: string, wrong: string): Rule => (value) => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value.trim() === '' ? empty : value);
+  } catch {
+    return refuse(wrong);
+  }
+  const result = schema.safeParse(parsed);
+  return result.success ? JSON.stringify(result.data) : refuse(result.error.issues[0]?.message ?? wrong);
+};
+
+/** The thank-you email's words: only fill-ins BakeDesk knows (DELIVERY-01). */
+const thankYouText = (max: number, singleLine: boolean): Rule => (value) => {
+  const clean = text(max, true)(singleLine ? oneLine(value) : value);
+  const problem = thankYouProblem(clean);
+  return problem ? refuse(problem) : clean;
+};
+
 /** A header logo color (SF-HEADER-03); blank keeps the logo's own colors. */
 const logoColor: Rule = (value) => {
   const trimmed = value.trim().toUpperCase();
@@ -196,6 +229,7 @@ const RULES: Record<string, Rule> = {
   policies_text: text(5000),
   terms_text: text(5000),
   default_pickup_address: text(300),
+  pickup_instructions: text(PICKUP_INSTRUCTIONS_MAX),
   contact_phone: text(40),
   business_details: text(500),
   venmo_handle: text(80),
@@ -232,6 +266,13 @@ const RULES: Record<string, Rule> = {
   paused: yesNo,
   terms_required: yesNo,
   delivery_on: yesNo,
+  delivery_area_json: json(deliveryAreaSchema, '{"areas":[],"holes":[]}', 'this isn’t an area BakeDesk can read.'),
+  delivery_fee: dollars(DELIVERY_LIMITS.fee),
+  delivery_limit: wholeNumber(1, DELIVERY_LIMITS.perDay, true),
+  delivery_notes_json: json(deliveryNotesSchema, '[]', 'this isn’t a list of notes BakeDesk can read.'),
+  thank_you_on: yesNo,
+  thank_you_subject: thankYouText(THANK_YOU_LIMITS.subject, true),
+  thank_you_message: thankYouText(THANK_YOU_LIMITS.message, false),
   hero_show_lead_time: yesNo,
   hero_show_handoff: yesNo,
   hero_show_location: yesNo,
@@ -326,6 +367,12 @@ function checkValues(
   if (problems.length === 0 && clean.farmstand_goods_json !== undefined) {
     const problem = farmstandGoodsProblem(env, clean.farmstand_goods_json);
     if (problem) problems.push(problem);
+  }
+  if (problems.length === 0 && (clean.delivery_on !== undefined || clean.delivery_area_json !== undefined)) {
+    const on = (clean.delivery_on ?? current.delivery_on ?? '').trim().toUpperCase() === 'TRUE';
+    if (on && readDeliveryArea(clean.delivery_area_json ?? current.delivery_area_json).areas.length === 0) {
+      problems.push('Draw your delivery area before turning on delivery.');
+    }
   }
   if (problems.length > 0) throw new ShopError('BAD_REQUEST', problems.join(' '));
   return clean;

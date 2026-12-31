@@ -8,13 +8,15 @@ import {
   Radio,
   SegmentedControl,
   Stack,
+  Switch,
   Text,
+  Textarea,
   TextInput,
   Title,
 } from '@mantine/core';
-import { useForm } from '@mantine/form';
+import { useForm, type UseFormReturnType } from '@mantine/form';
 import { useMutation } from '@tanstack/react-query';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError, friendlyError } from '../../api/client';
 import { EditPage, type EditPageSave } from '../../components/EditPage';
 import { useOnline } from '../../components/OfflineBanner';
@@ -27,6 +29,7 @@ import {
   emailLogoHeightSchema,
   emailLookFrom,
   previewEmail,
+  thankYouWords,
   type EmailBackgroundSwatch,
   type EmailButtonColor,
   type EmailHeaderColor,
@@ -35,6 +38,7 @@ import {
   type EmailLogoAlign,
   type EmailSample,
 } from '../../logic/email';
+import { DEFAULT_THANK_YOU, THANK_YOU_FILL_INS, THANK_YOU_LIMITS, thankYouProblem } from '../../logic/thankYouTemplate';
 import { HEADER_LOGO_KEYS } from '../../logic/headerLogo';
 import { photoUrlFor } from '../../logic/drive';
 import { STATUS_COLOR } from '../../theme/shopTheme';
@@ -99,6 +103,9 @@ type EmailValues = {
   signoff: string;
   background: BackgroundChoice;
   customColor: string;
+  thankYouOn: boolean;
+  thankYouSubject: string;
+  thankYouMessage: string;
 };
 
 const validColor = (value: string) => hexColorSchema.safeParse(value.trim()).success;
@@ -154,7 +161,8 @@ function EmailPreview({ data, values }: { data: SettingsData; values: EmailValue
       email_background: backgroundSetting(values),
     };
     // Both modes get the chosen mode's colors, so the frame shows it whatever this device's setting is.
-    return previewEmail(emailLookFrom({ light: roles, dark: roles }, settings), sample).htmlBody;
+    const words = { subject: values.thankYouSubject, message: values.thankYouMessage };
+    return previewEmail(emailLookFrom({ light: roles, dark: roles }, settings), sample, undefined, words).htmlBody;
   }, [data, values, mode, sample]);
 
   return (
@@ -169,6 +177,7 @@ function EmailPreview({ data, values }: { data: SettingsData; values: EmailValue
           onChange={(next) => setSample(next as EmailSample)}
           data={[
             { value: 'invoice', label: 'Customer invoice' },
+            { value: 'thankYou', label: 'Thank-you' },
             { value: 'alert', label: 'Alert to you' },
           ]}
         />
@@ -191,10 +200,59 @@ function EmailPreview({ data, values }: { data: SettingsData; values: EmailValue
   );
 }
 
+const wordsProblem = (value: string) => (value.trim() === '' ? 'Write something here, or use the original wording.' : thankYouProblem(value));
+
+/** The thank-you after a completed order, in the baker's own words (DELIVERY-01). */
+function ThankYouFields({ form }: { form: UseFormReturnType<EmailValues> }) {
+  const message = useRef<HTMLTextAreaElement>(null);
+  const original = form.values.thankYouSubject === DEFAULT_THANK_YOU.subject && form.values.thankYouMessage === DEFAULT_THANK_YOU.message;
+  const add = (name: string) => {
+    const box = message.current;
+    const text = form.values.thankYouMessage;
+    const at = box?.selectionStart ?? text.length;
+    form.setFieldValue('thankYouMessage', `${text.slice(0, at)}{${name}}${text.slice(box?.selectionEnd ?? at)}`);
+    box?.focus();
+  };
+  return (
+    <Stack gap="lg">
+      <Stack gap="xs">
+        <Title order={2} size="h4">
+          Thank-you email
+        </Title>
+        <Text size="sm" c="dimmed">
+          Goes out the morning after pickup or delivery, once the order is complete. It asks for a review and has a small tip link.
+          Each order gets it once, and orders from more than 3 days ago never do.
+        </Text>
+      </Stack>
+      <Switch label="Send the thank-you email" {...form.getInputProps('thankYouOn', { type: 'checkbox' })} />
+      <TextInput label="Subject" description="Your shop name is added in front." maxLength={THANK_YOU_LIMITS.subject} {...form.getInputProps('thankYouSubject')} />
+      <Stack gap="xs">
+        <Textarea ref={message} label="Message" autosize minRows={5} maxLength={THANK_YOU_LIMITS.message} {...form.getInputProps('thankYouMessage')} />
+        <Group gap="xs" role="group" aria-label="Add to the message">
+          {THANK_YOU_FILL_INS.map(({ name, label }) => (
+            <Button key={name} size="compact-sm" variant="default" onClick={() => add(name)}>
+              Add {label.charAt(0).toLowerCase() + label.slice(1)}
+            </Button>
+          ))}
+          <Button
+            size="compact-sm"
+            variant="subtle"
+            disabled={original}
+            onClick={() => form.setValues({ thankYouSubject: DEFAULT_THANK_YOU.subject, thankYouMessage: DEFAULT_THANK_YOU.message })}
+          >
+            Use the original wording
+          </Button>
+        </Group>
+      </Stack>
+    </Stack>
+  );
+}
+
 function EmailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
   const saveSettings = useInstantSettings(shopId);
   const online = useOnline();
   const saved = emailChoices(data.settings);
+  const thankYou = thankYouWords(data.settings);
   const form = useForm<EmailValues>({
     initialValues: {
       headerStyle: saved.headerStyle,
@@ -207,12 +265,20 @@ function EmailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
       background: saved.background.startsWith('#') ? 'custom' : (saved.background as EmailBackgroundSwatch),
       // A custom color starts from the shop's own page color, so the first pick is a small step.
       customColor: saved.background.startsWith('#') ? saved.background : data.theme.roles.light.background,
+      thankYouOn: (data.settings.thank_you_on ?? '').trim().toUpperCase() === 'TRUE',
+      thankYouSubject: thankYou.subject,
+      thankYouMessage: thankYou.message,
     },
     validate: {
       customColor: (value, values) => (values.background === 'custom' && !validColor(value) ? 'Use # and six letters or numbers.' : null),
       headerLogoHeight: (value, values) => values.headerLogo === '' || emailLogoHeightSchema.safeParse(value).success ? null : `Use a whole number from ${EMAIL_LOGO_HEIGHT.min} to ${EMAIL_LOGO_HEIGHT.max}.`,
+      thankYouSubject: (value) => wordsProblem(value),
+      thankYouMessage: (value) => wordsProblem(value),
     },
   });
+  /** Sent only when changed, so the rest of this page still saves with an older shop script. */
+  const wordsChanged = (values: EmailValues) =>
+    values.thankYouOn !== ((data.settings.thank_you_on ?? '').trim().toUpperCase() === 'TRUE') || values.thankYouSubject.trim() !== thankYou.subject || values.thankYouMessage.trim() !== thankYou.message;
   const save = (values: EmailValues) => {
     form.resetDirty(values);
     void saveSettings(
@@ -227,6 +293,9 @@ function EmailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
         email_button_color: values.buttonColor,
         email_signoff: values.signoff.trim(),
         email_background: backgroundSetting(values),
+        ...(wordsChanged(values)
+          ? { thank_you_on: values.thankYouOn ? 'TRUE' : 'FALSE', thank_you_subject: values.thankYouSubject.trim(), thank_you_message: values.thankYouMessage.trim() }
+          : {}),
       },
       'Save emails',
     );
@@ -346,6 +415,8 @@ function EmailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
           />
         </Stack>
 
+        <ThankYouFields form={form} />
+
         <EmailPreview data={data} values={form.values} />
 
         <Stack gap="xs">
@@ -378,7 +449,7 @@ function EmailsForm({ shopId, data }: { shopId: string; data: SettingsData }) {
 
 function EmailsPage({ save, feedback, children }: { save?: EditPageSave; feedback?: ReactNode; children: ReactNode }) {
   return (
-    <EditPage back={<BackToMore />} title="Emails" description="How your invoices, reminders and alerts look." save={save} feedback={feedback}>
+    <EditPage back={<BackToMore />} title="Emails" description="How your invoices, reminders and alerts look, and what your thank-you email says." save={save} feedback={feedback}>
       {children}
     </EditPage>
   );

@@ -222,6 +222,10 @@ export const routes: RouteObject[] = [
             lazy: async () => ({ Component: (await import('./admin/settings/OrderingRulesScreen')).OrderingRulesScreen }),
           },
           {
+            path: 'more/pickup-delivery',
+            lazy: async () => ({ Component: (await import('./admin/settings/PickupDeliveryScreen')).PickupDeliveryScreen }),
+          },
+          {
             path: 'more/storefront',
             lazy: async () => ({ Component: (await import('./admin/settings/StorefrontContentScreen')).StorefrontContentScreen }),
           },

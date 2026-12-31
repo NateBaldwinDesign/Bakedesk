@@ -2,6 +2,7 @@
  * Requests and replies for `orders.list` and `orders.get`, the admin Orders list and order detail
  * (plan Sections 6 and 8). Kept apart from contracts.ts so pages that don't use them don't download them (D-033).
  */
+import { DELIVERY_LIMITS } from './delivery';
 import { z } from 'zod';
 import type { DateProblem, GoodProblem } from './availability';
 import { availabilityRulesSchema, depositRuleSchema, goodSchema, ORDER_STATUSES, type AvailabilityRules } from './model';
@@ -52,6 +53,10 @@ export const orderSummarySchema = z.object({
   delivery: z.boolean().default(false),
   /** A test order from the test link (TEST-01). Older scripts don't send it. */
   isTest: z.boolean().optional(),
+  /** The delivery fee in cents, also a line in `adjustments` (DELIVERY-01). Older scripts leave it out. */
+  deliveryFee: cents.nullable().optional(),
+  /** The order has a good that must be handed to someone in person. */
+  handOver: z.boolean().optional(),
   /** The drop this order belongs to; empty for older orders. Older scripts don't send it. */
   dropId: z.string().default(''),
 });
@@ -128,6 +133,10 @@ export const orderDetailSchema = z.object({
   needsReminder: z.array(z.enum(REMINDER_KINDS)).default([]),
   /** A test order from the test link (TEST-01). Older scripts don't send it. */
   isTest: z.boolean().optional(),
+  /** The delivery fee in cents, also a line in `adjustments` (DELIVERY-01). Older scripts leave it out. */
+  deliveryFee: cents.nullable().optional(),
+  /** The order has a good that must be handed to someone in person. */
+  handOver: z.boolean().optional(),
   /** The drop this order belongs to; empty for older orders. Older scripts don't send it. */
   dropId: z.string().default(''),
 });
@@ -206,6 +215,8 @@ export const editorDataSchema = z.object({
     .default([]),
   /** The add-ons each good offers, by good ID, in the baker's order. */
   addOnOptions: z.record(z.string(), z.array(z.string())).default({}),
+  /** The usual delivery fee in cents, for the shop and for each drop with its own (DELIVERY-01). */
+  deliveryFees: z.object({ shop: cents, drops: z.record(z.string(), cents) }).optional(),
 });
 export type EditorData = z.infer<typeof editorDataSchema>;
 
@@ -287,6 +298,8 @@ export const ordersSavePayload = z.object({
   lines: z.array(saveLine).min(1, 'Add at least one item.').max(100, 'Use 100 items or fewer.'),
   answers: z.array(z.object({ label: z.string().max(200), value: z.string().trim().max(1000) })).max(50).default([]),
   adjustmentIds: z.array(z.string().max(64)).max(50).default([]),
+  /** Delivery orders only (DELIVERY-01): the fee in cents, or null for none. Left out, an edit keeps the saved fee. */
+  deliveryFee: cents.nonnegative().max(DELIVERY_LIMITS.fee).nullable().optional(),
   /** Cents; null uses the shop's deposit setting. */
   depositOverride: cents.nonnegative().nullable().default(null),
   customerNotes: z.string().trim().max(5000, 'Keep notes under 5,000 characters.').default(''),

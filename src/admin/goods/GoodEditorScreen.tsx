@@ -300,6 +300,11 @@ function SaleTab({ form, held, goods }: { form: Form; held: HeldBy | null; goods
           description="At checkout, customers can answer your order questions, add notes and share inspiration photos. Off by default."
           {...form.getInputProps('allowInspirationPhotos', { type: 'checkbox' })}
         />
+        <Switch
+          label="Hand to customer in person"
+          description="For chilled, dairy and meat items. Delivery customers are asked to be home, instead of having it left at the door."
+          {...form.getInputProps('handToCustomer', { type: 'checkbox' })}
+        />
       </Section>
 
       <Section title="Price">

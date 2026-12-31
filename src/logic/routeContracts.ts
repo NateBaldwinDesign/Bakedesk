@@ -11,6 +11,8 @@ export const routeStopSchema = z.object({
   customerName: z.string(),
   dueTime: z.string().nullable(),
   address: z.string(),
+  /** The order has a good that must be handed to someone in person (DELIVERY-01). */
+  handOver: z.boolean().optional(),
 });
 export type RouteStop = z.infer<typeof routeStopSchema>;
 

@@ -14,7 +14,7 @@ Use only free tiers that need no credit card and only free open-source packages.
 Before recommending or adding any outside service, check that it is free for our exact use (for example, called from the shop script on Google's shared servers, at our volume), not just that it has a free tier. Cite the source (D-065).
 
 ## Stack
-Vite 8 + React 19 + TypeScript (strict) · React Router (hash mode) · TanStack Query · Mantine 9 (core, hooks, form, dates, notifications, modals, store) · Chromagentic (Git submodule at `vendor/chromagentic`, imported as `chromagentic`) · Zod · `vite-plugin-pwa` · Vitest + React Testing Library · esbuild for the shop script · ESLint. Node 24.
+Vite 8 + React 19 + TypeScript (strict) · React Router (hash mode) · TanStack Query · Mantine 9 (core, hooks, form, dates, notifications, modals, store) · Leaflet (only `src/admin/settings/AreaMap.tsx`, D-268) · Chromagentic (Git submodule at `vendor/chromagentic`, imported as `chromagentic`) · Zod · `vite-plugin-pwa` · Vitest + React Testing Library · esbuild for the shop script · ESLint. Node 24.
 
 Every package needs a row in `docs/DECISIONS.md` (`npm run check:deps` fails otherwise). Ask before adding one.
 
@@ -90,10 +90,11 @@ docs/             BUILD_PLAN.md, spec/, DECISIONS.md, BACKLOG.md, GLOSSARY.md, S
 - Prints are always black on white, whatever the theme.
 
 ## Security standards
-- Customer data never leaves the baker's Google account. No shared server or database. The only analytics is the owner's Google Tag Manager on customer pages, never the admin, and it never gets customer details (D-206, `src/analytics.ts`).
+- Customer data never leaves the baker's Google account, except a delivery's street address, which the shop script sends alone to the US Census Bureau's address lookup (owner approved, D-268). No shared server or database. The only analytics is the owner's Google Tag Manager on customer pages, never the admin, and it never gets customer details (D-206, `src/analytics.ts`).
 - Let React escape text. `dangerouslySetInnerHTML` only in `RecipePreview` and the blog admin's `PostPreview` (D-260), after DOMPurify.
 - Sheet values starting with `=`, `+`, `-` or `@` get an apostrophe prefix (formula injection).
-- Only call shop URLs of the exact form `https://script.google.com/macros/s/ID/exec` with a validated shop ID. The only other addresses are the published menu copy from `publishedMenuUrl` (D-149), one order page copy from `invoiceCopyUrl` with a validated link code (FB-07, D-215) and, in the admin, Firebase sign-in at `identitytoolkit.googleapis.com` and `securetoken.googleapis.com` with the validated public Web API key (D-168), Firestore `documents:batchGet` for the validated project with the device's Firebase pass (D-169), and Firestore `documents:runQuery` (read-only, "changed since" for order and payment records; owner approved 2026-12-27, D-218).
+- Only call shop URLs of the exact form `https://script.google.com/macros/s/ID/exec` with a validated shop ID. The only other addresses are the published menu copy from `publishedMenuUrl` (D-149), one order page copy from `invoiceCopyUrl` with a validated link code (FB-07, D-215) and, in the admin, Firebase sign-in at `identitytoolkit.googleapis.com` and `securetoken.googleapis.com` with the validated public Web API key (D-168), Firestore `documents:batchGet` for the validated project with the device's Firebase pass (D-169), and Firestore `documents:runQuery` (read-only, "changed since" for order and payment records; owner approved 2026-12-27, D-218). The delivery area map in the admin also loads OpenStreetMap images (D-268).
+- The pickup address and pickup instructions go only to paid pickup orders, through `src/logic/pickupPlace.ts` (D-267, K16).
 - Invoice tokens are 24 or more random characters. Never return the owner's email, session data, or other customers' data.
 - For every public action ask: "What can an anonymous caller do here?"
 

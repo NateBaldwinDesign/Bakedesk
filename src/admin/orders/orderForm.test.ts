@@ -18,6 +18,7 @@ import {
   orderValues,
   stockGoods,
   toPayload,
+  usualDeliveryFee,
 } from './orderForm';
 
 const good = (changes: Partial<Good>): Good => ({
@@ -319,5 +320,35 @@ describe('add-ons in the order editor (ADDON-01)', () => {
     expect(needsScriptCheck(orderValues(order, editor), editor, order)).toBe(true);
     values.lines = [{ ...newGoodLine(CAKE), addOnIds: ['gift'] }];
     expect(needsScriptCheck(values, editor, plain)).toBe(true);
+  });
+});
+
+describe('delivery fee (DELIVERY-01)', () => {
+  const editor: EditorData = { ...EDITOR, adjustments: [], deliveryFees: { shop: 500, drops: { d1: 0, d2: 900 } } };
+  const delivery = { ...blankOrder(editor), fulfillment: 'delivery' as const, address: '9 Elm Rd', deliveryFee: 8, lines: [newGoodLine(good({}))] };
+
+  it('starts from the drop’s own fee, or the shop’s', () => {
+    expect(usualDeliveryFee(editor, 'd2')).toBe(9);
+    expect(usualDeliveryFee(editor, 'd1')).toBe('');
+    expect(usualDeliveryFee(editor, 'other')).toBe(5);
+    expect(usualDeliveryFee(EDITOR, 'd2')).toBe('');
+  });
+
+  it('counts for delivery only, and is sent only to a script that knows it', () => {
+    expect(liveTotals(delivery, editor)?.total).toBe(2600);
+    expect(liveTotals({ ...delivery, fulfillment: 'pickup' }, editor)?.total).toBe(1800);
+    expect(toPayload(delivery, editor, undefined, false).deliveryFee).toBe(800);
+    expect(toPayload({ ...delivery, deliveryFee: '' }, editor, undefined, false).deliveryFee).toBeNull();
+    expect(toPayload({ ...delivery, fulfillment: 'pickup' }, editor, undefined, false)).not.toHaveProperty('deliveryFee');
+    expect(toPayload(delivery, EDITOR, undefined, false)).not.toHaveProperty('deliveryFee');
+  });
+
+  it('keeps the fee when a saved order is opened and saved again, without doubling it', () => {
+    const own = { ...editor, adjustments: [{ adjId: 'own', name: 'Delivery', kind: 'fee' as const, mode: 'flat' as const, amount: 800, taxable: false, autoApply: false }] };
+    const saved = newOrderDetail('o1', delivery, own);
+    expect(saved).toMatchObject({ deliveryFee: 800, total: 2600 });
+    const values = orderValues(saved, own);
+    expect(values).toMatchObject({ deliveryFee: 8, adjustmentIds: [] });
+    expect(editedOrder(saved, values, own).total).toBe(2600);
   });
 });

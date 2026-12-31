@@ -25,6 +25,8 @@ import { formatCents } from '../components/formatMoney';
 import { DEFAULT_PAYMENT_DAYS, paymentDeadline, paymentOverdue } from '../logic/paymentDeadline';
 import { MonthCalendar } from '../components/dates/MonthCalendar';
 import { longDate } from '../components/dates/formatDate';
+import { ADDRESS_AFTER_PAYMENT } from '../logic/pickupPlace';
+import { addressLine, DELIVERY_FEE_NAME } from '../logic/delivery';
 import { pickupTimePhrase } from '../logic/pickupTimes';
 import { orderSubmitDataSchema, SUBMIT_LIMITS, type FormQuestion, type OrderSubmitData, type PublicDrop, type PublicGood, type StorefrontData } from '../logic/storefrontContracts';
 import { STATUS_COLOR } from '../theme/shopTheme';
@@ -34,6 +36,8 @@ import { track, trackEcommerce } from '../analytics';
 import {
   askedQuestions,
   calendarFile,
+  checkoutDelivery,
+  checkoutNotes,
   dayProblem,
   dropStartValues,
   EMPTY_VALUES,
@@ -44,6 +48,7 @@ import {
   type RequestStep,
   type RequestValues,
 } from './requestForm';
+import { DeliveryAddress, DeliveryReview, feeText } from './DeliveryCheckout';
 import { RequestPhotos } from './RequestPhotos';
 import { BACK_TO_MENU, StorefrontFooter } from './Storefront';
 import { storefrontKey, useStorefront } from './storefrontApi';
@@ -328,21 +333,27 @@ function RequestForm({
   const [values, setValues] = useState<RequestValues>(() => (drop ? dropStartValues(drop) : EMPTY_VALUES));
   const goods = drop ? drop.goods : data.goods;
   const customizable = customizationAllowed(goods, cart);
-  const steps = stepsFor(drop, customizable);
-  const [stepIndex, setStepIndex] = useState(0);
+  const delivery = checkoutDelivery(ordering, drop);
+  const steps = stepsFor(drop, customizable, delivery !== null);
+  // By name, not number: a refresh that turns delivery on or off changes how many steps there are.
+  const [stepName, setStepName] = useState<RequestStep | null>(null);
+  const stepIndex = stepName === null ? 0 : Math.max(0, steps.indexOf(stepName));
   const [month, setMonth] = useState(ordering.today.slice(0, 7));
   const [problem, setProblem] = useState<string | null>(null);
   const step = steps[stepIndex] ?? 'review';
+  const goTo = (index: number) => setStepName(steps[index] ?? 'review');
   const orderKind = drop ? 'drop' : 'menu';
   useCheckoutTracking(step, stepIndex, orderKind, cart, goods);
   const set = (changes: Partial<RequestValues>) => setValues((current) => ({ ...current, ...changes }));
 
+  const deliveryFee = values.fulfillment === 'delivery' ? (delivery?.fee ?? 0) : 0;
+
   const submit = useMutation({
-    mutationFn: async () =>
+    mutationFn: async (elapsedMs: number) =>
       (
         await callShop(shopId, 'order.submit', {
           schema: orderSubmitDataSchema,
-          payload: { ...requestPayload(values, withOfferedAddOns(cart, goods), Date.now() - startedAt, customizable, drop?.dropId), testCode: readTestCode() ?? undefined },
+          payload: { ...requestPayload(values, withOfferedAddOns(cart, goods), elapsedMs, customizable, drop?.dropId, deliveryFee), testCode: readTestCode() ?? undefined },
         })
       ).data,
     onSuccess: (result) => {
@@ -357,7 +368,7 @@ function RequestForm({
       onFailure();
       if (failure instanceof ApiError && (failure.code === 'CONFLICT' || failure.code === 'UNAVAILABLE_DATE')) {
         void queryClient.invalidateQueries({ queryKey: storefrontKey(shopId) });
-        if (failure.code === 'UNAVAILABLE_DATE') setStepIndex(0);
+        if (failure.code === 'UNAVAILABLE_DATE') setStepName(steps.includes('day') ? 'day' : null);
         setProblem(failure.message);
         return;
       }
@@ -366,17 +377,24 @@ function RequestForm({
   });
 
   const next = () => {
-    const found = stepProblem(step, values, ordering, goods, cart);
+    const found = stepProblem(step, values, ordering, goods, cart, delivery);
     setProblem(found);
-    if (!found) setStepIndex((index) => index + 1);
+    if (!found) goTo(stepIndex + 1);
   };
   const back = () => {
     setProblem(null);
-    setStepIndex((index) => Math.max(0, index - 1));
+    goTo(Math.max(0, stepIndex - 1));
   };
 
   const lines = cartLines(cart, goods);
-  const estimate = cartEstimate(lines);
+  const goodsEstimate = cartEstimate(lines);
+  const estimate = { ...goodsEstimate, total: goodsEstimate.total + deliveryFee };
+  // Only the address that didn't pass turns delivery off; editing it turns delivery back on.
+  const outside = values.outsideAddress !== '' && values.outsideAddress === addressLine(values.addressParts);
+  const changeDelivery = (changes: Partial<RequestValues>) => {
+    setProblem(null);
+    set(changes);
+  };
 
   return (
     <Stack gap="section">
@@ -397,10 +415,10 @@ function RequestForm({
             selected={values.dueDate}
             onSelect={(date) => {
               set({ dueDate: date });
-              setProblem(dayProblem(date, ordering, data.goods, cart));
+              setProblem(dayProblem(date, ordering, data.goods, cart, values.fulfillment));
             }}
             describeDay={(date) => {
-              const reason = dayProblem(date, ordering, data.goods, cart);
+              const reason = dayProblem(date, ordering, data.goods, cart, values.fulfillment);
               return { note: null, description: reason ?? 'available', dimmed: reason !== null };
             }}
           />
@@ -410,33 +428,43 @@ function RequestForm({
 
       {step === 'handoff' && (
         <Stack gap="md">
-          {ordering.deliveryOn && (
+          {delivery && (
             <SegmentedControl
               aria-label="Pickup or delivery"
               fullWidth
               value={values.fulfillment}
-              onChange={(value) => set({ fulfillment: value === 'delivery' ? 'delivery' : 'pickup' })}
+              onChange={(value) => changeDelivery({ fulfillment: value === 'delivery' ? 'delivery' : 'pickup' })}
               data={[
                 { value: 'pickup', label: 'Pickup' },
-                { value: 'delivery', label: 'Delivery' },
+                { value: 'delivery', label: 'Delivery', disabled: delivery.full || outside },
               ]}
             />
           )}
-          {values.fulfillment === 'pickup' ? (
+          {delivery && values.fulfillment === 'pickup' && !outside && (
+            <Text size="sm" c="dimmed">
+              {delivery.full ? 'Delivery is full. Pickup is still available.' : `Delivery is available in certain areas. ${feeText(delivery.fee)}`}
+            </Text>
+          )}
+          {values.fulfillment === 'pickup' && (
             <Stack gap={4}>
               <Text fw={600}>Pickup from</Text>
-              <Text className={classes.prose}>{ordering.pickupAddress || 'The baker will tell you where to pick up.'}</Text>
+              <Text className={classes.prose}>{ADDRESS_AFTER_PAYMENT}</Text>
             </Stack>
-          ) : (
-            <Textarea
-              label="Delivery address"
-              required
-              autosize
-              minRows={2}
-              maxLength={SUBMIT_LIMITS.address}
-              autoComplete="street-address"
-              value={values.address}
-              onChange={(event) => set({ address: event.currentTarget.value })}
+          )}
+          {delivery && !delivery.full && (values.fulfillment === 'delivery' || outside) && (
+            <DeliveryAddress
+              shopId={shopId}
+              dropId={drop?.dropId ?? ''}
+              shop={data.shop}
+              offer={delivery}
+              values={values}
+              onChange={(changes) =>
+                changeDelivery({
+                  ...changes,
+                  // An address outside the area leaves pickup chosen; typing a new one means they still want delivery.
+                  ...(changes.outsideAddress ? { fulfillment: 'pickup' } : changes.addressParts ? { fulfillment: 'delivery' } : {}),
+                })
+              }
             />
           )}
         </Stack>
@@ -525,10 +553,20 @@ function RequestForm({
         <Stack gap="md">
           <Stack gap={2}>
             <Text fw={600}>{values.dueDate ? longDate(values.dueDate) : ''}</Text>
-            <Text className={classes.wrap}>
-              {values.fulfillment === 'delivery' ? `Delivery to ${values.address.trim()}` : `Pickup${drop ? pickupTimePhrase(drop) : ''}`}
-            </Text>
+            {values.fulfillment === 'pickup' && <Text className={classes.wrap}>{`Pickup${drop ? pickupTimePhrase(drop) : ''}`}</Text>}
           </Stack>
+          {values.fulfillment === 'delivery' && (
+            <DeliveryReview
+              shopId={shopId}
+              dropId={drop?.dropId ?? ''}
+              shop={data.shop}
+              offer={delivery ?? { fee: 0, full: true, from: '', until: '' }}
+              values={values}
+              onChange={changeDelivery}
+              notes={checkoutNotes(ordering, goods, cart)}
+              onPickup={() => changeDelivery({ fulfillment: 'pickup' })}
+            />
+          )}
           <Stack gap="xs" component="ul" className={classes.plainList}>
             {lines.flatMap((line) => [
               <Group key={line.index} component="li" justify="space-between" wrap="nowrap" align="flex-start">
@@ -549,6 +587,12 @@ function RequestForm({
           </Stack>
           {customizable && values.photos.length > 0 && (
             <Text size="sm">{values.photos.length === 1 ? '1 photo' : `${values.photos.length} photos`}</Text>
+          )}
+          {values.fulfillment === 'delivery' && (
+            <Group justify="space-between">
+              <Text>{DELIVERY_FEE_NAME}</Text>
+              <Text>{deliveryFee > 0 ? formatCents(deliveryFee) : 'Free'}</Text>
+            </Group>
           )}
           <Group justify="space-between">
             <Text fw={700}>Estimated total</Text>
@@ -595,11 +639,11 @@ function RequestForm({
               ref={submitRef}
               onClick={() => {
                 if (submit.isPending) return;
-                const found = stepProblem('review', values, ordering, goods, cart);
+                const found = stepProblem('review', values, ordering, goods, cart, delivery);
                 setProblem(found);
                 if (found) return;
                 if (!estimate.needsBaker && estimate.total > 0) onPlacing(estimate.total);
-                submit.mutate();
+                submit.mutate(Date.now() - startedAt);
               }}
               loading={submit.isPending}
               disabled={!online || !liveChecked}
@@ -630,7 +674,7 @@ function downloadCalendar(text: string) {
 }
 
 function Sent({ data, sent, values, drop }: { data: StorefrontData; sent: OrderSubmitData; values: RequestValues; drop: PublicDrop | null }) {
-  const place = values.fulfillment === 'delivery' ? values.address.trim() : data.ordering.pickupAddress;
+  const place = values.fulfillment === 'delivery' ? values.address.trim() : ADDRESS_AFTER_PAYMENT;
   const payable = sent.total !== null && sent.total > 0;
   const next = payable
     ? 'Please pay the full amount now. Your order is confirmed only after the baker verifies payment.'
@@ -640,7 +684,8 @@ function Sent({ data, sent, values, drop }: { data: StorefrontData; sent: OrderS
       <Stack gap="md">
         <Title order={1}>Order sent</Title>
         <Text>
-          Thank you! Your order number is <strong>{sent.orderNumber}</strong>. Pickup is {longDate(drop.pickupDate)}{pickupTimePhrase(drop)}.
+          Thank you! Your order number is <strong>{sent.orderNumber}</strong>. {values.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'} is {longDate(drop.pickupDate)}
+          {values.fulfillment === 'pickup' ? pickupTimePhrase(drop) : pickupTimePhrase({ pickupFrom: drop.delivery?.from, pickupUntil: drop.delivery?.until })}.
         </Text>
         <Text>
           {next}

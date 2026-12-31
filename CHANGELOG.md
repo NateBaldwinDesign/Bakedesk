@@ -1,5 +1,14 @@
 # Changelog
 
+## Delivery, a private pickup address, and thank-you emails (DELIVERY-01)
+
+- **You can offer delivery.** Under **Settings > Pickup and delivery**, draw the area you deliver to, block out spots that are hard to reach, and set a fee, a limit and friendly delivery notes. Each drop can use those or have its own.
+- **Customers check their address before choosing delivery.** If you don't deliver there, they can still choose pickup. They can change the address on the last screen.
+- **Your pickup address is no longer on the website.** Customers get it, with a maps link and your pickup instructions, only once a pickup order is paid in full.
+- **A thank-you email goes out the morning after pickup or delivery**, with a **Leave a review** button and a small tip line. You write the words under **Settings > Emails**. It's off until you turn it on.
+- **Orders you enter can have a delivery fee**, and goods can be marked **Hand to customer in person**.
+- **Update the shop script to 0.130.0 and run `setup` once.** Test an address before you turn delivery on.
+
 ## Change or delete several blog posts at once (BLOG-BULK-01)
 
 - **The blog admin's Posts page has a new Select button**, like Goods in the shop admin. Tick posts or tap **Select all shown**, then open **Actions** to publish, schedule, set as draft or delete them together.

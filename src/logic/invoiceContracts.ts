@@ -46,8 +46,10 @@ export const invoiceDataSchema = z.object({
     pickupFrom: z.string().optional(),
     pickupUntil: z.string().optional(),
     fulfillment: z.string(),
-    /** The delivery address, or the shop's pickup address. */
+    /** The delivery address, or the shop's pickup address once a pickup order is paid in full; blank otherwise (DELIVERY-01). */
     place: z.string(),
+    /** How to pick up, with the same rule as the pickup address. Older scripts leave it out. */
+    pickupInstructions: z.string().optional(),
     lines: z.array(
       z.object({
         goodName: z.string(),
@@ -81,6 +83,8 @@ export const invoiceDataSchema = z.object({
   paymentNotes: z.string().default(''),
   /** How to pay in cash, when the baker takes it; sent like the payment methods. Scripts before 0.82.0 leave it out (PAY-CASH-01). */
   cashNote: z.string().default(''),
+  /** The payment links again as a way to tip, only for a complete order (DELIVERY-01). Older scripts leave it out. */
+  tipMethods: z.array(z.object({ method: z.enum(LINK_METHODS), handle: z.string() })).optional(),
   canCancel: z.boolean(),
 });
 export type InvoiceData = z.infer<typeof invoiceDataSchema>;

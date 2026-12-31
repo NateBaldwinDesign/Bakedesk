@@ -19,11 +19,13 @@ import {
 import { boolCell, centsToDollars, intCell, moneyCell, textCell } from '../../src/logic/sheetCells';
 import { paymentStatus } from '../../src/logic/payments';
 import { paymentDeadline, paymentPolicyDays } from '../../src/logic/paymentDeadline';
-import { orderTotals, unitPrice } from '../../src/logic/totals';
+import { deliveryAdjustment, orderTotals, unitPrice } from '../../src/logic/totals';
 import { amountDueNow } from '../../src/logic/invoice';
 import { orderChanges } from '../../src/logic/orderChanges';
 import { ShopError, type ShopEnv } from './Env';
 import { readDrops } from './Drops';
+import { bookedDeliveries, checkArea, isDeliveryFull, offerFor, shopDelivery } from './Delivery';
+import { isDelivery } from './OrderPlace';
 import { readGoods as readGoodRecords } from './Goods';
 import { emailCustomer, longDay, orderEmailLook, orderLink, sendRequestReceived, updatedInvoiceEmail } from './Notify';
 import { findOrder, itemsByOrder, orderRow, type OrderRow } from './Orders';
@@ -180,6 +182,12 @@ export function getEditorData(payload: unknown, env: ShopEnv): EditorData {
     rules: readRules(env, settings),
     dateCounts,
     problems: [...goods.skipped, ...customers.skipped, ...questions.skipped],
+    deliveryFees: {
+      shop: shopDelivery(settings).fee,
+      drops: Object.fromEntries(
+        (env.tabs.headers('Drops') === null ? [] : readDrops(env, 'orders.editorData')).flatMap((drop) => (typeof drop.deliveryFee === 'number' ? [[drop.dropId, drop.deliveryFee]] : [])),
+      ),
+    },
   };
 }
 
@@ -314,6 +322,8 @@ function savedOrder(env: ShopEnv, orderId: string | undefined, isNew: boolean): 
  */
 export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
   const input = parsePayload(ordersSavePayload, payload);
+  // Looked up before the lock, so a slow answer never holds up other orders.
+  const areaWarning = deliveryAreaWarning(env, input);
   return env.withLock((): OrdersSaveData => {
     const settings = readSettings(env);
     const today = shopToday(env, settings);
@@ -402,6 +412,8 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
       if (addOn && left !== null && qty > left) warnings.push(goodProblemText('out_of_stock', addOn));
     }
 
+    warnings.push(...areaWarning, ...deliveryLimitWarning(env, settings, input, dropId, existing));
+
     if (warnings.length > 0 && !input.override) {
       return { saved: false, orderId: existing?.order_id ?? '', orderNumber: existing?.order_number ?? '', warnings };
     }
@@ -412,7 +424,8 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
       if (!found) throw new ShopError('BAD_REQUEST', 'One of the taxes, fees or discounts is no longer in your Sheet. Reload and try again.');
       return found;
     });
-    const totals = orderTotals(lines, chosen, { mode: 'percent', value: 100 });
+    const deliveryFee = input.fulfillment !== 'delivery' ? null : input.deliveryFee !== undefined ? input.deliveryFee : (existing?.delivery_fee ?? null);
+    const totals = orderTotals(lines, [...chosen, ...deliveryAdjustment(deliveryFee)], { mode: 'percent', value: 100 });
     const deposit = totals?.total ?? null;
     const upfront = existing ? 0 : paidUpfront(input.paidSoFar, totals?.total ?? null, deposit);
     const amountPaid = existing ? paidSoFar(env, existing.order_id) : upfront;
@@ -436,6 +449,7 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
       due_time: input.dueTime,
       fulfillment: input.fulfillment,
       address: input.address,
+      delivery_fee: dollars(deliveryFee),
       answers_json: JSON.stringify(input.answers.filter((answer) => answer.value !== '')),
       customer_notes: input.customerNotes,
       internal_notes: input.internalNotes,
@@ -507,6 +521,39 @@ export function saveOrder(payload: unknown, env: ShopEnv): OrdersSaveData {
         : 'off';
     return { saved: true, orderId, orderNumber, warnings, email };
   });
+}
+
+/**
+ * The baker may deliver anywhere she likes, so an address outside her area is only a warning (DELIVERY-01). An address
+ * already on the order isn't looked up again.
+ */
+function deliveryAreaWarning(env: ShopEnv, input: z.output<typeof ordersSavePayload>): string[] {
+  if (input.fulfillment !== 'delivery' || input.address === '' || input.override) return [];
+  const settings = readSettings(env);
+  if (!shopDelivery(settings).hasArea) return [];
+  const saved = input.orderId === undefined ? undefined : env.tabs.readRows('Orders').find((row) => (row.order_id ?? '').trim() === input.orderId);
+  if (saved && (saved.fulfillment ?? '').trim().toLowerCase() === 'delivery' && (saved.address ?? '').trim() === input.address) return [];
+  switch (checkArea(env, settings, input.address)) {
+    case 'inside':
+      return [];
+    case 'outside':
+      return ['This address is outside your delivery area.'];
+    case 'notFound':
+      return ['We couldn’t find this address, so check it’s right.'];
+    case 'unavailable':
+      return ['We couldn’t check whether this address is in your delivery area.'];
+  }
+}
+
+/** A plain warning when the drop, or the day, already has as many deliveries as the baker set. */
+function deliveryLimitWarning(env: ShopEnv, settings: Record<string, string>, input: z.output<typeof ordersSavePayload>, dropId: string, existing: OrderRow | null): string[] {
+  if (input.fulfillment !== 'delivery' || existing?.is_test === true) return [];
+  const same = existing !== null && isDelivery(existing) && existing.drop_id === dropId && (dropId !== '' || existing.due_date === input.dueDate);
+  if (same) return [];
+  const drop = dropId === '' ? null : readDrops(env, 'orders.save').find((candidate) => candidate.dropId === dropId);
+  const offer = offerFor(settings, drop);
+  if (!isDeliveryFull(offer, bookedDeliveries(env, new Set(), existing?.order_id), dropId, input.dueDate)) return [];
+  return [`${dropId === '' ? 'That day' : 'This drop'} already has all of its deliveries (${offer.limit}).`];
 }
 
 /** "goodId\naddOnId" for each add-on already on the order, so the baker can keep one that's no longer offered. */
