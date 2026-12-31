@@ -9,7 +9,6 @@ import {
   Card,
   Checkbox,
   Group,
-  Paper,
   NativeSelect,
   SegmentedControl,
   SimpleGrid,
@@ -53,7 +52,7 @@ import {
 } from './goodsViewParam';
 import { PHOTO_WIDTH, photoAtWidth } from '../../logic/drive';
 import { BakeryLoader } from '../../components/BakeryLoader';
-import classes from './GoodsScreen.module.css';
+import { SelectionBar } from '../../components/SelectionBar';
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : friendlyError(error));
 const wrap = { overflowWrap: 'anywhere' } as const;
@@ -359,31 +358,17 @@ export function GoodsScreen() {
       </Stack>
       {body}
       {selecting && (
-        <Paper withBorder p="sm" className={classes.selectBar} role="region" aria-label="Selected goods">
-          <Group justify="space-between" gap="xs">
-            <Text fw={600} aria-live="polite">
-              {selected.length} selected
-            </Text>
-            <Group gap="xs">
-              <Button
-                variant="subtle"
-                size="compact-sm"
-                onClick={() => setSelected((current) => [...new Set([...current, ...shownIds])])}
-              >
-                Select all shown
-              </Button>
-              <Button variant="subtle" size="compact-sm" disabled={selected.length === 0} onClick={() => setSelected([])}>
-                Clear
-              </Button>
-              <Button variant="default" size="compact-sm" onClick={stopSelecting}>
-                Cancel
-              </Button>
-              <Button disabled={selected.length === 0} onClick={() => void navigate('/admin/goods/bulk', { state: { goodIds: selected } })}>
-                Edit selected
-              </Button>
-            </Group>
-          </Group>
-        </Paper>
+        <SelectionBar
+          label="Selected goods"
+          count={selected.length}
+          onSelectAll={() => setSelected((current) => [...new Set([...current, ...shownIds])])}
+          onClear={() => setSelected([])}
+          onCancel={stopSelecting}
+        >
+          <Button disabled={selected.length === 0} onClick={() => void navigate('/admin/goods/bulk', { state: { goodIds: selected } })}>
+            Edit selected
+          </Button>
+        </SelectionBar>
       )}
     </Stack>
   );

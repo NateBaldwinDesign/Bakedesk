@@ -232,6 +232,36 @@ export const postSavePayload = z.object({
   }),
 });
 
+/** How many posts one bulk change or delete takes, so the script finishes in the time Google allows (BLOG-BULK-01). */
+export const MAX_BULK_POSTS = 100;
+
+const bulkPostIds = z
+  .array(z.string().trim().min(1).max(200))
+  .min(1, 'Select at least one post.')
+  .max(MAX_BULK_POSTS, `Change up to ${MAX_BULK_POSTS} posts at a time.`);
+
+/** `blog.bulkUpdatePosts`: one change for several posts (BLOG-BULK-01). A schedule is in the shop's time zone. */
+export const blogBulkUpdatePayload = z.object({
+  postIds: bulkPostIds,
+  change: z.discriminatedUnion('to', [
+    z.object({ to: z.literal('published') }),
+    z.object({ to: z.literal('draft') }),
+    z.object({ to: z.literal('scheduled'), publishAt: postScheduleSchema }),
+  ]),
+});
+export type BlogBulkChange = z.infer<typeof blogBulkUpdatePayload>['change'];
+
+/** `blog.deletePosts`: posts or pages to delete for good. Our story is always kept. */
+export const blogDeletePostsPayload = z.object({ postIds: bulkPostIds });
+
+export const blogBulkDataSchema = blogListDataSchema.extend({
+  /** Posts that were changed or deleted. */
+  changed: z.array(z.string()),
+  /** Posts left as they were, with the reason in plain words. */
+  skipped: z.array(z.object({ postId: z.string(), title: z.string(), reason: z.string() })),
+});
+export type BlogBulkData = z.infer<typeof blogBulkDataSchema>;
+
 /** Leave out `blogCategoryId` to add a category. New categories go to the end. */
 export const blogCategorySavePayload = z.object({
   category: z.object({

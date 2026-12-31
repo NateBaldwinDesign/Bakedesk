@@ -14,6 +14,7 @@ export function useBlogSave<TData, TVars>({
   shopId,
   scope,
   what,
+  failed,
   mutationFn,
   onSuccess,
 }: {
@@ -21,7 +22,9 @@ export function useBlogSave<TData, TVars>({
   /** Names this save, such as `['post', postId]`, so a screen opened again can tell its save is still going. */
   scope: readonly string[];
   /** What didn't save, for the toast after the baker left, like "Holiday cookies". */
-  what: (vars: TVars) => string;
+  what?: (vars: TVars) => string;
+  /** That toast's whole title, when "Couldn’t save …" doesn't fit, like "Couldn’t delete 3 posts" (BLOG-BULK-01). */
+  failed?: (vars: TVars) => string;
   mutationFn: (vars: TVars) => Promise<TData>;
   onSuccess?: (data: TData, vars: TVars, here: boolean) => void;
 }) {
@@ -40,7 +43,7 @@ export function useBlogSave<TData, TVars>({
     onError: (error, vars) => {
       // On the screen, its own alert explains; once it's closed, this is the only way the baker hears.
       if (here.current) return;
-      notifications.show({ color: STATUS_COLOR.error, title: `Couldn’t save ${what(vars)}`, message: blogErrorText(error), autoClose: false, withCloseButton: true });
+      notifications.show({ color: STATUS_COLOR.error, title: failed?.(vars) ?? `Couldn’t save ${what?.(vars) ?? 'your changes'}`, message: blogErrorText(error), autoClose: false, withCloseButton: true });
     },
   });
   // Opened again while the same save is still going: show it as saving.

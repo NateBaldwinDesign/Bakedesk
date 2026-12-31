@@ -2325,3 +2325,12 @@ Unconfirmed assumptions stay in plan Section 1 (marked ⚠️) until the owner a
 - **Test orders:** automatic emails skip them. By hand, a test drop's paid test orders can be emailed, marked Test, so the baker can try it.
 - **Stored as:** `pickup_from` and `pickup_until` (`HH:MM`) on Drops, `pickup_ready_sent_at` on Orders (schema 24). The columns add themselves on the first save. The message itself isn't stored.
 - **Older scripts:** before 0.128.0 the script ignores the times, and Email customers asks for the newest script.
+
+## D-266: Changing and deleting blog posts in bulk (BLOG-BULK-01)
+- **Decision:** the blog admin's Posts page selects posts the way Goods does, with the same bar (now shared as `src/components/SelectionBar.tsx`). One **Actions** button opens Publish, Schedule, Set as draft and Delete. Every action asks first; Delete lists the titles.
+- **Decision:** posts and pages can now be deleted, in bulk (posts only) or from the bottom of the editor. Our story can't be, because `blog.list` would only make it again.
+- **Why:** the owner asked for both, and chose: one day and time for every scheduled post, unused photos to the Drive trash, Delete page as well, confirming every bulk action, and one Actions button.
+- **Skipped, not failed:** a post that can't change (already published, no writing, already gone) is left alone and named with the reason; the rest still change. A published post can't be scheduled until it's set as a draft, as in the editor.
+- **Photos:** only photos in the Blog folder that no other post, page, category or setting uses go to the trash. If that step fails, the posts are still deleted and the photos stay.
+- **Limit:** 100 posts at a time, so the script finishes in the time Google allows. All of them share one blog update.
+- **Older scripts:** before 0.129.0 these actions ask for the newest script.

@@ -50,6 +50,8 @@ export const ADMIN_ACTION_KINDS: Readonly<Record<string, ActionKind>> = {
   'faq.reorder': 'storefront',
   'blog.list': 'read',
   'blog.savePost': 'change',
+  'blog.bulkUpdatePosts': 'change',
+  'blog.deletePosts': 'change',
   'blog.saveCategory': 'change',
   'blog.saveAuthor': 'change',
   'blog.saveHome': 'change',

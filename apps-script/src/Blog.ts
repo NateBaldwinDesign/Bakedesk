@@ -104,7 +104,7 @@ const postRow = z.object({
   updated_at: textCell,
 });
 
-function readCategories(env: ShopEnv): BlogCategoryRecord[] {
+export function readCategories(env: ShopEnv): BlogCategoryRecord[] {
   const read = readTable(env, 'BlogCategories', categoryRow);
   logSkipped(env, 'blog.list', read);
   return read.rows
@@ -126,7 +126,7 @@ function readCategories(env: ShopEnv): BlogCategoryRecord[] {
 }
 
 /** Every post and page, newest change first. */
-function readPosts(env: ShopEnv): PostRecord[] {
+export function readPosts(env: ShopEnv): PostRecord[] {
   const read = readTable(env, 'Posts', postRow);
   logSkipped(env, 'blog.list', read);
   return read.rows
@@ -470,7 +470,7 @@ function scheduleFor(env: ShopEnv, post: z.infer<typeof postSavePayload>['post']
 }
 
 /** Where the timer notes the next scheduled time, or `none`, so it reads the posts only when one could be due. */
-const NEXT_SCHEDULED_KEY = 'blog-next-scheduled';
+export const NEXT_SCHEDULED_KEY = 'blog-next-scheduled';
 const NEXT_SCHEDULED_SECONDS = 60 * 60;
 
 /**
@@ -521,7 +521,7 @@ function readPost(env: ShopEnv, postId: string): PostRecord {
 }
 
 /** Moves a replaced photo to the Drive trash. Never throws: the new photo is already saved. */
-function trashOldPhoto(env: ShopEnv, action: string, fileId: string): void {
+export function trashOldPhoto(env: ShopEnv, action: string, fileId: string): void {
   if (!fileId) return;
   try {
     env.drive.trash(fileId);
@@ -614,9 +614,9 @@ export function updateBlogSite(env: ShopEnv): { siteUpdate: SiteUpdate } {
 }
 
 /** A post change readers see: it was or is published. Drafts stay private, so they don't rebuild the site. */
-const readersSee = (before?: PostRecord, after?: PostRecord) => before?.status === 'published' || after?.status === 'published';
+export const readersSee = (before?: PostRecord, after?: PostRecord) => before?.status === 'published' || after?.status === 'published';
 
-function withSiteUpdate(env: ShopEnv, data: BlogListData, rebuild: boolean): BlogListData {
+export function withSiteUpdate(env: ShopEnv, data: BlogListData, rebuild: boolean): BlogListData {
   return rebuild ? { ...data, siteUpdate: startSiteDeploy(env) } : data;
 }
 
@@ -721,13 +721,13 @@ function latestOf(index: BlogIndex): LatestPost[] {
 }
 
 /** One post's change: how it was, and how it is now. */
-type PostChange = { before?: PostRecord | undefined; after?: PostRecord | undefined };
+export type PostChange = { before?: PostRecord | undefined; after?: PostRecord | undefined };
 
 /**
  * Rewrites `blog/current`, each changed post's own copy, and removes a copy left at an old address or by unpublishing.
  * Never throws: the save already worked, and the next save writes the copies again. True when the copies were written.
  */
-function publishBlogCopies(env: ShopEnv, changes: readonly PostChange[] = []): boolean {
+export function publishBlogCopies(env: ShopEnv, changes: readonly PostChange[] = []): boolean {
   try {
     const store = env.firestore();
     if (!store) return false;

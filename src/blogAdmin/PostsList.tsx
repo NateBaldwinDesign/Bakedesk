@@ -1,24 +1,28 @@
 /** The Posts page's list: every post, newest change first (BLOG-05). It loads just after the page (BLOG-21). */
 import { useState } from 'react';
-import { Alert, Badge, Box, Button, Card, Center, Group, NativeSelect, Stack, Text } from '@mantine/core';
+import { Alert, Badge, Box, Button, Card, Center, Checkbox, Group, NativeSelect, Stack, Text } from '@mantine/core';
 import { useMutation } from '@tanstack/react-query';
-import { IconArticle, IconRefresh } from '@tabler/icons-react';
+import { IconArticle, IconChecks, IconRefresh } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { BakeryLoader } from '../components/BakeryLoader';
 import { DrivePhoto } from '../components/DrivePhoto';
 import standIn from '../components/GoodPhotoStandIn.module.css';
 import { useOnline } from '../components/OfflineBanner';
+import { SelectionBar } from '../components/SelectionBar';
 import { showSaved } from '../components/savedToast';
 import { shortDate } from '../components/dates/formatDate';
-import type { BlogListData } from '../logic/blogContracts';
+import type { BlogBulkData, PostRecord } from '../logic/blogContracts';
 import { PHOTO_WIDTH, photoAtWidth } from '../logic/drive';
 import { siteUpdateText } from '../logic/siteDeploy';
 import { STATUS_COLOR } from '../theme/shopTheme';
 import { useBlogAdminContext } from './BlogAdminShell';
 import { blogErrorText, updateBlogSite, useBlog } from './blogAdminApi';
 import { blogAdminPaths } from './blogAdminTabs';
+import { BulkActions, LeftOut } from './BulkActions';
 import { PostsHeader } from './PostsScreen';
 import { postState, scheduledWhen, shopTimezone } from './postForm';
+import { SchedulePosts } from './SchedulePosts';
+import { useBulkPosts, type BulkPostAction } from './useBulkPosts';
 import classes from '../components/PhotoCard.module.css';
 
 const wrap = { overflowWrap: 'anywhere' } as const;
@@ -27,7 +31,7 @@ const wrap = { overflowWrap: 'anywhere' } as const;
 const NO_CATEGORY = '-none-';
 
 /** The badge and the words beside the category: when it was published, when it will be (BLOG-22), or last changed. */
-function postStatusText(post: BlogListData['posts'][number], timezone: string): { badge: string; when: string } {
+function postStatusText(post: PostRecord, timezone: string): { badge: string; when: string } {
   const state = postState(post);
   switch (state) {
     case 'published':
@@ -39,11 +43,45 @@ function postStatusText(post: BlogListData['posts'][number], timezone: string): 
   }
 }
 
-function PostCard({ post, category, timezone }: { post: BlogListData['posts'][number]; category: string; timezone: string }) {
+interface PostCardProps {
+  post: PostRecord;
+  category: string;
+  timezone: string;
+}
+
+function PostCard(props: PostCardProps) {
+  return (
+    <Card component={Link} to={blogAdminPaths.post(props.post.postId)} aria-label={props.post.title} p={0} className={classes.card}>
+      <PostSummary {...props} />
+    </Card>
+  );
+}
+
+/** A post while selecting: the whole card ticks its checkbox, like a good (GOODS-BULK-01). */
+function SelectableCard({ checked, disabled, onToggle, ...props }: PostCardProps & { checked: boolean; disabled: boolean; onToggle: () => void }) {
+  return (
+    <Card component="label" p={0} pos="relative" className={classes.card} style={{ cursor: 'pointer' }}>
+      <PostSummary {...props} selecting />
+      <Checkbox
+        size="md"
+        aria-label={`Select ${props.post.title}`}
+        checked={checked}
+        disabled={disabled}
+        onChange={onToggle}
+        pos="absolute"
+        bottom={16}
+        right={16}
+      />
+    </Card>
+  );
+}
+
+/** `selecting` leaves room for the checkbox under the words. */
+function PostSummary({ post, category, timezone, selecting = false }: PostCardProps & { selecting?: boolean }) {
   const published = post.status === 'published';
   const status = postStatusText(post, timezone);
   return (
-    <Card component={Link} to={blogAdminPaths.post(post.postId)} aria-label={post.title} p={0} className={classes.card}>
+    <>
       <Box className={classes.photo}>
         {post.coverUrl ? (
           <DrivePhoto src={photoAtWidth(post.coverUrl, PHOTO_WIDTH.thumb)} alt={post.coverAlt} loading="lazy" className={classes.photoFill} fit="cover" />
@@ -53,7 +91,7 @@ function PostCard({ post, category, timezone }: { post: BlogListData['posts'][nu
           </Center>
         )}
       </Box>
-      <Stack gap={4} p="md" className={classes.content}>
+      <Stack gap={4} p="md" pb={selecting ? 52 : undefined} className={classes.content}>
         <Group justify="space-between" wrap="nowrap" align="flex-start">
           <Text fw={600} style={wrap}>
             {post.title}
@@ -66,7 +104,7 @@ function PostCard({ post, category, timezone }: { post: BlogListData['posts'][nu
           {[category, status.when].filter(Boolean).join(' · ')}
         </Text>
       </Stack>
-    </Card>
+    </>
   );
 }
 
@@ -114,9 +152,34 @@ function UpdateBlog({ shopId }: { shopId: string }) {
 export function PostsList() {
   const { shopId } = useBlogAdminContext();
   const blog = useBlog(shopId);
+  const online = useOnline();
   const [categoryId, setCategoryId] = useState('');
   const names = new Map((blog.data?.categories ?? []).map((category) => [category.blogCategoryId, category.name]));
   const posts = blog.data?.posts ?? [];
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [scheduling, setScheduling] = useState(false);
+  const [leftOut, setLeftOut] = useState<BlogBulkData | null>(null);
+  const bulk = useBulkPosts(shopId, (result) => {
+    setSelecting(false);
+    setSelected([]);
+    setLeftOut(result.skipped.length > 0 ? result : null);
+  });
+  // Only posts still in the list count, in case one was deleted on another device.
+  const chosen = posts.filter((post) => selected.includes(post.postId));
+  const run = (action: BulkPostAction) => bulk.mutate({ postIds: chosen.map((post) => post.postId), action });
+  const toggle = (postId: string) =>
+    setSelected((current) => (current.includes(postId) ? current.filter((id) => id !== postId) : [...current, postId]));
+  const startSelecting = () => {
+    bulk.reset();
+    setLeftOut(null);
+    setSelecting(true);
+  };
+  const stopSelecting = () => {
+    setSelecting(false);
+    setSelected([]);
+  };
+  let shownIds: string[] = [];
   const hasUncategorized = posts.some((post) => !names.has(post.blogCategoryId));
   let body;
   if (blog.isPending) {
@@ -138,6 +201,8 @@ export function PostsList() {
     const shown = posts.filter((post) =>
       categoryId === '' ? true : categoryId === NO_CATEGORY ? !names.has(post.blogCategoryId) : post.blogCategoryId === categoryId,
     );
+    shownIds = shown.map((post) => post.postId);
+    const timezone = shopTimezone(blog.data.timezone);
     body = (
       <Stack gap="sm">
         {shown.length === 0 ? (
@@ -148,16 +213,30 @@ export function PostsList() {
             </Button>
           </Stack>
         ) : (
-          shown.map((post) => <PostCard key={post.postId} post={post} category={names.get(post.blogCategoryId) ?? ''} timezone={shopTimezone(blog.data.timezone)} />)
+          shown.map((post) => {
+            const card = { post, category: names.get(post.blogCategoryId) ?? '', timezone };
+            return selecting ? (
+              <SelectableCard key={post.postId} {...card} checked={selected.includes(post.postId)} disabled={bulk.saving} onToggle={() => toggle(post.postId)} />
+            ) : (
+              <PostCard key={post.postId} {...card} />
+            );
+          })
         )}
-        {posts.some((post) => post.status === 'published') && <UpdateBlog shopId={shopId} />}
+        {!selecting && posts.some((post) => post.status === 'published') && <UpdateBlog shopId={shopId} />}
       </Stack>
     );
   }
   return (
     <Stack gap="section">
       <Stack gap="md">
-        <PostsHeader />
+        <PostsHeader>
+          {posts.length > 0 && !selecting && (
+            <Button variant="light" leftSection={<IconChecks aria-hidden size={18} />} disabled={bulk.saving} onClick={startSelecting}>
+              Select
+            </Button>
+          )}
+        </PostsHeader>
+        {leftOut && <LeftOut result={leftOut} onClose={() => setLeftOut(null)} />}
         {posts.length > 0 && names.size > 0 && (
           <NativeSelect
             label="Category"
@@ -172,6 +251,50 @@ export function PostsList() {
         )}
       </Stack>
       {body}
+      {selecting && (
+        <SelectionBar
+          label="Selected posts"
+          count={chosen.length}
+          busy={bulk.saving}
+          notice={
+            bulk.isError ? (
+              <Text size="sm" c={STATUS_COLOR.error} role="alert" style={wrap}>
+                {blogErrorText(bulk.error)}
+              </Text>
+            ) : (
+              !online && (
+                <Text size="sm" c="dimmed">
+                  You’re offline. Connect to change these posts.
+                </Text>
+              )
+            )
+          }
+          onSelectAll={() => setSelected((current) => [...new Set([...current, ...shownIds])])}
+          onClear={() => setSelected([])}
+          onCancel={stopSelecting}
+        >
+          <BulkActions
+            posts={chosen}
+            // Scripts older than 0.121.0 don't send the shop's time zone, and can't schedule posts (BLOG-22).
+            canSchedule={Boolean(blog.data?.timezone)}
+            loading={bulk.saving}
+            disabled={!online}
+            onSchedule={() => setScheduling(true)}
+            onRun={run}
+          />
+        </SelectionBar>
+      )}
+      {scheduling && (
+        <SchedulePosts
+          count={chosen.length}
+          timezone={shopTimezone(blog.data?.timezone ?? '')}
+          onClose={() => setScheduling(false)}
+          onSchedule={(publishAt) => {
+            setScheduling(false);
+            run({ to: 'scheduled', publishAt });
+          }}
+        />
+      )}
     </Stack>
   );
 }

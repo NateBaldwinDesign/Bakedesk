@@ -183,6 +183,9 @@ export function savedMessage(was: PostState | undefined, now: PostState, kind: P
 /** A toast that also says when the public blog changes, if the save changed it (BLOG-06). */
 export const withSiteUpdate = (title: string, update: SiteUpdate | undefined) => (update ? `${title}. ${siteUpdateText(update)}` : title);
 
+/** "1 post" or "3 posts". */
+export const countPosts = (count: number) => `${count} ${count === 1 ? 'post' : 'posts'}`;
+
 /** The post just saved: the list comes back newest change first. */
 export const justSaved = (posts: readonly PostRecord[], postId: string | undefined) =>
   (postId ? posts.find((post) => post.postId === postId) : undefined) ?? posts[0];

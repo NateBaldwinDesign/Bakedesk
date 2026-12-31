@@ -1,5 +1,5 @@
 /* The selection bar floats above the tab pill on phones, like the Save bar on edit pages (D-080, GOODS-BULK-01). */
-.selectBar {
+.bar {
   position: sticky;
   bottom: calc(var(--app-shell-footer-offset, 0rem) + var(--mantine-spacing-xs));
   z-index: 3;

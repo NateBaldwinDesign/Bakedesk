@@ -1,5 +1,15 @@
 # Changelog
 
+## Change or delete several blog posts at once (BLOG-BULK-01)
+
+- **The blog admin's Posts page has a new Select button**, like Goods in the shop admin. Tick posts or tap **Select all shown**, then open **Actions** to publish, schedule, set as draft or delete them together.
+- **Schedule gives all the selected posts the same day and time.** They publish by themselves then.
+- **Each action asks first.** Deleting shows how many posts and lists their titles under "These posts will be deleted".
+- **Posts that can't change are left as they were**, and the page tells you which and why, such as a post with no writing yet.
+- **Each post has a Delete post button at the bottom of its page, and each page has Delete page.** Our story can't be deleted, but you can set it as a draft to hide it.
+- **Deleting is for good.** Photos that nothing else on the blog uses move to your Drive trash, where you can restore them for 30 days.
+- **Update the shop script to 0.129.0.** No setup run is needed. With an older script these actions ask you to update.
+
 ## Pickup times, and emailing a drop's customers (DROP-PICKUP-01)
 
 - **A drop can now have a pickup time or time range.** Fill in **Pickup from** and **Pickup until** under the drop's dates, or only Pickup from for one set time. Customers see it on the drop, at checkout, on their order page and in pickup emails.

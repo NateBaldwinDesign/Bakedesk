@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { directPhotoUrl, drivePhotoUrl, photoAtWidth } from './drive';
+import { directPhotoUrl, drivePhotoUrl, photoAtWidth, photoIdsIn } from './drive';
 
 const ID = 'abcdefghijklmnopqrstuvwxyz012345';
 
@@ -28,5 +28,14 @@ describe('directPhotoUrl', () => {
 
   it('gives nothing for a link that isn’t a Drive photo', () => {
     expect(directPhotoUrl('https://example.com/logo.png', 360)).toBe('');
+  });
+});
+
+describe('photoIdsIn', () => {
+  it('finds each photo once, from either kind of link, and ignores other pictures (BLOG-BULK-01)', () => {
+    const other = `${ID}xyz`;
+    const html = `<img src="${drivePhotoUrl(ID, 'thumbnail')}"><img src="${drivePhotoUrl(other, 'lh3')}"><img src="${drivePhotoUrl(ID, 'lh3')}"><img src="https://example.com/d/${ID}">`;
+    expect(photoIdsIn(html)).toEqual([ID, other]);
+    expect(photoIdsIn('<p>No photos.</p>')).toEqual([]);
   });
 });

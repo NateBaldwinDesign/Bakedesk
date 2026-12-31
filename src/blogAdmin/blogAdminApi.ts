@@ -2,10 +2,13 @@
 import { queryOptions, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { ApiError, friendlyError } from '../api/client';
 import {
+  blogBulkDataSchema,
   blogListDataSchema,
   blogPhotoDataSchema,
   blogRecipeGoodsDataSchema,
   blogUpdateSiteDataSchema,
+  type BlogBulkChange,
+  type BlogBulkData,
   type BlogHeadingStyle,
   type BlogHomeDraft,
   type BlogListData,
@@ -46,8 +49,19 @@ export function useBlog(shopId: string) {
 /** Every save replies with the whole list, which replaces the saved copy. */
 async function change(client: QueryClient, shopId: string, action: string, payload: unknown): Promise<BlogListData> {
   const data = (await adminCall(shopId, action, { schema: blogListDataSchema, payload })).data;
+  keepList(client, shopId, data);
+  return data;
+}
+
+function keepList(client: QueryClient, shopId: string, list: BlogListData): void {
   savesFinished.set(shopId, finishedCount(shopId) + 1);
-  client.setQueryData(blogKey(shopId), data);
+  client.setQueryData(blogKey(shopId), list);
+}
+
+/** Changes several posts at once, and says which changed and which were left out (BLOG-BULK-01). */
+async function bulkChange(client: QueryClient, shopId: string, action: string, payload: unknown): Promise<BlogBulkData> {
+  const data = (await adminCall(shopId, action, { schema: blogBulkDataSchema, payload })).data;
+  keepList(client, shopId, blogListDataSchema.parse(data));
   return data;
 }
 
@@ -82,6 +96,13 @@ export const useRecipeGoods = (shopId: string) =>
   });
 
 export const savePost = (client: QueryClient, shopId: string, post: PostDraft) => change(client, shopId, 'blog.savePost', { post });
+
+/** Publishes, schedules or unpublishes several posts; needs a script from 0.129.0 (BLOG-BULK-01). */
+export const bulkUpdatePosts = (client: QueryClient, shopId: string, postIds: string[], to: BlogBulkChange) =>
+  bulkChange(client, shopId, 'blog.bulkUpdatePosts', { postIds, change: to });
+
+/** Deletes posts or pages for good; needs a script from 0.129.0 (BLOG-BULK-01). */
+export const deletePosts = (client: QueryClient, shopId: string, postIds: string[]) => bulkChange(client, shopId, 'blog.deletePosts', { postIds });
 
 /**
  * What the admin sends to save a category; scripts older than 0.118.0 ignore the cover, icons and heading (BLOG-17),

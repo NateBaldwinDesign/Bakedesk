@@ -38,10 +38,11 @@ import {
   type PostAction,
   type PostFormValues,
 } from './postForm';
-import { dateIn } from '../logic/farmstand';
 import { DISCLOSURE_TEXT } from '../blog/postParts';
+import { DeletePost, useDeletePost } from './DeletePost';
 import { PostCover } from './PostCover';
 import { PostRecipeFields } from './PostRecipeFields';
+import { ScheduleFields } from './ScheduleFields';
 
 const PostBodyEditor = lazy(() => import('./PostBodyEditor'));
 const PostPreview = lazy(() => import('./PostPreview'));
@@ -73,6 +74,7 @@ export function PostEditorScreen({ kind = 'post' }: { kind?: PostKind }) {
   const [params] = useSearchParams();
   const postId = params.get('id') ?? undefined;
   const noun = kind === 'page' ? 'page' : 'post';
+  const remove = useDeletePost(shopId, kind, postId);
   if (blog.isPending) return <BakeryLoader name={`Loading the ${noun}`} />;
   if (blog.isError && !blog.data) {
     return (
@@ -107,10 +109,22 @@ export function PostEditorScreen({ kind = 'post' }: { kind?: PostKind }) {
       </Stack>
     );
   }
-  return <PostForm key={postId ?? 'new'} shopId={shopId} data={blog.data} saved={saved} kind={kind} />;
+  return <PostForm key={postId ?? 'new'} shopId={shopId} data={blog.data} saved={saved} kind={kind} remove={remove} />;
 }
 
-function PostForm({ shopId, data, saved, kind }: { shopId: string; data: BlogListData; saved: PostRecord | undefined; kind: PostKind }) {
+function PostForm({
+  shopId,
+  data,
+  saved,
+  kind,
+  remove,
+}: {
+  shopId: string;
+  data: BlogListData;
+  saved: PostRecord | undefined;
+  kind: PostKind;
+  remove: ReturnType<typeof useDeletePost>;
+}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const online = useOnline();
@@ -191,7 +205,6 @@ function PostForm({ shopId, data, saved, kind }: { shopId: string; data: BlogLis
     form.setFieldValue('slug', slug);
     setSlugLinked(slugFollowsTitle({ title: form.values.title, slug }, everPublished));
   };
-  const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   return (
     <EditPage
@@ -233,7 +246,7 @@ function PostForm({ shopId, data, saved, kind }: { shopId: string; data: BlogLis
         // Scheduling again at the same time changes nothing.
         ready: !published && !(was === 'scheduled' && scheduling),
         saving: save.saving,
-        disabled: !online,
+        disabled: !online || remove.saving,
         secondary: {
           label: actions.secondary.label,
           onClick: saveAs(actions.secondary),
@@ -366,20 +379,11 @@ function PostForm({ shopId, data, saved, kind }: { shopId: string; data: BlogLis
               onChange={changeScheduled}
             />
             {form.values.scheduled && (
-              <Stack gap="xs">
-                <Group grow align="flex-start" wrap="wrap">
-                  <TextInput label="Day" type="date" min={dateIn(new Date(), timezone)} miw={150} {...form.getInputProps('publishDate')} />
-                  <TextInput label="Time" type="time" miw={120} {...form.getInputProps('publishTime')} />
-                </Group>
-                {timezone !== deviceZone && (
-                  <Text size="sm" c="dimmed" style={wrap}>
-                    Times are in your shop’s time zone ({timezone.replace(/_/g, ' ')}).
-                  </Text>
-                )}
-              </Stack>
+              <ScheduleFields timezone={timezone} day={form.getInputProps('publishDate')} time={form.getInputProps('publishTime')} />
             )}
           </Stack>
         )}
+        {saved && !slugLocked && <DeletePost post={saved} disabled={!online || save.saving} remove={remove} />}
       </Stack>
     </EditPage>
   );

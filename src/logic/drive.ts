@@ -52,3 +52,9 @@ export const driveFileUrl = (fileId: string): string => `https://drive.google.co
 /** A photo link for a Drive file ID from the Sheet, or '' when the cell is blank or isn't a file ID. */
 export const photoUrlFor = (fileId: string | undefined): string =>
   fileId && DRIVE_FILE_ID.test(fileId.trim()) ? drivePhotoUrl(fileId.trim()) : '';
+
+/** The Drive file IDs of every photo in some HTML, each once, from either kind of photo link. */
+export function photoIdsIn(html: string): string[] {
+  const links = html.matchAll(/drive\.google\.com\/thumbnail\?id=([A-Za-z0-9_-]{20,200})|lh3\.googleusercontent\.com\/d\/([A-Za-z0-9_-]{20,200})/g);
+  return [...new Set([...links].map((match) => match[1] ?? match[2] ?? ''))];
+}
